@@ -50,14 +50,25 @@ t("kraken: hits, shield, the ship going under, a win, and the next one", () => {
     assert.equal(G.mx, 140); assert.equal(M.act("kraken", G, p, "f", o).ok, 0); M.right("kraken", G, p, { plus: 10, st: 1, lv: 1, n: 10, now: NOW });
     assert.match(M.act("kraken", G, p, "r", o).why, /perfect/); assert.equal(p.gs.mv, 1); assert.equal(M.act("kraken", G, p, "f", o).v, 10); assert.equal(G.hp, 130); assert.equal(p.c, 13);
     assert.equal(M.tick("kraken", G, { now: NOW, n: 10 }), null); const nx = G.nx; M.tick("kraken", G, { now: nx, n: 10 }); assert(G.hull < 100); assert(G.nx > nx);
-    G.hull = 3; G.sh = 0; G.dm = 20; const r = M.tick("kraken", G, { now: G.nx, n: 10 }); assert.match(r.feed, /went under/); assert.equal(G.hull, 60);
-    G.hp = 4; p.gs.mv = 1; p.gs.pw = 1; const was = q.c, k = M.act("kraken", G, p, "f", o); assert.equal(k.kill, 1); assert.equal(G.lv, 2); assert.equal(G.kd, 1); assert.equal(q.c, was + 10); assert(G.hp === G.mx && G.mx > 0);
+    G.hull = 3; G.sh = 0; G.dm = 20; const r = M.tick("kraken", G, { now: G.nx, n: 10 }); assert.match(r.feed, /went under/); assert.equal(G.hull, 100); assert.equal(G.hp, G.mx, "a sunk ship heals the Kraken all the way"); assert.equal(G.sunk, 1); assert.equal(M.crewLead(G), -1);
+    G.hull = 40; p.gs.mv = 1; p.gs.pw = 1; assert.equal(M.act("kraken", G, p, "f", o).v, 5, "a badly hurt ship fires at half"); G.hull = 100;
+    G.hp = 4; p.gs.mv = 1; p.gs.pw = 1; const was = q.c, k = M.act("kraken", G, p, "f", o); assert.equal(k.kill, 1); assert.equal(G.lv, 2); assert.equal(G.kd, 1); assert.equal(M.crewLead(G), 0); assert.equal(q.c, was + 10); assert(G.hp === G.mx && G.mx > 0);
 });
-t("reef: shells, prices, kinds, and spending never lowers the score", () => {
-    const p = P("reef"); M.right("reef", {}, p, { plus: 10 }); assert.equal(p.gs.w, 10); assert.match(M.act("reef", {}, p, "b", { arg: "0" }).why, /5 more/); M.right("reef", {}, p, { plus: 15 });
-    const c = p.c; assert.equal(M.act("reef", {}, p, "b", { arg: "0" }).ok, 1); assert.equal(p.c, c); assert.equal(p.gs.w, 10); assert.equal(M.priceOf(p.gs, 0), 20);
-    assert.equal(M.right("reef", {}, p, { plus: 10 }).pay, 4); p.gs.w = 1e6; [1, 2].forEach((i) => M.act("reef", {}, p, "b", { arg: i })); const r = M.act("reef", {}, p, "b", { arg: 3 }); assert.equal(r.bonus, 20); assert.equal(r.pay, Math.round(50 * 1.2));
+t("reef: the first right answer buys something, shells, prices, kinds, and spending never lowers the score", () => {
+    const p = P("reef"); M.right("reef", {}, p, { plus: 10 }); assert.equal(p.gs.w, 10); assert.match(M.act("reef", {}, p, "b", { arg: "1" }).why, /15 more/);
+    const c = p.c; assert.equal(M.act("reef", {}, p, "b", { arg: "0" }).ok, 1); assert.equal(p.c, c); assert.equal(p.gs.w, 0); assert.equal(M.priceOf(p.gs, 0), 15);
+    assert.equal(M.right("reef", {}, p, { plus: 10 }).pay, 2); p.gs.w = 1e6; [1, 2].forEach((i) => M.act("reef", {}, p, "b", { arg: i })); const r = M.act("reef", {}, p, "b", { arg: 3 }); assert.equal(r.bonus, 10); assert.equal(r.pay, Math.round(14 * 1.1));
     for (let i = 0; i < 9; i++) M.act("reef", {}, p, "b", { arg: 7 }); assert.equal(p.gs.it[7], M.COPY_MAX); assert.equal(M.act("reef", {}, p, "b", { arg: "zz" }).ok, 0);
+});
+t("effort: every third real try earns something in each mode; a fix after a real try pays in full", () => {
+    for (const k of ["grab", "kraken", "reef", "dive"]) { const p = P(k); assert.equal(M.effort(k, {}, p), ""); assert.equal(M.effort(k, {}, p), ""); assert(M.effort(k, {}, p)); assert.equal(p.gs.ef, 3); assert((p.gs.tr || 0) + (p.gs.mv || 0) + (p.gs.w || 0) + (p.gs.air || 0) > 0); }
+    const d = P("dive"); d.gs.air = 1; d.gs.ef = 2; M.effort("dive", {}, d); assert.equal(d.c, 10, "already has a tank: points instead");
+    const G = M.newState("grab", { now: NOW, tn: 2 }); assert.equal(M.troopsFor(G, 0, { st: 1, fix: 1 }).n, 3); assert.equal(M.troopsFor(G, 0, { half: 1 }).n, 2);
+});
+t("growth: only true things, never empty", () => {
+    const L = (s) => [...s].map((c) => ({ ok: c === "r" ? 1 : 0, fx: c === "f" ? 1 : 0 }));
+    assert.match(M.growth(L("xxxrrr"), {})[0][1], /stronger/); assert.match(M.growth(L("rrrrr"), { best: 5 })[0][1], /every one/); assert.match(M.growth(L("xf"), {})[0][1], /fixed a miss/);
+    assert.match(M.growth(L("r"), { pb: 1 })[0][1], /best game/); assert.equal(M.growth([], {}).length, 1); assert.equal(M.growth(L("x"), {}).length, 1); assert.match(M.growth(L("rr"), { ef: 2 })[0][1], /every one/); assert(!M.growth(L("rrrxxx"), {}).some((x) => /stronger/.test(x[1])));
 });
 t("dive: deeper, bank, a miss keeps half, air saves a dive, the bottom banks itself, time up keeps everything", () => {
     const p = P("dive"), no = () => 0.99; M.right("dive", {}, p, { rand: no }); M.right("dive", {}, p, { rand: no }); assert.equal(p.gs.h, 25); assert.equal(p.c, 0);

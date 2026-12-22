@@ -26,12 +26,12 @@
 import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=4";
-import * as PC from "./profileCore.js?v=2";
-import * as MC from "./modeCore.js?v=1";   // Dec 21: the other game modes (Island Grab, Kraken, Reef Builder, Deep or Done): their rules
-import * as MB from "./modeStage.js?v=1";  // and what they draw on the board
+import * as PC from "./profileCore.js?v=3";
+import * as MC from "./modeCore.js?v=2";   // Dec 21: the other game modes (Island Grab, Kraken, Reef Builder, Deep or Done): their rules
+import * as MB from "./modeStage.js?v=2";  // and what they draw on the board
 import * as Buddy from "./buddy.js?v=2";
 import * as C3 from "./char3d.js?v=2";   // Dec 21: the podium's characters in real 3D where the device can (the drawing where it can't)
-import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
+import { loadKids, credit as creditProfiles } from "./profiles.js?v=3";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { drawItems } from "./mathTools.js?v=1";
 import { setsFor, pickSet } from "./vaultPick.js?v=1";
@@ -136,10 +136,10 @@ async function keepMade(id) {
 }
 const recallSet = (per) => { try { return localStorage.getItem(setKey(per)) || ""; } catch (e) { return ""; } };
 const keepSet = (per, id) => { try { if (id) localStorage.setItem(setKey(per), id); } catch (e) { /* private window */ } };
-const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, gm: "vault", med: false, teams: false, fs: true, game: (() => { try { const g = localStorage.getItem("anchorboard-live-game"); return g === "fact" || g === "arena" ? g : "vault"; } catch (e) { return "vault"; } })() };
+const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, gm: "vault", med: false, mmed: true, teams: false, fs: true, game: (() => { try { const g = localStorage.getItem("anchorboard-live-game"); return g === "fact" || g === "arena" ? g : "vault"; } catch (e) { return "vault"; } })() };
 /* Dec 7 (simulation): the setup switches (Bronze / Silver / Gold, Teams, how students join, and the rest) went back to their
    defaults after a room closed or the page reloaded. They are kept on this device now; the set stays per period (keepSet). */
-const CHOICE_KEY = "anchorboard-vault-setup", CHOICE_KEEP = ["mins", "names", "board", "save", "live", "work", "retry", "steps", "slow", "snd", "comeback", "sab", "dj", "goal", "prof", "med", "teams", "fs", "gm"];
+const CHOICE_KEY = "anchorboard-vault-setup", CHOICE_KEEP = ["mins", "names", "board", "save", "live", "work", "retry", "steps", "slow", "snd", "comeback", "sab", "dj", "goal", "prof", "med", "mmed", "teams", "fs", "gm"];
 let choiceSaved = "";
 try { const k = JSON.parse(localStorage.getItem(CHOICE_KEY) || "null"); if (k && typeof k === "object") CHOICE_KEEP.forEach((f) => { if (f in k && (typeof k[f] === typeof choice[f] || (f === "goal" && /^(string|number)$/.test(typeof k[f])))) choice[f] = k[f]; }); } catch (e) { /* none saved yet */ }
 function keepChoice() {
@@ -185,11 +185,11 @@ const mk = () => MC.modeKey(H);
 const gameNm = () => (mk() ? MC.modeOf(mk()).nm : "Vault Raid");
 const unitNm = () => MC.modeOf(mk()).unit;
 /** A right answer in a mode: works out what it earns and adds it. plus: the usual coins, before any catch-up boost. */
-function modeRight(id, p, q, plus, half, x2) {
+function modeRight(id, p, q, plus, half, x2, fix) {   // fix: the miss they fixed was a real try, so it pays in full
     const k = mk(), wait = Date.now() - (+H.t0 || 0) >= V.COMEBACK_AFTER && H.opts.comeback !== false;
     const behind = k === "grab" ? wait && MC.lastTeam(H.gm) === (+p.tm || 0) : k === "reef" || k === "dive" ? comeback(id) : false;
-    if (behind && !half) x2.push("comeback");
-    return MC.right(k, H.gm, p, { plus, st: p.st, lv: medOn() && q ? +q.lv || 2 : 1, half: half ? 1 : 0, dbl: bonusOn() ? 1 : 0, behind: behind && !half ? 1 : 0, t: +p.tm || 0, n: Object.keys(H.players).length, now: Date.now() });
+    if (fix) half = false; if (behind && !half) x2.push("comeback");
+    return MC.right(k, H.gm, p, { plus, st: p.st, lv: medOn() && q ? +q.lv || 2 : 1, half: half ? 1 : 0, fix: fix ? 1 : 0, dbl: bonusOn() ? 1 : 0, behind: behind && !half ? 1 : 0, t: +p.tm || 0, n: Object.keys(H.players).length, now: Date.now() });
 }
 /** A student's move in a mode (sb.k "gm:<move>", sb.to its details): claim a land, fire, buy, go up. */
 function modeAct(id, p, sb, sends) {
@@ -490,14 +490,15 @@ function handle(id, d, sends) {
                 if (ok) {
                     plus = Math.round((V.coinsFor(1) + medPlus(q)) / 2); p.st = 1; classRight();
                     if (bonusOn()) { plus *= 2; x2.push("bonus"); }
-                    if (mk()) { gm = modeRight(id, p, q, plus, true, x2); plus = gm.plus; } else p.c += plus;
+                    if (mk()) { gm = modeRight(id, p, q, plus, true, x2, p.rl === p.qn); plus = gm.plus; } else p.c += plus;
                     const last = (p.lg || []).slice().reverse().find((x) => x.i === qi && !x.ok); if (last) last.fx = 1;
                 }
                 p.fb = { q: p.qn, ok, y: typed, a: ok ? "" : q.a, plus, x2, box: null, second: 1, ...(gm ? { gm } : {}) };
                 if (ok) p.la = { qi, q: p.qn, y: typed, ok, second: 1 };   // a miss keeps the first try, so "Count it" still counts that one
                 p.rt = -1; nextQ(p); missRow(p, ok);
             } else {
-                p.n++; let gm = null;
+                p.n++; let gm = null, ef = "";
+                if (mk() && H.gm) { const real = Date.now() - (+p.qt || 0) >= V.STEP_TRY_MS; if (!ok && real) p.rl = p.qn; if (ok || real) ef = MC.effort(mk(), H.gm, p); }   // effort: right, or a real try
                 if (ok && mk()) {
                     p.r++; p.st++; p.best = Math.max(p.best, p.st); plus = V.coinsFor(p.st) + medPlus(q); classRight();
                     if (bonusOn()) { plus *= 2; x2.push("bonus"); }
@@ -524,10 +525,11 @@ function handle(id, d, sends) {
                     p.fb = Object.assign(stepFb(p, q, typed, steps, fast ? "fast" : "step"), gm ? { gm } : {});
                 } else {
                     p.fb = retry ? { q: p.qn, ok, y: typed, a: "", plus: 0, x2, box: null, retry: 1, hint: q.h || V.hintFor(typed, q.a, q.q) } : Object.assign({ q: p.qn, ok, y: typed, a: ok ? "" : q.a, plus, x2, box }, taxed ? { tax: taxed } : {});
-                    if (gm) p.fb.gm = gm;
+                    if (gm) p.fb.gm = gm; if (mk() && retry && p.rl === p.qn) p.fb.full = 1;
                     if (retry) p.rt = p.qn; else nextQ(p);
                     missRow(p, ok);
                 }
+                if (ef) p.fb.ef = ef;
             }
         }
     }
@@ -633,7 +635,7 @@ async function saveProfiles() {
     Object.keys(H.players).forEach((id) => {
         const p = H.players[id]; if (!p.pk) return;
         const g = PC.vaultGain(p, H.qs); if (!g.n && !p.bsp) return;   // joined but never answered: nothing to add
-        if (mk()) g.best.c = 0;   // the "most coins in one game" best stays a Vault Raid record
+        if (mk()) { g.best.c = 0; if (H.pbk) g.best.m = { [H.pbk]: p.c }; }   // the "most coins in one game" best stays a Vault Raid record
         g.av = p.av; g.vs = p.vs || 0; g.lk = p.lk || ""; gains[p.nm] = g; who[p.nm] = id;
     });
     if (!Object.keys(gains).length) { H.pfSaved = true; return; }
@@ -819,7 +821,7 @@ function nextQ(p) { p.qn++; p.sm = 0; p.sp = 0; p.qt = Date.now(); }
 function stepFb(p, q, typed, steps, kind) {
     const pay = V.STEP_PAY[Math.max(1, Math.min(p.sp, V.STEP_PAY.length - 1))];
     return { q: p.qn, ok: false, y: typed, a: "", plus: 0, x2: [], box: null, retry: 1, step: 1, kind, t: Date.now(), sp: steps.slice(0, p.sp), sn: steps.length,
-        worth: Math.max(2, Math.round(V.coinsFor(1) * pay)), hack: !mk() && p.sp <= 1 ? 1 : 0 };
+        worth: Math.max(2, Math.round(V.coinsFor(1) * pay)), ...(mk() ? { full: p.rl === p.qn || p.sp > 0 ? 1 : 0 } : {}), hack: !mk() && p.sp <= 1 ? 1 : 0 };
 }
 /** Stuck: no new try for a while after a miss, so the next step drops onto their board by itself (and the coins drop like any step). */
 function stuckSteps() {
@@ -842,7 +844,7 @@ function stepTry(p, q, qi, typed, ok, steps) {
         let plus = Math.max(2, Math.round(V.coinsFor(1) * V.STEP_PAY[Math.max(1, Math.min(p.sp, V.STEP_PAY.length - 1))])); const x2 = [];
         if (bonusOn()) { plus *= 2; x2.push("bonus"); }
         p.st = 1; classRight(); let gm = null;
-        if (mk()) { gm = modeRight(Object.keys(H.players).find((x) => H.players[x] === p), p, q, plus, true, x2); plus = gm.plus; } else p.c += plus;
+        if (mk()) { gm = modeRight(Object.keys(H.players).find((x) => H.players[x] === p), p, q, plus, true, x2, p.rl === p.qn || p.sp > 0); plus = gm.plus; } else p.c += plus;
         const hack = !mk() && p.sp <= 1; if (hack) p.h = Math.min(V.MAX_HACKS, p.h + 1);
         if (last) { last.fx = 1; last.sp = p.sp; }
         p.fb = { q: p.qn, ok: true, y: typed, a: "", plus, x2, box: null, second: 1, steps: p.sp, hack: hack ? 1 : 0, ...(gm ? { gm } : {}) };
@@ -1355,7 +1357,7 @@ function view(id, order) {
         vs: p.vs || 0, top: p.top, cb: (p.cbv = comebackRank(rank, order) ? 1 : 0), code: p.code, need: rd || ex ? false : !p.code, exit: ex ? exitView(id) : null, cd: +p.cd || 0, q: ex ? null : rd ? (rd.res[id] ? null : { n: redoN(), c: rq.c, t: rq.q, f: F.formOf(rq), ch: rq.ch || null }) : q ? Object.assign({ n: p.qn, c: q.c, t: q.q, f: F.formOf(q), ch: q.ch || null }, medOn() ? { md: +q.lv || 2 } : {}) : null, mdp: !ex && !rd && medNeed(p) ? medTiers() : null, redo: rd ? 1 : 0, best: p.best, cr: p.cr, fb: p.fb, nk: p.nk || null, hk: p.hk, hit: p.hit,
         tm: teamsOn() ? (() => { const ts = teamScores(), at = ts.findIndex((x) => x.t === (+p.tm || 0)), me = ts[at]; p.tmc = me ? me.c : 0; return me ? { ic: me.ic, nm: me.nm, c: me.c, rank: at + 1, of: ts.length, mates: me.ids.filter((x) => x !== id).map((x) => P(x).nm) } : null; })() : null,
         targets: mk() ? [] : order.filter((x) => x.id !== id && !mates(p, x)).map((x) => ({ id: x.id, nm: x.nm, av: x.av, lk: x.lk || "", vs: x.vs || 0, c: x.c, sh: shielded(x) ? 1 : 0, g: p.g[x.id] || [], sbs: (+x.sbs || 0) > Date.now() ? 1 : 0, spy: (p.spy || {})[x.id] ? V.spyShow(x.code, p.spy[x.id]) : "" })),
-        res: H.status === "done" ? results(p) : null,
+        res: H.status === "done" ? results(p) : null, ...(mk() && H.status === "done" ? { grow: MC.growth(p.lg || [], { best: p.best, ef: (p.gs && p.gs.ef) || 0, pb: p.pb ? 1 : 0, unit: unitNm() }).map(([i, t, s]) => ({ i, t, s })) } : {}),
         // profile: their own level, XP, banked coins and next lock (never anyone else's), what they can wear, and the comeback tools
         pf: livePf(p), plk: p.plk || null, avo: avOpen(p), sko: skOpen(p), gr: profOn() && !p.gr ? 1 : 0, bsp: +p.bsp || 0, bkr: p.bkr || null };
 }
@@ -1403,7 +1405,9 @@ async function openRoom() {
     try {
         const { set, qs } = await setQuestions(meta);
         const inSet = qs.length;
-        if (choice.med) await medPools(qs);
+        const isMode = choice.gm && choice.gm !== "vault", med = isMode ? choice.mmed !== false : !!choice.med;   // on by default in the new modes, off in Vault Raid
+        if (med) await medPools(qs);
+        const medUse = med && (!isMode || new Set(qs.map((q) => +q.lv || 2)).size > 1);   // a set with only one level has nothing to pick from
         const roster = (A.rosters()[A.S.period] || []).filter(Boolean), names = choice.names === "roster" ? V.shortNames(roster) : [];
         if (choice.names === "roster" && !names.length) throw new Error("There is no class list for " + A.S.period + " period. Add one on the Rosters page, or let students type a name.");
         let code = "";
@@ -1413,7 +1417,7 @@ async function openRoom() {
         keepSet(A.S.period, meta.id);   // the set a game was played with is this period's pick next time
         const gmk = choice.gm && choice.gm !== "vault" && MC.modeOf(choice.gm).k === choice.gm ? choice.gm : "";
         H = { v: 1, ...(gmk ? { gmk, gm: null } : {}), code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, qset: inSet, mode: choice.names, names, taken: [],
-            opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof, med: !!choice.med, teams: !!choice.teams, fs: choice.fs !== false, ...(gmk ? { sab: false, dj: false, teams: gmk === "grab", goal: 0 } : {}) }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
+            opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof, med: medUse, teams: !!choice.teams, fs: choice.fs !== false, ...(gmk ? { sab: false, dj: false, teams: gmk === "grab", goal: 0 } : {}) }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
             host: PAGE, hb: Date.now(), at: Date.now(), be };
         await RM().save("rooms/" + code, roomDoc());
         if (H.opts.prof !== false) { try { PF = await loadKids(A.store().rooms, H.per); } catch (e) { PF = {}; } pfFor = code; }
@@ -1432,9 +1436,14 @@ function startMode() {
     const k = mk(), n = Object.keys(H.players).length; H.gm = MC.newState(k, { now: H.t0, n, tn: H.tn || 1 });
     Object.values(H.players).forEach((p) => { p.gs = MC.newPlayer(k); p.ga = null; });
 }
+/** A student's best game is kept by mode and length ("reef10"), so a long game never beats a short one. "" with no time limit. */
+const pbKey = () => (mk() && H.ends && H.t0 ? mk() + Math.max(1, Math.round((H.ends - H.t0) / 60000)) : "");
 function endGame() {
     if (!H || H.status !== "play") return;
-    if (mk()) MC.finish(mk(), H.gm, H.players);
+    if (mk()) {
+        MC.finish(mk(), H.gm, H.players); H.pbk = pbKey();
+        Object.values(H.players).forEach((p) => { const k = profOn() && kidOf(p), was = (H.pbk && k && k.best && k.best.m && +k.best.m[H.pbk]) || 0; p.pb = was > 0 && p.c > was ? 1 : 0; });
+    }
     H.status = "done"; H.show = null; endArm = 0; feed("Game over", "end");
     flush(everyone()); saveSoon(true);
     if (H.opts.save) saveResults();
@@ -2393,6 +2402,7 @@ function setupRest(p) {
     const gm = choice.gm !== "vault" ? choice.gm : "", some = (...l) => p.append(...l.filter(Boolean));
     p.append(sec("Length"), chips(LENGTHS.map(([m, t]) => [m, m ? (m === choice.mins ? m + " min" : String(m)) : "No limit", t]), choice.mins, (v) => { choice.mins = v; }, "Game length"));
     some(sec("Mode"),
+        gm ? check("Bronze / Silver / Gold", choice.mmed !== false, (v) => { choice.mmed = v; if (v) wantBank(); }, choice.mmed !== false ? "Before each question a student picks Bronze (on-ramp), Silver (on level) or Gold (stretch). Harder ones earn more in the game. Bank problems on the set's standards fill in the levels it is short of." : "Off: every student gets the set's questions in a mixed order.") :
         check("Bronze / Silver / Gold", choice.med, (v) => { choice.med = v; if (v) wantBank(); }, choice.med ? "Before each question a student picks Bronze (on-ramp, " + V.coinsFor(1) + " coins), Silver (on level, " + (V.coinsFor(1) + MED_EXTRA) + ") or Gold (stretch, " + (V.coinsFor(1) + 2 * MED_EXTRA) + "), plus the streak. A miss costs nothing. Bank problems on the set's standards fill in the levels it is short of." : "Each student picks their level per question"),
         gm ? null : check("Teams of 3-4", choice.teams, (v) => { choice.teams = v; }, choice.teams ? "Students are put in teams as they join, mixed by level. Tap a student's team to move them before you start. A team's score is its players' coins, and nobody can hack or sabotage a teammate." : "Mixed by level as they join"),
         gm === "grab" ? el("p", "gpnote", "Island Grab always plays in teams of 3 or 4, mixed by level as students join. In the waiting room you can move anyone.") : null);

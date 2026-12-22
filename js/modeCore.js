@@ -25,8 +25,8 @@ export const MODES = [
         how: [["💡", "Answer right to earn troops. Streaks earn more."], ["🏝️", "Tap the map: claim a land next to yours, or guard one you own."], ["🎲", "Attacks roll dice. More troops means better odds."]],
         about: "Teams start in their own harbors. A right answer earns 3 troops (more on a streak), and the student spends them on the map: claim a wild land, attack another team, or guard a land they own. Battles roll dice like the classic board game, and the student sees the odds first. Holding a whole island earns the team extra troops. A team's harbor can't be taken, so nobody is ever knocked out. The team with the most land when time runs out wins." },
     { k: "kraken", nm: "Kraken", ic: "🐙", unit: "points", tag: "The whole class against one sea monster.", kind: "Whole class",
-        how: [["💡", "Answer right to earn a move on the ship."], ["💥", "Fire the cannons, raise the shield or repair the ship."], ["👀", "Watch the board. When a big slam is coming, raise the shield!"]],
-        about: "The whole class crews one ship. Each right answer earns a move: fire the cannons, raise the shield, or repair the ship. The Kraken hits back about every 20 seconds, and every third hit is a big slam the class can see coming. Beat it and a stronger one comes up. If the ship goes under, the crew pulls it back up and the Kraken heals a little, so the game never ends early. It adjusts to the size and pace of the class." },
+        how: [["💡", "Answer right to earn a move on the ship."], ["💥", "Fire the cannons, raise the shield or repair the ship."], ["⚖️", "Keep the ship above half. If it sinks, the Kraken gets a point and heals."]],
+        about: "The whole class crews one ship. Each right answer earns a move: fire the cannons, raise the shield, or repair the ship. The Kraken hits back about every 20 seconds, and every third hit is a big slam the class can see coming. It is crew against Kraken: every Kraken beaten is a point for the crew, and every time the ship goes under is a point for the Kraken, which also heals all the way. A badly hurt ship (under half) fires at half power, so firing alone loses. Whoever is ahead when time runs out wins. It adjusts to the size and pace of the class, and no student loses points." },
     { k: "reef", nm: "Reef Builder", ic: "🪸", unit: "shells", tag: "Buy sea creatures that pay you on every right answer.", kind: "Solo",
         how: [["💡", "Answer right to earn shells."], ["🐠", "Buy creatures. Each one pays you on every right answer after."], ["🐋", "Buy small now, or save for something big. More kinds pay a bonus."]],
         about: "Right answers earn shells. Students spend them on eight sea creatures, and every creature they own pays again on each right answer after that. The choice is the math: a small one now, or save for a big one. The score is every shell a student has ever earned, so spending never lowers it. Nobody can take anything from anyone." },
@@ -95,6 +95,9 @@ export function odds(a, d) {
 
 /* ---------- Kraken ---------- */
 export const HIT_MS = 20000, SLAM_EVERY = 3;
+const HARD = 2.05;   // set so a class that only fires loses, and one that shields and repairs in time wins (tools/board/modes-sim.mjs)
+export const HURT = 50;   // under this, the ship is badly hurt and its cannons do half damage
+export const firePower = (G) => (G && G.hull < HURT ? 0.5 : 1);
 const FIRE = 10, SHIELD = 130, REPAIR = 100;   // a shield or repair is this many percent of the ship, shared by the class
 export const KRAKENS = ["The Kraken", "Ink Fury", "Storm Beak", "The Deep King", "Old Eight Arms", "The Abyss"];
 const crew = (n) => Math.max(3, +n || 0);
@@ -102,7 +105,7 @@ function nextHit(G, now, wait) {
     G.hn = (+G.hn || 0) + 1; G.big = G.hn % SLAM_EVERY === 0 ? 1 : 0; G.nx = now + (wait || HIT_MS);
     // It hits about as hard as the class can keep up with: a slower class gets a gentler Kraken.
     const pace = G.hn <= 1 ? 0.7 : clamp((+G.rs || 0) / (crew(G.pn) * 0.33), 0.5, 1.2);
-    G.dm = Math.round((G.big ? 26 : 12) * pace * (1 + 0.12 * (G.lv - 1))); G.rs = 0;
+    G.dm = Math.round((G.big ? 26 : 12) * HARD * pace * (1 + 0.07 * (G.lv - 1)) * Math.max(0.8, 1 - 0.1 * (+G.ease || 0))); G.rs = 0;
 }
 function spawn(G, now) {
     const n = crew(G.pn), mins = Math.max(0.5, (now - G.t0) / 60000);
@@ -115,17 +118,21 @@ export function tick(k, G, o) {
     const dm = G.dm, ab = Math.min(G.sh, dm), big = G.big; G.sh = r1(G.sh - ab); G.hull = r1(G.hull - (dm - ab)); G.pn = o.n;
     G.hit = { t: o.now, dm: r1(dm - ab), ab: r1(ab), big };
     let feed = big ? (ab >= dm ? "SLAM! The shield held!" : "SLAM! The ship took " + Math.round(dm - ab) + " damage") : ab >= dm ? "The shield blocked the Kraken" : "The Kraken hit the ship: " + Math.round(dm - ab) + " damage";
-    if (G.hull <= 0) { G.hull = 60; G.sh = 20; G.hp = Math.min(G.mx, r1(G.hp + G.mx * 0.2)); G.sunk = (+G.sunk || 0) + 1; G.hit.sunk = 1; feed = "The ship went under! The crew pulled it back up, but the Kraken healed."; }
+    if (G.hull <= 0) { G.hull = 100; G.sh = 20; G.hp = G.mx; G.sunk = (+G.sunk || 0) + 1; G.ease = (+G.ease || 0) + 1; G.hit.sunk = 1; feed = "The ship went under! A point for the Kraken, and it healed. The crew has a new ship."; }
     nextHit(G, o.now); return { feed, k: "event" };
 }
 
+/** Who is ahead: 1 the crew, -1 the Kraken, 0 even. */
+export const crewLead = (G) => Math.sign((+G.kd || 0) - (+G.sunk || 0));
+
 /* ---------- Reef Builder ---------- */
-/** [key, name, price of the first one, what one pays on every right answer]. Each one after costs 40% more. */
-export const CREATURES = [["coral", "Coral", 15, 4], ["clown", "Clownfish", 40, 8], ["crab", "Crab", 80, 14], ["turtle", "Sea turtle", 150, 24], ["octo", "Octopus", 260, 38], ["dolphin", "Dolphin", 430, 60], ["shark", "Shark", 700, 95], ["whale", "Whale", 1100, 150]];
-export const COPY_MAX = 5;
-export const priceOf = (gs, i) => Math.max(1, Math.round((CREATURES[i][2] * Math.pow(1.4, gs.it[i]) * (gs.half ? 0.5 : 1)) / 5) * 5);
+/** [key, name, price of the first one, what one pays on every right answer]. Each one after costs half again. */
+/* The curve is kept flat on purpose (Dec 21 audit: the first one ran away to 15 times the middle student in 20 minutes). */
+export const CREATURES = [["coral", "Coral", 10, 2], ["clown", "Clownfish", 25, 3], ["crab", "Crab", 45, 4], ["turtle", "Sea turtle", 65, 5], ["octo", "Octopus", 90, 7], ["dolphin", "Dolphin", 120, 8], ["shark", "Shark", 150, 10], ["whale", "Whale", 200, 12]];
+export const COPY_MAX = 3;
+export const priceOf = (gs, i) => Math.max(1, Math.round((CREATURES[i][2] * Math.pow(1.5, gs.it[i]) * (gs.half ? 0.5 : 1)) / 5) * 5);
 export const kindsOf = (gs) => gs.it.filter((n) => n > 0).length;
-export const varietyOf = (gs) => { const n = kindsOf(gs); return n >= 8 ? 0.5 : n >= 4 ? 0.2 : 0; };
+export const varietyOf = (gs) => { const n = kindsOf(gs); return n >= 8 ? 0.25 : n >= 4 ? 0.1 : 0; };
 /** What this reef pays on a right answer. */
 export const payOf = (gs) => Math.round(sum(gs.it.map((n, i) => n * CREATURES[i][3])) * (1 + varietyOf(gs)));
 
@@ -145,12 +152,12 @@ export function newState(k, o) {
     return G;
 }
 export function newPlayer(k) {
-    return k === "grab" ? { tr: 0, cap: 0, used: 0 } : k === "kraken" ? { mv: 0, pw: 0, f: 0, s: 0, r: 0 } : k === "reef" ? { w: 0, it: CREATURES.map(() => 0), half: 0 } : k === "dive" ? { d: 0, h: 0, air: 0, best: 0, dv: 0, x2: 0 } : null;
+    return k === "grab" ? { tr: 0, cap: 0, used: 0, ef: 0 } : k === "kraken" ? { mv: 0, pw: 0, f: 0, s: 0, r: 0, ef: 0 } : k === "reef" ? { w: 0, it: CREATURES.map(() => 0), half: 0, ef: 0 } : k === "dive" ? { d: 0, h: 0, air: 0, best: 0, dv: 0, x2: 0, ef: 0 } : null;
 }
 /** The troops a right answer earns: { n, why: [[text, troops]] }. */
 export function troopsFor(G, t, o) {
     if (o.half) return { n: o.dbl ? 4 : 2, why: [["Second try", 2]] };
-    const why = [["Right answer", TROOPS_RIGHT]], isl = islesOf(G, t).length;
+    const why = [[o.fix ? "Fixed it" : "Right answer", TROOPS_RIGHT]], isl = islesOf(G, t).length;
     if (o.st >= 5) why.push(["5 in a row", 2]); else if (o.st >= 3) why.push(["3 in a row", 1]);
     if (o.lv > 1) why.push([o.lv > 2 ? "Gold question" : "Silver question", o.lv - 1]);
     if (isl) why.push([isl > 1 ? isl + " whole islands" : "Whole island", isl]);
@@ -161,7 +168,7 @@ export function troopsFor(G, t, o) {
 export function lastTeam(G) { const s = Array.from({ length: G.tn }, (_, t) => landScore(G, t)), lo = Math.min(...s); return s.length > 1 && s.filter((x) => x === lo).length === 1 ? s.indexOf(lo) : -1; }
 /**
  * A right answer. o: { plus (the usual coins: 10, more on a streak, doubled in a bonus round), st (streak), lv (1 to 3),
- * half (a fix on a later try), dbl (bonus round), behind (catch-up boost), t (team), n (players), now, rand }.
+ * half (a fix after a quick guess), fix (a fix after a real try: it pays in full, only the streak is gone), dbl (bonus round), behind (catch-up boost), t (team), n (players), now, rand }.
  * Adds to the player's score and returns what they earned, for their screen.
  */
 export function right(k, G, p, o) {
@@ -183,6 +190,34 @@ export function right(k, G, p, o) {
         return r;
     }
     return { plus };
+}
+/* Effort (Dec 21 audit: a student who works slowly or misses a lot hardly got to play). Every question a student gets right
+   or gives a real try (js/liveRoom.js decides: not a quick guess) fills one of three dots; three dots earn a bonus. */
+export const EFFORT_EVERY = 3;
+export const EFFORT = { grab: "2 troops", kraken: "a move", reef: "10 shells", dive: "an air tank" };
+/** Counts one. Returns the bonus's words when it filled the dots, or "". */
+export function effort(k, G, p) {
+    const gs = p.gs || (p.gs = newPlayer(k)); if (!EFFORT[k]) return ""; gs.ef = (+gs.ef || 0) + 1; if (gs.ef % EFFORT_EVERY) return "";
+    if (k === "grab") gs.tr = Math.min(TROOP_MAX, gs.tr + 2);
+    if (k === "kraken") { gs.mv++; gs.pw = r1(gs.pw + 1); }
+    if (k === "reef") { gs.w += 10; p.c += 10; }
+    if (k === "dive") { if (gs.air) { p.c += 10; return "10 points banked"; } gs.air = 1; }
+    return EFFORT[k];
+}
+/**
+ * What a student did well, best first, for the end screen in place of a low place. lg: their answers [{ ok, fx }],
+ * o: { best (streak), ef, pb (a new personal best) }. Only true things, and there is always at least one.
+ */
+export function growth(lg, o = {}) {
+    const out = [], n = lg.length, h = Math.floor(n / 2), pc = (l) => Math.round(100 * l.filter((x) => x.ok).length / Math.max(1, l.length)), a = pc(lg.slice(0, h)), b = pc(lg.slice(h)), fx = lg.filter((x) => !x.ok && x.fx).length, r = lg.filter((x) => x.ok).length;
+    if (o.pb) out.push(["🏅", "Your best game yet!", "More " + (o.unit || "points") + " than any game you've played in this mode."]);
+    if (n >= 6 && b >= a + 10) out.push(["📈", "You got stronger as you played", a + "% right in the first half, " + b + "% in the second."]);
+    if (n >= 2 && r === n) out.push(["💯", "You got every one right", n + " for " + n + " on the first try."]);
+    if (fx) out.push(["🔧", fx === 1 ? "You fixed a miss" : "You fixed " + fx + " misses", "You didn't quit on " + (fx === 1 ? "it." : "them.")]);
+    if (o.best >= 3) out.push(["🔥", o.best + " in a row", "Your longest streak today."]);
+    if (o.ef >= 2) out.push(["💪", "You gave " + o.ef + " questions a real try", "That's what makes you better."]);
+    if (!out.length) out.push(r ? ["⭐", r === 1 ? "You got one right" : "You got " + r + " right", "Every one counts."] : ["👋", "Thanks for playing", "Come back and try for a streak."]);
+    return out;
 }
 /** A miss on the first try. Only Deep or Done does anything: the sub comes up with half (an air tank saves the dive). */
 export function miss(k, G, p) {
@@ -233,13 +268,13 @@ export function act(k, G, p, cmd, o) {
         if (cmd === "r" && G.hull >= 100) return no("The ship is already in perfect shape. Fire or raise the shield!"); if (cmd === "s" && G.sh >= 60) return no("The shield is at full strength. Fire or repair!");
         gs.mv--; gs.pw = gs.mv ? r1(gs.pw - pw) : 0; gs[cmd]++;
         if (cmd === "f") {
-            const v = Math.max(1, Math.round(FIRE * pw)); r.v = v; G.hp = r1(G.hp - v); G.sf += v; G.ev = (G.ev || []).concat([{ t: o.now, v }]).slice(-6);
+            const v = Math.max(1, Math.round(FIRE * pw * firePower(G))); r.v = v; G.hp = r1(G.hp - v); G.sf += v; G.ev = (G.ev || []).concat([{ t: o.now, v }]).slice(-6);
             if (G.hp <= 0) {
-                const nm = KRAKENS[(G.lv - 1) % KRAKENS.length]; G.kd++; r.kill = 1; r.pts = 20; Object.values(o.players || {}).forEach((x) => { if (x !== p) x.c += 10; });
+                const nm = KRAKENS[(G.lv - 1) % KRAKENS.length]; G.kd++; G.ease = 0; r.kill = 1; r.pts = 20; Object.values(o.players || {}).forEach((x) => { if (x !== p) x.c += 10; });
                 G.lv++; G.pn = o.n || G.pn; spawn(G, o.now); G.hull = Math.min(100, r1(G.hull + 25)); nextHit(G, o.now, 25000); G.won = o.now; r.fk = "win"; r.feed = "The class beat " + nm + "! @ fired the last shot. +10 for everyone";
             }
         } else if (cmd === "s") { const v = r1((SHIELD / crew(G.pn)) * pw); if (G.big && G.sh < G.dm) { r.pts = 8; r.clutch = 1; } G.sh = Math.min(60, r1(G.sh + v)); G.ss += v; r.v = v; }
-        else { const v = r1((REPAIR / crew(G.pn)) * pw); if (G.hull < 40) { r.pts = 8; r.clutch = 1; } G.hull = Math.min(100, r1(G.hull + v)); G.sr += v; r.v = v; }
+        else { const v = r1((REPAIR / crew(G.pn)) * pw); if (G.hull < HURT) { r.pts = 8; r.clutch = 1; } G.hull = Math.min(100, r1(G.hull + v)); G.sr += v; r.v = v; }
         p.c += r.pts; return r;
     }
     if (k === "reef") {
@@ -247,7 +282,7 @@ export function act(k, G, p, cmd, o) {
         if (gs.it[i] >= COPY_MAX) return no("Your reef is full of " + C[1] + ". Try another creature."); const cost = priceOf(gs, i);
         if (gs.w < cost) return no("You need " + (cost - gs.w) + " more shells for that."); const was = payOf(gs), kinds = kindsOf(gs);
         gs.w -= cost; gs.half = 0; gs.it[i]++; const r = { ok: 1, k: "buy", i, cost, pay: payOf(gs), was, first: gs.it[i] === 1 ? 1 : 0 };
-        if (kindsOf(gs) !== kinds && (kindsOf(gs) === 4 || kindsOf(gs) === 8)) r.bonus = kindsOf(gs) === 8 ? 50 : 20;
+        if (kindsOf(gs) !== kinds && (kindsOf(gs) === 4 || kindsOf(gs) === 8)) r.bonus = kindsOf(gs) === 8 ? 25 : 10;
         if (i >= 5 && r.first) { r.fk = "box"; r.feed = "A " + C[1].toLowerCase() + " moved into @'s reef"; } r.room = 0; return r;
     }
     if (k === "dive") {
