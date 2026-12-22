@@ -50,6 +50,7 @@ body.hl-on>.pbar,body.hl-on>#main{display:none}
 /* a class game that is open, or XP from one */
 .hl-note{--from:translate(-50%,-10px);position:absolute;left:50%;top:calc(var(--hd,56px) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 32px);padding:9px 10px 9px 16px;border-radius:16px;background:rgba(8,27,69,.96);border:1px solid rgba(242,179,61,.6);box-shadow:0 10px 30px rgba(2,6,20,.5);line-height:1.25;z-index:2}
 @media(min-width:60em){.hl-note{top:calc(6px + var(--st))}}   /* in the header row when there is room, so it never covers a machine */
+@media(max-width:59.9em){.hl.docked .hl-note{padding:5px 6px 5px 14px}.hl.docked .hl-note p{min-width:0}.hl.docked .hl-note b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hl.docked .hl-note b+span{display:none}}   /* one line at a machine, so its sign shows */
 .hl-note p{padding-right:4px}.hl-note b{display:block;font-weight:700}.hl-note span{font-size:.875rem;color:var(--soft)}
 
 .hl-prompt{--from:translate(-50%,10px);position:absolute;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--glass);border:2px solid var(--c)!important;border-radius:18px;padding:10px 20px 10px 12px;text-align:left;width:max-content;max-width:calc(100% - 32px);line-height:1.25}

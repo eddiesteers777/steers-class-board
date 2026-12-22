@@ -133,6 +133,7 @@ async function call(data, keepalive) {
 /* ---------- drawing ---------- */
 function draw() {
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
+    if (S.arcade && !(S.step === "home" && S.view === "arcade")) S.arcade.shut();   // Dec 22: the 3D hall never stays up over another page (their code was reset, for one)
     const main = $("main"), me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
     if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", S.teach ? "Sign out" : "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();

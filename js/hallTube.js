@@ -1,5 +1,5 @@
-/* The glass on every cabinet. tv(T, map, lines, bn) -> a material: map is the small picture (its size is read from the picture itself),
-   lines how many scan lines, bn the two squash-and-stretch slots shared with the machine (see bouncy() in hall.js).
+/* The glass on every machine in the Arcade Hall. tv(T, map, lines, bn) -> a material: map is the small picture (its size is read from the picture itself),
+   lines how many scan lines, bn the two squash-and-stretch slots shared with the machine (see bouncy() in js/hall3d.js).
    uniforms.k.value is how bright the tube is (0.8 dozing .. 1.12). Two looks at the picture, one sharp and one small and blurred (its own
    smaller copy, which the graphics chip already makes), give the glow. Black stays black: nothing is added to a dark tube but the window. */
 const BUMP = "for(int i=0;i<2;i++){vec2 b=q.xz-bn[i].xy;if(dot(b,b)<bn[i].z){q.y*=1.+bn[i].w;q.xz=bn[i].xy+b*(1.-bn[i].w*.6);}}";

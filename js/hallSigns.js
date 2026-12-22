@@ -1,9 +1,12 @@
-/* Every painted sign that isn't on a cabinet: My work, My path, the Store, My stats, the leaderboard's crest and desk, posters, and the
-   glowing words. Drawn once on two picture sheets. sheet.put(w, h, draw) -> where it is; part(rect, W, H, x, y, w, h) -> a piece of it. */
+/* Every painted sign that isn't on a cabinet: the Game list, the leaderboard's crest and desk, the posters, and the glowing words.
+   boards(sh, D) -> { list, name, back (the Game list's face, its name and its back), desk, crest, front (the leaderboard's desk top, its name, the desk's
+   front), left, right, up, down (its button tops) }; D.games: [{ id, t, c }] in the order they stand. posters(sh) -> nine posters. neon, neonLogo and
+   lights go on the sheet for light. Drawn once, on two picture sheets: sheet.put(w, h, draw) -> where it is; part() -> a piece of it. */
+import { STOPS, midRow, isCab, X, Z } from "./hallStops.js?v=1";
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2;
-const NV = "#081B45", BL = "#173F86", LT = "#B9D3EE", AM = "#F2B33D", CR = "#FFF6DF", GR = "#46D08A", INK = "#1B1300", DEEP = "#0B2559", SOFT = "#4A5B7C";
+const NV = "#081B45", LT = "#B9D3EE", AM = "#F2B33D", CR = "#FFF6DF", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DARK = "#050E28";
 const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
-export const part = (r, W, H, x, y, w, h) => { const u = (r.u1 - r.u0) / W, v = (r.v1 - r.v0) / H; return { u0: r.u0 + x * u, u1: r.u0 + (x + w) * u, v1: r.v1 - y * v, v0: r.v1 - (y + h) * v }; };
+const part = (r, W, H, x, y, w, h) => { const u = (r.u1 - r.u0) / W, v = (r.v1 - r.v0) / H; return { u0: r.u0 + x * u, u1: r.u0 + (x + w) * u, v1: r.v1 - y * v, v0: r.v1 - (y + h) * v }; };
 
 /* ---------- words that always fit ---------- */
 const font = (g, wt, s, f = FB) => { g.font = wt + " " + s + "px " + f; };
@@ -12,8 +15,6 @@ export function fits(g, t, w, s, wt = 700, f = FB, least = s * 0.62) {
     let z = s; for (;;) { font(g, wt, z, f); if (g.measureText(t).width <= w) return t; if (z - 1 < least) break; z -= 1; }
     let k = t; while (k.length > 1 && g.measureText(k.trimEnd() + "\u2026").width > w) k = k.slice(0, -1); return k.trimEnd() + "\u2026";
 }
-const rowsOf = (g, t, w, most) => { const out = []; let row = ""; for (const k of t.split(" ")) { if (row && g.measureText(row + " " + k).width > w) { out.push(row); row = k; } else row = row ? row + " " + k : k; } out.push(row); if (out.length > most) { out.length = most; let q = out[most - 1]; while (q && g.measureText(q + "\u2026").width > w) q = q.slice(0, -1).trimEnd(); out[most - 1] = q + "\u2026"; } return out; };
-const many = (n) => (+n).toLocaleString("en-US");
 const box = (g, x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
 const down = (g, h, stops, y = 0) => { const a = g.createLinearGradient(0, y, 0, y + h); stops.forEach(([o, c]) => a.addColorStop(o, c)); return a; };
 const say = (g, t, x, y, c, al = "left") => { g.fillStyle = c; g.textAlign = al; g.textBaseline = "alphabetic"; g.fillText(t, x, y); };
@@ -21,89 +22,66 @@ const say = (g, t, x, y, c, al = "left") => { g.fillStyle = c; g.textAlign = al;
 const mid = (g, t, x, y, c, al = "center") => { g.textBaseline = "alphabetic"; const m = g.measureText("H"); say(g, t, x, y + m.actualBoundingBoxAscent / 2, c, al); };
 
 /* ---------- little pictures, drawn round 0, 0 about 100 across ---------- */
-const star = (g, r, k = 0.46) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * k : r; g.lineTo(q * Math.cos(a), q * Math.sin(a)); } g.closePath(); };
+const poly = (g, p, c) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fill(); };
+const line = (g, p, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.beginPath(); p.forEach(([x, y]) => g.lineTo(x, y)); g.stroke(); };
 const PIC = {
-    star(g, c) { g.fillStyle = g.strokeStyle = c; g.lineJoin = "round"; g.lineWidth = 12; star(g, 40); g.fill(); g.stroke(); },
-    clip(g, c) { g.strokeStyle = c; g.lineWidth = 10; g.lineJoin = g.lineCap = "round"; g.beginPath(); g.roundRect(-32, -36, 64, 80, 10); g.stroke(); g.fillStyle = c; g.beginPath(); g.roundRect(-17, -46, 34, 20, 7); g.fill(); g.beginPath(); g.moveTo(-15, 7); g.lineTo(-4, 19); g.lineTo(17, -7); g.stroke(); },
-    route(g, c) { g.strokeStyle = g.fillStyle = c; g.lineWidth = 10; g.lineCap = "round"; g.beginPath(); g.arc(-26, 32, 9, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(-10, 32); g.lineTo(16, 32); g.arc(16, 15, 17, Math.PI / 2, -Math.PI / 2, true); g.lineTo(-14, -2); g.arc(-14, -17, 15, Math.PI / 2, (3 * Math.PI) / 2); g.lineTo(4, -32); g.stroke(); g.beginPath(); g.arc(26, -32, 12, 0, TAU); g.fill(); },
     cup(g, c) { g.fillStyle = g.strokeStyle = c; g.lineWidth = 8; g.lineJoin = g.lineCap = "round"; g.beginPath(); g.moveTo(-26, -40); g.lineTo(26, -40); g.lineTo(23, -10); g.quadraticCurveTo(18, 12, 0, 14); g.quadraticCurveTo(-18, 12, -23, -10); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-28, -32); g.quadraticCurveTo(-46, -30, -42, -14); g.quadraticCurveTo(-38, -2, -22, -2); g.moveTo(28, -32); g.quadraticCurveTo(46, -30, 42, -14); g.quadraticCurveTo(38, -2, 22, -2); g.stroke(); g.fillRect(-5, 12, 10, 16); g.beginPath(); g.roundRect(-22, 27, 44, 14, 4); g.fill(); },
-    coin(g, c) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, 44, 0, TAU); g.fill(); g.strokeStyle = "rgba(27,19,0,.42)"; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 33, 0, TAU); g.stroke(); g.fillStyle = "rgba(27,19,0,.75)"; star(g, 20); g.fill(); },
+    // one for each game: dark on the machine's own color (b)
+    climb(g, c, b) { poly(g, [[-48, 40], [-4, -30], [10, -8], [19, -20], [50, 40]], c); poly(g, [[-4, -30], [-18, -8], [-8, -13], [-1, -5], [6, -14]], b); line(g, [[-4, -30], [-4, -48]], c, 6); poly(g, [[-2, -50], [20, -42], [-2, -33]], c); },
+    blitz(g, c) { poly(g, [[12, -48], [-30, 8], [-5, 8], [-14, 48], [30, -12], [5, -12]], c); },
+    golf(g, c) { g.fillStyle = c; g.beginPath(); g.ellipse(14, 38, 32, 9, 0, 0, TAU); g.fill(); line(g, [[14, 36], [14, -42]], c, 8); poly(g, [[14, -46], [-30, -28], [14, -10]], c); g.beginPath(); g.arc(-34, 28, 12, 0, TAU); g.fill(); },
+    bridge(g, c) { line(g, [[-42, -4], [42, -4]], c, 10); poly(g, [[0, 0], [-21, 42], [21, 42]], c); for (const x of [-42, 14]) box(g, x, -40, 28, 28, 6, c); },   // level: the same on both sides
+    drop(g, c) { for (const [x, y] of [[-45, 16], [-14, 16], [17, 16], [-45, -15], [17, -46]]) box(g, x, y, 28, 28, 6, c); line(g, [[20, -6], [31, 4], [42, -6]], c, 7); },
+    merge(g, c, b) { for (const [x, y, w, t] of [[-44, -44, 40, "2"], [4, -44, 40, "2"], [-26, 6, 52, "4"]]) { box(g, x, y, w, 40, 9, c); font(g, 800, 32, FT); mid(g, t, x + w / 2, y + 20, b); } },   // 2 and 2 make 4
+    grid(g, c, b) { for (let i = 0; i < 9; i++) { const x = -45 + (i % 3) * 31, y = -45 + Math.floor(i / 3) * 31; box(g, x, y, 28, 28, 6, c); if (i === 4) line(g, [[x + 7, y + 15], [x + 12, y + 20], [x + 21, y + 9]], b, 5); } },
 };
-const pic = (g, id, x, y, s, c) => { g.save(); g.translate(x, y); g.scale(s / 100, s / 100); PIC[id](g, c); g.restore(); };
+const pic = (g, id, x, y, s, c, b) => { g.save(); g.translate(x, y); g.scale(s / 100, s / 100); PIC[id](g, c, b); g.restore(); };
 /** The ring anchor from brand/logo.svg: [line, color, width], in a 512 square. */
 const LOGO = [["M400.2 336.1 A170 170 0 0 1 111.8 336.1", AM, 30], ["M101.9 317.8 A170 170 0 0 1 101.9 174.2", "#2F66C4", 30], ["M410.1 174.2 A170 170 0 0 1 410.1 317.8", "#2F66C4", 30], ["M353 190 A112 112 0 0 1 358.3 291.6", LT, 28], ["M153.7 291.6 A112 112 0 0 1 159 190", LT, 28], ["M352 303.7 A112 112 0 0 1 160 303.7", "#F8F6F0", 28], ["M256 160 L256 344", "#F8F6F0", 28], ["M204 200 L308 200", "#F8F6F0", 24]];
 
-/* ---------- the two lit boards ---------- */
-/** The board's back, its badge and its heading. */
-function wall(g, w, h, id, title, note, c) {
-    g.fillStyle = down(g, h, [[0, "#1A4796"], [0.5, "#0F2E69"], [1, "#081B45"]]); g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(185,211,238,.09)"; g.lineWidth = 26; for (const r of [150, 220, 290]) { g.beginPath(); g.arc(w - 70, 20, r, 0, TAU); g.stroke(); }
-    box(g, 48, 44, 104, 104, 26, c); pic(g, id, 100, 96, 62, INK); font(g, 800, 82, FT); say(g, title, 178, 108, "#FFFFFF"); font(g, 600, 35); say(g, note, 182, 151, mix(c, "#FFFFFF", 0.3));
-}
-const sheetCard = (g, x, y, w, h, bar) => { box(g, x, y + 8, w, h, 26, "rgba(3,10,30,.45)"); box(g, x, y, w, h, 26, "#F8FAFE"); g.save(); g.beginPath(); g.roundRect(x, y, w, h, 26); g.clip(); g.fillStyle = bar; g.fillRect(x, y, w, 12); g.restore(); };
-function work(g, w, h, L) {
-    const n = L.length; wall(g, w, h, "clip", "My work", n ? "Due soonest first" : "Nothing due", AM);
-    font(g, 700, 36); const pt = n ? n + " to do" : "All done", pw = g.measureText(pt).width + 56; box(g, w - 48 - pw, 62, pw, 68, 34, AM); mid(g, pt, w - 48 - pw / 2, 96, INK);
-    if (!n) { sheetCard(g, 48, 196, w - 96, 524, GR); font(g, 800, 62, FT); mid(g, "You're all caught up", w / 2, 430, DEEP); font(g, 600, 36); mid(g, "New work shows up here.", w / 2, 500, SOFT); return; }
-    const some = L.slice(0, 2), gap = 28, cw = (w - 96 - gap * (some.length - 1)) / some.length, more = n - some.length, ch = more ? 474 : 524;
-    some.forEach((q, i) => {
-        const x = 48 + i * (cw + gap), y = 196, first = i === 0, iw = cw - 72; sheetCard(g, x, y, cw, ch, first ? AM : "#7FAEDD");
-        font(g, 700, 28); const tw = g.measureText(q.ty).width + 36; box(g, x + 36, y + 44, tw, 50, 25, first ? "#FFE9BC" : "#DCEAFA"); mid(g, q.ty, x + 36 + tw / 2, y + 69, first ? "#5E3F00" : "#12336F");
-        font(g, 600, 30); const dw = iw - tw - 18, due = fits(g, g.measureText(q.due).width * 0.8 > dw ? q.due.split(",")[0] : q.due, dw, 30, 600); mid(g, due, x + 36 + tw + 18, y + 69, first ? "#7A4E00" : SOFT, "left");
-        font(g, 700, 46); rowsOf(g, q.t, iw, 4).forEach((t, k) => say(g, t, x + 36, y + 160 + k * 56, DEEP));
-        box(g, x + 36, y + ch - 118, iw, 82, 22, AM); font(g, 700, 38); mid(g, fits(g, q.go, iw - 40, 38), x + cw / 2, y + ch - 77, INK);
-    });
-    if (more) { font(g, 600, 32); mid(g, "and " + more + " more", w / 2, 712, LT); }
-}
-function path(g, w, h, L) {
-    wall(g, w, h, "route", "My path", "One step at a time", GR); const n = Math.min(3, L.length), top = 196, all = 524, gap = 22, big = 40, ch = Math.min(200, (all - gap * (n - 1) - big) / Math.max(1, n)), X = 112; let y = top; const at = [];
-    for (let i = 0; i < n; i++) { const H = ch + (i ? 0 : big); at.push([y, H, y + H / 2]); y += H + gap; }
-    if (!n) { sheetCard(g, 48, top, w - 96, 240, GR); font(g, 700, 44); mid(g, "Your next steps show up here.", w / 2, top + 126, DEEP); }
-    if (n > 1) { g.lineCap = "butt"; g.lineWidth = 14; g.strokeStyle = "rgba(70,208,138,.32)"; g.beginPath(); g.moveTo(X, at[0][2]); g.lineTo(X, at[n - 1][2]); g.stroke(); g.setLineDash([2, 26]); g.lineCap = "round"; g.strokeStyle = GR; g.beginPath(); g.moveTo(X, at[0][2] + 62); g.lineTo(X, at[n - 1][2] - 48); g.stroke(); g.setLineDash([]); }
-    L.slice(0, n).forEach((q, i) => {
-        const [cy, H, my] = at[i], now = i === 0, x = 200, cw = w - 48 - x, r = now ? 46 : 36; g.fillStyle = "#0B2559"; g.beginPath(); g.arc(X, my, r + 12, 0, TAU); g.fill(); g.fillStyle = now ? AM : "#12336F"; g.strokeStyle = now ? "#FFFFFF" : GR; g.lineWidth = 8; g.beginPath(); g.arc(X, my, r, 0, TAU); g.fill(); g.stroke();
-        font(g, 800, now ? 48 : 38, FT); mid(g, String(i + 1), X, my, now ? INK : "#FFFFFF"); sheetCard(g, x, cy, cw, H, now ? AM : "#8FD9B4");
-        const ts = now ? 50 : 42; font(g, 700, ts); const long = H > 170 && g.measureText(q.t).width > (cw - 72) * 1.1, by = my - (now ? 10 : 12) + (long ? 24 : 0); if (long) { font(g, 700, 40); rowsOf(g, q.t, cw - 72, 2).forEach((t, k) => say(g, t, x + 36, by - 46 + k * 46, DEEP)); } else say(g, fits(g, q.t, cw - 72, ts, 700), x + 36, by, DEEP);
-        const cut = q.n.indexOf(": "), a = cut > 0 ? q.n.slice(0, cut) : q.n, b = cut > 0 ? q.n.slice(cut + 2) : ""; font(g, 700, 28); const tw = g.measureText(a).width + 34; box(g, x + 36, by + 18, tw, 46, 23, now ? "#FFE9BC" : "#DDF5E8"); mid(g, a, x + 36 + tw / 2, by + 41, now ? "#5E3F00" : "#0F5A38"); if (b) { font(g, 600, 32); mid(g, fits(g, b, cw - 100 - tw, 32, 600), x + 36 + tw + 18, by + 41, SOFT, "left"); }
-    });
+/** The ring anchor, r across, with rings of light round it. */
+function anchor(g, x, y, r, rings) {
+    g.save(); g.translate(x, y); g.scale(r / 512, r / 512); g.translate(-256, -256); g.lineCap = "round"; for (const [k, q] of rings) { g.strokeStyle = "rgba(127,174,221," + k + ")"; g.lineWidth = 26; g.beginPath(); g.arc(256, 246, q, 0, TAU); g.stroke(); }
+    LOGO.forEach(([d, c, k]) => { g.strokeStyle = c; g.lineWidth = k; g.stroke(new Path2D(d)); }); g.strokeStyle = AM; g.lineWidth = 20; g.beginPath(); g.arc(256, 122, 30, 0, TAU); g.stroke(); g.restore();
 }
 
-/* ---------- the small pictures, all on one: [x, y, w, h] ---------- */
-const BITS = { left: [0, 0, 96, 96], right: [104, 0, 96, 96], up: [208, 0, 96, 96], down: [312, 0, 96, 96], white: [420, 8, 16, 16], till: [456, 0, 186, 144], cone: [0, 104, 120, 140], pool: [128, 104, 120, 100], coin: [256, 104, 96, 96], title0: [456, 152, 240, 58], title1: [456, 218, 240, 58], desk: [0, 252, 350, 196], open: [358, 284, 338, 164] };
-function bits(g, D) {
-    const on = (k, f) => { const [x, y, w, h] = BITS[k]; g.save(); g.beginPath(); g.rect(x - 4, y - 4, w + 8, h + 8); g.clip(); g.translate(x, y); f(w, h); g.restore(); };
-    // the four button faces
-    ["left", "right", "up", "down"].forEach((k, i) => on(k, (w, h) => { const c = i < 2 ? AM : LT; const a = g.createRadialGradient(w / 2, h * 0.38, 4, w / 2, h / 2, w * 0.62); a.addColorStop(0, mix(c, "#FFFFFF", 0.5)); a.addColorStop(0.6, c); a.addColorStop(1, mix(c, "#081B45", 0.35)); g.fillStyle = a; g.fillRect(-4, -4, w + 8, h + 8); g.translate(w / 2, h / 2); g.rotate([Math.PI, 0, -Math.PI / 2, Math.PI / 2][i]); g.fillStyle = g.strokeStyle = NV; g.lineJoin = "round"; g.lineWidth = 9; g.beginPath(); g.moveTo(22, 0); g.lineTo(-13, -21); g.lineTo(-13, 21); g.closePath(); g.fill(); g.stroke(); }));
-    on("white", () => { g.fillStyle = "#fff"; g.fillRect(-9, -9, 40, 40); });
-    // the till's little display
-    // a lamp's light on the back of a shelf, and on the shelf under each thing (with its own soft shadow)
-    on("cone", (w, h) => { g.fillStyle = down(g, h, [[0, "#3A6BB8"], [0.35, "#20509F"], [1, "#0E2A60"]]); g.fillRect(-4, -4, w + 8, h + 8); g.globalCompositeOperation = "lighter"; for (const [k, a] of [[1, 0.15], [0.7, 0.16], [0.42, 0.18]]) { const q = g.createRadialGradient(w / 2, -6, 0, w / 2, 40, h * 0.95 * k); q.addColorStop(0, "rgba(255,236,196," + a + ")"); q.addColorStop(1, "rgba(255,236,196,0)"); g.fillStyle = q; g.fillRect(-4, -4, w + 8, h + 8); } });
-    on("pool", (w, h) => { g.fillStyle = "#21488C"; g.fillRect(-4, -4, w + 8, h + 8); g.save(); g.translate(w / 2, h / 2); g.scale(1, h / w); const q = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.52); q.addColorStop(0, "#0A1C48"); q.addColorStop(0.36, "#123068"); q.addColorStop(0.6, "#7FA6DC"); q.addColorStop(1, "#21488C"); g.fillStyle = q; g.fillRect(-w, -w, w * 2, w * 2); g.restore(); });
-    on("coin", (w, h) => { g.fillStyle = "#D99A22"; g.fillRect(-4, -4, w + 8, h + 8); pic(g, "coin", w / 2, h / 2, 104, "#FFD36B"); });
-    ["Number Ninja", "Math Legend"].forEach((t, i) => on("title" + i, (w, h) => { g.fillStyle = "#2A2A3F"; g.fillRect(-4, -4, w + 8, h + 8); g.fillStyle = down(g, h, [[0, "#4A3F2E"], [1, "#2C2A36"]]); g.fillRect(0, 0, w, h); g.fillStyle = AM; g.fillRect(0, 0, 8, h); pic(g, "star", 32, h / 2, 24, AM); mid(g, fits(g, t, w - 64, 27, 700), 52, h / 2, "#FFE3A6", "left"); }));
-    // the front of the leaderboard's desk
-    on("desk", (w, h) => { g.fillStyle = down(g, h, [[0, "#1D4C9E"], [1, "#0A1F4F"]]); g.fillRect(-4, -4, w + 8, h + 8); g.save(); g.translate(w / 2, h / 2 + 4); g.scale(0.36, 0.36); g.translate(-256, -256); g.lineCap = "round"; for (const [k, r] of [[0.32, 250], [0.2, 330], [0.12, 410]]) { g.strokeStyle = "rgba(127,174,221," + k + ")"; g.lineWidth = 26; g.beginPath(); g.arc(256, 246, r, 0, TAU); g.stroke(); } LOGO.forEach(([d, c, k]) => { g.strokeStyle = c; g.lineWidth = k; g.stroke(new Path2D(d)); }); g.strokeStyle = AM; g.lineWidth = 20; g.beginPath(); g.arc(256, 122, 30, 0, TAU); g.stroke(); g.restore(); g.strokeStyle = "rgba(185,211,238,.35)"; g.lineWidth = 3; g.strokeRect(8, 8, w - 16, h - 16); });
-    // is a class game open right now?
+/* ---------- the Game list: every machine in its own color with its own picture, in the order they stand, and a map of the hall ---------- */
+function listFace(g, w, h, L) {
+    g.fillStyle = down(g, h, [[0, "#1B4897"], [0.55, "#0E2C66"], [1, "#081B45"]]); g.fillRect(-8, -8, w + 16, h + 16); const left = new Set(STOPS.filter((s) => s.x < 0).map((s) => s.id)), rh = Math.min(98, 588 / Math.max(1, L.length)); let y = 22;
+    for (const [t, c, some] of [["Skill games", AM, L.filter((q) => left.has(q.id))], ["Board games", SKY, L.filter((q) => !left.has(q.id))]]) {
+        font(g, 800, 43, FT); mid(g, t, 28, y + 26, c, "left"); const x = 28 + g.measureText(t).width + 20; box(g, x, y + 25, w - 28 - x, 4, 2, c); y += 58;
+        for (const q of some) { box(g, 24, y, w - 48, rh - 9, 20, "rgba(4,14,40,.62)"); box(g, 24, y, rh - 9, rh - 9, 20, q.c); if (PIC[q.id]) pic(g, q.id, 24 + (rh - 9) / 2, y + (rh - 9) / 2, rh * 0.68, DARK, q.c); font(g, 700, 60); mid(g, fits(g, q.t, w - 76 - rh, 60, 700), 40 + rh, y + (rh - 9) / 2, "#FFFFFF", "left"); y += rh; }
+        y += 10;
+    }
+    // the map: north is up, the same way you are looking when you read it
+    const k = (h - y - 26) / (2 * Z), mx = w / 2 - 44, my = h - 22 - Z * k, at = (s) => [mx + s.x * k, my + s.z * k]; box(g, mx - X * k, my - Z * k, 2 * X * k, 2 * Z * k, 10, "rgba(4,14,40,.75)"); g.strokeStyle = LT; g.lineWidth = 4; g.beginPath(); g.moveTo(mx + 62 * k, my + Z * k); g.lineTo(mx + X * k, my + Z * k); g.lineTo(mx + X * k, my - Z * k); g.lineTo(mx - X * k, my - Z * k); g.lineTo(mx - X * k, my + Z * k); g.lineTo(mx - 62 * k, my + Z * k); g.stroke();   // the gap is the doors
+    for (const s of STOPS) { const [x, z] = at(s); if (isCab(s)) { g.save(); g.translate(x, z); g.rotate((-s.yaw * Math.PI) / 180); box(g, -36 * k, -34 * k, 72 * k, 68 * k, 4, s.c); g.restore(); } else if (s.kind === "board") box(g, x - 162 * k, z - 10 * k, 324 * k, 46 * k, 4, AM); }
+    font(g, 700, 28); mid(g, "Doors", mx, my + Z * k - 22, LT); mid(g, "Leaderboard", mx, my + (55 - Z) * k + 24, AM); mid(g, "Skill", mx - X * k - 18, my + midRow(-1) * k, AM, "right"); mid(g, "Board", mx + X * k + 18, my + midRow(1) * k, SKY, "left");
+    const [px, pz] = at(STOPS.find((s) => s.kind === "wall")); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(px, pz, 11, 0, TAU); g.fill(); g.fillStyle = "#E5484D"; g.beginPath(); g.arc(px, pz, 6.5, 0, TAU); g.fill(); mid(g, "You are here", mx + X * k + 18, pz, "#FFFFFF", "left");
 }
+/** The four button tops on the leaderboard's desk: arrows. */
+const button = (i) => (g, w, h) => { const c = i < 2 ? AM : LT, a = g.createRadialGradient(w / 2, h * 0.38, 4, w / 2, h / 2, w * 0.62); a.addColorStop(0, mix(c, "#FFFFFF", 0.5)); a.addColorStop(0.6, c); a.addColorStop(1, mix(c, "#081B45", 0.35)); g.fillStyle = a; g.fillRect(-4, -4, w + 8, h + 8); g.translate(w / 2, h / 2); g.rotate([Math.PI, 0, -Math.PI / 2, Math.PI / 2][i]); g.fillStyle = g.strokeStyle = NV; g.lineJoin = "round"; g.lineWidth = 9; g.beginPath(); g.moveTo(22, 0); g.lineTo(-13, -21); g.lineTo(-13, 21); g.closePath(); g.fill(); g.stroke(); };
 
-/* ---------- everything the furniture shows ---------- */
+/* ---------- everything the furniture shows, on one big piece of the sheet: [x, y, w, h, how it is drawn] ---------- */
 export function boards(sh, D) {
-    const out = {};
-    // the Game list: every machine in its own color, in the order they stand
-    out.list = sh.put(992, 768, (g, w, h) => {
-        g.fillStyle = down(g, h, [[0, "#1D4C9E"], [1, "#0A1F4F"]]); g.fillRect(0, 0, w, h); font(g, 800, 92, FT); mid(g, "Game list", 60, 92, "#FFFFFF", "left"); const L = D.games || [], k = Math.min(84, 590 / Math.max(1, L.length));
-        L.forEach((q, i) => { const y = 170 + i * k; box(g, 48, y, w - 96, k - 12, 18, "rgba(4,14,40,.6)"); box(g, 48, y, 18, k - 12, 9, q.c); font(g, 700, 44); mid(g, fits(g, q.t, w - 220, 44, 700), 96, y + (k - 12) / 2, "#FFFFFF", "left"); });
-    });
-    // the top of the leaderboard's desk: two groups, in the same words as the buttons beside it on the page
-    out.desk = sh.put(980, 310, (g, w, h) => {
-        g.fillStyle = down(g, h, [[0, "#123680"], [1, "#0A1F4F"]]); g.fillRect(0, 0, w, h);
-        [[AM, "Which board"], [LT, "Whose scores"]].forEach(([c, t], i) => { const x = 18 + i * 480, cw = 464; box(g, x, 16, cw, h - 32, 30, "rgba(4,14,40,.55)"); g.strokeStyle = c; g.lineWidth = 7; g.beginPath(); g.roundRect(x, 16, cw, h - 32, 30); g.stroke(); font(g, 800, 59, FT); mid(g, t, x + cw / 2, 246, c); for (const q of [-1, 1]) { g.fillStyle = "rgba(2,7,24,.6)"; g.beginPath(); g.arc(x + cw / 2 + q * 95, 104, 91, 0, TAU); g.fill(); } });
-    });
-    out.crest = sh.put(930, 150, (g, w, h) => { g.fillStyle = down(g, h, [[0, "#FFD982"], [0.5, AM], [1, "#D98E1C"]]); g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(27,19,0,.5)"; g.lineWidth = 5; g.beginPath(); g.roundRect(14, 14, w - 28, h - 28, 34); g.stroke(); font(g, 800, 96, FT); const tw = g.measureText("Leaderboard").width; mid(g, "Leaderboard", w / 2, h / 2, INK); for (const q of [-1, 1]) pic(g, "cup", w / 2 + q * (tw / 2 + 78), h / 2 + 2, 84, INK); });
-    const b = sh.put(700, 448, (g) => bits(g, D)); out.bits = {}; for (const k in BITS) out.bits[k] = part(b, 700, 448, ...BITS[k]); return out;
+    const amber = (g, w, h, t, size, cups) => { g.fillStyle = down(g, h, [[0, "#FFD982"], [0.5, AM], [1, "#D98E1C"]]); g.fillRect(-4, -4, w + 8, h + 8); g.strokeStyle = "rgba(27,19,0,.5)"; g.lineWidth = 5; g.beginPath(); g.roundRect(14, 14, w - 28, h - 28, 34); g.stroke(); font(g, 800, size, FT); const tw = g.measureText(t).width; mid(g, t, w / 2, h / 2, INK); if (cups) for (const q of [-1, 1]) pic(g, "cup", w / 2 + q * (tw / 2 + 78), h / 2 + 2, 84, INK); };
+    const ALL = {
+        list: [8, 8, 600, 1112, (g, w, h) => listFace(g, w, h, D.games || [])],
+        name: [624, 512, 620, 124, (g, w, h) => amber(g, w, h, "Game list", 88)],
+        back: [624, 652, 236, 468, (g, w, h) => { g.fillStyle = down(g, h, [[0, "#173F86"], [1, "#07173B"]]); g.fillRect(-8, -8, w + 16, h + 16); anchor(g, w / 2, h * 0.44, 170, [[0.3, 250], [0.2, 330], [0.13, 410], [0.08, 490], [0.05, 570]]); }],
+        // the top of the leaderboard's desk: two groups, in the same words as the buttons beside it on the page
+        desk: [624, 8, 980, 310, (g, w, h) => {
+            g.fillStyle = down(g, h, [[0, "#123680"], [1, "#0A1F4F"]]); g.fillRect(-4, -4, w + 8, h + 8);
+            [[AM, "Which board"], [LT, "Whose scores"]].forEach(([c, t], i) => { const x = 18 + i * 480, cw = 464; box(g, x, 16, cw, h - 32, 30, "rgba(4,14,40,.55)"); g.strokeStyle = c; g.lineWidth = 7; g.beginPath(); g.roundRect(x, 16, cw, h - 32, 30); g.stroke(); font(g, 800, 59, FT); mid(g, t, x + cw / 2, 246, c); for (const q of [-1, 1]) { g.fillStyle = "rgba(2,7,24,.6)"; g.beginPath(); g.arc(x + cw / 2 + q * 95, 104, 91, 0, TAU); g.fill(); } });
+        }],
+        crest: [624, 340, 930, 150, (g, w, h) => amber(g, w, h, "Leaderboard", 96, true)],
+        front: [1260, 512, 344, 192, (g, w, h) => { g.fillStyle = down(g, h, [[0, "#1D4C9E"], [1, "#0A1F4F"]]); g.fillRect(-4, -4, w + 8, h + 8); anchor(g, w / 2, h / 2 + 4, 184, [[0.32, 250], [0.2, 330], [0.12, 410]]); g.strokeStyle = "rgba(185,211,238,.35)"; g.lineWidth = 3; g.strokeRect(8, 8, w - 16, h - 16); }],
+        left: [880, 652, 96, 96, button(0)], right: [992, 652, 96, 96, button(1)], up: [880, 764, 96, 96, button(2)], down: [992, 764, 96, 96, button(3)],
+    }, W = 1612, H = 1128, out = {}, r = sh.put(W, H, (g) => { for (const k in ALL) { const [x, y, w, h, draw] = ALL[k]; g.save(); g.beginPath(); g.rect(x - 6, y - 6, w + 12, h + 12); g.clip(); g.translate(x, y); draw(g, w, h); g.restore(); } });
+    for (const k in ALL) out[k] = part(r, W, H, ...ALL[k].slice(0, 4)); return out;
 }
 
-/** Posters: true math, drawn like old game posters. Four of them, 320 x 448. */
+/** Posters: true math, drawn like old game posters. Nine of them, 320 x 448. */
 export function posters(sh) {
     const P = (c, title, d) => sh.put(320, 448, (g, w, h) => { g.fillStyle = CR; g.fillRect(0, 0, w, h); g.save(); g.beginPath(); g.roundRect(12, 12, w - 24, h - 100, [10, 10, 0, 0]); g.clip(); g.fillStyle = down(g, h, [[0, mix(c, "#0B1B45", 0.3)], [0.62, mix(c, "#081638", 0.74)], [1, "#060F2A"]]); g.fillRect(0, 0, w, h); d(g, w, h); g.fillStyle = c; g.fillRect(0, h - 96, w, 8); g.restore(); mid(g, fits(g, title, w - 56, 42, 800, FT), w / 2, h - 50, NV); });
     const big = (g, t, x, y, s, c = CR, al = "center") => { font(g, 800, s, FT); mid(g, t, x, y, c, al); };
@@ -120,6 +98,29 @@ export function posters(sh) {
             L.forEach((t, i) => { const [x, y] = at(i), end = i === 10, r = 25; box(g, x - (end ? 48 : i > 7 ? 32 : r), y - r, end ? 96 : i > 7 ? 64 : r * 2, r * 2, r, end ? AM : mix("#A98BFF", CR, i / 12)); big(g, t, x, y, end ? 33 : i > 6 ? 25 : 29, NV); }); font(g, 600, 25); mid(g, "Ten doubles from 1", 160, 316, CR);
         }),
         P("#FF6B5E", "Triangle number", (g) => { const c = [CR, AM, "#FFB0A6", "#7FC4FF"]; for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) { g.fillStyle = c[r]; g.beginPath(); g.arc(160 + (i - r / 2) * 54, 58 + r * 47, 21, 0, TAU); g.fill(); g.fillStyle = "rgba(255,255,255,.5)"; g.beginPath(); g.arc(153 + (i - r / 2) * 54, 51 + r * 47, 6, 0, TAU); g.fill(); } big(g, "1 + 2 + 3 + 4 = 10", 160, 296, 32); }),
+        P("#F2B33D", "Same distance", (g) => {   // 3 steps left of 0 and 3 steps right of 0
+            const X = (n) => 160 + n * 32, y = 172; for (const [n, c] of [[-3, "#FFB0A6"], [3, "#7FC4FF"]]) { for (let i = 0; i < 3; i++) { const a = X((n / 3) * i), b = X((n / 3) * (i + 1)); g.strokeStyle = c; g.lineWidth = 6; g.lineCap = "round"; g.beginPath(); g.arc((a + b) / 2, y - 12, 16, Math.PI, 0); g.stroke(); } big(g, "3 steps", X(n * 0.62), y - 58, 25, c); }
+            line(g, [[26, y], [294, y]], CR, 5); for (let n = -4; n <= 4; n++) { line(g, [[X(n), y - 9], [X(n), y + 9]], CR, 4); if (n % 3 === 0) { g.fillStyle = n ? AM : CR; g.beginPath(); g.arc(X(n), y, n ? 13 : 9, 0, TAU); g.fill(); big(g, String(n).replace("-", "\u2212"), X(n), y + 40, 36, n ? AM : CR); } }
+            big(g, "\u22123 + 3 = 0", 160, 292, 40);
+        }),
+        P("#46D08A", "Always 180\u00B0", (g) => {   // a triangle with angles of 50, 60 and 70 degrees, then the same three corners side by side on a straight line
+            const rad = Math.PI / 180, A = [64, 176], B = [256, 176], b = (192 * Math.sin(60 * rad)) / Math.sin(70 * rad), Q = [A[0] + b * Math.cos(50 * rad), A[1] - b * Math.sin(50 * rad)], pie = ([x, y], r, a0, a1, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a0 * rad, a1 * rad); g.closePath(); g.fill(); };
+            poly(g, [A, B, Q], "rgba(255,246,223,.14)"); pie(A, 46, -50, 0, AM); pie(B, 46, 180, 240, "#7FC4FF"); pie(Q, 46, 60, 130, "#FFB0A6"); line(g, [A, B, Q, A], CR, 6);   // canvas angles run clockwise from the right
+            const O = [160, 282]; pie(O, 62, 180, 230, AM); pie(O, 62, 230, 300, "#FFB0A6"); pie(O, 62, 300, 360, "#7FC4FF"); line(g, [[70, 282], [250, 282]], CR, 6); for (const [t, d] of [["50\u00B0", 205], ["70\u00B0", 265], ["60\u00B0", 330]]) big(g, t, O[0] + 41 * Math.cos(d * rad), O[1] + 41 * Math.sin(d * rad), 21, NV); font(g, 700, 25); mid(g, "50 + 70 + 60 = 180", 160, 322, CR);
+        }),
+        P("#FF6B5E", "Right triangle", (g) => {   // legs of 3 and 4, a long side of 5, and a square on each side you can count
+            const u = 21, O = [118, 178], tiles = (x, y, ex, ey, n, c, t) => { g.save(); g.transform(ex[0], ex[1], ey[0], ey[1], x, y); g.fillStyle = c; g.fillRect(0, 0, n * u, n * u); g.strokeStyle = "rgba(8,27,69,.45)"; g.lineWidth = 2; for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * u, 0); g.lineTo(i * u, n * u); g.moveTo(0, i * u); g.lineTo(n * u, i * u); g.stroke(); } g.restore(); const m = (n * u) / 2, x2 = x + ex[0] * m + ey[0] * m, y2 = y + ex[1] * m + ey[1] * m; g.fillStyle = NV; g.beginPath(); g.arc(x2, y2, 21, 0, TAU); g.fill(); big(g, t, x2, y2, 29, c); };
+            tiles(O[0], O[1], [1, 0], [0, 1], 4, "#7FC4FF", "16"); tiles(O[0], O[1], [-1, 0], [0, -1], 3, AM, "9"); tiles(O[0], O[1] - 3 * u, [0.8, 0.6], [0.6, -0.8], 5, "#FFB0A6", "25"); poly(g, [O, [O[0] + 4 * u, O[1]], [O[0], O[1] - 3 * u]], CR); line(g, [[O[0] + 13, O[1]], [O[0] + 13, O[1] - 13], [O[0], O[1] - 13]], NV, 3);
+            big(g, "3\u00B2 + 4\u00B2 = 5\u00B2", 160, 308, 38);
+        }),
+        P("#7FC4FF", "Round trip", (g) => {   // a circle 1 across, and its edge laid out flat: 3 of them and a bit more
+            const d = 82, x0 = 160 - (Math.PI * d) / 2, y = 206; g.strokeStyle = AM; g.lineWidth = 12; g.beginPath(); g.arc(160, 100, d / 2, 0, TAU); g.stroke(); line(g, [[160 - d / 2, 100], [160 + d / 2, 100]], CR, 5); big(g, "1", 160, 78, 28);
+            line(g, [[x0, y], [x0 + Math.PI * d, y]], AM, 12); for (let i = 0; i <= 3; i++) line(g, [[x0 + i * d, y - 18], [x0 + i * d, y + 18]], CR, 5); for (let i = 0; i < 3; i++) big(g, "1", x0 + (i + 0.5) * d, y + 34, 28); big(g, "\u03C0 \u2248 3.14", 160, 298, 42);
+        }),
+        P("#3FD6C8", "Twice as wide", (g) => {   // a 1 by 1 square and a 2 by 2 square: sides doubled, area times 4
+            const u = 78, y = 214; box(g, 32, y - u, u - 3, u - 3, 6, AM); for (let i = 0; i < 4; i++) box(g, 132 + (i % 2) * u, y - 2 * u + Math.floor(i / 2) * u, u - 3, u - 3, 6, i % 3 ? "#8FE9DF" : CR); big(g, "1", 32 + u / 2, y - u / 2, 40, NV); for (let i = 0; i < 4; i++) big(g, String(i + 1), 132 + ((i % 2) + 0.5) * u, y - 2 * u + (Math.floor(i / 2) + 0.5) * u, 40, NV);
+            big(g, "sides \u00D7 2", 160, 258, 32); big(g, "area \u00D7 4", 160, 304, 36, AM);
+        }),
     ];
 }
 
@@ -135,17 +136,13 @@ export function neon(sh, t, c, w, h, size) {
 export function neonLogo(sh, s = 300) {
     return sh.put(s, s, (g) => { g.fillStyle = "#000"; g.fillRect(0, 0, s, s); g.scale(s / 512, s / 512); g.lineCap = "round"; const draw = (k, f, blur) => { LOGO.forEach(([d, c, w]) => { g.strokeStyle = f(c); g.shadowColor = c; g.shadowBlur = blur; g.lineWidth = w * k; g.stroke(new Path2D(d)); }); g.shadowColor = AM; g.strokeStyle = f(AM); g.lineWidth = 22 * k; g.beginPath(); g.arc(256, 122, 30, 0, TAU); g.stroke(); }; draw(0.72, (c) => c, 26); draw(0.26, (c) => mix(c, "#FFFFFF", 0.75), 0); });
 }
-/** Glows, a lamp's beam and the shine on glass: [x, y, w, h]. */
-const LIT = { am: [0, 0, 64, 64], cr: [64, 0, 64, 64], sky: [128, 0, 64, 64], pur: [192, 0, 64, 64], gr: [256, 0, 64, 64], fire: [320, 0, 64, 64], washAm: [0, 72, 160, 80], washLt: [168, 72, 160, 80], beam: [400, 0, 100, 180], glass: [0, 160, 256, 132], ball: [264, 160, 96, 96], sheen: [264, 262, 120, 36], ghost: [400, 190, 100, 100] };
+/** Glows, light on a wall and the shine on glass: [x, y, w, h]. */
+const LIT = { am: [0, 0, 64, 64], cr: [68, 0, 64, 64], sky: [136, 0, 64, 64], wash: [0, 72, 160, 80], sheen: [168, 72, 80, 120] };
 export function lights(sh) {
-    const r = sh.put(512, 300, (g) => {
-        g.fillStyle = "#000"; g.fillRect(0, 0, 512, 300); const on = (k, f) => { const [x, y, w, h] = LIT[k]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); }, a = (c, k) => c + Math.round(k * 255).toString(16).padStart(2, "0");
-        for (const [k, c] of [["am", "#FFB23A"], ["cr", "#FFDFA6"], ["sky", "#5FB4FF"], ["pur", "#A98BFF"], ["gr", "#46D08A"], ["fire", "#FF7A3D"]]) on(k, (w) => { const q = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2 - 2); [[0, 0.62], [0.25, 0.3], [0.55, 0.08], [1, 0]].forEach(([o, v]) => q.addColorStop(o, a(c, v))); g.fillStyle = q; g.fillRect(0, 0, w, w); });
-        for (const [k, c] of [["washAm", "#FFB84A"], ["washLt", "#8FBDF2"]]) on(k, (w, h) => { const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); [[0, 0.5], [0.3, 0.26], [0.65, 0.07], [1, 0]].forEach(([o, v]) => q.addColorStop(o, a(c, v))); g.translate(w / 2, 0); g.scale(w / 2 - 2, h - 3); g.fillStyle = q; g.fillRect(-1, 0, 2, 1); });
-        on("beam", (w, h) => { for (let y = 0; y < h; y++) { const t = y / h, hw = 8 + 38 * t, q = g.createLinearGradient(w / 2 - hw, 0, w / 2 + hw, 0), v = 0.34 * (1 - t) ** 1.3; q.addColorStop(0, a("#FFE7B8", 0)); q.addColorStop(0.5, a("#FFE7B8", v)); q.addColorStop(1, a("#FFE7B8", 0)); g.fillStyle = q; g.fillRect(w / 2 - hw, y, hw * 2, 1); } });
-        on("glass", (w, h) => { g.transform(1, 0, -0.55, 1, 60, 0); for (const [x, k, v] of [[20, 46, 0.13], [74, 12, 0.09], [150, 70, 0.1], [232, 20, 0.07]]) { g.fillStyle = down(g, h, [[0, a("#CFE4FF", v)], [1, a("#CFE4FF", v * 0.2)]]); g.fillRect(x, 0, k, h); } });
-        on("ghost", (w, h) => { g.translate(w / 2, h / 2 + 2); g.scale(1.06, 1.06); g.strokeStyle = "#6C93CC"; g.lineWidth = 3; g.lineCap = "round"; g.setLineDash([5, 6]); g.beginPath(); g.moveTo(-26, -38); g.lineTo(26, -38); g.quadraticCurveTo(24, 10, 0, 13); g.quadraticCurveTo(-24, 10, -26, -38); g.moveTo(-27, -30); g.bezierCurveTo(-50, -30, -46, 0, -19, 0); g.moveTo(27, -30); g.bezierCurveTo(50, -30, 46, 0, 19, 0); g.moveTo(0, 14); g.lineTo(0, 27); g.moveTo(-20, 41); g.lineTo(20, 41); g.moveTo(-17, 28); g.lineTo(17, 28); g.stroke(); });
-        on("sheen", (w, h) => { g.fillStyle = down(g, h, [[0, a("#CFE4FF", 0.07)], [1, a("#CFE4FF", 0)]]); g.beginPath(); g.moveTo(62, 0); g.lineTo(w, 0); g.lineTo(w, h); g.lineTo(26, h); g.fill(); });
-        on("ball", (w) => { const q = g.createRadialGradient(w / 2, w / 2, w * 0.2, w / 2, w / 2, w / 2 - 3); q.addColorStop(0, a("#CFE4FF", 0.02)); q.addColorStop(0.8, a("#CFE4FF", 0.12)); q.addColorStop(0.95, a("#CFE4FF", 0.5)); q.addColorStop(1, a("#CFE4FF", 0)); g.fillStyle = q; g.fillRect(0, 0, w, w); g.fillStyle = a("#FFFFFF", 0.75); g.beginPath(); g.ellipse(w * 0.34, w * 0.27, 9, 5.5, -0.7, 0, TAU); g.fill(); });
-    }), out = {}; for (const k in LIT) out[k] = part(r, 512, 300, ...LIT[k]); return out;
+    const r = sh.put(256, 200, (g) => {
+        g.fillStyle = "#000"; g.fillRect(0, 0, 256, 200); const on = (k, f) => { const [x, y, w, h] = LIT[k]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); }, a = (c, k) => c + Math.round(k * 255).toString(16).padStart(2, "0");
+        for (const [k, c] of [["am", "#FFB23A"], ["cr", "#FFDFA6"], ["sky", "#5FB4FF"]]) on(k, (w) => { const q = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2 - 2); [[0, 0.62], [0.25, 0.3], [0.55, 0.08], [1, 0]].forEach(([o, v]) => q.addColorStop(o, a(c, v))); g.fillStyle = q; g.fillRect(0, 0, w, w); });
+        on("wash", (w, h) => { const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); [[0, 0.5], [0.3, 0.26], [0.65, 0.07], [1, 0]].forEach(([o, v]) => q.addColorStop(o, a("#FFB84A", v))); g.translate(w / 2, 0); g.scale(w / 2 - 2, h - 3); g.fillStyle = q; g.fillRect(-1, 0, 2, 1); });
+        on("sheen", (w, h) => { g.fillStyle = down(g, h, [[0, a("#CFE4FF", 0.1)], [1, a("#CFE4FF", 0)]]); g.beginPath(); g.moveTo(w * 0.62, 0); g.lineTo(w, 0); g.lineTo(w, h); g.lineTo(w * 0.1, h); g.fill(); });
+    }), out = {}; for (const k in LIT) out[k] = part(r, 256, 200, ...LIT[k]); return out;
 }

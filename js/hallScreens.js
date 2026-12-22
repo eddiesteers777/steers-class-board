@@ -1,16 +1,17 @@
 /* What plays on each cabinet while nobody is at it: 160 x 120 pictures, drawn small on purpose so they look like old games
    (and cost next to nothing). Every machine goes round the same way: its title, a little real play, then "walk up to play".
    Block Drop, Number Merge and Safe Grid play themselves with the hub's own rules (js/arcadeBoards.js) and the hub's own colors.
-   The glass curves, so everything that matters stays 10 pixels in from the edge. Every fact, slope and equation here is true. */
+   The glass curves, so everything that matters stays 10 pixels in from the edge. Every fact, slope and equation here is true.
+   MAKERS[stop id](color) -> run(g, t): draws the picture at t seconds. at(yes): someone is standing at the next one drawn.
+   ready(g, k, title, color, t): the push into a screen, k 0..1. won(g, t, n, fed, color): after a game, n XP and the tickets out so far. */
 import * as B from "./arcadeBoards.js?v=5";
 export const W = 160, H = 120, PX = '"Press Start 2P", ui-monospace, monospace';
-const WIDE = 296;   // the two-player machine has a much wider glass, so its picture is wider too (or its letters would stretch)
 const NAVY = "#0B2559", PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", AMBER = "#F2B33D", GREEN = "#46D08A", PINK = "#F28CB8";
 const { floor, round, max, min, sin, cos, sqrt, abs, PI } = Math, c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), ease = (k) => 1 - (1 - c01(k)) ** 3, back = (k) => { const q = c01(k) - 1; return 1 + 2.7 * q * q * q + 1.7 * q * q; };
 
 /* ---------- the small tools: boxes, colors, rings, text ---------- */
 const px = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(round(x), round(y), round(w), round(h)); };
-const clear = (g, c = "#000") => { g.fillStyle = c; g.fillRect(0, 0, g.canvas.width, H); };
+const clear = (g, c = "#000") => { g.fillStyle = c; g.fillRect(0, 0, W, H); };
 const mix = (a, b, t) => { let o = "#"; for (const i of [1, 3, 5]) { const x = parseInt(a.slice(i, i + 2), 16); o += round(x + (parseInt(b.slice(i, i + 2), 16) - x) * t).toString(16).padStart(2, "0"); } return o; };
 const page = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d", { willReadFrequently: true }); };
 const PAL = new Map(), pal = (c) => { let p = PAL.get(c); if (!p) PAL.set(c, (p = { c, hi: mix(c, "#FFFFFF", 0.55), lo: mix(c, "#000000", 0.35), dk: mix(c, "#000000", 0.62), dim: mix(c, "#000000", 0.8), deep: mix(c, "#000000", 0.9) })); return p; };
@@ -29,13 +30,13 @@ const arc = (g, cx, cy, r, w, k0, k1, c) => {
     g.fillStyle = c; for (let i = floor(k0 * ARC); i < k1 * ARC; i++) { const s = a[((i % ARC) + ARC) % ARC]; for (let j = 0; j < s.length; j += 3) g.fillRect(cx + s[j], cy + s[j + 1], s[j + 2], 1); }
 };
 /** The picture seen through a round hole: how one part of the show gives way to the next. */
-const iris = (g, r, c) => { const w = g.canvas.width, cx = w >> 1; g.fillStyle = "#000"; for (let y = 0; y < H; y++) { const d = r * r - (y - 60) * (y - 60), a = d > 0 ? round(sqrt(d)) : 0; if (a < cx) { g.fillRect(0, y, cx - a, 1); g.fillRect(cx + a, y, cx - a, 1); } } if (r > 3) hoop(g, cx, 60, r + 2, 3, c); };
+const iris = (g, r, c) => { const cx = W >> 1; g.fillStyle = "#000"; for (let y = 0; y < H; y++) { const d = r * r - (y - 60) * (y - 60), a = d > 0 ? round(sqrt(d)) : 0; if (a < cx) { g.fillRect(0, y, cx - a, 1); g.fillRect(cx + a, y, cx - a, 1); } } if (r > 3) hoop(g, cx, 60, r + 2, 3, c); };
 /** Little sparks flying out from a spot: u is how long ago it happened, in seconds. */
 const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sparks = (g, x, y, u, c, n = 10, far = 22) => { if (CALM || u < 0 || u > 0.6) return; const e = ease(u / 0.6), s = u < 0.3 ? 2 : 1; for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + 0.3, d = far * e * (i % 2 ? 1 : 0.65); px(g, x + cos(a) * d - 1, y + sin(a) * d + 10 * u * u - 1, s, s, i % 3 ? c : "#fff"); } };
 
 /* ---------- our own block letters, 8 cells tall ---------- */
-const FONT = new Map(); { const F = "A678fcccccfcfcccccB6f8fcccf8f8ccfcf8C67cfcc0c0c0c0fc7cD6f8fcccccccccfcf8E6fcfcc0f8f8c0fcfcF6fcfcc0f8f8c0c0c0G67cfcc0c0dcccfc7cH6ccccccfcfcccccccI2c0c0c0c0c0c0c0c0J60c0c0c0cccccfc78K6ccccd8f0f0d8ccccL6c0c0c0c0c0c0fcfcM8c3e7ffffdbc3c3c3N7c6e6f6fedecec6c6O678fcccccccccfc78P6f8fcccccfcf8c0c0Q678fcccccccdcfc7cR6f8fcccccf8f8ccccS67cfcc0f87c0cfcf8T6fcfc303030303030U6ccccccccccccfc78V6ccccccccccfc7830W8c3c3c3dbffffe7c3X6cccc78303078ccccY6ccccccfc78303030Z6fcfc1c3870e0fcfc0678fcccccccccfc78143070f0303030303026f8fc0c1c78e0fcfc36f8fc0c38380cfcf846ccccccfcfc0c0c0c56fcfcc0f8fc0cfcf86678f8c0f8fcccfc7876fcfc0c18383030308678fccc7878ccfc789678fcccfc7c0c7c78+6003030fcfc303000-5000000f8f8000000*600ccfc7878fccc00:6303000fcfc003030=50000f8f800f8f800^4f030f0c0f0000000~60c0c1818d8f07020/5181830306060c0c0?6f8fc0c3c30003030!2c0c0c0c0c000c0c0x60000cc78303078cc"; for (let i = 0; i < F.length; i += 18) FONT.set(F[i], { w: +F[i + 1], r: Array.from({ length: 8 }, (_, k) => parseInt(F.substr(i + 2 + k * 2, 2), 16)) }); FONT.set(" ", { w: 3, r: new Array(8).fill(0) }); }
+const FONT = new Map(); { const F = "A678fcccccfcfcccccB6f8fcccf8f8ccfcf8C67cfcc0c0c0c0fc7cD6f8fcccccccccfcf8E6fcfcc0f8f8c0fcfcF6fcfcc0f8f8c0c0c0G67cfcc0c0dcccfc7cH6ccccccfcfcccccccI2c0c0c0c0c0c0c0c0J60c0c0c0cccccfc78K6ccccd8f0f0d8ccccL6c0c0c0c0c0c0fcfcM8c3e7ffffdbc3c3c3N7c6e6f6fedecec6c6O678fcccccccccfc78P6f8fcccccfcf8c0c0Q678fcccccccdcfc7cR6f8fcccccf8f8ccccS67cfcc0f87c0cfcf8T6fcfc303030303030U6ccccccccccccfc78V6ccccccccccfc7830W8c3c3c3dbffffe7c3X6cccc78303078ccccY6ccccccfc78303030Z6fcfc1c3870e0fcfc0678fcccccccccfc78143070f0303030303026f8fc0c1c78e0fcfc36f8fc0c38380cfcf846ccccccfcfc0c0c0c56fcfcc0f8fc0cfcf86678f8c0f8fcccfc7876fcfc0c18383030308678fccc7878ccfc789678fcccfc7c0c7c78+6003030fcfc303000-5000000f8f8000000*600ccfc7878fccc00:6303000fcfc003030=50000f8f800f8f800^4f030f0c0f0000000~60c0c1818d8f07020/5181830306060c0c0?6f8fc0c3c30003030!2c0c0c0c0c000c0c0x60000cc78303078cc(43060c0c0c0c06030)4c0603030303060c0,3000000000060c0c0%7c6cc0c18306066c6"; for (let i = 0; i < F.length; i += 18) FONT.set(F[i], { w: +F[i + 1], r: Array.from({ length: 8 }, (_, k) => parseInt(F.substr(i + 2 + k * 2, 2), 16)) }); FONT.set(" ", { w: 3, r: new Array(8).fill(0) }); }
 /** How a set of letters is painted. f: 8 colors from top to foot, e: the dark edge, side: the block's side, d: how deep. */
 const paint = (f, e = "", side = "", d = 0) => ({ f, e, side, d, m: [] });
 const flat = (c) => paint([c, c, c, c, c, mix(c, "#000000", 0.16), mix(c, "#000000", 0.16), mix(c, "#000000", 0.16)]);
@@ -58,7 +59,7 @@ function big(g, t, x, y, s, st, al = 0, gap = s, hop = null) {
 /** A bright bar passing over letters that are already there: at is where it is now. */
 function gleam(g, t, x, y, s, st, gap, at) { x = round(x - wide(t, s, gap) / 2); for (const ch of t) { const q = letter(ch, s, st); for (let k = 0; k < 4; k++) { const a = round(at - k * 3) - x, b = max(0, a), e = min(q.w, a + 7); if (e > b) g.drawImage(q.glint, b + 2, 2 + k * 2 * s, e - b, 2 * s, x + b, round(y) + k * 2 * s, e - b, 2 * s); } x += q.w + gap; } }
 /** Narrow little letters, 4 x 7, for the numbers beside a grid and for a phone held upright. */
-const THIN = new Map(); { const F = "A4699F999B4E99E99EC46988896D4E99999EE4F88E88FF4F88E888G4698B996H4999F999I3E44444EJ41111996K49ACCA99L4888888FM49FF9999N49DDBB99O46999996P4E99E888Q469999A5R4E99EA99S4788611ET3E444444U49999996V49999966W49999FF9X49966699Y3AAA4444Z4F12448F046999996134C4444E24691248F34E11611E44999F11154F88E11E64688E99674F112244846996996946997116-3000E000/32244488!18888808"; for (let i = 0; i < F.length; i += 9) THIN.set(F[i], { w: +F[i + 1], r: Array.from({ length: 7 }, (_, k) => parseInt(F[i + 2 + k], 16)) }); }
+const THIN = new Map(); { const F = "A4699F999B4E99E99EC46988896D4E99999EE4F88E88FF4F88E888G4698B996H4999F999I3E44444EJ41111996K49ACCA99L4888888FM49FF9999N49DDBB99O46999996P4E99E888Q469999A5R4E99EA99S4788611ET3E444444U49999996V49999966W49999FF9X49966699Y3AAA4444Z4F12448F046999996134C4444E24691248F34E11611E44999F11154F88E11E64688E99674F112244846996996946997116-3000E000/32244488!18888808+3004E400"; for (let i = 0; i < F.length; i += 9) THIN.set(F[i], { w: +F[i + 1], r: Array.from({ length: 7 }, (_, k) => parseInt(F[i + 2 + k], 16)) }); }
 const thinW = (t) => { let w = -1; for (const ch of t) w += (THIN.has(ch) ? THIN.get(ch).w : 2) + 1; return w; };
 function thin(g, t, x, y, c, al = 0) { x = round(x - thinW(t) * al); y = round(y); g.fillStyle = c; for (const ch of t) { const q = THIN.get(ch); if (!q) { x += 3; continue; } for (let r = 0; r < 7; r++) for (let k = 0; k < q.w; k++) if ((q.r[r] >> (3 - k)) & 1) { let n = 1; while (k + n < q.w && (q.r[r] >> (3 - k - n)) & 1) n++; g.fillRect(x + k, y + r, n, 1); k += n; } x += q.w + 1; } }
 
@@ -72,7 +73,7 @@ function show(c, name, art, play, len, at0) {
     const all = TITLE + len + CALL, st = logo(c), call = logo(AMBER), p = pal(c), S = name.map((t) => { for (const gap of [3, 2, 1]) if (wide(t, 3, gap) <= 138) return gap; return 1; }); let u = at0, last = null, was = false, away = 9, n = 0;
     return (g, t) => {
         let dt = last == null ? 0 : t - last; if (!(dt >= 0 && dt < 1.5)) dt = 0.1; last = t; if (NEAR && !was && away > 4 && u > TITLE) { u = 0; n++; } was = NEAR; away = NEAR ? 0 : away + dt; u += dt; if (u >= all) { u -= all; n++; }
-        const w = g.canvas.width, cx = w >> 1; clear(g);
+        const cx = W >> 1; clear(g);
         if (u < TITLE) {   // the title: rings open up, the emblem plays, the letters drop in and a gleam runs over them
             const k = ease(u / 0.9); for (let i = 0; i < 4; i++) soft(g, cx, 30, 14 + k * (12 + i * 22), 3, i % 2 ? p.deep : p.dim); art(g, cx, 28, u);
             let i0 = 0; name.forEach((t2, r) => { const base = i0; big(g, t2, cx, 53 + r * 28, 3, st, 0.5, S[r], (i) => { const q = c01((u - 0.12 - (base + i) * 0.055) / 0.42); return q <= 0 ? -140 : -(1 - back(q)) * 46; }); if (u > 1.35) gleam(g, t2, cx, 53 + r * 28, 3, st, S[r], cx - 90 + (u - 1.35) * 190 - r * 14); i0 += t2.length; });
@@ -109,6 +110,53 @@ function golf(c) {
         if (k > 0) for (let i = 0; i <= 14 * k; i++) { const s = i / 14; px(g, X(a[0] + dx * s) - 1, Y(a[1] + dy * s) - 1, 2, 2, "#fff"); }
         if (k < 1) golfBall(g, X(a[0] + dx * k), Y(a[1] + dy * k) - (v < 0.5 ? abs(cos(v * 9)) * 9 * (1 - v * 2) : 0)); else { sparks(g, X(b[0]), Y(b[1]) - 2, v - 3.9, AMBER, 12, 20); big(g, "IN!", 150, 10, 2, MINT, 1, 2, (i) => -(1 - back((v - 3.9 - i * 0.08) / 0.3)) * 14); }
     }, T * 2, 0.6);
+}
+
+/* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put. Ten questions a climb, so only a climb with no miss gets to the top:
+   the show has a miss in one climb, then the end of the next one, which makes it. ---------- */
+const COAT = "#FF6B5E", ROSE = flat("#FF8A8A");
+/** The climber: feet at (x, y), dir: which way they face, up: arms up. */
+const hiker = (g, x, y, dir, step = 0, up = false) => {
+    x = round(x); y = round(y); px(g, x - 3, y - 12, 7, 12, "#000"); px(g, x - (dir > 0 ? 5 : -3), y - 8, 3, 6, "#000"); px(g, x - 1, y - 13, 3, 1, "#000"); px(g, x - (dir > 0 ? 4 : -3), y - 7, 2, 4, SKY); px(g, x, y - 13, 1, 1, "#fff"); px(g, x - 2, y - 12, 5, 3, COAT); px(g, x - 2, y - 10, 5, 1, "#fff"); px(g, x - 2, y - 9, 5, 2, "#C98D62"); px(g, x + dir, y - 9, 1, 1, "#1A0F08"); px(g, x - 2, y - 7, 5, 4, AMBER);
+    if (up) { px(g, x - 5, y - 11, 3, 5, "#000"); px(g, x + 3, y - 11, 3, 5, "#000"); px(g, x - 4, y - 10, 2, 4, AMBER); px(g, x + 3, y - 10, 2, 4, AMBER); } const s = step % 2; px(g, x - 2, y - 3, 2, 3 - s, LIGHT); px(g, x + 1, y - 3, 2, 2 + s, LIGHT);
+};
+/** One row of a mountain i dots under its top: the lit side, the shaded side, and snow that ends in points. */
+const ledge = (g, x, y, i, L, R, snow) => { const j = [0, 2, 3, 1, -1, 1, 4, 2][i % 8] * 0.6, a = round(i * L + j), b = round(i * R + j * 0.7), m = round(sin(i * 0.33) * min(3, i * 0.2)); px(g, x - a, y, a + m, 1, "#2F5DB4"); px(g, x + m, y, b - m, 1, "#17397E"); if (i < snow + 9) for (let k = -a; k < b; k++) if (i < snow + 4 * sin(k * 0.9 + 1) + 3 * sin(k * 0.37)) px(g, x + k, y, 1, 1, k < m ? "#fff" : "#A9C4EA"); };
+function climb(c) {
+    // q: the question. pre, a: what gets typed. how, fix: what a miss shows, then the right answer. ch, pick: four choices and the right one.
+    const SETS = [
+        [{ q: "3x+5=20", pre: "x=", a: "5" }, { q: "5-(-3)", pre: "=", a: "2", how: ["SAME AS", "5+3"], fix: "8" }, { q: "2(x+4)=?", ch: ["2x+4", "2x+8", "x+8", "8x"], pick: 1 }, { q: "(1,2) (3,8)", ask: "SLOPE", pre: "=", a: "3" }],
+        [{ q: "20% OF 45", pre: "=", a: "9" }, { q: "x+9=4", pre: "x=", a: "13", how: ["TAKE 9 FROM", "BOTH SIDES"], fix: "-5" }, { q: "3(x-2)=?", ch: ["3x-2", "x-6", "3x-6", "3x+6"], pick: 2 }, { q: "-6*(-7)", pre: "=", a: "42" }]];
+    const WAY = [[70, 108], [84, 105], [101, 104], [119, 102], [135, 96], [122, 88], [104, 86], [98, 76], [112, 70], [124, 61], [114, 44]], PX0 = 116, PY0 = 43, LEN = [2.8, 4.8, 2.3, 3, 4.8], T = LEN.reduce((a, b) => a + b), p = pal(c);
+    const bg = page(W, H); clear(bg); for (let i = 0; i < 26; i++) px(bg, (i * 61) % 157, 4 + ((i * 37) % 62), 1, 1, i % 4 ? "#24407E" : "#7FAEDD"); for (let i = 0; i < 46; i++) { px(bg, 66 - i * 0.9, 84 + i, i * 1.8, 1, "#0B1C44"); px(bg, 152 - i, 72 + i, i * 2, 1, "#0B1C44"); } for (let i = 0; i < 78; i++) ledge(bg, PX0, PY0 + i, i, 0.82, 0.74, 17);
+    const TRAIL = WAY.slice(1).flatMap(([x1, y1], i) => { const [x0, y0] = WAY[i], n = round(Math.hypot(x1 - x0, y1 - y0) / 4); return Array.from({ length: n - 1 }, (_, j) => ({ x: x0 + ((x1 - x0) * (j + 1)) / n, y: y0 + ((y1 - y0) * (j + 1)) / n - 1, k: i + (j + 1) / n })); });
+    const small = page(92, 25); for (let i = 0; i < 25; i++) ledge(small, 46, i, i, 1.5, 1.45, 8);
+    const spot = (k) => { const i = min(9, floor(k)), f = k - i, a = WAY[i], b = WAY[min(10, i + 1)]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, b[0] >= a[0] ? 1 : -1]; };
+    /** The mountain with the climber k camps up (a part of a camp while they walk). */
+    const hill = (g, u, k, top) => {
+        g.drawImage(bg.canvas, 0, 0); for (const d of TRAIL) px(g, d.x, d.y, 2, 1, d.k < k ? AMBER : "#8FB0E8");
+        for (let i = 1; i < 10; i++) { const [x, y] = WAY[i], on = k >= i - 0.02; px(g, x - 3, y - 3, 7, 5, "#040A1C"); px(g, x - 2, y - 2, 5, 3, on ? AMBER : "#8FB0E8"); px(g, x - 2, y - 2, 5, 1, on ? "#FFE3A6" : "#C6DAF8"); }
+        px(g, 121, 30, 1, 14, "#fff"); if (top >= 0) pin(g, 121, 43, 5 + 8 * back(top / 0.35), u); const [x, y, d] = spot(k), go = k % 1 > 0; hiker(g, x, y - (go ? abs(sin(k * PI * 3)) * 3 : top > 0.3 ? abs(sin(u * 7)) * 4 : 0), top >= 0 ? 1 : d, floor(u * 9) * (go ? 1 : 0), top > 0.3);
+        thin(g, k < 0.98 ? "START" : "CAMP " + floor(k + 0.02) + " OF 10", 10, 101, c);
+    };
+    const art = (g, x, y, u) => { g.drawImage(small.canvas, x - 46, y - 4); const q = c01((u - 0.45) / 0.8), k = 1 - q; if (q >= 1) { pin(g, x + 4, y - 3, 4 + 9 * back((u - 1.25) / 0.3), u); sparks(g, x + 4, y - 10, u - 1.3, AMBER, 10, 20); } hiker(g, x - 2 - 30 * k, y - 2 + 20 * k - (q < 1 ? abs(sin(q * PI * 4)) * 3 : 0), 1, q < 1 ? floor(u * 9) : 0, u > 1.4); };
+    return show(c, ["THE", "CLIMB"], art, (g, u, dt, n) => {
+        let i = 0, v = u; while (i < 4 && v >= LEN[i]) v -= LEN[i++]; const S = SETS[n % 2];
+        if (i === 2) {   // the next climb, played fast: eight questions, eight camps
+            const k = c01((v - 0.35) / 1.75) * 8; hill(g, u, k, -1); say(g, "QUESTION " + min(8, floor(k) + 1), 10, 13, PALE, 8, "left"); big(g, "NEXT", 10, 32, 2, WHITE); big(g, "CLIMB", 10, 51, 2, LEMON); return;
+        }
+        const s = S[i > 2 ? i - 1 : i], base = [3, 4, 0, 8, 9][i], done = s.ch ? 1.5 : 1.25 + s.a.length * 0.2, ok = v - done, up = s.how ? 0 : c01((ok - 0.25) / 0.6), top = i === 4 && up >= 1 ? ok - 0.85 : -1, y = 11 - (v < 0.16 ? (1 - v / 0.16) * 12 : 0);
+        hill(g, u, base + up, top); if (!s.how && up > 0 && ok < 1.4) sparks(g, WAY[base + 1][0], WAY[base + 1][1] - 6, ok - 0.85, top >= 0 ? AMBER : GREEN, top >= 0 ? 16 : 10, top >= 0 ? 34 : 14); big(g, s.q, 10, y, 2, WHITE);
+        if (top >= 0) { big(g, "THE", 10, 34, 2, MINT, 0, 2, (j) => -(1 - back((top - j * 0.06) / 0.3)) * 14); big(g, "TOP!", 10, 53, 2, LEMON, 0, 2, (j) => (1 - back((top - 0.2 - j * 0.06) / 0.3)) * 14); return; }
+        if (s.ch) {   // four choices: the box moves down to the right one, then Check
+            const at = min(s.pick, floor(max(0, v - 0.55) / 0.28)); s.ch.forEach((t, j) => { const y1 = 34 + j * 13, on = v > 0.5 && j === at; if (on) px(g, 10, y1 - 2, 53, 12, ok > 0 ? "#125C3A" : "#24407E"); big(g, "ABCD"[j], 13, y1, 1, on ? (ok > 0 ? MINT : LEMON) : STEP1); big(g, t, 25, y1, 1, on ? WHITE : CLOUD); });
+            if (ok > 0) big(g, "UP!", 10, 87, 1, MINT); return;
+        }
+        let x = 10; if (s.ask) { say(g, s.ask, 10, 38, c, 8, "left"); x = 54; } x = big(g, s.pre, x, 32, 2, s.pre === "x=" ? LEMON : CLOUD) + 2; const typed = floor((v - 0.8) / 0.2);
+        if (typed < 0) { if (v % 0.5 < 0.32) px(g, x, 46, 10, 2, AMBER); } else big(g, s.a.slice(0, typed + 1), x, 32, 2, ok > 0 ? (s.how ? ROSE : MINT) : LEMON);
+        if (ok > 0 && !s.how) big(g, "UP!", 10, 54, 2, MINT, 0, 2, (j) => (1 - back((ok - j * 0.06) / 0.3)) * 12);
+        if (s.how && ok > 0) { thin(g, "NOT YET", 10, 53, "#FF8A8A"); s.how.forEach((t, j) => { if (ok > 0.7 + j * 0.35) thin(g, t, 10, 63 + j * 9, PALE); }); if (ok > 1.6) big(g, s.pre + s.fix, 10, 82 - 3 * sin(c01((ok - 1.6) / 0.25) * PI), 2, MINT); }
+    }, T, 18);
 }
 
 /* ---------- Balance Bridge: the same move on both sides keeps it level; every step lays a plank ---------- */
@@ -209,32 +257,16 @@ function grid(c) {
 }
 const NUMS = NUM.map((q) => flat(q || "#FFFFFF"));
 
-/* ---------- Play a classmate: the same facts at the same time ---------- */
-const buddy = (g, x, y, c, dir, hop = 0) => { const p = pal(c); y -= round(hop); for (let i = 0; i < 9; i++) { const a = round(13 * sqrt(1 - ((8 - i) / 9) ** 2)); px(g, x - a, y + 12 + i, a * 2 + 1, 1, i < 2 ? p.hi : i < 6 ? c : p.lo); } hoop(g, x, y, 10, 10, c); hoop(g, x, y, 10, 1, p.lo); px(g, x - 5, y - 7, 4, 2, "#fff"); px(g, x + dir * 3 - 2, y - 2, 2, 4, "#081230"); px(g, x + dir * 3 + 2, y - 2, 2, 4, "#081230"); px(g, x + dir * 3 - 1, y + 4, 4, 1, "#081230"); };
-function duel(c) {
-    const F = [["8*7", "56"], ["11^", "121"], ["45:9", "5"], ["9*6", "54"], ["~100", "10"], ["12*4", "48"], ["6^", "36"], ["-7+10", "3"]], T = 1.45, BLUE = "#7FC4FF", p = pal(c), q = pal(BLUE), SCORE = [logo(BLUE, 2), logo(c, 2)], HIT = [[0.62, 0.8], [0.9, 0.7], [0.6, 9], [0.7, 0.95], [0.95, 0.75], [0.6, 0.7], [0.8, 0.62], [0.66, 0.9]];   // when each side gets it (9: not this time)
-    const art = (g, x, y, u) => { const k = back(c01((u - 0.1) / 0.5)), o = 24 + (1 - k) * 90; buddy(g, x - o, y - 4, BLUE, 1, u > 1 ? 5 * abs(sin(u * 7)) : 0); buddy(g, x + o, y - 4, c, -1, u > 1 ? 5 * abs(sin(u * 7 + 1.5)) : 0); if (u > 0.6) { big(g, "VS", x + 0.5, y - 9, 2, VS, 0.5); sparks(g, x, y, u - 0.6, AMBER, 14, 40); } };
-    const run = show(c, ["PLAY A", "CLASSMATE"], art, (g, u, dt, n) => {
-        const i = min(F.length - 1, floor(u / T)), v = u - i * T, [a, b] = F[i], cx = WIDE / 2; let s0 = 12, s1 = 12; for (let k = 0; k <= i; k++) { if (k < i || v > HIT[k][0]) s0 += HIT[k][0] < 9 ? 1 : 0; if (k < i || v > HIT[k][1]) s1 += HIT[k][1] < 9 ? 1 : 0; }
-        [[s0, HIT[i][0], BLUE, q, "YOU"], [s1, HIT[i][1], c, p, "THEM"]].forEach(([s, h, col, P, name], j) => {
-            const x0 = j ? WIDE - 14 - 92 : 14, hot = v > h && v < h + 0.35, f = j ? x0 + 76 : x0 + 16, d = j ? x0 + 30 : x0 + 62; px(g, x0, 12, 92, 96, hot ? P.dim : P.deep); px(g, x0, 12, 92, 2, col); buddy(g, f, 42, col, j ? -1 : 1, hot ? 6 * sin(((v - h) / 0.35) * PI) : 0); say(g, name, f + (j ? 1 : 0) * -3 + (j ? 0 : 1), 18, col); if (hot) sparks(g, d, 44, v - h, col, 12, 32); big(g, String(s), d, 28 - (hot ? 3 * sin(((v - h) / 0.35) * PI) : 0), 4, SCORE[j], 0.5, 3);
-            for (let k = 0; k < 20; k++) { const e = j ? 19 - (k % 10) - 10 : k % 10; px(g, x0 + 6 + e * 8, 76 + floor(k / 10) * 13, 7, 11, k < s ? (k === s - 1 && hot ? "#fff" : col) : P.dim); }
-        });
-        soft(g, cx, 40, 26, 5, "#1A1530"); arc(g, cx, 40, 26, 5, 0, (24 - u) / 60, AMBER); big(g, String(24 - floor(u)), cx + 0.5, 32, 2, WHITE, 0.5); ask(g, a, cx, 74 - (v < 0.14 ? 6 : 0), 2, WHITE, 0.5); if (v > 0.6) big(g, "=" + b, cx, 94, 2, MINT, 0.5);
-    }, T * 8, 1);
-    return (g, t, steps) => { if (g.canvas.width !== WIDE) g.canvas.width = WIDE; run(g, t, steps); };
-}
-const VS = logo(AMBER, 2);
-export const MAKERS = { climb: golf, golf, bridge, blitz, drop, merge, grid };   // PLACEHOLDER: climb
+export const MAKERS = { climb, golf, bridge, blitz, drop, merge, grid };
 
 /* ---------- when a student picks a game: k runs 0..1 while the view moves in ---------- */
 /** How much of the picture the page will still show when the view has landed: [wide, tall] in picture dots. */
-const seen = (g) => { const w = g.canvas.width, u = w > 200 ? 91 : 51, as = typeof innerWidth === "number" && innerHeight > 0 ? innerWidth / innerHeight : 1.78, tall = min(34.2, (u * 0.93) / as); return (tall * as * w) / u; };
+const seen = () => { const as = typeof innerWidth === "number" && innerHeight > 0 ? innerWidth / innerHeight : 1.78, tall = min(34.2, 47.43 / as); return (tall * as * W) / 51; };
 const READY = flat("#FFFFFF"), WAIT = flat("#24407E"), GO = logo(AMBER, 3), NAME = flat(PALE), START = 0.68;
 /** The game's name on one line, or its words one over the other when the page is tall and narrow. */
 const name = (g, t, cx, y, slim) => { if (!slim) { big(g, t, cx, y, 1, NAME, 0.5, wide(t, 1, 2) > 134 ? 1 : 2); return; } const i = t.lastIndexOf(" "); thin(g, i < 0 ? t : t.slice(0, i), cx, y - 2, PALE, 0.5); if (i > 0) thin(g, t.slice(i + 1), cx, y + 7, PALE, 0.5); };
 export function ready(g, k, title, c, t) {
-    const w = g.canvas.width, cx = w >> 1, p = pal(c), slim = seen(g) < 134, r1 = slim ? 38 : 47; title = title.toUpperCase(); clear(g);
+    const w = W, cx = w >> 1, p = pal(c), slim = seen() < 134, r1 = slim ? 38 : 47; title = title.toUpperCase(); clear(g);
     if (k < 0.09) {   // the tube warms up: a bright line that opens into the picture
         const a = ease(k / 0.045), b = ease((k - 0.045) / 0.045); px(g, cx - (w / 2) * a, 59 - 59 * b, w * a, 118 * b + 2, b > 0 ? p.dim : c); if (b > 0) { px(g, 0, 59 - 59 * b, w, 2, c); px(g, 0, 59 + 59 * b, w, 2, c); } return;
     }
@@ -251,7 +283,7 @@ export function ready(g, k, title, c, t) {
 /* ---------- after a game: the number climbs as the tickets come out ---------- */
 let paid = { t: 9, f: 0, at: -9, end: -1 };
 export function won(g, t, n, fed, c) {
-    const w = g.canvas.width, cx = w >> 1, p = pal(c), gold = styleOf(AMBER), own = styleOf(c); if (t < paid.t) { paid.f = 0; paid.at = -9; paid.end = -1; } paid.t = t; if (fed > paid.f) { paid.at = t; paid.f = fed; } if (fed >= n && paid.end < 0) paid.end = t; clear(g);
+    const cx = W >> 1, p = pal(c), gold = styleOf(AMBER), own = styleOf(c); if (t < paid.t) { paid.f = 0; paid.at = -9; paid.end = -1; } paid.t = t; if (fed > paid.f) { paid.at = t; paid.f = fed; } if (fed >= n && paid.end < 0) paid.end = t; clear(g);
     const all = fed >= n, v = all ? t - paid.end : 0, word = "+" + fed, hit = t - paid.at, s = n < 100 ? 4 : 3, pop = 4 * sin(c01(hit / 0.16) * PI);
     if (!fed && !all) {   // before the first ticket
         for (let i = 0; i < 4; i++) soft(g, cx, 60, 20 + ease(t / 0.8) * (8 + i * 22), 3, i % 2 ? p.deep : p.dim); ["NICE", "WORK"].forEach((a, r) => big(g, a, cx, 31 + r * 31, 3, r ? gold : own, 0.5, 3, (i) => { const q = (t - 0.1 - (i + r * 4) * 0.06) / 0.4; return q <= 0 ? -140 : -(1 - back(q)) * 40; })); return;
