@@ -39,7 +39,7 @@ const block = (f, x0, y0, z0, x1, y1, z1, col) => { const c = typeof col === "fu
 const bulb = (o, r, c, F = OUT) => lathe(o, [[r, 0], [r * 0.8, r * 0.62], [0, r]], c, { nu: 8, F });
 
 export function furnish(T, x) {
-    const { scene, C, sh, ns, put, signs, glowSigns, ends, data } = x, B = boards(sh, data), white = [1, 1, 1], solid = [], navy = tint(C.nv, C.bl, 0.4), steel = rgb("#9FB4CE"), cream = rgb("#FFF6DF"), warm = light(C.am, 0.42);
+    const { scene, C, sh, ns, put, signs, glowSigns, ends, data } = x, B = boards(sh, data, x.board.off), white = [1, 1, 1], solid = [], navy = tint(C.nv, C.bl, 0.4), steel = rgb("#9FB4CE"), cream = rgb("#FFF6DF"), warm = light(C.am, 0.42);
     const N = { skill: neon(ns, "Skill games", "#F2B33D", 500, 110, 74), boardg: neon(ns, "Board games", "#7FC4FF", 500, 110, 74), logo: neonLogo(ns, 300) }, E = lights(ns);
     /** Everything for one stop is made at 0 facing +z, then stood in its place. */
     const kit = (s, yaw = s.yaw) => {
@@ -71,7 +71,7 @@ export function furnish(T, x) {
         d.prism(BODY, -50, 50, sh2); for (const s of [1, -1]) d.prism(SIDE, s * 53 - (s > 0 ? 3 : 0), s * 53 + (s > 0 ? 0 : 3), (y) => mul(tint(C.bl, C.lt, 0.06), 0.35 + 0.65 * smooth(y / 60))); K.put("cloth", d); for (const s of [1, -1]) for (let k = 1; k < 7; k++) { const a = SIDE[k], b = SIDE[k + 1]; K.put("glow", tube([[s * 53, a[1], a[0]], [s * 53, b[1], b[0]]], 0.95, C.am, { nu: 5, nv: 1, caps: false })); }
         const n = [0, 0.9284, 0.3718], back = cross(n, [1, 0, 0]), TOP = [[1, 0, 0], back, n], BTN = frameOf(n, [0, 0, 1]), on = (a, t, up = 0) => [a, 70.75 + 11.4 * t + n[1] * up, 53.7 - 28.5 * t + n[2] * up];   // t: 0 at the front edge, 1 at the back
         K.sign(face(98, 30.6, 0.5, B.desk, white, 1), on(0, 0.5, 0.35), TOP);
-        [[-33.5, "left"], [-14.5, "right"], [14.5, "up"], [33.5, "down"]].forEach(([a, k], i) => { const c = i < 2 ? C.am : C.lt; K.put("metal", lathe(on(a, 0.665, 0.4), [[8.9, 0], [8.9, 0.8], [8.9, 0.8], [8.1, 1.7], [8.1, 1.7], [7.2, 1.1]], rgb("#D6E2F0"), { nu: 22, F: BTN })); K.put("gloss", lathe(on(a, 0.665, 0.6), [[6.9, 0], [6.9, 2.4], [6.9, 2.4], [6, 3.5]], (u, v) => mul(c, 0.5 + 0.5 * v), { nu: 22, F: BTN })); K.sign(face(12.3, 12.3, 6.15, B[k], white, 6), on(a, 0.665, 4.18), TOP); K.glow(i < 2 ? E.am : E.sky, on(a, 0.665, 4.6), 26, 26, TOP); });
+        if (!x.board.off) [[-33.5, "left"], [-14.5, "right"], [14.5, "up"], [33.5, "down"]].forEach(([a, k], i) => { const c = i < 2 ? C.am : C.lt; K.put("metal", lathe(on(a, 0.665, 0.4), [[8.9, 0], [8.9, 0.8], [8.9, 0.8], [8.1, 1.7], [8.1, 1.7], [7.2, 1.1]], rgb("#D6E2F0"), { nu: 22, F: BTN })); K.put("gloss", lathe(on(a, 0.665, 0.6), [[6.9, 0], [6.9, 2.4], [6.9, 2.4], [6, 3.5]], (u, v) => mul(c, 0.5 + 0.5 * v), { nu: 22, F: BTN })); K.sign(face(12.3, 12.3, 6.15, B[k], white, 6), on(a, 0.665, 4.18), TOP); K.glow(i < 2 ? E.am : E.sky, on(a, 0.665, 4.6), 26, 26, TOP); });
         const fr = [[1, 0, 0], [0, 0.9908, 0.1351], [0, -0.1351, 0.9908]]; K.sign(face(92, 47, 3, B.front, (a, b) => mul(white, 0.42 + 0.5 * smooth((b + 24) / 40)), 2), [0, 35.6, 48.1], fr); K.put("cloth", slab(112, 44, 1.6, 6, mul(C.nv, 0.6), 0.6, 3), [0, 0, 32], UP);
     }
     // its picture, and the slats that turn when it changes

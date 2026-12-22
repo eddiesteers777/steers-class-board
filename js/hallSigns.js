@@ -1,5 +1,5 @@
 /* Every painted sign that isn't on a cabinet: the Game list, the leaderboard's crest and desk, the posters, and the glowing words.
-   boards(sh, D) -> { list, name, back (the Game list's face, its name and its back), desk, crest, front (the leaderboard's desk top, its name, the desk's
+   boards(sh, D, off (no leaderboard for this class)) -> { list, name, back (the Game list's face, its name and its back), desk, crest, front (the leaderboard's desk top, its name, the desk's
    front), left, right, up, down (its button tops) }; D.games: [{ id, t, c }] in the order they stand. posters(sh) -> nine posters. neon, neonLogo and
    lights go on the sheet for light. Drawn once, on two picture sheets: sheet.put(w, h, draw) -> where it is; part() -> a piece of it. */
 import { STOPS, midRow, isCab, X, Z } from "./hallStops.js?v=1";
@@ -46,7 +46,7 @@ function anchor(g, x, y, r, rings) {
 }
 
 /* ---------- the Game list: every machine in its own color with its own picture, in the order they stand, and a map of the hall ---------- */
-function listFace(g, w, h, L) {
+function listFace(g, w, h, L, off) {
     g.fillStyle = down(g, h, [[0, "#1B4897"], [0.55, "#0E2C66"], [1, "#081B45"]]); g.fillRect(-8, -8, w + 16, h + 16); const left = new Set(STOPS.filter((s) => s.x < 0).map((s) => s.id)), rh = Math.min(98, 588 / Math.max(1, L.length)); let y = 22;
     for (const [t, c, some] of [["Skill games", AM, L.filter((q) => left.has(q.id))], ["Board games", SKY, L.filter((q) => !left.has(q.id))]]) {
         font(g, 800, 43, FT); mid(g, t, 28, y + 26, c, "left"); const x = 28 + g.measureText(t).width + 20; box(g, x, y + 25, w - 28 - x, 4, 2, c); y += 58;
@@ -56,25 +56,26 @@ function listFace(g, w, h, L) {
     // the map: north is up, the same way you are looking when you read it
     const k = (h - y - 26) / (2 * Z), mx = w / 2 - 44, my = h - 22 - Z * k, at = (s) => [mx + s.x * k, my + s.z * k]; box(g, mx - X * k, my - Z * k, 2 * X * k, 2 * Z * k, 10, "rgba(4,14,40,.75)"); g.strokeStyle = LT; g.lineWidth = 4; g.beginPath(); g.moveTo(mx + 62 * k, my + Z * k); g.lineTo(mx + X * k, my + Z * k); g.lineTo(mx + X * k, my - Z * k); g.lineTo(mx - X * k, my - Z * k); g.lineTo(mx - X * k, my + Z * k); g.lineTo(mx - 62 * k, my + Z * k); g.stroke();   // the gap is the doors
     for (const s of STOPS) { const [x, z] = at(s); if (isCab(s)) { g.save(); g.translate(x, z); g.rotate((-s.yaw * Math.PI) / 180); box(g, -36 * k, -34 * k, 72 * k, 68 * k, 4, s.c); g.restore(); } else if (s.kind === "board") box(g, x - 162 * k, z - 10 * k, 324 * k, 46 * k, 4, AM); }
-    font(g, 700, 28); mid(g, "Doors", mx, my + Z * k - 22, LT); mid(g, "Leaderboard", mx, my + (55 - Z) * k + 24, AM); mid(g, "Skill", mx - X * k - 18, my + midRow(-1) * k, AM, "right"); mid(g, "Board", mx + X * k + 18, my + midRow(1) * k, SKY, "left");
+    font(g, 700, 28); mid(g, "Doors", mx, my + Z * k - 22, LT); mid(g, off ? "Welcome" : "Leaderboard", mx, my + (55 - Z) * k + 24, AM); mid(g, "Skill", mx - X * k - 18, my + midRow(-1) * k, AM, "right"); mid(g, "Board", mx + X * k + 18, my + midRow(1) * k, SKY, "left");
     const [px, pz] = at(STOPS.find((s) => s.kind === "wall")); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(px, pz, 11, 0, TAU); g.fill(); g.fillStyle = "#E5484D"; g.beginPath(); g.arc(px, pz, 6.5, 0, TAU); g.fill(); mid(g, "You are here", mx + X * k + 18, pz, "#FFFFFF", "left");
 }
 /** The four button tops on the leaderboard's desk: arrows. */
 const button = (i) => (g, w, h) => { const c = i < 2 ? AM : LT, a = g.createRadialGradient(w / 2, h * 0.38, 4, w / 2, h / 2, w * 0.62); a.addColorStop(0, mix(c, "#FFFFFF", 0.5)); a.addColorStop(0.6, c); a.addColorStop(1, mix(c, "#081B45", 0.35)); g.fillStyle = a; g.fillRect(-4, -4, w + 8, h + 8); g.translate(w / 2, h / 2); g.rotate([Math.PI, 0, -Math.PI / 2, Math.PI / 2][i]); g.fillStyle = g.strokeStyle = NV; g.lineJoin = "round"; g.lineWidth = 9; g.beginPath(); g.moveTo(22, 0); g.lineTo(-13, -21); g.lineTo(-13, 21); g.closePath(); g.fill(); g.stroke(); };
 
 /* ---------- everything the furniture shows, on one big piece of the sheet: [x, y, w, h, how it is drawn] ---------- */
-export function boards(sh, D) {
+export function boards(sh, D, off) {
     const amber = (g, w, h, t, size, cups) => { g.fillStyle = down(g, h, [[0, "#FFD982"], [0.5, AM], [1, "#D98E1C"]]); g.fillRect(-4, -4, w + 8, h + 8); g.strokeStyle = "rgba(27,19,0,.5)"; g.lineWidth = 5; g.beginPath(); g.roundRect(14, 14, w - 28, h - 28, 34); g.stroke(); font(g, 800, size, FT); const tw = g.measureText(t).width; mid(g, t, w / 2, h / 2, INK); if (cups) for (const q of [-1, 1]) pic(g, "cup", w / 2 + q * (tw / 2 + 78), h / 2 + 2, 84, INK); };
     const ALL = {
-        list: [8, 8, 600, 1112, (g, w, h) => listFace(g, w, h, D.games || [])],
+        list: [8, 8, 600, 1112, (g, w, h) => listFace(g, w, h, D.games || [], off)],
         name: [624, 512, 620, 124, (g, w, h) => amber(g, w, h, "Game list", 88)],
         back: [624, 652, 236, 468, (g, w, h) => { g.fillStyle = down(g, h, [[0, "#173F86"], [1, "#07173B"]]); g.fillRect(-8, -8, w + 16, h + 16); anchor(g, w / 2, h * 0.44, 170, [[0.3, 250], [0.2, 330], [0.13, 410], [0.08, 490], [0.05, 570]]); }],
         // the top of the leaderboard's desk: two groups, in the same words as the buttons beside it on the page
         desk: [624, 8, 980, 310, (g, w, h) => {
             g.fillStyle = down(g, h, [[0, "#123680"], [1, "#0A1F4F"]]); g.fillRect(-4, -4, w + 8, h + 8);
+            if (off) { box(g, 18, 16, w - 36, h - 32, 30, "rgba(4,14,40,.55)"); g.strokeStyle = AM; g.lineWidth = 7; g.beginPath(); g.roundRect(18, 16, w - 36, h - 32, 30); g.stroke(); font(g, 800, 84, FT); mid(g, "Pick any machine", w / 2, h / 2, AM); return; }
             [[AM, "Which board"], [LT, "Whose scores"]].forEach(([c, t], i) => { const x = 18 + i * 480, cw = 464; box(g, x, 16, cw, h - 32, 30, "rgba(4,14,40,.55)"); g.strokeStyle = c; g.lineWidth = 7; g.beginPath(); g.roundRect(x, 16, cw, h - 32, 30); g.stroke(); font(g, 800, 59, FT); mid(g, t, x + cw / 2, 246, c); for (const q of [-1, 1]) { g.fillStyle = "rgba(2,7,24,.6)"; g.beginPath(); g.arc(x + cw / 2 + q * 95, 104, 91, 0, TAU); g.fill(); } });
         }],
-        crest: [624, 340, 930, 150, (g, w, h) => amber(g, w, h, "Leaderboard", 96, true)],
+        crest: [624, 340, 930, 150, (g, w, h) => amber(g, w, h, off ? "Welcome" : "Leaderboard", 96, !off)],
         front: [1260, 512, 344, 192, (g, w, h) => { g.fillStyle = down(g, h, [[0, "#1D4C9E"], [1, "#0A1F4F"]]); g.fillRect(-4, -4, w + 8, h + 8); anchor(g, w / 2, h / 2 + 4, 184, [[0.32, 250], [0.2, 330], [0.12, 410]]); g.strokeStyle = "rgba(185,211,238,.35)"; g.lineWidth = 3; g.strokeRect(8, 8, w - 16, h - 16); }],
         left: [880, 652, 96, 96, button(0)], right: [992, 652, 96, 96, button(1)], up: [880, 764, 96, 96, button(2)], down: [992, 764, 96, 96, button(3)],
     }, W = 1612, H = 1128, out = {}, r = sh.put(W, H, (g) => { for (const k in ALL) { const [x, y, w, h, draw] = ALL[k]; g.save(); g.beginPath(); g.rect(x - 6, y - 6, w + 12, h + 12); g.clip(); g.translate(x, y); draw(g, w, h); g.restore(); } });

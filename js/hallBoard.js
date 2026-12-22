@@ -27,6 +27,7 @@ export function makeBoard(data, error) {
         /** Their own row when it is past the ones showing. Shown only if they look for it. */
         yours: () => (me.open && bd() && bd().you) || null, isXp: () => S.pick === "xp",
         /** What the big screen is called: with no scores to show it is a welcome sign. */
+        get off() { return !!d.off; },   // this class has no leaderboard: a welcome sign stands there instead
         name: () => (d.off ? "Welcome sign" : "Leaderboard"),
         title: () => (!me.open ? (d.off ? "Welcome to the Arcade" : "Leaderboard") : S.pick === "today" ? "Today's Fact Blitz" : S.pick === "xp" ? "Total Arcade XP" : "Fact Blitz: " + SHORT[S.pick]),
         note: () => (!me.open ? "" : S.pick === "today" ? SHORT[dl.set] + (dl.goal ? "  \u00B7  goal " + dl.goal + " a minute" : "") : S.pick === "xp" ? "All the XP they've earned" : "Best right answers a minute"),
