@@ -79,7 +79,8 @@ export function analyze(def, rows, per, tags) {
             if (x.ov && x.pts > 0) part++;
             const y = norm(x.y || ""); if (!y) { blank++; return; } if (NO_ANSWER.has(y)) { unseen++; return; }
             if (x.ok) return;   // the answer was right; he took points off by hand
-            const id = shown[j][k] + "|" + y.toLowerCase(), w = wrong.get(id) || { y, i: shown[j][k], n: 0 }; w.n++; wrong.set(id, w);
+            // a worded answer means the same whatever numbers they had; a number only means something beside its own question
+            const words = /\p{L}{3}/u.test(y), id = (words ? "" : shown[j][k] + "|") + y.toLowerCase(), w = wrong.get(id) || { y, i: shown[j][k], n: 0, item: words ? null : C.itemAt(sk, shown[j][k]) }; w.n++; wrong.set(id, w);
         });
         const list = [...vers], it = list.length ? C.itemAt(sk, list[0]) : null;
         return { k, std: sk.std || "", w: +sk.w || 1, bonus: C.isBonus(sk), kind: (tags || {})[k] || "", item: it, versions: list.length, n, right, part, blank, unseen, pct: n ? right / n : null,
@@ -92,6 +93,9 @@ export function analyze(def, rows, per, tags) {
     const after = mine.map((r) => Math.max(r.grade, fx.get(C.markKey(r)) || 0)), up = after.filter((x, i) => x > g[i] + 1e-3).length;
     return { n, open, avg: mean(g), band, qs, kinds, untagged: reg.filter((q) => !q.kind).length, after: up ? { avg: mean(after), up } : null };
 }
+
+/** "4 students" when a test went to a few picked students, not the class; "" otherwise. m.pick: how many were picked, all periods together. */
+export function fewOf(m, rosters) { const all = (m.periods || []).reduce((n, p) => n + (obj(rosters)[p] || []).filter(Boolean).length, 0); return +m.pick > 0 && all && +m.pick < all / 2 ? m.pick + (+m.pick === 1 ? " student" : " students") : ""; }
 
 /* ---------- 3. focus students ---------- */
 /** First names on a list swapped for [name], as whole capitalised words, so a note can be printed. */
