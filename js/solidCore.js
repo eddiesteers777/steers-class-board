@@ -326,7 +326,7 @@ function stepsOf(S) {
             const l = rt(o.l), T = r2(2 * o.s * l.v);
             return [{ t: "Base: " + o.s + " × " + o.s + " = " + o.s * o.s + ".", g: "c" }, { t: "Slant height: √(" + o.h + "² + " + o.s / 2 + "²)" + l.eq + l.v + ".", g: "x" }, { t: "Triangles: 4 × (½ × " + o.s + " × " + l.v + ")" + l.eq + T + ".", g: "a" }, { t: "Surface area: " + o.s * o.s + " + " + T + " " + say(A, u2), g: "all" }];
         }
-        if (k === "cyl") return [{ t: "Circles: 2 × π × " + o.r + "² = " + piText(2 * o.r * o.r) + ".", g: "c" }, { t: "The rectangle is as wide as the circle is round: 2 × π × " + o.r + " = " + piText(2 * o.r) + ".", g: "x" }, { t: "Rectangle: " + piText(2 * o.r) + " × " + o.h + " = " + piText(2 * o.r * o.h) + ".", g: "a" }, { t: "Surface area: " + piText(2 * o.r * o.r) + " + " + piText(2 * o.r * o.h) + " " + say(A, u2), g: "all" }];
+        if (k === "cyl") return [{ t: "Circles: 2 × π × " + o.r + "² = " + piText(2 * o.r * o.r) + ".", g: "c" }, { t: "Its width goes once around the circle: 2 × π × " + o.r + " = " + piText(2 * o.r) + ".", g: "x" }, { t: "Rectangle: " + piText(2 * o.r) + " × " + o.h + " = " + piText(2 * o.r * o.h) + ".", g: "a" }, { t: "Surface area: " + piText(2 * o.r * o.r) + " + " + piText(2 * o.r * o.h) + " " + say(A, u2), g: "all" }];
         if (k === "cone") {
             const l = rt(o.l), L = r2(o.r * l.v);
             return [{ t: "Base: π × " + o.r + "² = " + piText(o.r * o.r) + ".", g: "c" }, { t: "Slant height: √(" + o.h + "² + " + o.r + "²)" + l.eq + l.v + ".", g: "x" }, { t: "Curved side: π × " + o.r + " × " + l.v + l.eq + piText(L) + ".", g: "a" }, { t: "Surface area: " + piText(o.r * o.r) + " + " + piText(L) + " " + say(A, u2), g: "all" }];

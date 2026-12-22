@@ -1029,7 +1029,7 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .float.tool-sol.psty{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}   /* so the lesson behind never reads through the steps */
 .mt.mt-sol{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:.45em 1em}
 .sl-q{font-size:1em;line-height:1.25;text-align:left;padding:.1em 0 0}
-.sl-stage{position:relative;width:100%;aspect-ratio:4/3;border-radius:.8em;overflow:hidden;border:.06em solid var(--mt-line);
+.sl-stage{position:relative;width:100%;aspect-ratio:3/2;border-radius:.8em;overflow:hidden;border:.06em solid var(--mt-line);
   background:radial-gradient(ellipse at 50% 34%,rgba(96,146,232,.3),transparent 70%),rgba(9,21,52,.82)}
 .card.psty.plight .sl-stage{background:radial-gradient(ellipse at 50% 34%,rgba(255,255,255,.95),transparent 74%),rgba(226,235,249,.92)}
 .sl-cv{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab;outline-offset:-.2em}

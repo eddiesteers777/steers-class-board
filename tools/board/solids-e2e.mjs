@@ -27,6 +27,17 @@ ok(await words(".sl-name") === "3 cones fill the whole cylinder." && await p.loc
 await p.evaluate(() => { window.__k = 0; document.addEventListener("keydown", () => window.__k++); }); await p.focus(".sl-cv"); await p.keyboard.press("ArrowRight"); await p.waitForTimeout(900);
 ok(await p.evaluate(() => window.__k) === 0, "arrow keys turn the solid and never reach the board's slide keys");
 { const b = await p.locator(".sl-cv").boundingBox(), at = await labels(), pos = () => p.$eval(".sl-over text", (e) => e.getAttribute("y")), y = await pos(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.mouse.move(b.x + b.width / 2 + 80, b.y + b.height / 2 + 60, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(500); ok(at.length && await pos() !== y, "a drag turns it"); await p.click(".sl-turn"); await rest(); }
+{ // with every step up, at the biggest numbers, the answer is still on the board (it was cut off at the bottom in the first try)
+    const low = await p.evaluate(async () => {
+        const out = [], q = (c) => [...document.querySelectorAll(".mt-sol " + c)], hit = (t) => q(".mt-b").find((b) => b.offsetParent && b.textContent.trim() === t).click(), edge = document.getElementById("stage").getBoundingClientRect().bottom;
+        for (const v of ["Slice", "Unfold", "Fill"]) { hit(v); for (let i = 0; i < 7; i++) { q(".sl-shape")[i].click(); for (const big of v === "Slice" ? [0] : [0, 1]) {
+            if (big) for (let k = 0; k < 8; k++) q('.sl-sizes .mt-sb[aria-label^="More"]').forEach((b) => { if (b.offsetParent && !b.disabled) b.click(); });
+            hit(v === "Slice" ? "Name the slice" : "Show the answer"); await new Promise((r) => setTimeout(r, 30));
+            const d = Math.max(q(".sl-strip")[0].getBoundingClientRect().bottom, q(".mt-side")[0].getBoundingClientRect().bottom) - edge; if (d > -4) out.push(v + " " + i + (big ? " big" : "") + ": " + Math.round(d) + " px over");
+        } } } return out;
+    });
+    ok(!low.length, "the answer stays on the board: " + low.join("; "));
+}
 { // every label fits its button and nothing hangs out of the panel, on every shape and view
     const bad = []; for (const v of ["Slice", "Unfold", "Fill"]) { await p.click('.sl-tab:has-text("' + v + '")'); for (let i = 0; i < 7; i++) { await shape(i); await p.waitForTimeout(60); bad.push(...await p.evaluate(([v, i]) => { const R = document.querySelector(".mt-sol").getBoundingClientRect(), o = []; document.querySelectorAll(".mt-sol .mt-b, .mt-sol .sl-size, .mt-sol .sl-q").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && (e.scrollWidth > e.clientWidth + 1 || r.right > R.right + 1)) o.push(v + i + " " + e.textContent); }); return o; }, [v, i])); } } ok(!bad.length, "labels fit their buttons: " + bad.join("; "));
 }
