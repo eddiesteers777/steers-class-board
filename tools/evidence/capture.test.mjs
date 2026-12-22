@@ -45,4 +45,10 @@ assert.deepEqual(K.planned(week, null, "8th", "2026-12-07").stds, ["8.13"]);
 const tue = K.planned(week, null, "8th", "2026-12-08"); assert.deepEqual([tue.stds, tue.offer, tue.items], [[], ["8.13", "8.9"], ["Functions: Guided Notes", "Bellringer, 2 problems"]]);
 assert.deepEqual(K.planned(week, { classes: { "8th": { day: [null, { stds: ["8.14"] }] } } }, "8th", "2026-12-08").stds, ["8.14"]);
 assert.equal(K.planned(week, null, "8th", "2026-12-12").topic, ""); assert.equal(K.planned(week, null, "7th", "2026-12-07").topic, ""); assert.equal(K.planned(null).topic, "");
+// a closed Live notes session becomes counts, with no names or answers
+const count = (c) => { const r = Object.values(c.res); return { of: 4, in: r.length, ok: r.filter((x) => x.ok).length, no: r.filter((x) => x.ok === false).length }; };
+const H = { at: new Date(2026, 11, 21, 9, 5).getTime(), per: "2nd", title: "Functions", players: { a: { nm: "Avery" } }, past: [{ n: 1, id: "8.13-03", q: "Is it (a function)?", t1: 5, res: { a: { y: "yes Avery", ok: true }, b: { y: "no", ok: false } } }, { n: 2, q: "Explore", ex: 1, res: { a: {} } }, { n: 3, q: "", wb: 1, res: {} }], ci: { n: 4, q: "Try again", again: 1, res: { b: { y: "x", ok: true } } } };
+const L = K.liveEntry(H, count); assert.equal(L.day, "2026-12-21"); assert.equal(L.id, K.liveEntry(H, count).id, "closing twice saves one entry"); assert.equal(L.entry.std, "8.13"); assert.equal(L.entry.src, "app"); assert.deepEqual(L.entry.cks.map((x) => x.n), [1, 4]); assert.ok(!/Avery|"y"/.test(JSON.stringify(L)));
+assert.deepEqual(K.liveLines(L.entry), ["1 check-in, and 1 second try for students who missed one.", "Is it [a function]?: 2 of 4 answered, 1 of 2 right, 50%.", "Second try, Try again: 1 of 4 answered, 1 of 1 right, 100%."]);
+assert.equal(K.liveEntry({ at: 1, per: "2nd", past: [] }, count), null); assert.equal(K.entriesOf({ ev: { l: L.entry } }).length, 1);
 console.log("evidence capture: ok");
