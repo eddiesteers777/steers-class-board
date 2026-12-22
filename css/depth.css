@@ -438,6 +438,8 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 [data-slate="small"][data-wide="1"] .dv-cho{grid-template-columns:minmax(0,1fr)}
 [data-slate="small"][data-wide="1"] .dv-line{flex-wrap:wrap}[data-slate="small"][data-wide="1"] .dv-line .dv-in{flex:1 1 170px}
 @media (max-width:1180px){[data-wide="1"] .sl-small .padbar :is(.pbsizes,[aria-label="Highlighter"]),[data-wide="1"] .sl-big:not(.all) .padbar .pbsizes{display:none}}
+/* a tablet on its side: the keys are in the bottom right corner, so the button goes by the answer */
+[data-wide="1"] .dv-foot .sl-open{position:static;min-height:52px}
 [data-slate="small"][data-touch="1"] .dv-pad,[data-slate="small"][data-touch="1"] .sl-open{display:none}
 /* The question stands beside the paper, with the window to the water under it, so nothing written is ever behind either.
    Hide folds the question away and gives the paper the whole window (.all), with the round window cut into it. */
@@ -503,6 +505,8 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 [data-wide=""] .sl-small{position:relative;right:auto;bottom:auto;width:calc(100% + 14px);margin-left:-14px;height:47vh;flex:none;padding:0 9px 9px;border-radius:22px}
 /* on a phone the small slate keeps the pen, the eraser, the colors, undo and clear, at a finger's size; Bigger has the rest */
 [data-wide=""] .sl-small .padbar :is(.pbsizes,.pbsep,.pbpaper,.amber,[aria-label="Highlighter"],[aria-label="Move the page"],[aria-label="Move the math tools"]){display:none}
+/* the pad's redo button: no room for it on a phone (undo stays) */
+[data-wide=""] .sl .padbar .pbredo{display:none}
 [data-wide=""] .sl-small .padbar{flex-wrap:nowrap;gap:2px}[data-wide=""] .sl-small .pbt{width:40px;height:44px}[data-wide=""] .sl-small .pbink{width:30px;height:30px;margin:0 2px}
 [data-wide=""] .sl-bar{height:50px;padding:0 2px 0 2px;gap:6px}
 .dive[data-wide=""] .sl-b{padding:0 13px;font-size:.95rem}
@@ -530,6 +534,7 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 .dv-k.by{padding-right:112px;min-height:44px}.sl-card .dv-k.by{padding-right:0;min-height:0}[data-wide=""] .sl-card:has(.dv-pic) .dv-k>b{display:none}
 /* four answers on a phone: Work it out and Dive stay in reach under them */
 .dv-line .sl-open{order:-1}[data-wide=""] .dv-cho~.dv-line{position:sticky;bottom:0;padding:8px 0 2px;margin-top:4px;background:linear-gradient(180deg,rgba(var(--w,3,11,30),0),rgba(var(--w,3,11,30),.94) 30%)}[data-wide=""] .dv-cho~.dv-line .sl-open{min-height:56px}[data-wide=""] .dv-cho~.dv-line .dv-go{flex:1;min-width:0;min-height:56px}
+[data-wide="1"] .dv-tip{white-space:nowrap}
 [data-wide=""] .dv-tip{display:none}
 [data-wide=""] .dv-fix{font-size:1.2rem}
 [data-wide=""] .dv-ch{min-height:50px;padding:6px 10px 6px 7px;gap:9px;border-radius:17px;font-size:1.06rem}

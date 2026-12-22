@@ -2,7 +2,7 @@
 // server): played start to finish on Chromebook and phone sizes with right, wrong and unreadable answers, with the keyboard
 // only on a Chromebook; real animated dives with their names; Esc, leaving halfway, and what gets saved. The phone runs with
 // no WebGL. Last, on a bare page: a picture that breaks, stalls or fails to load, and opening and leaving again and again.
-// node tools/hub/depth-e2e.mjs [shots-dir] [play,phone,one,moving,broken,again]
+// node tools/hub/depth-e2e.mjs [shots-dir] [tablet,play,phone,one,moving,broken,again]
 import assert from "node:assert/strict";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 import { createRequire } from "node:module"; import * as D from "../../js/depthCore.js";
@@ -145,6 +145,12 @@ async function again() {
     const was = await left(); for (let i = 0; i < 3; i++) { await page.click(".ar-play"); if (i === 2) { await page.evaluate(() => __depth.stop()); break; } await page.waitForSelector(".dv-launch"); if (!i) await page.click(".dv-snd"); await page.click(g.live(" .dv-go")); await g.asked(); await page.click(g.live(" .sl-open")); await page.waitForSelector(".sl-small canvas"); if (i) { await page.click(".sl-more"); await page.waitForSelector(".sl-big canvas"); } else { await g.answer((await g.plan())[0].ex[0]); await page.waitForTimeout(350); } await page.evaluate(() => { __depth.stop(); document.getElementById("main").replaceChildren(__depth.card(0)); }); }
     await page.waitForTimeout(700); assert.ok(await page.evaluate(() => __left.gl.length >= 2 && __left.ac.length >= 2), "it really ran"); const now = await left(); assert.ok(now.eyes <= was.eyes + 2, "each whiteboard watches its own paper, and goes with it"); assert.deepEqual({ ...now, eyes: was.eyes }, was); assert.equal(await page.evaluate(() => __runs.length), 1); ok("in and out three times, stopped in a dive, on the big whiteboard and while loading: no listener, frame, canvas, WebGL or audio left behind; one round for the one that was played"); await g.ctx.close();
 }
-const PART = { play: () => play({ width: 1366, height: 650 }), phone: () => play({ width: 360, height: 640 }, true), one: onOne, moving, broken, again };
+/** A tablet on its side, with the keys on the screen: nothing covers anything on five prompts, on the way down, or in either work space. */
+async function tablet() {
+    const g = await open({ width: 1024, height: 768 }, { phone: true, webgl: false }), { page } = g; assert.deepEqual(await fits(page), [], "start"); await page.click(g.live(" .dv-go")); await g.asked(); const plan = await g.plan();
+    for (let i = 0; i < 5; i++) { assert.ok(await g.side()); assert.deepEqual(await fits(page), [], plan[i].kind); await g.shot("1ask" + i); if (i === 1) { await slate(g, plan[i], true); } await g.right(plan[i]); assert.deepEqual(await fits(page), [], plan[i].kind + ", landed"); await g.on(); await g.asked(); }
+    ok("a tablet on its side: five prompts and both work spaces, nothing covered"); await g.ctx.close();
+}
+const PART = { tablet, play: () => play({ width: 1366, height: 650 }), phone: () => play({ width: 360, height: 640 }, true), one: onOne, moving, broken, again };
 for (const k of process.argv[3] ? process.argv[3].split(",") : Object.keys(PART)) await PART[k]();
 assert.deepEqual(errs, []); ok("no page errors"); await browser.close(); server.close();
