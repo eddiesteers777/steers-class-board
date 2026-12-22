@@ -430,6 +430,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 .bd-clock i{display:block;height:100%;border-radius:99px;background:#7FAEDD;transform-origin:0 50%;transition:transform .1s linear}
 .bd-clock.low i{background:var(--amber)}
 .bd-board.locked{opacity:.6;filter:saturate(.6)}
+.bd-board.locked:has(.bd-clr){opacity:1;filter:none}
 .bd-side{display:flex;flex-direction:column;gap:12px;width:210px;max-width:100%;padding-bottom:118px}
 .bd-lab{font-size:.74rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--light)}
 .bd-next{display:flex;flex-direction:column;gap:6px}
@@ -456,6 +457,9 @@ body.ar-ingame .hb-home{max-width:1200px}
 /* Block Drop */
 .bd-dgrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));grid-template-rows:repeat(16,minmax(0,1fr));gap:2px;width:clamp(220px,calc((100vh - 300px) * .625),300px);max-width:100%;aspect-ratio:10/16;padding:4px;border-radius:12px;background:#06173b;border:1px solid rgba(185,211,238,.26)}
 .bd-dgrid i{border-radius:3px;background:rgba(185,211,238,.05)}
+.bd-dwrap{position:relative;max-width:100%}
+.bd-dwrap.clr .bd-dgrid i{visibility:hidden}
+.bd-clr{position:absolute;left:-56px;top:-56px;z-index:2;pointer-events:none;max-width:none}
 .bd-dgrid i.gh{background:transparent;box-shadow:inset 0 0 0 2px rgba(244,247,251,.35)}
 .bd-dgrid i.cur{box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 0 0 1px rgba(255,255,255,.6)}
 .ar-bd i.pI{background:#F2B33D}.ar-bd i.pO{background:#7FAEDD}.ar-bd i.pT{background:#B9D3EE}.ar-bd i.pS{background:#3A7BD5}.ar-bd i.pZ{background:#2E9A69}.ar-bd i.pJ{background:#F4F7FB}.ar-bd i.pL{background:#F28CB8}
