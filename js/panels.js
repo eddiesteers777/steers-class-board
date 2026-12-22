@@ -109,7 +109,7 @@ export const PANEL_INFO = {
     scat: "Data on a graph: the trend, outliers, your own trend line and a prediction",
     tape: "Bar models for percent and ratio problems, solved one step at a time",
     vol: "Cylinders, cones and spheres: volume or a missing size, in π or 3.14",
-    sol: "Turn a cube, prism, pyramid, cylinder, cone or sphere, slice it, and name the cross section",
+    sol: "Turn a solid, then slice it, unfold it into its net for surface area, or fill it for volume",
     plane: "A map of lettered pins: where each is, distance, slope and the line between two, a triangle from three, and flips, turns and slides",
     nlz: "Tap the number line for the decimal, the fraction and the distance; zoom ×10 to squeeze √30, π or 1/3 between closer ticks",
     circ: "Roll a circle out to see C = πd, cut it into wedges to see A = πr², and solve circle problems",

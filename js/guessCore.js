@@ -24,7 +24,7 @@
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
 import * as M from "./manipCore.js?v=31";
-import { solInfo } from "./solidCore.js?v=1";
+import { solInfo, solAnswer, solSteps, solQ } from "./solidCore.js?v=2";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -245,6 +245,10 @@ export function guessFor(k, T) {
         return Q(M.volQ(T), ans, M.volA(T), (V) => { if (V.s > n - 1) V.s = n - 1; }, (V) => { V.s = n; });
     }
     if (k === "sol") {
+        if (T.v === "net" || T.v === "fill") {   // Dec 22: the net's surface area, or the volume
+            const A = solAnswer(T), n = solSteps(T).length, u = T.v === "net" ? " units²" : " units³";
+            return Q(solQ(T), { t: "val", v: A.pi ? [A.v, A.alt] : [A.v], round: true, eg: A.pi ? M.piText(12) : "52" }, A.text + u, (S) => { if (S.s > n - 1) S.s = n - 1; }, (S) => { S.s = n; });
+        }
         const i = solInfo(T);
         if (i.kind === "none" || i.kind === "curved") return null;   // a curved shape with straight sides has no one word to guess
         const noun = i.name.split(" ").pop(), v = [i.name, noun].concat(i.name === "ellipse" ? ["oval"] : []);   // "triangle" is enough for an isosceles one
