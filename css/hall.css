@@ -49,12 +49,13 @@ body.hl-on>.pbar,body.hl-on>#main{display:none}
 
 /* a class game that is open, or XP from one */
 .hl-note{--from:translate(-50%,-10px);position:absolute;left:50%;top:calc(var(--hd,56px) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 32px);padding:9px 10px 9px 16px;border-radius:16px;background:rgba(8,27,69,.96);border:1px solid rgba(242,179,61,.6);box-shadow:0 10px 30px rgba(2,6,20,.5);line-height:1.25;z-index:2}
-@media(min-width:72em){.hl-note{top:calc(6px + var(--st))}.hl.docked .hl-note{--from:translateY(-10px);left:auto;right:330px;transform:none;max-width:min(21.5rem,calc(100% - 530px))}.hl.docked .hl-note .n{display:none}}   /* in the header row when there is room beside Leave. At a stop, off the middle: the Leaderboard sign is there */
-@media(max-width:71.99em){.hl.docked .hl-note{padding:5px 6px 5px 14px}.hl.docked .hl-note p{min-width:0}.hl.docked .hl-note b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hl.docked .hl-note .n{display:none}}   /* one line at a machine, so its sign shows */
+@media(min-width:72em){.hl-note{top:calc(6px + var(--st));max-width:calc(100% - 660px)}.hl.docked .hl-note{--from:translateY(-10px);left:auto;right:330px;transform:none;max-width:calc(100% - 530px)}.hl.docked .hl-note:has(.n){max-width:min(21.5rem,calc(100% - 530px))}.hl.docked .hl-note .n{display:none}}   /* in the header row when there is room beside Leave. At a stop, off the middle: the Leaderboard sign is there */
+@media(max-width:71.99em){.hl.docked .hl-note{padding:5px 6px 5px 14px}.hl.docked .hl-note p{min-width:0}.hl.docked .hl-note .n{display:none}}   /* only its name at a machine, so the sign shows */
 @media(max-width:71.99em) and (min-aspect-ratio:1/1){.hl.docked .hl-note{--from:translateY(10px);left:var(--sl);right:calc(min(22.5rem,44%) + 40px);top:auto;bottom:calc(16px + var(--sb));width:auto;max-width:none;transform:none;justify-content:space-between}}   /* and the bottom corner when the panel is at the side */
 /* the hub's own "+2 tokens" card, at the top while the hall is up: the bottom is where the hall's buttons are */
 body.hl-on .st-toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px));transform:translate(-50%,-220%)}body.hl-on .st-toast.in{transform:translate(-50%,0)}
 @media(max-width:71.99em){body.hl-on:has(.hl-note:not(.off)) .st-toast{top:calc(176px + env(safe-area-inset-top,0px))}}
+@media(max-width:71.99em) and (min-aspect-ratio:1/1){body.hl-on:has(.hl.docked) .st-toast{top:calc(68px + env(safe-area-inset-top,0px));left:calc((100% - min(22.5rem,44%) - 24px)/2);max-width:calc(100% - min(22.5rem,44%) - 56px)}}   /* beside the panel */
 .hl-note p{padding-right:4px}.hl-note b{display:block;font-weight:700}.hl-note span{font-size:.875rem;color:var(--soft)}
 
 .hl-prompt{--from:translate(-50%,10px);position:absolute;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--glass);border:2px solid var(--c)!important;border-radius:18px;padding:10px 20px 10px 12px;text-align:left;width:max-content;max-width:calc(100% - 32px);line-height:1.25}
@@ -73,7 +74,7 @@ body.hl-on .st-toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px));t
 @media(min-aspect-ratio:1/1){.hl.touch .hl-tip{left:calc(max(20px,env(safe-area-inset-left,0px)) + 132px)}}   /* beside the pad, not under it */
 
 /* ---------- the panel beside what you walked up to ---------- */
-.hl-panel{--from:translateX(22px);position:absolute;right:max(24px,env(safe-area-inset-right,0px));top:calc(var(--hd,56px) + 14px);bottom:calc(16px + var(--sb));margin-block:auto;height:fit-content;max-height:calc(100% - var(--hd,56px) - 30px - var(--sb));width:min(22.5rem,44%);overflow:auto;overscroll-behavior:contain;background:rgba(8,27,69,.985);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:20px;padding:20px 22px 0;display:grid;gap:12px;box-shadow:0 18px 50px rgba(2,6,20,.5)}
+.hl-panel{--from:translateX(22px);scroll-padding:16px 0 92px;position:absolute;right:max(24px,env(safe-area-inset-right,0px));top:calc(var(--hd,56px) + 14px);bottom:calc(16px + var(--sb));margin-block:auto;height:fit-content;max-height:calc(100% - var(--hd,56px) - 30px - var(--sb));width:min(22.5rem,44%);overflow:auto;overscroll-behavior:contain;background:rgba(8,27,69,.985);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:20px;padding:20px 22px 0;display:grid;gap:12px;box-shadow:0 18px 50px rgba(2,6,20,.5)}
 .hl-tag{color:var(--c);font-weight:700;font-size:.9375rem}
 .hl-panel h2{font-size:2rem;font-weight:800}
 .hl-panel h3,.hl-sheet h3{font:700 .9375rem/1.2 "Instrument Sans",system-ui,sans-serif;color:var(--soft);margin-top:4px}

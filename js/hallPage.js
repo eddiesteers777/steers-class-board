@@ -58,7 +58,7 @@ export function makeHall(o) {
         panel.append(el("p", "hl-tag", "Scores"), t, d); groups.forEach((g) => panel.append(g.h, g.w)); panel.append(mine, hint, acts([])); let mineWas = "";
         panel.sync = () => {
             t.textContent = board.title(); d.textContent = board.about(); groups.forEach((g) => g.sync());
-            const y = board.yours(), k = y ? (board.showMe ? "me " + y.n + board.val(y) : "ask") : ""; if (k !== mineWas) { mineWas = k; mine.replaceChildren(...(!k ? [] : k === "ask" ? [btn("hl-ghost", "Find my place", () => { board.showMe = true; panel.sync(); mine.tabIndex = -1; mine.focus({ preventScroll: true }); say("You are number " + y.n + " with " + board.val(y) + "."); })] : [el("b", null, "You're number " + y.n), el("span", null, board.val(y))])); }   // top 10 up front; their own place only if they look for it, as on the page
+            const y = board.yours(), k = y ? (board.showMe ? "me " + y.n + board.val(y) : "ask") : ""; if (k !== mineWas) { mineWas = k; mine.replaceChildren(...(!k ? [] : k === "ask" ? [btn("hl-ghost", "Find my place", () => { board.showMe = true; panel.sync(); mine.tabIndex = -1; mine.focus({ preventScroll: true }); inView(mine); say("You are number " + y.n + " with " + board.val(y) + "."); })] : [el("b", null, "You're number " + y.n), el("span", null, board.val(y))])); }   // top 10 up front; their own place only if they look for it, as on the page
             const w = o.waiting(); hint.textContent = (w && board.isXp() ? "Your new XP shows here after it saves. " : "") + (touch() || !board.open ? "" : "Arrow keys work too: left and right change the board, up and down change whose scores."); hint.hidden = !hint.textContent;
         }; panel.sync(); return t;
     }
@@ -124,9 +124,9 @@ export function makeHall(o) {
         const { d, err } = o.board(); if (board) { const k = JSON.stringify(d || null) + err; if (k !== seenBoard) { seenBoard = k; board.take(d, err); if (hall) hall.flip(true); if (panel.sync && hall && hall.dock === "board") panel.sync(); } }
         const g = o.tg(); if (g.msg !== msgWas) { msgWas = g.msg; if (g.msg && !g.open) toast(g.msg); }   // "Your teacher closed the class game", once
         if (toasting) return; const k = g.open ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; noteWas = k; if (!k) { show(note, false); return; }
-        const p = el("p"), b = btn("hl-main sm", g.busy ? "Joining\u2026" : "Join", () => o.join()), held = note.contains(document.activeElement); p.append(el("b", null, g.t), el("span", g.msg ? "" : "n", g.msg || g.n)); b.disabled = g.busy; note.replaceChildren(p, b); show(note, true); if (held) b.focus({ preventScroll: true });
+        const p = el("p"), b = btn("hl-main sm", g.busy ? "Joining\u2026" : "Join", () => o.join()), held = note.contains(document.activeElement); p.append(el("b", null, g.t), el("span", g.msg ? "" : "n", g.msg || g.n)); b.disabled = g.busy; note.replaceChildren(p, b); show(note, true); if (held) joining = true; if (joining && !g.busy) { joining = false; if (held || document.activeElement === body) b.focus({ preventScroll: true }); }   // a greyed-out Join can't keep the keyboard: it gets it back
     }
-    let toasting = 0, noteWas = "", msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
+    let toasting = 0, joining = false, noteWas = "", msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
 
     /* ---------- the drawer: every game without walking, and Comfort ---------- */
     let open = "", from = null; const opener = (k) => tools.querySelector('[data-sheet="' + k + '"]');
@@ -148,21 +148,23 @@ export function makeHall(o) {
     function walkTo(id) { if (!hall) return; if (backing()) { after(() => walkTo(id)); return; } if (hall.dock === id && !hall.busy) { show(panel, true); aim(); return; } won = null; stale(); rest(); say("Walking to " + stop(id).t + "."); hall.visit(id); }
 
     /* ---------- Escape goes back one step, wherever you are. The second half of a double tap or a held key never counts ---------- */
-    const soon = () => now() - began < 420;
+    /** How long after t this click or key happened: by its own time, since a slow computer can get round to it late. */
+    const gone = (e, t) => { const d = e.timeStamp - t; return d < -3e3 ? now() - t : d; }, soon = (e) => gone(e, began) < 420;
     on(window, "keydown", (e) => {
         if (away || dead) return; if (e.repeat && (e.code === "Enter" || e.code === "Space") && e.target.closest && e.target.closest("button")) { e.preventDefault(); return; }
         if (!hall) { if (e.code === "Escape") leave(""); return; }
-        if (hall.inside === "in") { if (e.code !== "Tab" && soon()) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+        if (hall.inside === "in") { if (e.code !== "Tab" && soon(e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
         if (e.code === "Escape" && open) { e.stopImmediatePropagation(); closeSheet(true); }
     }, true);
     for (const box of [sheetEl, panel]) box.addEventListener("keydown", (e) => {   // these keys scroll the drawer, they don't walk behind it. Set by hand, so a slow device scrolls at once
         if (box === panel ? hall && hall.dock !== "list" : false) return; if (e.code === "Escape") return; if (box === sheetEl) e.stopPropagation(); const page = box.clientHeight * 0.85, by = { ArrowDown: 56, ArrowUp: -56, PageDown: page, PageUp: -page, End: 1e5, Home: -1e5 }[e.code];
         if (by && e.target.tagName !== "INPUT" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); box.scrollTop += by; }
     });
-    let poked = -1e9; stage.addEventListener("pointerdown", (e) => { poked = now(); if (hall && soon()) e.stopPropagation(); else if (open && hall) { e.stopPropagation(); closeSheet(); rest(); } }, true);
+    let poked = -1e9, shifted = -1e9; stage.addEventListener("pointerdown", (e) => { poked = now(); if (hall && hall.inside && soon(e)) e.stopPropagation(); else if (open && hall) { e.stopPropagation(); closeSheet(); rest(); } }, true);
 
     stage.addEventListener("mousedown", (e) => { if (hall && hall.dock && !panel.inert && !open) e.preventDefault(); });   // a click on the picture leaves the keyboard on the panel's button
-    panel.addEventListener("click", (e) => { if (e.detail && now() - poked < 420) { e.preventDefault(); e.stopPropagation(); } }, true);   // jumping: the panel can come up under the second click of a double click
+    top.addEventListener("mousedown", (e) => { if (!e.target.closest("button")) e.preventDefault(); });
+    for (const box of [panel, note]) box.addEventListener("click", (e) => { if (e.detail && gone(e, box === note ? Math.max(poked, shifted) : poked) < 420) { e.preventDefault(); e.stopPropagation(); } }, true);   // jumping, the panel can come up under the second click of a double click, and the note moves as you set off
 
     /* ---------- the walking pad for touch, and how to get around ---------- */
     let pid = null; const letGo = () => { pid = null; nub.style.transform = ""; if (hall) hall.stick(0, 0); }, padMove = (e) => { const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } nub.style.transform = "translate(" + x * R * 0.55 + "px," + y * R * 0.55 + "px)"; const z = (v) => (Math.abs(v) < 0.14 ? 0 : v); if (hall) hall.stick(z(x), z(y)); };
@@ -173,14 +175,15 @@ export function makeHall(o) {
         tip.replaceChildren(...(t ? [["Pad", "Walk"], ["Drag", "Look"], ["Tap", "Go there"]] : [["Arrow keys", "Walk"], ["Drag", "Look"], ["Click", "Go there"], ["E", "Step up"]]).map(([a, b]) => { const li = el("li"); li.append(el("kbd", null, a), el("span", null, b)); return li; })); tip.inert = false;
     }
     hands(matchMedia("(pointer: coarse)").matches); on(window, "pointerdown", (e) => { if (e.pointerType === "touch" && !touch()) hands(true); }, true);   // a Chromebook with a touch screen gets the pad at the first touch
-    on(window, "keydown", (e) => { if (away) return; moved(); if (touch() && !matchMedia("(pointer: coarse)").matches && /^(Arrow|Key[WASDE]$)/.test(e.code)) hands(false); });   // back on the keys: their hints come back too stage.addEventListener("pointerdown", moved);
+    on(window, "keydown", (e) => { if (away) return; moved(); if (touch() && !matchMedia("(pointer: coarse)").matches && /^(Arrow|Key[WASDE]$)/.test(e.code)) hands(false); });   // back on the keys: their hints come back too
+    stage.addEventListener("pointerdown", moved);
 
     /* ---------- how much of the window is left for what you walked up to: measured from the real panel, so nothing is ever behind it ---------- */
     const head = () => ui.style.setProperty("--hd", Math.ceil(tools.getBoundingClientRect().bottom) + "px"); if (typeof ResizeObserver === "function") { const r = new ResizeObserver(head); r.observe(top); ends.push(() => r.disconnect()); } on(window, "resize", head);
-    let room = null; const free = () => {
+    const low = matchMedia("(max-width:71.99em) and (min-aspect-ratio:1/1)"); let room = null; const free = () => {
         const W = innerWidth, H = innerHeight; if (away && room) return room; const y = tools.getBoundingClientRect().bottom + 10; if (hall && hall.dock) fill(hall.dock);
         if (tall.matches) { const p = panel.offsetHeight / H; return (room = { w: 0.96, h: Math.max(0.24, 1 - p - y / H - 0.01), x: 0, y: p - y / H }); }
-        const w = panel.offsetWidth + 40; return (room = { w: ((W - w) / W) * 0.94, h: Math.max(0.3, 1 - (y + 16) / H), x: -w / W, y: -(y - 16) / H });
+        const w = panel.offsetWidth + 40, n = low.matches && !note.classList.contains("off") ? 72 : 0; return (room = { w: ((W - w) / W) * 0.94, h: Math.max(0.3, 1 - (y + 16 + n) / H), x: -w / W, y: -(y - 16 - n) / H });   // n: the class game's note, along the bottom in a small window
     };
 
     /* ---------- opening the doors, and closing them ---------- */
@@ -196,12 +199,12 @@ export function makeHall(o) {
         const h = await openHall(stage, { data: { pick: o.pick(), games }, board, free, tier: comfort.tier, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL,
             near(s) { root.classList.toggle("near", !!s); if (!s) { if (prompt.contains(document.activeElement)) rest(); show(prompt, false); return; } prompt.style.setProperty("--c", s.c); pname.textContent = s.id === "board" ? board.name() : s.t; pverb.textContent = s.id === "board" && !board.open ? "Take a look" : VERB[s.id] || "Step up and play"; show(prompt, true); say(pname.textContent + " is in front of you. " + (touch() ? "Tap" : "Press E") + " to step up."); },
             diving(yes) { root.classList.toggle("diving", yes); if (yes) { began = now(); show(panel, false); rest(); say("Opening " + stop(hall.dock).t + ". " + (touch() ? "Tap" : "Press any key") + " to skip ahead."); } },
-            leaving() { stale(); root.classList.add("docked"); show(tip, false); show(prompt, false); started = true; letGo(); if (!hall.busy) return; if (ui.contains(document.activeElement) && !open) rest(); show(panel, false); },   // jumping: you are already there, and the panel is up
+            leaving() { stale(); root.classList.add("docked"); show(tip, false); show(prompt, false); started = true; letGo(); shifted = now(); if (!hall.busy) { poked = shifted; return; } if (ui.contains(document.activeElement) && !open) rest(); show(panel, false); },   // jumping: you are already there, and the panel is up
             docked(id) { began = now(); if (won && won.id !== id) won = null; hall.refit(); showPanel(id); }, undocked() { began = now(); going = null; won = null; root.classList.remove("docked"); show(panel, false); if (!open) rest(); },
             dockKey(e, id) { if (id !== "board" || panel.inert || open || !board.open) return false; const m = { ArrowLeft: () => board.turn(-1), ArrowRight: () => board.turn(1), ArrowUp: () => board.people(-1), ArrowDown: () => board.people(1) }[e.code]; if (!m) return false; m(); changed(); return true; },
             pressed(id, k) {   // the machine's own GO, and the desk's four buttons
                 if (panel.inert || open || won) return; if (id === "board") { if (board.open) { [() => board.turn(-1), () => board.turn(1), () => board.people(-1), () => board.people(1)][k](); changed(); } return; } const b = panel.querySelector(".hl-main"); if (b) b.click(); },
-            blink() { blinkEl.classList.remove("go"); void blinkEl.offsetWidth; blinkEl.classList.add("go"); }, gone: (why) => fall(why) });
+            soon, blink() { blinkEl.classList.remove("go"); void blinkEl.offsetWidth; blinkEl.classList.add("go"); }, gone: (why) => fall(why) });
         if (dead) { h.stop(); return; } hall = h; if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; h.set.look = comfort.look; h.set.wide = comfort.wide;
         calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); return; } fresh(); if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
     }

@@ -8,7 +8,8 @@
    o: { data: { pick (the machine under the spotlight), games }, board (js/hallBoard.js), free() (the part of the window the page leaves clear),
         progress(0..1), quit() (true: the student left while it was opening), tier, force, manual (tests),
         near(stop | null), leaving(id), docked(id), undocked(), diving(on), dockKey(e, id), pressed(id, k) (a click on the machine
-        in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), blink(), gone("lost" | "slow") }
+        in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), soon(e) (this click is the second half of a double
+        click that brought you here: it may start a look round, never a step), blink(), gone("lost" | "slow") }
    Where you are: dock is the stop you stepped up to (or are walking up to), inside is "" out in the hall, "in" moving into a screen, "on" the page
    has it, "out" coming back. Every call below is safe at any moment. Whatever was asked last wins: a walk or a push that is called off never
    runs what it was going to run, and one that arrives runs it once. gone("lost") comes after the hall has stopped itself; gone("slow") comes once,
@@ -200,26 +201,30 @@ async function build(box, o, way) {
     addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", blur); ends.push(() => { removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur); });
     /* Each stop's own numbers, worked out once. a, b: which way it faces. tx, tz: the place in front of it, and near: how close to that is close enough. */
     const AT = STOPS.map((s) => { const [a, b] = facing(s.yaw), big = s.kind === "board", d = big ? 120 : 60; return { s, a, b, tx: s.x + a * d, tz: s.z + b * d, near: big ? 170 : 96, hit: { cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170] }[s.kind] }; });
-    const V = new T.Vector3(), HIT = { s: null, x: 0, z: 0, k: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
+    const V = new T.Vector3(), HIT = { s: null, x: 0, z: 0, k: 0, side: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
     /** What is under the pointer: a stop (s), or a place on the floor (x, z). */
     function hit(cx, cy) {
         const r = cv.getBoundingClientRect(), p = cam.position; if (!r.width || !r.height) return null; V.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); HIT.s = null; HIT.k = Infinity;
-        for (const q of AT) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.s.x + q.a * off - p.x) * q.a + (q.s.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.s.x) * q.b - (p.z + V.z * k - q.s.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; } } }
+        for (const q of AT) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.s.x + q.a * off - p.x) * q.a + (q.s.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.s.x) * q.b - (p.z + V.z * k - q.s.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; HIT.side = Math.abs(side); } } }
         const fk = V.y < -0.02 ? -p.y / V.y : Infinity; if (HIT.s && HIT.k < fk + 30) return HIT; if (fk >= 1400) return null; HIT.s = null; HIT.x = p.x + V.x * fk; HIT.z = p.z + V.z * fk; return HIT;
     }
     /** At a stop: what a click there means. 0 for the machine itself, 0 to 3 for the desk's four buttons, -1 for nothing. */
     function press(cx, cy) {
-        if (!dock || go || inside) return -1; if (dock !== "board") { const h = isCab(stop(dock)) && hit(cx, cy); return h && h.s && h.s.id === dock ? 0 : -1; } if (o.board.off) return -1;
+        if (!dock || go || inside) return -1; if (dock !== "board") { const h = isCab(stop(dock)) && hit(cx, cy); return h && h.s && h.s.id === dock && h.side <= 30 ? 0 : -1; }   // the machine itself, not the air beside it
+        if (o.board.off) return -1;
         const r = cv.getBoundingClientRect(), s = stop(dock), at = [-33.5, -14.5, 14.5, 33.5].map((x) => { V.set(s.x + x, 82.5, s.z + 34.7).project(cam); return Math.hypot(r.left + ((V.x + 1) / 2) * r.width - cx, r.top + ((1 - V.y) / 2) * r.height - cy); }), k = at.indexOf(Math.min(...at));
         const gap = (19 / (Math.hypot(cam.position.x - s.x, cam.position.y - 82.5, cam.position.z - s.z - 34.7) * Math.tan((cam.fov * Math.PI) / 360) * 2)) * r.height; return at[k] <= Math.max(16, gap / 2) ? k : -1;   // js/hallThings.js puts them 19 apart
     }
-    cv.addEventListener("pointerdown", (e) => { if (inside === "in") { api.hurry(); return; } if (e.button || inside || (drag && e.pointerId !== drag.id)) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0 }; try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } });
+    cv.addEventListener("pointerdown", (e) => { if (inside === "in") { api.hurry(); return; } if (e.button || inside || (drag && e.pointerId !== drag.id)) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0, at: go ? "" : dock, look: !!(o.soon && o.soon(e)) }; onIt = false; try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } });
     cv.addEventListener("pointermove", (e) => {
         if (!drag) { tap.x = e.clientX; tap.y = e.clientY; tap.on = e.pointerType === "mouse"; return; } if (e.pointerId !== drag.id) return;
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy)); if (drag.far < 7 || dock || (go && !halt())) return; cv.style.cursor = "grabbing"; P.yaw += dx * 0.0042 * set.look; P.pitch = clamp(P.pitch + dy * 0.0034 * set.look, -0.62, 0.62);
     });
+    /* A press on the machine counts when it began here too (not while you were still walking up), and on the click, not the letting go: a page that opens
+       any sooner would get the end of the same tap. */
+    let onIt = false; cv.addEventListener("click", (e) => { const k = onIt ? press(e.clientX, e.clientY) : -1; onIt = false; if (k >= 0 && o.pressed) o.pressed(dock, k); });
     const release = (e) => {
-        if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (dock) { const k = d.far < 7 && e.type === "pointerup" ? press(e.clientX, e.clientY) : -1; if (k >= 0 && o.pressed) o.pressed(dock, k); return; } cv.style.cursor = "grab"; if (d.far >= 7 || e.type !== "pointerup" || inside) return; const h = hit(e.clientX, e.clientY); if (!h) return; if (h.s) { api.visit(h.s.id); return; }
+        if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (dock) { onIt = d.at === dock && !d.look && d.far < 7 && e.type === "pointerup"; return; } cv.style.cursor = "grab"; if (d.look || d.far >= 7 || e.type !== "pointerup" || inside) return; const h = hit(e.clientX, e.clientY); if (!h) return; if (h.s) { api.visit(h.s.id); return; }
         const p = land.stand(h.x, h.z), y = Math.atan2(-(p.x - P.x), -(p.z - P.z)); if (Math.hypot(p.x - P.x, p.z - P.z) < 14) return; if (go && !land.open(P.x, P.z)) return; travel({ x: p.x, z: p.z, yaw: turnTo(P.yaw, y), pitch: P.pitch * 0.4 }); mark = go && { x: p.x, z: p.z, a: 0 };
     };
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) cv.addEventListener(n, release); cv.addEventListener("pointerleave", () => { tap.on = false; });
