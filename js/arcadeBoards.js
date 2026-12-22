@@ -12,13 +12,16 @@
    random numbers live inside it (b.s), so the same seed gives the same pieces, tiles and mines (a class race later).
    Nothing here saves anything or knows about XP. Tested by tools/hub/arcade-boards.test.mjs.
 
-   earn(board, first) is a right answer. Every right answer earns one move; right on the 1st try also earns the perk
+   earn(board, first) is a right answer. Every right answer earns one move (Number Merge: 3 slides, since Dec 21); right on the 1st try also earns the perk
    (Eddie's picks, Dec 17): Number Merge, an Undo, saved up to 3; Safe Grid, a Safe Probe, saved up to 3. Block Drop
    has no perk since Dec 19 (the pick of 2 pieces is gone; dropPick only finishes a pick kept from before). Scores only go up (CLAUDE.md): a full grid, a stuck board or a mine starts a fresh
    board, and points, rows and bests are kept.
 ========================================== */
 export const KINDS = ["drop", "merge", "grid"];
 export const SAVE_MAX = 3;   // Undos and Safe Probes saved up
+/** Moves one right answer earns. Dec 21 (Eddie: "slide 3 times and then answer rather than only getting one slide per
+    right answer"): Number Merge gives 3 slides, the same as in the Live Arena (js/arenaCore.js PER_RIGHT). */
+export const PER_RIGHT = { drop: 1, merge: 3, grid: 1 };
 
 /* ---------- random numbers kept on the board (Park–Miller, the same maker as js/arcadeCore.js rng) ---------- */
 const MOD = 2147483647;
@@ -33,11 +36,11 @@ export function newBoard(kind, seed) {
     if (kind === "grid") return gridNew(seed);
     throw new Error("unknown board " + kind);
 }
-/** A right answer: one move, plus the perk when it was right on the 1st try. */
+/** A right answer: its moves (PER_RIGHT), plus the perk when it was right on the 1st try. */
 export function earn(b, first) {
     if (b.k === "drop") return dropEarn(b);
     const more = Math.min(SAVE_MAX, (b.k === "merge" ? b.u : b.p) + (first ? 1 : 0));
-    return b.k === "merge" ? { ...b, mv: b.mv + 1, u: more, last: null } : { ...b, mv: b.mv + 1, p: more, last: null };
+    return b.k === "merge" ? { ...b, mv: b.mv + PER_RIGHT.merge, u: more, last: null } : { ...b, mv: b.mv + PER_RIGHT.grid, p: more, last: null };
 }
 /** What the page shows and, later, saves: moves used, the best on one board, points so far, and a running total. */
 export function summary(b) {
@@ -163,7 +166,7 @@ export function dropView(b) {
 }
 
 /* ==========================================
-   Number Merge: a 4 × 4 board of number tiles. A right answer earns one swipe; every tile slides that way, and two
+   Number Merge: a 4 × 4 board of number tiles. A right answer earns 3 slides (one before Dec 21); on each, every tile slides that way, and two
    equal tiles that meet join into one tile worth their sum (a tile joins once a swipe). Then a new 2 (sometimes a 4)
    appears. A swipe that moves nothing is not used up. 1st-try perk: an Undo (saved up to 3) takes the last swipe back
    and gives the move back. A board with no swipe left can be taken back with an Undo or started fresh; points and

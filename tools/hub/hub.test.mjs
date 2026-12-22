@@ -447,6 +447,48 @@ for (let i = 0; i < 300; i++) {
 }
 ok("every Slope Golf hole and Balance Bridge equation the Arcade makes has the answer it says");
 
+// ---- Dec 21: games audit fixes ----
+{
+    // Slope Golf: few slopes of 1 or -1 (was about 1 in 5), and a flipped slope is named
+    const r2 = A.rng(5); let ones = 0, N = 9000;
+    for (let i = 0; i < N; i++) { const a = A.golfAnswer(A.golfHole(i % 9, r2)); if (Math.abs(a.rise) === a.run) ones++; }
+    assert.ok(ones / N < 0.08 && ones > 0, "slopes of 1: " + (100 * ones / N).toFixed(1) + "%");
+    const h = { ball: [0, 0], hole: [8, 6] };
+    assert.match(A.golfMiss(h, 4, 3).join(" "), /rise and run are switched/); assert.match(A.golfMiss(h, 5, 4).join(" "), /Too steep/);
+    assert.match(A.golfMiss(h, 1, 2).join(" "), /Not steep enough/); assert.match(A.golfMiss(h, -3, 4).join(" "), /The hole is up/); assert.match(A.golfMiss(h, 0, 1).join(" "), /flat/);
+    assert.doesNotMatch(A.golfMiss({ ball: [0, 0], hole: [4, 4] }, -1, 1).join(" "), /switched/);
+    // Balance Bridge: each step's equation is true at x, the last one is x = the answer, and no hint gives x away
+    const r3 = A.rng(9), val = (t, x) => { const m = /^(−?\d*)x(?: ([+−]) (\d+))?$/.exec(t); if (!m) return +t.replace("−", "-"); const c = m[1] === "" ? 1 : m[1] === "−" ? -1 : +m[1].replace("−", "-"); return c * x + (m[3] ? (m[2] === "−" ? -1 : 1) * +m[3] : 0); };
+    for (let i = 0; i < 6000; i++) {
+        const e = A.bridgeEq(i % 9, r3), m = A.bridgeMoves(e), js = JSON.stringify([e, m]);
+        assert.ok(m.length >= 1 && m.length <= 3, js);
+        m.forEach((s) => { const [l, r] = s.eq.split(" = "); assert.equal(val(l, e.x), val(r, e.x), js); });
+        assert.equal(m[m.length - 1].eq, "x = " + String(e.x).replace("-", "−"), js);
+        [1, 2].forEach((t) => { const w = A.bridgeHint(e, t); assert.doesNotMatch(w, /bigger|smaller|\bx = −?\d/, js + w); assert.doesNotMatch(w, /undefined|NaN|--/, w); });
+    }
+    // the page and the server agree on what "cold" is and what it earns
+    assert.deepEqual(A.COLD, K.COLD);
+    const run3 = (p, a) => ({ h: [1, 2, 3].map(() => ({ p, a })) });
+    for (const [rec, want] of [[run3(30, 0.9), true], [run3(29, 1), false], [run3(50, 0.89), false], [{ h: run3(40, 1).h.slice(1) }, false], [null, false]]) { assert.equal(A.knowsCold(rec), want); assert.equal(K.knowsCold(rec), want); }
+    for (const r of [0, 1, 2, 7, 40]) assert.equal(A.factXp(r, true), K.factXp(r, true));
+    assert.equal(K.factXp(7, true), 4); assert.equal(K.factXp(7, false), 7);
+    // leaderboards: only runs with 80% right; an old best with no run left to check keeps its place
+    assert.equal(K.rankedBest({ b: 50, h: [{ p: 50, a: 0.5 }, { p: 20, a: 0.8 }] }), 20);
+    assert.equal(K.rankedBest({ b: 50, h: [{ p: 20, a: 0.9 }] }), 50); assert.equal(K.rankedBest({ b: 33 }), 33); assert.equal(K.rankedBest({ b: 50, h: [{ p: 50, a: 0.79 }] }), 0);
+    assert.equal(K.rankedBest({ b: 50, ab: 31, h: [] }), 31); assert.equal(A.ranks(0.8), true); assert.equal(A.ranks(0.79), false);
+    // through a save: guessing raises nothing on the board or today's score; a cold set earns half; today's pick and boss hits stay full
+    const sq = F.factsOf("sq", 12), lg = (n, wrong) => Array.from({ length: n }, (_, i) => F.logItem(sq[i % 12], i < wrong ? "0" : String(F.answerOf(sq[i % 12])), 1200)), daily = { set: "sq", goal: 10, tries: 3 };
+    let o = K.arcadeApply({ nm: "Z" }, [], "2026-12-21", "batchzz1", [{ set: "sq", id: "runzz0001", lg: lg(40, 20), dy: 1 }], daily, "2026-12-21");
+    assert.deepEqual([o.kid.fl.sq.b, o.kid.fl.sq.ab, o.kid.fd.n, o.kid.fd.b, o.xp], [20, 0, 1, 0, 20]);
+    o = K.arcadeApply(o.kid, [], "2026-12-21", "batchzz2", [1, 2, 3].map((k) => ({ set: "sq", id: "runzz001" + k, lg: lg(36, 0), dy: 0 })), daily, "2026-12-21");
+    assert.equal(o.xp, 108, "not cold until these are saved"); assert.equal(o.kid.fl.sq.ab, 36); assert.ok(K.knowsCold(o.kid.fl.sq));
+    const c1 = K.arcadeApply(o.kid, [{ g: "merge", p: "sq", n: 12, r: 11, st: 11, hi: 12, bt: 5 }], "2026-12-21", "batchzz3", [{ set: "sq", id: "runzz0020", lg: lg(30, 0), dy: 0 }], daily, "2026-12-21");
+    assert.deepEqual([c1.xp, c1.hits], [15 + 6, 30]);
+    const c2 = K.arcadeApply(o.kid, [], "2026-12-21", "batchzz4", [{ set: "sq", id: "runzz0021", lg: lg(30, 0), dy: 1 }], daily, "2026-12-21");
+    assert.deepEqual([c2.xp, c2.kid.fd.b], [30, 30]);
+}
+ok("games audit fixes: few slopes of 1, flipped slopes named, Balance Bridge hints name true steps and never x, leaderboards need 80% right, a set known cold earns half XP (today's Fact Blitz full), the page and server agree");
+
 // ---- Dec 16: Fact Blitz in the Arcade (scored by the server from the log; saved into the same fl record) ----
 import * as F from "../../js/factCore.js";
 for (const [set] of F.SETS) {

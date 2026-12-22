@@ -35,6 +35,7 @@ export function golfHole(i, rand) {
         const x1 = x0 + dx, y1 = y0 + dy;
         if (x1 > GRID.w - 1 || y1 < 0 || y1 > GRID.h - 1 || (dx === 0)) continue;
         if (Math.abs(dy) < 1 || dx + Math.abs(dy) < 4) continue;
+        if (run === Math.abs(rise) || dx === Math.abs(dy)) { if (rand() < 0.8) continue; }   // Dec 21 (games audit): a slope of 1 or −1 hides a flipped rise and run, so only a few holes have one
         return { ball: [x0, y0], hole: [x1, y1] };
     }
     return { ball: [0, 0], hole: [4, 3] };
@@ -70,6 +71,16 @@ export function typeSlope(v, k) {
 export function golfAnswer(h) {
     const dx = h.hole[0] - h.ball[0], dy = h.hole[1] - h.ball[1], g = gcd(dx, dy);
     return { rise: dy / g, run: dx / g, dx, dy };
+}
+/** What to say about a shot that missed: what their line did, then the one thing to change. A slope typed as run over
+ *  rise is named as that (Dec 21, games audit), since "too steep" does not tell them what went wrong. */
+export function golfMiss(h, rise, run) {
+    const a = golfAnswer(h), sign = Math.sign(a.dy);
+    const lines = [rise === 0 ? "Your line went flat." : "Your line went " + (rise > 0 ? "up " : "down ") + Math.abs(rise) + " for every " + run + " across."];
+    if (Math.abs(a.dy) !== a.dx && Math.abs(rise) * Math.abs(a.dy) === run * a.dx) lines.push("It looks like rise and run are switched. Up or down goes on top, across goes on the bottom.");
+    else if (sign !== Math.sign(rise)) lines.push("The hole is " + (sign > 0 ? "up" : "down") + " from the ball.");
+    else lines.push(Math.abs(rise) * a.dx > Math.abs(a.dy) * run ? "Too steep. Try a gentler slope." : "Not steep enough. Try a steeper slope.");
+    return lines;
 }
 /** Where the ball stops on the grid when it rolls along (rise, run): the last point inside the grid on that line. */
 export function golfPath(h, rise, run) {
@@ -128,12 +139,31 @@ export function sideWork(s, x) {
     const shown = s.p ? s.p[0] + "(" + inner + (s.p[1] < 0 ? " − " + -s.p[1] : " + " + s.p[1]) + ")" : sideText(s, "#").replace("#", inner).replace(/^−(?=\()/, "−1");
     return shown + " = " + val;
 }
-/** What a try shows: { ok, left, right, tip: -1 left down, 1 right down, 0 even, hint: "smaller" | "bigger" | "" }. */
+/** What a try shows: { ok, left, right, tip: -1 left down, 1 right down, 0 even }. Dec 21 (games audit): it no longer says
+ *  "bigger" or "smaller"; a student who only followed that could cross without solving anything. bridgeHint names a step. */
 export function bridgeTry(eq, x) {
     const left = sideValue(eq.L, x), right = sideValue(eq.R, x);
-    if (left === right) return { ok: true, left, right, tip: 0, hint: "" };
-    const slope = sideA(eq.L) - sideA(eq.R), diff = left - right;   // diff changes by `slope` for each 1 added to x
-    return { ok: false, left, right, tip: diff > 0 ? -1 : 1, hint: slope === 0 ? "" : diff * slope > 0 ? "smaller" : "bigger" };
+    if (left === right) return { ok: true, left, right, tip: 0 };
+    return { ok: false, left, right, tip: left > right ? -1 : 1 };
+}
+/** The moves that solve it, in order: [{ say: "Add 4 to both sides.", eq: "3x = 12" }, ...]. */
+export function bridgeMoves(eq) {
+    const out = [], num = (n) => (n < 0 ? "−" + -n : String(n)), add = (s, d) => out.push({ say: s, eq: d });
+    let L = { a: eq.L.a, b: eq.L.b }, R = { a: eq.R.a, b: eq.R.b };
+    const now = () => sideText(side(L.a, L.b)) + " = " + sideText(side(R.a, R.b));
+    if (eq.L.p) { const [k, c] = eq.L.p; L = { a: 1, b: c }; R = { a: 0, b: eq.R.b / k }; add("Divide both sides by " + num(k) + ".", now()); }
+    if (R.a) { const c = R.a; L.a -= c; R.a = 0; add("Subtract " + sideText(side(c, 0)) + " from both sides.", now()); }
+    if (L.b) { const b = L.b; R.b -= b; L.b = 0; add(b > 0 ? "Subtract " + b + " from both sides." : "Add " + -b + " to both sides.", now()); }
+    if (L.a !== 1) { const a = L.a; L.a = 1; R.b /= a; add("Divide both sides by " + num(a) + ".", now()); }
+    return out;
+}
+/** The hint after a miss (tries: how many they have used): the first miss names the first step and leaves the work to
+ *  them; the second shows that step done and names the one after it. The answer itself is never in it. */
+export function bridgeHint(eq, tries) {
+    const m = bridgeMoves(eq), first = m[0];
+    if (tries < 2) return "Start here: " + first.say.charAt(0).toLowerCase() + first.say.slice(1);
+    if (m.length < 2) return first.say + " What does x equal then?";
+    return first.say + " That gives " + first.eq + ". Next: " + m[1].say.charAt(0).toLowerCase() + m[1].say.slice(1);
 }
 /** The steps that solve it, shown after the third try. */
 export function bridgeSteps(eq) {
@@ -159,6 +189,13 @@ export function roundResult(g, holes) {
 }
 /** XP the page shows for a round before it is saved (the server caps it per day). */
 export const XP_RIGHT = 5, DAY_CAP = 60, SLOW_CAP = 1000;
+/* Dec 21 (games audit): a set a student knows cold earns half XP, so repeating 15 easy facts is no longer the fastest way up.
+   Cold: 3 or more kept runs at 30 a minute and 90% right. The same rule as functions-hub/core.js knowsCold and factXp. */
+export const COLD = { runs: 3, pm: 30, acc: 0.9 };
+export const knowsCold = (rec) => !!rec && Array.isArray(rec.h) && rec.h.filter((h) => h && +h.p >= COLD.pm && +h.a >= COLD.acc).length >= COLD.runs;
+export const factXp = (rights, cold) => (cold ? Math.ceil((+rights || 0) / 2) : +rights || 0);
+/** Whether a run counts on a leaderboard: at least 80% right (functions-hub/core.js RANK_ACC). */
+export const ranks = (acc) => Math.round((+acc || 0) * 100) >= 80;
 /** Same rules as functions-hub/core.js arcadeXp. Dec 17 2026 (Eddie picked "Keep earning, slower after 60"): XP for a batch of Arcade right answers. Up to 60 XP a day
     at the full rate (5 a game right, 1 a Fact Blitz right); after that every right answer still earns 1 XP, up to a
     safety limit of 1,000 a day so a faked result stays small. full/slow: XP already earned today at each rate.

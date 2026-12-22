@@ -209,10 +209,10 @@ group("Number Merge: Undo takes the swipe back and gives the move back; points s
     assert.equal(B.mergeUndo(noU), noU, "no Undo saved");
     const notYet = merge(t, { u: 2 });
     assert.equal(B.mergeUndo(notYet), notYet, "nothing to take back before a swipe");
-    // earning: every right answer a move, 1st try also an Undo, saved up to 3
+    // earning: every right answer 3 slides (Dec 21, Eddie), 1st try also an Undo, saved up to 3
     let e = { ...B.newBoard("merge", 4) };
-    e = B.earn(e, true); assert.deepEqual([e.mv, e.u], [1, 1]);
-    e = B.earn(e, false); assert.deepEqual([e.mv, e.u], [2, 1]);
+    e = B.earn(e, true); assert.deepEqual([e.mv, e.u], [3, 1]);
+    e = B.earn(e, false); assert.deepEqual([e.mv, e.u], [6, 1]);
     for (let k = 0; k < 5; k++) e = B.earn(e, true);
     assert.equal(e.u, 3, "Undos stop at 3");
 });
