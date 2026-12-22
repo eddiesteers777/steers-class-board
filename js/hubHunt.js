@@ -12,7 +12,7 @@
 ========================================== */
 import * as C from "./climbCore.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=3";
-import { el, btn, ls, icon, math, listOf, today } from "./hubClimb.js?v=2";
+import { el, btn, ls, icon, math, listOf, today } from "./hubClimb.js?v=3";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 20, SKILL = "Signal Finder";
 /* Standards with worked problems (js/slipCore.js TEMPLATES; tools/hub/signal.test.mjs checks the list), so the Arcade can tell without loading them. */

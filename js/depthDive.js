@@ -14,7 +14,7 @@ import * as Buddy from "./buddy.js?v=2";
 import { makeSea } from "./depthSea.js?v=1";
 import { LIFE, draw as drawLife } from "./depthLife.js?v=1";
 import { makeSound } from "./depthSound.js?v=1";
-import { el, btn, ls, icon as hubIcon, math, listOf } from "./hubClimb.js?v=2";
+import { el, btn, ls, icon as hubIcon, math, listOf } from "./hubClimb.js?v=3";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 36000, num = (n) => Math.round(n || 0).toLocaleString("en-US"), FT = (n) => num(n) + " ft";
 const ICON = { shut: '<path d="M6 6l12 12M18 6 6 18"/>', on: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>', off: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>', full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', down: '<path d="M12 4v15M5 12l7 7 7-7"/>', next: '<path d="M4 12h15M12 5l7 7-7 7"/>', book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2 2 0 0 0 6 22h14v-4"/>' };

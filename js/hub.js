@@ -40,7 +40,7 @@ import * as Hs from "./hubStyle.js?v=4";
 import * as Hl from "./hubLook.js?v=3";   // Dec 16: their character, changed in Make it yours
 import * as C3 from "./char3d.js?v=3";    // Dec 21: the character in real 3D, the drawing where a device can't
 import * as Hp from "./hubPath.js?v=2";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=22";
+import { makeArcade } from "./hubArcade.js?v=23";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=3";      // Dec 16: level-up moments ("While you were away")
@@ -133,6 +133,7 @@ async function call(data, keepalive) {
 /* ---------- drawing ---------- */
 function draw() {
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
+    if (S.arcade && !(S.step === "home" && S.view === "arcade")) S.arcade.shut();   // Dec 22: the 3D hall never stays up over another page (their code was reset, for one)
     const main = $("main"), me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
     if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", S.teach ? "Sign out" : "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
@@ -372,6 +373,7 @@ function homeCard() {
     });
     wrap.append(views);
     if (S.view === "stats") { wrap.append(Me.meView(S.me, S.nm)); return finishHome(wrap); }
+    if (S.view === "arcade" && shut && S.arcade) S.arcade.shut();   // Dec 22: the 3D hall closes with the Arcade
     if (S.view === "arcade") { wrap.append(shut ? lockedView("The Arcade") : arcade().view()); return finishHome(wrap); }
     if (S.view === "path") { wrap.append(Hp.pathView(S.path, { open: openStep, sample: DEMO })); return finishHome(wrap); }
 
@@ -431,7 +433,7 @@ function setStyle(st) { S.style = st || null; myStyle.set(S.style); if (!S.studi
 /* ---------- tokens and the Store (Dec 17, js/hubStore.js) ---------- */
 function gotTokens(tk) {
     S.tk = { n: +tk.n || 0, e: +tk.e || 0, own: tk.own || [], on: tk.on || {}, h: tk.h || [] };
-    if (tk.got && tk.got.length) setTimeout(() => St.toast(tk.got, () => openStore("earn")), 900);
+    if (tk.got && tk.got.length) setTimeout(() => St.toast(tk.got, () => { if (S.arcade && document.body.classList.contains("hl-on")) S.arcade.shut(); openStore("earn"); }), 900);
     if (S.store) S.store.redraw();
 }
 function openStore(tab) {
@@ -519,6 +521,7 @@ function arcade() {
             return call(Object.assign({}, d, { op, s: sv.s }));
         },
         redraw: () => { if (S.step === "home") draw(); },
+        news: () => celebrate("Nice playing"),   // Dec 22: back from the 3D hall, where a level-up card waits
         signedOut() { S.arcade = null; S.arcadeFor = ""; loadWork(); },   // Dec 22: their code was reset: the server says so again and the page goes back to the names
     });
     return S.arcade;

@@ -5,7 +5,7 @@
    The problem templates (js/freshAll.js) load only when a climb opens, so the Arcade opens as fast as before.
    A finished climb (or the questions done when they leave) goes in the Arcade's one save, like every other round.
 
-   makeClimb(ctx) -> { card(stds), view(), active(), busy(), stop() }
+   makeClimb(ctx) -> { card(stds), open(), words(best), view(), active(), busy(), stop() }
    ctx: { key, lk(), cl() (their record, waiting rounds included), ft(), stds(), add(run), xpFor(rights), redraw() }
 ========================================== */
 import * as C from "./climbCore.js?v=2";
@@ -187,21 +187,26 @@ export function makeClimb(ctx) {
         else { const n = "abcd".indexOf(k.toLowerCase()); if (k.length === 1 && n >= 0 && it.ch[n] != null) hit(() => { G.pick = it.ch[n]; paint(); }); }
     });
 
-    return {
-        view() { draw(); return R; },
+    const me = {
+        view() { draw(); return R; }, open,
         active: () => !!G,
         busy: () => !!G && G.step !== "over",
         /** Leaving the Arcade: the questions done so far count. */
         stop() { send(); G = null; },
+        /** What it is, in words (the Arcade's card, and its machine in the Arcade Hall), or null when the class has no standards marked. */
+        words(best) {
+            const s = ctx.stds(); if (!s || !((s.now || []).length || (s.old || []).length)) return null; const now = (s.now || []).slice(0, 4);
+            return { tag: "What you're learning", d: "Ten questions" + (now.length ? " on " + listOf(now) : "") + ((s.old || []).length && now.length ? ", mixed with ones from before" : "") + ". Take your time. Two right in a row moves you up a level.", best: best.n ? "camp " + best.hi + " · " + C.feet(ctx.ft()) + " in all" : "" };
+        },
         /** The Arcade's cabinet, or null when the class has no standards marked. */
         card(hot, best) {
-            const s = ctx.stds(); if (!s || !((s.now || []).length || (s.old || []).length)) return null;
+            const w = me.words(best); if (!w) return null;
             const c = el("article", "ar-cab ar-cabbd cl-cab" + (hot ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = cabArt;
             if (hot) c.append(el("span", "ar-ribbon", "Start here"));
-            const now = (s.now || []).slice(0, 4), t = el("div", "ar-cabt");
-            t.append(el("span", "ar-tag", "What you're learning"), el("h3", null, "The Climb"), el("p", null, "Ten questions" + (now.length ? " on " + listOf(now) : "") + ((s.old || []).length && now.length ? ", mixed with ones from before" : "") + ". Take your time. Two right in a row moves you up a level."));
-            const foot = el("div", "ar-cabf"), bl = el("span", "ar-best"); bl.append(icon("star"), el("span", null, best.n ? "Best: camp " + best.hi + " · " + C.feet(ctx.ft()) + " in all" : "New"));
+            const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", w.tag), el("h3", null, "The Climb"), el("p", null, w.d));
+            const foot = el("div", "ar-cabf"), bl = el("span", "ar-best"); bl.append(icon("star"), el("span", null, w.best ? "Best: " + w.best : "New"));
             const play = btn("ar-play", null, open); play.append(icon("play"), el("span", null, "Climb")); play.setAttribute("aria-label", "Play The Climb"); foot.append(bl, play); c.append(art, t, foot); return c;
         },
     };
+    return me;
 }

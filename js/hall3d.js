@@ -1,0 +1,310 @@
+/* ==========================================
+   Anchor Board — the Arcade Hall (Dec 22 2026, QUEUE 328): the 3D itself. A walk-around, first-person lobby for one student.
+   Built on the class waiting room's code (its floor is js/lobby3d.js's) and the Student hub's 3D shapes. What stands where:
+   js/hallStops.js. The page around it (panels, prompt, Game list): js/hallPage.js. Nothing in here saves or fetches.
+
+   openHall(box, o) -> the hall, or an error: 3D won't start, the graphics were taken away while it opened, or quit() turned true. An error leaves
+   nothing behind.
+   o: { data: { pick (the machine under the spotlight), games }, board (js/hallBoard.js), free() (the part of the window the page leaves clear),
+        progress(0..1), quit() (true: the student left while it was opening), tier, force, manual (tests),
+        near(stop | null), leaving(id), docked(id), undocked(), diving(on), dockKey(e, id), pressed(id, k) (a click on the machine
+        in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), soon(e) (this click is the second half of a double
+        click that brought you here: it may start a look round, never a step), blink(), gone("lost" | "slow") }
+   Where you are: dock is the stop you stepped up to (or are walking up to), inside is "" out in the hall, "in" moving into a screen, "on" the page
+   has it, "out" coming back. Every call below is safe at any moment. Whatever was asked last wins: a walk or a push that is called off never
+   runs what it was going to run, and one that arrives runs it once. gone("lost") comes after the hall has stopped itself; gone("slow") comes once,
+   when the plainest picture is still too slow, and leaves the stopping to the page.
+========================================== */
+import * as T from "./vendor/three.min.js?v=3";
+import * as G from "./shape3d.js?v=2";
+import { makeStage } from "./stage3d.js?v=2";
+import { makeMats, geo } from "./kid3d.js?v=4";
+import { floor } from "./lobby3d.js?v=3";
+import { flat, sheet, ground } from "./hallKit.js?v=1";
+import { tv } from "./hallTube.js?v=1";
+import { STOPS, stop, facing, isCab, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=1";
+import { cabinet, topper } from "./hallCabs.js?v=1";
+import { furnish } from "./hallThings.js?v=1";
+import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=1";
+import { cabArts } from "./hallArt.js?v=1";
+import { posters } from "./hallSigns.js?v=1";
+import { makePlaces } from "./hallPlace.js?v=1";
+import { makeRig } from "./hallRig.js?v=1";
+import { makeGlow } from "./hallGlow.js?v=1";
+import { makeTickets } from "./hallTickets.js?v=1";
+import { makeParty } from "./hallParty.js?v=1";
+const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
+
+export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
+/** How long the slow push into a screen takes, in seconds. */
+const SLOW = 3.1;
+/** How sharp the picture is at each step down (0 is the best): at most this many dots a pixel, and this many dots in all. */
+const SHARP = [2, 1.5, 1, 0.75], DOTS = [22e5, 12e5, 8e5, 5e5];
+
+export async function openHall(box, o) {
+    const way = { out() {} }; try { return await build(box, o, way); } catch (e) { way.out(); throw e; }
+}
+
+async function build(box, o, way) {
+    const canvas = document.createElement("canvas"); canvas.className = "h3d"; canvas.setAttribute("aria-hidden", "true");
+    const S = makeStage(T, canvas), ren = S.renderer, scene = S.scene, cam = S.cam, ends = [], C = { nv: rgb("#081B45"), bl: rgb("#173F86"), lt: rgb("#B9D3EE"), am: rgb("#F2B33D") };
+    for (const [k, q] of [["navy", "nv"], ["blue", "bl"], ["light", "lt"], ["amber", "am"]]) C[k] = new T.Color(...C[q]);
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, kinds = makeMats(T), used = new Set(), mats = (k, e) => { const m = kinds(k, e); used.add(m); return m; };
+    let dead = false, opened = false, raf = 0, last = 0, drawn = 0, t = 0, W = 0, H = 0, px = 0, tier = o.tier || 0, asleep = false;
+    way.out = stopAll; ends.push(() => { used.forEach((m) => m.dispose()); scene.environment.dispose(); S.key.dispose(); });
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (dead) return; stopAll(); if (opened && o.gone) o.gone("lost"); });
+    /** Let the page breathe between the heavy steps, so "Opening the hall" keeps moving on a slow Chromebook. k: how far along we are. ms: wait at least this long. */
+    let held = 0; const breathe = async (k, ms = 0) => { if (o.progress) o.progress(k); if (!o.manual && (ms || performance.now() - held > 16)) { await new Promise((r) => setTimeout(r, ms)); held = performance.now(); } if (dead || (o.quit && o.quit())) throw new Error(dead ? "the graphics were taken away" : "left before the hall opened"); };
+    const ink = async (sh, a, b) => { for (let i = 1; !sh.work(o.manual ? Infinity : 24); i++) await breathe(b - (b - a) / i); };   // paint a picture sheet, a little at a time
+    const add = (p) => { scene.add(p.x); ends.push(p.end); return p; };
+
+    /* ---------- a cabinet can squash and stretch: only the machines' own materials know how ---------- */
+    const BN = new Float32Array(8), bouncy = (m) => {
+        const was = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; m.onBeforeCompile = (s, r) => { if (was) was.call(m, s, r); s.uniforms.bn = { value: BN }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 bn[2];").replace("#include <begin_vertex>", "#include <begin_vertex>\nfor(int i=0;i<2;i++){vec2 bq=transformed.xz-bn[i].xy;if(dot(bq,bq)<bn[i].z){transformed.y*=1.+bn[i].w;transformed.xz=bn[i].xy+bq*(1.-bn[i].w*.6);}}"); }; m.customProgramCacheKey = () => key + "-bn" + m.type; return m; };
+
+    /* ---------- the picture sheets, the cabinets, the furniture ---------- */
+    await breathe(0.02); const sh = sheet(2048), csh = sheet(2048), ns = sheet(1024), solid = {}, put = (k, g) => (solid[k] = solid[k] || []).push(g), cabSolid = {}, cabPut = (k, g) => (cabSolid[k] = cabSolid[k] || []).push(g), signs = [], cabSigns = [], glowSigns = [], out = { sign: (g) => cabSigns.push(g) }, screens = [];
+    const CABS = STOPS.filter(isCab), arts = cabArts(csh, CABS), N = CABS.length; await ink(csh, 0.02, 0.16);
+    for (const [i, s] of CABS.entries()) {
+        await breathe(0.16 + (0.3 * i) / N); const c = cabinet(s, arts[s.id], cabPut, out), tg = geo(T, topper(s.id, s.c)), top = new T.Mesh(tg, mats("gloss")); top.position.set(c.o[0] + facing(s.yaw)[0] * -8, 145, c.o[2] + facing(s.yaw)[1] * -8); top.frustumCulled = false; scene.add(top); ends.push(() => tg.dispose());
+        const cv = document.createElement("canvas"); cv.width = SW; cv.height = SH; const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; const m = tv(T, tex, SH, BN), f = flat(); f.quad(...c.quad, [1, 1, 1]); const g = geo(T, f.done()), mesh = new T.Mesh(g, m); mesh.frustumCulled = false; scene.add(mesh); ends.push(() => { g.dispose(); m.dispose(); tex.dispose(); });
+        await breathe(0.16 + (0.3 * (i + 0.5)) / N); const run = MAKERS[s.id](s.c), q = cv.getContext("2d", { willReadFrequently: true }), far = calm ? 1.56 : 7.8; for (let k = 0; k <= 8; k++) run(q, (far * k) / 8);   // already mid-game when you walk in
+        screens.push({ s, mesh, m, tex, run, g: q, quad: c.quad, top, wait: 0, mode: "", m0: 0, n: 0, awake: false, amp: 0, bt: 9, spin: Math.random() * 6, lit: 0.8 });
+    }
+    const scrOf = (id) => screens.find((x) => x.s.id === id);
+    /** A knock or a hop: the cabinet squashes, stretches and settles. */
+    const bump = (id, a) => { const q = scrOf(id); if (!q || calm) return; q.amp = a; q.bt = 0; };
+
+    await breathe(0.46); const F = furnish(T, { scene, mats, C, sh, ns, put, signs, glowSigns, board: o.board, data: o.data, calm, ends }), { lbX } = F; await breathe(0.5);
+    const posterRects = posters(sh); await ink(sh, 0.5, 0.6); await ink(ns, 0.6, 0.62);
+    const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); ends.push(() => { paint.dispose(); cabPaint.dispose(); lit.dispose(); sh.end(); csh.end(); ns.end(); });
+
+    /* ---------- the floor and its shine ---------- */
+    const tiles = add(floor(C, { COLS: 11, ROWS: 17, FZ: 0 })), fm = tiles.x.material, was = fm.onBeforeCompile; fm.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.);diffuseColor.a=opacity<1.?mix(.93,.62,fz):1.;\n#include <opaque_fragment>"); }; fm.customProgramCacheKey = () => "hall-tile";
+    const ug = geo(T, G.surf(1, 1, (u, v) => [(u - 0.5) * X * 2, -TOP - 4, (0.5 - v) * Z * 2], mul(C.nv, 0.3), { round: false, flip: false })), under = new T.Mesh(ug, mats("glow")); under.frustumCulled = false; scene.add(under); ends.push(() => ug.dispose());
+    const twins = []; function mirrorAll(list, own) { list.forEach((m) => { const q = new T.Mesh(m.geometry, m.material); q.scale.y = -1; q.frustumCulled = false; q.renderOrder = -1; q.visible = tier === 0; scene.add(q); twins.push(q); own.push(() => { scene.remove(q); twins.splice(twins.indexOf(q), 1); }); }); }
+
+    /* ---------- join the still things into a few big shapes ---------- */
+    const stills = [], cabMats = {}, join = async (set, how, at) => { for (const k of Object.keys(set)) { await breathe(at); const g = geo(T, merge(set[k])), m = new T.Mesh(g, how(k)); m.castShadow = k !== "glow"; m.receiveShadow = k !== "glow"; m.frustumCulled = false; scene.add(m); stills.push(m); ends.push(() => g.dispose()); } };
+    await join(solid, (k) => mats(k), 0.64); await join(cabSolid, (k) => cabMats[k] || (cabMats[k] = bouncy(mats(k, { cab: 1 }))), 0.68);
+    for (const [list, mat, late] of [[signs, paint, 0], [cabSigns, cabPaint, 0], [glowSigns, lit, 5]]) { const g = geo(T, merge(list)), m = new T.Mesh(g, mat); m.frustumCulled = false; if (late) m.renderOrder = late; scene.add(m); stills.push(m); ends.push(() => g.dispose()); }
+    screens.forEach((s) => stills.push(s.mesh)); stills.push(lbX); mirrorAll(stills, []);
+
+    /* ---------- light, tickets, confetti, the room ---------- */
+    await breathe(0.72); const glow = makeGlow(T, { scene, C, calm, pick: o.data.pick, bn: BN }); ends.push(() => glow.end());
+    const party = makeParty(T, { scene, calm }), tickets = makeTickets(T, { scene, calm, floor: fm, done(s) { const [a, b] = facing(s.yaw); bump(s.id, 0.04); glow.flash(s.id, 1); party.burst([s.x + a * 10, 150, s.z + b * 10], { n: 60, colors: [rgb(s.c), C.am, [1, 1, 1]], up: 170, wide: 130 }); } }); ends.push(() => { tickets.end(); party.end(); });
+    await breathe(0.75); ren.shadowMap.autoUpdate = false; const places = makePlaces(T, { scene, ren, C, mats, paint, posterRects, mirrorAll, calm }); ends.push(() => places.end()); await places.build(() => breathe(0.76)); await breathe(0.78); const rig = makeRig(T, { S, scene, ren, C }); rig.look();
+    // a ring on the floor where a tap sends you
+    const rg = geo(T, merge([ring([0, 0, 0], WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), ring([0, 0, 0], WORLD, 8, 0.9, C.lt, { nu: 5, nv: 24 })])), rm = new T.Mesh(rg, mats("glow")); rm.visible = false; scene.add(rm); ends.push(() => rg.dispose());
+
+    /* ---------- what you can't walk through: the machines, the corner between one and the next, the leaderboard's desk, the furniture ---------- */
+    const SOLID = [...F.solid]; for (const s of STOPS) {
+        if (s.kind === "board") for (const k of [-36, 0, 36]) SOLID.push([k, s.z + 38, 34]);
+        else if (isCab(s)) { SOLID.push([s.x, s.z, 46]); const q = STOPS.find((w) => w.x * s.x > 0 && w.z > s.z && w.z - s.z < 150); if (q) SOLID.push([Math.sign(s.x) * (X - 26), (s.z + q.z) / 2, 36]); }
+    }
+    const land = ground(SOLID, { x1: X - 34, z0: 40 - Z, z1: Z - 30, me: 16 });
+
+    /* ---------- where you are ---------- */
+    const P = { x: HOME.x, z: HOME.z, y: EYE, yaw: HOME.yaw, pitch: HOME.pitch, vx: 0, vz: 0, fov: 0, sx: 0, sy: 0 }, keys = new Set(), stick = { x: 0, y: 0 }, set = { look: 1, wide: 66, jump: calm };   // fov 0: as wide as the student likes it
+    let go = null, dock = null, near = null, mark = null, drag = null, stand = "spot", inside = "", low = 0;   // stand: where you are at a stop, "spot" up close or "win" further back while it pays out. low: how far the lights are down
+    const aspect = () => (W && H ? W / H : 16 / 9), room = () => (o.free ? o.free() : { w: 1, h: 1, x: 0, y: 0 }), tanD = (a) => Math.tan((a * D2R) / 2), wideOf = () => (aspect() < 0.8 ? clamp(set.wide + 12, 60, 88) : set.wide);
+    /** Where to stand for a stop, and how to look at it so it fills the space the page leaves free (stepping back if it has to). At a machine that is
+        everything from the front of its buttons to the top of its name. */
+    function spotOf(s) {
+        const [a, b] = facing(s.yaw), q = room(), wide = q.w * aspect(); let d, y, up = 0, k;   // k: how much there is to see, up and down
+        if (isCab(s)) { y = 106; d = 88; do { d += 4; const top = Math.atan((142 - y) / (d - 10)), low = Math.atan((y - 71) / (d - 31)); up = (top - low) / 2; k = Math.max(Math.tan((top + low) / 2) / q.h, 34 / (d - 31) / wide); } while (k > tanD(74) && d < 560); }
+        else { const out = s.kind === "wall" ? 8 : 0, need = Math.max(s.fit[1] / q.h, s.fit[0] / wide) / 2; y = s.fit[2]; d = clamp(need / tanD(74) + out, s.at, 560); k = need / (d - out); }
+        return { x: s.x + a * d, z: s.z + b * d, y, yaw: Math.atan2(a, b), pitch: up, fov: clamp((2 * Math.atan(k)) / D2R, 20, 88), sx: q.x, sy: q.y };
+    }
+    /** Back far enough to see the whole machine and the floor in front of it. */
+    function winOf(s) { const [a, b] = facing(s.yaw), q = room(), w = 104, h = 196, need = Math.max(h / q.h, w / q.w / aspect()), d = clamp(need / 2 / tanD(56), 222, 340); return { x: s.x + a * d, z: s.z + b * d, y: 112, yaw: Math.atan2(a, b), pitch: Math.atan2(56 - 112, d - 20), fov: clamp((2 * Math.atan(need / 2 / Math.hypot(d - 20, 56))) / D2R, 24, 74), sx: q.x, sy: q.y }; }
+    /** Right up against a machine's screen, square on, so its picture fills the whole view. */
+    function intoOf(s) {
+        const F = 36, q = scrOf(s.id).quad, c = [0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4), e = [0, 1, 2].map((k) => q[1][k] - q[0][k]), u = [0, 1, 2].map((k) => q[3][k] - q[0][k]), w = Math.hypot(...e), h = Math.hypot(...u);
+        const n = [(e[1] * u[2] - e[2] * u[1]) / w / h, (e[2] * u[0] - e[0] * u[2]) / w / h, (e[0] * u[1] - e[1] * u[0]) / w / h], d = Math.min(h * 0.93, (w * 0.93) / aspect()) / 2 / tanD(F);
+        return { x: c[0] + n[0] * d, y: c[1] + n[1] * d, z: c[2] + n[2] * d, yaw: Math.atan2(n[0], n[2]), pitch: -Math.asin(clamp(n[1], -1, 1)), fov: F, sx: 0, sy: 0 };
+    }
+    /** Where the view belongs right now, at the stop you are at. */
+    const viewOf = (s) => (inside === "in" || inside === "on" ? intoOf(s) : stand === "win" ? winOf(s) : spotOf(s));
+    const turnTo = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)), smoother = (u) => { const x = clamp(u, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); };
+    const full = (q) => ({ x: q.x, z: q.z, y: q.y || EYE, yaw: q.yaw, pitch: q.pitch || 0, fov: q.fov || 0, sx: q.sx || 0, sy: q.sy || 0 }), snap = (q) => Object.assign(P, full(q), { vx: 0, vz: 0 });
+    /** Walk somewhere along the floor. pull: how fast. begun: runs once the walk is under way. */
+    function travel(to, done, { pull = 330, jump = set.jump, begun } = {}) {
+        keys.clear(); P.vx = P.vz = 0; to = full(to); go = null; if (jump) { if (begun) begun(); if (o.blink) o.blink(); snap(to); if (done) done(); return; }
+        const way = land.way(P.x, P.z, to.x, to.z); go = { way, ex: to.x, ez: to.z, to, from: full(P), k: 0, dur: clamp(way.len / pull + 0.35, 0.5, pull < 300 ? 4.6 : 2.4), done, wait: 0, fast: 1, into: false }; if (begun) begun();
+    }
+    /** Move the view itself: into a screen, or back out of one. */
+    function glide(to, dur, done, { wait = 0, into = false } = {}) { keys.clear(); P.vx = P.vz = 0; go = { way: null, to: full(to), from: full(P), k: 0, dur, done, wait, fast: 1, into }; }
+    /** The student takes over (a key, the pad, a drag): stop strolling. Never while the view is still inside a machine. */
+    const halt = () => { if (!go || dock || !land.open(P.x, P.z)) return false; go = null; mark = null; return true; };
+    /** Something new was asked while the view was still backing out of a screen: call that finished, right where it is. */
+    const landed = () => { if (inside !== "out") return; const g = go; go = null; if (g && g.done) g.done(); else inside = ""; };
+    const setNear = (s) => { if (s === near) return; near = s; if (o.near) o.near(s); }, setLow = (k) => { if (low === k) return; low = k; rig.dim(smooth(k)); };
+    /** What a machine's screen shows. m: "" its own demo, "ready" for the push in, "won" n XP. */
+    function mode(id, m, n = 0) { for (const q of screens) { const me = q.s.id === id; if (!me && !q.mode) continue; q.mode = me ? m : ""; q.m0 = t; q.n = n; q.wait = 9; } }
+    const undock = () => { dock = null; mode("", ""); if (o.undocked) o.undocked(); };
+
+    const api = {
+        el: canvas, P, set, STOPS, tickets,
+        /** Walk up to a stop (from anywhere) and face it. how: { fast (no walking), then (instead of telling the page) }. */
+        visit(id, how = {}) {
+            const s = STOPS.find((q) => q.id === id); if (dead || !s || inside === "in" || inside === "on") return; landed(); if (dock === id && !go && stand === "spot") { if (how.then) how.then(); return; }
+            dock = id; stand = "spot"; mark = null; cv.style.cursor = ""; mode("", ""); setNear(null); travel(spotOf(s), () => { if (how.then) how.then(); else if (o.docked) o.docked(id); }, { jump: how.fast || set.jump, begun() { if (o.leaving) o.leaving(id); } });
+        },
+        /** Step away from a stop, or give up walking to one. */
+        back() {
+            if (dead || !dock || inside === "in" || inside === "on") return; landed(); if (!dock) return; const s = stop(dock), [a, b] = facing(s.yaw), on = !!go, p = isCab(s) ? { x: s.x + a * 140, z: s.z + b * 140 } : { x: P.x + a * 46, z: P.z + b * 46 }; go = null; undock();
+            if (!on) { const q = land.stand(p.x, p.z); travel({ x: q.x, z: q.z, yaw: P.yaw }); }
+        },
+        /** The slow push into a machine's screen, then cb. Walks there first if you are somewhere else. False when there is no such machine. */
+        dive(id, cb) {
+            if (dead || !scrOf(id) || inside === "in" || inside === "on") return false; landed(); if (dock !== id) { api.visit(id, { then: () => api.dive(id, cb) }); return true; } if (go) { go.done = () => api.dive(id, cb); return true; }
+            tickets.clear(); stand = "spot"; if (set.jump) { inside = "on"; setLow(1); cb(); return true; } inside = "in"; if (o.diving) o.diving(true); mode(id, "ready"); bump(id, -0.05); glow.flash(id, 1);
+            glide(intoOf(stop(id)), SLOW, () => { inside = "on"; cb(); }, { wait: calm ? 0 : 0.32, into: true }); return true;
+        },
+        /** Any key or tap during the push: finish it now. */
+        hurry() { if (inside !== "in" || !go || go.fast === 6) return; go.fast = 6; const q = scrOf(dock); if (q && q.mode === "ready") q.m0 = Math.min(q.m0, t - (SLOW + 0.3) * 0.72); },
+        /** Back out of the screen, then done. n: XP just earned, paid out as tickets. Called before the push has landed, it turns round where it is. */
+        surface(n = 0, done) {
+            if (dead) return; landed(); const s = dock && stop(dock), was = inside, pay = n > 0 && !!s && isCab(s); if (!s || (!was && (go || !pay))) { if (done) done(); return; }
+            size(); if (was === "on" && !set.jump) snap(intoOf(s)); inside = "out"; stand = pay ? "win" : "spot"; mode(dock, pay ? "won" : "", n); if (o.diving) o.diving(false);
+            const end = () => { inside = ""; if (pay) tickets.print(s, n); if (done) done(); }; if (set.jump) { snap(viewOf(s)); go = null; setLow(0); end(); return; } glide(viewOf(s), pay ? 1.9 : 1.5, end);
+        },
+        /** The window or the page's panel changed size: look at the stop again so it fits (on the way there: change where that ends). */
+        refit() { if (dead || !dock) return; const s = stop(dock), to = viewOf(s); if (!go) { snap(to); return; } go.to = full(to); if (inside === "out" && go.k < 0.1) go.from = full(intoOf(s)); },
+        /** The leaderboard turns over to what is picked now. quiet: new scores for the same board, painted in place. */
+        flip(quiet) { if (dead) return; if (quiet) F.paintLb(); else F.flipLb(); }, get dock() { return dock; }, get near() { return near; }, get busy() { return !!go; }, get inside() { return inside; },
+        /** The walking pad: x to turn, y to walk, each -1 to 1. */
+        stick(x, y) { stick.x = x; stick.y = y; if (x || y) halt(); },
+        /** Asleep: a game has the page. The clock stops, so the hall costs nothing until it wakes. */
+        sleep(on) { on = !!on; if (dead || asleep === on) return; asleep = on; blur(); cancelAnimationFrame(raf); raf = 0; last = since = 0; if (on) return; size(); if (!o.manual) raf = requestAnimationFrame(tick); },
+        /** Stroll to a place on the floor. */
+        walk(x, z) { if (dead || inside === "in" || inside === "on") return; landed(); if (dock) undock(); const p = land.stand(x, z); travel({ x: p.x, z: p.z, yaw: Math.atan2(-(p.x - P.x), -(p.z - P.z)) }, null, { pull: 190 }); },
+        /** Be somewhere at once: out in the hall, at no stop. */
+        place(x, z, yaw, pitch = 0) { const p = land.stand(x, z); go = null; dock = null; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); },
+        /** What is going on in here (tests). */
+        info: () => ({ tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
+        /** One moment by hand (tests). quiet: move everything on, draw nothing. */
+        frame(ts = 1000, dt = 0.033, quiet = false) { if (dead) return; size(); step(dt); if (!dead) draw(dt, quiet); }, tierTo(k) { tier = k; settle(); }, stop: stopAll,
+    };
+
+    /* ---------- hands: keys, drag to look, tap to go, trackpad ---------- */
+    const KEY = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "tl", ArrowRight: "tr", KeyA: "l", KeyD: "r" }, cv = canvas;
+    const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !["range", "checkbox"].includes(e.target.type);
+    const down = (e) => {
+        if (asleep || typing(e) || e.metaKey || e.ctrlKey || e.altKey || (e.target.type === "range" && /^Arrow/.test(e.code))) return; const k = KEY[e.code];
+        if (inside) { if (inside === "in" && !e.repeat && e.code !== "Tab") { e.preventDefault(); api.hurry(); } return; }
+        if (dock) { if (o.dockKey && o.dockKey(e, dock)) { e.preventDefault(); return; } if (e.code === "Escape" || k === "b") { e.preventDefault(); if (!e.repeat) api.back(); } return; }   // a key still held from walking up here is not a step back
+        if (k) { e.preventDefault(); if (go && (e.repeat || !halt())) return; keys.add(k); } else if (near && (e.code === "KeyE" || ((e.code === "Enter" || e.code === "Space") && !(e.target.closest && e.target.closest("button,a,input"))))) {   // E is only ever this. Enter and Space belong to a button that has the focus
+            e.preventDefault(); if (!e.repeat) api.visit(near.id); }
+    }, up = (e) => { keys.delete(KEY[e.code]); }, blur = () => { keys.clear(); stick.x = stick.y = 0; drag = null; };
+    addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", blur); ends.push(() => { removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur); });
+    /* Each stop's own numbers, worked out once. a, b: which way it faces. tx, tz: the place in front of it, and near: how close to that is close enough. */
+    const AT = STOPS.map((s) => { const [a, b] = facing(s.yaw), big = s.kind === "board", d = big ? 120 : 60; return { s, a, b, tx: s.x + a * d, tz: s.z + b * d, near: big ? 170 : 96, hit: { cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170] }[s.kind] }; });
+    const V = new T.Vector3(), HIT = { s: null, x: 0, z: 0, k: 0, side: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
+    /** What is under the pointer: a stop (s), or a place on the floor (x, z). */
+    function hit(cx, cy) {
+        const r = cv.getBoundingClientRect(), p = cam.position; if (!r.width || !r.height) return null; V.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); HIT.s = null; HIT.k = Infinity;
+        for (const q of AT) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.s.x + q.a * off - p.x) * q.a + (q.s.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.s.x) * q.b - (p.z + V.z * k - q.s.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; HIT.side = Math.abs(side); } } }
+        const fk = V.y < -0.02 ? -p.y / V.y : Infinity; if (HIT.s && HIT.k < fk + 30) return HIT; if (fk >= 1400) return null; HIT.s = null; HIT.x = p.x + V.x * fk; HIT.z = p.z + V.z * fk; return HIT;
+    }
+    /** At a stop: what a click there means. 0 for the machine itself, 0 to 3 for the desk's four buttons, -1 for nothing. */
+    function press(cx, cy) {
+        if (!dock || go || inside) return -1; if (dock !== "board") { const h = isCab(stop(dock)) && hit(cx, cy); return h && h.s && h.s.id === dock && h.side <= 30 ? 0 : -1; }   // the machine itself, not the air beside it
+        if (o.board.off) return -1;
+        const r = cv.getBoundingClientRect(), s = stop(dock), at = [-33.5, -14.5, 14.5, 33.5].map((x) => { V.set(s.x + x, 82.5, s.z + 34.7).project(cam); return Math.hypot(r.left + ((V.x + 1) / 2) * r.width - cx, r.top + ((1 - V.y) / 2) * r.height - cy); }), k = at.indexOf(Math.min(...at));
+        const gap = (19 / (Math.hypot(cam.position.x - s.x, cam.position.y - 82.5, cam.position.z - s.z - 34.7) * Math.tan((cam.fov * Math.PI) / 360) * 2)) * r.height; return at[k] <= Math.max(16, gap / 2) ? k : -1;   // js/hallThings.js puts them 19 apart
+    }
+    cv.addEventListener("pointerdown", (e) => { if (inside === "in") { api.hurry(); return; } if (e.button || inside || (drag && e.pointerId !== drag.id)) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0, at: go ? "" : dock, look: !!(o.soon && o.soon(e)) }; onIt = false; try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } });
+    cv.addEventListener("pointermove", (e) => {
+        if (!drag) { tap.x = e.clientX; tap.y = e.clientY; tap.on = e.pointerType === "mouse"; return; } if (e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy)); if (drag.far < 7 || dock || (go && !halt())) return; cv.style.cursor = "grabbing"; P.yaw += dx * 0.0042 * set.look; P.pitch = clamp(P.pitch + dy * 0.0034 * set.look, -0.62, 0.62);
+    });
+    /* A press on the machine counts when it began here too (not while you were still walking up), and on the click, not the letting go: a page that opens
+       any sooner would get the end of the same tap. */
+    let onIt = false; cv.addEventListener("click", (e) => { const k = onIt ? press(e.clientX, e.clientY) : -1; onIt = false; if (k >= 0 && o.pressed) o.pressed(dock, k); });
+    const release = (e) => {
+        if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (dock) { onIt = d.at === dock && !d.look && d.far < 7 && e.type === "pointerup"; return; } cv.style.cursor = "grab"; if (d.look || d.far >= 7 || e.type !== "pointerup" || inside) return; const h = hit(e.clientX, e.clientY); if (!h) return; if (h.s) { api.visit(h.s.id); return; }
+        const p = land.stand(h.x, h.z), y = Math.atan2(-(p.x - P.x), -(p.z - P.z)); if (Math.hypot(p.x - P.x, p.z - P.z) < 14) return; if (go && !land.open(P.x, P.z)) return; travel({ x: p.x, z: p.z, yaw: turnTo(P.yaw, y), pitch: P.pitch * 0.4 }); mark = go && { x: p.x, z: p.z, a: 0 };
+    };
+    for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) cv.addEventListener(n, release); cv.addEventListener("pointerleave", () => { tap.on = false; });
+    cv.addEventListener("wheel", (e) => { if (e.ctrlKey) return; e.preventDefault(); if (dock || go || inside) return; const u = e.deltaMode ? 24 : 1, d = clamp(e.deltaY * u, -240, 240) * 0.55; P.yaw += e.deltaX * 0.0022 * u * set.look; land.slide(P, Math.sin(P.yaw) * d, Math.cos(P.yaw) * d); }, { passive: false });
+
+    /* ---------- one moment ---------- */
+    /** How good a place this is to step up from: small is best, -1 is not close enough or not in front of you. */
+    const reach = (q) => { const d = Math.hypot(q.tx - P.x, q.tz - P.z); if (d >= q.near) return -1; const w = Math.atan2(P.x - q.s.x, P.z - q.s.z) - P.yaw, ang = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))); return ang < 0.95 ? d + ang * 60 : -1; };
+    function step(dt) {
+        if (go) {
+            if (go.wait > 0) go.wait -= dt * go.fast; else go.k = Math.min(1, go.k + (dt * go.fast) / go.dur);
+            const k = go.k, A = go.from, B = go.to, w = wideOf(); let r, m;
+            if (go.way) { const e = smooth(k); go.way.at(e, P); P.x += (B.x - go.ex) * e; P.z += (B.z - go.ez) * e; P.y = mixN(A.y, B.y, e); r = smooth(clamp(k * 1.15, 0, 1)); m = smooth(clamp(k * 1.6 - 0.6, 0, 1)); }
+            else { const e = go.into ? mixN(smoother(k), smooth(k), 0.5) : smoother(k); r = go.into ? smooth(clamp(k * 1.35, 0, 1)) : e; m = e; P.x = mixN(A.x, B.x, e); P.y = mixN(A.y, B.y, e); P.z = mixN(A.z, B.z, e); }
+            P.yaw = A.yaw + (turnTo(A.yaw, B.yaw) - A.yaw) * r; P.pitch = mixN(A.pitch, B.pitch, r); P.fov = mixN(A.fov || w, B.fov || w, m); P.sx = mixN(A.sx, B.sx, m); P.sy = mixN(A.sy, B.sy, m);
+            if (k >= 1) { const g = go; go = null; mark = null; P.fov = B.fov; if (g.done) g.done(); if (dead) return; }
+        } else if (!dock) {
+            const f = (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0) - stick.y, r = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0), tr = (keys.has("tl") ? 1 : 0) - (keys.has("tr") ? 1 : 0) - stick.x * 0.85; P.yaw += tr * TURN * dt * (0.55 + 0.45 * set.look);
+            const l = Math.max(1, Math.hypot(f, r)), wx = ((-Math.sin(P.yaw) * f + Math.cos(P.yaw) * r) / l) * WALK, wz = ((-Math.cos(P.yaw) * f - Math.sin(P.yaw) * r) / l) * WALK, e = 1 - Math.exp(-11 * dt); P.vx += (wx - P.vx) * e; P.vz += (wz - P.vz) * e; if (Math.hypot(P.vx, P.vz) < 1) P.vx = P.vz = 0; else land.slide(P, P.vx * dt, P.vz * dt);
+            if (P.fov || P.sx || P.sy || P.y !== EYE) {   // a walk back from a stop that was cut short: the rest of the way to standing up straight
+                const q = set.jump ? 1 : 1 - Math.exp(-7 * dt), w = wideOf(); P.y += (EYE - P.y) * q; P.fov = (P.fov || w) + (w - (P.fov || w)) * q; P.sx -= P.sx * q; P.sy -= P.sy * q; if (Math.abs(EYE - P.y) + Math.abs(w - P.fov) + (Math.abs(P.sx) + Math.abs(P.sy)) * 50 < 0.05) { P.y = EYE; P.fov = P.sx = P.sy = 0; }
+            }
+        }
+        // what is close enough, and in front of you (a stroll only lets go of it: nothing is offered while you pass by)
+        if (!dock && !inside) { let best = null, w = 1e9; if (go) { if (near) for (const q of AT) if (q.s === near && reach(q) >= 0) best = near; } else for (const q of AT) { const v = reach(q); if (v >= 0 && v < w) { w = v; best = q.s; } } setNear(best); if (dead) return; }
+        // the machines wake up as you come near, and doze off again behind you
+        for (const q of screens) { const d = Math.hypot(q.s.x - P.x, q.s.z - P.z), on = dock === q.s.id || d < (q.awake ? 262 : 205); if (on !== q.awake) { q.awake = on; glow.level(q.s.id, on ? 1 : 0); if (on && drawn > 2 && !inside) { bump(q.s.id, 0.05); glow.flash(q.s.id, 0.9); } } }
+        tickets.step(dt); if (tickets.fed && !dock && !inside && !tickets.busy) { const q = tickets.stop; if (Math.hypot(q.x - P.x, q.z - P.z) > 330) tickets.clear(); } party.step(dt);
+        const want = inside === "in" || inside === "on" ? 1 : 0; if (low !== want) setLow(want > low ? Math.min(want, low + dt / 1.6) : Math.max(want, low - dt / 0.9));
+    }
+    cam.near = 5; cam.far = 3400; cam.rotation.order = "YXZ";
+    function aim() { const e = cam.projectionMatrix.elements; cam.fov = P.fov || wideOf(); cam.aspect = aspect(); cam.position.set(P.x, P.y, P.z); cam.rotation.set(P.pitch, P.yaw, 0); cam.updateProjectionMatrix(); e[8] = -P.sx; e[9] = -P.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); }
+    function draw(dt, quiet) {
+        if (!W) return; t += dt; aim(); glow.at(dock || ""); glow.step(dt); if (tap.on && !drag) { if (dock) cv.style.cursor = press(tap.x, tap.y) >= 0 ? "pointer" : ""; else { const h = hit(tap.x, tap.y); cv.style.cursor = h && h.s ? "pointer" : "grab"; } tap.on = false; }
+        // the tiles under you light up, like the waiting room
+        tiles.spot(tiles.at(P.x, P.z), C.am, 0.5); tiles.tick(dt, t, calm); places.tick(t);
+        // squash, stretch, settle; and the little sculpture on top goes along with it
+        BN.fill(0); let slot = 0; for (const q of screens) {
+            q.bt += dt; const a = q.bt < 1.4 ? q.amp * Math.exp(-4.6 * q.bt) * Math.sin(17 * q.bt) : 0; if (Math.abs(a) > 0.0006 && slot < 8) { BN[slot] = q.s.x; BN[slot + 1] = q.s.z; BN[slot + 2] = 2900; BN[slot + 3] = a; slot += 4; }
+            const want = q.mode === "ready" ? 1.12 : q.awake ? 1.06 : 0.8; q.lit += (want - q.lit) * (1 - Math.exp(-8 * dt)); q.m.uniforms.k.value = q.lit; q.spin += calm ? 0 : dt * (q.awake ? 1.7 : 0.55); q.top.rotation.y = calm ? 0.5 : q.spin; const h = q.bt < 1.6 ? q.amp * 5 * Math.exp(-3.4 * q.bt) * Math.sin(12 * q.bt) : 0; q.top.position.y = 145 * (1 + a) + (calm ? 0 : (q.awake ? 2.2 : 0.8) * Math.sin(t * 1.9 + q.s.x)) + Math.max(0, h * 42); q.top.scale.set(1 - h * 0.5, 1 + h, 1 - h * 0.5);
+        }
+        // the nearest cabinets keep playing; far ones take turns, one picture a frame. With less motion only the one you are at plays
+        let s = null, late = 0; for (const q of screens) { const hot = dock === q.s.id, gap = q.mode ? 0.04 : hot ? 0.05 : Math.hypot(q.s.x - P.x, q.s.z - P.z) < 260 ? 0.1 : 0.3; q.wait += dt; if (q.wait - gap > late && (!calm || hot || q.mode || q.fresh)) { late = q.wait - gap; s = q; } }
+        if (s) { atCab(dock === s.s.id || (near && near.id === s.s.id)); if (s.mode === "ready") ready(s.g, clamp((t - s.m0) / (SLOW + 0.3), 0, 1), s.s.t, s.s.c, t); else if (s.mode === "won") won(s.g, t - s.m0, s.n, Math.round(tickets.fed), s.s.c); else s.run(s.g, t); s.fresh = !!s.mode; s.wait = 0; s.tex.needsUpdate = true; }   // fresh: one more picture of its own game once the page's words are done with
+        F.tick(dt); rm.visible = !!mark; if (mark) { mark.a += dt; rm.position.set(mark.x, 1.6, mark.z); rm.scale.setScalar(calm ? 1 : 1 + 0.12 * Math.sin(mark.a * 7)); }
+        drawn++; if (quiet) return; ren.setViewport(0, 0, canvas.width, canvas.height); ren.setScissorTest(false); ren.render(scene, cam);
+    }
+    /** Measure the box. A hidden one has no size: keep what we had. */
+    function size() { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const k = Math.min(SHARP[tier], devicePixelRatio || 1, Math.sqrt(DOTS[tier] / (w * h))); if (W !== w || H !== h || px !== k) { const moved = W && (W !== w || H !== h); W = w; H = h; px = k; ren.setSize(Math.round(w * k), Math.round(h * k), false); if (moved) api.refit(); } }
+
+    /* ---------- the clock, and keeping up: too slow for a while and the shine goes, then some sharpness, then the shadows ---------- */
+    let n = 0, sum = 0, bad = 0, since = 0, strikes = 0, fine = 0, told = false, acc = 0, lastDraw = 0, slips = 0, shade = true;
+    function settle() { const on = tier === 0; twins.forEach((q) => { q.visible = on; }); tiles.see(on); under.visible = on; if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } px = 0; }
+    /** gap: how long the last picture took, in ms. Two seconds or so of mostly slow ones is a step down; one hiccup never is. Four slow spells with no
+        good stretch between them is too slow. Good stretches take spells back, so a few in a long visit (another tab loading) don't add up, as in
+        js/buddy3d.js. What was put away stays away: bringing it back would freeze the picture again. */
+    function pace(gap, ts) {
+        if (o.force || told) return; if (!since) since = ts; if (ts - since < 2500 || gap > 1500) return; n++; sum += gap; if (gap > 42) bad++; if (n < 40 && (n < 12 || sum < 2500)) return;
+        const slow = bad > n * 0.5; n = sum = bad = 0; if (!slow) { if (strikes && ++fine > 2) { fine = 0; strikes--; } return; }
+        fine = 0; since = ts - 1200; if (++strikes > 3) { told = true; if (o.gone) o.gone("slow"); } else if (tier < 3) { tier++; settle(); }
+    }
+    const moving = () => { if (go || dock || drag || inside || keys.size || stick.x || stick.y || P.vx || P.vz || P.fov || F.busy || tickets.busy || party.busy) return true; for (const q of screens) if (q.bt < 1.6) return true; return false; };
+    function tick(ts) {
+        raf = requestAnimationFrame(tick); if (document.hidden) { last = 0; return; } const gap = last ? ts - last : 16, dt = Math.min(0.1, gap / 1000); last = ts;
+        try { size(); step(dt); if (dead || asleep) return; acc += dt; const live = moving(); if (!live && ts - lastDraw < 31) return; draw(acc); acc = 0; lastDraw = ts; slips = 0; if (live) pace(gap, ts); }
+        catch (e) { console.error("Arcade hall:", e); if (++slips > 2 && !dead) { stopAll(); if (o.gone) o.gone("lost"); } }   // something is really wrong: give the page back
+    }
+    function stopAll() { if (dead) return; dead = true; cancelAnimationFrame(raf); ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); try { ren.dispose(); if (!ren.getContext().isContextLost()) ren.forceContextLoss(); } catch { /* gone */ } canvas.remove(); }
+
+    /* ---------- the first picture, before anyone sees it. The graphics driver makes the shaders, which is the slow part: it gets them one by one (all
+       together when it can work on several at once). Then each thing is drawn once by itself, very small, to load its shape and its picture.
+       The page keeps moving all the while ---------- */
+    await breathe(0.8); box.prepend(canvas); size(); settle(); step(0.001); aim();
+    if (!o.manual) {
+        const gl = ren.getContext(), many = gl.getExtension("KHR_parallel_shader_compile"), all = [], kinds = new Map(), things = new Map(); scene.traverse((x) => { if (!x.isMesh) return; const k = x.material.uuid + !!x.isInstancedMesh; all.push([x, x.visible]); if (!kinds.has(k)) kinds.set(k, x); things.set(k + x.geometry.uuid, x); });
+        const busy = (x) => { const p = ren.properties.get(x.material).currentProgram; return p && !p.isReady(); }, done = async (k) => { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let i = 0; i < 400 && (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED || [...kinds.values()].some(busy)); i++) await breathe(k, 6); gl.deleteSync(f); };
+        let i = 0; for (const x of kinds.values()) { const k = 0.8 + (0.1 * i++) / kinds.size; await breathe(k); ren.compile(x, cam, scene); if (!many) await done(k); } await done(0.9);
+        ren.shadowMap.needsUpdate = false; ren.setViewport(0, 0, 1, 1); for (const q of all) q[0].visible = false; i = 0; for (const x of things.values()) { await breathe(0.9 + (0.06 * i++) / things.size); x.visible = true; ren.render(scene, cam); x.visible = false; } for (const [x, v] of all) x.visible = v;
+        await done(0.96); ren.shadowMap.needsUpdate = true; draw(0.016); await done(0.98);
+    } else draw(0.016);
+    if (o.progress) o.progress(1); opened = true; if (!o.manual) raf = requestAnimationFrame(tick);
+    return api;
+}
