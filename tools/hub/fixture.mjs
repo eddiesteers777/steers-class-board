@@ -20,6 +20,13 @@ export function fakeStore(seed) {
         async merge(p, d) { ok(d, p); docs.set(p, Object.assign(copy(docs.get(p)) || {}, copy(d))); },
         async del(p) { docs.delete(p); },
         async query(c, f) { const out = []; docs.forEach((v, k) => { const rest = k.slice(c.length + 1); if (k.startsWith(c + "/") && !rest.includes("/") && f.every(([a, b]) => v[a] === b)) out.push({ id: rest, data: copy(v) }); }); reads.n += Math.max(1, out.length); return out; },
+        /** Dec 22: several documents, all or nothing. As the real one: a read after a write is refused, and an error writes nothing. */
+        async many(fn) {
+            const w = []; const read = () => { if (w.length) throw new Error("Firestore transactions read everything before the first write"); };
+            const out = await fn({ get: async (p) => { read(); reads.n++; return copy(docs.get(p)); }, query: async (c, f) => { read(); return this.query(c, f); },
+                set: (p, d) => { ok(d, p); w.push([p, copy(d)]); }, del: (p) => { w.push([p, null]); } });
+            w.forEach(([p, d]) => (d ? docs.set(p, d) : docs.delete(p))); this.writes = w.map(([p]) => p); return out;
+        },
         async tx(p, fn) { const { data, out } = fn(copy(docs.get(p))); if (data) { ok(data, p); docs.set(p, copy(data)); } return out; },
     };
 }

@@ -13,6 +13,8 @@
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
                              setAt, lastAt, resetAt }, and how they made their page look: st (core.js cleanStyle, or
                              null), stAt, and their tokens: tk (Dec 17, core.js cleanTk). Nothing else about the student.
+                             was, from (Dec 22): see rosterMove.js
+     hubLeft/{id}            a record a new student would have landed on, put away (Dec 22, rosterMove.js)
      hubRooms/{host's kidDocId} a student's own live game room (Dec 18, core.js ROOM): { uid, per, code, host, cap, set, o, at, in, sc }
      hubSess/{sha256 of it}  a Chromebook that is signed in: { uid, per, cls, nm, kid, gen, exp, at }. The page keeps
                              the session itself; only its hash is stored, so this collection can't be used to sign in.
@@ -56,12 +58,16 @@
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
        tPin {pin, nm} | {pin: null} | {unlock: true}   the teacher's own PIN and game name (Dec 18); tCheck {pin} -> { ok, nm } | { bad, left } | { locked, until } | { none }
          (the teacher's Remote checks a Vault Raid or Live Arena "Teacher sign-in" with it)
+       tRosterCheck {adds} -> { found }   records left behind that a name about to be added might belong to (Dec 22, rosterMove.js)
+       tRoster {at, periods, moves, fresh} -> { ok, at, moved, kept } | { stale }   saves the class lists and moves records with their students
+       tRename {moves} the same for codes, tokens and sign-ins only (the first-names switch)
        tGive {per, nms, n, why} gives tokens (Dec 17). tHours {on, s, e, tz, yr} sets hub hours for every period (Dec 17). tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
 import { makeFix } from "./fixAhead.js";   // Dec 17: test corrections made by the server (op fix)
 import { makeCarry } from "./carryAhead.js";   // Dec 17: her work follows her to another Chromebook (op carry)
+import { makeRosterMove, newGen } from "./rosterMove.js";   // Dec 22: a record stays with its student when the class list changes
 import * as W from "./workDone.js";   // Dec 17: how far a student is on test corrections (To do / Done)
 
 export class HubError extends Error { constructor(code, message) { super(message); this.code = code; } }
@@ -110,6 +116,15 @@ export function makeHub(store, opts = {}) {
         if (!names.includes(nm)) no("not-found", "That name isn't on the class list now. Pick your name again.");
     }
     const kidPath = (uid, per, nm) => "hubKids/" + K.kidDocId(uid, per, nm);
+    /* Dec 22: a name in another alphabet had a key it shared with others (core.js kidKey). Its record moves to the
+       student's own key the first time it is asked for: to the student whose name is on it, nobody else. Names in Latin
+       letters never get past the first line, so nothing extra is read for them. */
+    async function adopt(uid, per, nm) {
+        const old = K.oldKidKey(nm), path = kidPath(uid, per, nm); if (old === K.kidKey(nm)) return path;
+        const was = "hubKids/" + uid + "_" + K.perKey(per) + "_" + old;
+        await store.many(async (tx) => { const a = await tx.get(path), b = await tx.get(was); if (!a && b && b.nm === nm) { tx.set(path, b); tx.del(was); } });
+        return path;
+    }
 
     async function newSession(l, nm, gen) {
         const s = randomBytes(24).toString("base64url"), t = now();
@@ -144,16 +159,17 @@ export function makeHub(store, opts = {}) {
     }
 
     /** Every open assignment this student is on, with how far they got. */
-    async function workOf(uid, per, nm) {
+    async function workOf(uid, per, nm, k) {
+        const was = K.cleanWas(k && k.was), from = +(k && k.from) || 0, nms = [nm].concat(was.map((w) => w.n));   // Dec 22: work done under a name they had before is still theirs
         const ix = await cached("teacher/" + uid + "/asg/index", 15e3);
         const list = K.openFor(ix && ix.list, per).slice(-MAX_ASG);
         const rows = await Promise.all(list.map(async (m) => {
             const code = String(m.code), pub = await cached("asg/" + code, 20e3);
-            if (!pub || pub.status !== "open" || !K.onList(pub, per, nm)) return null;
-            const ents = await store.query("asg/" + code + "/p", [["per", per], ["nm", nm]]), best = K.joinedEntry(ents);   // Dec 17: her work from every Chromebook
+            if (!pub || pub.status !== "open" || !nms.some((n) => K.onList(pub, per, n))) return null;
+            const ents = (await Promise.all(nms.map(async (n, i) => (await store.query("asg/" + code + "/p", [["per", per], ["nm", n]])).filter((e) => K.ownEntry(e.data, i ? was[i - 1].at : 0, from))))).flat(), best = K.joinedEntry(ents);   // Dec 17: her work from every Chromebook
             const t = pub.type || m.type;
             const res = best && best.data.done === true && (t === "quiz" || t === "test") ? await store.get("asg/" + code + "/r/" + best.id) : null;
-            return K.itemFor(m, pub, best, res, t === "fix" ? await fixOf(code, pub, per, nm, ents) : null);
+            return K.itemFor(m, pub, best, res, t === "fix" ? await fixOf(code, pub, per, nms.find((n) => K.onList(pub, per, n)) || nm, ents) : null);
         }));
         return K.sortItems(K.linkFixes(rows.filter(Boolean)));
     }
@@ -181,7 +197,7 @@ export function makeHub(store, opts = {}) {
     /** Their own Vault Raid / Fact Blitz record, or null (no games yet, or a name the games don't know). */
     async function meOf(uid, per, nm) {
         const p = await cached("teacher/" + uid + "/profiles/" + K.perKey(per), 30e3);
-        return K.slimKid(p && p.kids && p.kids[K.kidKey(nm)]);
+        return K.slimKid(K.kidIn(p && p.kids, nm));
     }
     /** The period's My path document (teacher/{uid}/hubPaths/{period}), or null while sending is off. */
     const pathDocOf = (uid, per) => cached("teacher/" + uid + "/hubPaths/" + K.perKey(per), 30e3);
@@ -275,6 +291,7 @@ export function makeHub(store, opts = {}) {
         cache.delete("hubTeach/" + uid);
         return out;
     }
+    const mover = makeRosterMove(store, { now, no, clear: () => cache.clear() });
     const OPS = {
         /* ---------- the student's page ---------- */
         fix: (d, auth) => fixOp(d, auth),   // Dec 17: from do.html (a guest sign-in), not the hub page
@@ -285,16 +302,16 @@ export function makeHub(store, opts = {}) {
         },
         async who(d) {
             const l = await linkOf(d.k); await onRoster(l, d.nm);
-            const k = await store.get(kidPath(l.uid, l.per, d.nm)), t = now();
+            const k = await store.get(await adopt(l.uid, l.per, d.nm)), t = now();
             if (k && k.h && K.lockedNow(k, t)) return { state: "locked", msg: K.lockWords(k.lock, t), until: k.lock };
             return { state: k && k.h ? "code" : "new" };
         },
         async enter(d) {
             const l = await linkOf(d.k); await onRoster(l, d.nm);
             if (!K.okCode(d.code)) no("invalid-argument", "Your code is 4 numbers.");
-            const t = now(), path = kidPath(l.uid, l.per, d.nm);
+            const t = now(), path = await adopt(l.uid, l.per, d.nm);
             const out = await store.tx(path, (k) => {
-                const base = Object.assign({ uid: l.uid, per: l.per, nm: d.nm, gen: 0 }, k || {});
+                const base = Object.assign({ uid: l.uid, per: l.per, nm: d.nm, gen: newGen() }, k || {});
                 if (!k || !k.h) {   // first time: make the code
                     if (d.again == null) return { data: null, out: { need: "new" } };
                     if (K.weakCode(d.code)) return { data: null, out: { bad: "weak" } };
@@ -324,7 +341,7 @@ export function makeHub(store, opts = {}) {
             if (x.t === 1) return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items: [], me: null, style: null, path: null, arc: true, tk: null, t: 1, now: t, lb: await labelOf(await teachDocOf(x.uid).catch(() => null), x.per),
                 hrs: { on: false, open: true, why: "", s: "", e: "", until: 0 } };
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
-            const [items, me, pd, tc, bd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null),
+            const [items, me, pd, tc, bd] = await Promise.all([workOf(x.uid, x.per, x.nm, k), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null),
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
             const tk = await claimTokens(x, k, items, bd).catch((e) => (oops("tokens for work", e), Object.assign(K.tkSlim(k.tk), { got: [] })));   // a failure here never stops the page
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
@@ -352,7 +369,7 @@ export function makeHub(store, opts = {}) {
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm);
             if (!key) no("invalid-argument", "That look couldn't be saved. Try again.");
             const lk = await store.tx(path, (cur) => {
-                const kids = Object.assign({}, (cur && cur.kids) || {}), was = kids[key];
+                const kids = K.withKid((cur && cur.kids) || {}, x.nm), was = kids[key];
                 const kid = was && typeof was === "object" ? Object.assign({}, was) : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
                 const clean = K.cleanLookFor(d.lk, K.lookMe(kid));
                 if (kid.lk === clean) return { data: null, out: clean };
@@ -375,7 +392,7 @@ export function makeHub(store, opts = {}) {
             if (!key) no("invalid-argument", "That couldn't be saved. Try again.");
             const today = K.localDay(d.date, now()), daily = blitz.some((b) => b.dy) ? await dailyFor(x.uid, x.cls, today) : null;   // read the plan only for a run of the day
             const out = await store.tx(path, (cur) => {
-                const kids = Object.assign({}, (cur && cur.kids) || {}), was = kids[key];
+                const kids = K.withKid((cur && cur.kids) || {}, x.nm), was = kids[key];
                 const kid = was && typeof was === "object" ? was : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
                 const r = K.arcadeApply(kid, runs, day, d.id, blitz, daily, today);
                 if (r.again) return { data: null, out: { xp: 0, kid, hits: 0 } };
@@ -516,7 +533,7 @@ export function makeHub(store, opts = {}) {
             if (x.t === 1) no("failed-precondition", "Teacher sign-in is for playing games. Looks and the Store are for students.");
             await mustBeOpen(x.uid);
             let me = null;   // an extra needs a level: read their game record (one read, only for extras)
-            if (K.storeLv(d.id)) { const p = await store.get("teacher/" + x.uid + "/profiles/" + K.perKey(x.per)); me = K.lookMe(p && p.kids && p.kids[K.kidKey(x.nm)]); }
+            if (K.storeLv(d.id)) { const p = await store.get("teacher/" + x.uid + "/profiles/" + K.perKey(x.per)); me = K.lookMe(K.kidIn(p && p.kids, x.nm)); }
             return store.tx("hubKids/" + x.kid, (cur) => {
                 const r = K.tkBuy(cur && cur.tk, d.id, me);
                 if (r.bad) return { data: null, out: { bad: r.bad, tk: K.tkSlim(cur && cur.tk) } };
@@ -567,7 +584,7 @@ export function makeHub(store, opts = {}) {
                 if (byGrade) { out.gr = {}; grades.forEach((g) => { out.gr[g] = K.rankBoard(gr[g].flatMap((i) => rowsOf(others[i] && others[i].kids, K.rosterNames(periods, pers[i]), pers[i])), me, key); }); }
                 return out;
             };
-            const mineToday = daily ? K.dailyMine(own && own.kids && own.kids[K.kidKey(x.nm)], daily, today) : null;
+            const mineToday = daily ? K.dailyMine(K.kidIn(own && own.kids, x.nm), daily, today) : null;
             const day = daily ? Object.assign({ date: today, n: mineToday.n, b: mineToday.b }, daily, { board: three((k, n, p) => K.dailyRows(k, n, daily.set, today, p), "pm") }) : null;
             const xp = three((k, n, p) => K.xpRows(k, n, p), "xp"), fbAll = {};
             K.BLITZ_SETS.forEach((set) => { const b = three((k, n, p) => K.blitzRows(k, n, set, p), "pm"); if (b.mine.count || (b.all && b.all.count)) fbAll[set] = b; });
@@ -687,8 +704,8 @@ export function makeHub(store, opts = {}) {
             if (!nms.length) no("invalid-argument", "Pick at least one student.");
             const t = now();
             for (const nm of nms) {
-                await store.tx(kidPath(uid, d.per, nm), (k) => {
-                    const base = Object.assign({ uid, per: d.per, nm, gen: 0 }, k || {});
+                await store.tx(await adopt(uid, d.per, nm), (k) => {
+                    const base = Object.assign({ uid, per: d.per, nm, gen: newGen() }, k || {});
                     return { data: Object.assign(base, { tk: K.tkGive(base.tk, n, d.why, t).tk }), out: 1 };
                 });
             }
@@ -698,7 +715,7 @@ export function makeHub(store, opts = {}) {
             const uid = await teacherOf(auth);
             if (!K.okPer(d.per) || !K.okName(d.nm)) no("invalid-argument", "Pick a student.");
             if (!(await namesOf(uid, d.per)).includes(d.nm)) no("not-found", "That name isn't on the roster.");
-            await store.tx(kidPath(uid, d.per, d.nm), (k) => (k && k.h ? { data: Object.assign({}, k, { fails: 0, failAt: 0, lock: 0, unlockAt: now() }) } : { data: null }));
+            await store.tx(await adopt(uid, d.per, d.nm), (k) => (k && k.h ? { data: Object.assign({}, k, { fails: 0, failAt: 0, lock: 0, unlockAt: now() }) } : { data: null }));
             return { ok: 1 };
         },
         async tReset(d, auth) {
@@ -706,7 +723,7 @@ export function makeHub(store, opts = {}) {
             if (!K.okPer(d.per) || !K.okName(d.nm)) no("invalid-argument", "Pick a student.");
             if (!(await namesOf(uid, d.per)).includes(d.nm)) no("not-found", "That name isn't on the roster.");
             const t = now();
-            await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t, st: (k && k.st) || null, stAt: (k && k.stAt) || 0, tk: (k && k.tk) || null }, out: 1 }));   // a new code keeps their page look and their tokens
+            await store.tx(await adopt(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: k ? (k.gen || 0) + 1 : newGen(), fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t, st: (k && k.st) || null, stAt: (k && k.stAt) || 0, tk: (k && k.tk) || null, was: K.cleanWas(k && k.was), from: (k && +k.from) || 0 }, out: 1 }));   // a new code keeps their page look and their tokens
             return { ok: 1 };
         },
         /* Dec 16 (Eddie: first names only, "they reset"): after the roster's names change, take away every code and
@@ -716,9 +733,9 @@ export function makeHub(store, opts = {}) {
             const uid = await teacherOf(auth), t0 = now();
             const r = await store.get("teacher/" + uid + "/rosters/all"), lists = {};
             const onList = (per, nm) => (lists[per] = lists[per] || K.rosterNames(r && r.periods, per)).includes(nm);
-            let kids = 0, sess = 0;
+            let kids = 0, sess = 0;   // Dec 22: and the records put away under old names (hubLeft)
             // a query returns at most 200 (index.js): go round again while a full page still had names to take away
-            for (const [c, count] of [["hubKids", (n) => { kids += n; }], ["hubSess", (n) => { sess += n; }]]) {
+            for (const [c, count] of [["hubKids", (n) => { kids += n; }], ["hubSess", (n) => { sess += n; }], ["hubLeft", () => {}]]) {
                 for (let round = 0; round < 20; round++) {
                     const page = await store.query(c, [["uid", uid]]); let n = 0;
                     for (const x of page) if (x.data.t !== 1 && !onList(x.data.per, x.data.nm)) { await store.del(c + "/" + x.id); n++; }   // Dec 18: a teacher session is not a roster name
@@ -728,10 +745,14 @@ export function makeHub(store, opts = {}) {
             cache.clear();
             return { kids, sess, at: t0 };
         },
+        /* Dec 22: the Rosters page. A student keeps their hub record when names change (rosterMove.js). */
+        async tRosterCheck(d, auth) { return mover.check(await teacherOf(auth), d.adds); },
+        async tRoster(d, auth) { return mover.apply(await teacherOf(auth), d); },
+        async tRename(d, auth) { return mover.apply(await teacherOf(auth), { hubOnly: true, moves: d.moves }); },
         async tWork(d, auth) {
             const uid = await teacherOf(auth);
             if (!K.okPer(d.per) || !K.okName(d.nm)) no("invalid-argument", "Pick a student.");
-            return { nm: d.nm, per: d.per, items: await workOf(uid, d.per, d.nm) };
+            return { nm: d.nm, per: d.per, items: await workOf(uid, d.per, d.nm, await store.get(await adopt(uid, d.per, d.nm))) };
         },
     };
 
