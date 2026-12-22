@@ -22,7 +22,7 @@ const NS = "http://www.w3.org/2000/svg", ICON = {
 const svg = (k) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
 
 /* The whiteboard and its styles, once, and only when a dive starts. */
-let loading = null;
+let loading = null, board = null;   // board: one pad for as long as the page is open, wiped for each dive, because a pad listens for held keys on the whole page and never stops
 const sheet = (path) => new Promise((done) => { const href = new URL(path, import.meta.url).href; if (document.querySelector('link[href="' + href + '"]')) { done(); return; } const l = el("link"); l.rel = "stylesheet"; l.onload = l.onerror = () => done(); l.href = href; document.head.append(l); });
 const load = () => (loading = loading || Promise.all([import("./studentPad.js?v=10"), sheet("../css/wb.css?v=13"), sheet("../css/padbar.css?v=5")]).then(([m]) => m).catch((e) => { loading = null; throw e; }));
 
@@ -48,7 +48,7 @@ export function makeSlate(o) {
     /** The paper starts beside the question (under it on a phone) and gets that room too when the question is hidden, so nothing they wrote is ever behind it. */
     function under() { const c = box && box.querySelector(".sl-card"); if (!c) return; const all = c.classList.contains("fold"); box.classList.toggle("all", all); box.classList.remove("full"); if (!all && o.wide() && c.scrollHeight > c.clientHeight + 2) box.classList.add("full"); box.style.setProperty("--ct", c.offsetHeight + "px"); }
     async function open(size) {
-        const t = ++ticket; let m = null; if (!pad) { A.open.disabled = true; try { m = await load(); } catch (e) { m = null; } if (A) A.open.disabled = false; if (t !== ticket || !A) return; if (!m) { A.open.lastChild.textContent = "Try again"; return; } pad = pad || m.createStudentPad({ grow: true, zoom: false }); }
+        const t = ++ticket; let m = null; if (!pad) { A.open.disabled = true; try { m = await load(); } catch (e) { m = null; } if (A) A.open.disabled = false; if (t !== ticket || !A) return; if (!m) { A.open.lastChild.textContent = "Try again"; return; } if (!pad) { pad = board = board || m.createStudentPad({ grow: true, zoom: false }); pad.clear(); } }
         show(size || (o.tight() ? "big" : "small"));
     }
     function close() { ticket++; if (at) show(""); }
