@@ -284,7 +284,7 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   await back.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
   const cb = await back.newPage(); cb.on("pageerror", (e) => logs.push("clock pageerror: " + e.message)); cb.on("dialog", (d) => d.accept()); okAsk(cb); quietHub(cb);
   await goDo(cb, BASE, T1.testE.code); await cb.waitForSelector(".pname", { timeout: 30000 }); await cb.click(".pname:has-text('Cal T.')");
-  await cb.waitForSelector(".dq[data-k]", { timeout: 20000 });
+  await cb.waitForSelector(".dq[data-k]", { timeout: 20000 }); await cb.waitForTimeout(1500); await cb.waitForSelector(".dq[data-k]", { timeout: 20000 });   // past the moment it checks her other Chromebooks
   const k = +(await cb.getAttribute(".dq", "data-k")), i = +(await cb.getAttribute(".dq", "data-i"));
   await answer(cb, C.itemAt(T1.def.skills[k], i), true); await cb.waitForTimeout(2500);
   const L = await fetch(EMU + "/asg/" + T1.testE.code + "/p", { headers: H }).then((r) => r.json());

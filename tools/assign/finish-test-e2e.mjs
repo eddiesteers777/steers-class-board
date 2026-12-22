@@ -1,7 +1,7 @@
 // Dec 22 (phase 3 of the student screens audit): flag a question, cross out a choice, the review page before Turn in, her own
 // test work on corrections, and work required only on the questions the teacher picks. The real do.html in Chromium with the
 // Firestore and Auth emulators, and the real hub server code answering in this process (as in fixserver-e2e.mjs).
-// Made-up students: Ava on a Chromebook, Ben on a phone.
+// Made-up students: Ava on a Chromebook, Ben and Dot on phones, Cal on a second Chromebook.
 // Needs what tools/assign/fixserver-e2e.mjs needs. Run: node tools/assign/finish-test-e2e.mjs <dir> [test|fix|same|builder]
 import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module"; import { execFileSync } from "node:child_process";
 import { goDo, pickQ } from "./goDo.mjs";
@@ -38,7 +38,7 @@ async function ctx(vp, tag) {
     await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
     const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message)); p.on("dialog", (d) => { fails.push(tag + ": a browser dialog opened"); d.dismiss(); }); return p;
 }
-const UID = "teacherFin" + Date.now().toString(36) + process.pid, n6 = () => String(100000 + Math.floor(Math.random() * 899999)), T = n6(), F = n6(), NAMES = { "5th": ["Ava", "Ben", "Cal"] };
+const UID = "teacherFin" + Date.now().toString(36) + process.pid, n6 = () => String(100000 + Math.floor(Math.random() * 899999)), T = n6(), F = n6(), NAMES = { "5th": ["Ava", "Ben", "Cal", "Dot"] };
 const Q = (q, a, ch, nk) => ({ std: "8.1", name: q.slice(0, 40), w: 5, pin: 0, pool: [C.cleanItem({ q, a, ch: ch || [], st: ["Work it out.", "Answer: " + a] }), C.cleanItem({ q: q + " (another)", a, ch: ch || [] })], ...(nk ? { nk: 1 } : {}) });
 const skills = [
     Q("Solve 2x + 3 = 11.", "x = 4", ["x = 4", "x = 7", "x = 8", "x = −4"]),
@@ -122,10 +122,10 @@ async function whyShot(p, tag, src) {
     check(await side(p), tag + ": fits the width"); await p.screenshot({ path: OUT + "/" + tag + "-5-why.png", fullPage: true });
     await p.click(".dtwp"); await p.waitForSelector(".dtwbig"); await p.screenshot({ path: OUT + "/" + tag + "-6-big.png" }); await p.keyboard.press("Escape"); await wait(100); check(!(await p.$(".dtwbig")), tag + ": the big picture closes");
     await p.click(".dwhyo >> nth=2"); await p.fill(".dwhyt input", "check both sides before I pick"); await p.click(".dwhyf button[type=submit]"); await p.waitForSelector(".dtwTg", { timeout: 8000 });
-    check(!(await p.$(".dfq .dtw")), tag + ": on the problem the picture waits behind a button"); await p.click(".dtwTg"); await p.waitForSelector(".dfq .dtw canvas"); await wait(200); await p.screenshot({ path: OUT + "/" + tag + "-7-beside.png" });
+    check(!(await p.$(".dfq .dtw")), tag + ": on the problem the picture waits behind a button"); await p.click(".dtwTg"); await p.waitForSelector(".dfq .dtw canvas"); await wait(200); { const r = await p.$eval(".padbar", (n) => [n.scrollHeight, n.clientHeight]); check(r[0] <= r[1] + 1, tag + ": every pad tool fits without scrolling (" + r.join(" in ") + ")"); } await p.screenshot({ path: OUT + "/" + tag + "-7-beside.png" });
     check(await side(p), tag + ": the problem with her test work fits");
 }
-if (!PART || PART === "test") await Promise.all([takeTest(CB, "chromebook", "Ava"), takeTest(PH, "phone", "Ben"), takeTest({ width: 360, height: 740 }, "small-phone", "Cal")]);
+if (!PART || PART === "test") await Promise.all([takeTest(CB, "chromebook", "Ava"), takeTest(PH, "phone", "Ben"), takeTest({ width: 360, height: 740 }, "small-phone", "Dot")]);
 if (!PART || PART === "fix") {
     // Cal's test is already turned in from Chromebook "calOld": questions 1 and 4 wrong, with work on 1 only
     const A = (y) => ({ i: 0, y, at: Date.now() - 9e5 }), o = (await import("../../js/padWork.js")).encode([{ s: { c: "#14213D", w: 5, p: [[300, 200], [340, 230], [380, 190], [430, 220]] }, t: 1 }, { s: { c: "#14213D", w: 5, p: [[300, 260], [360, 280], [440, 262]] }, t: 900 }]).o;

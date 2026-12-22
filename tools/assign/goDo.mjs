@@ -9,9 +9,14 @@ export async function goDo(p, base, code) {
 // Dec 15 (Eddie picked C): a test's question numbers sit in a grid behind "Question N of M"; this opens it, then taps
 // number j (0-based) the way a student does.
 export async function pickQ(p, j, opts) {
-    await p.waitForSelector(".dqnow, .drvq", { timeout: 4000 }).catch(() => {});   // the page may be checking her other Chromebooks for a moment
-    if (await p.$(".drvq")) { await p.click(".drvq >> nth=" + j, opts); await p.waitForSelector(".dqnow", opts); return; }   // Dec 22: on the review page (Save on the last question goes there)
-    if (await p.$(".dqnow") && !(await p.$(".dqpick.open"))) await p.click(".dqnow", opts);
+    // Dec 22: Save on the last question goes to the review page, whose tiles go to a question too. And the page may be checking
+    // her other Chromebooks for a moment just as the test opens, so this looks again until the number grid is open.
+    for (let n = 0; n < 20; n++) {
+        if (await p.$(".drvq")) { await p.click(".drvq >> nth=" + j, opts); await p.waitForSelector(".dqnow", opts); return; }
+        if (await p.$(".dqpick.open") || (n > 8 && !(await p.$(".dqnow")) && await p.$(".dnq"))) break;
+        if (await p.$(".dqnow")) await p.click(".dqnow", { timeout: 2000 }).catch(() => {});
+        await p.waitForTimeout(150);
+    }
     await p.click(".dnq >> nth=" + j, opts);
 }
 // Dec 22: Turn in and Still stuck? ask in the page (a browser dialog drops full screen). This answers yes to every ask,
