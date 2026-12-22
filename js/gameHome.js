@@ -6,7 +6,7 @@
    Sets and results are the ones the rest of Anchor Board uses (games/index, games/s_<id>, games/results), so a set made
    here opens on the Remote and one made in the Question Maker opens here. Plans: js/plans.js. Nothing is sold yet.
 ========================================== */
-import { GAME_NAME, MODES } from "./modeCore.js?v=1";
+import { GAME_NAME, MODES } from "./modeCore.js?v=2";
 import { mathText } from "./vaultCore.js?v=79";
 import * as GS from "./gameSets.js?v=1";
 import { planCan } from "./plans.js?v=1";

@@ -5,9 +5,9 @@
    move (claim a land, fire, buy, go up), and Game over. Every move is only a request; the teacher's Remote decides.
    The move panel (#mdplay) is updated in place, so a classmate's battle never closes it or loses a pick.
 ========================================== */
-import * as MC from "./modeCore.js?v=1";
+import * as MC from "./modeCore.js?v=2";
 import { LANDS } from "./islandMap.js?v=1";
-import { islandMap, img, el, move, calm } from "./modeArt.js?v=1";
+import { islandMap, img, el, move, calm } from "./modeArt.js?v=2";
 
 let C = null, ST = null, PN = null;   // PN: the panel on screen { el, key, paint, result }
 const MS = { sent: 0, seen: 0, sel: -1, n: 0, note: "", bad: false, tm: 0, last: "" };
@@ -39,9 +39,12 @@ export function chips(m, chip) {
     else if (k === "kraken") { chip("Points", String(m.c), "coin" + up); }
     else if (k === "reef") { chip("To spend", String(g.w || 0), "coin" + up); chip("Earned", String(m.c)); }
     else { chip("Banked", String(m.c), "coin" + up); if (g.h) chip("Holding", String(g.h), "mdholdc" + (g.air ? " air" : "")); }
+    if (playing(m)) { const e = (g.ef || 0) % MC.EFFORT_EVERY; chip("Effort", "●".repeat(e) + "○".repeat(MC.EFFORT_EVERY - e), "mdef"); }
 }
-/** Place in the class: only where students play for themselves. */
-export const showPlace = () => mode() === "reef" || mode() === "dive";
+/** Place in the class: only where students play for themselves, and only near the top (a low place on screen all game helps nobody). */
+export const showPlace = (m) => (mode() === "reef" || mode() === "dive") && m.c > 0 && m.rank <= 5;
+/** Kraken: did the crew finish ahead? */
+export const crewWon = () => { const G = (ST.room && ST.room.g) || {}; return MC.crewLead(G) > 0; };
 /** The button in the game bar over a question: the map, the ship or the reef. */
 export function tool(m) {
     const k = mode(), g = gsOf(m); if (!playing(m) || k === "dive") return null;
@@ -68,6 +71,7 @@ export function onMe(m) {
     if (!mode()) return; const a = m.ga;
     if (a && a.n && MS.sent === a.n) { MS.sent = 0; MS.seen = a.n; MS.bad = !a.ok; if (!a.ok) { MS.note = a.why || "That didn't work. Try again."; MS.res = null; } else { MS.note = ""; MS.res = a; MS.fresh = true; result(a); } }
     // Steps and tries stay on the question, so the news that the sub came up shows on top of it.
+    if (m.fb && m.fb.ef && !m.fb.ok && MS.efId !== m.fb.q) { MS.efId = m.fb.q; C.toast("💪 Effort bonus: " + m.fb.ef + "!", "good"); C.sfx("box"); }
     const f = m.fb, id = f && f.gm && !f.ok ? f.q + "_" + (f.t || 0) + (f.gm.air ? "a" : "") : "";
     if (id && id !== MS.missId) { const g = f.gm; MS.missId = id; if (f.step || f.retry) { if (g.air && g.kept == null) C.toast("Your air tank saved your dive!", "good"); else if (g.kept != null) C.toast("You came up with half: " + g.kept + " banked.", ""); } }
 }
@@ -96,9 +100,10 @@ export function rightView(card, m, f, key, fresh) {
     const chip = (t, c) => pl.append(el("span", "pgain" + (c ? " " + c : ""), t)), st = m.st || 1;
     if (f.redo || !f.gm) { if (f.plus) chip("+" + f.plus + " " + M().unit, "hot"); }
     else if (k === "grab") { chip("+" + s1(g.tr, "troop"), "hot"); if (g.dbl) chip("Bonus round ×2", "hot"); (g.why || []).filter((x) => !x.startsWith("Right answer")).forEach((x) => chip(x)); }
-    else if (k === "kraken") { chip("+1 move", "hot"); if (g.pw !== 1) chip(g.pw > 1 ? "Power ×" + g.pw : "Second try: half power"); chip("+" + g.plus + " points"); }
+    else if (k === "kraken") { chip("+1 move", "hot"); if (g.pw !== 1) chip(g.pw > 1 ? "Power ×" + g.pw : "Quick guess first: half power"); chip("+" + g.plus + " points"); }
     else if (k === "reef") { chip("+" + g.plus + " shells", "hot"); if (g.pay) chip("Your reef paid " + g.pay); if (g.extra) chip("Catch-up boost +" + g.extra); }
     else { if (g.bottom) chip("You reached the bottom! +" + g.plus + " banked", "hot"); else chip("Down to " + g.d * MC.METERS + " m · +" + g.loot, "hot"); if (g.x2) chip("Treasure map ×2", "hot"); if (g.air) chip("🫧 You found an air tank"); if ((f.x2 || []).includes("comeback")) chip("Catch-up boost"); }
+    if (f.ef) chip("💪 Effort bonus: " + f.ef, "hot");
     if (st > 1 && !f.second && !f.redo) chip("🔥 " + st + " in a row");
     tx.append(pl); top.append(tx); card.append(top);
     C.once(key, () => { C.confetti(st >= 5 ? 130 : st >= 3 ? 90 : 50, 0.5, 0.12); C.sfx(k === "dive" && g.bottom ? "win" : st >= 3 ? "streak" : "right"); });
@@ -153,19 +158,19 @@ function grabPanel(w) {
 /* ---------- Kraken: the ship ---------- */
 function meter(cls, name) { const w = el("div", "mdmeter " + cls), i = el("i"), t = el("span"), v = el("b"); t.append(document.createTextNode(name + " "), v); w.append(i, t); return { el: w, set(p, x) { i.style.width = Math.max(0, Math.min(100, p)) + "%"; v.textContent = x; } }; }
 function krakenPanel(w) {
-    const art = el("div", "mdsea"), kr = img("mdkr", "kraken"), sh = img("mdhull", "ship"), hp = meter("hp", ""), hu = meter("hull", "Ship"), sd = meter("shield", "Shield"), ev = el("p", "mdwarn"), body = el("div", "mdbody"), nt = noteLine(), nx = nextBtn(); art.append(img("mdbg", "storm"), kr, sh, hp.el, hu.el, sd.el, ev); w.append(art, body, nt, nx); let was = "";
+    const art = el("div", "mdsea"), kr = img("mdkr", "kraken"), sh = img("mdhull", "ship"), hp = meter("hp", ""), hu = meter("hull", "Ship"), sd = meter("shield", "Shield"), ev = el("p", "mdwarn"), tally = el("p", "mdtally"), body = el("div", "mdbody"), nt = noteLine(), nx = nextBtn(); art.append(img("mdbg", "storm"), kr, sh, hp.el, hu.el, sd.el, ev, tally); w.append(art, body, nt, nx); let was = "";
     return { paint(m) {
         const G = (ST.room && ST.room.g) || {}, g = gsOf(m), lv = +G.lv || 1; hp.set(100 * G.hp / G.mx, MC.KRAKENS[(lv - 1) % MC.KRAKENS.length] + " " + G.hp); hu.set(G.hull, G.hull + "%"); sd.set(100 * G.sh / 60, G.sh ? "blocks " + G.sh : "down"); kr.style.filter = lv > 1 ? "hue-rotate(" + ((lv - 1) % 6) * 47 + "deg)" : "";
-        ev.textContent = G.big ? (G.sh >= G.dm ? "Big slam coming. The shield can take it!" : "Big slam coming! The shield needs " + Math.max(1, Math.ceil(G.dm - G.sh)) + " more.") : "Next hit does about " + G.dm + "."; ev.classList.toggle("big", !!G.big && G.sh < G.dm);
+        ev.textContent = G.big ? (G.sh >= G.dm ? "Big slam coming. The shield can take it!" : "Big slam coming! The shield needs " + Math.max(1, Math.ceil(G.dm - G.sh)) + " more.") : G.hull < MC.HURT ? "Badly hurt! Cannons do half. Repair the ship." : "Next hit: " + G.dm + " damage"; ev.classList.toggle("big", (!!G.big && G.sh < G.dm) || G.hull < MC.HURT); tally.textContent = "Crew " + (+G.kd || 0) + " · Kraken " + (+G.sunk || 0);
         setNote(nt, MS.note, MS.bad); nx.classList.toggle("quiet", g.mv > 0);
-        const sig = JSON.stringify([g.mv, g.pw, m.players, MS.sent, MS.res ? MS.res.n : 0, G.sh >= 60, G.hull >= 100, G.big && G.sh < G.dm, G.hull < 40]); if (sig === was) return; was = sig; body.textContent = "";
+        const sig = JSON.stringify([g.mv, g.pw, m.players, MS.sent, MS.res ? MS.res.n : 0, G.sh >= 60, G.hull >= 100, G.big && G.sh < G.dm, G.hull < MC.HURT]); if (sig === was) return; was = sig; body.textContent = "";
         if (MS.res) {
-            const a = MS.res, b = el("div", "mdres good"); b.append(el("b", null, a.k === "f" ? (a.kill ? "You fired the last shot!" : "Hit! " + a.v + " damage") : a.k === "s" ? "Shield up " + a.v : "Ship repaired " + a.v), el("span", null, (a.clutch ? (a.k === "s" ? "Just in time for the big slam. " : "The ship really needed that. ") : "") + "+" + a.pts + " points")); body.append(b); move(b, [{ transform: "scale(.8)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260 });
+            const a = MS.res, b = el("div", "mdres good"); b.append(el("b", null, a.k === "f" ? (a.kill ? "You fired the last shot!" : "Hit! " + a.v + " damage") : a.k === "s" ? "Shield up " + Math.max(1, Math.round(a.v)) : "Ship repaired " + Math.max(1, Math.round(a.v)) + "%"), el("span", null, (a.clutch ? (a.k === "s" ? "Just in time for the big slam. " : "The ship really needed that. ") : "") + "+" + a.pts + " points")); body.append(b); move(b, [{ transform: "scale(.8)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260 });
             if (!g.mv) return;
         }
         if (!g.mv) { body.append(el("p", "mdhint", "Answer a question to earn a move.")); return; }
         const pw = g.pw / g.mv, n = Math.max(3, +m.players || 3), row = el("div", "mdmoves"); body.append(el("p", "mdhint", s1(g.mv, "move") + " to use" + (pw > 1.01 ? ". Your streak gives it ×" + Math.round(pw * 100) / 100 + " power." : ".")));
-        [["f", "💥", "Fire", Math.max(1, Math.round(10 * pw)) + " damage", false], ["s", "🛡️", "Raise the shield", "+" + Math.round(130 / n * pw * 10) / 10 + " blocked", G.sh >= 60], ["r", "🔨", "Repair", "+" + Math.round(100 / n * pw * 10) / 10 + "% ship", G.hull >= 100]].forEach(([k, ic, t, s, full]) => { const need = k === "s" && G.big && G.sh < G.dm || k === "r" && G.hull < 40, b = C.btn("mdmove" + (need ? " need" : ""), null, () => act(k)); b.append(el("i", null, ic), el("b", null, t), el("small", null, full ? "Full" : s)); b.disabled = !!MS.sent || full; row.append(b); }); body.append(row);
+        [["f", "💥", "Fire", Math.max(1, Math.round(10 * pw * MC.firePower(G))) + " damage" + (G.hull < MC.HURT ? " (half)" : ""), false], ["s", "🛡️", "Raise the shield", "+" + Math.max(1, Math.round(130 / n * pw)) + " blocked", G.sh >= 60], ["r", "🔨", "Repair", "+" + Math.max(1, Math.round(100 / n * pw)) + "% ship", G.hull >= 100]].forEach(([k, ic, t, s, full]) => { const need = k === "s" && G.big && G.sh < G.dm || k === "r" && G.hull < MC.HURT, b = C.btn("mdmove" + (need ? " need" : ""), null, () => act(k)); b.append(el("i", null, ic), el("b", null, t), el("small", null, full ? "Full" : s)); b.disabled = !!MS.sent || full; row.append(b); }); body.append(row);
     } };
 }
 
@@ -180,7 +185,7 @@ function reefPanel(w) {
     const top = el("div", "mdreeftop"), strip = el("div"), shop = el("div", "mdshop"), nt = noteLine(), nx = nextBtn(); const line = el("div", "mdreefline"), hint = el("p", "mdhint"); line.append(top, nx); w.append(line, hint, nt, strip, shop); let was = "", shopWas = "";
     return { paint(m) {
         const g = gsOf(m), pay = MC.payOf(g), kinds = MC.kindsOf(g), v = MC.varietyOf(g); top.textContent = "";
-        const a = el("div", "mdbig"), b = el("div", "mdbig"); a.append(el("b", null, String(g.w)), el("span", null, "shells to spend")); b.append(el("b", null, "+" + pay), el("span", null, "from your reef on every right answer")); top.append(a, b); hint.textContent = v ? "Variety bonus: +" + v * 100 + "%" + (kinds < 8 ? ". All 8 kinds makes it +50%." : "") : "Variety bonus: own 4 different kinds for +20%. You have " + kinds + ".";
+        const a = el("div", "mdbig"), b = el("div", "mdbig"); a.append(el("b", null, String(g.w)), el("span", null, "shells to spend")); b.append(el("b", null, "+" + pay), el("span", null, "from your reef on every right answer")); top.append(a, b); hint.textContent = v ? "Variety bonus: +" + v * 100 + "%" + (kinds < 8 ? ". All 8 kinds makes it +25%." : "") : "Variety bonus: own 4 different kinds for +10%. You have " + kinds + ".";
         const sig = g.it.join(); if (sig !== was) { strip.replaceChildren(reefStrip(g)); was = sig; }
         const r = MS.res; setNote(nt, r && r.k === "buy" ? (r.bonus ? MC.kindsOf(g) + " kinds! Your reef now pays " + r.bonus + "% more. " : "") + MC.CREATURES[r.i][1] + " moved in. Your reef went from " + r.was + " to " + r.pay + " a question." : MS.note, MS.bad); nt.classList.toggle("good", !!(r && r.k === "buy")); hint.hidden = !nt.hidden;
         const ss = JSON.stringify([g, MS.sent]); if (ss === shopWas) return; shopWas = ss; shop.textContent = "";
@@ -214,18 +219,23 @@ function divePanel(w) {
 export function done(card, m, tile) {
     const k = mode(), g = gsOf(m), big = (h, fig, line) => { card.append(el("h1", null, "Game over!")); const f = el("div", "pdonefig"); f.append(C.buddyEl(C.myLook(m), { size: 150, move: h ? "dance" : "cheer", loop: true })); if (fig) f.append(fig); card.append(f, el("p", "pbig", line)); };
     if (k === "grab") {
-        const r = m.tm ? m.tm.rank : 1; big(r === 1, C.medal(r), m.tm ? (r === 1 ? "The " + m.tm.nm + " win!" : "The " + m.tm.nm + " took " + C.ordinal(r) + " place") : "Good game!");
+        const r = m.tm ? m.tm.rank : 1; big(r === 1, r <= 3 ? C.medal(r) : null, m.tm ? (r === 1 ? "The " + m.tm.nm + " win!" : r <= 3 ? "The " + m.tm.nm + " took " + C.ordinal(r) + " place" : "The " + m.tm.nm + " fought to the end!") : "Good game!");
         if (m.tm) tile(m.tm.c, "land points for your team"); tile(g.cap || 0, g.cap === 1 ? "land you took" : "lands you took"); tile(g.used || 0, g.used === 1 ? "troop you sent" : "troops you sent");
     } else if (k === "kraken") {
-        const G = (ST.room && ST.room.g) || {}; big(G.kd > 0, null, G.kd ? "Your class beat " + s1(G.kd, "Kraken") + "!" : "Your crew kept the ship afloat!"); tile(m.c, "points"); tile(g.f, "cannon shots"); tile(g.s, "shields raised"); tile(g.r, "repairs");
+        const G = (ST.room && ST.room.g) || {}; const w = MC.crewLead(G); big(w > 0, null, w > 0 ? "The crew wins, " + G.kd + " to " + (G.sunk || 0) + "!" : w < 0 ? "The Kraken wins, " + G.sunk + " to " + (G.kd || 0) + ". Get it next time!" : "A tie, " + (G.kd || 0) + " to " + (G.sunk || 0) + "!"); tile(m.c, "points"); tile(g.f, "cannon shots"); tile(g.s, "shields raised"); tile(g.r, "repairs");
     } else {
-        big(m.rank <= 3, C.medal(m.rank), C.ordinal(m.rank) + " place"); tile(m.c, k === "reef" ? "shells earned" : "treasure banked");
+        // A place only for the top 3; everyone else sees what they did well.
+        const top = m.rank <= 3 && m.c > 0, g0 = (m.grow || [])[0]; big(top, top ? C.medal(m.rank) : null, top ? C.ordinal(m.rank) + " place" : g0 ? g0.t + "!" : "Good game!");
+        tile(m.c, k === "reef" ? "shells earned" : "treasure banked");
         if (k === "reef") { const n = g.it.reduce((a, b) => a + b, 0); tile(n, n === 1 ? "creature in your reef" : "creatures in your reef"); } else { tile(g.best * MC.METERS + " m", "deepest dive"); if (g.end) tile("+" + g.end, "came up at the end"); }
     }
     return true;
 }
 /** Under the numbers: a Reef Builder keeps their finished reef to look at. */
-export function doneExtra(card, m) { if (mode() === "reef") card.append(reefStrip(gsOf(m))); }
+export function doneExtra(card, m) {
+    const solo = mode() === "reef" || mode() === "dive", l = (m.grow || []).slice(solo && !(m.rank <= 3 && m.c > 0) ? 1 : 0).slice(0, 3);
+    if (l.length) { const w = el("div", "mdgrow"); l.forEach((x) => { const r = el("div"), t = el("span"); t.append(el("b", null, x.t), el("small", null, x.s)); r.append(el("i", null, x.i), t); w.append(r); }); card.append(w); }
+    if (mode() === "reef") card.append(reefStrip(gsOf(m))); }
 /** Leaving the game or starting another: forget the last one's picks. */
-export function reset() { PN = null; Object.assign(MS, { sent: 0, sel: -1, n: 0, note: "", bad: false, res: null, coins: null, missId: "" }); }
+export function reset() { PN = null; Object.assign(MS, { sent: 0, sel: -1, n: 0, note: "", bad: false, res: null, coins: null, missId: "", efId: null }); }
 export { calm };

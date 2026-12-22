@@ -6,8 +6,8 @@
      gamehost.html?show    the class screen for a projector or TV. It only shows the game, and plays its sounds.
    Students join at /join as always. One game at a time for each account, the same one the Remote would run.
 ========================================== */
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, reviewBody, liveSound } from "./liveRoom.js?v=144";
-import { GAME_NAME } from "./modeCore.js?v=1";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, reviewBody, liveSound } from "./liveRoom.js?v=145";
+import { GAME_NAME } from "./modeCore.js?v=2";
 import * as store from "./boardStore.js?v=63";
 import * as snd from "./sound.js?v=65";
 import { waitForUser } from "./auth.js";
