@@ -5,9 +5,9 @@
    finished pictures.
 ========================================== */
 import { W, H, ISLES, LANDS, HARBORS, LANES } from "./islandMap.js?v=1";
-import { TEAM_COLORS } from "./modeCore.js?v=1";
+import { TEAM_COLORS } from "./modeCore.js?v=2";
 
-if (typeof document !== "undefined" && !document.getElementById("modesCss")) { const l = document.createElement("link"); l.id = "modesCss"; l.rel = "stylesheet"; l.href = new URL("../css/modes.css?v=1", import.meta.url).href; document.head.append(l); }
+if (typeof document !== "undefined" && !document.getElementById("modesCss")) { const l = document.createElement("link"); l.id = "modesCss"; l.rel = "stylesheet"; l.href = new URL("../css/modes.css?v=2", import.meta.url).href; document.head.append(l); }
 const BASE = new URL("../art/", import.meta.url).href;
 /** Pictures that were made for Vault Raid live in art/raid, the modes' own in art/modes. */
 const RAID = new Set(["coin", "crown", "chest-closed", "chest-open", "chest-ajar", "glass", "prop", "fish", "kelp", "podium"]);

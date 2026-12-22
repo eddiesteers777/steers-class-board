@@ -91,13 +91,15 @@ const rt = async (path) => { const j = await (await fetch(RTDB + "/" + path + ".
 const mine = (b) => (process.env.RT ? rt("rooms/" + code + "/s/" + b.id) : get("rooms/" + code + "/s/" + b.id)), pub = () => (process.env.RT ? rt("rooms/" + code + "/d") : get("rooms/" + code));
 const say = async (b, data) => { const d = Object.assign({ at: Date.now() }, data); if (!process.env.RT) return patch("rooms/" + code + "/p/" + b.id, d); const r = await fetch(RTDB + "/rooms/" + code + "/p/" + b.id + ".json" + NS, { method: "PATCH", headers: { Authorization: "Bearer owner" }, body: JSON.stringify(d) }); if (!r.ok) throw new Error("rt patch " + r.status); };
 await Promise.all(bots.map((b) => say(b, { ni: b.ni })));
+const tester = bots.pop();   // plays by hand below: a real try that misses, then the fix
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 let botErr = 0, botsOn = true, CORE = null; CORE = await import("../../js/modeCore.js");
 async function botTurn(b) {
-  const v = await mine(b); if (!v || v.status !== "play" || !v.q) return;
+  const v = await mine(b); if (!v || v.status !== "play") return; if (v.mdp) return say(b, { sb: { n: Date.now(), to: "", k: "md:2" } });   // Silver: the set's own questions
+  if (!v.q) return;
   const gs = v.gs || {}, mv = (k, to) => say(b, { sb: { n: Date.now(), to: String(to || ""), k: "gm:" + k } });
   if (MODE === "grab" && gs.tr >= 3) { const g = (await pub()).g, m = CORE.readMap(g), can = CORE.reach(m, v.tmi).filter((i) => CORE.odds(gs.tr, m.n[i]) > 0.5), mine = CORE.landsOf(m, v.tmi).filter((i) => m.n[i] < 8); const l = can.length ? can[Math.floor(Math.random() * can.length)] : mine[0]; if (l != null) { await mv("a", l + ":" + gs.tr); await sleep(400); } }
-  if (MODE === "kraken" && gs.mv) { const g = (await pub()).g; await mv(g.big && g.sh < g.dm ? "s" : g.hull < 60 ? "r" : "f"); await sleep(400); }
+  if (MODE === "kraken" && gs.mv) { const g = (await pub()).g; await mv(process.env.FIRE ? "f" : g.big && g.sh < g.dm ? "s" : g.hull < 60 ? "r" : "f"); await sleep(400); }
   if (MODE === "reef") { const i = [7, 6, 5, 4, 3, 2, 1, 0].find((i) => gs.it[i] < 5 && CORE.priceOf(gs, i) <= gs.w); if (i != null) { await mv("b", i); await sleep(400); } }
   if (MODE === "dive" && gs.h && gs.d >= 2 + (b.ni % 6)) { await mv("u"); await sleep(400); }
   const m = /What is (\d+) \+ (\d+)/.exec(v.q.t); if (!m) return; b.tries = b.last === v.q.n ? (b.tries || 0) + 1 : 0; b.last = v.q.n;
@@ -119,7 +121,9 @@ await kids[0].screenshot({ path: OUT + "/kid-lobby.png" }); await kids[1].screen
 const board = await ctx.newPage(); watch(board, "board"); await board.setViewportSize({ width: 1920, height: 1080 }); await board.goto(BASE + "/board.html?emu"); await board.waitForSelector(".mdhow", { timeout: 20000 }); await sleep(3000); await board.screenshot({ path: OUT + "/board-lobby.png" });
 await A1.bringToFront(); await A1.click("text=Start the game"); await sleep(2500);
 
+let medals = 0;   // Bronze / Silver / Gold is on by default in the modes
 async function answer(pg, ok) {
+  await pg.waitForSelector(".pq, .pmedbtn", { timeout: 15000 }); if (await pg.$(".pmedbtn")) { medals++; if (medals === 1) await pg.screenshot({ path: OUT + "/kid-medals.png" }); await pg.click(".pmedbtn.m2"); }
   await pg.waitForSelector(".pq", { timeout: 15000 }); const m = /What is (\d+) \+ (\d+)/.exec(await pg.textContent(".pq"));
   const box = await (await pg.$("#padhost canvas:last-of-type")).boundingBox(), x = box.x + box.width * 0.5, y = box.y + box.height * 0.7;
   await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + 90, y + 40, { steps: 8 }); await pg.mouse.up();
@@ -146,6 +150,14 @@ if (MORE) {
   await A1.bringToFront(); await A1.click(".vrpausebtn"); await sleep(3500); G = await room(); assert.ok(G.paused, "paused"); const nx = G.gm.nx; assert.ok(await K.$("#ppause"), "the pause cover shows");
   const f0 = G.gm.sf; await sleep(1500); assert.equal((await room()).gm.sf, f0, "no moves while paused"); await A1.click(".vrpausebtn"); await sleep(3500); G = await room(); if (nx) assert.ok(G.gm.nx > nx + 3000, "the Kraken's clock waited");
 }
+/* a fix after a real try (12 s or more) pays the full amount, not half */
+if (MODE === "grab" || MODE === "reef") {
+  const T = async () => Object.values((await room()).players).find((x) => x.nm === tester.nm), until = async (f) => { for (let k = 0; k < 24; k++) { const x = await T(); if (f(x)) return x; await sleep(500); } throw new Error("the tester never got there: " + JSON.stringify(await T()).slice(0, 500)); };
+  let v = await mine(tester); if (v.mdp) { await say(tester, { sb: { n: Date.now(), to: "", k: "md:2" } }); await sleep(1500); v = await mine(tester); } await sleep(12500);
+  const w = /What is (\d+) \+ (\d+)/.exec(v.q.t), send = (add) => say(tester, { a: { n: Date.now(), q: v.q.n, t: String(+w[1] + +w[2] + add) }, img: PNG, iq: v.q.n, it: Date.now() });
+  await send(1); const t1 = await until((x) => x.n >= 1 && x.fb && x.fb.retry); assert.equal(t1.fb.full, 1, "the screen says full"); assert.equal(t1.gs.ef, 1); await sleep(6000); await send(0); const t2 = await until((x) => x.fb && x.fb.ok); assert.ok(t2.fb.second);
+  if (MODE === "grab") assert.ok(t2.fb.gm.tr >= 3, "full troops: " + JSON.stringify(t2.fb.gm)); console.log("fix pays:", JSON.stringify(t2.fb.gm));
+}
 /* the phone */
 await answer(kids[1], true); await kids[1].waitForSelector("#mdplay"); await sleep(1300); await kids[1].screenshot({ path: OUT + "/phone-right.png" }); if (MODE !== "reef") await moveOn(kids[1], 1); await kids[1].locator(".mdnext, .mddown").first().click(); await sleep(700); await kids[1].screenshot({ path: OUT + "/phone-question.png" });
 const wide = await kids[1].evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(wide <= 1, "no sideways scroll on a phone: " + wide);
@@ -157,11 +169,12 @@ const tab = A1.locator(".vrpanel button:has-text('Tools')"); if (await tab.count
 const ev = CORE.EVENTS[MODE].find((e) => e[0] !== "lock"); await A1.click(".mdev:has-text('" + ev[2] + "')"); await sleep(5000); G = await room(); assert.ok(G.feed.some((f) => f.txt === CORE.event(MODE, G.gm, {}, ev[0])), "the event ran");
 await K.click(".mdtool").catch(() => {}); await sleep(700); await K.screenshot({ path: OUT + "/kid-tool.png" });
 if (MODE === "reef") { await K.setViewportSize({ width: 1024, height: 640 }); await sleep(300); await K.screenshot({ path: OUT + "/kid-tool-small.png" }); }
+assert.ok(medals > 2, "Bronze / Silver / Gold is on by default");
 /* Game over */
 botsOn = false; await loop;
 const top = A1.locator(".vrpanel button:has-text('Scores'), .vrpanel button:has-text('Players'), .vrpanel button:has-text('Now')"); if (await top.count()) await top.first().click(); await sleep(400);
 const end = A1.locator(".vrpanel button:has-text('End')").first(); await end.click(); await sleep(500); const sure = A1.locator(".vrpanel button:has-text('End')").first(); if (await sure.count() && (await room()).status === "play") await sure.click(); await sleep(4500);
-G = await room(); assert.equal(G.status, "done", "the game ended"); await board.bringToFront(); await sleep(2500); await board.screenshot({ path: OUT + "/board-done.png" });
+G = await room(); assert.equal(G.status, "done", "the game ended"); assert.ok(Object.values(G.players).some((p) => p.gs.ef >= 3), "effort counted"); assert.ok(await K.$(".mdgrow"), "the end screen says what went well"); await board.bringToFront(); await sleep(2500); await board.screenshot({ path: OUT + "/board-done.png" });
 await K.bringToFront(); await K.screenshot({ path: OUT + "/kid-done.png", fullPage: true }); await kids[1].screenshot({ path: OUT + "/phone-done.png" }); await A1.bringToFront(); await A1.screenshot({ path: OUT + "/remote-done.png" });
 assert.equal(JSON.stringify(G).includes("[["), false, "no lists inside lists in the saved game");
 const res = await get("teacher/" + uid + "/games/results"); const row = ((res && (res.list || res.results || res.games)) || []).slice(-1)[0] || Object.values(res || {}).flat().find((x) => x && x.game); console.log("saved:", row ? row.game + " / mode " + row.mode + " / win " + JSON.stringify(row.win) : JSON.stringify(res).slice(0, 200));

@@ -13,6 +13,12 @@ on:
   push:
     branches: [main]
 
+# One deploy at a time, newest last. Dec 21: two merges 7 seconds apart deployed side by side, the older one finished
+# last, and the newer change was missing from the live site. A running deploy is never cut off; the next one waits.
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
