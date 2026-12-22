@@ -1,7 +1,7 @@
 // A pretend live database for trying Wickwood without a server (tools/arena/wick). The page on top holds it; the student's
 // and the board's frames talk to it by message, so they can be locked-down frames. It counts every save and what goes out.
 export const persistentLocalCache = () => 0, persistentSingleTabManager = () => 0, memoryLocalCache = () => 0, terminate = async () => {}, clearIndexedDbPersistence = async () => {};
-const top = window.parent === window, T = {}, subs = new Map(); let no = 0;
+const top = !!document.getElementById("t-student"), T = {}, subs = new Map(); let no = 0;
 export const count = { saves: 0, by: {}, out: 0, max: 0, log: [] };
 const parts = (p) => String(p).split("/").filter(Boolean), at = (p) => parts(p).reduce((o, k) => (o && typeof o === "object" ? o[k] : undefined), T), val = (v) => (v === undefined || (v && typeof v === "object" && !Object.keys(v).length) ? null : v);
 function put(p, v) { const k = parts(p), last = k.pop(); let o = T; for (const x of k) o = o[x] && typeof o[x] === "object" ? o[x] : (o[x] = {}); if (v == null) delete o[last]; else o[last] = JSON.parse(JSON.stringify(v)); }
