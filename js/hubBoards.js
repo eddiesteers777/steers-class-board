@@ -9,8 +9,8 @@
    What to practise: Slope Golf, Balance Bridge or any Fact Blitz set, with the same questions and answer checks as
    those games (js/arcadeCore.js, js/factCore.js). How to play: Classic (that game as it plays now) or one of the three
    boards. No clock on the questions. Three tries a question, like Slope Golf; after the third the answer shows and no move is
-   earned. Dec 18: a Block Drop piece falls one row at a time on its own once it is out (AB.dropFall, about 13 s top to
-   bottom) and locks where it lands; it pauses while a fresh-grid or celebration card is up and when the tab is hidden.
+   earned. Dec 18: a Block Drop piece falls one row at a time on its own once it is out (AB.dropFall, about 11 s top to
+   bottom, faster each level since Dec 21: AB.dropLevel, a level every 2 rows cleared) and locks where it lands; it pauses while a fresh-grid or celebration card is up and when the tab is hidden.
    The questions still have no clock. Number Merge and Safe Grid wait for the student as before.
 
    Each board is kept in this browser (one per board game) with the questions answered on it, so a student picks up
@@ -27,7 +27,7 @@
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
 import * as A from "./arcadeCore.js?v=4";
-import * as AB from "./arcadeBoards.js?v=4";
+import * as AB from "./arcadeBoards.js?v=5";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=3";
@@ -64,7 +64,7 @@ export const STRETCH = 12;   // questions in one Arcade round (functions-hub/cor
 const GAMES = [{ p: "golf", t: "Slope Golf", sym: "m" }, { p: "bridge", t: "Balance Bridge", sym: "x" }];
 export const MODES = [
     { m: "classic", t: "Classic", d: "The game the way it plays now.", perk: "" },
-    { m: "drop", t: "Block Drop", d: "Each right answer brings a falling piece. Place it before it lands, and fill a row to clear it.", perk: "" },
+    { m: "drop", t: "Block Drop", d: "Each right answer brings a falling piece. Fill rows to clear them. Every 2 rows, the pieces fall faster.", perk: "" },
     { m: "merge", t: "Number Merge", d: "Each right answer earns " + AB.PER_RIGHT.merge + " slides. Equal tiles join.", perk: "Right on the 1st try: an Undo, save up to 3" },
     { m: "grid", t: "Safe Grid", d: "Each right answer opens a square. A number counts the mines touching it.", perk: "Right on the 1st try: a Safe Probe, save up to 3" },
 ];
@@ -110,8 +110,8 @@ const artSvg = (k) => '<svg viewBox="0 0 200 96" aria-hidden="true">' + ART[k] +
 /** The lobby cabinet's picture: the three boards side by side. */
 export const cabArt = () => '<svg viewBox="0 0 330 110" aria-hidden="true">' + ["drop", "merge", "grid"].map((k, i) => '<svg x="' + (i * 110 - 45) + '" y="7" width="200" height="96" viewBox="0 0 200 96">' + ART[k] + "</svg>").join("") + "</svg>";
 const STATS = {
-    drop: (b) => [["Points", b.pts], ["Rows cleared", b.rows], ["Most rows on one grid", b.best]],
-    merge: (b) => [["Points", b.pts], ["Best tile", b.best || "–"], ["Undos saved", b.u + " of " + AB.SAVE_MAX]],
+    drop: (b) => [["Level", AB.dropLevel(b) + " of " + AB.DROP.falls.length], ["Points", b.pts], ["Rows cleared", b.rows], ["Most rows on one grid", b.best]],
+    merge: (b) => [["Level", AB.mergeLevel(b) + " of " + AB.MERGE.ms.length], ["Points", b.pts], ["Best tile", b.best || "–"], ["Undos saved", b.u + " of " + AB.SAVE_MAX]],
     grid: (b) => [["Safe squares", b.safe], ["Open on this board", b.here + " of " + (b.w * b.h - b.m)], ["Boards cleared", b.clears], ["Probes saved", b.p + " of " + AB.SAVE_MAX]],
 };
 const SCORE = { drop: (b) => [b.pts, "points"], merge: (b) => [b.pts, "points"], grid: (b) => [b.safe, "safe"] };
@@ -126,7 +126,7 @@ const BEST_WORDS = {
 };
 const HINT = {
     drop: "The piece falls on its own. Keys: ← → slide, ↑ turn, ↓ faster, Space drops it.",
-    merge: "Keys: the arrows or W A S D. Or swipe the board.",
+    merge: "Slide before the bar runs out, or a new tile drops in. Keys: the arrows or W A S D. Or swipe the board.",
     grid: "Tap a square to open it. Flag mode (or F) marks a mine. Keys: the arrows and Space.",
 };
 
@@ -135,7 +135,7 @@ export function makeBoards(ctx) {
     const R = el("section", "ar-game ar-bd");   // one root, kept across redraws, so the board and Buddy's moves stay put
     const buddyEl = el("div", "bd-buddy"), bubbleEl = el("div", "bd-bubble");
     bubbleEl.setAttribute("aria-live", "polite");
-    let B = null, P = null, bubbleT = 0, overT = 0, sure = "", fallT = 0, fallKey = "";
+    let B = null, P = null, bubbleT = 0, overT = 0, sure = "", fallT = 0, fallKey = "", slideT = 0, slideKey = "", slideLeft = 0, slideAll = 1, slideAt = 0;
 
     /* ---------- what they picked, what is kept ---------- */
     function pickOf() {
@@ -289,9 +289,11 @@ export function makeBoards(ctx) {
         const L = B.b.last; if (!L || L === prev.last) return;
         if (B.m === "drop") {
             if (L.top) { over("The grid filled up", "Fresh grid. Your points and rows stay."); say("Fresh grid!", "wave"); }
-            else if (L.rows) { Cel.play("win"); say(L.rows === 1 ? "Row cleared! +" + L.pts : L.rows + " rows! +" + L.pts, L.rows > 1 ? "dance" : "cheer"); }
+            else if (L.rows) { const lv = AB.dropLevel(B.b); Cel.play("win"); say(lv > AB.dropLevel(prev) ? "Level " + lv + "! Faster now." : L.rows === 1 ? "Row cleared! +" + L.pts : L.rows + " rows! +" + L.pts, L.rows > 1 ? "dance" : "cheer"); }
         }
-        if (B.m === "merge" && L.joined && B.b.best > prev.best && B.b.best >= 32) { Cel.play("win"); say("New best tile: " + B.b.best + "!", "dance"); }
+        if (B.m === "merge" && L.late) { Cel.play("miss"); say("Time! A new tile dropped in.", ""); }
+        else if (B.m === "merge" && AB.mergeLevel(B.b) > AB.mergeLevel(prev)) { Cel.play("win"); say("Level " + AB.mergeLevel(B.b) + "! Less time to slide.", "dance"); }
+        else if (B.m === "merge" && L.joined && B.b.best > prev.best && B.b.best >= 32) { Cel.play("win"); say("New best tile: " + B.b.best + "!", "dance"); }
         if (B.m === "grid") {
             if (L.boom != null) { Cel.play("miss"); over("A mine!", "Fresh board. Your safe squares stay.", L); say("Oops! Fresh board.", "oops"); }
             else if (L.clear) { Cel.play("win"); over("Board cleared!", "All " + (B.b.w * B.b.h - B.b.m) + " safe squares open.", L); say("You cleared it!", "dance"); }
@@ -306,7 +308,7 @@ export function makeBoards(ctx) {
         t: () => act((b) => AB.dropTurn(b, 1)), tb: () => act((b) => AB.dropTurn(b, -1)),
         s: () => act((b) => AB.dropStep(b)), d: () => act((b) => AB.dropLand(b), true), pick: (i) => { if (act((b) => AB.dropPick(b, i))) say("Now drop it!", ""); },
     };
-    /* The piece falls on its own: one row each AB.DROP.fall ms while a piece is out. The clock starts over for each new
+    /* The piece falls on its own: one row each AB.dropMs ms (its level's speed) while a piece is out. The clock starts over for each new
        piece, and waits while a card is over the board or the tab is hidden. */
     function fallTick() {
         if (!B || B.step !== "play" || B.m !== "drop" || !B.b.cur || !R.isConnected) { keepFall(); return; }
@@ -320,9 +322,33 @@ export function makeBoards(ctx) {
         if (key === fallKey && (!on || fallT)) return;
         clearInterval(fallT); fallT = 0; fallKey = key;
         if (on) {
-            fallT = setInterval(fallTick, AB.DROP.fall);
+            fallT = setInterval(fallTick, AB.dropMs(B.b));
             if (narrow()) { const bd = R.querySelector(".bd-board"); if (bd && bd.scrollIntoView) bd.scrollIntoView({ block: "start", behavior: "smooth" }); }   // a phone: the top of the grid, where the piece comes in
         }
+    }
+    /* Dec 21: Number Merge's countdown, one for each slide. It waits while a question is up (an Undo can give a slide back
+       then), while a card is over the board and while the tab is hidden: only sliding is timed, never the math. */
+    const slidePaused = () => B.over || B.b.stuck || B.q.st === "ask" || document.hidden || !!document.querySelector(".cel");
+    function slideBar() {
+        const x = R.querySelector(".bd-clock i"); if (!x) return;
+        x.style.transform = "scaleX(" + Math.max(0, slideLeft / slideAll).toFixed(3) + ")";
+        x.parentNode.classList.toggle("low", slideLeft < 1500 && !slidePaused());
+    }
+    function slideTick() {
+        if (!B || B.step !== "play" || B.m !== "merge" || !(B.b.mv > 0) || !R.isConnected) { keepSlide(); return; }
+        const now = performance.now(), gone = now - slideAt; slideAt = now;
+        if (slidePaused()) { slideBar(); return; }
+        slideLeft -= Math.min(gone, 500);   // a stalled Chromebook does not eat the whole countdown
+        if (slideLeft <= 0) act((b) => AB.mergeLate(b), true); else slideBar();
+    }
+    function keepSlide() {
+        const on = !!(B && B.step === "play" && B.m === "merge" && B.b.mv > 0 && R.isConnected);
+        const key = on ? [B.b.boards, B.b.mv, B.b.s, B.b.u].join(":") : "";   // a new countdown for each slide
+        if (key !== slideKey || on !== !!slideT) {
+            clearInterval(slideT); slideT = 0; slideKey = key;
+            if (on) { slideAll = slideLeft = AB.mergeMs(B.b); slideAt = performance.now(); slideT = setInterval(slideTick, 100); }
+        }
+        if (on) slideBar();
     }
     const swipe = (d) => { if (!B.b.stuck) act((b) => AB.mergeSlide(b, d), true); };
     const undo = () => act((b) => AB.mergeUndo(b));
@@ -358,7 +384,7 @@ export function makeBoards(ctx) {
         if (!B) return null;
         R.replaceChildren();
         if (B.step === "pick") pickView(); else { playView(); B.fx = false; }
-        setTimeout(keepFall, 0);   // R is on the page by then
+        setTimeout(() => { keepFall(); keepSlide(); }, 0);   // R is on the page by then
         return R;
     }
     function bar(backText, backLabel, onBack, title, sub, score) {
@@ -525,6 +551,7 @@ export function makeBoards(ctx) {
             tools.append(f, p);
         }
         head.append(tools); c.append(head);
+        if (B.m === "merge") { const k = el("div", "bd-clock" + (w ? "" : " off")); k.append(el("i")); k.setAttribute("aria-hidden", "true"); c.append(k); }
         const body = el("div", "bd-body"), board = el("div", "bd-board" + (w || B.m === "grid" ? "" : " locked"));
         board.setAttribute("role", "group"); board.setAttribute("aria-label", "Game board. " + HINT[B.m]);
         if (B.m === "drop") dropBoard(board); else if (B.m === "merge") mergeBoard(board); else gridBoard(board);
@@ -673,7 +700,7 @@ export function makeBoards(ctx) {
         /** In the middle of something (a question with a try used, a move to make, a board flash): no save just now. */
         busy: () => !!(B && B.step === "play" && (B.over || waiting() || (B.q.st === "ask" && (B.q.tries || B.q.typed)))),
         /** Leaving the Arcade or the page: the questions since the last round count, and the board is kept. */
-        stop() { if (B && B.step === "play") { closeRun(); persist(); } clearTimeout(overT); B = null; keepFall(); },
+        stop() { if (B && B.step === "play") { closeRun(); persist(); } clearTimeout(overT); B = null; keepFall(); keepSlide(); },
         /** The lobby line: boards kept in this browser. */
         saved: () => AB.KINDS.filter((m) => kept(m)).length,
     };

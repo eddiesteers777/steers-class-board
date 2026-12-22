@@ -424,6 +424,11 @@ body.ar-ingame .hb-home{max-width:1200px}
 .bd-tool:disabled{opacity:.4;cursor:default}
 .bd-body{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:center}
 .bd-board{position:relative;max-width:100%;transition:opacity .24s,filter .24s}
+/* Dec 21: Number Merge's countdown for one slide (its space is kept while a question is up, so nothing jumps) */
+.bd-clock{height:8px;border-radius:99px;background:rgba(185,211,238,.14);overflow:hidden}
+.bd-clock.off{visibility:hidden}
+.bd-clock i{display:block;height:100%;border-radius:99px;background:#7FAEDD;transform-origin:0 50%;transition:transform .1s linear}
+.bd-clock.low i{background:var(--amber)}
 .bd-board.locked{opacity:.6;filter:saturate(.6)}
 .bd-side{display:flex;flex-direction:column;gap:12px;width:210px;max-width:100%;padding-bottom:118px}
 .bd-lab{font-size:.74rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--light)}

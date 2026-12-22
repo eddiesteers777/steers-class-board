@@ -164,6 +164,32 @@ let nm = "";
     assert.equal(await qNum(page), 4);
     ok("the board is kept in this browser: leaving makes the questions so far one round, and Keep playing brings the same board back");
 
+    // Dec 21: the pieces speed up. The same board with 14 rows cleared on it is level 8, and its piece falls faster
+    const fallMs = async () => {   // time for the piece to go down 6 rows, from the squares on screen
+        await factRight(page, "drop", "mul");
+        return page.evaluate(() => new Promise((done) => {
+            const row = () => Math.floor([...document.querySelectorAll(".bd-dgrid i")].findIndex((i) => i.classList.contains("cur")) / 10), r0 = row();
+            let t0 = 0; const id = setInterval(() => { const r = row(); if (r > r0 && !t0) t0 = performance.now(); if (r >= r0 + 7) { clearInterval(id); done((performance.now() - t0) / 6); } }, 10);
+        }));
+    };
+    assert.match(await page.textContent(".bd-stats"), /Level1 of 10/);
+    const slow = await fallMs();
+    await page.keyboard.press(" ");
+    const setHere = async (here) => {
+        await page.click(".ar-gx"); await page.waitForSelector(".bd-pick");
+        await page.evaluate((h) => { const k = Object.keys(localStorage).find((x) => x.endsWith(":board:drop")), v = JSON.parse(localStorage.getItem(k)); v.b.here = h; localStorage.setItem(k, JSON.stringify(v)); }, here);
+        await page.click(".bd-playbtn"); await page.waitForSelector(".bd-dgrid");
+    };
+    await setHere(14);
+    assert.match(await page.textContent(".bd-stats"), /Level8 of 10/);
+    const quick = await fallMs();
+    await shot(page, "6b-drop-level-8");
+    await page.keyboard.press(" ");
+    assert.ok(Math.abs(slow - 700) < 80 && Math.abs(quick - 210) < 40, "ms a row at level 1 and level 8: " + Math.round(slow) + ", " + Math.round(quick));
+    await setHere(0);
+    ok("the level shows by the board, and a level 8 piece falls about 3 times as fast as a level 1 piece (" + Math.round(slow) + " ms a row, then " + Math.round(quick) + ")");
+    const pendBefore = (await pendOf(page, nm)).runs.length;
+
     // twelve questions make one round
     for (let k = 0; k < 12; k++) {
         await factRight(page, "drop", "mul");
@@ -175,28 +201,28 @@ let nm = "";
         await waitOverlay(page);
     }
     const pend2 = await pendOf(page, nm);
-    assert.equal(pend2.runs.length, 2);
-    assert.deepEqual(pend2.runs[1], Object.assign({ g: "drop", p: "mul", n: 12, r: 12, st: 12, hi: 12 }, { bt: pend2.runs[1].bt }));
-    assert.ok(Number.isInteger(pend2.runs[1].bt));
+    assert.equal(pend2.runs.length, pendBefore + 1);
+    assert.deepEqual(pend2.runs[pendBefore], Object.assign({ g: "drop", p: "mul", n: 12, r: 12, st: 12, hi: 12 }, { bt: pend2.runs[pendBefore].bt }));
+    assert.ok(Number.isInteger(pend2.runs[pendBefore].bt));
     assert.match(await page.textContent(".bd-xprow dd"), /^\+\d+$/);
     await shot(page, "7-drop-later");
     ok("every 12 questions become one Arcade round { g: drop, p: mul, n: 12, r, st, hi, bt } in the waiting list");
 
     // Phase 3: leaving the Arcade sends the board rounds in the one save, at the Fact Blitz rate (facts: 1 XP a right answer)
-    const btSent = pend2.runs[1].bt;
+    const btSent = pend2.runs[pendBefore].bt;
     await page.click(".ar-gx"); await page.click(".ar-gx");
     await page.waitForSelector(".ar-lobby");
     assert.match(await page.textContent(".ar-cabbd .ar-best"), /1 board waiting for you/);
     await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await sleep(400); await closeCards(page);
     const pend3 = await pendOf(page, nm);
     assert.equal(pend3.runs.length, 0, "the board rounds were sent");
-    const want = K.arcadeXp(0, 1 + 12, 15, 0).xp;   // the sample student starts at 260 XP with 15 today; 13 fact rights on the 1st try
-    assert.equal(want, 13); assert.equal(await xpPill(page), 260 + want);
+    const want = K.arcadeXp(0, 1 + 2 + 12, 15, 0).xp;   // the sample student starts at 260 XP with 15 today; 15 fact rights on the 1st try
+    assert.equal(want, 15); assert.equal(await xpPill(page), 260 + want);
     await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd");
     await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
     const bestTxt = (await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").allTextContents()).join("");
     if (btSent > 0) assert.equal(bestTxt, "Best: " + btSent + (btSent === 1 ? " row" : " rows") + " on one grid"); else assert.equal(bestTxt, "");
-    ok("leaving the Arcade sends the board rounds in the one save: 13 fact rights earn " + want + " XP (1 each), and Block Drop's card shows the saved best");
+    ok("leaving the Arcade sends the board rounds in the one save: 15 fact rights earn " + want + " XP (1 each), and Block Drop's card shows the saved best");
     await ctx.close();
 }
 
@@ -248,7 +274,24 @@ let nm = "";
     }
     assert.ok(await swipeOne((d) => page.keyboard.press(d))); assert.equal(await state(), "Answer to earn 3 slides");
     assert.equal(await qNum(page), 2, "the 3rd slide brings the next question");
+    assert.equal(await page.locator(".bd-clock.off").count(), 1, "no countdown while a question is up");
     ok("Balance Bridge questions with Number Merge: a miss names the next step, a right answer earns 3 slides, and the next question comes after the 3rd");
+
+    // Dec 21: only the slides are timed. Left alone, the countdown uses the 3 slides up one by one, a new tile each
+    {
+        x = await answerNow(page, "merge", "bridge");
+        await sleep(1200); assert.equal(await qNum(page), 2, "a question waits as long as it needs");
+        await typeNum(page, x.x + 1); await page.keyboard.press("Enter"); await typeNum(page, x.x); await page.keyboard.press("Enter");   // 2nd try: no Undo
+        const was = (await tiles()).filter(Boolean).length, t = Date.now();
+        assert.equal(await page.locator(".bd-clock:not(.off)").count(), 1);
+        await sleep(3000); await shot(page, "7b-merge-countdown");
+        await page.waitForFunction(() => /2 slides left/.test(document.querySelector(".bd-state").textContent), null, { timeout: 9000 });
+        const took = Date.now() - t; assert.ok(took > 7000 && took < 8800, "the first slide's countdown: " + took + " ms");
+        assert.equal((await tiles()).filter(Boolean).length, was + 1, "a new tile dropped in"); assert.match(await page.textContent(".bd-bubble"), /Time! A new tile dropped in/);
+        await page.waitForFunction(() => /Answer to earn/.test(document.querySelector(".bd-state").textContent), null, { timeout: 15000 });
+        assert.equal(await qNum(page), 3, "then the next question"); assert.equal((await tiles()).filter(Boolean).length, was + 3);
+        ok("Number Merge's countdown: the question has no clock; a slide not made in time is used up and a new tile drops in (" + took + " ms for the first)");
+    }
 
     x = await answerNow(page, "merge", "bridge");
     await typeNum(page, x.x); await page.keyboard.press("Enter");
@@ -262,7 +305,7 @@ let nm = "";
     assert.ok(await swipeOne(drag), "a drag slides the board"); assert.equal(await state(), "2 slides left");
     assert.ok(await swipeOne(drag)); const t2 = await tiles();
     assert.ok(await swipeOne(drag)); assert.notDeepEqual(await tiles(), t0);
-    assert.equal(await qNum(page), 3);
+    assert.equal(await qNum(page), 4);
     assert.equal(await page.locator(".bd-tool:not([disabled])").count(), 1, "Undo is ready");
     await page.keyboard.press("u");
     assert.deepEqual(await tiles(), t2, "U takes the last slide back");
@@ -271,7 +314,7 @@ let nm = "";
     const t1 = await tiles();
     for (const k of ["l", "r", "u", "d"]) { if (!(await page.locator(".bd-pad ." + k + ":not([disabled])").count())) break; await page.click(".bd-pad ." + k); }
     assert.notDeepEqual(await tiles(), t1, "the pad swiped the board");
-    assert.equal(await qNum(page), 3, "that move came from the Undo, so the same question is still waiting");
+    assert.equal(await qNum(page), 4, "that move came from the Undo, so the same question is still waiting");
     assert.equal(await page.locator(".bd-pad .bd-cbtn:not([disabled])").count(), 0, "the move is used: the pad waits for the next answer");
     await shot(page, "9-merge-ask");
     ok("right on the 1st try earns an Undo (saved up to 3): a drag swipes, U takes it back and returns the move, the on-screen pad swipes too");

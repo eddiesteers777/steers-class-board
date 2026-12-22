@@ -3,7 +3,11 @@
    modes, with the recommended picks). Block Drop, Number Merge and Safe Grid are turn-based: the board waits while the
    student solves a problem, and each right answer earns one move. There is no clock on the questions (accuracy, not
    speed). Dec 18 (Eddie: "The block should be slowly drop so there is some skill in placing the block"): once a Block
-   Drop piece is out, it falls one row at a time on its own (dropFall, DROP.fall ms a row) and locks where it lands.
+   Drop piece is out, it falls one row at a time on its own (dropFall, dropMs ms a row) and locks where it lands.
+   Dec 21 (Eddie: "right now it is too easy"): the fall speeds up a level every 2 rows cleared on a grid (dropLevel). Only
+   the piece is faster; the questions still have no clock. The same day ("Same thing for the block slide game"): each
+   Number Merge slide has a countdown, shorter as the best tile on the board grows (mergeMs); at 0 the slide is used up and
+   a new tile drops in (mergeLate).
    Dec 19 (Eddie: "make the tile start moving as soon as they answer the question so they don't get a choice on what
    tile they use each time"): every right answer sends the next piece in line straight in; Block Drop has no pick.
 
@@ -50,7 +54,7 @@ export function summary(b) {
 }
 
 /* ==========================================
-   Block Drop: a 10 × 16 grid. A right answer brings in one piece; it falls one row every DROP.fall ms on its own while
+   Block Drop: a 10 × 16 grid. A right answer brings in one piece; it falls one row every dropMs ms on its own while
    the student slides and turns it, and it locks when it can't fall further (or right away on Drop). Landing uses the
    move. Full rows clear for points (1 row 10, 2 rows 30, 3 rows 60, 4 rows 100). A
    piece with no room at the top starts a fresh grid; points and rows so far are kept.
@@ -58,7 +62,8 @@ export function summary(b) {
    { t, r, x, y } (r = quarter turns clockwise, x/y = top left of its box). b.offer: the 2 pieces to pick from.
    b.q: the pieces coming next; b.bag: what is left of the current shuffled set of all 7 (no long waits for one shape).
 ========================================== */
-export const DROP = { w: 10, h: 16, kinds: "IOTSZJL", pts: [0, 10, 30, 60, 100], fall: 800 };   // fall: ms a row (about 13 s top to bottom)
+export const DROP = { w: 10, h: 16, kinds: "IOTSZJL", pts: [0, 10, 30, 60, 100], falls: [700, 600, 510, 430, 360, 300, 250, 210, 180, 150], step: 2 };
+// falls: ms a row at each level (level 1 is about 11 s top to bottom, level 10 about 2.4 s); step: rows cleared on this grid for each level
 const SHAPES = {   // [box size, squares at no turn]
     I: [4, [[0, 1], [1, 1], [2, 1], [3, 1]]], O: [2, [[0, 0], [1, 0], [0, 1], [1, 1]]],
     T: [3, [[1, 0], [0, 1], [1, 1], [2, 1]]], S: [3, [[1, 0], [2, 0], [0, 1], [1, 1]]],
@@ -124,7 +129,11 @@ export function dropStep(b) {
     const p = { ...b.cur, y: b.cur.y + 1 };
     return fits(b, p) ? { ...b, cur: p } : b;
 }
-/** The piece falls one row on its own (the page calls this every DROP.fall ms). Resting on something: it locks there,
+/** The level: 1 on a fresh grid, one more every DROP.step rows cleared on it, up to 10. A fresh grid starts back at 1. */
+export const dropLevel = (b) => Math.min(DROP.falls.length, 1 + Math.floor((b.here || 0) / DROP.step));
+/** How long the piece in play rests on each row, in ms. */
+export const dropMs = (b) => DROP.falls[dropLevel(b) - 1];
+/** The piece falls one row on its own (the page calls this every dropMs ms). Resting on something: it locks there,
  *  exactly like Drop (rows clear and the move is used). */
 export function dropFall(b) {
     if (!b.cur) return b;
@@ -173,7 +182,8 @@ export function dropView(b) {
    the best tile are kept.
    b.t: 16 tiles, row by row, 0 = empty. b.u: Undos saved. b.prev: the tiles before the last swipe.
 ========================================== */
-export const MERGE = { n: 4, four: 0.1 };
+export const MERGE = { n: 4, four: 0.1, ms: [6000, 5000, 4200, 3500, 3000, 2500], first: 1500 };
+// ms: the countdown for one slide at each level; first: extra on the first slide of a set, to look over from the question
 const LINES = (() => {   // for each way, the 4 lines of tiles, the first one in each line at the edge they move to
     const rows = [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => r * 4 + c)), cols = [0, 1, 2, 3].map((c) => [0, 1, 2, 3].map((r) => r * 4 + c));
     return { L: rows, R: rows.map((l) => l.slice().reverse()), U: cols, D: cols.map((l) => l.slice().reverse()) };
@@ -227,6 +237,16 @@ export function mergeSlide(b, dir) {
     const f = added.b, top = topOf(f.t);
     return { ...f, prev: { t: b.t }, mv: b.mv - 1, pts: b.pts + gain, top, best: Math.max(b.best, top), slides: b.slides + 1,
         stuck: !canSlide(f.t), last: { dir, gain, joined: joined.sort((x, y) => x - y), spawn: added.at } };
+}
+/** The level: 1 until this board has a 32, then one more for each doubling (64, 128, ...), up to 6. */
+export const mergeLevel = (b) => Math.min(MERGE.ms.length, Math.max(1, tilePower(b.top) - 3));
+/** How long the next slide's countdown is, in ms. */
+export const mergeMs = (b) => MERGE.ms[mergeLevel(b) - 1] + (b.mv === PER_RIGHT.merge ? MERGE.first : 0);
+/** The countdown ran out: the slide is used up and a new tile drops in, with nothing slid. An Undo takes it back. */
+export function mergeLate(b) {
+    if (!(b.mv > 0) || b.stuck) return b;
+    const added = addTile(b), f = added.b, top = topOf(f.t);
+    return { ...f, prev: { t: b.t }, mv: b.mv - 1, top, best: Math.max(b.best, top), stuck: !canSlide(f.t), last: { late: true, spawn: added.at } };
 }
 /** 1st-try perk: take back the last swipe (the board goes back, the move comes back). Points stay: scores only go up. */
 export function mergeUndo(b) {
