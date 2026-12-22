@@ -239,7 +239,7 @@ export function slimKid(k) {
         b: (Array.isArray(k.b) ? k.b : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20)),
         best: { c: num(k.best && k.best.c), acc: num(k.best && k.best.acc, 1), st: num(k.best && k.best.st, 1e4) },
         fd: k.fd && typeof k.fd === "object" && typeof k.fd.d === "string" ? { d: str(k.fd.d, 10), s: str(k.fd.s, 6), n: num(k.fd.n, 99), b: num(k.fd.b, 1000) } : null,
-        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar) };
+        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar), cl: cleanCl(k.cl) };
     Object.entries(k.t && typeof k.t === "object" ? k.t : {}).slice(0, 80).forEach(([key, t]) => {
         if (!t || typeof t !== "object") return;
         out.t[String(key).slice(0, 40)] = { l: str(t.l, 60), a: num(t.a), r: num(t.r), h: str(t.h, 20).replace(/[^01]/g, ""), d: num(t.d, 1e4), m: str(t.m, 10) };
@@ -361,7 +361,7 @@ export function cleanPath(raw, items) {
     { <period>: true } for each period with the Arcade off. On unless the teacher turned it off. */
 export const arcOn = (teach, per) => !(teach && teach.arcOff && typeof teach.arcOff === "object" && teach.arcOff[per] === true);
 export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
-export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
+export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
 /** Dec 18: the board games and the most each board's best can be (rows on one 10 × 16 grid, kept to 99; a 4 × 4 merge
     board's biggest tile is 2^17; an 8 × 8 Safe Grid has 54 safe squares). GAME_PRACTICE earns the full 5 a right answer. */
 export const BOARDS = { drop: 99, merge: 17, grid: 54 };
@@ -435,6 +435,57 @@ export function rankBoard(rows, me, key = "wx") {
 export const allBoardOn = (teach) => !(teach && teach.arcAllOff === true);
 export const okBatch = (s) => typeof s === "string" && /^[a-z0-9]{6,24}$/.test(s);
 export const BATCHES = 10;   // Dec 22: how many saved batches a student's record remembers (ls), so one sent again later, from another Chromebook, isn't counted twice
+/* ---------- The Climb (Dec 22; js/climbCore.js) ----------
+   Ten questions on the standards the class is on, mixed with older ones. The page sends which standard and level each
+   question was and whether it was right (like the other games, it is trusted); the counts, levels and feet are worked out
+   here. kids[key].cl is practice by standard: Student Progress shows it apart, and nothing else reads it. */
+export const CLIMB = { len: 10, hist: 12, ft: 100, stds: 80 };
+const climbInt = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
+const isDay = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d);
+export const okStd = (s) => typeof s === "string" && /^[A-Za-z0-9][A-Za-z0-9 .]{0,13}$/.test(s) && s !== "constructor";
+const cleanRec = (x) => {
+    const r = x && typeof x === "object" ? x : {}, n = climbInt(r.n, 1e5), out = { lv: Math.max(1, climbInt(r.lv, 3)), up: climbInt(r.up, 1), dn: climbInt(r.dn, 1), n, r: Math.min(n, climbInt(r.r, 1e5)),
+        h: typeof r.h === "string" ? r.h.replace(/[^01]/g, "").slice(-CLIMB.hist) : "", d: isDay(r.d) ? r.d : "" };
+    if (isDay(r.top)) out.top = r.top;
+    return out;
+};
+export function cleanCl(cl) {
+    const out = {};
+    Object.entries(cl && typeof cl === "object" && !Array.isArray(cl) ? cl : {}).filter(([k]) => okStd(k)).slice(0, CLIMB.stds).forEach(([k, v]) => { out[k] = cleanRec(v); });
+    return out;
+}
+/** One answer at a level: the standard's record after it. */
+export function climbStep(rec, lvl, ok, day) {
+    const r = cleanRec(rec), lv = Math.max(1, climbInt(lvl, 3));
+    r.n++; r.h = (r.h + (ok ? "1" : "0")).slice(-CLIMB.hist); r.d = day;
+    if (ok) {
+        r.r++; r.dn = 0;
+        if (lv >= r.lv) { if (++r.up >= 2) { r.up = 0; if (r.lv < 3) r.lv++; else if (!r.top) r.top = day; } }
+    } else { r.up = 0; if (++r.dn >= 2) { r.dn = 0; if (r.lv > 1) r.lv--; } }
+    return r;
+}
+/** A climb's log, made safe: [[standard, level, 1 or 0], ...]. */
+export const cleanClimbLog = (q) => (Array.isArray(q) ? q : []).slice(0, CLIMB.len).filter((x) => Array.isArray(x) && okStd(x[0]) && [1, 2, 3].includes(x[1])).map((x) => [x[0], x[1], x[2] === 1 ? 1 : 0]);
+/** Add one climb's log to a record: { cl, ft }. */
+export function climbApply(cl0, log, day) {
+    const cl = cleanCl(cl0); let ft = 0;
+    log.forEach(([std, lvl, ok]) => {
+        if (!Object.prototype.hasOwnProperty.call(cl, std) && Object.keys(cl).length >= CLIMB.stds) return;
+        cl[std] = climbStep(cl[std], lvl, ok, day); if (ok) ft += lvl * CLIMB.ft;
+    });
+    return { cl, ft };
+}
+/** The class's standards for The Climb, from the marks on the Standards page (standards/progress). now: Reteach, and the
+    ones marked Teaching most lately (within 10 days of the newest); old: every other one marked. null with no marks. */
+export function climbStds(marks, cls) {
+    const m = marks && typeof marks === "object" && typeof cls === "string" && Object.prototype.hasOwnProperty.call(marks, cls) ? marks[cls] : null;
+    if (!m || typeof m !== "object") return null;
+    const all = Object.entries(m).filter(([c, x]) => okStd(c) && x && typeof x === "object" && ["teaching", "taught", "reteach"].includes(x.s)).slice(0, CLIMB.stds).map(([c, x]) => ({ c, s: x.s, d: isDay(x.d) ? x.d : "" }));
+    if (!all.length) return null;
+    const newest = (l) => l.reduce((t, x) => (x.d > t ? x.d : t), ""), near = (l) => { const t = newest(l); return l.filter((x) => x.d === t || (x.d && Date.parse(t) - Date.parse(x.d) <= 10 * 864e5)); };
+    const teach = all.filter((x) => x.s === "teaching"), on = new Set(all.filter((x) => x.s === "reteach").concat(near(teach.length ? teach : all)).map((x) => x.c));
+    return { now: all.filter((x) => on.has(x.c)).map((x) => x.c), old: all.filter((x) => !on.has(x.c)).map((x) => x.c) };
+}
 export function cleanAr(a) {
     const out = { d: "", dx: 0, g: {} };
     if (!a || typeof a !== "object") return out;
@@ -446,6 +497,7 @@ export function cleanAr(a) {
         const x = a.g && a.g[g]; if (!x || typeof x !== "object") return;
         out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) };
         if (BOARDS[g]) out.g[g].bt = int(x.bt, BOARDS[g]);
+        if (g === "climb") out.g[g].ft = int(x.ft, 1e8);
     });
     return out;
 }
@@ -457,6 +509,7 @@ export const factRun = (x) => !!BOARDS[x.g] && !GAME_PRACTICE.includes(x.p);
     A board round also needs what it practised (p), and its board best (bt) is kept to what that board can hold. */
 export function cleanRuns(runs) {
     return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g) && (!BOARDS[x.g] || okPractice(x.p))).map((x) => {
+        if (x.g === "climb") { const q = cleanClimbLog(x.q), r = q.filter((y) => y[2]).length; return { g: "climb", n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q }; }
         const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
         return BOARDS[x.g] ? { g: x.g, p: x.p, n, r, st, hi, bt: int(x.bt, BOARDS[x.g]) } : { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);
@@ -631,6 +684,7 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
         const g = ar.g[x.g] || (ar.g[x.g] = BOARDS[x.g] ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 });
         g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r;
         if (BOARDS[x.g]) g.bt = Math.max(g.bt || 0, x.bt || 0);
+        if (x.g === "climb") { const c = climbApply(kid.cl, x.q, day); kid.cl = c.cl; g.ft = (g.ft || 0) + c.ft; }
         if (factRun(x)) factRight += factXp(x.r, cold(x.p)); else right += x.r;
     });
     const fb = {};

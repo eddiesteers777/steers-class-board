@@ -32,6 +32,7 @@ import { cleanItem as C_clean } from "./assignCore.js?v=51";
 import * as AP from "./acapPrior.js?v=1";
 import * as SC from "./screeners.js?v=1";
 import * as CC from "./cardCore.js?v=3";
+import { climbOf, climbClassView, climbKidView } from "./climbView.js?v=1";   // Dec 22: The Climb's practice by standard, kept apart from scores
 import * as PC from "./pathCore.js?v=2";   // Dec 14: practice paths (the board, teacher only)
 import * as PS from "./pathSend.js?v=2";   // Dec 16 preview: steps that reach the Student hub (off until the teacher turns it on)
 import { needsOf, floorOf, floorName, inClass } from "./timelineLinks.js?v=2";   // Dec 9: Card check answers saved to Class Tracker (cards/{day}), kept apart from scores
@@ -65,7 +66,7 @@ export async function mountProgress() {
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    if (demo) { const { seedDemo } = await import("./progressDemo.js?v=2"); await seedDemo(store); }
+    if (demo) { const { seedDemo } = await import("./progressDemo.js?v=3"); await seedDemo(store); }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading (each document once; the page reads, never writes) ----------
@@ -140,7 +141,7 @@ export async function mountProgress() {
             P.students.filter((r) => r.onRoster).forEach((r) => { const x = RD.get(r.s); if (x) x.ladder = FT.ladderOf(FT.placementOf(fdoc, r.s), r, trail.get(r.s)); });
             return RD;
         };
-        return { per, P, cut, cls, C, order, std, ready, bp: hasBlueprint(cls) ? R.blueprintFor(cls) : null, mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
+        return { per, P, cut, cls, C, order, std, ready, climb: () => climbOf(D.prof.get(per) || null, roster), bp: hasBlueprint(cls) ? R.blueprintFor(cls) : null, mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
     }
 
     function draw() {
@@ -247,6 +248,8 @@ export async function mountProgress() {
             const who = el("div", "pgWho"); x.low.forEach((y) => { const b = nameBtn(M, y.s); b.appendChild(el("small", null, pct(y.v))); who.appendChild(b); }); body.appendChild(who);
             row.appendChild(body); out.appendChild(row);
         });
+
+        climbClassView(out, M.climb(), M.order, (c) => stdLine(M, c), (s) => nameBtn(M, s));
 
         // Dec 5 re-audit: on a wide screen the chart and weekly practice sit side by side instead of a half-empty row each
         const duo = el("div", "pgDuo"), colA = el("section", "pgDuoA"), colB = el("section", "pgDuoB"); duo.append(colA, colB); out.appendChild(duo);
@@ -827,6 +830,8 @@ export async function mountProgress() {
             sl.appendChild(row);
         });
         dlg.appendChild(sl);
+
+        climbKidView(dlg, M.climb().get(r.s), M.order, (c) => stdLine(M, c));
 
         dlg.appendChild(el("h3", null, "Effort in Vault Raid"));
         const e = r.effort;
