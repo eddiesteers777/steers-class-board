@@ -328,3 +328,4 @@ html[data-mode="dark"] .pgRowTrend .pgSpark{background:rgba(255,255,255,.06)}
 .clvDots{display:inline-flex;gap:4px;flex-wrap:wrap}
 .clvDots i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c-mute)}.clvDots i.on{background:#1F9D61;border-color:#1F9D61}
 @media (max-width:640px){.clvRow{grid-template-columns:1fr 1fr}.clvRow>div:first-child{grid-column:1/-1}.clvK{grid-template-columns:1fr auto}.clvK .clvDots{grid-row:2;grid-column:1/-1}}
+.clvGame{margin:14px 0 6px}

@@ -8,22 +8,23 @@
    makeClimb(ctx) -> { card(stds), open(), words(best), view(), active(), busy(), stop() }
    ctx: { key, lk(), cl() (their record, waiting rounds included), ft(), stds(), add(run), xpFor(rights), redraw() }
 ========================================== */
-import * as C from "./climbCore.js?v=1";
+import * as C from "./climbCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=3";
 import { mathText } from "./vaultCore.js?v=80";
 import { withFigures } from "./figures.js?v=4";
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
-const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ok */ } } };
+/* Used by js/hubHunt.js too: el, btn, ls, icon, math, today, listOf. */
+export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+export const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
+export const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ok */ } } };
 const NS = "http://www.w3.org/2000/svg";
 const ICON = { back: '<path d="M20 12H5M11 5l-7 7 7 7"/>', play: '<path d="M7 4.5v15l12-7.5z"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>', up: '<path d="m3 19 6-10 4 6 3-4 5 8z"/>', del: '<path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6M11 9l6 6"/>' };
-const icon = (k, cls) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = ICON[k]; return s; };
+export const icon = (k, cls) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = ICON[k]; return s; };
 const dollars = (t) => String(t == null ? "" : t).replace(/§/g, "$");
-const math = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(dollars(text), mathText)); return e; };
-const today = () => new Date().toISOString().slice(0, 10);   // the server counts the day the same way (UTC)
-const listOf = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+export const math = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(dollars(text), mathText)); return e; };
+export const today = () => new Date().toISOString().slice(0, 10);   // the server counts the day the same way (UTC)
+export const listOf = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
 /* The way up: the start, then camps 1 to 10 (10 is the top), on a 320 x 400 picture. */
 const CAMPS = [[52, 374], [118, 352], [196, 338], [244, 306], [184, 280], [116, 260], [146, 222], [204, 200], [178, 162], [138, 128], [164, 74]];

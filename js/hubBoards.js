@@ -27,6 +27,7 @@
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
 import * as A from "./arcadeCore.js?v=4";
+import { rowClear } from "./rowClear.js?v=1";
 import * as AB from "./arcadeBoards.js?v=5";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
@@ -281,7 +282,7 @@ export function makeBoards(ctx) {
         B.b = nb; B.fx = true; after(prev); persist();
         if (B.m === "drop" && prev.cur && nb.cur && prev.pieces === nb.pieces && !B.over && dropPaint()) { if (used) Cel.play("tap"); return true; }
         if (used) Cel.play("tap");
-        if (used && B.q.st === "move" && !waiting()) { B.q = newQ(); persist(); render(); if (narrow()) scrollTo(".bd-q"); return true; }
+        if (used && B.q.st === "move" && !waiting()) { B.q = newQ(); persist(); render(); if (narrow()) { if (clrUp) setTimeout(() => { if (B && B.step === "play" && B.q.st === "ask") scrollTo(".bd-q"); }, 950); else scrollTo(".bd-q"); } return true; }
         render(); return true;
     }
     /** What a move did: cheers, and a fresh board when a grid fills, a mine is hit or a board is cleared. */
@@ -289,7 +290,7 @@ export function makeBoards(ctx) {
         const L = B.b.last; if (!L || L === prev.last) return;
         if (B.m === "drop") {
             if (L.top) { over("The grid filled up", "Fresh grid. Your points and rows stay."); say("Fresh grid!", "wave"); }
-            else if (L.rows) { const lv = AB.dropLevel(B.b); Cel.play("win"); say(lv > AB.dropLevel(prev) ? "Level " + lv + "! Faster now." : L.rows === 1 ? "Row cleared! +" + L.pts : L.rows + " rows! +" + L.pts, L.rows > 1 ? "dance" : "cheer"); }
+            else if (L.rows) { clearShow(prev, L); const lv = AB.dropLevel(B.b); Cel.play("win"); say(lv > AB.dropLevel(prev) ? "Level " + lv + "! Faster now." : L.rows === 1 ? "Row cleared! +" + L.pts : L.rows + " rows! +" + L.pts, L.rows > 1 ? "dance" : "cheer"); }
         }
         if (B.m === "merge" && L.late) { Cel.play("miss"); say("Time! A new tile dropped in.", ""); }
         else if (B.m === "merge" && AB.mergeLevel(B.b) > AB.mergeLevel(prev)) { Cel.play("win"); say("Level " + AB.mergeLevel(B.b) + "! Less time to slide.", "dance"); }
@@ -298,6 +299,13 @@ export function makeBoards(ctx) {
             if (L.boom != null) { Cel.play("miss"); over("A mine!", "Fresh board. Your safe squares stay.", L); say("Oops! Fresh board.", "oops"); }
             else if (L.clear) { Cel.play("win"); over("Board cleared!", "All " + (B.b.w * B.b.h - B.b.m) + " safe squares open.", L); say("You cleared it!", "dance"); }
         }
+    }
+    /* Dec 22: a full row bursts and the blocks above fall (js/rowClear.js). The grid waits underneath (class "clr") until they are
+       down; the next piece's fall and, on a phone, the move up to the next question wait for it too. */
+    let clr = null, clrUp = false; const COLORS = { I: "#F2B33D", O: "#7FAEDD", T: "#B9D3EE", S: "#3A7BD5", Z: "#2E9A69", J: "#F4F7FB", L: "#F28CB8" };   // as in css/arcade.css
+    function clearShow(prev, L) {
+        if (clr) clr.stop(); const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; clrUp = true;
+        clr = rowClear({ g: prev.g, w: prev.w, h: prev.h, landed: L.landed, t: prev.cur.t, cleared: L.cleared, pts: L.pts, colors: COLORS, reduce: calm, onGrid() { clrUp = false; const x = R.querySelector(".bd-dwrap"); if (x) x.classList.remove("clr"); }, onEnd() { clr = null; } });
     }
     function over(h, p, show) {
         B.over = { h, p, show: show || null }; clearTimeout(overT);
@@ -312,7 +320,7 @@ export function makeBoards(ctx) {
        piece, and waits while a card is over the board or the tab is hidden. */
     function fallTick() {
         if (!B || B.step !== "play" || B.m !== "drop" || !B.b.cur || !R.isConnected) { keepFall(); return; }
-        if (B.over || document.hidden || document.querySelector(".cel")) return;   // paused
+        if (B.over || clrUp || document.hidden || document.querySelector(".cel")) return;   // paused
         const nb = AB.dropFall(B.b);
         act(() => nb, !nb.cur);
     }
@@ -601,7 +609,7 @@ export function makeBoards(ctx) {
     function dropBoard(board) {
         const g = el("div", "bd-dgrid"), v = AB.dropView(B.b);
         v.join("").split("").forEach((ch) => { const i = el("i"); i.className = cellCls(ch); g.append(i); });
-        board.append(g);
+        const w = el("div", "bd-dwrap" + (clrUp ? " clr" : "")); w.append(g); if (clr && clr.live()) w.append(clr.el); board.append(w);
     }
     function mini(t) {
         const m = el("div", "bd-mini"), cells = AB.shapeCells(t), dy = Math.min(...cells.map((c) => c[1])), set = new Set(cells.map(([x, y]) => x + "," + (y - dy)));
@@ -700,7 +708,7 @@ export function makeBoards(ctx) {
         /** In the middle of something (a question with a try used, a move to make, a board flash): no save just now. */
         busy: () => !!(B && B.step === "play" && (B.over || waiting() || (B.q.st === "ask" && (B.q.tries || B.q.typed)))),
         /** Leaving the Arcade or the page: the questions since the last round count, and the board is kept. */
-        stop() { if (B && B.step === "play") { closeRun(); persist(); } clearTimeout(overT); B = null; keepFall(); keepSlide(); },
+        stop() { if (B && B.step === "play") { closeRun(); persist(); } clearTimeout(overT); if (clr) clr.stop(); B = null; keepFall(); keepSlide(); },
         /** One board in words, for its machine in the Arcade Hall: what it is, the board waiting for them, their best, what they last practised. */
         words(m) { const x = MODES.find((q) => q.m === m), k = kept(m), sc = k && SCORE[m](k.b), bt = Math.max(ctx.best ? +ctx.best(m).bt || 0 : 0, k ? btHere(k.b) : 0); return { d: x.d, perk: x.perk, yours: sc ? sc[0] + " " + sc[1] : "", best: bt > 0 ? BEST_WORDS[m](bt).replace(/^Best( tile)?: /, (a, t) => (t ? "Tile " : "")) : "", p: practiceName(pickOf().p) }; },
         /** The lobby line: boards kept in this browser. */
