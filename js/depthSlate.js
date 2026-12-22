@@ -24,7 +24,7 @@ const svg = (k) => { const s = document.createElementNS(NS, "svg"); s.setAttribu
 /* The whiteboard and its styles, once, and only when a dive starts. */
 let loading = null;
 const sheet = (path) => new Promise((done) => { const href = new URL(path, import.meta.url).href; if (document.querySelector('link[href="' + href + '"]')) { done(); return; } const l = el("link"); l.rel = "stylesheet"; l.onload = l.onerror = () => done(); l.href = href; document.head.append(l); });
-const load = () => (loading = loading || Promise.all([import("./studentPad.js?v=9"), sheet("../css/wb.css?v=13"), sheet("../css/padbar.css?v=4")]).then(([m]) => m).catch((e) => { loading = null; throw e; }));
+const load = () => (loading = loading || Promise.all([import("./studentPad.js?v=10"), sheet("../css/wb.css?v=13"), sheet("../css/padbar.css?v=5")]).then(([m]) => m).catch((e) => { loading = null; throw e; }));
 
 export function makeSlate(o) {
     const root = o.root; let A = null, at = "", box = null, pad = null, rope = null, ticket = 0;

@@ -365,7 +365,7 @@ function view(id) {
     const out = { n: p.sn, nm: p.nm, got: ci && r && !r.none ? { q: ci.n, y: r.y } : null, help: !!(ci && ci.open && r && r.help), fb: null,
         cin: ci && ci.open && inCi(ci, id) ? ci.n : 0, st: H.stp && (!Array.isArray(H.stp.to) || H.stp.to.includes(id)) ? H.stp.n : 0 };
     const L = H.lad, lr = L && L.open && L.res[id];
-    if (lr) out.ld = { n: L.n, k: lr.k, q: lr.cur ? lr.cur.q : "", lv: lr.cur ? lr.cur.lv : lr.lv, right: lr.right, tries: lr.tries, top: lr.top || 0, fb: lr.fb || null };
+    if (lr) out.ld = { n: L.n, k: lr.k, q: lr.cur ? lr.cur.q : "", f: lr.cur ? V.answerKind(lr.cur.a) : "", lv: lr.cur ? lr.cur.lv : lr.lv, right: lr.right, tries: lr.tries, top: lr.top || 0, fb: lr.fb || null };
     const f = H.now && H.now.f, e = f && H.fl && H.fl[f.id] && H.fl[f.id][id];
     if (e) out.fl = { id: f.id, t: e.t, ok: e.ok, sp: e.sp, n: e.n };
     if (ci && r && !r.none && ((ci.tell === "now" && !ci.vote) || !ci.open)) out.fb = { q: ci.n, ok: r.ok, y: r.y, a: r.ok === false ? ci.a : "", wb: ci.wb ? 1 : 0 };
@@ -383,6 +383,7 @@ const everyone = () => { const s = new Set(Object.keys(H.players)); s.add("room"
 function roomDoc() {
     const c0 = H.ci && H.ci.open ? H.ci : null;
     const ci = c0 ? { n: c0.n, q: c0.q, work: !!c0.work, tool: c0.tool || "", ts: c0.ts || "", ex: c0.ex ? 1 : 0, wb: c0.wb ? 1 : 0, tg: Array.isArray(c0.to) ? 1 : 0 } : null;
+    if (ci && !c0.vote && !c0.wb && c0.a) ci.f = V.answerKind(c0.a);   // Dec 22: which answer boxes fit (a fraction, one box per number …), never the answer
     if (ci && c0.vote && Array.isArray(c0.ch)) ci.ch = c0.ch;   // a quick vote: the choices to tap (the key stays here)
     if (ci && ci.ch && Array.isArray(c0.ws)) ci.ws = c0.ws;      // "what's the next line?": the work so far (never the move)
     if (ci && c0.cm) ci.cm = c0.cm;                               // a point check-in: the Chromebooks open the blank copy with Send my point

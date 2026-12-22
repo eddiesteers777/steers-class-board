@@ -367,7 +367,8 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
     ok("bonus paper: Ben's 17 of 20 gives 85%", /Your test: 85%/.test(await txt(benB, "body")), (await txt(benB, "main")).slice(0, 300));
     await benB.close(); }
   // the teacher opens Assign: the old corrections move
-  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(8000);
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 });
+  { const t0 = Date.now(); let d = null; while (!(d && d.priv === 1) && Date.now() - t0 < 40000) { await t.waitForTimeout(500); d = await get("teacher/" + uid + "/asg/a_old10"); } console.log("• the move took", Math.round((Date.now() - t0) / 100) / 10, "s"); }   // Dec 22: a fixed 8 s was too short on a slow machine
   const avaId = await idOf("510510", 0), pub1 = await get("asg/510510"), r1 = await get("asg/510510/r/" + avaId), d1 = await get("teacher/" + uid + "/asg/a_old10");
   ok("#10 Ava's own doc has her test grade", !!(r1 && r1.g === 0.5 && r1.of === 20), JSON.stringify(r1));
   ok("#10 the public doc no longer has anyone's grade", !/"(g|of|l)":/.test(JSON.stringify(pub1.fix)), JSON.stringify(pub1.fix.who));

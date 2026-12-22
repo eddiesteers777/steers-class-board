@@ -18,16 +18,14 @@ import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { mountBuddyLobby } from "./buddyLobby.js?v=5";   // Dec 18: the class waiting room (walk around before the game)
-import { createMathPad } from "./mathPad.js?v=2";
-import { wbIcon } from "./wbIcons.js?v=2";
-import { drawInk } from "./inkSmooth.js?v=1";
+import { createStudentPad } from "./studentPad.js?v=10";   // Dec 22: the same whiteboard as assignments and Live notes
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
 import * as MP from "./modePlay.js?v=3";   // Dec 21: the other game modes (Island Grab, Kraken, Reef Builder, Deep or Done) on this screen
 PK.mark();
-import { inkStats } from "./padWork.js?v=3";
+import { inkStats } from "./padWork.js?v=5";
 import { inkCode } from "./guessFlags.js?v=1";   // Dec 14: what was on the pad, as three numbers, for the teacher's "Check this kid" flags
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 
@@ -376,150 +374,30 @@ function cleanRead(raw) {
 }
 
 /* ---------- the work pad ----------
-   The same canvas-first whiteboard as the board: paper across most of the screen, a floating
-   tool rail, and the math tools (js/mathPad.js) on a layer under the ink. */
-const pad = (() => {
-    const W = 1000, PENS = { ink: ["#14213D", "Navy"], blue: ["#1552D6", "Blue"], red: ["#C62828", "Red"], green: ["#1B7F3B", "Green"] }, SIZES = [3, 6, 11];
-    let H = 600, strokes = [], items = [], hist = [], host = null, canvas = null, ctx = null, mp = null, cur = null, ro = null;
-    let tool = "pen", pen = "ink", size = 1, dirty = false, sentAt = 0;
-    // The teacher's work, sent with a question that was gone over (Send it back): a picture under the student's ink.
-    // bg = { k, src, img, box: [x, y, w, h] in pad units }. The eraser and Clear only touch the student's own work.
-    let bg = null, bgEl = null;
-    function placeBg() {
-        if (!bgEl) return; if (!bg || !host) { bgEl.remove(); return; }
-        const [x, y, w, h] = bg.box; Object.assign(bgEl.style, { left: x / W * 100 + "%", top: y / H * 100 + "%", width: w / W * 100 + "%", height: h / H * 100 + "%" });
-        if (!bgEl.isConnected) { const cv = host.querySelector(".padcv"); host.insertBefore(bgEl, cv || null); }
-    }
-    function setBg(rw) {
-        if (!rw || !rw.img) { if (bg) { bg = null; placeBg(); } return; }
-        if (bg && bg.k === rw.k) { placeBg(); return; }
-        // Fit it in the top left, past the tool rail, about as wide as it was on the board, leaving room to keep working.
-        const ar = (+rw.w || 1) / (+rw.h || 1), maxW = W - 110, maxH = H * 0.7;
-        let w = Math.min(maxW, Math.max(120, (+rw.fw || 0.5) * W)), h = w / ar; if (h > maxH) { h = maxH; w = h * ar; }
-        const img = new Image(); img.src = rw.img; img.alt = "";
-        bg = { k: rw.k, src: rw.img, img, box: [96, 14, Math.round(w), Math.round(h)] };
-        bgEl = el("img", "padbg"); bgEl.src = rw.img; bgEl.alt = "Your teacher's work"; bgEl.draggable = false; placeBg();
-    }
-    function paint() {
-        if (!ctx) return; ctx.clearRect(0, 0, W, H); ctx.lineCap = ctx.lineJoin = "round";
-        strokes.forEach((s) => {
-            ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over"; ctx.globalAlpha = s.h ? 0.35 : 1;
-            ctx.setLineDash(s.ring ? [14, 10] : []);
-            if (s.ring) { ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.beginPath(); s.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); return; }   // a dashed ring stays as it was
-            drawInk(ctx, { pts: s.p, w: s.w, kind: s.e ? "eraser" : s.h ? "hi" : "pen", done: s !== cur, color: s.c, key: s, sig: W + "x" + H + "|" + s.p.length });   // Dec 8: smooth ink (js/inkSmooth.js)
-        });
-        ctx.setLineDash([]); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
-    }
-    const at = (e) => { const r = canvas.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * W / r.width), Math.round((e.clientY - r.top) * H / r.height)]; };
-    const snap = () => { hist.push(JSON.stringify({ strokes, items: mp ? mp.items() : items })); if (hist.length > 60) hist.shift(); };
-    const saved = () => { if (mp) items = mp.items(); dirty = true; };
-    function undo() { const last = hist.pop(); if (!last) return; const d = JSON.parse(last); strokes = d.strokes || []; items = d.items || []; if (mp) mp.setItems(items); dirty = true; paint(); }
-    /** The paper's shape follows the screen: the width is always 1000, the height follows. */
-    function fit() {
-        if (!host || !host.isConnected) return; const r = host.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
-        const h = Math.max(200, Math.round(W * r.height / r.width)); if (h !== H || canvas.height !== h) { H = h; canvas.height = H; paint(); placeBg(); }
-        if (mp) mp.resize();
-    }
-    function rail() {
-        const t = el("div", "wbrail"); t.id = "padrail"; t.setAttribute("role", "toolbar"); t.setAttribute("aria-label", "Work pad tools");
-        const moving = !!(mp && mp.on);
-        const b = (name, label, on, fn, cls) => { const x = el("button", "rb" + (cls ? " " + cls : "")); x.type = "button"; x.innerHTML = wbIcon(name); x.title = label; x.setAttribute("aria-label", label); if (on != null) x.setAttribute("aria-pressed", String(on)); x.onclick = fn; t.append(x); return x; };
-        const pick = (k) => () => { tool = k; if (mp) mp.setOn(false); retool(); };
-        b("pen", "Pen", !moving && tool === "pen", pick("pen"));
-        b("hi", "Highlighter", !moving && tool === "hi", pick("hi"));
-        b("eraser", "Eraser", !moving && tool === "eraser", pick("eraser"));
-        b("move", "Move the math tools", moving, () => { if (mp) mp.setOn(!mp.on); retool(); });
-        if (CAN_READ) b("circle", "Circle your answer to put it in the answer box", !moving && tool === "circle", pick("circle"), "prb-circle" + (tool === "circle" && !moving ? " on" : ""));
-        t.append(el("i", "rsep"));
-        const sw = el("div", "rsw");
-        Object.keys(PENS).forEach((k) => { const x = el("button", "sw"); x.type = "button"; x.style.background = PENS[k][0]; x.title = PENS[k][1] + " pen"; x.setAttribute("aria-label", x.title); x.setAttribute("aria-pressed", String(pen === k)); x.onclick = () => { pen = k; if (tool !== "pen") tool = "pen"; if (mp) mp.setOn(false); retool(); }; sw.append(x); });
-        t.append(sw);
-        const sz = el("button", "rb size"); sz.type = "button"; sz.title = ["Thin", "Medium", "Thick"][size] + " line (tap to change)"; sz.setAttribute("aria-label", sz.title);
-        const dot = el("i"); dot.style.width = dot.style.height = [0.35, 0.6, 0.9][size] + "em"; dot.style.background = tool === "hi" ? "#F2B33D" : pen === "ink" ? "#F4F7FB" : PENS[pen][0]; sz.append(dot);
-        sz.onclick = () => { size = (size + 1) % 3; retool(); }; t.append(sz);
-        t.append(el("i", "rsep"));
-        b("math", "Add a math tool", null, () => { if (mp) mp.openMenu(); }, "amber");
-        b("undo", "Undo", null, undo);
-        b("trash", "Clear the pad", null, () => { if (!strokes.length && !(mp && mp.items().length)) return; snap(); strokes = []; items = []; if (mp) mp.clear(); dirty = true; paint(); });
-        return t;
-    }
-    function retool() { const old = $("padrail"); if (old) old.replaceWith(rail()); }
-    /* Circle your answer: the pen strokes inside the loop are read as handwriting (the browser's own
-       handwriting reader, which Chromebooks have) and the result goes into the answer box. The loop
-       stays on the pad as a dashed ring so the teacher can see what was circled. */
-    async function circled(ring) {
-        const poly = ring.p; strokes = strokes.filter((s) => !s.ring || s === ring);
-        if (poly.length < 6) { strokes = strokes.filter((s) => s !== ring); paint(); return; }
-        const inside = ([x, y]) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
-        const picked = strokes.filter((s) => !s.ring && !s.e && !s.h && s.p.filter(inside).length >= s.p.length * 0.6);
-        dirty = true; paint();
-        if (!picked.length) { padMsg("Circle the answer you wrote with the pen."); return; }
-        padMsg("Reading your answer…");
-        let text = "";
-        try { text = await readInk(picked); } catch (e) { text = ""; }
-        if (!text) { padMsg("Couldn't read that. Write it a little bigger, or type it in the box."); return; }
-        if (ST.box) ST.box.fill(text);
-        padMsg("Put " + text + " in the answer box. Check it, then Submit.");
-    }
-    function padMsg(t) {
-        if (!host) return; let m = host.querySelector(".pcirclemsg");
-        if (!m) { m = el("div", "pcirclemsg"); m.setAttribute("role", "status"); host.append(m); }
-        m.textContent = t; clearTimeout(padMsg.t); padMsg.t = setTimeout(() => m.remove(), 4500);
-    }
-    function mount(h) {
-        host = h; canvas = el("canvas", "padcv"); canvas.width = W; canvas.height = H; canvas.setAttribute("aria-label", "Work pad. Draw your work here."); ctx = canvas.getContext("2d");
-        host.append(canvas);
-        canvas.onpointerdown = (e) => {
-            if (e.button) return; e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
-            if (mp) mp.closeMenu();
-            if (tool === "circle") { cur = { ring: 1, c: "#F2B33D", w: 4, p: [at(e)] }; strokes.push(cur); paint(); return; }
-            snap();
-            cur = tool === "eraser" ? { e: 1, c: "#000", w: [18, 32, 56][size], p: [at(e)] } : tool === "hi" ? { h: 1, c: "#F2B33D", w: [14, 22, 34][size], p: [at(e)] } : { c: PENS[pen][0], w: SIZES[size], p: [at(e)] };
-            strokes.push(cur); paint();
-        };
-        canvas.onpointermove = (e) => { if (!cur) return; e.preventDefault(); const p = at(e), l = cur.p[cur.p.length - 1]; if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) > 2) { cur.p.push(p); paint(); } };
-        canvas.onpointerup = canvas.onpointercancel = () => {
-            if (!cur) return;
-            if (cur.ring) { const ring = cur; cur = null; circled(ring); return; }
-            cur = null; dirty = true; paint();
-        };
-        mp = createMathPad(host, canvas, { change: snap, commit: saved, onMode: () => retool() });
-        mp.setItems(items); host.append(rail());
-        if (ro) ro.disconnect();
-        if (window.ResizeObserver) { ro = new ResizeObserver(() => fit()); ro.observe(host); }
-        if (bgEl) bgEl.remove(); placeBg();
-        requestAnimationFrame(fit); paint();
-    }
-    /** A picture of the work for the teacher: the math tools under the ink, on white. */
-    function image() {
-        if (!strokes.length && !(mp ? mp.items() : items).length && !bg) return "";
-        const c = document.createElement("canvas"); c.width = 640; c.height = Math.round(640 * H / W); const x = c.getContext("2d");
-        x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
-        if (bg && bg.img.complete && bg.img.naturalWidth) { const [bx, by, bw, bh] = bg.box, sx = c.width / W, sy = c.height / H; try { x.drawImage(bg.img, bx * sx, by * sy, bw * sx, bh * sy); } catch (e) { /* the picture didn't load: send the student's own work */ } }
-        if (mp && mp.el.width) x.drawImage(mp.el, 0, 0, c.width, c.height);
-        x.drawImage(canvas, 0, 0, c.width, c.height);
-        let url = c.toDataURL("image/png"); if (url.length > 380000) url = c.toDataURL("image/jpeg", 0.7);
-        return url.length > 395000 ? c.toDataURL("image/jpeg", 0.45) : url;
-    }
-    return {
-        mount, image, setBg,
-        clear() { strokes = []; items = []; hist = []; dirty = false; bg = null; placeBg(); if (mp) mp.clear(); paint(); },
-        dirty: () => dirty, sent() { dirty = false; sentAt = Date.now(); }, sentAt: () => sentAt, has: () => strokes.length > 0,
-        /** Real work on the pad: pen strokes (not eraser) adding up to more than a quick tap, or math typed in a text box. */
-        shown() { return this.len() >= 60; },
-        /** Dec 14: the pad as three numbers (real marks, scribbles, strokes) for the teacher's "Check this kid" flags (js/guessFlags.js). */
-        inkCode() {
-            try { return inkCode(inkStats(strokes.filter((s) => !s.e && !s.h && !s.ring && Array.isArray(s.p)).map((s) => s.p), (mp ? mp.items() : items).filter((it) => it.k === "text").map((it) => String(it.txt || "")))); } catch (e) { return ""; }
-        },
-        /** How much work is on the pad: pen length in pad units, plus 40 for each character typed in a text box. */
-        len() {
-            let len = 0;
-            strokes.forEach((s) => { if (s.e || s.ring) return; for (let i = 1; i < s.p.length; i++) len += Math.hypot(s.p[i][0] - s.p[i - 1][0], s.p[i][1] - s.p[i - 1][1]); });
-            (mp ? mp.items() : items).forEach((it) => { if (it.k === "text") len += 40 * String(it.txt || "").replace(/\s/g, "").length; });
-            return len;
-        }
-    };
-})();
+   Dec 22 (one whiteboard everywhere): the same pad as assignments and Live notes (js/studentPad.js), with what a game
+   needs on top: circling an answer to read it, and the pad as numbers for the "Check this kid" flags. */
+const pad = createStudentPad({ grow: true, circle: CAN_READ ? circled : null });
+/** Real work on the pad: pen strokes (not eraser) adding up to more than a quick tap, or math typed in a text box. */
+const padShown = () => pad.len() >= 60;
+/** Dec 14: the pad as three numbers (real marks, scribbles, strokes) for the teacher's "Check this kid" flags (js/guessFlags.js). */
+function padInk() { try { const k = pad.ink(); return inkCode(inkStats(k.strokes, k.texts)); } catch (e) { return ""; } }
+/* Circle your answer: the pen strokes inside the loop are read as handwriting (the browser's own
+   handwriting reader, which Chromebooks have) and the result goes into the answer box. The loop
+   stays on the pad as a dashed ring so the teacher can see what was circled. */
+async function circled(picked) {
+    if (!picked.length) { padMsg("Circle the answer you wrote with the pen."); return; }
+    padMsg("Reading your answer…");
+    let text = "";
+    try { text = await readInk(picked); } catch (e) { text = ""; }
+    if (!text) { padMsg("Couldn't read that. Write it a little bigger, or type it in the box."); return; }
+    if (ST.box) ST.box.fill(text);
+    padMsg("Put " + text + " in the answer box. Check it, then Submit.");
+}
+function padMsg(t) {
+    const host = $("padhost"); if (!host) return; let m = host.querySelector(".pcirclemsg");
+    if (!m) { m = el("div", "pcirclemsg"); m.setAttribute("role", "status"); host.append(m); }
+    m.textContent = t; clearTimeout(padMsg.t); padMsg.t = setTimeout(() => m.remove(), 4500);
+}
 // Live work: when the teacher turns it on, the pad is sent every few seconds while it changes.
 // A student the teacher called up to the board sends it about every second, so the class watches it live.
 const calledUp = () => !!(ST.room && ST.uid && ST.room.call === ST.uid && ST.room.status === "play");
@@ -1309,11 +1187,11 @@ function questionView(card) {
     f.onsubmit = (e) => {
         e.preventDefault(); const r = box.read(), t = r.t || "";
         if (r.err || !t) { ST.err = r.err || "Type your answer first."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
-        if (need && !pad.shown()) { ST.err = "Show your work on the pad first, then submit."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
+        if (need && !padShown()) { ST.err = "Show your work on the pad first, then submit."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
         if (sf && need && pad.len() - (+ST.stepInk || 0) < 40) { ST.err = (sf.sp || []).length ? "Use the step: add new work on your pad, then submit." : "Change something in your work on the pad first, then submit."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
         if (ST.sentQ === q.n || go.disabled) return;
         ST.sentQ = q.n; ST.err = ""; go.disabled = true; go.textContent = "Checking…";
-        const img = pad.image(), w = ST.noInk ? "" : pad.inkCode(), sv = ST.qShown && ST.qShown.n === q.n ? Math.max(0, Math.min(900, Math.round((Date.now() - ST.qShown.at) / 1000))) : 900;   // not known: counted as slow, never as rushed
+        const img = pad.image(), w = ST.noInk ? "" : padInk(), sv = ST.qShown && ST.qShown.n === q.n ? Math.max(0, Math.min(900, Math.round((Date.now() - ST.qShown.at) / 1000))) : 900;   // not known: counted as slow, never as rushed
         pad.sent(); send(Object.assign({ a: Object.assign({ n: Date.now(), q: q.n, t: CK.sendText(t, q.ch) }, w ? { w, sv } : {}) }, { img, iq: q.n, it: Date.now() }));
         setTimeout(() => { if (ST.sentQ === q.n && ST.view === "q") { ST.sentQ = -1; ST.err = "Your teacher's screen didn't answer. Try Submit again, or tell your teacher."; draw(true); } }, 10000);
     };
