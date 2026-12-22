@@ -279,6 +279,9 @@ body.ar-ingame .hb-home{max-width:1200px}
 .fbz-a{min-width:1.6em;padding:6px 18px;border-radius:18px;background:rgba(255,255,255,.08);border:2px solid rgba(242,179,61,.6);text-align:center}
 .fbz-q.miss .fbz-a{border-color:rgba(127,174,221,.9);color:var(--sky,#7FAEDD)}
 .fbz-hint{text-align:center;color:var(--light);font-weight:700;font-size:.95rem}
+.fbz-cold{padding:10px 14px;border-radius:12px;background:rgba(242,179,61,.12);color:#fff;font-weight:700;font-size:.92rem}
+.fbz-fixed{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:0;list-style:none}
+.fbz-fixed li{padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(242,179,61,.5);color:#fff;font-weight:800;font-size:1.1rem}
 .fbz-side .ar-key{min-height:58px;font-size:1.5rem}
 /* Dec 17: Check (Enter) under the keypad, for an answer typed shorter than the right one; amber edge once there is one to check */
 .fbz-side .ar-key.fbz-go{grid-column:1/-1;min-height:44px;font-family:var(--ui);font-size:1.05rem;font-weight:800;letter-spacing:.02em;border-color:rgba(242,179,61,.7)}

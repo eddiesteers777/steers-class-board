@@ -47,7 +47,7 @@ const store = (page, suffix) => page.evaluate((sfx) => { const k = Object.keys(l
 /** The answer to the question on screen, worked out from the board kept in this browser and the games' own rules. */
 const answerNow = (page, m, p) => page.evaluate(async ({ m, p }) => {
     const k = Object.keys(localStorage).find((x) => x.endsWith(":board:" + m)), s = JSON.parse(localStorage.getItem(k));
-    const A = await import("/js/arcadeCore.js?v=3"), F = await import("/js/factCore.js?v=3");
+    const A = await import("/js/arcadeCore.js?v=4"), F = await import("/js/factCore.js?v=3");
     const i = s.n, rand = A.rng(s.seed + i * 7919);
     if (p === "golf") return A.golfAnswer(A.golfHole(i % 9, rand));
     if (p === "bridge") { const e = A.bridgeEq(i % 9, rand); return { x: e.x, eq: A.sideText(e.L) + " = " + A.sideText(e.R) }; }
@@ -216,7 +216,7 @@ let nm = "";
     assert.equal(await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").count(), 0, "no best before a first Block Drop round");
     await shot(page, "2b-picker-bests");
     // every practice the picker offers is one the server takes
-    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=8")).GROUPS.flatMap((g) => g[1]));
+    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=10")).GROUPS.flatMap((g) => g[1]));
     assert.equal(keys.length, 15); for (const k of keys.concat(["golf", "bridge"])) assert.ok(K.okPractice(k), k + " is taken by the server");
     assert.equal(K.okPractice("pinball"), false);
     ok("one save takes Slope Golf and board rounds together, each at its own rate (" + want + " XP); the mode cards show the saved bests; every practice on the picker is one the server takes");
@@ -233,7 +233,7 @@ let nm = "";
     let x = await answerNow(page, "merge", "bridge");
     assert.equal(await page.textContent(".bd-prompt.eq"), x.eq);
     await typeNum(page, x.x + 1); await page.keyboard.press("Enter");
-    assert.match(await page.textContent(".ar-msg.miss"), /With x = .*left side .*right side .*Try a (smaller|bigger) x\..*Try 2 of 3/);
+    assert.match(await page.textContent(".ar-msg.miss"), /With x = .*left side .*right side .*Start here: (add|subtract|divide) .*both sides.*Try 2 of 3/);
     await typeNum(page, x.x); await page.keyboard.press("Enter");
     assert.match(await page.textContent(".ar-msg.good"), /Both sides are/);
     assert.match(await page.textContent(".bd-tool"), /Undo \(0\)/, "right on the 2nd try: no Undo earned");
@@ -248,7 +248,7 @@ let nm = "";
     }
     assert.ok(await swipeOne((d) => page.keyboard.press(d))); assert.equal(await state(), "Answer to earn 3 slides");
     assert.equal(await qNum(page), 2, "the 3rd slide brings the next question");
-    ok("Balance Bridge questions with Number Merge: a miss gives the bridge hint, a right answer earns 3 slides, and the next question comes after the 3rd");
+    ok("Balance Bridge questions with Number Merge: a miss names the next step, a right answer earns 3 slides, and the next question comes after the 3rd");
 
     x = await answerNow(page, "merge", "bridge");
     await typeNum(page, x.x); await page.keyboard.press("Enter");

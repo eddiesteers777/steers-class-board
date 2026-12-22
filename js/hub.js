@@ -41,7 +41,7 @@ import * as Hl from "./hubLook.js?v=2";   // Dec 16: their character, changed in
 import * as C3 from "./char3d.js?v=1";    // Dec 21: the character in real 3D, the drawing where a device can't
 import * as Hp from "./hubPath.js?v=2";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { makeArcade } from "./hubArcade.js?v=18";
-import { arcadeXp } from "./arcadeCore.js?v=3";   // Dec 16: the Arcade (solo games, one batched save when they leave)
+import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=2";      // Dec 16: level-up moments ("While you were away")
 import * as St from "./hubStore.js?v=3";           // Dec 17: tokens and the looks-only Store
 
@@ -555,7 +555,7 @@ function demoArcade(runs, fb) {
     const me = Object.assign({ xp: 0 }, S.me || {}), day = new Date().toISOString().slice(0, 10), ar = Object.assign({ d: "", dx: 0, g: {} }, me.ar || {});
     const fl = Object.assign({}, me.fl || {}); let fbRight = 0;
     (fb || []).forEach((x) => { const r = Object.assign({ b: 0, n: 0, h: [] }, fl[x.set]); r.b = Math.max(+r.b || 0, x.pm); r.n++; fl[x.set] = r; fbRight += x.r || 0;
-        if (x.dy) { const f = me.fd && me.fd.d === localDay() && me.fd.s === x.set ? me.fd : { d: localDay(), s: x.set, n: 0, b: 0 }; me.fd = { d: f.d, s: f.s, n: f.n + 1, b: Math.max(f.b, x.pm) }; } });
+        if (x.dy) { const f = me.fd && me.fd.d === localDay() && me.fd.s === x.set ? me.fd : { d: localDay(), s: x.set, n: 0, b: 0 }; me.fd = { d: f.d, s: f.s, n: f.n + 1, b: x.ok === 0 ? f.b : Math.max(f.b, x.pm) }; } });
     me.fl = fl;
     if (ar.d !== day) { ar.d = day; ar.dx = 0; ar.ds = 0; }
     let right = 0, factRight = 0; ar.g = Object.assign({}, ar.g);

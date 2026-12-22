@@ -26,12 +26,12 @@
    ctx: { key (this browser's storage key), cls, lk(), redraw(), add(run), best(board) (saved + waiting: { b, hi, n, bt }),
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
-import * as A from "./arcadeCore.js?v=3";
+import * as A from "./arcadeCore.js?v=4";
 import * as AB from "./arcadeBoards.js?v=4";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=2";
-import { GROUPS, shortName } from "./hubBlitz.js?v=9";
+import { GROUPS, shortName } from "./hubBlitz.js?v=10";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -220,7 +220,7 @@ export function makeBoards(ctx) {
             if (!/\d/.test(q.typed)) return;
             const x = parseInt(q.typed, 10), t = A.bridgeTry(q.item, x); ok = t.ok; q.left = t.left; q.right = t.right;
             if (ok) lines = ["Both sides are " + minus(t.left) + " when x = " + minus(x) + "."];
-            else { head = "It tipped, try again"; lines = ["With x = " + minus(x) + ": left side " + minus(t.left) + ", right side " + minus(t.right) + "."]; if (t.hint) lines.push("Try a " + t.hint + " x."); }
+            else { head = "It tipped, try again"; lines = ["With x = " + minus(x) + ": left side " + minus(t.left) + ", right side " + minus(t.right) + "."]; lines.push(A.bridgeHint(q.item, q.tries + 1)); }   // q.tries counts this one just below
         } else {
             const sl = A.parseSlope(q.typed); if (!sl) return;
             const { rise, run } = sl, h = q.item, a = A.golfAnswer(h);
@@ -228,9 +228,7 @@ export function makeBoards(ctx) {
             if (ok) lines = ["Slope " + minus(rise) + "/" + run + (rise !== a.rise ? " is the same as " + minus(a.rise) + "/" + a.run : "") + ": " + (a.dy < 0 ? "down " : "up ") + Math.abs(a.dy) + ", across " + a.dx + " to the hole."];
             else {
                 head = "Close, try again";
-                lines = [rise === 0 ? "Your line went flat." : "Your line went " + (rise > 0 ? "up " : "down ") + Math.abs(rise) + " for every " + run + " across."];
-                const sign = Math.sign(a.dy), mine = Math.sign(rise);
-                lines.push(sign !== mine ? "The hole is " + (sign > 0 ? "up" : "down") + " from the ball." : rise / run > a.dy / a.dx === (sign > 0) ? "Too steep. Try a gentler slope." : "Not steep enough. Try a steeper slope.");
+                lines = A.golfMiss(h, rise, run);
             }
         }
         q.tries++;
@@ -246,7 +244,7 @@ export function makeBoards(ctx) {
         const first = q.tries === 1, rate5 = gameRate(B.p), r0 = B.run.r;
         let xp = 0;
         if (first) {
-            const xpAt = (r) => ctx.xpFor(rate5 ? r : 0, rate5 ? 0 : r);
+            const xpAt = (r) => ctx.xpFor(rate5 ? r : 0, rate5 ? 0 : r, B.p);
             xp = Math.max(0, xpAt(r0 + 1) - xpAt(r0)); B.xp += xp;
             B.run.r++; B.run.cur++; B.run.st = Math.max(B.run.st, B.run.cur);
         } else B.run.cur = 0;
