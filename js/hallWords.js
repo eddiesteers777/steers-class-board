@@ -4,9 +4,9 @@
    database: tools/hub/hall-words.test.mjs runs these in node. js/hallPage.js shows them.
 
    you: what js/hub.js hallYou() gives, or null for the teacher:
-     { work: [{ id, t, ty, due, late, go (the button's words), code (it needs the code from the board) }] still to do, soonest due first,
-       path: null (their teacher isn't sending steps) | { hold (on hold), steps: [{ id, t, n, why, go, ready }] },
-       stats: { lv, xp, coins, games, next: { t, pct } | null }, tokens: number | null (no Store yet), look, pet }
+     { work: [{ id, t, ty, due (its due date, or how far along it is), dated (it is a date), late, go (the button's words), code (it needs the code from the board) }] still to do, soonest due first,
+       path: null (their teacher isn't sending steps) | { hold (on hold), steps: [{ id, t, n, why, go, ready, done (turned in, and the next one isn't here yet) }] },
+       stats: { lv, xp, coins, games, next: { t, pct } | null }, tokens: number | null (no Store yet), look, pet, hd, hn (what they wear on and hold from the Store) }
    place(id, you, tg) -> { tag, d, facts: [[name, words]], go: [[button, what to open]] }. What to open: ["item", id], ["step", id], ["view", "work" | "path" |
      "stats"], ["store"], ["studio"], ["join"], ["room", "make" | "join"].
 ========================================== */
@@ -24,7 +24,7 @@ export function nextUp(you) {
 /** What the pet carries: "2 to do", "Next step", or nothing. */
 export const signOf = (you) => { const n = nextUp(you); return !n ? "" : n.id === "path" ? "Next step" : many(you.work.length) + " to do"; };
 /** What the 3D needs to paint their places (js/hall3d.js "you"). */
-export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, go }) => ({ t, ty, due, go })), n: you.work.length, path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, sign: signOf(you) };
+export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, dated, go }) => ({ t, ty, due, dated, go })), n: you.work.length, hold: !!(you.path && you.path.hold), path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, hd: you.hd, hn: you.hn, sign: signOf(you) };
 /** "your pet", or the small light that leads a student who has none. */
 export const guide = (you) => (you && you.pet ? "your pet" : "the light");
 
@@ -45,12 +45,12 @@ export function place(id, you, tg = {}) {
     }
     if (id === "path") {
         const p = you.path, s = p && !p.hold ? p.steps : [];
-        return { tag: "One step at a time", d: p && p.hold ? "Your path is on hold. Your teacher paused it for now." : !s.length ? "Nothing on your path right now. When there's a next skill for you, it shows up here." : s[0].why + (s[0].ready ? "" : " It's getting ready for you."), facts: s.slice(0, 3).map((x) => [x.n, x.t]), go: (s[0] && s[0].ready ? [[s[0].go, ["step", s[0].id]]] : []).concat([["Open My path", ["view", "path"]]]) };
+        return { tag: "One step at a time", d: p && p.hold ? "Your path is on hold. Your teacher paused it for now." : !s.length ? "Nothing on your path right now. When there's a next skill for you, it shows up here." : s[0].done ? "Nice work. Your next step is on its way." : s[0].why + (s[0].ready ? "" : " It's getting ready for you."), facts: s.slice(0, 3).map((x) => [x.n, x.t]), go: (s[0] && s[0].ready ? [[s[0].go, ["step", s[0].id]]] : []).concat([["Open My path", ["view", "path"]]]) };
     }
     if (id === "stats") {
-        const s = you.stats, n = s.next; return { tag: "How you're doing", d: s.lv || s.xp || s.games ? "Locks you've cracked and what opens next." : "Play Vault Raid or an Arcade game and your numbers start here.",
+        const s = you.stats, n = s.next; return { tag: "How you're doing", d: s.lv || s.xp || s.games ? (n ? "Locks you've cracked and what opens next." : "Your locks, XP, coins and games so far.") : "Play Vault Raid or an Arcade game and your numbers start here.",
             facts: [["Locks cracked", many(s.lv)], ["XP", many(s.xp)], ["Coins to spend", many(s.coins)], ["Games played", many(s.games)]].concat(n ? [["Next lock, " + n.pct + "% there", n.t]] : []), go: [["Open My stats", ["view", "stats"]]] };
     }
-    if (id === "store") return { tag: "Tokens", d: "Titles, auras, pets and extras for your character." + (you.pet ? "" : " A pet from the Store leads you to what's due next."), facts: [["You have", some(you.tokens, "token", "tokens")]], go: [["Open the Store", ["store"]]] };
+    if (id === "store") return { tag: "Tokens", d: "Titles, auras, pets and extras for your character." + (you.pet ? "" : " A pet from the Store leads you to what's next."), facts: [["You have", some(you.tokens, "token", "tokens")]], go: [["Open the Store", ["store"]]] };
     return { tag: "Your character", d: "Change hair, clothes, colors and more. This is you in the hall.", facts: [], go: [["Make it yours", ["studio"]]] };
 }

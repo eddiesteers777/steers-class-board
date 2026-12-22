@@ -12,7 +12,7 @@
    character and its reflection, the soft shadows, and the sign. */
 import * as Buddy from "./buddy.js?v=2";
 import * as G from "./shape3d.js?v=2";
-import { geo, KINDS } from "./kid3d.js?v=4";
+import { geo, KINDS, setFrame } from "./kid3d.js?v=4";
 import { makeCrowd } from "./crowd3d.js?v=2";
 import { makeThing, has3d } from "./pets3d.js?v=3";
 const { D2R, TAU, WORLD, rgb, tint, mul, light, lathe, ell, ring, tube, turned, merge, smooth, clamp, mixN } = G;
@@ -41,6 +41,10 @@ function coat(T, at) {
             .replace("#include <opaque_fragment>", "float fc=saturate(dot(normalize(vViewPosition),normal)),rf=pow(1.-fc,2.6);\noutgoingLight+=vec3(.62,.78,1.)*(.35+.65*diffuseColor.rgb)*rf*vM.w*(.55+.45*normal.y);outgoingLight=mix(outgoingLight+diffuseColor.rgb*vM.z*.6,diffuseColor.rgb*(.8+.3*fc),step(.9,vM.z));\n#include <opaque_fragment>");
     }; return m;
 }
+/** Something from the Store, taken apart: [[where a part is now, its shapes], ...], and the clock that moves the parts. */
+function apart(T, id) { const th = makeThing(T, fake, id), list = th.root.children.map((g) => [g.matrix, g.children.map((m) => { const b = m.geometry, a = (n) => b.getAttribute(n).array; return [m.material.userData.kind, { p: a("position"), n: a("normal"), c: a("color"), t: a("uv"), i: b.index.array }]; })]); th.tick(0.6);; return { list, tick: th.tick, moves: th.moves, top: 0 }; }
+/** How far a hat or hair stands over the head, so a crown or a halo floats clear of it: the same numbers as js/buddy3d.js LIFT. */
+const LIFT = (o) => ({ 1: 3, 2: 13, 3: 9, 5: 6, 6: 14, 7: 9 }[o.a] || (o.a === 0 || o.a === 4 ? { 1: 9, 2: 5, 4: 5 }[o.h] || 2 : 2));
 /** The helper for a student with no pet: a ship's lantern, adrift. Same shape of answer as makeThing, already taken apart. */
 function lantern(T, C) {
     const navy = tint(C.nv, C.bl, 0.62), deep = tint(C.nv, C.bl, 0.2), gold = light(C.am, 0.12), brass = { roughness: 0.3, rim: 0.45, emit: 0.7 }, hot = rgb("#FFF0C2"), body = [], core = [], hoop = [], put = (k, g, to = body) => to.push([k, g]);
@@ -77,12 +81,29 @@ export function makeCrew(T, x) {
     }
 
     /* ---------- the character ---------- */
-    let crowd = null, kid = null, look = null; const act = { m: "", at: 0, next: 6, n: 0, turn: 0, wait: 1, seen: false, met: false };
+    let crowd = null, kid = null, look = null, worn = null; const act = { m: "", at: 0, next: 6, n: 0, turn: 0, wait: 1, seen: false, met: false };
     function dressKid(v) {
         if (kid) { scene.remove(kid.twin); kid.b.dispose(); } crowd = crowd || makeCrowd(T); const b = crowd.body(v, 0.4), m = b.mesh, how = m.material, was = how.onBeforeCompile; m.castShadow = false; m.position.set(me.x, me.y, me.z); m.rotation.y = me.yaw * D2R; scene.add(m);   // the hall's shadows are drawn once, so a cast one would stay behind when it moves
         how.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("outgoingLight*=uFade;", "outgoingLight*=uFade*vec3(1.42,1.17,.85);"); }; how.customProgramCacheKey = () => "crowd-warm"; b.uni.uGlow.value.setRGB(0.42, 0.3, 0.14);   // lit by the arch's warm bulbs, not the blue night: this is them, in their own colors
-        const twin = mirror(m); twin.position.set(me.x, -me.y, me.z); twin.rotation.y = me.yaw * D2R; twin.visible = shiny; kid = { b, twin }; b.set(Buddy.poseAt("", 0, 1.2), 1.2); soft.flat(1, me.x, me.y + 0.7, me.z, 46, 40, 0.8);
+        const twin = mirror(m); twin.position.set(me.x, -me.y, me.z); twin.rotation.y = me.yaw * D2R; twin.visible = shiny; kid = { b, twin }; soft.flat(1, me.x, me.y + 0.7, me.z, 46, 40, 0.8);
     }
+    /** What they wear on their head (hd: a crown, a halo) and hold (hn: a balloon, a trophy), as one more shape. Where: as in js/buddy3d.js. */
+    function wear(hd, hn) {
+        if (worn) worn.end(); worn = null; const L = [hd, hn].map((id) => (/^ex-/.test(id || "") && has3d(id) ? id : "")); if (!kid || !(L[0] || L[1])) return;
+        const was = G.detail(0.55), Q = []; try { L.forEach((id, k) => { if (id) Q.push(Object.assign(apart(T, id), { id, held: k === 1, at: { matrix: new T.Matrix4() } })); }); } finally { G.detail(was); }
+        const warm = (kind) => { const k = KINDS[kind] || KINDS.cloth; return k.basic ? kind : { roughness: k.roughness, metalness: 0.4 * (k.metalness || 0), emit: (k.emit || 0) + 0.5, rim: (k.rim || 0) + 0.1 }; };   // lit by the arch's bulbs, like the rest of them
+        const list = Q.flatMap((q) => q.list.map(([w, parts]) => [w, parts.map(([kind, shape]) => [warm(kind), shape])])), at = list.map(() => new T.Matrix4()), g = gather(T, list), m = coat(T, at), mesh = new T.Mesh(g, m), root = new T.Matrix4().makeRotationY(me.yaw * D2R).setPosition(me.x, me.y, me.z), M2 = new T.Matrix4(); mesh.frustumCulled = false; scene.add(mesh); const twin = mirror(mesh); twin.visible = shiny; const hop = LIFT(kid.b.look);
+        worn = { twin, held: !!L[1], set(b, t) { let i = 0; for (const q of Q) {
+            if (q.held) { const k = b.r, up = q.id === "ex-balloon"; setFrame(q.at, [0, 1, 2].map((n) => k.wr[n] - k.W[1][n] * 4.4 + k.W[2][n] * 0.8), up ? WORLD : turned(WORLD, [0, 0, 6]), up ? 0.92 : 0.98); }
+            else { const N = b.N, d = 26 + hop + 1.4 * Math.sin(t * 2.2); setFrame(q.at, [0, 1, 2].map((n) => b.head[n] + N[1][n] * d), turned(N, [q.id === "ex-halo" ? 8 : 4, t * 24, 0]), 0.94); }
+            q.tick(t); M2.multiplyMatrices(root, q.at.matrix); for (const [part] of q.list) at[i++].multiplyMatrices(M2, part);
+        } }, end() { scene.remove(mesh); scene.remove(twin); g.dispose(); m.dispose(); } };
+    }
+    /** Stand like this, with all they wear. */
+    const pose = (q, t) => {
+        if (worn && worn.held) { const w = clamp(1 - Math.abs(q.rSh[2] + 4) / 60, 0, 1); q = Object.assign({}, q); q.rSh = [q.rSh[0] - 26 * w, q.rSh[1], q.rSh[2] - 16 * w]; q.rEl = [q.rEl[0] - 58 * w, q.rEl[1], q.rEl[2]]; }   // an arm up to hold it, as on their page (js/kid3d.js "hold")
+        const b = kid.b.set(q, t); if (worn) worn.set(b, t);
+    };
     const play = (name) => { if (calm || !kid || !Buddy.MOVES[name] || (act.m === name && now - act.at < 1)) return; act.m = name; act.at = now; act.next = now + 11; };
     /** Alive: it breathes, looks at you as you pass, waves when you come close, and does a small move now and then. Nobody looking: it rests. */
     function stepKid(dt, t, P) {
@@ -90,14 +111,14 @@ export function makeCrew(T, x) {
         act.seen = d < 90 || dx * Math.sin(P.yaw) + dz * Math.cos(P.yaw) > 0.3 * d; if (d > 300) act.met = false; else if (!act.met && d < 215 && act.seen && Math.abs(front) < 1.2) { act.met = true; if (!on) play("wave"); }
         if (!act.m && t > act.next) { if (act.seen && d < 460) play(["hop", "wave", "dance", "hop", "cheer"][act.n++ % 5]); act.next = t + 11; }
         const want = act.m || d > 460 ? 0 : clamp(front / D2R, -52, 52) * smooth((2.4 - Math.abs(front)) / 0.7) * 0.8; act.turn += (want - act.turn) * (1 - Math.exp(-4.5 * dt)); act.wait += dt; if (!act.seen || act.wait < (act.m || d < 260 ? 0.015 : 0.08)) return; act.wait = 0;
-        const q = Buddy.poseAt(act.m, t - act.at, t); q.neck[1] += act.turn; kid.b.set(q, t);
+        const q = Buddy.poseAt(act.m, t - act.at, t); q.neck[1] += act.turn; pose(q, t);
     }
 
     /* ---------- the pet: what it is made of ---------- */
     let pet = null; const place = new T.Group(); place.rotation.order = "YXZ";
     function makePet(id) {
         if (pet) pet.end(); const was = G.detail(0.8); let q; try {
-            if (id === "light") q = lantern(T, C); else { const th = makeThing(T, fake, id), list = th.root.children.map((g) => [g.matrix, g.children.map((m) => { const b = m.geometry, a = (n) => b.getAttribute(n).array; return [m.material.userData.kind, { p: a("position"), n: a("normal"), c: a("color"), t: a("uv"), i: b.index.array }]; })]); th.tick(0.6); q = { list, tick: th.tick, moves: th.moves, top: 0 }; for (const [m, shapes] of list) for (const [, g] of shapes) for (let a = 1; a < g.p.length; a += 3) q.top = Math.max(q.top, g.p[a] + m.elements[13]); }
+            if (id === "light") q = lantern(T, C); else { q = apart(T, id); for (const [m, shapes] of q.list) for (const [, g] of shapes) for (let a = 1; a < g.p.length; a += 3) q.top = Math.max(q.top, g.p[a] + m.elements[13]); }
         } finally { G.detail(was); }
         const fly = FLY.has(id), n = q.list.length, at = Array.from({ length: Math.max(PARTS, n + 1) }, () => new T.Matrix4()), g = gather(T, fly ? q.list : [...q.list, [null, stool(C)]]), m = coat(T, at), mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; scene.add(mesh); const twin = mirror(mesh);
         pet = { id, mesh, twin, fly, top: q.top * BIG, sway: !!(q.moves && q.moves.sway), hops: !!(q.moves && q.moves.hop), tick: q.tick, /** Move every part to where the pet is now; st: how far up the stool is, at a, b. */
@@ -170,7 +191,7 @@ export function makeCrew(T, x) {
     return {
         dress(you) {
             if (!you) return; if (!soft) softs(); const id = /^pe-/.test(you.pet || "") && has3d(you.pet) ? you.pet : "light"; if (!pet || pet.id !== id) { const again = !!pet; makePet(id); if (again && !calm) A.pop = 0; }
-            const s = String(you.sign || "").trim(); if (s !== words) letter(s); if (me && (!kid || you.look !== look)) { const again = !!kid; look = you.look; dressKid(look || ""); if (again) play("cheer"); }
+            const s = String(you.sign || "").trim(); if (s !== words) letter(s); const on = [you.look || "", you.hd || "", you.hn || ""]; if (me && (!kid || on.join("|") !== look)) { const again = !!kid; look = on.join("|"); dressKid(on[0]); wear(on[1], on[2]); pose(Buddy.poseAt("", 0, 1.2), 1.2); if (again) play("cheer"); }
         },
         play,
         step(dt, t, P, aspect, hide, lead, sit) { if (!pet) return; now = t; stepPet(dt, t, P, aspect, hide, lead, sit); if (kid && !calm) stepKid(dt, t, P); },
@@ -178,9 +199,9 @@ export function makeCrew(T, x) {
             if (!pet || away || A.pop < 0.4) return Infinity; const r = clamp(A.far * 0.1, 19, 42); let best = Infinity;
             for (let i = 0; i < 2; i++) { if (i && !(sign && sign.mesh.visible)) break; const y = i ? sign.mesh.position.y : A.y + pet.top * 0.5, a = A.x - p.x, b = y - p.y, c = A.z - p.z, k = a * d.x + b * d.y + c * d.z; if (k > 0 && k < best && Math.hypot(a - d.x * k, b - d.y * k, c - d.z * k) < r) best = k; } return best;
         },
-        shine(on) { shiny = !!on; if (pet) pet.twin.visible = shiny && pet.mesh.visible; if (kid) kid.twin.visible = shiny; },
+        shine(on) { shiny = !!on; if (pet) pet.twin.visible = shiny && pet.mesh.visible; if (kid) kid.twin.visible = shiny; if (worn) worn.twin.visible = shiny; },
         get busy() { return !!pet && !calm && (moving || (!!act.m && act.seen)); },
         info: () => (pet ? { id: pet.id, x: A.x, z: A.z, hidden: away || A.pop <= 0, sign: words } : null),
-        end() { if (pet) pet.end(); if (kid) { scene.remove(kid.twin); kid.b.dispose(); } if (sign) sign.end(); if (soft) soft.end(); pet = kid = sign = soft = crowd = null; },
+        end() { if (pet) pet.end(); if (worn) worn.end(); if (kid) { scene.remove(kid.twin); kid.b.dispose(); } if (sign) sign.end(); if (soft) soft.end(); pet = kid = worn = sign = soft = crowd = null; },
     };
 }

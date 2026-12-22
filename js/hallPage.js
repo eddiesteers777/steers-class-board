@@ -78,7 +78,7 @@ export function makeHall(o) {
     function gameList(into, close) {
         const row = (s, small, buttons) => { const li = el("li"), n = el("b", null, s.t), r = el("span", "hl-acts"); li.style.setProperty("--c", s.c); if (small) n.append(el("small", null, small)); buttons.forEach(([cls, words, fn]) => { const b = btn(cls, words, fn); b.setAttribute("aria-label", words + ": " + s.t); r.append(b); }); li.append(n, r); return li; }, walk = (id) => ["hl-walk", "Walk there", () => { close(); walkTo(id); }];
         const part = (name, rows) => { if (!rows.length) return; const ul = el("ul", "hl-list"); ul.append(...rows); into.append(el("h3", null, name), ul); return ul; };
-        const n = nextUp(you); if (n) part("Next due", [row({ t: n.t, c: "#F2B33D" }, n.when, [["hl-walk", "Follow " + guide(you), () => { close(); follow(); }], ["hl-play go", n.go, () => openGame(n.id, n.open)]])]).classList.add("next");
+        const n = nextUp(you); if (n) part("Do next", [row({ t: n.t, c: "#F2B33D" }, n.when, [["hl-walk", "Follow " + guide(you), () => { close(); follow(); }], ["hl-play go", n.go, () => openGame(n.id, n.open)]])]).classList.add("next");
         for (const name of ["Skill games", "Board games"]) part(name, STOPS.filter((s) => isGame(s) && WHERE[s.id] === name).map((s) => { const i = o.facts(s.id); return row(s, i.tag + (s.id === o.pick() ? ", today's pick" : ""), [walk(s.id), ["hl-play", "Play", () => openGame(s.id, s.id === "blitz" ? i.go.length - 1 : 0)]]); }));
         const OPEN = { work: ["view", "work"], path: ["view", "path"], stats: ["view", "stats"], store: ["store"], me: ["studio"] };
         for (const [name, ids] of PLACES) part(name, STOPS.filter((s) => ids.includes(s.id)).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id)).map((s) => row(s, brief(s.id, you, o.tg()), [walk(s.id)].concat(
@@ -203,7 +203,7 @@ export function makeHall(o) {
     let started = false; const moved = () => { if (started || !hall) return; started = true; setTimeout(() => show(tip, false), 2600); };
     function hands(t) {
         root.classList.toggle("touch", t); skipWords();
-        tip.replaceChildren(...(t ? [["Pad", "Walk"], ["Drag", "Look"], ["Tap", "Go there"]] : [["Arrow keys", "Walk"], ["Drag", "Look"], ["Click", "Go there"], ["E", "Step up"]]).concat(nextUp(you) ? [[you.pet ? "Your pet" : "The light", "Leads to what's due"]] : []).map(([a, b]) => { const li = el("li"); li.append(el("kbd", null, a), el("span", null, b)); return li; })); tip.inert = false;
+        tip.replaceChildren(...(t ? [["Pad", "Walk"], ["Drag", "Look"], ["Tap", "Go there"]] : [["Arrow keys", "Walk"], ["Drag", "Look"], ["Click", "Go there"], ["E", "Step up"]]).concat(nextUp(you) ? [[you.pet ? "Your pet" : "The light", "Leads to what's next"]] : []).map(([a, b]) => { const li = el("li"); li.append(el("kbd", null, a), el("span", null, b)); return li; })); tip.inert = false;
     }
     hands(matchMedia("(pointer: coarse)").matches); on(window, "pointerdown", (e) => { if (e.pointerType === "touch" && !touch()) hands(true); }, true);   // a Chromebook with a touch screen gets the pad at the first touch
     on(window, "keydown", (e) => { if (away) return; moved(); if (touch() && !matchMedia("(pointer: coarse)").matches && /^(Arrow|Key[WASDE]$)/.test(e.code)) hands(false); });   // back on the keys: their hints come back too

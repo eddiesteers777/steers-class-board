@@ -62,7 +62,7 @@ function work(g, w, h, you) {
         const x = 48 + i * (cw + gap), first = !i, iw = cw - 72, foot = y + ch - 108; card(g, x, y, cw, ch, first ? AM : "#7FAEDD");
         const ty = fits(g, q.ty || "Assignment", iw - 40, 33, 700), tw = g.measureText(ty).width + 40; box(g, x + 36, y + 34, tw, 54, 27, first ? "#FFE9BC" : "#DCEAFA"); mid(g, ty, x + 36 + tw / 2, y + 61, first ? "#5E3F00" : "#12336F");
         // when it is due, just over the button: one row if it can be, or two
-        const dt = q.due || "No due date", one2 = fill(g, dt, iw - 50, 40, [36, 33, 30], 99, 600), due = one2.rows.length === 1 && !/\u2026$/.test(one2.rows[0]) ? one2 : fill(g, dt, iw - 50, 80, [32], 2, 600), dy = foot - 18 - due.step * due.rows.length, dc = first ? "#7A4E00" : SOFT; pic(g, "clock", x + 54, dy + due.step / 2, 38, dc); font(g, 600, due.s); due.rows.forEach((t, k) => mid(g, t, x + 86, dy + (k + 0.5) * due.step, dc, "left"));
+        const dt = q.due || "No due date", one2 = fill(g, dt, iw - 50, 40, [36, 33, 30], 99, 600), due = one2.rows.length === 1 && !/\u2026$/.test(one2.rows[0]) ? one2 : fill(g, dt, iw - 50, 80, [32], 2, 600), dy = foot - 18 - due.step * due.rows.length, dc = first ? "#7A4E00" : SOFT; if (q.dated) pic(g, "clock", x + 54, dy + due.step / 2, 38, dc); font(g, 600, due.s); due.rows.forEach((t, k) => mid(g, t, x + (q.dated ? 86 : 36), dy + (k + 0.5) * due.step, dc, "left"));
         const top = y + 104, space = dy - 10 - top, t = fill(g, q.t || "Assignment", iw, space, one ? [68, 62, 56, 50, 45] : [50, 46, 42, 38, 35, 32], 5), at = one ? top + (space - t.rows.length * t.step) / 2 : top; font(g, 700, t.s); t.rows.forEach((r, k) => mid(g, r, x + 36, at + (k + 0.5) * t.step, DEEP, "left"));
         box(g, x + 36, foot, iw, 78, 22, AM); mid(g, fits(g, q.go || "Open", iw - 40, 40, 700), x + cw / 2, foot + 39, INK);
     });
@@ -70,10 +70,10 @@ function work(g, w, h, you) {
 }
 function path(g, w, h, you) {
     const L = (you.path || []).slice(0, 3), n = L.length, top = 180, all = h - top - 36, gap = 20, big = 38, X = 112; wall(g, w, h, "route", "My path", "One step at a time", GR, "#7FE0AE");
-    if (!n) { calmCard(g, w, 184, 544, "route", "No step to do right now", "Your next step shows up here."); return; }
+    if (!n) { calmCard(g, w, 184, 544, "route", you.hold ? "Your path is on hold" : "No step to do right now", you.hold ? "Your teacher paused it for now." : "Your next step shows up here."); return; }
     const ch = Math.min(236, (all - gap * (n - 1) - big) / n), at = []; let y = top; for (let i = 0; i < n; i++) { const H = ch + (i ? 0 : big); at.push([y, H, y + H / 2]); y += H + gap; }
     const end = n > 1 ? at[n - 1][2] : y + 60; g.lineCap = "butt"; g.lineWidth = 14; g.strokeStyle = "rgba(70,208,138,.32)"; g.beginPath(); g.moveTo(X, at[0][2]); g.lineTo(X, end); g.stroke(); g.setLineDash([2, 26]); g.lineCap = "round"; g.strokeStyle = GR; g.beginPath(); g.moveTo(X, at[0][2] + 66); g.lineTo(X, end - (n > 1 ? 48 : 0)); g.stroke(); g.setLineDash([]);
-    if (n === 1) { const H = 132; g.strokeStyle = "rgba(185,211,238,.55)"; g.lineWidth = 5; g.lineCap = "round"; g.setLineDash([16, 16]); g.beginPath(); g.roundRect(200, y + 4, w - 248, H, 26); g.stroke(); g.setLineDash([]); font(g, 600, 38); mid(g, "Finish this one, then look here.", 236, y + 4 + H / 2, "#DCEBFF", "left"); }
+    if (n === 1) { const H = 132; g.strokeStyle = "rgba(185,211,238,.55)"; g.lineWidth = 5; g.lineCap = "round"; g.setLineDash([16, 16]); g.beginPath(); g.roundRect(200, y + 4, w - 248, H, 26); g.stroke(); g.setLineDash([]); font(g, 600, 38); mid(g, /^Done/.test(L[0].n) ? "Your next step is on its way." : "Finish this one, then look here.", 236, y + 4 + H / 2, "#DCEBFF", "left"); }
     L.forEach((q, i) => {
         const [cy, H, my] = at[i], now = !i, x = 200, cw = w - 48 - x, iw = cw - 72, r = now ? 46 : 36; g.fillStyle = DEEP; g.beginPath(); g.arc(X, my, r + 12, 0, TAU); g.fill(); g.fillStyle = now ? AM : "#12336F"; g.strokeStyle = now ? "#FFFFFF" : GR; g.lineWidth = 8; g.beginPath(); g.arc(X, my, r, 0, TAU); g.fill(); g.stroke();
         font(g, 800, now ? 48 : 38, FT); mid(g, String(i + 1), X, my, now ? INK : "#FFFFFF"); card(g, x, cy, cw, H, now ? AM : "#8FD9B4");
@@ -89,7 +89,7 @@ export const locks = (S) => { const got = Math.max(0, Math.floor(+(S && S.lv) ||
 const nth = (n) => many(n) + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 function head(g, w, h, you) {
     const { got } = locks(you.stats); g.fillStyle = down(g, h, [[0, "#1F55AE"], [1, "#0F2E69"]]); g.fillRect(0, 0, w, h); rings(g, w - 90, h / 2, [120, 180, 240], 22, 0.12); pic(g, "cup", 96, h / 2 + 2, 112, AM); font(g, 800, 118, FT); mid(g, "My stats", 176, h / 2, "#FFFFFF", "left");
-    if (got > 4) { mid(g, fits(g, many(got) + " cups", 300, 70, 800, FT), w - 44, h / 2 - 34, AM, "right"); font(g, 600, 37); mid(g, "one for every lock", w - 44, h / 2 + 38, "#DCEBFF", "right"); return; }
+    if (got > 4) { mid(g, fits(g, many(got) + " cups", 300, 70, 800, FT), w - 44, h / 2 - 34, AM, "right"); font(g, 600, 37); mid(g, "one for each", w - 44, h / 2 + 38, "#DCEBFF", "right"); return; }
     font(g, 600, 39); (got ? ["One cup for", "every lock", "you crack"] : ["Crack a lock", "to win your", "first cup"]).forEach((t, i) => mid(g, t, w - 44, h / 2 - 50 + i * 50, "#DCEBFF", "right"));
 }
 /** The four numbers on the trophy case's front edge. Someone who hasn't played yet gets a kind word, not a row of zeros. */

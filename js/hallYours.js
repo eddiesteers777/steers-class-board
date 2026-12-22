@@ -38,7 +38,7 @@ export function furnishYours(T, x) {
     const N = { cls: has("class") && neon(ns, "Class game", "#7FC4FF", 440, 110, 66) }, Y = yourLights(ns, has); N.me = has("me") && neon(ns, "Make it yours", "#A98BFF", 500, 110, 70);
     let open = !!x.data.open; const Q = yourSigns(x.ys, has, { you, open }), white = [1, 1, 1], navy = tint(C.nv, C.bl, 0.4), body = tint(C.nv, C.bl, 0.75), steel = rgb("#9FB4CE"), cream = rgb("#FFF6DF"), warm = light(C.am, 0.42);
     /** x.kit, with things from the Store, and lamp: like put, with the lamp's light baked in. */
-    const kit = (s, yaw) => { const K = x.kit(s, yaw); return Object.assign(K, { lamp: (q, shine = 0.4, k = 1) => K.put("glow", lamplit(q, shine, k)), thing: (id, o, k = 1, turn = 0, lamp = 0, fine = 0.34) => bake(T, mats, id, o, turned(WORLD, [0, turn, 0]), k, (kind, q) => (lamp ? K.put("glow", lamplit(q, kind === "metal" ? 0.6 : 0.2, lamp)) : K.put(kind, q)), fine) }); };
+    const kit = (s, yaw) => { const K = x.kit(s, yaw); return Object.assign(K, { lamp: (q, shine = 0.4, k = 1) => K.put("shelf", lamplit(q, shine, k)), thing: (id, o, k = 1, turn = 0, lamp = 0, fine = 0.34) => bake(T, mats, id, o, turned(WORLD, [0, turn, 0]), k, (kind, q) => (lamp ? K.put("shelf", lamplit(q, kind === "metal" ? 0.6 : 0.2, lamp)) : K.put(kind, q)), fine) }); };
     /** What you can't walk through: a row of circles, each r round, at x across and z out. */
     const wide = (K, xs, z, r) => xs.forEach((a) => { const q = G.at(K.O, K.F, a, 0, z); solid.push([q[0], q[2], r]); });
 

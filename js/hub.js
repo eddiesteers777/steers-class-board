@@ -488,10 +488,10 @@ function hallYou() {
     if (S.teach) return null;   // Teacher sign-in has the Arcade only
     const f = Me.meFacts(S.me), n = f.next, p = S.path, on = (S.tk && S.tk.on) || {};
     return {
-        work: S.items.filter((x) => x.st !== "done").map((it) => { const w = H.statusWords(it), d = H.dueWords(it.due); return { id: it.code, t: it.t, ty: it.ty, due: d.text || w.text, late: d.late, go: w.btn, code: H.needsBoardCode(it) }; }),
-        path: !p ? null : { hold: !!p.paused, steps: p.paused ? [] : (p.steps || []).slice(0, 3).map((s, i) => { const w = Hp.stepWords(s); return { id: s.c || "", t: w.title, n: i ? (i === 1 ? "Next" : "After that") : "Now: " + w.label.toLowerCase() + (s.k === "back" && s.for ? " for " + s.for : ""), why: w.why, go: s.st === "go" ? "Keep going" : "Start", ready: s.st !== "done" && !!(s.c || DEMO) }; }) },
+        work: S.items.filter((x) => x.st !== "done").map((it) => { const w = H.statusWords(it), d = H.dueWords(it.due); return { id: it.code, t: it.t, ty: it.ty, due: d.text || w.text, dated: !!d.text, late: d.late, go: w.btn, code: H.needsBoardCode(it) }; }),
+        path: !p ? null : { hold: !!p.paused, steps: p.paused ? [] : (p.steps || []).slice(0, 3).map((s, i) => { const w = Hp.stepWords(s); const done = s.st === "done"; return { id: s.c || "", done, t: w.title, n: i ? (i === 1 ? "Next" : "After that") : (done ? "Done: " : "Now: ") + w.label.toLowerCase() + (s.k === "back" && s.for ? " for " + s.for : ""), why: w.why, go: s.st === "go" ? "Keep going" : "Start", ready: !done && !!(s.c || DEMO) }; }) },
         stats: { lv: f.lv, xp: f.xp, coins: f.coins, games: f.games, next: n ? { t: n.l || n.k, pct: n.pct } : null },
-        tokens: S.tk ? S.tk.n : null, look: savedLk(), pet: on.pe || "",
+        tokens: S.tk ? S.tk.n : null, look: savedLk(), pet: on.pe || "", hd: on.hd || "", hn: on.hn || "",
     };
 }
 /** Open one of them from the hall. The Store and Make it yours lie over this page, and the hall comes back when they close; a page view shuts the hall, with a way back (hallBack). */

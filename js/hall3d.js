@@ -87,13 +87,24 @@ async function build(box, o, way) {
     /* ---------- the floor and its shine ---------- */
     const tiles = add(floor(C, { COLS: 11, ROWS: 17, FZ: 0 })), fm = tiles.x.material, was = fm.onBeforeCompile; fm.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.);diffuseColor.a=opacity<1.?mix(.93,.62,fz):1.;\n#include <opaque_fragment>"); }; fm.customProgramCacheKey = () => "hall-tile";
     const ug = geo(T, G.surf(1, 1, (u, v) => [(u - 0.5) * X * 2, -TOP - 4, (0.5 - v) * Z * 2], mul(C.nv, 0.3), { round: false, flip: false })), under = new T.Mesh(ug, mats("glow")); under.frustumCulled = false; scene.add(under); ends.push(() => ug.dispose());
-    const twins = []; function mirrorAll(list, own) { list.forEach((m) => { const q = new T.Mesh(m.geometry, m.material); q.scale.y = -1; q.frustumCulled = false; q.renderOrder = -1; q.visible = tier === 0; scene.add(q); twins.push(q); own.push(() => { scene.remove(q); twins.splice(twins.indexOf(q), 1); }); }); }
+    const EYES = [[24 - X, X - 24], [50, 190], [30 - Z, Z - 20]];   // everywhere the view can ever be, x, y and z (tools/hub/hall/core-e2e.mjs checks it)
+    /** The same shape with only the triangles that can face somewhere a student's eyes can be: about 1 in 7 look at a wall or the floor for good. below: the shape as the floor mirrors it. */
+    const facing3 = (g, below) => {
+        const p = g.attributes.position.array, ix = g.index.array, out = [], [ex, ey, ez] = EYES, ax = [ex, below ? [-ey[1], -ey[0]] : ey, ez];
+        for (let t = 0; t < ix.length; t += 3) {
+            const i = ix[t] * 3, j = ix[t + 1] * 3, k = ix[t + 2] * 3, e = p[j] - p[i], f = p[j + 1] - p[i + 1], h = p[j + 2] - p[i + 2], u = p[k] - p[i], v = p[k + 1] - p[i + 1], w = p[k + 2] - p[i + 2], nx = f * w - h * v, ny = h * u - e * w, nz = e * v - f * u, l = Math.hypot(nx, ny, nz); if (!l) continue;
+            if (nx * (ax[0][nx > 0 ? 1 : 0] - p[i]) + ny * (ax[1][ny > 0 ? 1 : 0] - p[i + 1]) + nz * (ax[2][nz > 0 ? 1 : 0] - p[i + 2]) > -l) out.push(ix[t], ix[t + 1], ix[t + 2]);
+        }
+        const q = new T.BufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(new T.BufferAttribute(new Uint32Array(out), 1)); ends.push(() => q.dispose()); return q;
+    };
+    const trims = (m) => /* 0: only its front is ever drawn */ m.material.side === 0 && !m.isInstancedMesh && !!m.geometry.index;
+    const twins = []; function mirrorAll(list, own, trim) { list.forEach((m) => { const cut = trim && trims(m), q = new T.Mesh(cut ? facing3(m.geometry, true) : m.geometry, m.material); if (cut && !m.castShadow) m.geometry = facing3(m.geometry, false); q.scale.y = -1; q.frustumCulled = false; q.renderOrder = -1; q.visible = tier === 0; scene.add(q); twins.push(q); own.push(() => { scene.remove(q); twins.splice(twins.indexOf(q), 1); }); }); }
 
     /* ---------- join the still things into a few big shapes ---------- */
-    const stills = [], cabMats = {}, join = async (set, how, at) => { for (const k of Object.keys(set)) { await breathe(at); const g = geo(T, merge(set[k])), m = new T.Mesh(g, how(k)); m.castShadow = k !== "glow"; m.receiveShadow = k !== "glow"; m.frustumCulled = false; scene.add(m); stills.push(m); ends.push(() => g.dispose()); } };
+    const stills = [], cabMats = {}, join = async (set, how, at) => { for (const k of Object.keys(set)) { await breathe(at); const g = geo(T, merge(set[k])), shelf = k === "shelf", m = new T.Mesh(g, how(shelf ? "glow" : k)); m.castShadow = m.receiveShadow = k !== "glow" && !shelf; m.frustumCulled = false; scene.add(m); if (shelf) m.geometry = facing3(g, false); else stills.push(m); ends.push(() => g.dispose()); } };   // shelf: what stands on a lit shelf, too far from the floor to show in it
     await join(solid, (k) => mats(k), 0.64); await join(cabSolid, (k) => cabMats[k] || (cabMats[k] = bouncy(mats(k, { cab: 1 }))), 0.68);
     for (const [list, mat, late] of [[signs, paint, 0], [yours, yPaint, 0], [cabSigns, cabPaint, 0], [glowSigns, lit, 5]]) { if (!list.length) continue; const g = geo(T, merge(list)), m = new T.Mesh(g, mat); m.frustumCulled = false; if (late) m.renderOrder = late; scene.add(m); stills.push(m); ends.push(() => g.dispose()); }
-    screens.forEach((s) => stills.push(s.mesh)); stills.push(lbX); mirrorAll(stills, []);
+    screens.forEach((s) => stills.push(s.mesh)); stills.push(lbX); mirrorAll(stills, [], true);
 
     /* ---------- light, tickets, confetti, the room ---------- */
     await breathe(0.72); const glow = makeGlow(T, { scene, C, calm, pick: o.data.pick, bn: BN, open: !!o.data.open }); ends.push(() => glow.end());
@@ -198,7 +209,7 @@ async function build(box, o, way) {
         /** Be somewhere at once: out in the hall, at no stop. */
         place(x, z, yaw, pitch = 0) { const p = land.stand(x, z); go = null; dock = null; sit = null; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); },
         /** What is going on in here (tests). */
-        info: () => ({ pet: crew.info(), tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
+        info: () => ({ pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
         /** What a tap at this place on the page would mean (tests): "pet", a stop's id, or "floor". */
         under(x, y) { const h = hit(x, y); return !h ? "" : h.pet ? "pet" : h.s ? h.s.id : "floor"; },
         /** One moment by hand (tests). quiet: move everything on, draw nothing. */

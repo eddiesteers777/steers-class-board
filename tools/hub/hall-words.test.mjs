@@ -1,6 +1,6 @@
 /* The Arcade Hall's words for the places that aren't games (js/hallWords.js), and what a student's pet leads to. Run: node tools/hub/hall-words.test.mjs */
 import assert from "node:assert/strict";
-import { place, brief, nextUp, signOf, paintOf, guide, PLACES } from "../../js/hallWords.js";
+import { readFileSync } from "node:fs"; import { place, brief, nextUp, signOf, paintOf, guide, PLACES } from "../../js/hallWords.js";
 
 const W = (id, more) => Object.assign({ id, t: "Quiz " + id, ty: "Quiz", due: "Due tomorrow", late: false, go: "Start", code: false }, more);
 const me = (more) => Object.assign({ work: [], path: null, stats: { lv: 0, xp: 0, coins: 0, games: 0, next: null }, tokens: 0, look: "L", pet: "" }, more);
@@ -31,6 +31,15 @@ t("the gate: Join only while a game is open, and what went wrong is said", () =>
 });
 t("a path on hold or empty says so, with no Start", () => {
     assert.match(place("path", me({ path: { hold: true, steps: [] } })).d, /on hold/); for (const p of [{ hold: true, steps: [] }, { hold: false, steps: [] }, { hold: false, steps: [{ ...step, ready: false }] }]) assert.deepEqual(place("path", me({ path: p })).go, [["Open My path", ["view", "path"]]]);
+});
+t("a path on hold says so on its board too, and a finished step says well done, not that it isn't ready", () => {
+    assert.equal(paintOf(me({ path: { hold: true, steps: [] } })).hold, true); assert.equal(paintOf(me({ path: { hold: false, steps: [step] } })).hold, false);
+    const p = place("path", me({ path: { hold: false, steps: [{ ...step, n: "Done: warm-up", ready: false, done: true }] } })); assert.equal(p.d, "Nice work. Your next step is on its way."); assert.deepEqual(p.go, [["Open My path", ["view", "path"]]]);
+});
+t("My stats says what opens next only when something does", () => { const s = { lv: 3, xp: 90, coins: 1, games: 2 }; assert.match(place("stats", me({ stats: { ...s, next: { t: "8.5", pct: 40 } } })).d, /opens next/); assert.ok(!/next/.test(place("stats", me({ stats: { ...s, next: null } })).d)); });
+t("what they wear from the Store goes to the hall, and a crown floats as far over a hat as on their page", () => {
+    const p = paintOf(me({ hd: "ex-crown", hn: "ex-balloon" })); assert.deepEqual([p.hd, p.hn], ["ex-crown", "ex-balloon"]);
+    const lift = (f) => readFileSync(new URL("../../js/" + f, import.meta.url), "utf8").match(/const LIFT = [^\n]+/)[0]; assert.equal(lift("hallCrew.js"), lift("buddy3d.js"));
 });
 t("a pet leads; without one, the light", () => { assert.equal(guide(me({ pet: "pe-slime" })), "your pet"); assert.equal(guide(me()), "the light"); assert.equal(guide(null), "the light"); });
 console.log(n + " of " + n + " pass");
