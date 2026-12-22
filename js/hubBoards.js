@@ -1,7 +1,7 @@
 /* ==========================================
    Anchor Board — Student hub, Arcade board games (Dec 17 2026, Phases 2 and 3). Eddie: three turn-based, no-timer Arcade
    modes, "Solve to Earn a Move", and "Yes" to the recommended picks: Block Drop, Number Merge and Safe Grid. Every right
-   answer earns one move; right on the first try also earns a perk (Number Merge: an Undo, saved up to 3; Safe Grid: a
+   answer earns one move (Number Merge: 3 slides, Dec 21, Eddie); right on the first try also earns a perk (Number Merge: an Undo, saved up to 3; Safe Grid: a
    Safe Probe, saved up to 3). Block Drop's pick of 2 pieces is gone since Dec 19 (Eddie: no choice of piece; the next
    piece starts falling as soon as they answer). The rules are js/arcadeBoards.js (pure,
    seeded, tested in tools/hub/arcade-boards.test.mjs); this file is the screens.
@@ -26,12 +26,12 @@
    ctx: { key (this browser's storage key), cls, lk(), redraw(), add(run), best(board) (saved + waiting: { b, hi, n, bt }),
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
-import * as A from "./arcadeCore.js?v=3";
-import * as AB from "./arcadeBoards.js?v=3";
+import * as A from "./arcadeCore.js?v=4";
+import * as AB from "./arcadeBoards.js?v=4";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=3";
-import { GROUPS, shortName } from "./hubBlitz.js?v=10";
+import { GROUPS, shortName } from "./hubBlitz.js?v=11";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -65,7 +65,7 @@ const GAMES = [{ p: "golf", t: "Slope Golf", sym: "m" }, { p: "bridge", t: "Bala
 export const MODES = [
     { m: "classic", t: "Classic", d: "The game the way it plays now.", perk: "" },
     { m: "drop", t: "Block Drop", d: "Each right answer brings a falling piece. Place it before it lands, and fill a row to clear it.", perk: "" },
-    { m: "merge", t: "Number Merge", d: "Each right answer earns a swipe. Equal tiles join.", perk: "Right on the 1st try: an Undo, save up to 3" },
+    { m: "merge", t: "Number Merge", d: "Each right answer earns " + AB.PER_RIGHT.merge + " slides. Equal tiles join.", perk: "Right on the 1st try: an Undo, save up to 3" },
     { m: "grid", t: "Safe Grid", d: "Each right answer opens a square. A number counts the mines touching it.", perk: "Right on the 1st try: a Safe Probe, save up to 3" },
 ];
 /** 5 XP a right answer for the two games, 1 for a fact (the Fact Blitz rate). */
@@ -220,7 +220,7 @@ export function makeBoards(ctx) {
             if (!/\d/.test(q.typed)) return;
             const x = parseInt(q.typed, 10), t = A.bridgeTry(q.item, x); ok = t.ok; q.left = t.left; q.right = t.right;
             if (ok) lines = ["Both sides are " + minus(t.left) + " when x = " + minus(x) + "."];
-            else { head = "It tipped, try again"; lines = ["With x = " + minus(x) + ": left side " + minus(t.left) + ", right side " + minus(t.right) + "."]; if (t.hint) lines.push("Try a " + t.hint + " x."); }
+            else { head = "It tipped, try again"; lines = ["With x = " + minus(x) + ": left side " + minus(t.left) + ", right side " + minus(t.right) + "."]; lines.push(A.bridgeHint(q.item, q.tries + 1)); }   // q.tries counts this one just below
         } else {
             const sl = A.parseSlope(q.typed); if (!sl) return;
             const { rise, run } = sl, h = q.item, a = A.golfAnswer(h);
@@ -228,9 +228,7 @@ export function makeBoards(ctx) {
             if (ok) lines = ["Slope " + minus(rise) + "/" + run + (rise !== a.rise ? " is the same as " + minus(a.rise) + "/" + a.run : "") + ": " + (a.dy < 0 ? "down " : "up ") + Math.abs(a.dy) + ", across " + a.dx + " to the hole."];
             else {
                 head = "Close, try again";
-                lines = [rise === 0 ? "Your line went flat." : "Your line went " + (rise > 0 ? "up " : "down ") + Math.abs(rise) + " for every " + run + " across."];
-                const sign = Math.sign(a.dy), mine = Math.sign(rise);
-                lines.push(sign !== mine ? "The hole is " + (sign > 0 ? "up" : "down") + " from the ball." : rise / run > a.dy / a.dx === (sign > 0) ? "Too steep. Try a gentler slope." : "Not steep enough. Try a steeper slope.");
+                lines = A.golfMiss(h, rise, run);
             }
         }
         q.tries++;
@@ -246,16 +244,16 @@ export function makeBoards(ctx) {
         const first = q.tries === 1, rate5 = gameRate(B.p), r0 = B.run.r;
         let xp = 0;
         if (first) {
-            const xpAt = (r) => ctx.xpFor(rate5 ? r : 0, rate5 ? 0 : r);
+            const xpAt = (r) => ctx.xpFor(rate5 ? r : 0, rate5 ? 0 : r, B.p);
             xp = Math.max(0, xpAt(r0 + 1) - xpAt(r0)); B.xp += xp;
             B.run.r++; B.run.cur++; B.run.st = Math.max(B.run.st, B.run.cur);
         } else B.run.cur = 0;
         B.run.n++; B.run.hi++; B.n = q.i + 1;
         q.st = "move"; q.xp = xp;
-        q.msg = { tone: "good", head: B.m === "drop" ? (first ? "Right on the first try! Here comes your piece." : "Right! Here comes your piece.") : first ? "Right on the first try! You earned a move and a perk." : "Right! You earned a move.", lines };
+        q.msg = { tone: "good", head: B.m === "drop" ? (first ? "Right on the first try! Here comes your piece." : "Right! Here comes your piece.") : B.m === "merge" ? (first ? "Right on the first try! You earned " + AB.PER_RIGHT.merge + " slides and an Undo." : "Right! You earned " + AB.PER_RIGHT.merge + " slides.") : first ? "Right on the first try! You earned a move and a perk." : "Right! You earned a move.", lines };
         const prev = B.b; B.b = AB.earn(B.b, first); B.fx = true; after(prev);
         Cel.play("in");
-        say(B.m === "drop" ? "Here it comes!" : first ? (B.m === "merge" ? "Undo saved!" : "Safe Probe saved!") : "Nice! Your move.", "cheer");
+        say(B.m === "drop" ? "Here it comes!" : first ? (B.m === "merge" ? "Undo saved!" : "Safe Probe saved!") : B.m === "merge" ? "Nice! Slide away." : "Nice! Your move.", "cheer");
         if (B.run.n >= STRETCH) closeRun();
         persist();
         if (!waiting()) q.st = "shown";   // no move came of it (cannot happen today): never leave them stuck without a Next
@@ -266,9 +264,9 @@ export function makeBoards(ctx) {
         Cel.play("miss");
         B.run.cur = 0; B.run.n++; B.n = q.i + 1;
         q.st = "shown";
-        if (q.k === "fact") q.msg = { tone: "show", head: "The answer is " + minus(F.answerOf(q.item)) + ".", lines: ["No move this time. The next one is yours."] };
-        else if (q.k === "bridge") { const t = A.bridgeTry(q.item, q.item.x); q.msg = { tone: "show", head: "x = " + minus(q.item.x) + ". Here's how it balances:", lines: A.bridgeSteps(q.item).concat(["Both sides are " + minus(t.left) + ". No move this time."]) }; }
-        else { const a = A.golfAnswer(q.item); q.shot = { ok: true, rise: a.rise, run: a.run, shown: true }; q.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + "/" + a.dx + (a.dx !== a.run ? " = " + minus(a.rise) + "/" + a.run : "") + ".", "No move this time."] }; }
+        if (q.k === "fact") q.msg = { tone: "show", head: "The answer is " + minus(F.answerOf(q.item)) + ".", lines: [(B.m === "merge" ? "No slides this time." : "No move this time.") + " The next one is yours."] };
+        else if (q.k === "bridge") { const t = A.bridgeTry(q.item, q.item.x); q.msg = { tone: "show", head: "x = " + minus(q.item.x) + ". Here's how it balances:", lines: A.bridgeSteps(q.item).concat(["Both sides are " + minus(t.left) + ". " + (B.m === "merge" ? "No slides this time." : "No move this time.")]) }; }
+        else { const a = A.golfAnswer(q.item); q.shot = { ok: true, rise: a.rise, run: a.run, shown: true }; q.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + "/" + a.dx + (a.dx !== a.run ? " = " + minus(a.rise) + "/" + a.run : "") + ".", B.m === "merge" ? "No slides this time." : "No move this time."] }; }
         if (B.run.n >= STRETCH) closeRun();
         persist(); render();
     }
@@ -439,7 +437,7 @@ export function makeBoards(ctx) {
     function qCard() {
         const q = B.q, c = el("div", "bd-q");
         if (q.k === "wait") {
-            c.append(el("p", "bd-kick", "Welcome back"), el("h3", null, "Your move is waiting"), el("p", "bd-ask", "You earned it last time. Use it on the board, and then the next question comes."));
+            c.append(el("p", "bd-kick", "Welcome back"), el("h3", null, B.m === "merge" ? "Your slides are waiting" : "Your move is waiting"), el("p", "bd-ask", B.m === "merge" ? "You earned them last time. Use them on the board, and then the next question comes." : "You earned it last time. Use it on the board, and then the next question comes."));
             c.append(turnLine()); return c;
         }
         const head = el("div", "bd-qhead"), dots = el("span", "bd-dots");
@@ -476,9 +474,11 @@ export function makeBoards(ctx) {
         if (q.st === "shown") c.append(btn("pbtn go ar-act bd-next", "Next question", nextQ));
         return c;
     }
+    /** "3 slides left", "1 slide left" (Dec 21: a right answer earns 3). */
+    const slidesLeft = (b) => b.mv + (b.mv === 1 ? " slide left" : " slides left");
     function turnLine() {
         const t = el("div", "bd-turn"), b = B.b;
-        t.append(el("span", null, B.m === "drop" ? (b.offer ? "Pick your piece, then place it" : "Place your piece before it lands") : B.m === "merge" ? (b.stuck ? "No swipes left: take one back or start fresh" : "Swipe the board") : "Open a square on the board"), icon(narrow() ? "down" : "right"));
+        t.append(el("span", null, B.m === "drop" ? (b.offer ? "Pick your piece, then place it" : "Place your piece before it lands") : B.m === "merge" ? (b.stuck ? "The board is full: take a slide back or start fresh" : "Slide the board: " + slidesLeft(b)) : "Open a square on the board"), icon(narrow() ? "down" : "right"));
         return t;
     }
     function keypad() {
@@ -514,11 +514,11 @@ export function makeBoards(ctx) {
     }
 
     function boardCard() {
-        const c = el("div", "bd-card"), w = waiting(), b = B.b, head = el("div", "bd-bhead");
-        const state = w ? (B.m === "drop" ? (b.offer ? "Pick your piece" : "Your piece is falling") : B.m === "merge" ? "Your swipe" : "Your square: open one") : B.q.st === "shown" ? "Next question for a move" : "Answer to earn a move";
+        const c = el("div", "bd-card"), w = waiting(), b = B.b, head = el("div", "bd-bhead"), earns = B.m === "merge" ? AB.PER_RIGHT.merge + " slides" : "a move";
+        const state = w ? (B.m === "drop" ? (b.offer ? "Pick your piece" : "Your piece is falling") : B.m === "merge" ? slidesLeft(b) : "Your square: open one") : B.q.st === "shown" ? "Next question for " + earns : "Answer to earn " + earns;
         head.append(el("span", "bd-state " + (w ? "go" : "wait"), state));
         const tools = el("div", "bd-tools");
-        if (B.m === "merge") { const u = btn("bd-tool", null, undo); u.append(icon("undo"), el("span", null, "Undo (" + b.u + ")")); u.disabled = !(b.u > 0 && b.prev); u.setAttribute("aria-label", "Undo the last swipe. " + b.u + " saved. Key U"); tools.append(u); }
+        if (B.m === "merge") { const u = btn("bd-tool", null, undo); u.append(icon("undo"), el("span", null, "Undo (" + b.u + ")")); u.disabled = !(b.u > 0 && b.prev); u.setAttribute("aria-label", "Undo the last slide. " + b.u + " saved. Key U"); tools.append(u); }
         if (B.m === "grid") {
             const f = btn("bd-tool", null, () => { B.flag = !B.flag; render(); }); f.append(icon("flag"), el("span", null, "Flag mode")); f.setAttribute("aria-pressed", String(B.flag));
             const p = btn("bd-tool", null, probe); p.append(icon("probe"), el("span", null, "Safe Probe (" + b.p + ")")); p.disabled = !(b.p > 0) || !!B.over; p.setAttribute("aria-label", "Safe Probe: open a safe square. " + b.p + " saved. Key P");
@@ -556,7 +556,7 @@ export function makeBoards(ctx) {
         if (B.over) { const o = el("div", "bd-over"), d = el("div"); d.append(el("h4", null, B.over.h), el("p", null, B.over.p)); o.append(d); board.append(o); return; }
         if (B.m === "merge" && B.b.stuck) {
             const o = el("div", "bd-over"), d = el("div"), row = el("div", "bd-overbtns");
-            d.append(el("h4", null, "No swipes left"), el("p", null, "Take the last swipe back, or start a fresh board. Your points stay."));
+            d.append(el("h4", null, "The board is full"), el("p", null, "Take the last slide back, or start a fresh board. Your points stay."));
             if (B.b.u > 0 && B.b.prev) row.append(btn("pbtn ghost", "Undo", undo));
             row.append(btn("pbtn go", "Fresh board", () => act((b) => AB.mergeFresh(b))));
             d.append(row); o.append(d); board.append(o);

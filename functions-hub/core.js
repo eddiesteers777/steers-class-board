@@ -244,7 +244,7 @@ export function slimKid(k) {
         if (!t || typeof t !== "object") return;
         out.t[String(key).slice(0, 40)] = { l: str(t.l, 60), a: num(t.a), r: num(t.r), h: str(t.h, 20).replace(/[^01]/g, ""), d: num(t.d, 1e4), m: str(t.m, 10) };
     });
-    Object.entries(k.fl && typeof k.fl === "object" ? k.fl : {}).slice(0, 12).forEach(([set, r]) => {
+    Object.entries(k.fl && typeof k.fl === "object" ? k.fl : {}).slice(0, 20).forEach(([set, r]) => {
         if (!r || typeof r !== "object" || !/^[a-z]{2,6}$/.test(set)) return;
         out.fl[set] = { b: num(r.b), n: num(r.n, 1e5), h: (Array.isArray(r.h) ? r.h : []).filter((h) => h && typeof h === "object").slice(-24)
             .map((h) => ({ d: str(h.d, 10), p: num(h.p, 1000), a: num(h.a, 1), c: h.c ? 1 : 0 })) };
@@ -393,11 +393,29 @@ export function boardRows(kids, names, wk, per) {
 /** Fact Blitz boards (Dec 16, Eddie: show the Fact Blitz scores "we already have"): each set's best right per minute,
     the same number the student's own Fact Blitz card shows (fl[set].b, which only goes up). Rows are { nm, pm, per? }. */
 export const BLITZ_SETS = ["mul", "div", "ias", "imd", "int", "mix", "sq", "sqr", "cu", "cur", "pct", "eq1", "fx", "exr", "p10"];
+/** Dec 21 (games audit; Eddie's rule: reward accuracy, not speed): a run counts on a leaderboard at 80% right or better.
+    rankedBest: the best such run. rec.ab keeps it once its run is older than the kept history. A record from before Dec 21
+    whose best run is no longer in the history (so its accuracy isn't known) keeps its place. The student's own best (b)
+    is never touched. */
+export const RANK_ACC = 0.8;
+const accOk = (a) => Math.round((+a || 0) * 100) >= RANK_ACC * 100;
+export function rankedBest(rec) {
+    if (!rec || typeof rec !== "object") return 0;
+    const h = (Array.isArray(rec.h) ? rec.h : []).filter((x) => x && typeof x === "object"), b = num(rec.b, 1000);
+    const seen = Math.max(0, ...h.filter((x) => accOk(x.a)).map((x) => num(x.p, 1000)));
+    if (rec.ab != null) return Math.max(num(rec.ab, 1000), seen);
+    return h.some((x) => num(x.p, 1000) >= b) ? seen : b;
+}
+/** A set a student knows cold (3 or more kept runs at 30 a minute and 90% right) earns half XP, so repeating easy facts is
+    not the fastest way up. Today's Fact Blitz always earns full. Same as js/arcadeCore.js knowsCold and factXp. */
+export const COLD = { runs: 3, pm: 30, acc: 0.9 };
+export const knowsCold = (rec) => !!rec && Array.isArray(rec.h) && rec.h.filter((h) => h && +h.p >= COLD.pm && +h.a >= COLD.acc).length >= COLD.runs;
+export const factXp = (rights, cold) => (cold ? Math.ceil((+rights || 0) / 2) : +rights || 0);
 export function blitzRows(kids, names, set, per) {
     const on = new Set(names || []), out = [];
     Object.values(kids && typeof kids === "object" ? kids : {}).forEach((k) => {
         if (!k || typeof k !== "object" || !on.has(k.nm)) return;
-        const r0 = k.fl && typeof k.fl === "object" ? k.fl[set] : null, pm = r0 && typeof r0 === "object" ? Math.round(num(r0.b, 1000) * 10) / 10 : 0;
+        const r0 = k.fl && typeof k.fl === "object" ? k.fl[set] : null, pm = Math.round(rankedBest(r0) * 10) / 10;
         if (!(pm > 0)) return;
         const r = { nm: String(k.nm).slice(0, 40), pm }; if (per) r.per = per;
         out.push(r);
@@ -607,12 +625,13 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
     if (ar.d !== day) { ar.d = day; ar.dx = 0; ar.ds = 0; }
     const wk = weekOf(day); if (ar.wk !== wk) { ar.wk = wk; ar.wx = 0; }
     if (okBatch(id)) { ar.ls = (ar.ls || (ar.lb ? [ar.lb] : [])).concat([id]).slice(-BATCHES); ar.lb = id; }
-    let right = 0, fbRight = 0, factRight = 0;   // factRight: board rounds that practised facts (1 XP a right answer, Dec 18)
+    const was = kid.fl && typeof kid.fl === "object" ? kid.fl : {}, cold = (set) => knowsCold(was[set]);   // as it was before this save, the same as the page counts it
+    let right = 0, fbRight = 0, fbXp = 0, factRight = 0;   // factRight: board rounds that practised facts (1 XP a right answer, Dec 18)
     runs.forEach((x) => {
         const g = ar.g[x.g] || (ar.g[x.g] = BOARDS[x.g] ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 });
         g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r;
         if (BOARDS[x.g]) g.bt = Math.max(g.bt || 0, x.bt || 0);
-        if (factRun(x)) factRight += x.r; else right += x.r;
+        if (factRun(x)) factRight += factXp(x.r, cold(x.p)); else right += x.r;
     });
     const fb = {};
     if (blitz && blitz.length) {
@@ -622,19 +641,21 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
             const rec = fl[x.set] && typeof fl[x.set] === "object" ? fl[x.set] : (fl[x.set] = { b: 0, n: 0, h: [] });
             rec.h = (Array.isArray(rec.h) ? rec.h : []).filter((h) => h && typeof h === "object" && !Array.isArray(h));
             const hid = "a" + x.id; if (rec.h.some((h) => h.i === hid)) return;
+            const ab = Math.max(rankedBest(rec), accOk(sc.acc) ? sc.pm : 0);   // before the history is cut to its last 24
             rec.h.push({ i: hid, d: day, p: sc.pm, a: sc.acc, c: 0, s: BLITZ.secs });
             rec.h.sort((a, b) => String(a.d).localeCompare(String(b.d))); rec.h = rec.h.slice(-BLITZ.hist);
-            rec.n = (+rec.n || 0) + 1; rec.b = Math.max(+rec.b || 0, sc.pm);
+            rec.n = (+rec.n || 0) + 1; rec.b = Math.max(+rec.b || 0, sc.pm); rec.ab = ab;
             fb[x.set] = Math.max(fb[x.set] || 0, sc.pm); fbRight += sc.r;
+            fbXp += factXp(sc.r, cold(x.set) && !(x.dy && daily && daily.set === x.set && today));
             // Fact Blitz of the day: a run started from today's card, on today's set, while tries are left
             if (x.dy && daily && daily.set === x.set && today) {
                 const mine = dailyMine(kid, daily, today);
-                if (!daily.tries || mine.n < daily.tries) kid.fd = { d: today, s: daily.set, n: mine.n + 1, b: Math.max(mine.b, sc.pm) };
+                if (!daily.tries || mine.n < daily.tries) kid.fd = { d: today, s: daily.set, n: mine.n + 1, b: accOk(sc.acc) ? Math.max(mine.b, sc.pm) : mine.b };
             }
         });
         kid.fl = fl;
     }
-    const got = arcadeXp(right, fbRight + factRight, ar.dx, ar.ds || 0), xp = got.xp;   // the class boss still counts Fact Blitz runs only (hits)
+    const got = arcadeXp(right, fbXp + factRight, ar.dx, ar.ds || 0), xp = got.xp;   // the class boss still counts Fact Blitz runs only (hits)
     ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow; ar.wx = (ar.wx || 0) + xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
     return { kid, xp, ar, fb, hits: fbRight };   // hits: right Fact Blitz answers in new runs (the class boss, Dec 16)
 }

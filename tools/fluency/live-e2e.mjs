@@ -61,7 +61,7 @@ await b.goto(BASE + "/board.html?emu");
 await b.waitForSelector(".fbstage", { timeout: 30000 });
 await sleep(1000);
 const boardTxt = await b.textContent("#stage");
-check(boardTxt.includes(code.slice(0, 3) + " " + code.slice(3)) && /\/fact/.test(boardTxt), "the board shows /fact and the code");
+check(boardTxt.includes(code.slice(0, 3) + " " + code.slice(3)) && /\/join/.test(boardTxt), "the board shows /join and the code");
 check(!/Ava|Ben|Cara/.test(boardTxt), "no names on the board");
 await b.screenshot({ path: OUT + "/live-3-board.png" });
 
