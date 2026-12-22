@@ -152,9 +152,18 @@
         if (status && old.contains(status)) {
             mark = document.createComment("status");
             status.parentNode.insertBefore(mark, status);
-            var place = function () { if (phone.matches) $("tbLive").appendChild(status); else mark.parentNode.insertBefore(status, mark.nextSibling); };
+            // Dec 22: the Remote and the Board Builder show this bar only on a phone (body.phone), so on an upright tablet the status
+            // and the board badge (js/presence.js) stay in the page's own header, where they can be seen.
+            var inBar = function () { return wideOnly ? body.classList.contains("phone") : phone.matches; }, isIn = null;
+            var place = function () {
+                var now = inBar(); if (now === isIn) return; isIn = now;
+                var badge = $("liveStatusBtn");
+                if (now) $("tbLive").appendChild(status); else mark.parentNode.insertBefore(status, mark.nextSibling);
+                if (badge) status.after(badge);
+            };
             place();
             if (phone.addEventListener) phone.addEventListener("change", place);
+            if (wideOnly && window.MutationObserver) new MutationObserver(place).observe(body, { attributes: true, attributeFilter: ["class"] });
         }
     }
 

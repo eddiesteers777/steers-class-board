@@ -155,7 +155,7 @@ export function mountPlanFold(api, anchor) {
     function refresh() {
         const p = api.plan(), on = !!(p && p.on);
         tog.setAttribute("aria-pressed", String(on)); tog.querySelector("i").textContent = on ? "On" : "Off";
-        cnt.textContent = on ? "On" : "Off";
+        cnt.textContent = on ? "On" : "Off"; cnt.toggleAttribute("data-off", !on);
         const nx = nextUp(api); line.textContent = nx.line;
         const sc = api.schedules(), sig = sc.map((x) => x.join(":")).join("|");
         if (tsel.dataset.sig !== sig) { tsel.textContent = ""; sc.forEach(([id, n]) => { const o = el("option", null, n); o.value = id; tsel.appendChild(o); }); tsel.dataset.sig = sig; }

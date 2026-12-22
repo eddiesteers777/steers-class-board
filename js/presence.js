@@ -102,7 +102,8 @@ export function startPresence(api) {
     /** Check in now if anything shown has changed since the last check-in (a cheap compare, called often). */
     function changed() { const b = body(); const k = JSON.stringify([b.showing, b.full, b.vis, b.screen, b.period, b.day, b.week, b.panels, b.look, b.conn, b.got.at, b.got.by, b.pong]); if (k !== last) beatSoon(); }
 
-    return { saw, beat, changed, mount: (host) => mountSheet(api, host, id), id };
+    let sheet = null;
+    return { saw, beat, changed, redraw: () => { if (sheet) sheet.redraw(); }, mount: (host) => (sheet = mountSheet(api, host, id)), id };
 }
 
 /* ---------- the Live status sheet on the Remote ---------- */
@@ -124,9 +125,10 @@ function mountSheet(api, host, myId) {
         + '<div class="lsrow"><button class="btn" id="lsPing" type="button">Check now</button><span id="lsPingNote" class="lsnote"></span></div>'
         + '<div id="lsList"></div><p class="lsfoot">The picture on this Remote is drawn from the same saved board state, so if a board below says it has your latest change, it is showing what you see here. A board counts as on when it checked in within the last minute.</p>';
     document.body.appendChild(sheet);
-    const open = (v) => { sheet.hidden = !v; btn.setAttribute("aria-expanded", v ? "true" : "false"); if (v) draw(); };
+    const open = (v) => { sheet.hidden = !v; btn.setAttribute("aria-expanded", v ? "true" : "false"); if (v) { draw(); sheet.querySelector("#lsClose").focus(); } };
     btn.onclick = () => open(sheet.hidden);
-    sheet.querySelector("#lsClose").onclick = () => open(false);
+    sheet.querySelector("#lsClose").onclick = () => { open(false); btn.focus(); };
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) { open(false); btn.focus(); } });
 
     let rows = [], names = {}, state = null, pingAt = 0;
     const path = (p) => `teacher/${api.uid}/${p}`;
@@ -174,15 +176,17 @@ function mountSheet(api, host, myId) {
         const dot = btn.querySelector(".lsdot"), bt = btn.querySelector("#lsBtnText");
         const allGot = boardsOn.length && boardsOn.every(gotIt), cur = newest();
         const young = cur && cur.at && now - cur.at < GRACE && btn.dataset.s === "ok";   // just changed: keep green while boards check in
-        const s = !boardsOn.length ? "bad" : allGot || young ? "ok" : "wait";
+        // Dec 22: cut off or a refused save, this device can't know what the board has, so the badge doesn't say it is fine
+        const st0 = document.getElementById("status"), cut = (typeof navigator !== "undefined" && navigator.onLine === false) || !!(st0 && st0.dataset.state === "bad");
+        const s = cut || !boardsOn.length ? "bad" : allGot || young ? "ok" : "wait";
         dot.dataset.s = s; btn.dataset.s = s;
         const n = boardsOn.length;
         // Dec 6 UX audit: "Board on" read like "live for students". It means a projector page is connected and has your change.
         // Phones get the short words (css/livestatus.css), since the phone bar is tight.
-        const full = s === "bad" ? "No board" : s === "wait" ? "Catching up" : (n === 1 ? "Board connected" : n + " boards connected");
-        const shortW = s === "bad" ? "No board" : s === "wait" ? "Catching up" : (n === 1 ? "Connected" : n + " connected");
+        const full = cut ? "Not connected" : s === "bad" ? "No board" : s === "wait" ? "Catching up" : (n === 1 ? "Board connected" : n + " boards connected");
+        const shortW = cut ? "Offline" : s === "bad" ? "No board" : s === "wait" ? "Catching up" : (n === 1 ? "Connected" : n + " connected");
         if (bt.dataset.t !== full) { bt.dataset.t = full; bt.innerHTML = ""; const a = document.createElement("span"), b = document.createElement("span"); a.className = "lsl"; b.className = "lss"; a.textContent = full; b.textContent = shortW; bt.append(a, b); }
-        btn.title = (s === "bad" ? "No board is on" : s === "wait" ? "The board doesn't have your latest change yet" : n === 1 ? "The board is on and has your latest change" : "All " + n + " boards are on and have your latest change") + ". Tap for Live status.";   // Slides shows the dot alone (css/slidedit.css), so the words show on hover
+        btn.title = (cut ? "This device can't confirm what the board is showing right now" : s === "bad" ? "No board is on" : s === "wait" ? "The board doesn't have your latest change yet" : n === 1 ? "The board is on and has your latest change" : "All " + n + " boards are on and have your latest change") + ". Tap for Live status.";   // Slides shows the dot alone (css/slidedit.css), so the words show on hover
         if (sheet.hidden) return;
         // the newest change, and who has it
         let ack = "";
@@ -215,5 +219,5 @@ function mountSheet(api, host, myId) {
                 + '<p class="lswhere">' + esc(where) + "</p>" + (st !== "off" ? '<p class="lswhat">' + esc(what) + '</p><p class="lspanels">' + esc(panels) + "</p>" : "") + conn + tick + "</div>";
         }).join("") : "<p>No screens have checked in yet.</p>";
     }
-    return { open };
+    return { open, redraw: draw };
 }

@@ -64,7 +64,7 @@
         <details class="menu acct"><summary>Menu</summary><div class="pop"><a href="index.html">Home</a><a href="board.html" target="_blank" rel="noopener">Open the board</a><a href="remote.html">Remote</a><a href="lesson.html">Quick lesson</a><a href="seats.html">Seating charts</a><a href="games.html">Game Library</a><button id="signOut" type="button">Sign out</button></div></details>
     </header>
     <!-- Dec 12: the Pages card on wide screens (≥1000px); on phones this page keeps its own Menu -->
-    <script src="js/topbar.js?v=7" data-wide-only></script>
+    <script src="js/topbar.js?v=9" data-wide-only></script>
     <div class="cbody sbody">
         <aside class="srail" aria-label="Board Builder">
             <nav class="ssteps" id="steps" role="tablist" aria-label="Build steps"></nav>
@@ -110,8 +110,8 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=327";
-        import { studio } from "./js/studio.js?v=94";
+        import { startApp } from "./js/boardApp.js?v=328";
+        import { studio } from "./js/studio.js?v=95";
         const q = new URLSearchParams(location.search);
         if (q.has("demo")) {
             // ?demo: the made-up sample week on this device only, nothing saved (for trying it and for tests).

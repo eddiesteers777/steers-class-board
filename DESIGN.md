@@ -175,6 +175,9 @@ simpler, one less thing.
   follows a zoom.
 - **Restraint.** No new fonts, colours, shadows, gradients or corner styles without asking Eddie (the Nov 23 skin is the approved set, plus the Aurora glow, Nov 27).
 - **Motion is quick and quiet.** About 240–260ms, never bouncy, and off for reduced-motion.
+- **The games side** (Dec 21, `gamehome.html`, `gamehost.html`, `<html data-games>`): the same tokens and the same game engine
+  (`js/liveRoom.js`), never a copy. What a plan can't use stays visible, greyed, with "Games Plus" in words. No prices, no
+  countdowns, no upsell pop-ups, and a student never sees a plan.
 - **Student privacy.** Nothing a student could be identified by goes on the board unless the
   teacher puts it there (name picker, groups, the Seating Chart screen). No student data in this public repo, ever.
 

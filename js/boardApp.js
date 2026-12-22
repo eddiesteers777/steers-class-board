@@ -27,13 +27,13 @@ import { senseIdle } from "./roomSense.js?v=2";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=60";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=147";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=148";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=59";
 import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink, slideCard } from "./planLink.js?v=3";
-import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
+import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=7";
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=40";
 import { mountCodes, syncCodes } from "./codesRemote.js?v=3";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
@@ -41,6 +41,7 @@ import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanD
 import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=26";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
+import { packLists, unpackLists } from "./nestLists.js?v=1";   // Dec 22: Firestore refuses a list inside a list
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -81,6 +82,10 @@ const SCREENS = [["seats", "Seating Chart"], ["agenda", "Weekly Agenda"], ["toda
 const DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 // Each period and the class plan it follows.
 let PERIODS = PACK_PERIODS;
+/* Dec 22: a week without this period's class (Week 0 has no 7th) shows another period; the one you were on comes back with the
+   next week that has it, instead of leaving 1st period up in 5th. */
+let awayPeriod = "";
+const backToPeriod = () => { if (awayPeriod && W().classes[classOf(awayPeriod)]) { S.period = awayPeriod; S.cls = classOf(awayPeriod); awayPeriod = ""; } };
 const classOf = (period) => (PERIODS.find((p) => p[0] === period) || PERIODS[0])[1];
 const ROUND = 240, GAP = 10, CHECK = 600;   // speed dating: 4:00 rounds, 10 s to rotate; 10:00 to go over the master problems
 const PRESETS = [1, 2, 3, 5, 10, 15];
@@ -93,6 +98,8 @@ const isSchoolDay = () => { const n = new Date().getDay(); return n >= 1 && n <=
 const realDay = () => (isSchoolDay() ? new Date().getDay() - 1 : 0);   // today's weekday, 0 = Monday
 const FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 let synced = false;   // false until the saved board state has arrived, so the wrong day is never drawn first
+/** Does the week on screen hold today's real date? (A week with no Monday on file is taken at its word.) */
+const weekHasToday = () => { const m = W().monday; if (!m) return true; const d = new Date(m + "T12:00:00"); d.setDate(d.getDate() + 6); const e = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10), t = localIso(); return m <= t && t <= e; };
 function defaultWeek() {
     const today = localIso();
     let pick = WEEKS[0];
@@ -173,7 +180,7 @@ function writer(path) {
         if (busy || !next) return;
         const x = next; next = null; busy = true;
         (async function () {
-            try { await store.save(path, x); } catch (e) { saveFailedAt = Date.now(); setStatus("Could not save (" + ((e && e.code) || "connection") + "). The board did not change."); }
+            try { await store.save(path, state ? packLists(x) : x); } catch (e) { saveFailedAt = Date.now(); setStatus("Could not save (" + ((e && e.code) || "connection") + "). The board did not change."); }
             busy = false;
             if (next) later();   // changes made while that save was out
         })();
@@ -218,6 +225,7 @@ function setStatus(t) {
     const st = t === LIMIT_STATUS ? "wait" : t === LIMIT_DOWN ? "bad" : (t === "Connected" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
     // data-long: a message to read (not just "Connected" or the first "Connecting…"); a phone gives it its own row
     const s = $("status"); if (s) { s.textContent = t; s.dataset.state = st; s.dataset.long = st === "ok" || t.startsWith("Connecting") || t.startsWith("Syncing") ? "" : "1"; }
+    if (presence && presence.redraw) presence.redraw();   // the board badge never stays green while this device is cut off
     // The board view hides the header, so a lost connection shows as a small pill in the corner instead.
     const pill = $("connPill"); if (pill) { pill.hidden = st === "ok" || !synced; pill.textContent = st === "bad" ? "Offline \u00b7 showing the saved lesson \u00b7 reconnecting\u2026" : "Connecting\u2026"; }
 }
@@ -285,7 +293,7 @@ const planApi = { S, el, now, push: () => push(), mode: () => mode, today: () =>
     layouts: () => SCENES.filter((sc) => !(mode === "sub" && sc.guestless)).concat(S.tools.scenes || []),
     screenOk: (id) => screenOk(id), applyScene: (sc) => applyScene(S, sc, toolApi),
     goPeriod: (p) => {   // the bell for another period: its class, today's lesson, from the top
-        if (!W().classes[classOf(p)]) return; S.period = p; S.cls = classOf(p);
+        if (!W().classes[classOf(p)]) return; awayPeriod = ""; S.period = p; S.cls = classOf(p);
         if (isSchoolDay() && (S.week !== defaultWeek() || S.day !== realDay())) { const dw = defaultWeek(); if (WEEKS.find((w) => w.id === dw).classes[S.cls]) { S.week = dw; S.day = realDay(); } }
         resetPos();
         dayBoard();   // the new class's lesson board first, so the timeline step that called this still sets the screen and panels
@@ -866,14 +874,15 @@ function buildControls() {
     seg($("days"), DK.map((k, i) => [i, k]), S.day, (i) => { S.day = i; resetPos(); push(); });
     {   // Mark the real day, and say so plainly whenever the board is showing a different one.
         const rd = realDay(), thisWeek = S.week === defaultWeek(), btn = $("days").children[rd];
-        if (isSchoolDay() && thisWeek && btn) btn.classList.add("istoday");
+        if (isSchoolDay() && thisWeek && btn && weekHasToday()) btn.classList.add("istoday");
         let nt = $("notToday"); if (!nt) { nt = el("div", "nottoday"); nt.id = "notToday"; nt.setAttribute("role", "status"); }
         { const at = $("days").closest(".flowtop") || $("days"); if (nt.previousElementSibling !== at) at.after(nt); }   // its own line, under the days (and the phone's day row)
         const nk = [S.week, S.day, rd, localIso()].join("|");   // closed with the X: stays closed until the week or day shown changes
-        nt.hidden = !isSchoolDay() || (thisWeek && S.day === rd) || notTodayShut === nk; nt.textContent = "";
+        const old = thisWeek && !weekHasToday();   // Dec 22: the newest week there is, but not this week: say so instead of marking a day as today
+        nt.hidden = !isSchoolDay() || (thisWeek && !old && S.day === rd) || notTodayShut === nk; nt.textContent = "";
         if (!nt.hidden) {
-            nt.appendChild(el("span", null, "Showing " + (thisWeek ? "" : W().label + ", ") + FULL[S.day] + ". Today is " + FULL[rd] + "."));
-            const b = el("button", null, "Go to today"); b.type = "button"; b.onclick = () => { S.week = defaultWeek(); S.day = rd; resetPos(); push(); }; nt.appendChild(b);
+            nt.appendChild(el("span", null, old ? "Showing " + W().label + ". No lesson for this week yet." : thisWeek ? "Showing " + FULL[S.day] + ". Today is " + FULL[rd] + "." : "Showing " + W().label + ", not this week."));
+            const b = el("button", null, "Go to today"); b.type = "button"; b.onclick = () => { S.week = defaultWeek(); S.day = rd; backToPeriod(); resetPos(); push(); }; if (!old) nt.appendChild(b);
             const x = el("button", "ntx", "\u00d7"); x.type = "button"; x.setAttribute("aria-label", "Keep showing " + FULL[S.day] + " and close this note");
             x.onclick = () => { notTodayShut = nk; try { sessionStorage.setItem("anchorboard-nottoday", nk); } catch (e) { /* this visit only */ } nt.hidden = true; fit(); }; nt.appendChild(x);
         }
@@ -887,6 +896,7 @@ function buildControls() {
         if (!groups.has(n)) { const g = document.createElement("optgroup"); g.label = ["", "1st", "2nd", "3rd", "4th"][n] + " nine weeks"; groups.set(n, g); sel.appendChild(g); }
         groups.get(n).appendChild(o); });
     sel.value = w.id; $("weekField").hidden = WEEKS.length < 2;
+    if (synced) requestAnimationFrame(() => document.body.classList.remove("boot"));   // the Remote's first-load shapes (css/remote.css) step aside once the controls are real
     const fn = $("flowNext"); if (fn) { fn.textContent = stepLabel(); fn.disabled = fn.textContent === "Next" && !nextScreen(1); $("flowBack").disabled = S.screen === screenOrder()[0]; }
     const fbk = $("flowBlank"), ftm = $("flowTimer");
     if (fbk) { const on = S.screen === "blank"; fbk.classList.toggle("on", on); fbk.setAttribute("aria-pressed", String(on)); }
@@ -940,14 +950,14 @@ let shelfApplied = "";
 function fit() {
     const w = $("wrap"), st = $("stage");
     document.body.classList.toggle("phone", isPhone()); document.body.classList.toggle("mirror", phoneMirror());
-    if (isPhone() && !phoneHeadDone) phoneHeader();
+    if (isPhone() && !phoneHeadDone) phoneHeader(); else seatMenu();
     const mir = phoneMirror(), Wd = mir ? 1280 : w.clientWidth - 16, H = mir ? 720 : w.clientHeight - 16;
     if (Wd < 50 || H < 50) return;
     const se = synced ? shelfEm() : 0;
     let sw = Math.min(Wd / (1 + se / 52), H * 16 / 9), sh = sw * 9 / 16;
     if (!mir && Wd < 700) { sw = Wd; sh = Math.max(440, Math.round(window.innerHeight * 0.82)); }
     if (mir) {   // shrink the board-size stage (and its shelf) to the phone's width, or its height in Board view
-        const full = sw + (se ? (se - 0.6) * Math.max(9, sw / 52) + 6 : 0), aw = w.clientWidth - 8, ah = document.body.classList.contains("board") ? w.clientHeight - 8 : Infinity;
+        const full = sw + (se ? (se - 0.6) * Math.max(9, sw / 52) + 6 : 0), aw = w.clientWidth - 8, ah = document.body.classList.contains("board") ? w.clientHeight - 8 : Infinity;   // on its side the board gets a column of its own (css/remote.css), so the width still sizes it
         const k = Math.min(aw / full, ah / sh);
         w.style.setProperty("--mk", k); w.style.setProperty("--shx", ((sw + 0.6 * Math.max(9, sw / 52)) * k) + "px");
         w.style.setProperty("--mx", Math.max(4, (w.clientWidth - full * k) / 2) + "px"); w.style.height = Math.round(sh * k + 8) + "px";
@@ -1091,13 +1101,21 @@ function soundPanel() {
    side by side. Music and Board view move into the menu. Done once (a phone stays a phone): at load, or on the first
    fit that finds a phone, should the page have opened at another size. */
 let phoneHeadReady = false, phoneHeadDone = false;
+/** Dec 22: on a phone the Remote's menu sits in the top bar as three dots, and goes back to the page's own header otherwise. */
+function seatMenu() {
+    if (studio || !phoneHeadDone) return;
+    const acct = document.querySelector("details.acct"), own = document.querySelector("header.cbar:not(.tb-bar)"), live = $("tbLive"); if (!acct || !own || !live) return;
+    if (isPhone()) { if (acct.parentNode !== live.parentNode) live.after(acct); } else if (acct.parentNode !== own) own.appendChild(acct);
+    const s = acct.querySelector("summary"); if (s) s.setAttribute("aria-label", isPhone() ? "More on this phone" : "Menu");
+}
 function phoneHeader() {
     if (!phoneHeadReady || phoneHeadDone || !isPhone()) return;
     phoneHeadDone = true;
     const acct = document.querySelector(".cbar details.acct"), pop = acct && acct.querySelector(".pop"); if (!pop) return;
     const sum = acct.querySelector("summary"); if (sum) { sum.textContent = "Menu"; sum.classList.add("phmenu"); sum.setAttribute("aria-label", "Menu"); }
-    const top = [el("p", "pophead", "This phone"), $("boardBtn"), $("musicBtn"), el("p", "pophead", "Pages")].filter(Boolean);
+    const top = [el("p", "pophead", "This phone"), $("boardBtn"), $("musicBtn"), el("p", "pophead phdup", "Pages")].filter(Boolean);
     pop.prepend(...top);
+    seatMenu();
     if ($("boardBtn")) $("boardBtn").textContent = "Full-screen board";
     {   // Reload: an app opened from the Home Screen has no browser reload button
         const r = el("button", null, "Reload"); r.id = "phReload"; r.type = "button"; r.onclick = () => location.reload(); ($("musicBtn") || $("boardBtn")).after(r);
@@ -2244,7 +2262,7 @@ function lessonFollow() {
         nextLabel: () => stepLabel(), screenName: () => (lessonSpot.isAdded() ? "Your screen" : screenName(S.screen)),
         lessonScreens, pickScreen: (id) => { if (id === "deck") { if (S.screen !== "deck") { slEnter(1); push(); } } else if (id === "canvas") { spotGo((spotDeck() || { n: 0 }).n); } else pickScreen(id); },
         periods: () => { const o = $("periodSel"); return o && o.options.length ? Array.from(o.options).map((x) => [x.value, x.textContent]) : PERIODS.map((p) => [p[0], p[0] + " period"]); },
-        setPeriod: (v) => { if (v === S.period) return; S.period = v; S.cls = classOf(v); resetPos(); push(); },
+        setPeriod: (v) => { if (v === S.period) return; awayPeriod = ""; S.period = v; S.cls = classOf(v); resetPos(); push(); },
         slEditHref: () => slEditHref(),
     };
 }
@@ -2616,9 +2634,9 @@ function applyState(d) {
     ["week", "cls", "screen"].forEach((k) => { if (typeof d[k] === "string") S[k] = d[k]; });
     // A private week (Quick lesson, Week Review) may not have loaded yet: show the default week for now and switch once it arrives.
     if (!WEEKS.some((w) => w.id === S.week)) { lateWeek = typeof d.week === "string" ? d.week : ""; S.week = defaultWeek(); } else lateWeek = "";
-    if (typeof d.period === "string" && PERIODS.some((p) => p[0] === d.period)) { S.period = d.period; S.cls = classOf(d.period); }
+    if (typeof d.period === "string" && PERIODS.some((p) => p[0] === d.period)) { if (d.period !== S.period) awayPeriod = ""; S.period = d.period; S.cls = classOf(d.period); }
     else { const m = PERIODS.find((p) => p[1] === S.cls); if (m && classOf(S.period) !== S.cls) S.period = m[0]; }
-    if (!W().classes[S.cls]) { S.cls = Object.keys(W().classes)[0]; const m = PERIODS.find((p) => p[1] === S.cls); if (m) S.period = m[0]; }
+    if (!W().classes[S.cls]) { if (!awayPeriod) awayPeriod = S.period; S.cls = Object.keys(W().classes)[0]; const m = PERIODS.find((p) => p[1] === S.cls); if (m) S.period = m[0]; }
     if (!SCREENS.some((x) => x[0] === S.screen)) S.screen = "today";
     if (typeof d.day === "number" && d.day >= 0 && d.day < 5) S.day = d.day;
     if (typeof d.prob === "number") S.prob = d.prob; S.show = !!d.show; S.seatFirst = !!d.seatFirst;
@@ -2743,7 +2761,7 @@ function flowLabel() {
 let wake = null;
 async function keepAwake() { try { if ("wakeLock" in navigator && !wake && document.visibilityState === "visible") { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (e) { /* not supported or not allowed: the screen follows the device's own sleep setting */ } }
 
-window.addEventListener("error", (e) => setStatus("Error: " + (e.message || "script problem")));
+window.addEventListener("error", (e) => /ResizeObserver loop/.test(e.message || "") ? 0 : setStatus("Error: " + (e.message || "script problem")));
 window.addEventListener("unhandledrejection", (e) => setStatus("Error: " + ((e.reason && (e.reason.code || e.reason.message)) || "request failed")));
 
 let serverAt = 0;   // last time the server answered for board/state (a live snapshot or a direct read)
@@ -2789,9 +2807,9 @@ export async function startApp(opts) {
         let idleT = 0; const wake = () => { document.body.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if (document.body.classList.contains("board") && !document.querySelector(".mathmenu,.mathpanel")) document.body.classList.add("idle"); }, 4000); };
         ["pointermove", "pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, wake, true)); wake();
     }
-    $("periodSel").onchange = function () { S.period = this.value; S.cls = classOf(this.value); resetPos(); push(); };
+    $("periodSel").onchange = function () { awayPeriod = ""; S.period = this.value; S.cls = classOf(this.value); resetPos(); push(); };
     document.addEventListener("click", (e) => { document.querySelectorAll("details.acct[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
-    $("weekSel").onchange = function () { autoWeekUntil = 0; S.week = this.value; resetPos(); push(); };
+    $("weekSel").onchange = function () { autoWeekUntil = 0; const wk = this.value, per = S.period; S.week = wk; if (!W().classes[S.cls] && !awayPeriod) awayPeriod = per; backToPeriod(); resetPos(); push(); };
     $("boardBtn").onclick = () => { if (mode === "remote" && !studio && !tvView && !isPhone() && $("spotApp")) { setRemoteSpot(true); return; }   // Nov 30, Eddie: Board view is Spotlight now
         document.body.classList.add("board"); unlockSound(); try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ok */ } fit(); soundSync(); };
     /* One controls screen (Eddie, Nov 24): Show controls on Open Board (board.html) goes to the Remote, the same place as the
@@ -3009,12 +3027,16 @@ export async function startApp(opts) {
     // version as soon as one is out (js/versionLock.js), so the two always draw a slide the same way.
     if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=2").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
     if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 2.5 min and soon after a change, and answer the Remote's "Check now"
-        import("./presence.js?v=8").then((m) => {
+        import("./presence.js?v=9").then((m) => {
             presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now, latest: () => shown,
                 snap: () => ({ screen: S.screen, screenName: screenName(S.screen), period: S.period, day: DK[S.day] || "", week: S.week,
                     panels: PANEL_LIST.filter(([k]) => S.tools.on[k]).map((x) => x[1]), look: [S.look.theme, S.look.bg, S.look.fx].join(" "), conn: ($("status") || {}).textContent || "" }) });
             if (shown.at) presence.saw(shown.by, shown.at);
-            if (mode === "remote" && $("status")) presence.mount($("status").nextSibling);   // right after the Live pill
+            if (mode === "remote" && $("status")) {
+                // Dec 22: on a phone js/topbar.js keeps the dot in the top bar, and with nothing after it there the badge was
+                // never made, so phones and upright tablets could not open Live status. End of the row works everywhere.
+                const st = $("status"), end = document.createComment("live status"); st.after(end); presence.mount(end);
+            }
             setInterval(() => presence.changed(), 1500);
         }).catch(() => { /* Live status is extra: the board works without it */ });
     }
@@ -3071,7 +3093,8 @@ export async function startApp(opts) {
         // One missed check only wakes the connection; "Not connected" needs two in a row (a phone's slow answer is not a lost board).
         if (!(await store.reachable("board/state"))) { if (++misses >= 2) lost(); store.kick && store.kick(); } else { misses = 0; serverAt = Date.now(); }
     }, 5000);
-    store.watch("board/state", (snap) => {
+    store.watch("board/state", (raw) => {
+        const snap = raw.data ? Object.assign({}, raw, { data: unpackLists(raw.data) }) : raw;
         if (!snap.fromCache) serverAt = Date.now();
         if (!gotServer && !snap.fromCache) { gotServer = true; mark("board-server", ms()); setTimeout(askSkew, 1500); }
         if (snap.fromCache) { if (!cacheSince) cacheSince = Date.now(); } else if (!guest) live();
