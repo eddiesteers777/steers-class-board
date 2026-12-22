@@ -101,7 +101,7 @@
         import { STANDARDS } from "./data/standards.js?v=68";
         import { parseCsv, rowsToRosters, firstNames as shortNames } from "./js/rosterImport.js?v=2";   // Dec 16: first names only (a repeated first name keeps its initial)
         import { mountFirstNames } from "./js/firstNamesPage.js?v=2";
-        import { askRoster } from "./js/rosterCare.js?v=1";   // Dec 22: each student keeps their own Student hub record when names change
+        import { askRoster } from "./js/rosterCare.js?v=2";   // Dec 22: each student keeps their own Student hub record when names change
         import { saveChecked } from "./js/saveCheck.js?v=3";   // Dec 11: Save rosters no longer waits forever on a stalled connection
         const KEYS = PERIODS.map((p) => p[0]), $ = (id) => document.getElementById(id), boxes = {};
         const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };

@@ -33,7 +33,7 @@ export const freshHasText = (std) => templatesFor(std).some((t) => !isPic(t.id))
 /** One fresh problem as a game question: { std, q, a, ch, st, t, lvl }. */
 export function gameQ(p) {
     const ch = (p.ch || []).map(typed);
-    return { std: p.std, part: p.part || "", q: shown(p.q).slice(0, 400), a: typed(p.a).slice(0, 200), ch, st: (p.st || []).map((t) => String(t).replace(/§/g, "$").slice(0, 200)).slice(0, 4), t: p.t, lvl: p.lvl };
+    return { std: p.std, part: p.part || "", q: shown(p.q).slice(0, 600), a: typed(p.a).slice(0, 200), ch, st: (p.st || []).map((t) => String(t).replace(/§/g, "$").slice(0, 200)).slice(0, 4), t: p.t, lvl: p.lvl };
 }
 
 const hash = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };

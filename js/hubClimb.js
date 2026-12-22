@@ -11,7 +11,7 @@
 import * as C from "./climbCore.js?v=1";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=3";
-import { mathText } from "./vaultCore.js?v=79";
+import { mathText } from "./vaultCore.js?v=80";
 import { withFigures } from "./figures.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
