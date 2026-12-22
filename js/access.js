@@ -12,6 +12,7 @@
 import { db } from "./firebase.js";
 import { doc, getDocFromServer, getDocsFromServer, collection, setDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { cleanEmail, decideAccess } from "./accessRules.js?v=1";
+import { planOf, gamesPageOk, GAMES_HOME, PLANS } from "./plans.js?v=1";
 
 const memoKey = (uid) => "anchor-access:" + uid;
 export function rememberedAccess(uid) { try { return localStorage.getItem(memoKey(uid)) || ""; } catch { return ""; } }
@@ -36,14 +37,15 @@ async function askAccess(user) {
     if (user.isAnonymous) return "guest";
     const email = cleanEmail(user.email);
     const verified = user.emailVerified === true && !!email;
-    let hash = "", entry = "error";
+    let hash = "", entry = "error", data = null;
     try { hash = email ? await sha256hex(email) : ""; } catch { /* no crypto: can't be the owner here */ }
     let r = decideAccess({ anonymous: false, verified, hash, entry: "error" });
     if (r !== "owner" && email) {
-        try { entry = (await withTimeout(getDocFromServer(doc(db, "access", email)), 6000)).exists(); }
+        try { const s = await withTimeout(getDocFromServer(doc(db, "access", email)), 6000); entry = s.exists(); data = entry ? s.data() : null; }
         catch { entry = "error"; }   // permission-denied (rules not live yet), offline or slow: can't tell
         r = decideAccess({ anonymous: false, verified, hash, entry });
     }
+    if (r === "owner" || r === "approved") keepPlan(user.uid, planOf(data, r === "owner"));
     try {
         if (r === "owner" || r === "approved") localStorage.setItem(memoKey(user.uid), r);
         else if (r === "waiting") localStorage.removeItem(memoKey(user.uid));
@@ -51,18 +53,37 @@ async function askAccess(user) {
     return r;
 }
 
+/* ---------- plans (js/plans.js, Dec 21) ----------
+   A games account (Games Free, Games Plus) that opens any other page of the site goes to the games home. Every other
+   account answers "full" here and nothing changes for it. */
+const planKey = (uid) => "anchor-plan:" + uid, plans = new Map();
+function keepPlan(uid, plan) {
+    plans.set(uid, plan);
+    try { if (plan.k === "full") localStorage.removeItem(planKey(uid)); else localStorage.setItem(planKey(uid), plan.k); } catch { /* storage unavailable */ }
+    if (plan.k !== "full" && typeof location !== "undefined" && !gamesPageOk(location.pathname)) location.replace(GAMES_HOME);
+}
+/** This account's plan, once checkAccess has answered. Offline: the one this device remembers for a games account; null when it can't be told. */
+export async function myPlan(user) {
+    const a = await checkAccess(user); if (plans.has(user.uid)) return plans.get(user.uid);
+    if (a === "waiting") return null;
+    let k = ""; try { k = localStorage.getItem(planKey(user.uid)) || ""; } catch { /* storage unavailable */ }
+    return k && PLANS[k] ? PLANS[k] : rememberedAccess(user.uid) ? PLANS.full : null;
+}
+
 /* ---------- the Teacher access page (owner only; the rules refuse anyone else) ---------- */
 const ms = (t) => (t && typeof t.toMillis === "function" ? t.toMillis() : Number(t) || 0);
 
 export async function listApproved() {
     const q = await getDocsFromServer(collection(db, "access"));
-    return q.docs.map((d) => ({ email: d.id, at: ms(d.data().at), from: d.data().from || "added", note: d.data().note || "" }))
+    return q.docs.map((d) => ({ email: d.id, at: ms(d.data().at), from: d.data().from || "added", note: d.data().note || "", plan: d.data().plan || "" }))
         .sort((a, b) => b.at - a.at);
 }
-export async function approve(email, from = "added", note = "") {
+/** plan: "" (the full Anchor Board), "games" or "plus" (js/plans.js). Saving an address again changes its plan. */
+export async function approve(email, from = "added", note = "", plan = "") {
     const e = cleanEmail(email); if (!e) throw new Error("not an email address");
     const data = { email: e, at: serverTimestamp(), from: from === "waitlist" ? "waitlist" : "added" };
     const n = String(note || "").trim().slice(0, 80); if (n) data.note = n;
+    if (plan === "games" || plan === "plus") data.plan = plan;
     await setDoc(doc(db, "access", e), data);
     return e;
 }
