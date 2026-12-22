@@ -16,7 +16,7 @@ import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST, MAX_SCENES,
 import { SCENES, sceneActive, applyScene, saveScene, panelOn, panelOff, panelToggle, PANEL_INFO, labelOf, icon, LOOK_THEMES, LOOK_BGS, LOOK_PHOTOS, bgName, LOOK_PRESETS,
     presetTile, photoPicker, photoGroupNow, gradOf, themeCols, MARKS, EFFECTS, FX_AMOUNTS } from "./panels.js?v=74";
 import { markUrl } from "./marks.js?v=2";
-import { addStepAndEdit } from "./bellPlan.js?v=6";
+import { addStepAndEdit } from "./bellPlan.js?v=7";
 import { effectSample } from "./effects.js?v=3";
 import { STICKER_SETS, WORDS, WORD_COLORS, MAX_STICKERS, makeSticker, stickerFace, cleanSticker } from "./stickers.js?v=1";
 

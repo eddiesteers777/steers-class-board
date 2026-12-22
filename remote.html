@@ -19,7 +19,7 @@
     <link rel="modulepreload" href="js/boardStore.js?v=63">
     <!-- Dec 17: the board code and its first imports load side by side, not one after another (keep these ?v= in step
          with the imports in js/boardApp.js and the startApp import below) -->
-    <link rel="modulepreload" href="js/boardApp.js?v=325">
+    <link rel="modulepreload" href="js/boardApp.js?v=326">
     <link rel="modulepreload" href="js/boardTools.js?v=101">
     <link rel="modulepreload" href="js/panels.js?v=74">
     <link rel="modulepreload" href="data/weeks.js?v=64">
@@ -56,8 +56,11 @@
     <link rel="stylesheet" href="css/spotlight.css?v=16">
     <link rel="stylesheet" href="css/lnpanel.css?v=7">
     <link rel="stylesheet" href="css/topbar.css?v=5">
+    <link rel="stylesheet" href="css/remote.css?v=1">
 </head>
 <body class="console">
+    <!-- The phone layout from the first paint (the same rule as isPhone in js/boardApp.js), so nothing jumps when the board loads. boot: quiet shapes until the controls are real, 6 s at most -->
+    <script>(function(){document.body.classList.add("boot");setTimeout(function(){document.body.classList.remove("boot")},6000);try{var d=document.documentElement,w=d.clientWidth||innerWidth,h=d.clientHeight||innerHeight,t=Math.min(screen.width,screen.height)<600&&(matchMedia("(pointer: coarse)").matches||navigator.maxTouchPoints>0);if((Math.min(w,h)<600&&w<1000)||t){document.body.classList.add("phone");if(localStorage.getItem("anchorboard-phone-mirror")!=="off")document.body.classList.add("mirror")}}catch(e){}})()</script>
     <header class="cbar">
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <label class="field"><span>Period</span><select id="periodSel" aria-label="Period"></select></label>
@@ -68,7 +71,7 @@
         <details class="menu acct"><summary>Menu</summary><div class="pop"><a href="index.html">Home</a><a href="studio.html">Board Builder</a><a href="link.html">Show on another screen</a><a href="rosters.html">Rosters</a><a href="seats.html">Seating charts</a><button id="signOut" type="button">Sign out</button></div></details>
     </header>
     <!-- Dec 12: the Pages card on wide screens (≥1000px); on phones this page keeps its own Menu -->
-    <script src="js/topbar.js?v=7" data-wide-only></script>
+    <script src="js/topbar.js?v=9" data-wide-only></script>
     <div class="cbody">
         <nav class="rail" aria-label="Board controls">
             <p class="railh">Screens</p>
@@ -106,7 +109,7 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=325";
+        import { startApp } from "./js/boardApp.js?v=326";
         startApp({ mode: "remote" });
         import("./js/boardStore.js?v=63").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=59")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         // Dec 17 (Gemini audit): the recorder loads the first time Record a lesson is opened, not on every page load
