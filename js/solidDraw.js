@@ -22,7 +22,7 @@ export function camera(sc, yaw, pitch, w, h) {
         sc.objs[0].polys.forEach((P) => P.p.forEach((q) => { const r = rot(q); if (r[0] < x0) x0 = r[0]; if (r[0] > x1) x1 = r[0]; if (r[1] < y0) y0 = r[1]; if (r[1] > y1) y1 = r[1]; if (r[2] > z1) z1 = r[2]; }));
         cx = mix(cx, (x0 + x1) / 2, m); cy = mix(cy, (y0 + y1) / 2, m); hx = mix(hx, (x1 - x0) / 2, m); hy = mix(hy, (y1 - y0) / 2, m); near = mix(near, z1, m);
     }
-    const pad = Math.max(24, Math.min(w, h) * 0.085), kx = w / (w - 2 * pad), ky = h / (h - 2 * pad);   // room for the size labels round the edge
+    const pad = Math.max(24, Math.min(w, h) * (0.085 + 0.04 * m)), kx = w / (w - 2 * pad), ky = h / (h - 2 * pad);   // room for the size labels round the edge
     const dist = Math.max((hx / asp) * kx, hy * ky) / TAN + near * 0.6, f = h / 2 / TAN;
     const off = sc.objs.map((o) => [o.at[0] - cx, o.at[1] - cy, 0]);
     return { rot, off, dist, w, h, put: (i, q) => { const r = rot(q), k = f / (dist - r[2] - off[i][2]); return [w / 2 + (r[0] + off[i][0]) * k, h / 2 - (r[1] + off[i][1]) * k, r[2], k]; } };
