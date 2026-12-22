@@ -11,18 +11,18 @@
    between redraws of the board's panels, so a redraw never drops a drag, a half-typed equation or a spin in flight.
    A drag only moves things on this screen; the shared state is written once, when the finger lifts.
 ========================================== */
-import * as M from "./manipCore.js?v=31";
+import * as M from "./manipCore.js?v=32";
 import { makeCalc } from "./calcPanel.js?v=1";
 import { makeGraph } from "./graphPanel.js?v=1";
 import { makeAngle } from "./anglePanel.js?v=1";
-import { makeFn } from "./fnPanel.js?v=13";
+import { makeFn } from "./fnPanel.js?v=14";
 import { makeArea } from "./areaPanel.js?v=2";
 import { makeNl } from "./nlPanel.js?v=3";
 import { makeSys } from "./sysPanel.js?v=4";
 import { makeScat } from "./scatPanel.js?v=1";
 import { makeTape } from "./tapePanel.js?v=2";
 import { makeVol } from "./volPanel.js?v=2";
-import { makeSol } from "./solidPanel.js?v=1";
+import { makeSol } from "./solidPanel.js?v=2";
 import { makeCirc } from "./circPanel.js?v=1";
 import { makeRatio } from "./ratioPanel.js?v=1";
 import { makeStory } from "./storyPanel.js?v=2";
@@ -32,7 +32,7 @@ import { makePlane } from "./planePanel.js?v=7";
 import * as PL from "./planeCore.js?v=5";
 import { makeNlz } from "./nlzPanel.js?v=3";
 import * as NZ from "./nlzCore.js?v=3";
-import { guessFor, checkGuess } from "./guessCore.js?v=18";
+import { guessFor, checkGuess } from "./guessCore.js?v=19";
 
 let api = null;
 const panels = new Map();

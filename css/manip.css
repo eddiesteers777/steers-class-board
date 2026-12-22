@@ -1022,28 +1022,65 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .cf-g .tk{font-size:12.5px}.cf-g .axl{font-size:14px}.cf-g .cf-ln{stroke-width:3.2}.cf-g .cf-dot{r:4}
 .cf-og .tk{font-size:10.5px}
 
-/* ================= 3D solids (js/solidPanel.js) ================= */
-.sl-q{font-size:.95em;line-height:1.3;text-align:left;padding:.2em 0 .1em}
-.sl-stage{position:relative;width:100%;aspect-ratio:4/3;border-radius:.8em;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,var(--mt-fill2),transparent 72%);border:.06em solid var(--mt-line)}
-.sl-cv{display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
+/* ================= 3D solids (js/solidPanel.js; made over Dec 22) =================
+   The picture leads: it takes the wide column, on its own firm glass so the lesson behind never shows through the solid.
+   Size labels are real text over it, big enough for the back row. */
+.float.tool-sol{width:42em}
+.float.tool-sol.psty{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}   /* so the lesson behind never reads through the steps */
+.mt.mt-sol{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:.45em 1em}
+.sl-q{font-size:1em;line-height:1.25;text-align:left;padding:.1em 0 0}
+.sl-stage{position:relative;width:100%;aspect-ratio:3/2;border-radius:.8em;overflow:hidden;border:.06em solid var(--mt-line);
+  background:radial-gradient(ellipse at 50% 34%,rgba(96,146,232,.3),transparent 70%),rgba(9,21,52,.82)}
+.card.psty.plight .sl-stage{background:radial-gradient(ellipse at 50% 34%,rgba(255,255,255,.95),transparent 74%),rgba(226,235,249,.92)}
+.sl-cv{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab;outline-offset:-.2em}
 .sl-cv:active{cursor:grabbing}
-.sl-tip{position:absolute;left:.7em;bottom:.55em;font-size:.56em;font-weight:650;opacity:.62;pointer-events:none;transition:opacity .4s}
+.sl-cv:focus-visible{outline:.14em solid #8CC8FF;border-radius:.8em}
+.sl-over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sl-l{font-family:var(--ui,system-ui),sans-serif;font-weight:750;fill:currentColor;stroke:rgba(9,21,52,.9);stroke-width:.26em;stroke-linejoin:round;paint-order:stroke;font-variant-numeric:tabular-nums}
+.sl-l.area{fill:#fff;font-weight:800;stroke:none}
+.sl-pill{fill:rgba(9,21,52,.78);stroke:rgba(255,255,255,.35);stroke-width:1}
+.sl-l.ask{fill:var(--mt-amber)}
+.card.psty.plight .sl-l:not(.area){stroke:rgba(255,255,255,.92)}
+
+.sl-tip{position:absolute;left:.9em;bottom:.7em;font-size:.56em;font-weight:650;opacity:.7;pointer-events:none;transition:opacity .4s}
 .sl-tip.off{opacity:0}
-.sl-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:1em;text-align:center;font-size:.7em;opacity:.8}
-.sl-flat{display:flex;align-items:center;gap:.6em;padding:.35em .6em;border-radius:.7em;background:var(--mt-fill);border:.06em solid var(--mt-line)}
-.sl-fsvg{flex:0 0 auto;width:42%;max-width:12em}
-.sl-cut{fill:color-mix(in srgb,var(--mt-amber) 34%,transparent);stroke:var(--mt-amber);stroke-width:2.4;stroke-linejoin:round}
-.sl-none{font-size:12px;opacity:.7}
-.sl-name{flex:1;margin:0;font-size:.8em;font-weight:750;line-height:1.25;opacity:.8}
-.sl-name.ok{color:var(--mt-green);opacity:1}
-.sl-fact{margin:0;font-size:.64em;line-height:1.4;opacity:.85}
-.sl-shapes .mt-b,.sl-cuts .mt-b{font-size:.6em!important}
-.sl-slide{display:flex;flex-direction:column;gap:.2em}
-.sl-range{width:100%;accent-color:var(--mt-amber);height:1.6em;margin:0;touch-action:none}
-.sl-size,.sl-vol{margin:0;font-size:.64em;line-height:1.4;opacity:.85}
-.sl-vol{opacity:1}.sl-vol b{color:var(--mt-green)}
-.sl-vf{font-weight:700}
-@container (max-width:30em){.mt-sol{grid-template-columns:minmax(0,1fr)}}
+.sl-turn{position:absolute;right:.5em;top:.5em;width:2.3em;min-height:2.3em;height:2.3em;padding:0;border-radius:50%}
+.sl-turn svg{width:1.3em;height:1.3em}
+/* under the picture: the slice drawn flat, or the steps */
+.sl-strip{display:flex;align-items:center;gap:.7em;min-height:3.5em;padding:.4em .7em;border-radius:.7em;background:var(--mt-fill);border:.06em solid var(--mt-line)}
+.mt-svg.sl-fsvg{flex:0 0 auto;width:4.6em;overflow:visible}
+.sl-cut{fill:color-mix(in srgb,var(--mt-amber) 40%,transparent);stroke:var(--mt-amber);stroke-width:2.2;stroke-linejoin:round}
+.sl-words{flex:1;min-width:0}
+.sl-name{margin:0;font-size:.82em;font-weight:750;line-height:1.25}
+.sl-name.ok{color:var(--mt-green);font-size:1em}
+.sl-fact{margin:.15em 0 0;font-size:.64em;line-height:1.35;opacity:.88}
+.sl-steps{flex:1;min-width:0;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.18em;font-size:.72em;line-height:1.32;font-variant-numeric:tabular-nums}
+.sl-steps li{opacity:.78}
+.sl-steps li.on{opacity:1;font-weight:700}
+.sl-steps small{display:block;font-size:.88em;font-weight:600;color:currentColor;opacity:.85}
+.sl-steps li.ok{opacity:1;font-weight:800;color:var(--mt-green)}
+/* the side */
+.mt-sol .mt-side{gap:.6em}
+.mt-sol .mt-go{color:#1B1405}   /* dark words on the amber button (.mt button's inherit wins over .mt-go's own color) */
+.sl-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.2em;padding:.2em;border-radius:.85em;background:var(--mt-fill);border:.06em solid var(--mt-line)}
+.mt-b.sl-tab{border-color:transparent;background:none;border-radius:.95em;padding:.3em .3em;font-weight:700;gap:.35em}
+.mt-b.sl-tab svg{width:1.35em;height:1.35em;flex:0 0 auto}
+.mt-b.sl-tab:hover{background:var(--mt-fill2)}
+.mt-b.sl-tab[aria-pressed="true"]{background:var(--mt-acc);color:#fff}
+.sl-shapes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.2em}
+.mt-b.sl-shape{padding:0;aspect-ratio:1;min-height:0;border-radius:.75em}
+.mt-b.sl-shape svg{width:66%;height:66%}
+.mt-b.sl-shape[aria-pressed="true"]{background:var(--mt-acc);border-color:var(--mt-acc);color:#fff}
+.sl-size{margin:-.15em 0 0;font-size:.68em;line-height:1.35;display:flex;flex-direction:column}
+.sl-size b{font-size:1.1em}.sl-size span{opacity:.82}
+.sl-cuts{display:grid;gap:.25em}
+.sl-cuts .mt-b{justify-content:flex-start;font-size:.64em!important;min-height:2.2em}
+.sl-slide{display:flex;flex-direction:column;gap:.1em}
+.sl-range{width:100%;accent-color:var(--mt-amber);height:1.7em;margin:0;touch-action:none}
+.sl-sizes{display:flex;flex-direction:column;align-items:stretch;gap:.25em;padding-top:.5em;border-top:.06em solid var(--mt-line)}
+.sl-sizes .mt-step .mt-sl{flex:1}
+.sl-sizes>.mt-b{align-self:flex-start;margin-top:.15em}
+@container (max-width:30em){.mt.mt-sol{grid-template-columns:minmax(0,1fr)}.sl-cuts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.sl-tip{transition:none}}
 
 /* ---------- This or That (js/totPanel.js, Dec 12) ----------

@@ -20,7 +20,7 @@
                                     constant, linear or not; match a story to its graph (8.F.3, 8.F.5)
      cmp       Compare functions    two functions shown different ways (table, graph, equation, words); which has the
                                     greater rate of change and starting value, and where they meet (8.F.2, 8.F.4)
-     sol       3D solids            turn a cube, prism, pyramid, cylinder, cone or sphere and slice it; name the cross section (7.G.3); the model is js/solidCore.js
+     sol       3D solids            turn a solid, then slice it and name the cross section (7.G.3), unfold it into its net for surface area, or fill it for volume (7.G.6, 8.G.9); the model is js/solidCore.js
      vol       Volume shapes        cylinder, cone and sphere; volume or a missing size, in π or 3.14; a cone is 1/3 of a cylinder (8.G.9)
      circ      Circle lab           roll a circle out to see C = πd; cut it into wedges that make a near rectangle, A = πr² (7.G.4)
      plane     Plane explorer       a map of lettered pins: one pin (where, from (0, 0), flips), two (distance, slope, midpoint,
@@ -37,7 +37,7 @@
    Original Anchor Board tools; the ideas (balance, spinner, counters…) are classroom staples.
 ========================================== */
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
-import { solDefault, cleanSol, solChip } from "./solidCore.js?v=1";
+import { solDefault, cleanSol, solChip, solDone } from "./solidCore.js?v=2";
 import { totDefault, cleanTot, totChip } from "./totCore.js?v=1";
 import { planeDefault, cleanPlane, planeChip } from "./planeCore.js?v=5";
 import { nlzDefault, cleanNlz, nlzChip } from "./nlzCore.js?v=3";
@@ -1709,7 +1709,7 @@ export function mtChip(k, T) {
     if (k === "scat") return { v: scChip(s) };
     if (k === "tape") return { v: tpChip(s), tone: s.s >= 2 ? "green" : "" };
     if (k === "vol") return { v: volChip(s), tone: s.s >= volN(s) ? "green" : "" };
-    if (k === "sol") return { v: solChip(s), tone: s.name ? "green" : "" };
+    if (k === "sol") return { v: solChip(s), tone: solDone(s) ? "green" : "" };
     if (k === "circ") return { v: circChip(s), tone: s.s >= circN(s) ? "green" : "" };
     if (k === "cmp") return { v: cmpChip(s) };
     if (k === "tot") return totChip(s);

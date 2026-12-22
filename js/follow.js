@@ -28,7 +28,7 @@ import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator 
 import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=9";
-import * as PC from "./pushCore.js?v=21";
+import * as PC from "./pushCore.js?v=22";
 import { toolDuo } from "./followDuo.js?v=1";
 import { mountReading, esLine, hdVoice } from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
@@ -531,7 +531,7 @@ function mathKeys(inp) {
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=35"); manip = import("./manipPanels.js?v=32").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=36"); manip = import("./manipPanels.js?v=33").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
 /** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */

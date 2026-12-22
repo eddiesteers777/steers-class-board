@@ -7,7 +7,7 @@
    set the screen and the panels in one tap. All of it lives in S.tools
    inside the shared board state, so the board and the Remote always match.
 ========================================== */
-import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=101";
+import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=102";
 import { setVoice, camBody, tooLoud } from "./roomSense.js?v=2";
 import { hushBody, hushChip } from "./hushHollow.js?v=1";
 import { MARKS, markUrl } from "./marks.js?v=2";
@@ -16,8 +16,8 @@ import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "
 import { cleanStickers } from "./stickers.js?v=1";
 import { findBody, findChip, findTitle } from "./findPanel.js?v=17";
 import { isFind, FIND_KEYS } from "./findCore.js?v=2";
-import { mtBody } from "./manipPanels.js?v=32";
-import { isMt, mtChip } from "./manipCore.js?v=31";
+import { mtBody } from "./manipPanels.js?v=33";
+import { isMt, mtChip } from "./manipCore.js?v=32";
 import { LOOK_THEMES, LOOK_BGS, PHOTO_SECTIONS, LOOK_PHOTOS, DAILY_PHOTOS, dailyPhoto, LOOK_PRESETS, themeCols, gradOf } from "./lookData.js?v=1";
 export { MARKS, EFFECTS, FX_AMOUNTS };
 
@@ -109,7 +109,7 @@ export const PANEL_INFO = {
     scat: "Data on a graph: the trend, outliers, your own trend line and a prediction",
     tape: "Bar models for percent and ratio problems, solved one step at a time",
     vol: "Cylinders, cones and spheres: volume or a missing size, in π or 3.14",
-    sol: "Turn a cube, prism, pyramid, cylinder, cone or sphere, slice it, and name the cross section",
+    sol: "Turn a solid, then slice it, unfold it into its net for surface area, or fill it for volume",
     plane: "A map of lettered pins: where each is, distance, slope and the line between two, a triangle from three, and flips, turns and slides",
     nlz: "Tap the number line for the decimal, the fraction and the distance; zoom ×10 to squeeze √30, π or 1/3 between closer ticks",
     circ: "Roll a circle out to see C = πd, cut it into wedges to see A = πr², and solve circle problems",
