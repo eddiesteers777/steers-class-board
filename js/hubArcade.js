@@ -667,7 +667,7 @@ export function makeArcade(ctx) {
         },
         retry: () => flush(false),
         /** Dec 22: this student is done here (signed out, or someone else signed in). Nothing more is sent from this one; what is kept waits for their next visit. */
-        stop() { over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },
+        stop() { depth.stop(); over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },   // Depth Finder covers the whole page, so it has to close itself
     };
     return api;
 }

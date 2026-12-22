@@ -1,128 +1,100 @@
 /* ==========================================
-   Anchor Board — Depth Finder in the Student Hub's Arcade (Dec 22 2026; prompts and judging in js/depthCore.js).
-   Seven prompts, each with many right answers. The student types any one that works; the more ideas it uses, the deeper
-   the sub goes. No clock. A wrong answer says what it came to; three tries, then examples. After a right answer they can
-   try once for a deeper one and keep the better of the two.
+   Anchor Board — Depth Finder in the Student Hub's Arcade (Dec 22 2026): the cabinet, and opening and closing the dive.
+   The game itself is js/depthDive.js (the full screen page), over js/depthSea.js (the ocean), js/depthLife.js (what lives
+   there), js/depthSound.js and js/depthCore.js (prompts and judging). None of it loads until a student reaches for Play,
+   so the Arcade opens as fast as before.
+
+   The dive is one fixed box on the page's body, over the whole window, not inside the hub's own page: the hub draws that
+   again now and then (a save, a new item), and the dive must not notice. Everything behind it is put away meanwhile (out
+   of reach of keys and screen readers, not painted) and put back as it was.
 
    makeDepth(ctx) -> { card(best), view(), active(), busy(), stop() }
-   ctx: { key, stds(), add(run), xpFor(rights), redraw() }
+   ctx: { key, lk(), stds(), add(run), xpFor(rights), redraw() }
 ========================================== */
-import * as Cel from "./hubCelebrate.js?v=3";
-import { el, btn, icon, math, listOf } from "./hubClimb.js?v=2";
+import { el, btn, icon } from "./hubClimb.js?v=2";
 
 /* Standards with prompts (js/depthCore.js DEPTH_STDS; tools/hub/depth.test.mjs checks the list), so the Arcade can tell without loading them. */
-export const DEPTH_STDS = ["7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.9", "8.11", "8.14", "8.16", "8.26", "8.28", "Alg I.5", "Alg I.8", "Alg I.11", "Alg I.17"];
-const NS = "http://www.w3.org/2000/svg", FT = (n) => Number(n || 0).toLocaleString("en-US") + " ft";
-const SUB = '<g class="dv-dr"><ellipse rx="21" ry="12" fill="#F2B33D"/><rect x="-7" y="-20" width="13" height="10" rx="3" fill="#F2B33D"/><path d="M2-20v-7h7" stroke="#F2B33D" stroke-width="3" fill="none"/><circle cx="9" cy="-1" r="5.5" fill="#081B45" stroke="#FFE3A6" stroke-width="2"/><path d="m-20 0-9-8v16z" fill="#FFE3A6"/></g>';
-const ART = '<svg viewBox="0 0 200 110" aria-hidden="true"><path d="M0 18q12-7 25 0t25 0 25 0 25 0 25 0 25 0 25 0 25 0V110H0z" fill="#2A5BB8"/><path d="M0 44H200V110H0z" fill="#17458F"/><path d="M0 74H200V110H0z" fill="#0B2559"/><path d="M0 110V96l40-10 30 8 34-14 40 12 56-10v28z" fill="#081B45"/><path d="M100 22v26" stroke="#F2B33D" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/><g transform="translate(100 62)">' + SUB + '</g><path d="m124 60 58-14v32z" fill="rgba(255,227,166,.28)"/></svg>';
+export const DEPTH_STDS = ["7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.21", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.9", "8.11", "8.12", "8.13", "8.14", "8.16", "8.17", "8.25", "8.26", "8.27", "8.28", "Alg I.5", "Alg I.8", "Alg I.9", "Alg I.11", "Alg I.17"];
+const FT = (n) => Number(n || 0).toLocaleString("en-US") + " ft";
+/* The cabinet: the whole dive in one glance, from the bright surface to the dark, and the card itself is the deep water. */
+const ART = '<svg viewBox="0 0 320 156" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>' +
+    '<linearGradient id="dpw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FE0E6"/><stop offset=".16" stop-color="#2FA9C6"/><stop offset=".45" stop-color="#12639B"/><stop offset=".78" stop-color="#0B2F66"/><stop offset="1" stop-color="#081B45"/></linearGradient>' +
+    '<linearGradient id="dps" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9B8"/><stop offset="1" stop-color="#FFD27A"/></linearGradient>' +
+    '<linearGradient id="dpr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+    '<linearGradient id="dph" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD27A"/><stop offset=".5" stop-color="#F2B33D"/><stop offset="1" stop-color="#B9761A"/></linearGradient>' +
+    '<linearGradient id="dpb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF0C4" stop-opacity=".75"/><stop offset="1" stop-color="#FFF0C4" stop-opacity="0"/></linearGradient>' +
+    '<radialGradient id="dpg" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#EAF9FF"/><stop offset=".5" stop-color="#8FD0EA"/><stop offset="1" stop-color="#1B5C8F"/></radialGradient>' +
+    '<radialGradient id="dpl"><stop offset="0" stop-color="#9FF5E4" stop-opacity=".9"/><stop offset="1" stop-color="#9FF5E4" stop-opacity="0"/></radialGradient></defs>' +
+    '<rect width="320" height="156" fill="url(#dpw)"/><path d="M0 0h320v13q-14 6-27 0t-27 0-27 0-27 0-27 0-27 0-27 0-27 0-27 0-27 0-27 0-23 0z" fill="url(#dps)"/>' +
+    '<path d="M320 13q-14 6-27 0t-27 0-27 0-27 0-27 0-27 0-27 0-27 0-27 0-27 0-27 0-23 0" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2"/>' +
+    '<g fill="url(#dpr)"><path d="M92 16h22l-34 96H34z"/><path d="M150 16h12l-8 84h-30z" opacity=".7"/><path d="M212 16h26l34 92h-44z" opacity=".8"/></g>' +
+    '<path d="M196 46c22-14 58-14 80-3 7 3 13 2 18-3 1 6-1 10-4 13 4 2 7 6 7 11-7-2-13-5-19-9-20 9-52 9-70 3-6-2-13-6-12-12z" fill="#0A3F73" opacity=".62"/><path d="M238 56l-9 14 17-11z" fill="#0A3F73" opacity=".62"/>' +
+    '<g fill="#BFEFF5" opacity=".8"><path d="M38 44l8-3-2 3 2 3zM52 51l8-3-2 3 2 3zM30 57l8-3-2 3 2 3zM60 38l8-3-2 3 2 3z"/></g>' +
+    '<g transform="translate(132 84)"><path d="M34-2 170-38v82L34 12z" fill="url(#dpb)"/><path d="m-38-9-14-9v36l14-9z" fill="#C98722"/><path d="M-10-22h-14l-4 9h20z" fill="#D9982C"/><ellipse rx="41" ry="21" fill="url(#dph)"/><path d="M-39-5q38-9 77-2" fill="none" stroke="#FFE9B8" stroke-width="2" stroke-opacity=".8"/><circle cx="18" cy="-5" r="16.5" fill="url(#dpg)" stroke="#FFE3A6" stroke-width="3"/><path d="M9-12q5-6 12-5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><g fill="#0B2559" stroke="#FFE3A6" stroke-width="2"><circle cx="-11" cy="1" r="4.5"/><circle cx="-25" cy="1" r="3.5"/></g><path d="M-22 21h38" stroke="#B9761A" stroke-width="4" stroke-linecap="round"/></g>' +
+    '<g fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="1.5"><circle cx="72" cy="70" r="4"/><circle cx="64" cy="56" r="2.5"/><circle cx="76" cy="46" r="3"/></g>' +
+    '<circle cx="266" cy="130" r="22" fill="url(#dpl)"/><circle cx="266" cy="130" r="3" fill="#D9FFF6"/><path d="M266 128q-3-15-17-14" fill="none" stroke="#3F6F9B" stroke-width="1.6"/><path d="M252 116c-13-7-31-3-36 9l-12-8 3 13-4 12 13-6c9 10 29 10 38-2l-10-3 11-4c1-5 0-8-3-11z" fill="#061535"/><circle cx="244" cy="121" r="1.8" fill="#9FF5E4"/>' +
+    '<g fill="#9FF5E4"><circle cx="40" cy="128" r="1.4"/><circle cx="92" cy="140" r="1"/><circle cx="62" cy="112" r="1"/><circle cx="160" cy="138" r="1.3"/><circle cx="300" cy="104" r="1"/></g></svg>';
 
-/** What they typed, the way it's written on paper. */
-const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹", sup = (t) => [...t].map((c) => (c === "-" || c === "−" ? "⁻" : SUP[+c])).join("");
-export const pretty = (t) => String(t || "").replace(/<=/g, "≤").replace(/>=/g, "≥").replace(/sqrt/gi, "√").replace(/\bpi\b/gi, "π").replace(/\^\(?([-−]?\d+)\)?/g, (_, n) => sup(n)).replace(/\*/g, "×").replace(/(^|[^\d.{}])(\d+)\/(\d+)(?![\d.⁰¹²³⁴-⁹])/g, "$1{$2/$3}").replace(/-/g, "−").replace(/\s*([=<>≤≥])\s*/g, " $1 ").replace(/([\dxπ)}|⁰¹²³⁴-⁹])\s*([+−×÷])\s*/g, "$1 $2 ").replace(/,\s*/g, ", ").trim();
+/* ---------- the browser's own full screen: asked for on the Play tap, quietly skipped where there is none (iPhone) ---------- */
+export function makeFull() {
+    const page = document.documentElement, ask = page.requestFullscreen || page.webkitRequestFullscreen, on = () => !!(document.fullscreenElement || document.webkitFullscreenElement); let ours = false;
+    return {
+        can: !!ask && (document.fullscreenEnabled !== false), on,
+        /* The whole page, not only the dive: the hub's level-up card has to be able to show over it. */
+        enter() { if (!ask || on()) return; try { ours = true; const p = ask.call(page, { navigationUI: "hide" }); if (p && p.catch) p.catch(() => { ours = false; }); } catch (e) { ours = false; } },
+        /** Only if this game went full screen; a student who already had it keeps it. */
+        exit() { if (!ours) return; ours = false; if (!on()) return; try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ok */ } },
+    };
+}
 
-/* ---------- the picture: the ocean to 36,000 feet, true to scale ---------- */
-const H = 470, TOP = 46, Yof = (ft) => TOP + (Math.max(0, Math.min(36000, ft)) / 36000) * (H - TOP - 14);
-function sea(D, at, from) {
-    const box = el("div", "dv-sea dp-sea"), s = document.createElementNS(NS, "svg"), tone = ["#2F66C4", "#1F4F9E", "#143A7C", "#0C2760", "#071940"]; let h = '<rect width="260" height="' + H + '" fill="#A9CBEE"/>';
-    const near = window.innerWidth <= 980, V = 128; s.setAttribute("viewBox", near ? "0 " + Math.max(0, Math.min(H - V, Yof(at) - V / 2)) + " 260 " + V : "0 0 260 " + H);   // narrow screens: a window around the sub s.setAttribute("role", "img"); s.setAttribute("aria-label", "The ocean to 36,000 feet. Your sub is at " + FT(at) + ", in the " + D.zoneOf(at).toLowerCase().replace(/^the /, "") + ".");
-    D.ZONES.forEach((z, i) => { h += '<rect y="' + Yof(z[1]) + '" width="260" height="' + (H - Yof(z[1])) + '" fill="' + tone[i] + '"/>'; });
-    D.ZONES.forEach((z, i) => { if (i > 1) h += '<text x="250" y="' + (Yof(z[1]) + 15) + '" text-anchor="end" font-size="11.5" font-weight="600" fill="#B9D3EE">' + z[0] + "</text>"; });
-    for (let f = 0; f <= 35000; f += 5000) h += '<path d="M0 ' + Yof(f) + 'h9" stroke="#fff" stroke-width="2"/><text x="13" y="' + (Yof(f) + 4) + '" font-size="12" font-weight="700" fill="#fff">' + f.toLocaleString("en-US") + "</text>";
-    D.MARKS.forEach((m) => { const y = Yof(m[1]), got = at >= m[1]; h += '<circle cx="247" cy="' + y + '" r="4" fill="' + (got ? "#F2B33D" : "none") + '" stroke="#F2B33D" stroke-width="2"/><text x="238" y="' + (y + 4) + '" text-anchor="end" font-size="11.5" font-weight="600" fill="#FFE3A6">' + m[0] + "</text>"; });
-    h += '<path d="M92 ' + TOP + "V" + Yof(at) + '" stroke="#F2B33D" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/><g class="dv-at" style="transform:translate(92px,' + Yof(at) + 'px)">' + SUB + "</g>"; s.innerHTML = h; box.append(s);
-    const g = s.querySelector(".dv-at"); if (from != null && from !== at && g.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) g.animate([{ transform: "translate(92px," + Yof(from) + "px)" }, { transform: "translate(92px," + Yof(at) + "px)" }], { duration: 1100, easing: "ease-in-out" });
-    return box;
+/* ---------- loading: the game and its styles, once ---------- */
+let loading = null;
+function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=1", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
+function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=1"), css()]).then(([m]) => m).catch((e) => { loading = null; throw e; })); }
+
+/** Everything behind the dive is put away. Returns the undo. */
+function putAway(root) {
+    const page = document.documentElement, was = page.style.overflow, off = [...document.body.children].filter((n) => n !== root && !n.inert && !n.classList.contains("cel") && !/^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(n.tagName));
+    off.forEach((n) => { n.inert = true; }); page.style.overflow = "hidden"; page.classList.add("dive-on");
+    return () => { off.forEach((n) => { n.inert = false; }); page.style.overflow = was; page.classList.remove("dive-on"); };
 }
 
 export function makeDepth(ctx) {
-    const R = el("section", "ar-game cl-game hn-game dp-game");
-    let G = null, D = null;   // G: { step: load | fail | play | over, d (the dive), text, j (the last verdict), st: ask | shown, at }
-
+    let G = null;   // { root, full, back(), game (js/depthDive.js, once it has loaded), eye }
     const mine = () => { const s = ctx.stds() || {}, f = (l) => (l || []).filter((x) => DEPTH_STDS.includes(x)); return { now: f(s.now), old: f(s.old) }; };
-    async function open() {
-        const me = G = { step: "load" }; Cel.play("tap"); ctx.redraw();
-        try { D = D || await import("./depthCore.js?v=1"); } catch (e) { if (G === me) { G.step = "fail"; ctx.redraw(); } return; }
-        if (G !== me) return; const d = D.newDive(Object.assign(mine(), { seed: Math.floor(Math.random() * 2147483646) + 1 }));
-        G = d ? { step: "play", d, text: "", j: null, st: "ask", at: 0 } : { step: "fail" }; ctx.redraw(); window.scrollTo(0, 0); focus();
-    }
-    /** The prompts done go in the Arcade's waiting list, once; one that's answered counts even if they leave before Next. */
-    function send() { if (!G || !G.d || G.sent) return; if (!G.d.over && (G.d.best || D.stuck(G.d))) G.d = D.next(G.d); if (!G.d.log.length) return; G.sent = true; ctx.add(D.round(G.d)); }
-    const leave = () => { send(); G = null; ctx.redraw(); };
-    const paint = (from) => { if (R.isConnected) draw(from); else ctx.redraw(); };
-    const focus = () => { const i = R.querySelector(".dp-in"); if (i && matchMedia("(hover: hover) and (pointer: fine)").matches) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } };
-    const total = () => G.d.ft + (G.d.best ? G.d.best.ft : 0);
-    function check() {
-        if (!G || G.step !== "play" || G.st !== "ask" || !G.text.trim()) return;
-        const had = !!G.d.best, was = total(), r = D.answer(G.d, G.text); G.d = r.d; G.j = Object.assign({ had, was: G.text, up: total() - was }, r.j);
-        if (r.j.ok || (r.j.ok === false && (had || D.stuck(G.d)))) G.st = "shown";
-        Cel.play(r.j.ok ? (r.j.tier === 3 ? "win" : "in") : "miss"); G.at = total(); paint(was);
-        const m = R.querySelector(".cl-msg"); if (m && window.innerWidth < 900) m.scrollIntoView({ block: "nearest", behavior: "smooth" }); if (G.st === "ask") focus();
-    }
-    function deeper() { if (!G || G.st !== "shown" || !G.d.best || G.d.deeper) return; G.st = "ask"; G.j = null; paint(); focus(); }
-    function nextQ() {
-        if (!G || G.step !== "play" || G.st !== "shown") return; G.d = D.next(G.d); G.text = ""; G.j = null; G.st = "ask";
-        if (!G.d.over) { paint(); window.scrollTo(0, 0); focus(); return; }
-        G.xp = ctx.xpFor(G.d.first); G.step = "over"; send(); Cel.play("win"); ctx.redraw(); window.scrollTo(0, 0);
-        if (G.d.first >= 5) setTimeout(() => { const h = R.querySelector(".cl-over"); if (h) Cel.confetti(h, 90); }, 50);
-    }
 
-    /* ---------- drawing ---------- */
-    function bar(sub) {
-        const b = el("div", "ar-gbar"), back = btn("ar-gx", null, leave); back.append(icon("back"), el("span", null, "Arcade")); back.setAttribute("aria-label", "Back to the Arcade");
-        const t = el("div", "ar-gtitle"), s = el("div", "ar-gstars dp-ft"); t.append(el("b", null, "Depth Finder"), el("span", null, sub)); s.append(el("b", null, FT(G && G.d ? G.at : 0))); s.setAttribute("aria-label", "Depth " + FT(G && G.d ? G.at : 0)); b.append(back, t, s); return b;
+    function open() {
+        if (G) return; const me = G = { root: el("div", "dive"), full: makeFull(), game: null }; me.full.enter();
+        const r = me.root; r.setAttribute("role", "dialog"); r.setAttribute("aria-modal", "true"); r.setAttribute("aria-label", "Depth Finder"); r.tabIndex = -1;
+        /* Its styles are still on the way, so the first look is set here: the same water the game opens on. */
+        r.style.cssText = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
+        ctx.redraw(); document.body.append(r); me.back = putAway(r); r.focus({ preventScroll: true });
+        /* "Try it on" on the level-up card opens the character panel, which lives on the page behind: the dive makes way. */
+        me.eye = new MutationObserver((l) => { if (G === me && l.some((x) => [...x.addedNodes].some((n) => n.classList && n.classList.contains("hs-wrap")))) leave(); }); me.eye.observe(document.body, { childList: true });
+        begin(me);
     }
-    function draw(from) {
-        R.replaceChildren();
-        if (G.step === "load" || G.step === "fail") { const c = el("div", "bd-q cl-wait"); c.setAttribute("role", "status"); c.append(el("h3", null, G.step === "load" ? "Getting your sub ready…" : "The prompts didn't load")); if (G.step === "fail") c.append(el("p", "bd-ask", "Check the wifi and try again."), btn("pbtn go ar-act", "Try again", open)); R.append(bar(""), c); return; }
-        if (G.step === "over") { R.append(bar("Dive done"), over()); return; }
-        const st = el("div", "cl-stage"), side = el("div", "cl-side bd-card dv-side"), q = el("div", "bd-q cl-q"); prompt(q); side.append(sea(D, G.at, from)); st.append(q, side); R.append(bar("Prompt " + (G.d.i + 1) + " of " + G.d.plan.length), st);
+    async function begin(me) {
+        const wait = el("p", null, "Getting your sub ready…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif);color:#04142E"; me.root.replaceChildren(wait);
+        let m = null; try { m = await load(); } catch (e) { m = null; } if (G !== me) return;
+        if (m) { me.root.replaceChildren(); try { me.game = m.startDive(me.root, { ctx, stds: mine, full: me.full, best: me.best || best, leave }); } catch (e) { console.error(e); me.game = null; } if (me.game) return; }
+        const w = el("div"); w.setAttribute("role", "alert"); w.style.cssText = "display:grid;gap:14px;justify-items:center;text-align:center;padding:20px;color:#04142E;font-weight:600";
+        const again = btn("pbtn go", "Try again", () => begin(me)); w.append(el("h2", null, "The dive didn't load"), el("p", null, "Check the wifi and try again."), again, btn("pbtn ghost", "Back to the Arcade", leave)); me.root.replaceChildren(w); again.focus();
     }
-    function prompt(q) {
-        const d = G.d, p = d.plan[d.i], ask = G.st === "ask", head = el("div", "cl-qh"); head.append(el("span", "cl-std", p.std), el("span", "cl-lv", p.name)); q.append(head, math("div", "cl-text", pretty(p.q)));
-        if (ask) {
-            q.append(el("p", "hn-ask", d.best ? "One try for a deeper answer. You keep the better one." : "Any answer that works counts. The more math you put in it, the deeper you go."));
-            const i = el("input", "dp-in"), pre = el("div", "dp-pre"), go = btn("pbtn go ar-act bd-check", d.best ? "Try it" : "Dive", check);
-            i.type = "text"; i.value = G.text; i.maxLength = 40; i.autocomplete = "off"; i.spellcheck = false; i.setAttribute("inputmode", "none"); i.setAttribute("autocapitalize", "off"); i.setAttribute("aria-label", "Your answer"); i.placeholder = "Your answer";
-            const show = () => { G.text = i.value; go.disabled = !i.value.trim(); pre.replaceChildren(); if (i.value.trim()) pre.append(math("span", null, pretty(i.value))); };
-            i.oninput = show; i.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) check(); } };
-            const put = (k) => { let a = i.selectionStart, b = i.selectionEnd; if (a == null) a = b = i.value.length; if (k === "del") { if (a === b) a = Math.max(0, a - 1); k = ""; } if (i.value.length - (b - a) + k.length > 40) return; i.value = i.value.slice(0, a) + k + i.value.slice(b); i.setSelectionRange(a + k.length, a + k.length); show(); };
-            const w = el("div", "ar-keys dp-keys"), names = { "^": "Power", "-": "Minus or negative", "/": "Fraction bar", "√": "Square root", "|": "Absolute value bar", x: "x", ",": "Comma", ".": "Decimal point", del: "Delete" };
-            [..."1234567890", ...p.keys, "del"].forEach((k) => { const b = btn("ar-key" + (/\d/.test(k) ? "" : " op"), k === "del" ? null : k === "^" ? "aⁿ" : k === "-" ? "−" : k, () => put(k === "×" ? "×" : k)); b.onpointerdown = (ev) => ev.preventDefault(); if (k === "del") { b.append(icon("del")); b.style.gridColumn = "span " + (7 - ((10 + p.keys.length) % 7)); } if (names[k]) b.setAttribute("aria-label", names[k]); w.append(b); });
-            q.append(i, pre); show();
-            if (G.j) { const m = el("div", "ar-msg cl-msg " + (G.j.ok === null ? "" : "show")); m.setAttribute("role", "status"); m.append(math("b", null, pretty(G.j.why))); if (G.j.ok === false) { const left = D.DEPTH.tries - d.tries; m.append(el("span", null, "You're still at " + FT(G.at) + ". Fix it and go again. " + left + (left === 1 ? " try left." : " tries left."))); } q.append(m); }
-            q.append(w, go); const tip = "On a keyboard: " + [/×/.test(p.keys) && "* for times", /\^/.test(p.keys) && "^ for a power", /√/.test(p.keys) && "sqrt for a root", /≤/.test(p.keys) && "<= for ≤"].filter(Boolean).join(", "); if (/for/.test(tip)) q.append(el("p", "dp-tip", tip + ".")); return;
-        }
-        const j = G.j, b = d.best, m = el("div", "ar-msg cl-msg " + (b ? "good" : "show")), more = b && !d.deeper && b.pts < 100; m.setAttribute("role", "status");
-        const a = el("div", "cl-ans " + (b ? "ok" : "no")); a.append(math("b", null, pretty(b ? b.text : j.was))); q.append(a);
-        if (!b) m.append(math("b", null, pretty(j.why)));
-        else if (j.had && !j.ok) m.append(math("b", null, pretty(j.why)), el("span", null, "You keep your first answer: " + FT(b.ft) + "."));
-        else if (j.had) m.append(el("b", null, j.up ? "Deeper! " + FT(j.up) + " more." : "That works too. It isn't deeper, so you keep your first."));
-        else m.append(el("b", null, FT(b.ft) + " down!"));
-        if (b) m.append(el("span", null, b.used.length ? "Your answer used " + listOf(b.used) + "." : "It works. It's a shallow one: no extra ideas in it."));
-        if (more && b.more.length) m.append(el("span", "cl-lvup", "To go deeper, " + b.more.join(", or ") + "."));
-        q.append(m);
-        if (!more) { const e = el("div", "dp-ex"); e.append(el("b", null, "Other answers that work")); p.ex.map((x) => ({ x, j: D.judge(p, D.typed(x)) })).sort((x, y) => x.j.ft - y.j.ft).forEach((x) => { const r = el("div"); r.append(math("span", null, pretty(x.x)), el("em", null, FT(x.j.ft))); e.append(r); }); q.append(e); }
-        const f = el("div", "cl-btns"); f.append(btn("pbtn go ar-act bd-next", d.i + 1 < d.plan.length ? "Next" : "See your dive", nextQ)); if (more) f.append(btn("pbtn ghost dp-more", "Try for deeper", deeper)); q.append(f);
-    }
-    function over() {
-        const d = G.d, w = el("div", "cl-stage cl-over"), side = el("div", "cl-side bd-card dv-side"), q = el("div", "bd-q cl-q"), z = D.zoneOf(d.ft); q.append(el("h2", null, "You reached " + FT(d.ft)));
-        const past = D.MARKS.filter((m) => d.ft >= m[1]).pop(); q.append(el("p", "cl-sum", (z === "The abyss" || z === "The trenches" ? z : "The " + z.toLowerCase()) + (past ? ", past the " + past[2] : "") + "." + (G.xp ? " +" + G.xp + " XP for " + d.first + " right on the first try." : "")));
-        const t = el("div", "cl-rows"); d.done.forEach((x) => { const r = el("div", "cl-row dp-row"); r.append(el("b", null, x.std), x.text ? math("span", "dp-a", pretty(x.text)) : el("span", "dp-a", x.name), el("span", null, x.ft ? FT(x.ft) : "Next time")); t.append(r); }); q.append(t);
-        const f = el("div", "cl-btns"); f.append(btn("pbtn go ar-act", "Dive again", open), btn("pbtn ghost", "Back to the Arcade", leave)); q.append(f); side.append(sea(D, d.ft)); w.append(q, side); return w;
-    }
-    document.addEventListener("keydown", (ev) => {
-        if (!G || !R.isConnected || ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat || document.querySelector(".cel") || G.step !== "play" || (ev.target && /^(INPUT|TEXTAREA|BUTTON)$/.test(ev.target.tagName))) return;
-        if (ev.key === "Enter") { ev.preventDefault(); if (G.st === "shown") nextQ(); else check(); }
-    });
+    /** Takes the dive down. The prompts they finished are handed to the Arcade first (js/depthDive.js does that once). */
+    function shut() { const me = G; if (!me) return false; G = null; me.eye.disconnect(); try { if (me.game) me.game.stop(); } finally { me.root.remove(); me.back(); me.full.exit(); } return true; }
+    function leave() { if (!shut()) return; ctx.redraw(); const p = document.querySelector(".hn-cab-depth .ar-play"); if (p) p.focus({ preventScroll: true }); }
 
+    let best = 0;
     return {
-        view() { draw(); return R; }, active: () => !!G, busy: () => !!G && G.step !== "over", stop() { send(); G = null; },
+        /** What the hub's own page holds meanwhile. Nobody sees it. */
+        view: () => el("section", "ar-game dp-away"), active: () => !!G, busy: () => !!G && !(G.game && G.game.over()), stop() { shut(); },
         /** The Arcade's cabinet, or null when none of the class's standards have prompts. ft: their deepest dive. */
         card(ft) {
-            const s = mine(); if (!s.now.length && !s.old.length) return null;
-            const c = el("article", "ar-cab hn-cab hn-cab-depth"), art = el("div", "ar-art"), t = el("div", "ar-cabt"), foot = el("div", "ar-cabf"), bl = el("span", "ar-best"); art.innerHTML = ART;
+            best = +ft || 0; const s = mine(); if (!s.now.length && !s.old.length) return null;
+            const c = el("article", "ar-cab hn-cab hn-cab-depth"), art = el("div", "ar-art"), t = el("div", "ar-cabt"), foot = el("div", "ar-cabf"), bl = el("span", "ar-best"); art.innerHTML = ART; c.style.background = "linear-gradient(180deg,#081B45 45%,#040E28)"; art.style.cssText = "border:0;height:150px;background:none";
             t.append(el("span", "ar-tag", "Many right answers"), el("h3", null, "Depth Finder"), el("p", null, "Seven prompts, and you make up the answers. The more math in yours, the deeper you go."));
-            bl.append(icon("star"), el("span", null, ft ? "Deepest: " + FT(ft) : "New")); const play = btn("ar-play", null, open); play.append(icon("play"), el("span", null, "Play")); play.setAttribute("aria-label", "Play Depth Finder"); foot.append(bl, play); c.append(art, t, foot); return c;
+            bl.append(icon("star"), el("span", null, ft ? "Deepest: " + FT(ft) : "New")); const play = btn("ar-play", null, open), early = () => { load().catch(() => {}); }; play.onpointerenter = early; play.onfocus = early;
+            play.append(icon("play"), el("span", null, "Play")); play.setAttribute("aria-label", "Play Depth Finder"); foot.append(bl, play); c.append(art, t, foot); return c;
         },
     };
 }
