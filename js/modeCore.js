@@ -105,7 +105,7 @@ function nextHit(G, now, wait) {
     G.hn = (+G.hn || 0) + 1; G.big = G.hn % SLAM_EVERY === 0 ? 1 : 0; G.nx = now + (wait || HIT_MS);
     // It hits about as hard as the class can keep up with: a slower class gets a gentler Kraken.
     const pace = G.hn <= 1 ? 0.7 : clamp((+G.rs || 0) / (crew(G.pn) * 0.33), 0.5, 1.2);
-    G.dm = Math.round((G.big ? 26 : 12) * HARD * pace * (1 + 0.07 * (G.lv - 1)) * Math.max(0.8, 1 - 0.1 * (+G.ease || 0))); G.rs = 0;
+    G.dm = Math.min(55, Math.round((G.big ? 26 : 12) * HARD * pace * (1 + 0.07 * (G.lv - 1)) * Math.max(0.8, 1 - 0.1 * (+G.ease || 0))));   // 55: a full shield (60) can always stop a slam G.rs = 0;
 }
 function spawn(G, now) {
     const n = crew(G.pn), mins = Math.max(0.5, (now - G.t0) / 60000);

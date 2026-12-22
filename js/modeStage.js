@@ -120,7 +120,7 @@ function krakenScene() {
         }, 640);
     }
     function clock(G, paused) {
-        const s = Math.max(0, Math.ceil((G.nx - (paused || Date.now())) / 1000)); sec.textContent = s; nt.textContent = G.big ? "BIG SLAM in" : "Next hit in"; next.classList.toggle("big", !!G.big); next.classList.toggle("soon", s <= 5);
+        const s = Math.max(0, Math.ceil((G.nx - (paused || Date.now())) / 1000)); sec.textContent = s; nt.textContent = G.big ? "SLAM in" : "Next hit in"; next.classList.toggle("big", !!G.big); next.classList.toggle("soon", s <= 5);
         body.classList.toggle("mad", !!G.big && s <= 8);
     }
     return {
