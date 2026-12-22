@@ -10,7 +10,7 @@
 
    planRoster, issuesOf, suggestName, questionsOf and movesOf are pure (tools/rosters/care.test.mjs). askRoster asks.
 ========================================== */
-import { shortNames } from "./vaultCore.js?v=79";
+import { shortNames } from "./vaultCore.js?v=80";
 import { kidKey, perKey, normName } from "./profileCore.js?v=4";
 
 const tidy = (s) => String(s || "").replace(/\s+/g, " ").trim();

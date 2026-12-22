@@ -81,7 +81,7 @@ export function slideCard(s) {
     const text = (x) => squash(plain(String(x.html).replace(/<u>(?:\s|&nbsp;|\u00a0)*<\/u>/g, " _____ ").replace(/<li>/g, " • ")));   // a vocabulary blank stays a blank
     return {
         title: b.title.slice(0, 70), sub: b.sub.slice(0, 80),
-        q: text(main[0]).slice(0, 400),
+        q: text(main[0]).slice(0, 600),
         lines: main.slice(1, 9).map((x) => ({ m: text(x).slice(0, 300), ap: +x.ap || 0, hd: String(x.hd || "").slice(0, 40) })),
         a: ans ? text(ans).slice(0, 200) : "", aAp: ans ? +ans.ap || 0 : 0, qAp: +main[0].ap || 0,
     };

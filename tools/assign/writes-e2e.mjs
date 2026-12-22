@@ -8,7 +8,7 @@
 //   python3 tools/board/count-reads-sdk.py <firebase@12.1.0 dir>/ /tmp/fbcount/
 //   FIREBASE_SDK=/tmp/fbcount/ PLAYWRIGHT=<playwright> KIDS=3 QS=8 THINK=6000 node tools/assign/writes-e2e.mjs
 import { createRequire } from "node:module";
-import { goDo, pickQ } from "./goDo.mjs";
+import { goDo, pickQ, okAsk, quietHub } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT);
@@ -23,7 +23,7 @@ async function ctx(tag) {
     await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
     await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
     const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
-    p.on("dialog", (d) => d.accept());
+    p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p);
     return p;
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

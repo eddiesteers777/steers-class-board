@@ -9,7 +9,7 @@
 // folder), PLAYWRIGHT (path to the playwright package). VP=1366x768 sets the screen; pictures go to <dir>.
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/leave-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module";
-import { goDo, pickQ } from "./goDo.mjs";
+import { goDo, pickQ, quietHub } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT);
@@ -28,7 +28,7 @@ async function newCtx() {
     return c;
 }
 async function page(c, tag) {
-    const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
+    const p = await c.newPage(); await quietHub(p); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
     return p;
 }

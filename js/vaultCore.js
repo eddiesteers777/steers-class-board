@@ -579,7 +579,7 @@ export function mathify(t) {
     The Question Maker (maker.html) writes these; question sets made elsewhere just have q and a. */
 export function gameQuestion(k, cat) {
     const ch = Array.isArray(k.ch) ? k.ch.map((x) => String(x == null ? "" : x).trim().slice(0, 80)).filter(Boolean).slice(0, 5) : [];
-    return { c: String(cat || "").slice(0, 60), q: String(k.q).slice(0, 400), a: String(k.a).slice(0, 200),
+    return { c: String(cat || "").slice(0, 60), q: String(k.q).slice(0, 600), a: String(k.a).slice(0, 200),
         al: Array.isArray(k.al) ? k.al.map((x) => String(x).trim().slice(0, 80)).filter(Boolean).slice(0, 8) : [],
         h: k.h ? String(k.h).trim().slice(0, 200) : "", ch: ch.length >= 2 ? ch : null,
         st: Array.isArray(k.st) ? k.st.map((x) => String(x == null ? "" : x).trim().slice(0, 200)).filter(Boolean).slice(0, STEP_MAX) : [] };

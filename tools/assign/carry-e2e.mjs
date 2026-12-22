@@ -12,7 +12,7 @@
 // folder), PLAYWRIGHT (path to the playwright package). VP=1366x768 sets the screen; TAG prefixes the pictures.
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/carry-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module";
-import { goDo } from "./goDo.mjs";
+import { goDo, okAsk, quietHub } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT);
@@ -33,7 +33,7 @@ async function newCtx(vp) {
 async function page(c, tag) {
     const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
-    p.on("dialog", (d) => d.accept()); return p;
+    p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p); return p;
 }
 const txt = async (p, s) => ((await p.textContent(s).catch(() => "")) || "").replace(/\s+/g, " ").trim();
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));

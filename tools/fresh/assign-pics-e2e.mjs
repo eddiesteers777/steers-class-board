@@ -7,7 +7,7 @@
 // Needs: firebase emulators (firestore 8080, auth 9099), the repo at 127.0.0.1:5000, FIREBASE_SDK (firebase@12.1.0).
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/fresh/assign-pics-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
-import { goDo, pickQ } from "../assign/goDo.mjs";
+import { goDo, pickQ, okAsk, quietHub } from "../assign/goDo.mjs";
 import * as C from "../../js/assignCore.js";
 import * as P from "../../js/freshPics.js";
 const require = createRequire(import.meta.url);
@@ -93,7 +93,7 @@ check(!/"a":|"st":|"al":/.test(JSON.stringify(pub)) && pub.skills.every((s) => !
 
 // --- two students ---
 async function student(name, c) {
-    const s = await ctx({ width: 1366, height: 768 }); s.on("dialog", (d) => d.accept());   // a Chromebook screen
+    const s = await ctx({ width: 1366, height: 768 }); s.on("dialog", (d) => d.accept()); okAsk(s); quietHub(s);   // a Chromebook screen
     await goDo(s, BASE, c);
     await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')");
     return s;

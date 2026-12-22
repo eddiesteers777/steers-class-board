@@ -23,9 +23,9 @@
    It lives in the Realtime Database only, with a small pointer at teacher/{uid}/games/arena. This file lends it the set picker,
    the panel's pieces and the board's header, and hands it the panel, the stage and the sound while an arena room is open.
 ========================================== */
-import * as V from "./vaultCore.js?v=79";
+import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
-import * as F from "./acapFormats.js?v=4";
+import * as F from "./acapFormats.js?v=5";
 import * as PC from "./profileCore.js?v=3";
 import * as MC from "./modeCore.js?v=3";   // Dec 21: the other game modes (Island Grab, Kraken, Reef Builder, Deep or Done): their rules
 import * as MB from "./modeStage.js?v=3";  // and what they draw on the board
@@ -35,15 +35,15 @@ import { loadKids, credit as creditProfiles } from "./profiles.js?v=3";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { drawItems } from "./mathTools.js?v=1";
 import { setsFor, pickSet } from "./vaultPick.js?v=1";
-import { weekSets } from "./weekSets.js?v=3";
+import { weekSets } from "./weekSets.js?v=4";
 import { morph } from "./morph.js?v=2";
 import { makeRoomsRt } from "./roomsRt.js?v=4";
 import * as TJ from "./teachJoin.js?v=2";   // Dec 18: Teacher sign-in (the teacher joins as a player with their own PIN)
-import * as AL from "./arenaLive.js?v=6";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
+import * as AL from "./arenaLive.js?v=7";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
-import { answerGroups } from "./pushCore.js?v=22";
+import { answerGroups } from "./pushCore.js?v=23";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
 import * as GF from "./guessFlags.js?v=1";
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher screens only, like the flags)   // Dec 14: "Check this kid" flags (teacher screens only)
@@ -1086,7 +1086,7 @@ function bankQ(key) {
     let a = bankText(x.a); const al = [];
     if (ch && !ch.includes(a)) { const k = LET.indexOf(a.toUpperCase()); a = k >= 0 && ch[k] ? ch[k] : a; }
     if (!ch && Array.isArray(x.also)) x.also.forEach((t) => { const v = bankText(t); if (v && v !== a && !al.includes(v) && al.length < 4) al.push(v); });
-    return { q: bankShown(x.q).slice(0, 400), a: a.slice(0, 200), al, ch, c: STD_PRE + x.std + (x.part || "") };
+    return { q: bankShown(x.q).slice(0, 600), a: a.slice(0, 200), al, ch, c: STD_PRE + x.std + (x.part || "") };
 }
 /** The bank files for the Remote's class: 7th, 8th, or 8th Accelerated (Algebra I plus 8th). */
 const bankFor = () => { if (!BANKF) return []; const c = A.S.cls; return c === "7th" ? BANKF.g7 : c === "8th-acc" ? BANKF.alg1.concat(BANKF.g8) : BANKF.g8; };
@@ -2667,7 +2667,7 @@ function fbWatch() {
 }
 function fkEnsure() {
     if (FK || fkLoading) return; fkLoading = true;
-    Promise.all([import("./fluencyKeep.js?v=8"), import("./factCore.js?v=1")]).then(([m, f]) => {
+    Promise.all([import("./fluencyKeep.js?v=9"), import("./factCore.js?v=1")]).then(([m, f]) => {
         FX = f; fkLoading = false;
         FK = m.createKeeper({ store: A.store(), rooms: A.store().rooms, periods: () => null, onChange: fbChanged, onErr: (msg) => { note = msg; fbChanged(); } });
         fbChanged();
