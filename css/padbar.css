@@ -17,6 +17,12 @@
 .pbt[aria-pressed="true"]{background:linear-gradient(180deg,rgba(140,200,255,.5),rgba(86,150,230,.32));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
 .pbt.amber{background:linear-gradient(180deg,#FFD271,#F2B33D);color:#2A1C00}
 .pbt.armed{background:rgba(229,72,77,.85);color:#fff}
+.padbar .pbt:disabled{opacity:.35;cursor:default;background:transparent}
+.pbt.prb-circle[aria-pressed="true"]{background:linear-gradient(180deg,#FFD271,#F2B33D);color:#2A1C00}
+/* Dec 22: "Hold Space and glide to draw", in the pad's corner tag, until a student has used it a few times */
+.padtip{margin-left:.6em;padding-left:.7em;border-left:1.5px solid #CBD6E8;font-weight:600;white-space:nowrap}
+.padtip kbd{font:inherit;font-size:.92em;font-weight:700;padding:.05em .5em;border-radius:.4em;border:1px solid #B9C6DC;border-bottom-width:2px;background:#fff;color:#14213D}
+.pgspace .padcv{cursor:crosshair!important}
 .pbsep{display:block;flex:none;width:1px;align-self:stretch;margin:6px 4px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.28),transparent)}
 .pbink{width:28px;height:28px;margin:0 2px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:var(--ink);padding:0;box-shadow:inset 0 2px 3px rgba(255,255,255,.45),0 3px 8px rgba(0,0,0,.35);transition:transform .15s}
 .pbink:hover{transform:scale(1.1)}
@@ -30,6 +36,14 @@
 @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.padbar{background-color:rgba(12,28,66,.94)}}
 @media (max-width:520px){.padbar{flex-wrap:wrap;justify-content:center;width:calc(100% - 16px);overflow:visible}.pbt{width:36px;height:36px}.pbink{width:24px;height:24px}.pbsize{width:28px}.pbsep{display:none}}
 @media (prefers-reduced-motion:reduce){.padbar{animation:none}}
+/* Dec 22: Vault Raid and Live notes on a phone: when the pad is short, the bar is one slim row (as on a test, css/do.css) */
+@media (max-width:699px){.pvstage>.ppaper,.pcard.qview>.ppaper{container-type:size}}
+@container (max-height:290px) and (max-width:699px){
+  .pvstage .ppaper .padbar,.pcard.qview .ppaper .padbar{flex-wrap:nowrap;justify-content:space-between;gap:0;padding:3px 5px;bottom:6px;border-radius:14px}
+  .pvstage .padbar .pbsizes,.pvstage .padbar .pbsep,.qview .padbar .pbsizes,.qview .padbar .pbsep{display:none}
+  .pvstage .padbar .pbt,.qview .padbar .pbt{flex:1 1 0;width:auto;min-width:0;max-width:40px;height:36px;padding:0}
+  .pvstage .padbar .pbink,.qview .padbar .pbink{flex:none;width:18px;height:18px;margin:0 3px}
+}
 
 /* Dec 5 (Eddie): on the Live notes page the problem floats over the top-left of a full-height whiteboard, like the
    lesson card over the board's whiteboard. The card folds to a small tab (js/follow.js). Phones keep the stacked layout. */
@@ -50,7 +64,7 @@
    The paper (grid, math tools, ink) sits on a stage that moves and zooms inside the board; the pen bar, the corner tag
    and the math tool panels stay put. Thin bars on the bottom and right edges show where you are on the page while it
    moves. */
-.ppaper.pgrow{overflow:hidden;background-image:none;isolation:isolate}
+.ppaper.pgrow{overflow:hidden;overflow:clip;background-image:none;isolation:isolate}
 .pgrow>.padstage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;background-color:#FBFCFE;
   background-image:linear-gradient(#DCE7F5 1px,transparent 1px),linear-gradient(90deg,#DCE7F5 1px,transparent 1px)}
 .padstage>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}

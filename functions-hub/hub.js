@@ -7,7 +7,8 @@
      hubTeach/{uid}          the teacher's links: { links: { <period>: <link> } }, and arcOff: { <period>: true } for
                              each period with the Arcade turned off, arcAllOff: true when the all-classes Arcade leaderboard is off (Dec 16),
                              hrs: hub hours (Dec 17, core.js cleanHours): outside them style, look, arcade, join, buy, wear and
-                             board are refused or empty; work returns hrs { on, open, why, s, e, until }
+                             board are refused or empty; work returns hrs { on, open, why, s, e, until },
+                             dive: { <period>: { s: standard, at } }, the Depth Finder dive given to a period (Dec 22)
    Written for the teacher's own pages: teacher/{uid}/settings/hubLinks, the same { links } (the board's Student link
    panel reads it for its QR). The rules already let only that teacher (and their linked board screens) read it.
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
@@ -54,8 +55,13 @@
                                      test result), written to her Chromebooks and her k copy if missing (Dec 17)
        carry {code}                -> { st, n?, sent? }   her other Chromebooks' work on this code, copied into this
                                      Chromebook's notes doc (f/{guest}.cy) as the teacher's page does (carryAhead.js, Dec 17)
+       twork {code}                -> { st, w? }   on corrections: her own pad work from the test, for the questions in her
+                                     corrections only (testWork.js, Dec 22). Nothing is written.
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
+       tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
+         dive { <period>: { s, at } }, and the student's board returns dive { s, at }
+       tDiveDone {per}             -> { dive, kids: [{ nm, ft: their best on that standard, done: a full dive on it since it was given }] }
        tPin {pin, nm} | {pin: null} | {unlock: true}   the teacher's own PIN and game name (Dec 18); tCheck {pin} -> { ok, nm } | { bad, left } | { locked, until } | { none }
          (the teacher's Remote checks a Vault Raid or Live Arena "Teacher sign-in" with it)
        tRosterCheck {adds} -> { found }   records left behind that a name about to be added might belong to (Dec 22, rosterMove.js)
@@ -66,6 +72,7 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
 import { makeFix } from "./fixAhead.js";   // Dec 17: test corrections made by the server (op fix)
+import { makeTestWork } from "./testWork.js";   // Dec 22: her own test work on her corrections (op twork)
 import { makeCarry } from "./carryAhead.js";   // Dec 17: her work follows her to another Chromebook (op carry)
 import { makeRosterMove, newGen } from "./rosterMove.js";   // Dec 22: a record stays with its student when the class list changes
 import * as W from "./workDone.js";   // Dec 17: how far a student is on test corrections (To do / Done)
@@ -274,6 +281,7 @@ export function makeHub(store, opts = {}) {
     // Dec 17: the copy of her other Chromebooks' work (js/carry.js, copied into ./shared with the scoring code)
     let carryMod = null;
     const loadCarry = async () => { const s = await load(); return s.CY ? s : Object.assign({}, s, { CY: await (carryMod || (carryMod = import("./shared/carry.js").catch((e) => { carryMod = null; throw e; }))) }); };
+    const tworkOp = makeTestWork(store, { now, cached, load, no });
     const carryOp = makeCarry(store, { now, load: loadCarry, no });
     /* Dec 18: the teacher's PIN (hubTeach/{uid}.tp). One transaction: a right PIN clears the wrong tries, a wrong one
        counts toward the same locks as a student's code. -> { ok, nm, gen } | { none } | { bad, left } | { locked, until, msg } */
@@ -296,6 +304,7 @@ export function makeHub(store, opts = {}) {
         /* ---------- the student's page ---------- */
         fix: (d, auth) => fixOp(d, auth),   // Dec 17: from do.html (a guest sign-in), not the hub page
         carry: (d, auth) => carryOp(d, auth),   // Dec 17: from do.html, the copy of her other Chromebooks' work
+        twork: (d, auth) => tworkOp(d, auth),   // Dec 22: from do.html, the pad work she did on the test her corrections came from
         async names(d) {
             const l = await linkOf(d.k);
             return { per: l.per, cls: l.cls || "", lb: K.cleanLb(l.lb), uid: l.uid, names: await namesOf(l.uid, l.per) };
@@ -589,7 +598,8 @@ export function makeHub(store, opts = {}) {
             const xp = three((k, n, p) => K.xpRows(k, n, p), "xp"), fbAll = {};
             K.BLITZ_SETS.forEach((set) => { const b = three((k, n, p) => K.blitzRows(k, n, set, p), "pm"); if (b.mine.count || (b.all && b.all.count)) fbAll[set] = b; });
             const climb = K.climbStds(await cached("teacher/" + x.uid + "/standards/progress", 300e3).catch(() => null), x.cls);   // Dec 22 (The Climb): one shared read every 5 minutes
-            return { wk, per: x.per, climb, mine, all, fb, daily: day, xp, fbAll, grades: byGrade ? grades : [], myGrade: K.gradeOf(K.gradeWords(x.cls, await labelOf(tc, x.per))) };
+            const dv = K.diveOf(tc, x.per);   // Dec 22: the dive their teacher gave this period (Depth Finder)
+            return { wk, per: x.per, climb, ...(dv && { dive: dv }), mine, all, fb, daily: day, xp, fbAll, grades: byGrade ? grades : [], myGrade: K.gradeOf(K.gradeWords(x.cls, await labelOf(tc, x.per))) };
         },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));
@@ -610,7 +620,7 @@ export function makeHub(store, opts = {}) {
             }
             if (grew || !(await store.get("teacher/" + uid + "/settings/hubLinks"))) await saveLinks(uid, links);
             const tc = grew ? await store.get("hubTeach/" + uid) : me;
-            return { links, arcOff: K.arcOffOf(tc), arcAll: K.allBoardOn(tc), hrs: K.hoursSlim(tc && tc.hrs), tp: K.tpSlim(tc && tc.tp, now()) };
+            return { links, arcOff: K.arcOffOf(tc), arcAll: K.allBoardOn(tc), hrs: K.hoursSlim(tc && tc.hrs), tp: K.tpSlim(tc && tc.tp, now()), dive: Object.fromEntries(pers.map(([p]) => [p, K.diveOf(tc, p)]).filter((e) => e[1])) };
         },
         async tNew(d, auth) {
             const uid = await teacherOf(auth);
@@ -633,6 +643,25 @@ export function makeHub(store, opts = {}) {
             });
             cache.delete("hubTeach/" + uid);
             return { arcOff };
+        },
+        /* Dec 22: a Depth Finder dive on one standard for a period (Students > Codes); std null takes it back. */
+        async tDive(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per) || (d.std !== null && !K.okStd(d.std))) no("invalid-argument", "Pick a period and a standard.");
+            const dive = await store.tx("hubTeach/" + uid, (cur) => {
+                const all = Object.assign({}, cur && cur.dive); if (d.std === null) delete all[d.per]; else all[d.per] = { s: d.std, at: now() };
+                return { data: Object.assign({}, cur || {}, { dive: all }), out: K.diveOf({ dive: all }, d.per) };
+            });
+            cache.delete("hubTeach/" + uid);
+            return { dive };
+        },
+        /** Who has done it since it was given: a full dive on that standard, with their best on it. One read. */
+        async tDiveDone(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
+            const dv = K.diveOf(await store.get("hubTeach/" + uid), d.per); if (!dv) return { dive: null, kids: [] };
+            const names = await namesOf(uid, d.per), doc = await store.get("teacher/" + uid + "/profiles/" + K.perKey(d.per)), from = K.dayUTC(dv.at);
+            return { dive: dv, kids: names.map((nm) => { const b = K.diveBest((K.kidIn(doc && doc.kids, nm) || {}).ar, dv.s); return { nm, ft: b.ft, done: !!b.d && b.d >= from }; }) };
         },
         /* Dec 16: the all-classes Arcade leaderboard on or off for every period (Students > Codes). */
         async tArcadeAll(d, auth) {

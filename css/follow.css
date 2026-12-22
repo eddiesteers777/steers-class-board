@@ -100,6 +100,9 @@ body.qmode .pcard.lnfresh .pqcard,body.tmode .pcard.lnfresh .lntoolhost{animatio
 /* Math keys under the answer box. */
 .lnkeys{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding:2px 1px;-webkit-overflow-scrolling:touch}
 .lnkeys::-webkit-scrollbar{display:none}
+.lnkeys[hidden]{display:none}
+/* four kinds of answer: the pictures say it, so the words step aside (the full name stays in the title), as on a test */
+.pqcard .patabs:has(.patab:nth-child(4)) .patab small{display:none}
 .lnkey{flex:none;min-width:38px;height:34px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);
   font:600 1.02rem var(--ui);color:var(--navy);cursor:pointer;transition:transform .08s,background .15s}
 .lnkey:hover{background:#EAF2FC;border-color:var(--sky)}

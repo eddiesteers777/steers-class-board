@@ -68,7 +68,7 @@ for (const [vp, tag] of [[{ width: 1366, height: 768 }, "chromebook"], [{ width:
     console.log("  " + tag + " work area " + h + "px tall");
     await a.screenshot({ path: OUT + "/" + tag + "-q1.png" });
     // Dec 15 (Eddie: the finish screen's test name was invisible): turn it in and read the finish card
-    await real(a, ".dfturn"); await a.click(".dask .pbtn.go"); await a.waitForSelector(".ddone", { timeout: 15000 }).catch(() => {});
+    await real(a, ".dfturn"); await a.waitForSelector(".drvgo"); await a.click(".drvgo"); await a.waitForSelector(".dask .pbtn.go", { timeout: 1500 }).then(() => a.click(".dask .pbtn.go"), () => {}); await a.waitForSelector(".ddone", { timeout: 15000 }).catch(() => {});
     const fin = await a.evaluate(() => { const h = document.querySelector(".dfin .dhead h1"), d = document.querySelector(".ddone"); return { h: h ? h.textContent : "", col: h ? getComputedStyle(h).color : "", bg: h ? getComputedStyle(h.closest(".pcard")).backgroundColor : "", done: d ? d.textContent : "" }; });
     check(fin.h === "Nine Weeks Exam - 8th" && fin.col !== "rgb(255, 255, 255)" && fin.col !== fin.bg, tag + ": the finish card shows the test name in dark text (" + fin.col + " on " + fin.bg + ")");
     check(/Turned in\. Nice work\./.test(fin.done) && /0 of 26 questions answered/.test(fin.done), tag + ": the finish card says turned in and how many were answered (" + fin.done + ")");

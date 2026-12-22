@@ -8,13 +8,17 @@
    again now and then (a save, a new item), and the dive must not notice. Everything behind it is put away meanwhile (out
    of reach of keys and screen readers, not painted) and put back as it was.
 
+   Round 2 (Dec 22): one-answer questions come from js/freshAll.js, the ones The Climb asks, loaded with the dive. If only
+   those don't load, the dive still opens with the prompts they make up. A dive their teacher gave the class shows on the cabinet.
+
    makeDepth(ctx) -> { card(best), view(), active(), busy(), stop() }
-   ctx: { key, lk(), stds(), add(run), xpFor(rights), redraw() }
+   ctx: { key, lk(), cl(), stds(), dives() -> { <standard>: feet }, given() -> { std, done } or null, add(run), xpFor(rights), redraw() }
 ========================================== */
 import { el, btn, icon } from "./hubClimb.js?v=4";
+import { topicOf } from "./findCore.js?v=2";
+import { DEPTH_STDS, DIVE_STDS } from "./diveStds.js?v=1";
+export { DEPTH_STDS, DIVE_STDS };
 
-/* Standards with prompts (js/depthCore.js DEPTH_STDS; tools/hub/depth.test.mjs checks the list), so the Arcade can tell without loading them. */
-export const DEPTH_STDS = ["7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.21", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.9", "8.11", "8.12", "8.13", "8.14", "8.16", "8.17", "8.25", "8.26", "8.27", "8.28", "Alg I.5", "Alg I.8", "Alg I.9", "Alg I.11", "Alg I.17"];
 const FT = (n) => Number(n || 0).toLocaleString("en-US") + " ft";
 /* The cabinet: the whole dive in one glance, from the bright surface to the dark, and the card itself is the deep water. */
 const ART = '<svg viewBox="0 0 320 156" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>' +
@@ -49,8 +53,8 @@ export function makeFull() {
 
 /* ---------- loading: the game and its styles, once ---------- */
 let loading = null;
-function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=1", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
-function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=1"), css()]).then(([m]) => m).catch((e) => { loading = null; throw e; })); }
+function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=2", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
+function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=2"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
 
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
 /** Everything behind the dive is put away. Returns the undo. */
@@ -62,7 +66,7 @@ function putAway(root) {
 
 export function makeDepth(ctx) {
     let G = null;   // { root, full, back(), game (js/depthDive.js, once it has loaded), eye }
-    const mine = () => { const s = ctx.stds() || {}, f = (l) => (l || []).filter((x) => DEPTH_STDS.includes(x)); return { now: f(s.now), old: f(s.old) }; };
+    const mine = () => { const s = ctx.stds() || {}, f = (l) => (l || []).filter((x) => DIVE_STDS.includes(x)); return { now: f(s.now), old: f(s.old) }; };
 
     function open() {
         if (G) return; const me = G = { root: el("div", "dive"), full: makeFull(), game: null }; me.full.enter();
@@ -80,7 +84,7 @@ export function makeDepth(ctx) {
         const out = () => { const b = btn("pbtn ghost", "Back to the Arcade", leave); b.style.cssText = "margin-top:14px;color:#081B45"; return b; }, wait = el("p", null, "Getting your sub ready…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif);color:#04142E;text-align:center"; me.root.replaceChildren(wait);
         const slow = setTimeout(() => { if (G === me && wait.isConnected) wait.append(document.createElement("br"), out()); }, 2500);   // a slow download can be left too
         let m = null; try { m = await load(); } catch (e) { m = null; } clearTimeout(slow); if (G !== me) return;
-        if (m) { me.root.replaceChildren(); try { me.game = m.startDive(me.root, { ctx, stds: mine, full: me.full, best: me.best || best, leave }); } catch (e) { console.error(e); me.game = null; } if (me.game) return; }
+        if (m) { me.root.replaceChildren(); try { me.game = m.startDive(me.root, { ctx, stds: mine, bank: m.bank, bests: ctx.dives || (() => ({})), given: ctx.given || (() => null), full: me.full, best: me.best || best, leave }); } catch (e) { console.error(e); me.game = null; } if (me.game) return; }
         const w = el("div"); w.setAttribute("role", "alert"); w.style.cssText = "display:grid;gap:14px;justify-items:center;text-align:center;padding:20px;color:#04142E;font-weight:600";
         const again = btn("pbtn go", "Try again", () => begin(me)); w.append(el("h2", null, "The dive didn't load"), el("p", null, "Check the wifi and try again."), again, out()); me.root.className = "dive"; me.root.style.cssText = SHELL; me.root.replaceChildren(w); again.focus();
     }
@@ -94,9 +98,9 @@ export function makeDepth(ctx) {
         view: () => el("section", "ar-game dp-away"), active: () => !!G, busy: () => !!G && !(G.game && G.game.over()), stop() { shut(); },
         /** The Arcade's cabinet, or null when none of the class's standards have prompts. ft: their deepest dive. */
         card(ft) {
-            best = +ft || 0; const s = mine(); if (!s.now.length && !s.old.length) return null;
+            best = +ft || 0; const s = mine(), g = ctx.given ? ctx.given() : null, due = g && DIVE_STDS.includes(g.std) && !g.done; if (!s.now.length && !s.old.length && !due) return null;
             const c = el("article", "ar-cab hn-cab hn-cab-depth"), art = el("div", "ar-art"), t = el("div", "ar-cabt"), foot = el("div", "ar-cabf"), bl = el("span", "ar-best"); art.innerHTML = ART; c.style.background = "linear-gradient(180deg,#081B45 45%,#040E28)"; art.style.cssText = "border:0;height:150px;background:none";
-            t.append(el("span", "ar-tag", "Many right answers"), el("h3", null, "Depth Finder"), el("p", null, "Seven prompts, and you make up the answers. The more math in yours, the deeper you go."));
+            t.append(el("span", "ar-tag", "Go deep"), el("h3", null, "Depth Finder"), el("p", null, "Seven prompts. Some have one right answer, and some you make up. Harder math goes deeper.")); if (due) { const n = el("p", "dv-due", "From your teacher: " + (topicOf(g.std) || g.std).replace(/ ([=+]) /g, "\u00a0$1\u00a0")); n.style.cssText = "display:inline-block;margin-top:8px;padding:5px 12px;border-radius:99px;background:#F2B33D;color:#2E2100;font-weight:700"; t.append(n); }
             bl.append(icon("star"), el("span", null, ft ? "Deepest: " + FT(ft) : "New")); const play = btn("ar-play", null, open), early = () => { load().catch(() => {}); }; play.onpointerenter = early; play.onfocus = early;
             play.append(icon("play"), el("span", null, "Play")); play.setAttribute("aria-label", "Play Depth Finder"); foot.append(bl, play); c.append(art, t, foot); return c;
         },

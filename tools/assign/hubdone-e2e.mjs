@@ -103,7 +103,7 @@ async function takeTest(s, right) {
     await s.waitForSelector(".dq[data-k]"); const k = +(await s.getAttribute(".dq", "data-k")), i = +(await s.getAttribute(".dq", "data-i"));
     await answer(s, C.itemAt(def.skills[k], i), !!right[k]);
   }
-  await s.click(".dturn .pbtn"); await s.waitForTimeout(1500);
+  await s.click(".dfturn"); await s.waitForTimeout(1500);
   for (let n = 0; n < 3 && !/Turned in/.test(await txt(s, "body")); n++) {   // a confirm step (blank answers, show work) asks once more
     const more = s.locator("button:has-text('Turn it in'), button:has-text('Turn in anyway'), button:has-text('Yes, turn it in'), button:has-text('Turn in')").last();
     if (await more.count()) await more.click().catch(() => {}); await s.waitForTimeout(1500); }

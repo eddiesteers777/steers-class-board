@@ -12,7 +12,7 @@
    30 frames a second and a dive at full rate, and quality steps down by itself when frames come late. Nothing runs while
    the tab is hidden. With reduced motion nothing falls or streaks: a dive fades to the new depth.
 ========================================== */
-import { ZONES } from "./depthCore.js?v=1";
+import { ZONES } from "./depthCore.js?v=2";
 
 export const FLOOR = 35876, SPAN = 1200;   // the bottom, and the feet in one screen height
 const TAU = Math.PI * 2, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;

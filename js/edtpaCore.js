@@ -8,7 +8,7 @@
    what the results mean: edTPA wants those choices and words to be the candidate's own.
    Student names stay on his screen. Nothing made for the printed packet holds one.
 ========================================== */
-import * as C from "./assignCore.js?v=52";
+import * as C from "./assignCore.js?v=53";
 
 export const MIN_LESSONS = 3, MAX_LESSONS = 5;
 export const KINDS = [{ v: "c", label: "Concept" }, { v: "p", label: "Procedure" }, { v: "r", label: "Reasoning" }];

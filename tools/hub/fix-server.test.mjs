@@ -200,4 +200,40 @@ const fixR = (id) => "asg/" + FCODE + "/r/" + id, testR = (id) => "asg/" + TCODE
     assert.equal(H.needsBoardCode(it), false, "no board code to open the corrections");
     ok("hub card: a turned-in test with corrections opens them with one tap (Start corrections), not at 100%");
 }
+// 16. Dec 22 (op "twork"): her own test work on her corrections, from any Chromebook, only her missed questions
+{
+    const S = (tag) => ({ o: ["s0.0.5.0.1,1;9,9", tag], at: T0 - 5e5, cut: false });
+    const work = { ["asg/" + TCODE + "/w/avaCB1xxxxxx"]: { per: PER, ni: 0, w: { "0_0": S("ava q1"), "1_0": S("ava q2"), "2_0": S("ava q3") } },
+        ["asg/" + TCODE + "/w/benCB1xxxxxx"]: { per: PER, ni: 1, w: { "0_0": S("ben q1") } },
+        ["asg/" + FCODE + "/p/avaCB2yyyyyy"]: { per: PER, ni: 0, nm: "Ava R.", lg: [], ans: {} }, ["asg/" + FCODE + "/p/benCB2yyyyyy"]: { per: PER, ni: 1, nm: "Ben S.", lg: [], ans: {} } };
+    const w = world({ extra: work }), auth = (uid) => ({ uid, token: { firebase: { sign_in_provider: "anonymous" } } });
+    const hub = makeHub(w.store, { now: () => T0, approved: async () => false, scoring: async () => ({ C, E }) }), tw = (uid, code) => hub({ op: "twork", code }, auth(uid));
+    assert.deepEqual(await tw("avaCB2yyyyyy", FCODE), { st: "wait" }, "nothing before her corrections are hers to see");
+    await w.ask("avaCB2yyyyyy", FCODE);
+    const size = w.store.docs.size, snap = JSON.stringify([...w.store.docs]), out = await tw("avaCB2yyyyyy", FCODE);
+    assert.equal(out.st, "ok"); assert.deepEqual(Object.keys(out.w).sort(), ["0_0", "2_0"], "questions 1 and 3, not the one she got right");
+    assert.deepEqual(out.w["0_0"], { o: ["s0.0.5.0.1,1;9,9", "ava q1"] }, "her own work, and nothing else on it");
+    assert.equal(w.store.docs.size, size); assert.equal(JSON.stringify([...w.store.docs]), snap, "nothing written");
+    ok("test work: another Chromebook gets her own pad work for the questions she missed, and nothing is written");
+    // Ben never turned his in: no corrections, so no work for whoever picks his name
+    assert.deepEqual(await tw("benCB2yyyyyy", FCODE), { st: "wait" });
+    assert.deepEqual(await tw("strangerCB1xx", FCODE), { st: "noname" });
+    assert.deepEqual(await tw("avaCB1xxxxxx", TCODE), { st: "nocode" }, "a test code");
+    assert.deepEqual(await tw("avaCB1xxxxxx", "777777"), { st: "nocode" });
+    await assert.rejects(() => hub({ op: "twork", code: FCODE }, null), (e) => e.code === "unauthenticated");
+    ok("test work: not turned in, no name, a test code or no sign-in get nothing");
+    // two Chromebooks on the test: the newest work of each question
+    w.store.docs.set("asg/" + TCODE + "/p/avaCB3zzzzzz", { per: PER, ni: 0, nm: "Ava R.", lg: [], ans: {} });
+    w.store.docs.set("asg/" + TCODE + "/w/avaCB3zzzzzz", { per: PER, ni: 0, w: { "2_0": Object.assign(S("ava q3 newer"), { at: T0 - 4e5 }) } });
+    const o2 = await tw("avaCB2yyyyyy", FCODE); assert.equal(o2.w["2_0"].o[1], "ava q3 newer"); assert.equal(o2.w["0_0"].o[1], "ava q1");
+    ok("test work: from both of her Chromebooks, the newest of each question");
+}
+// 17. Dec 22: Show work off for one question (nk) reaches the student's page and her corrections
+{
+    const d = { code: TCODE, type: "test", opts: { work: true }, skills: [skills[0], Object.assign({}, skills[1], { nk: 1 })] }, pub = C.publicDoc(d, NAMES, UID);
+    assert.equal(C.needsWork(pub, pub.skills[0]), true); assert.equal(C.needsWork(pub, pub.skills[1]), false); assert.equal(pub.skills[0].nk, undefined);
+    assert.equal(C.needsWork({ opts: { work: false } }, pub.skills[0]), false);
+    assert.equal(C.fixDoc(d, { q: [1], i: [0], g: 0.5, of: 2 }, T0).sk[1].nk, 1);
+    ok("show work can be off for one question, on the test and on her corrections");
+}
 console.log("1.." + n);

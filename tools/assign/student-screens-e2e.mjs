@@ -77,14 +77,14 @@ await Promise.all([[{ width: 1366, height: 768 }, "chromebook", "Ava R."], [{ wi
     await a.evaluate(() => { window.__leaves = 0; addEventListener("blur", () => window.__leaves++); });
     await a.evaluate(() => { document.addEventListener("click", () => document.documentElement.requestFullscreen(), { once: true }); }); await a.click(".dfq", { position: { x: 5, y: 5 } }); await a.waitForTimeout(700);
     const full = () => a.evaluate(() => !!document.fullscreenElement); const f0 = await full(); await a.evaluate(() => { window.__leaves = 0; });
-    await a.click(".dfturn"); await a.waitForSelector(".dask .pbtn.go", { timeout: 5000 }); await a.waitForTimeout(300);
+    await a.click(".dfturn"); await a.waitForSelector(".drvgo", { timeout: 5000 }); await a.click(".drvgo"); await a.waitForSelector(".dask .pbtn.go", { timeout: 5000 }); await a.waitForTimeout(300);
     await a.screenshot({ path: OUT + "/" + tag + "-ask.png" }); console.log("  " + tag + " asks: " + flat(await a.textContent(".dask")));
     const D = await box(a, ".dask .dbrkbox"); check(D.l >= 0 && D.r <= W && D.b <= vp.height && D.t >= 0, tag + ": the question fits the screen");
     check(await a.evaluate(() => !!document.activeElement.closest(".dask")), tag + ": the keyboard starts in it");
-    await a.keyboard.press("Escape"); await a.waitForTimeout(400); check(!(await a.$(".dask")) && !(await a.$(".ddone")) && !!(await a.$(".dqnow")), tag + ": Escape goes back to the test");
+    await a.keyboard.press("Escape"); await a.waitForTimeout(400); check(!(await a.$(".dask")) && !(await a.$(".ddone")) && !!(await a.$(".drv")), tag + ": Escape goes back to the review page");
     check(f0 && await full(), tag + ": still full screen after asking and going back");
     check((await leaves()) === 0, tag + ": asking doesn't take focus off the page");
-    await a.click(".dfturn"); await a.click(".dask .pbtn.go"); await a.waitForSelector(".ddone", { timeout: 15000 }).catch(() => {});
+    await a.click(".drvgo"); await a.click(".dask .pbtn.go"); await a.waitForSelector(".ddone", { timeout: 15000 }).catch(() => {});
     check(!!(await a.$(".ddone")), tag + ": yes turns it in"); await a.screenshot({ path: OUT + "/" + tag + "-done.png" });
 }));
 console.log(logs.join("\n") || "no page errors"); console.log(fails.length ? fails.length + " FAILED\n" + fails.join("\n") : "ALL PASS"); await browser.close(); process.exit(fails.length || logs.length ? 1 : 0);

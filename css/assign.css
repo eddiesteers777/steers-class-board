@@ -1215,3 +1215,6 @@ html[data-mode="dark"] .asQsSeg button.on{background:#F2B33D;color:#1B1400}
 .asBRightCnt{font-size:.82rem;font-weight:700;color:var(--c-mute)}
 .asNeedsFoot{padding:6px 0 4px}
 .asResAuto{display:inline-flex;align-items:center;padding:5px 11px;border-radius:999px;font-size:.82rem;font-weight:700;background:var(--k-ok-bg,#EAF7F0);color:var(--k-ok-ink,#0F6B40)}
+/* Dec 22: which questions need work shown */
+.asWkAll{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 2px 8px;font-size:.9rem;font-weight:600;color:var(--c-mute)}
+.asQTag.asQNk{border-style:dashed}

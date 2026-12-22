@@ -84,7 +84,7 @@ async function takeQuiz(name, how) {
         lap("worked"); await s.click(".pachoice >> nth=" + it.ch.indexOf(pick)); lap("picked"); await s.click(".dform button[type=submit]"); lap("saved"); await s.waitForTimeout(700);
         const err = await txt(s, ".perr, .derr"); say(name + " Q" + (j + 1) + " " + pick + (err ? ": " + err : ""));
     }
-    await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }).catch(() => {});
+    await s.click(".dfturn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }).catch(() => {});
     await s.close();
 }
 await takeQuiz("Ava R.", "honest"); await takeQuiz("Cal T.", "struggle"); await takeQuiz("Ben S.", "click");

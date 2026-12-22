@@ -128,7 +128,7 @@ check(its["ava" + kG].i !== its["ben" + kG].i && its["ava" + kG].it.t === its["b
 for (const [nm, s, okG] of [["ava", ava, true], ["ben", ben, false]]) {
     await goTo(s, kG); await pick(s, its[nm + kG].it, okG);
     await goTo(s, kN); await pick(s, its[nm + kN].it, true);
-    await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 10000 });
+    await s.click(".dfturn"); await s.waitForSelector("text=Turned in", { timeout: 10000 });
 }
 check(true, "both turned in");
 // --- the teacher's results ---

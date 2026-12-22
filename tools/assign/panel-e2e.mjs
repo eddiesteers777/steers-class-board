@@ -85,7 +85,7 @@ async function student(name, plan) {
         const want = plan[k] ? it.a : it.ch.find((c) => c !== it.a);
         await s.click(".pachoice >> nth=" + it.ch.indexOf(want)); await s.click(".dform button[type=submit]"); await s.waitForTimeout(500);
     }
-    await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 10000 });
+    await s.click(".dfturn"); await s.waitForSelector("text=Turned in", { timeout: 10000 });
     await s.close();
 }
 await student("Ava R.", { 0: true, 1: true, 2: true });

@@ -22,6 +22,11 @@ assert.deepEqual(W.strokesAt(ops, 8).length, 0);                            // u
 assert.deepEqual(W.strokesAt([{ u: 1, t: 0 }, { x: 1, t: 1 }]), []);         // nothing to undo or clear
 // clear then undo brings the lines back
 assert.equal(W.strokesAt([{ s: a, t: 0 }, { s: b, t: 1 }, { x: 1, t: 2 }, { u: 1, t: 3 }]).length, 2);
+// Dec 22: whole-line eraser ({ d: which line }), and undoing it puts the line back in its old place
+{ const c = line("#14213D", [[0, 200], [80, 200]]), L = [{ s: a, t: 0 }, { s: b, t: 1 }, { s: c, t: 2 }, { d: 1, t: 3 }];
+  assert.deepEqual(W.strokesAt(L), [a, c]); assert.deepEqual(W.strokesAt([...L, { u: 1, t: 4 }]), [a, b, c]);
+  assert.deepEqual(W.strokesAt([...L, { u: 1, t: 4 }, { d: 1, t: 5 }]), [a, c], "redo is the same op again"); assert.deepEqual(W.strokesAt([...L, { d: 9, t: 4 }, { u: 1, t: 5 }]), [a, b, c], "a line that isn't there changes nothing");
+  assert.deepEqual(W.strokesAt(W.decode(W.encode([...L, { d: 0, t: 9 }]).o)).map((s) => s.p), [c.p], "and it survives saving"); }
 // time and attempts
 assert.equal(W.countAt(ops, 0), 1); assert.equal(W.countAt(ops, 1499), 2); assert.equal(W.countAt(ops, 99999), ops.length);
 assert.equal(W.duration(ops), 6000); assert.equal(W.duration([]), 0);
