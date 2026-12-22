@@ -120,5 +120,9 @@ const pt = (await R.textContent("#notesPanel")).replace(/\s+/g, " "); assert.mat
 await R.locator("#notesPanel").screenshot({ path: OUT + "/remote-not-finished.png" });
 await R.locator(".lntile", { hasText: "Ava" }).click(); await sleep(300); await R.locator("#notesPanel").screenshot({ path: OUT + "/remote-peek.png" }); await R.click(".gpok:has-text('Mark right')"); await sleep(4500);
 N = await notesDoc(); c1 = N.past.find((c) => c.n === 1); const mA = c1.res[idOf(N, "Ava")]; assert.ok(mA.ok === true && mA.y === "x = 6" && !mA.uf && !mA.none, "Mark right counts it");
+// 4. a long bank question (8.26-22, 414 letters) gets there whole
+const long = (await import("../../data/stdbank/g8.js")).default.items.find((x) => x.id === "8.26-22").q;
+await sendQ(long, "x"); await ava.waitForFunction(() => /Two identical/.test((document.querySelector(".pq") || {}).textContent || ""), null, { timeout: 20000 });
+assert.equal((await get("rooms/" + code)).ci.q, long, "the whole question is sent"); await sleep(500); await ava.screenshot({ path: OUT + "/kid-long.png" }); await R.locator("#notesPanel").screenshot({ path: OUT + "/remote-long.png" });
 console.log(logs.length ? "LOGS:\n" + logs.join("\n") : "no page errors"); assert.ok(!logs.some((l) => /PAGEERROR/.test(l)));
 console.log("ALL PASS"); await browser.close();
