@@ -368,8 +368,12 @@ export const BOARDS = { drop: 99, merge: 17, grid: 54 };
 export const GAME_PRACTICE = ["golf", "bridge"];
 /** Dec 22: games that send a log of what each question was on (cleanClimbLog) and keep a record by standard (kids[key].cl). */
 export const LOGGED = ["climb", "signal", "slip", "depth"];
-/** Depth Finder's deepest dive: seven prompts, 5,000 feet each at most (js/depthCore.js). */
-export const DIVE_MAX = 35000;
+/** Depth Finder (js/depthCore.js): the bottom of the ocean, and the most one prompt is worth (5,000 feet and a tenth more for a quick first try). */
+export const DIVE_MAX = 35876, DIVE_ONE = 5500;
+/** The dive a teacher gave a period (hubTeach/{uid}.dive): { s: the standard, at } or null. */
+export const diveOf = (teach, per) => { const x = teach && teach.dive && typeof teach.dive === "object" && Object.prototype.hasOwnProperty.call(teach.dive, per) ? teach.dive[per] : null; return x && okStd(x.s) && +x.at > 0 ? { s: x.s, at: Math.floor(+x.at) } : null; };
+/** Their best dive on one standard: { ft, d: the day of their last full one }. ar: their Arcade record. */
+export const diveBest = (ar, std) => { const by = (((ar || {}).g || {}).depth || {}).by, x = by && typeof by === "object" && Object.prototype.hasOwnProperty.call(by, std) ? by[std] : null; return x && typeof x === "object" ? { ft: int(x.ft, DIVE_MAX), d: isDay(x.d) ? x.d : "" } : { ft: 0, d: "" }; };
 export const dayUTC = (t) => new Date(t).toISOString().slice(0, 10);
 const int = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
 /** The week a UTC day falls in, named by its Monday ("2026-12-14"). Leaderboards count Arcade XP from Monday. */
@@ -502,6 +506,7 @@ export function cleanAr(a) {
         out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) };
         if (BOARDS[g]) out.g[g].bt = int(x.bt, BOARDS[g]);
         if (g === "climb" || g === "depth") out.g[g].ft = int(x.ft, 1e8);
+        if (g === "depth" && x.by && typeof x.by === "object" && !Array.isArray(x.by)) { const by = {}; Object.keys(x.by).filter(okStd).slice(0, CLIMB.stds).forEach((s) => { const b = diveBest(a, s); if (b.ft || b.d) by[s] = b; }); if (Object.keys(by).length) out.g[g].by = by; }
     });
     return out;
 }
@@ -513,7 +518,7 @@ export const factRun = (x) => !!BOARDS[x.g] && !GAME_PRACTICE.includes(x.p);
     A board round also needs what it practised (p), and its board best (bt) is kept to what that board can hold. */
 export function cleanRuns(runs) {
     return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g) && (!BOARDS[x.g] || okPractice(x.p))).map((x) => {
-        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).slice(0, x.g === "depth" ? 7 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * 5000)) } : {}) }; }
+        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).slice(0, x.g === "depth" ? 7 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * DIVE_ONE)), ...(okStd(x.std) && q.every((y) => y[0] === "Depth " + x.std) ? { std: x.std } : {}) } : {}) }; }
         const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
         return BOARDS[x.g] ? { g: x.g, p: x.p, n, r, st, hi, bt: int(x.bt, BOARDS[x.g]) } : { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);
@@ -688,7 +693,7 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
         const g = ar.g[x.g] || (ar.g[x.g] = BOARDS[x.g] ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 });
         g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r;
         if (BOARDS[x.g]) g.bt = Math.max(g.bt || 0, x.bt || 0);
-        if (LOGGED.includes(x.g)) { const c = climbApply(kid.cl, x.q, day); kid.cl = c.cl; if (x.g === "climb") g.ft = (g.ft || 0) + c.ft; if (x.g === "depth") g.ft = Math.max(g.ft || 0, x.ft || 0); }
+        if (LOGGED.includes(x.g)) { const c = climbApply(kid.cl, x.q, day); kid.cl = c.cl; if (x.g === "climb") g.ft = (g.ft || 0) + c.ft; if (x.g === "depth") { g.ft = Math.max(g.ft || 0, x.ft || 0); if (x.std && ((g.by || {})[x.std] || Object.keys(g.by || {}).length < CLIMB.stds)) { const b = diveBest(ar, x.std); g.by = Object.assign({}, g.by, { [x.std]: { ft: Math.max(b.ft, x.ft || 0), d: x.n >= 7 ? day : b.d } }); } } }
         if (factRun(x)) factRight += factXp(x.r, cold(x.p)); else right += x.r;
     });
     const fb = {};

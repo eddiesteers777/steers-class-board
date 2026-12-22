@@ -11,6 +11,8 @@
    (weekends, days off on the school year, days marked no school on the week plan), the hub's Arcade, Store and Make it
    yours show with a lock. Off by default. Preview the hub: a made-up student in the Student view frame (peek.html?h=1),
    everything opens and nothing saves.
+   Dec 22: Assign a dive. One standard a period for Depth Finder in the Arcade; it's picked for them when the game opens, and
+   the row says who has done a full dive on it since (hub ops tDive, tDiveDone). Practice, never a grade.
    Everything goes through the hub server (functions-hub/, callable "hub"): codes are never readable, not here either.
    Writes nothing to Firestore itself.
 ========================================== */
@@ -60,9 +62,9 @@ export async function mountCodes(opts = {}) {
     /** The teacher's own name for a class ("Math 7"), for the student page (Dec 21; a new teacher's class ids are c1, c2). */
     const labelOf = (c) => { const w = (WK || []).find((x) => x.classes && x.classes[c]); return w ? String(w.classes[c].label || "").slice(0, 40) : ""; };
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
-    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, arcAll: true, hrs: null, hrsEdit: null, hrsErr: "", tp: null, tpEdit: null, tpMsg: "", kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "", give: null };
+    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, arcAll: true, dive: {}, diveDone: new Map(), stds: null, divePick: "", hrs: null, hrsEdit: null, hrsErr: "", tp: null, tpEdit: null, tpMsg: "", kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "", give: null };
 
-    PER.forEach(([k]) => { const b = btn(null, k + " period", () => { S.period = k; S.sure = ""; remember("period", k); saveSharedPeriod(k); loadKids(); draw(); syncTabs(); }); b.dataset.k = k; $("periodTabs").append(b); });
+    PER.forEach(([k]) => { const b = btn(null, k + " period", () => { S.period = k; S.sure = ""; remember("period", k); saveSharedPeriod(k); S.divePick = ""; loadKids(); if (S.dive[k]) loadDive(k); draw(); syncTabs(); }); b.dataset.k = k; $("periodTabs").append(b); });
     const syncTabs = () => [...$("periodTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === S.period)));
     syncTabs();
 
@@ -83,7 +85,7 @@ export async function mountCodes(opts = {}) {
     };
 
     async function loadLinks() {
-        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c, labelOf(c)]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.arcAll = r.arcAll !== false; S.hrs = r.hrs || { on: false, s: "08:00", e: "15:30", yr: false }; S.tp = r.tp || { on: false, nm: "", lock: 0, fails: 0 }; S.err = ""; status("Live", "ok"); }
+        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c, labelOf(c)]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.arcAll = r.arcAll !== false; S.dive = r.dive || {}; loadDive(); S.hrs = r.hrs || { on: false, s: "08:00", e: "15:30", yr: false }; S.tp = r.tp || { on: false, nm: "", lock: 0, fails: 0 }; S.err = ""; status("Live", "ok"); }
         catch (e) { S.err = why(e); status("Not connected", "bad"); }
         draw();
     }
@@ -159,7 +161,38 @@ export async function mountCodes(opts = {}) {
         sw2.setAttribute("role", "switch"); sw2.setAttribute("aria-checked", String(allOn)); sw2.setAttribute("aria-label", "Leaderboard for all classes");
         sw2.disabled = !ready || busy2;
         row.append(rt, sw2); c.append(row);
+        if (ready && on) c.append(diveRow());
         return c;
+    }
+    /* ---------- Assign a dive (Dec 22): one standard for this period's Depth Finder ---------- */
+    async function loadDive(p = S.period) {
+        if (!S.stds) {
+            try { const [{ topicOf }, { DIVE_STDS }] = await Promise.all([import("./findCore.js?v=2"), import("./diveStds.js?v=1")]); S.stds = DIVE_STDS.map((s) => [s, topicOf(s) || s]); } catch (e) { S.stds = null; }
+            draw();
+        }
+        if (!S.dive[p]) return;
+        try { const r = await call({ op: "tDiveDone", per: p }); if (S.dive[p]) S.diveDone.set(p, r.kids || []); } catch (e) { S.diveDone.set(p, null); }
+        if (p === S.period) draw();
+    }
+    async function setDive(std) {
+        const p = S.period; S.busy = "dive"; draw();
+        try { const r = await call({ op: "tDive", per: p, std }); S.diveDone.delete(p); if (r.dive) S.dive[p] = r.dive; else delete S.dive[p]; S.divePick = ""; }
+        catch (e) { S.err = why(e); }
+        S.busy = ""; draw(); if (S.dive[p]) loadDive(p);
+    }
+    function diveRow() {
+        const p = S.period, row = el("div", "cdDiveRow"), t = el("div", "cdArcT"), dv = S.dive[p], busy = S.busy === "dive", kids = S.diveDone.get(p), cls = (PER.find((x) => x[0] === p) || [])[1], name = (s) => ((S.stds || []).find((x) => x[0] === s) || [s, s])[1];
+        t.append(el("h3", null, "Assign a dive"), el("p", "cdSub", "Pick a standard for Depth Finder. It's already chosen when " + p + " period opens the game, and it says it's from you. Practice only, never a grade."));
+        const st = el("p", "cdArcSt" + (dv ? " on" : "")); st.setAttribute("aria-live", "polite");
+        if (busy) st.textContent = "Saving…"; else if (!dv) st.textContent = "None right now."; else { const n = kids ? kids.filter((k) => k.done).length : 0; st.textContent = dv.s + " " + name(dv.s) + (kids ? ". " + n + " of " + kids.length + " have done it." : ""); }
+        t.append(st);
+        if (dv && kids && !busy) { const left = kids.filter((k) => !k.done).map((k) => k.nm); if (left.length && left.length < kids.length) t.append(el("p", "cdSub", "Not yet: " + left.join(", "))); }
+        const acts = el("div", "cdHrsTimes"), l = el("label", "cdHrsT"), s = el("select"), first = el("option", null, S.stds ? "Pick a standard" : "Loading…"); first.value = ""; s.append(first);
+        const mine = cls === "7th" ? "7." : cls === "8th" ? "8." : "", list = (S.stds || []).filter(([x]) => (mine ? x.startsWith(mine) : true)); list.forEach(([x, nm]) => { const o = el("option", null, x + "  " + nm); o.value = x; s.append(o); });
+        s.value = S.divePick; s.disabled = busy || !S.stds; s.onchange = () => { S.divePick = s.value; go.disabled = !s.value || (dv && dv.s === s.value); }; l.append(el("span", null, "Standard"), s);
+        const go = btn("btn go cdDiveGo", dv ? "Change it" : "Assign", () => { if (S.divePick) setDive(S.divePick); }); go.disabled = busy || !S.divePick || (dv && dv.s === S.divePick); acts.append(l, go);
+        if (dv) { const x = btn("btn ghost", "Take it back", () => setDive(null)); x.disabled = busy; acts.append(x); }
+        t.append(acts); row.append(t); return row;
     }
     /* ---------- School hours (Dec 17): one window for every period ---------- */
     const hm = (v) => { const m = /^(\d{2}):(\d{2})$/.exec(v || ""); if (!m) return ""; const h = +m[1]; return (h % 12 || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM"); };
@@ -396,5 +429,5 @@ export async function mountCodes(opts = {}) {
     draw();
     loadLinks(); loadKids();
     // During class a student can lock themselves out while this page is open: look again every 20 seconds.
-    setInterval(() => { if (!document.hidden && !S.busy && !S.sure && !S.err) loadKids(); }, 20e3);
+    setInterval(() => { if (!document.hidden && !S.busy && !S.sure && !S.err && !(document.activeElement && document.activeElement.tagName === "SELECT")) loadKids(); }, 20e3);
 }

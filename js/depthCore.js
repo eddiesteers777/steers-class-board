@@ -1,8 +1,12 @@
 /* ==========================================
    Anchor Board — Depth Finder, the rules (no page). Dec 22 2026 (Eddie asked for prompts with many right answers).
    Seven prompts on the class's standards, each with many right answers. The student types any answer that works; the more
-   ideas it uses, the deeper it goes. No clock. A wrong answer says what it came to and doesn't sink; three tries, then
-   examples. After a right answer they can try once for a deeper one and keep the better.
+   ideas it uses, the deeper it goes. A wrong answer says what it came to and doesn't sink; three tries, then examples.
+   After a right answer they can try once for a deeper one and keep the better.
+   Round 2 (Dec 22; Eddie: "there's only really one answer" to most problems, and "the quicker they answer the question, the
+   deeper", then picked "A small quick bonus"): every other prompt is a question with one right answer, from the same fresh
+   questions as The Climb. A right first try soon after reading adds up to 10% (quickLeft); js/depthDive.js stops that clock
+   while they work it out on their slate. A dive can be on one standard (o.std).
 
    Right or wrong is worked out from what they typed, never from a list, and never from rounded decimals: every number is
    an exact fraction (with roots and π kept as they are), and an equation's solutions are counted, not searched for, so a
@@ -17,7 +21,8 @@
    In order: reading what they typed, exact numbers, solving, the ideas, judging, the prompts, a dive, the ocean.
 ========================================== */
 import { stream } from "./freshCore.js?v=2";
-export const DEPTH = { len: 7, ft: 50, tries: 3, max: 35000, chars: 40 };
+import { readNum, sameNum, answerKind } from "./climbCore.js?v=2";
+export const DEPTH = { len: 7, ft: 50, tries: 3, max: 35000, chars: 40, floor: 35876, quick: 0.1 };   // floor: the bottom of the Challenger Deep; quick: the most a fast first try adds
 const EPS = 1e-9, near = (a, b) => Math.abs(a - b) <= EPS * Math.max(Math.abs(a), Math.abs(b), 1e-300);
 
 /* ---------- reading what they typed ---------- */
@@ -578,10 +583,26 @@ function wayOf(on, p) {
 }
 const AGAIN = 75, ways = [];
 
+/* ---------- questions with one right answer (Dec 22, round 2) ----------
+   They come from the site's own fresh questions (js/freshAll.js), the ones The Climb asks, so any standard with those can be
+   dived. The level sets the depth. A number is typed, and gets a second try worth half; a pick from four gets one try. */
+export const ONE = { 1: 50, 2: 75, 3: 100 };
+export const given = (t) => String(t == null ? "" : t).replace(/^\s*[a-z](\([^)]*\))?\s*=\s*/i, "").replace(/[$()]/g, " ").replace(/\s*(%|°|°?\s*[a-z]([a-z .]*[a-z.])?(\^?[23]|[²³])?)\s*$/i, "").replace(/\s+/g, " ").trim();   // "x = 5", "f(2) = 5", "$5" and "5 cm³" are all 5
+function judgeOne(p, text) {
+    if (!String(text == null ? "" : text).trim()) return cant(p.how.typed ? "Type an answer first." : "Pick an answer first."); const n = p.how.typed ? readNum(given(text)) : null;
+    if (p.how.typed && !n) return cant("Type one number, like −3, 2.5 or 3/4."); if (p.how.typed ? !sameNum(n, p.how.num) : text !== p.a) return why(p.how.typed ? "That's not it yet." : "");
+    return { ok: true, pts: ONE[p.lvl], ft: ONE[p.lvl] * DEPTH.ft, tier: p.lvl, way: null, keys: [], used: [], more: [] };
+}
+/** A picture inside a question ([[graph {...}]], js/figures.js). Its numbers can hold ]] too, so it ends at the }]] and not before. */
+export const PIC = /\s*\[\[\w+\s*\{[\s\S]*?\}\s*\]\]/g;
+/** How much of the quick bonus is left after this many seconds of thinking, 1 down to 0. Time to read comes free, and a prompt they have to make something up for gets longer. */
+export function quickLeft(p, secs) { const read = 5 + String(p.q).replace(PIC, "").split(/\s+/).length * 0.45 + (/\[\[/.test(p.q) ? 6 : 0), full = read + (p.solo ? 8 : 14), gone = full + (p.solo ? 45 : 70); return Math.max(0, Math.min(1, (gone - secs) / (gone - full))); }
+const quickFt = (p, ft, secs) => (secs == null ? 0 : Math.round(ft * DEPTH.quick * quickLeft(p, secs) / 25) * 25);
+
 /** Judge an answer: { ok: true, pts, ft, tier, used: [ideas], more: [ideas to try], keys: [their k], again }, { ok: false, why } or { ok: null, why } (can't be read, no try used). again: it is built like one of the last
     answers (p.before), so it stops at 75 points. */
 export function judge(p, text) {
-    const k = KINDS.find((x) => x.id === p.kind); if (!String(text == null ? "" : text).trim()) return cant("Type an answer first.");
+    if (p.solo) return judgeOne(p, text); const k = KINDS.find((x) => x.id === p.kind); if (!String(text == null ? "" : text).trim()) return cant("Type an answer first.");
     let j; try { j = JUDGE[k.type](String(text), p); } catch (e) { j = e === UNDEF ? why(BROKEN) : e === NOROOT ? why(NEGROOT) : cant(e && e.say ? e.say : "I can't read that yet. Check the signs and parentheses."); } if (!j.ok) return j;
     const l = ideasFor(k, p), used = l.filter((i) => i.on(j.on, p)); let pts = Math.min(100, k.base + used.reduce((t, i) => t + i.pts, 0));
     const more = l.filter((i) => !used.includes(i) && !used.some((u) => u.k === i.vs) && (!i.after || used.some((u) => u.k === i.after))).sort((a, b) => b.pts - a.pts);
@@ -616,31 +637,55 @@ export const rankOf = (pts) => RANKS.filter((r) => pts >= r.from).pop() || RANKS
 /* ---------- a dive ---------- */
 /* What the last two dives asked, while this page is open, so the next one asks something else. ways (above) is how the last 35 answers were built. */
 let asked = [];
-/** o: { now, old: standards, seed }. Seven prompts: mostly the standards they are on, no kind twice until every kind is used, and kinds from the last dive after the others. null when none fit. */
+/** Can this standard be dived? bank: js/freshAll.js, or null when it didn't load. */
+export const canDive = (std, bank) => DEPTH_STDS.includes(std) || !!(bank && bank.templatesFor(std).length);
+/** o: { now, old: standards, seed, bank, cl: their record, std: only this one }. Seven prompts, mostly on the standards they are on: every other one has one right answer (all of them do where nothing open fits), no kind twice until
+    every kind is used, and kinds from the last dive after the others. null when none fit. */
 export function newDive(o) {
-    const r = stream("dive|" + o.seed), of = (l) => r.shuffle(KINDS.flatMap((k) => k.stds.filter((s) => (l || []).includes(s)).map((std) => ({ k, std })))), now = of(o.now), old = of((o.old || []).filter((s) => !(o.now || []).includes(s)));
-    if (!now.length && !old.length) return null; const plan = [], count = (f) => plan.filter(f).length, last = asked[0] || { kinds: [], qs: [] }, before = asked.flatMap((x) => x.qs);
-    [now, now, old, now, old, now, old].forEach((l, i) => {
-        const cost = (x) => count((y) => y.kind === x.k.id) * 1000 + (l.includes(x) ? 0 : i === 5 ? 6 : 40) + count((y) => y.std === x.std) * 4 + (last.kinds.includes(x.k.id) ? 11 : 0), all = now.concat(old).map((x) => ({ x, c: cost(x) })), c = all.reduce((a, b) => (b.c < a.c ? b : a)).x;
-        let p = null; for (let n = 0; n < 12; n++) { p = makePrompt(c.k, c.std, o.seed + "-" + i + (n ? "-" + n : "")); if (!before.includes(p.q) && !plan.some((y) => y.q === p.q)) break; } plan.push(p);
+    const stdNow = o.std ? [o.std] : o.now || [], stdOld = o.std ? [] : (o.old || []).filter((s) => !stdNow.includes(s));
+    const r = stream("dive|" + o.seed), of = (l) => r.shuffle(KINDS.flatMap((k) => k.stds.filter((s) => l.includes(s)).map((std) => ({ k, std })))), now = of(stdNow), old = of(stdOld), open = now.length + old.length;
+    const has = (l) => (o.bank ? r.shuffle(l.filter((s) => o.bank.templatesFor(s).length)) : []), oneNow = has(stdNow), oneOld = has(stdOld), ones = oneNow.length + oneOld.length;
+    if (!open && !ones) return null; const plan = [], count = (f) => plan.filter(f).length, last = asked[0] || { kinds: [], qs: [] }, before = asked.flatMap((x) => x.qs);
+    const few = open && new Set(now.concat(old).map((x) => x.k.id)).size < 2, turn = !ones ? "ooooooo" : !open ? "1111111" : few ? "o11o11o" : "o1o1o1o";
+    [0, 0, 1, 0, 1, 0, 1].forEach((back, i) => {
+        if (turn[i] === "1") { const p = makeOne(o, r, back && oneOld.length ? oneOld : oneNow.length ? oneNow : oneOld, plan, last, before, i); if (p) { plan.push(p); return; } } if (!open) return;
+        const l = back ? old : now, cost = (x) => count((y) => y.kind === x.k.id) * 1000 + (l.includes(x) ? 0 : i === 5 ? 6 : 40) + count((y) => y.std === x.std) * 4 + (last.kinds.includes(x.k.id) ? 11 : 0), all = now.concat(old).map((x) => ({ x, c: cost(x) })), c = all.reduce((a, b) => (b.c < a.c ? b : a)).x;
+        // one not asked in this dive, and not in the last two dives either while there are others
+        const tries = Array.from({ length: 60 }, (_, n) => o.seed + "-" + i + (n ? "-" + n : "")); let p = null, spare = null;
+        for (const seed of tries) { const q = makePrompt(c.k, c.std, seed); if (plan.some((y) => y.q === q.q)) continue; if (!before.includes(q.q)) { p = q; break; } spare = spare || q; }
+        plan.push(p || spare || makePrompt(c.k, c.std, tries[0]));
     });
-    asked = [{ kinds: plan.map((p) => p.kind), qs: plan.map((p) => p.q) }, ...asked].slice(0, 2); plan[0] = { ...plan[0], before: ways.slice() }; return { plan, i: 0, tries: 0, best: null, log: [], ft: 0, first: 0, deeper: false };
+    if (!plan.length) return null; asked = [{ kinds: plan.map((p) => p.kind), qs: plan.map((p) => p.q) }, ...asked].slice(0, 2); plan[0] = { ...plan[0], before: ways.slice() }; return { plan, i: 0, tries: 0, best: null, log: [], ft: 0, first: 0, deeper: false, ...(o.std && { std: o.std }) };
+}
+/** A question with one right answer, on the standard asked about least so far, at their level there (Depth Finder's own, or The Climb's before there is one), and one they type before one they pick. */
+function makeOne(o, r, stds, plan, last, before, i) {
+    const n = (s) => plan.filter((p) => p.std === s).length, std = stds.reduce((a, b) => (n(b) < n(a) ? b : a)), cl = o.cl || {}, rec = cl["Depth " + std] || cl[std], lv = rec ? rec.lv : 1;
+    const used = (t) => plan.filter((p) => p.kind === t.id).length * 10 + (last.kinds.includes(t.id) ? 3 : 0), list = r.shuffle(o.bank.templatesFor(std)).map((t) => ({ t, c: used(t) + Math.abs(t.lvl - lv) + (t.lvl > lv ? 0.5 : 0) })).sort((a, b) => a.c - b.c);
+    for (const { t } of list) for (let k = 0; k < 4; k++) {
+        const p = o.bank.build(t.id, o.seed + "-" + i + "-" + k); if (!p || !Array.isArray(p.ch) || !p.ch.includes(p.a) || !ONE[p.lvl] || before.includes(p.q) || plan.some((y) => y.q === p.q)) continue;
+        return { solo: true, kind: t.id, q: p.q, a: p.a, ch: p.ch, st: p.st || [], std, lvl: p.lvl, name: t.name || "One right answer", how: answerKind(p), keys: ["-", "/", "."], ex: [p.a] };
+    }
+    return null;
 }
 export function makePrompt(k, std, seed) { for (let n = 0; n < 40; n++) { const p = k.make(stream(k.id + "|" + seed + "|" + n), std); if (p) return Object.assign(p, { ex: [...new Set(p.ex)], kind: k.id, std, name: k.name, keys: k.keys, want: k.want, pct: k.pct }); } return null; }
-/** One answer. Returns { d: the dive after it, j: the verdict }. */
-export function answer(d, text) {
-    const j = judge(d.plan[d.i], text); if (j.ok === null) return { d, j };
-    const n = Object.assign({}, d, { tries: d.tries + 1 }); if (d.best) { n.deeper = true; if (j.ok && j.pts > d.best.pts) n.best = Object.assign({ text }, j, { first: d.best.first }); return { d: n, j }; }
-    if (j.ok) n.best = Object.assign({ text, first: d.tries === 0 }, j); return { d: n, j };
+/** One answer. secs: how long they thought about it (none: no quick bonus). Returns { d: the dive after it, j: the verdict }. */
+export function answer(d, text, secs) {
+    const p = d.plan[d.i], j = judge(p, text); if (j.ok === null) return { d, j };
+    if (j.ok && p.solo && d.tries) { j.pts /= 2; j.ft /= 2; j.half = true; }
+    const n = Object.assign({}, d, { tries: d.tries + 1 }); if (d.best) { n.deeper = true; if (j.ok && j.pts > d.best.pts) n.best = Object.assign({ text }, j, { first: d.best.first, quick: d.best.quick }); return { d: n, j }; }
+    if (j.ok) { j.quick = d.tries ? 0 : quickFt(p, j.ft, secs); n.best = Object.assign({ text, first: d.tries === 0 }, j); } return { d: n, j };
 }
-export const stuck = (d) => !d.best && d.tries >= DEPTH.tries;
+export const triesOf = (p) => (!p.solo ? DEPTH.tries : p.how.typed ? 2 : 1);
+export const stuck = (d) => !d.best && d.tries >= triesOf(d.plan[d.i]);
+/** Where they are: the prompts done, and the answer they have on this one with its quick bonus. Nothing is below the floor. */
+export const depthNow = (d) => Math.min(DEPTH.floor, d.ft + (d.best ? d.best.ft + (d.best.quick || 0) : 0));
 /** On to the next prompt (the better answer counts), or null after the last. */
 export function next(d) {
-    const p = d.plan[d.i], b = d.best, n = Object.assign({}, d, { log: d.log.concat([["Depth " + p.std, b ? b.tier : 1, b && b.first ? 1 : 0]]), done: (d.done || []).concat([{ std: p.std, name: p.name, ft: b ? b.ft : 0, text: b ? b.text : "" }]), ft: d.ft + (b ? b.ft : 0), first: d.first + (b && b.first ? 1 : 0), i: d.i + 1, tries: 0, best: null, deeper: false });
+    const p = d.plan[d.i], b = d.best, n = Object.assign({}, d, { log: d.log.concat([["Depth " + p.std, p.solo ? p.lvl : b ? b.tier : 1, b && b.first ? 1 : 0]]), done: (d.done || []).concat([{ std: p.std, name: p.name, ft: depthNow(d) - d.ft, text: b ? b.text : "" }]), ft: depthNow(d), first: d.first + (b && b.first ? 1 : 0), i: d.i + 1, tries: 0, best: null, deeper: false });
     if (b && b.way) { ways.push(b.way); if (ways.length > 35) ways.shift(); }
     n.over = n.i >= n.plan.length; if (!n.over) n.plan = n.plan.map((x, i) => (i === n.i ? { ...x, before: ways.slice() } : x)); return n;
 }
-export function round(d) { let st = 0, c = 0; d.log.forEach((x) => { c = x[2] ? c + 1 : 0; st = Math.max(st, c); }); return { g: "depth", n: d.log.length, r: d.first, st, hi: d.first, ft: d.ft, q: d.log }; }
+export function round(d) { let st = 0, c = 0; d.log.forEach((x) => { c = x[2] ? c + 1 : 0; st = Math.max(st, c); }); return { g: "depth", n: d.log.length, r: d.first, st, hi: d.first, ft: d.ft, q: d.log, ...(d.std && { std: d.std }) }; }
 
 /* ---------- the ocean: feet down (NOAA's ocean zones, rounded) and things found there ---------- */
 export const ZONES = [["Sunlight zone", 0], ["Twilight zone", 660], ["Midnight zone", 3300], ["The abyss", 13100], ["The trenches", 19700]];
