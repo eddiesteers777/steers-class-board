@@ -20,6 +20,7 @@ const { D2R, TAU, WORLD, rgb, tint, mul, light, lathe, ell, ring, tube, turned, 
 /** big: how much bigger than in the Store. ahead: how far in front of you it keeps. lead: the same while it shows the way (any nearer and the bottom of the picture cuts it off). seat: how high it sits beside a stop, up where you are looking. parts: room for the moving parts of a pet, so most share one shader. */
 const BIG = 1.3, AHEAD = 228, LEAD = 195, SEAT = 63, PARTS = 12, FLY = new Set(["pe-bot", "pe-ghost", "pe-dragon", "light"]);
 /** Good places to keep you company, best first: how far to the side (1 is the edge of the view, + is left), and how far off. The last few, past 1, are beside and behind you however narrow the view is, for when you face a wall. */
+const FIRST = [[-0.24, 300], [0.34, 320]];   // where it waits when you walk in: out ahead and to the right, clear of the tips at the bottom left
 const SPOTS = [[0.5, AHEAD], [0.56, 188], [-0.56, 212], [0.42, 164], [-0.42, 164], [0.36, 154], [-0.36, 154], [0.62, 158], [-0.62, 160], [0.78, 132], [-0.78, 132], [1.5, 96], [-1.5, 96], [2.4, 96], [-2.4, 96], [3.6, 92], [-3.6, 92]];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -119,8 +120,9 @@ export function makeCrew(T, x) {
     const halfOf = (aspect) => Math.atan(Math.tan((aspect < 0.8 ? 39 : 33) * D2R) * aspect);
     /** Is it somewhere you can see it, out of the middle of your view, not too near and not too far? */
     function fine(P, half) { const a = wrap(Math.atan2(P.x - A.x, P.z - A.z) - P.yaw) / half, d = Math.hypot(P.x - A.x, P.z - A.z); return d > 172 && d < 300 && ((a > 0.2 && a < 0.84) || (a < -0.3 && a > -0.84)); }
+    let met = false;   // false until it has first been seen
     /** The best open place near you, into A.gx, A.gz. */
-    function pick(P, half) { for (let i = 0; i < SPOTS.length; i++) { const u = SPOTS[i][0], a = P.yaw + u * (Math.abs(u) > 1 ? 0.8 : half), d = SPOTS[i][1], a1 = P.x + L.vx * 0.2 - Math.sin(a) * d, b = P.z + L.vz * 0.2 - Math.cos(a) * d; if (land.open(a1, b)) { A.gx = a1; A.gz = b; return true; } } return false; }
+    function pick(P, half, spots = SPOTS) { for (let i = 0; i < spots.length; i++) { const u = spots[i][0], a = P.yaw + u * (Math.abs(u) > 1 ? 0.8 : half), d = spots[i][1], a1 = P.x + L.vx * 0.2 - Math.sin(a) * d, b = P.z + L.vz * 0.2 - Math.cos(a) * d; if (land.open(a1, b)) { A.gx = a1; A.gz = b; return true; } } return false; }
     const settle = (P) => { A.run = false; A.late = A.stuck = 0; S.x = P.x; S.z = P.z; S.yaw = P.yaw; }, put = () => { A.x = A.gx; A.z = A.gz; A.vx = A.vz = 0; };
     /** Head for the goal: gain is how eagerly, fx and fz how fast the goal itself is moving. */
     function chase(dt, gain, fx, fz, free) {
@@ -138,7 +140,7 @@ export function makeCrew(T, x) {
             if (away || calm || (!going && Math.hypot(A.gx - A.x, A.gz - A.z) > 260)) { if (away || calm) put(); else A.warp = true; } else chase(dt, going ? 7 : 5, 0, 0, true);
             A.sx = sit.x; A.sz = sit.z; away = false; A.run = false; S.x = 1e9;   // it looks for a new place as soon as you walk off
         } else {
-            if (away || (first && !fine(P, half)) || jumped) { if (pick(P, half)) { if (away || first || calm) put(); else A.warp = true; } settle(P); away = false; }
+            if (away || !met || jumped) { const way = met ? SPOTS : FIRST; met = true; if (pick(P, half, way) || pick(P, half)) { if (away || first || calm) put(); else A.warp = true; } settle(P); away = false; }
             const stale = Math.hypot(P.x - S.x, P.z - S.z) > 30 || Math.abs(wrap(P.yaw - S.yaw)) > 0.25, d = Math.hypot(A.x - P.x, A.z - P.z);
             if (calm) { if (stale && !fine(P, half)) { A.late += dt; if (A.late > 0.5 && (pace < 6 || d > 420) && pick(P, half)) { put(); settle(P); } } else A.late = 0; }   // less motion: it is simply there, once you have stopped
             else {
