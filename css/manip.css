@@ -1061,6 +1061,7 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .sl-steps li.ok{opacity:1;font-weight:800;color:var(--mt-green)}
 /* the side */
 .mt-sol .mt-side{gap:.6em}
+.mt-sol .mt-go{color:#1B1405}   /* dark words on the amber button (.mt button's inherit wins over .mt-go's own color) */
 .sl-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.2em;padding:.2em;border-radius:.85em;background:var(--mt-fill);border:.06em solid var(--mt-line)}
 .mt-b.sl-tab{border-color:transparent;background:none;border-radius:.95em;padding:.3em .3em;font-weight:700;gap:.35em}
 .mt-b.sl-tab svg{width:1.35em;height:1.35em;flex:0 0 auto}
