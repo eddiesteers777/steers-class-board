@@ -18,7 +18,8 @@ for (const [name, vp] of [["chromebook", { width: 1366, height: 768 }], ["phone"
     await p.locator('[data-k="week5|0"]').click(); assert.ok(await p.getByRole("button", { name: "Print the lesson packet" }).isDisabled());
     await p.locator('[data-k="week5|2"]').click(); assert.match(await box.textContent(), /school day between these/); await p.locator('[data-k="week5|1"]').click(); assert.match(await box.textContent(), /3 lessons in a row/);
     await p.waitForFunction(() => /8\.25/.test(document.getElementById("out").textContent)); await fits("lessons"); await shot("1-lessons");
-    const j1 = await print("Print the lesson packet"); assert.equal(j1.papers.filter((x) => x === "les").length, 3); assert.ok(j1.papers.includes("notes0")); assert.ok(!j1.papers.some((x) => /key/.test(x)) && !/TEACHER KEY/.test(j1.text), "never a key");
+    await p.locator('[data-k="fxweek5|0"]').click(); await p.locator('[data-k="ftweek5|0"]').fill("My own title"); await p.waitForTimeout(1200); await p.locator('[data-k="fltweek5|0"]').fill("My own target"); await p.locator('[data-k="fxweek5|0"]').click(); assert.match(await box.textContent(), /My own title/); await fits("lesson title");
+    const j1 = await print("Print the lesson packet"); assert.match(j1.text, /My own title/); assert.match(j1.text, /My own target/); assert.equal(j1.papers.filter((x) => x === "les").length, 3); assert.ok(j1.papers.includes("notes0")); assert.ok(!j1.papers.some((x) => /key/.test(x)) && !/TEACHER KEY/.test(j1.text), "never a key");
     // 2. the test
     await p.locator("#perPick select").selectOption("2nd"); assert.match(await p.locator("#steps").textContent(), /3 lessons picked/, "same class, lessons kept");
     await p.getByRole("button", { name: /2\. Class test/ }).click(); await p.locator('[data-k="asg"]').selectOption("t1"); await p.getByText("First try average").waitFor();

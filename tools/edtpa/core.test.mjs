@@ -57,4 +57,8 @@ const two = { q: "f(x) = 2x, f(3)?", a: "6" }, tri = { q: "f(x) = 3x, f(3)?", a:
 const ev = (ni, nm, i, y) => ({ id: "v" + ni, data: { per: "2nd", ni, nm, done: true, sub: 5, ans: { 0: { i, y, at: 1 } } } }), wr = (l) => P.analyze(dv, C.scoreRows(dv, C.joinEntries(l, ros), ros["2nd"] && { test: true }), "2nd").qs[0].wrong;
 assert.deepEqual(wr([ev(0, "Al", 0, "Linear: goes up"), ev(1, "Bo", 1, "linear: goes up")]).map((w) => [w.n, w.item]), [[2, null]]); assert.deepEqual(wr([ev(0, "Al", 0, "5"), ev(1, "Bo", 1, "5")]).map((w) => [w.n, w.item.a]).sort(), [[1, "6"], [1, "9"]]);
 assert.deepEqual([P.fewOf({ periods: ["2nd"], pick: 1 }, ros), P.fewOf({ periods: ["2nd"], pick: 3 }, ros), P.fewOf({ periods: ["2nd"] }, ros)], ["1 student", "", ""]);
+// a retyped title or target is used over the plan's; blank goes back to the plan
+const lw = { id: "q", monday: "2026-11-30", classes: { "8th": { days: [{ short: "quiz", agendaLine: "Quiz: Functions", lt: "plan" }, { short: "guided notes", notes: { title: "Is it a function?" }, lt: "plan" }] } } }, lf = P.cleanDoc({ les: { "q|0": { t: "  ", lt: "mine" }, x: 5 } }).les, ls = P.lessonsOf([lw], {}, "8th", null, lf);
+assert.deepEqual(ls.map((x) => [x.title, x.lt, x.plan.lt]), [["Quiz: Functions", "mine", "plan"], ["Is it a function?", "plan", "plan"]]);
+assert.deepEqual(P.lessonsOf([{ id: "q", monday: "2026-11-30", classes: { "8th": { days: [{ agendaLine: "Quiz: Angles (due)", agenda: ["Quiz: Angles", "Exit"] }] } } }], {}, "8th", null, { "q|0": { t: "Quiz: Functions" } })[0].agenda, ["Quiz: Functions", "Exit"], "the agenda follows a retyped title");
 console.log("edTPA rules: ok");

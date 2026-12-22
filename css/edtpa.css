@@ -42,6 +42,10 @@
 .tpNoteRow .field{min-width:0}
 .tpNoteRow .btn{min-height:46px}
 .tpWarn[hidden],.tpNote[hidden]{display:none}
+.tpFix{display:block;margin:0 0 10px}
+.tpFix textarea{width:100%;box-sizing:border-box;min-height:46px;padding:10px 14px;font:inherit;font-size:16px;line-height:1.45;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface);color:var(--c-ink);resize:vertical}
+.tp textarea:focus-visible{outline:3px solid var(--s-acc,#1B4FBF);outline-offset:2px}
+.tpLes .tpRow{margin:8px 0 4px}
 .tpRow{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin:16px 0 0}
 .tpRow .btn{min-height:46px}
 .tpRow .tpNote{margin:0}

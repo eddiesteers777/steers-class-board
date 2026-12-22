@@ -3,6 +3,7 @@
 //   free   a Games Free teacher: kept off other pages, makes a set, locked games, a whole Vault Raid with typed names, the 40-player limit, one report
 //   plus   a Games Plus teacher: the bank picker, a Plus game, the exit ticket
 //   full   the owner and a teacher with no plan: Anchor Board as before, Teacher access gives a plan, the preview
+// MC=1 with free: the pasted questions are multiple choice, so the student taps a choice.
 // Run: node tools/plans/games-e2e.mjs <free|plus|full> <shots dir>
 import fs from "node:fs"; import assert from "node:assert/strict";
 const pw = await import(process.env.PLAYWRIGHT || "playwright"), { chromium } = pw.default || pw;
@@ -54,7 +55,7 @@ if (WHO === "free") {
     await p.click("text=Make your first set"); assert.equal(await p.locator("text=Add from the standards bank").count(), 0);
     await p.fill("#edTitle", "One-step equations"); await add(p, 0, "Solve x + 4 = 9", "5", ["4", "6", "13"]); await p.click("#edAdd"); await add(p, 1, "Solve 3x = 12", ""); await p.click("#edSave");
     await p.waitForSelector("text=Type the answer."); await add(p, 1, "Solve 3x = 12", "4"); await shot(p, "editor");
-    await p.click("text=Paste or import"); await p.fill("dialog textarea", "Question\tAnswer\n" + Array.from({ length: 12 }, (_, i) => "What is " + (i + 2) + " + 3?\t" + (i + 5)).join("\n")); await p.click("text=Add these questions"); await p.waitForFunction(() => document.querySelectorAll(".ghq").length === 14);
+    await p.click("text=Paste or import"); await p.fill("dialog textarea", process.env.MC ? "Question Text\tOption 1\tOption 2\tOption 3\tCorrect Answer\n" + Array.from({ length: 12 }, (_, i) => "What is " + (i + 2) + " + 3?\t" + (i + 90) + "\t" + (i + 5) + "\t" + (i + 60) + "\t2").join("\n") : "Question\tAnswer\n" + Array.from({ length: 12 }, (_, i) => "What is " + (i + 2) + " + 3?\t" + (i + 5)).join("\n")); await p.click("text=Add these questions"); await p.waitForFunction(() => document.querySelectorAll(".ghq").length === 14);
     await p.click("#edSave"); await p.waitForSelector(".ghrow"); assert.match(await p.textContent(".ghrow"), /14 questions/);
     const id = await p.getAttribute(".ghrow", "data-id"), set = await get("teacher/" + uid + "/games/s_" + id); assert.equal(set.cats.flatMap((k) => k.clues).length, 14); assert.equal(set.cats[0].clues[0].ch.length, 4);
     await p.click(".ghrow >> text=Edit"); await p.waitForSelector(".ghq"); await p.fill("#edTitle", "One-step equations, 7th"); await p.click("#edSave"); await p.waitForSelector(".ghrow >> text=7th");
@@ -79,7 +80,7 @@ if (WHO === "free") {
     console.log("ok: typed names, 40 players, the rest told it is full");
     await p.bringToFront(); await p.click("text=Start the game"); cur = k; await k.bringToFront(); await k.waitForSelector(".pq", { timeout: 20000 }); await shot(k, "kid-question");
     const t = await k.textContent(".pq"), m = /What is (\d+) \+ 3/.exec(t), a = m ? String(+m[1] + 3) : /x \+ 4/.test(t) ? "5" : "4";
-    const pick = k.locator("form.ans button:text-is('" + a + "'), .pchoice:has-text('" + a + "')"); if (await k.locator(".pafield input:visible").count()) { await k.locator(".pafield input:visible").first().fill(a); await k.click("form.ans button.pbtn.go"); } else { await pick.first().click(); const g = k.locator("form.ans button.pbtn.go:visible"); if (await g.count()) await g.first().click().catch(() => {}); }
+    const pick = k.locator("form.ans button:text-is('" + a + "'), .pachoice:has-text('" + a + "')"); if (await k.locator(".pafield input:visible").count()) { await k.locator(".pafield input:visible").first().fill(a); await k.click("form.ans button.pbtn.go"); } else { await pick.first().click(); const g = k.locator("form.ans button.pbtn.go:visible"); if (await g.count()) await g.first().click().catch(() => {}); }
     for (let i = 0; i < 16 && !Object.values((await room()).players).some((x) => x.nm === "Ava" && x.r === 1); i++) await sleep(500);
     assert.ok(Object.values((await room()).players).some((x) => x.nm === "Ava" && x.r === 1), "the answer counted"); await shot(s, "class-play"); cur = p; await p.bringToFront(); await shot(p, "host-play");
     const end = async () => { for (let i = 0; i < 4 && (await room()).status === "play"; i++) { const b = p.locator("#livePanel button:has-text('End')").first(); if (await b.count()) await b.click({ timeout: 3000 }).catch(() => {}); await sleep(1500); } }; await end(); await sleep(4000); G = await room(); assert.equal(G.status, "done"); await p.waitForSelector("text=Report saved", { timeout: 15000 }); await shot(s, "class-done"); await shot(p, "host-done");

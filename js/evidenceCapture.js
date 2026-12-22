@@ -3,8 +3,10 @@
    Pick a period, tap Start: a 20-minute clock and big buttons. The first tap always saves; the smaller buttons under it
    add detail and can wait until after class. The running capture is kept on this device, so a reload or a locked
    phone picks up where it was. Every tap is "Entered by me". Rules: js/captureCore.js.
+   A colleague's page (observe.html, js/observePage.js) runs this same capture with X.obs: seats are numbers, the
+   questions are about "the teacher", and every tap is "Entered by observer".
 ========================================== */
-import * as K from "./captureCore.js?v=2";
+import * as K from "./captureCore.js?v=3";
 import { drawRoom, nameParts, seatList } from "./seats.js?v=7";
 import { isOut } from "./attendanceCore.js?v=2";
 
@@ -15,7 +17,7 @@ async function awake(on) {
 }
 
 export function makeCapture(X) {
-    const { el, btn, chip, kept, D, PER } = X, rk = RUN + X.uid, pk = PREF + X.uid, pref = Object.assign({ focus: DEF, names: 1 }, kept(pk) || {});
+    const { el, btn, chip, kept, D, PER } = X, rk = RUN + X.uid, pk = PREF + X.uid, pref = Object.assign({ focus: DEF, names: 1 }, kept(pk) || {}), obs = !!X.obs, SRC = obs ? "obs" : "me", say2 = (mine, theirs) => (obs ? theirs : mine); if (obs) pref.names = 0;
     let R = kept(rk), root = null, host = {}, tick = 0, done = null, flash = "";
     const savePref = () => kept(pk, pref), keep = () => kept(rk, R), entry = (id) => ((D.days.get(R.day) || {}).ev || {})[id];
     const list = () => (X.day(R.day) || []).filter((e) => e.run === R.id);
@@ -27,15 +29,15 @@ export function makeCapture(X) {
         if (at.length) return { p, seats: at.map((s, i) => ({ key: s.key, n: i + 1, name: p.seats[s.key], out: isOut(D.out, per, p.seats[s.key]) })) };
         return { p: null, seats: (D.rosters[per] || []).map((x, i) => ({ key: "n:" + (i + 1), n: i + 1, name: "", out: false })) };
     }
-    const here = (per) => room(per).seats.filter((s) => !s.out).length;
+    const here = (per) => (obs ? X.here() : room(per).seats.filter((s) => !s.out).length);
 
     // ---------- before Start ----------
     const S = { per: "", topic: "", std: "", own: 0, day: "" };
     function fillPlan(per) { const pl = X.plan(per, X.today()); if (!S.own) { S.topic = pl.topic; S.std = pl.stds.join(", "); } }
     function setup() {
         const now = X.now(); if (!S.per) S.per = now; if (S.per) fillPlan(S.per);
-        const c = el("section", "evCard"); c.append(el("h2", null, "Which period?"));
-        const ps = el("div", "evPers"); PER.forEach(([p]) => { const b = btn(null, null, () => { if (S.per !== p) { S.per = p; S.own = 0; } paint(); }); b.dataset.k = "per" + p; b.append(el("b", null, p), el("small", null, p === now ? "Right now" : " ")); b.setAttribute("aria-pressed", String(S.per === p)); ps.append(b); }); c.append(ps);
+        const c = el("section", "evCard"); c.append(el("h2", null, obs ? "Students here today" : "Which period?")); if (obs) c.append(X.hereStep(paint));
+        const ps = el("div", "evPers"); PER.forEach(([p]) => { const b = btn(null, null, () => { if (S.per !== p) { S.per = p; S.own = 0; } paint(); }); b.dataset.k = "per" + p; b.append(el("b", null, p), el("small", null, p === now ? "Right now" : " ")); b.setAttribute("aria-pressed", String(S.per === p)); ps.append(b); }); if (!obs) c.append(ps);
         const go = btn("btn go evStart", S.per ? "Start " + K.RUN_MIN + " minutes, " + S.per + " period" : "Pick a period to start", start); go.disabled = !S.per; go.dataset.k = "start"; c.append(go);
         if (S.per) c.append(X.about(S.per, X.today(), () => S, (o) => { Object.assign(S, o); S.own = 1; }));
         const f = el("section", "evCard"), row = el("div", "evChips"); f.append(el("h2", null, "What are you watching for?"), el("p", "evNote", "Pick one or two. They get the big buttons. Everything else is one tap away under More."));
@@ -47,11 +49,11 @@ export function makeCapture(X) {
         R = { id: K.newId(), day, p: S.per, topic: S.topic.trim(), std: S.std, start: at, end: at + K.RUN_MIN * 60000, focus: pref.focus.slice(), open: "", act: null, tech: null, wait: null, cur: {}, hist: [], ck: 0 };
         X.lastPer = R.p; writeRun(); awake(true); paint(); scrollTo(0, 0);
     }
-    const writeRun = (o) => X.put(R.day, R.id, Object.assign({ k: "run", at: R.start, p: R.p, topic: R.topic, std: R.std, src: "me", run: R.id, focus: R.focus, n: here(R.p), due: 0, end: 0 }, o));
+    const writeRun = (o) => X.put(R.day, R.id, Object.assign({ k: "run", at: R.start, p: R.p, topic: R.topic, std: R.std, src: SRC, run: R.id, focus: R.focus, n: here(R.p), due: 0, end: 0 }, o));
 
     // ---------- taps ----------
     const mark = () => R.hist.push({ ids: [], act: R.act, tech: R.tech && Object.assign({}, R.tech), wait: R.wait && Object.assign({}, R.wait), cur: Object.assign({}, R.cur), ck: R.ck }) && (R.hist = R.hist.slice(-40));
-    const add = (k, o) => { const id = X.put(R.day, null, Object.assign({ k, at: Date.now(), p: R.p, topic: R.topic, std: R.std, src: "me", run: R.id }, o)); const h = R.hist[R.hist.length - 1]; if (h) h.ids.push(id); return id; };
+    const add = (k, o) => { const id = X.put(R.day, null, Object.assign({ k, at: Date.now(), p: R.p, topic: R.topic, std: R.std, src: SRC, run: R.id }, o)); const h = R.hist[R.hist.length - 1]; if (h) h.ids.push(id); return id; };
     const change = (id, o) => { const e = entry(id); if (e && !e.x) X.put(R.day, id, Object.assign({}, e, o)); };
     const act = (fn, say) => { try { if (navigator.vibrate) navigator.vibrate(12); } catch { /* ok */ } mark(); fn(); flash = say || "Saved"; keep(); paint(); };
     const refine = (fn) => { fn(); keep(); paint(); };
@@ -76,14 +78,14 @@ export function makeCapture(X) {
     const curOf = (k) => { const e = R.cur[k] && entry(R.cur[k]); return e && !e.x ? e : null; };
     const howRow = (c, k, ask, opts) => { const e = curOf(k); if (!e) return; c.append(el("p", "evAskL", ask), chips(opts, (o) => (e.how || []).includes(o), (o) => refine(() => change(R.cur[k], { how: flip(e.how, o) })), k + "h")); };
     const DRAW = {
-        block(c) { c.append(big("Student hit a roadblock", () => act(() => { R.cur.block = add("block", { how: [] }); }, "Roadblock saved"), "block")); howRow(c, "block", "How did you respond? You can also add this after class.", K.HOW); },
+        block(c) { c.append(big("Student hit a roadblock", () => act(() => { R.cur.block = add("block", { how: [] }); }, "Roadblock saved"), "block")); howRow(c, "block", say2("How did you respond? You can also add this after class.", "How did the teacher respond?"), K.HOW); },
         check(c) {
             c.append(el("p", "evAskL", "Are students interacting right now?"));
             const say = (fmt) => act(() => { R.cur.check = add("check", { fmt }); R.ck = K.checksDue(R.start, Date.now()); }, "Check saved"), r = el("div", "evGrid");
             K.FORMAT.forEach(([id, l]) => r.append(big(l, () => say(id), "ck" + id))); r.append(big("Not interacting", () => say("no"), "ckno", "quiet")); c.append(r);
             const e = curOf("check"); if (e && e.fmt !== "no") c.append(el("p", "evAskL", "Is the talk about math?"), chips([[1, "Yes, math"], [0, "No"]], (v) => e.ac === v, (v) => refine(() => change(R.cur.check, { ac: v })), "ac"));
         },
-        group(c) { const r = el("div", "evGrid"); K.GROUP.forEach(([id, l]) => r.append(big(l, () => act(() => { const n = add("group", { g: id }); R.cur.group = id === "conflict" ? n : ""; }, l + " saved"), "g" + id))); c.append(r); howRow(c, "group", "How did you help?", K.FIX); },
+        group(c) { const r = el("div", "evGrid"); K.GROUP.forEach(([id, l0]) => { const l = say2(l0, l0.replace("I helped", "the teacher helped")); r.append(big(l, () => act(() => { const n = add("group", { g: id }); R.cur.group = id === "conflict" ? n : ""; }, l + " saved"), "g" + id)); }); c.append(r); howRow(c, "group", say2("How did you help?", "How did the teacher help?"), K.FIX); },
         tech(c) {
             const most = Math.max(1, here(R.p)), n = R.tech ? R.tech.n : R.techN || 1, set = (v) => refine(() => { v = Math.min(99, Math.max(1, v)); R.techN = v; if (R.tech) R.tech.n = v; const e = curOf("tech"); if (e && !R.tech) change(R.cur.tech, { n: v }); });
             if (R.tech) { const b = big("Fixed", () => act(() => endTech(Date.now()), "Tech problem saved"), "tech", "on"), s = el("span", "evClock"); s.dataset.since = R.tech.at; b.append(s); c.append(b); }
@@ -96,17 +98,17 @@ export function makeCapture(X) {
         },
         wait(c) {
             const w = R.wait, t = () => Date.now();
-            if (!w) c.append(big("I asked a question", () => act(() => { R.wait = { at: t(), from: t() }; }, "Clock is running"), "wait"));
-            else if (w.w1 == null) { const b = big("Student answered", () => act(() => { R.wait = { at: w.at, w1: secs(t() - w.from), from: t() }; }, "Got it. Tap again when you speak."), "wait", "on"), s = el("span", "evClock"); s.dataset.since = w.from; b.append(s); c.append(b, btn("btn ghost", "Nobody answered", () => act(() => { add("wait", { at: w.at, w1: secs(t() - w.from), no: 1 }); R.wait = null; }, "Saved"))); }
-            else { const b = big("I spoke", () => act(() => { add("wait", { at: w.at, w1: w.w1, w2: secs(t() - w.from) }); R.wait = null; }, "Wait time saved"), "wait", "on"), s = el("span", "evClock"); s.dataset.since = w.from; b.append(s); c.append(b, btn("btn ghost", "Only save the first one", () => act(() => { add("wait", { at: w.at, w1: w.w1 }); R.wait = null; }, "Wait time saved"))); }
-            c.append(el("p", "evHint", "Asked, answered, I spoke. Three taps give both wait times."));
+            if (!w) c.append(big(say2("I asked a question", "The teacher asked a question"), () => act(() => { R.wait = { at: t(), from: t() }; }, "Clock is running"), "wait"));
+            else if (w.w1 == null) { const b = big("Student answered", () => act(() => { R.wait = { at: w.at, w1: secs(t() - w.from), from: t() }; }, say2("Got it. Tap again when you speak.", "Got it. Tap again when the teacher speaks.")), "wait", "on"), s = el("span", "evClock"); s.dataset.since = w.from; b.append(s); c.append(b, btn("btn ghost", "Nobody answered", () => act(() => { add("wait", { at: w.at, w1: secs(t() - w.from), no: 1 }); R.wait = null; }, "Saved"))); }
+            else { const b = big(say2("I spoke", "The teacher spoke"), () => act(() => { add("wait", { at: w.at, w1: w.w1, w2: secs(t() - w.from) }); R.wait = null; }, "Wait time saved"), "wait", "on"), s = el("span", "evClock"); s.dataset.since = w.from; b.append(s); c.append(b, btn("btn ghost", "Only save the first one", () => act(() => { add("wait", { at: w.at, w1: w.w1 }); R.wait = null; }, "Wait time saved"))); }
+            c.append(el("p", "evHint", say2("Asked, answered, I spoke. Three taps give both wait times.", "Asked, answered, the teacher spoke. Three taps give both wait times.")));
         },
         q(c) { const r = el("div", "evGrid"); K.LEVEL.forEach(([id, l]) => { const b = big(l, () => act(() => add("q", { lv: id }), l + " question saved"), "q" + id); b.append(el("small", null, "Level " + id)); r.append(b); }); c.append(r); },
         seat(c) {
             const m = room(R.p), l = list(), z = K.responding(l, here(R.p)), count = new Map(); l.forEach((e) => { if (e.k === "seat") count.set(e.seat, (count.get(e.seat) || 0) + 1); });
             const h = el("div", "evSeatTop"); h.append(el("p", null, z.of ? z.n + " of " + z.of + " answered" : D.got ? "No students found for this period" : "Loading your class…"), el("b", null, z.pct == null ? "" : z.pct + "%"));
-            if (m.p) h.append(btn("evChip", pref.names ? "Hide names" : "Show names", () => { pref.names = pref.names ? 0 : 1; savePref(); paint(); })); c.append(h);
-            if (!m.seats.length) { if (D.got) c.append(el("p", "evHint", "Add this period's students or a seating chart, then tap who answers here.")); return; }
+            if (m.p && !obs) h.append(btn("evChip", pref.names ? "Hide names" : "Show names", () => { pref.names = pref.names ? 0 : 1; savePref(); paint(); })); c.append(h);
+            if (!m.seats.length) { if (D.got) c.append(el("p", "evHint", say2("Add this period's students or a seating chart, then tap who answers here.", "This link has no seats. The other tools still work."))); return; }
             const tap = (s) => act(() => add("seat", { seat: s.key }), "Answer saved");
             if (m.p && innerWidth >= 700) {
                 const box = el("div", "evRoom"), p = pref.names ? m.p : Object.assign({}, m.p, { seats: Object.fromEntries(m.seats.map((s) => [s.key, String(s.n)])) }); c.append(box); drawRoom(box, p, { flip: !!pref.flip });
@@ -119,7 +121,7 @@ export function makeCapture(X) {
         },
         resp(c) {
             const n = list().filter((e) => e.k === "resp").length, e = curOf("resp");
-            c.append(el("p", "evAskL", e ? "Response " + n + " of " + K.RESP_MAX + ". What did you do next?" : n >= K.RESP_MAX ? "You have " + K.RESP_MAX + " responses, which is the most for one capture." : "What did the student say? " + n + " of " + K.RESP_MAX + " so far"));
+            c.append(el("p", "evAskL", e ? "Response " + n + " of " + K.RESP_MAX + ". " + say2("What did you do next?", "What did the teacher do next?") : n >= K.RESP_MAX ? "You have " + K.RESP_MAX + " responses, which is the most for one capture." : "What did the student say? " + n + " of " + K.RESP_MAX + " so far"));
             if (!e) { if (n < K.RESP_MAX) c.append(chips(K.SAID, () => false, (r) => act(() => { R.cur.resp = add("resp", { r, f: "" }); }, "Response saved"), "rs")); return; }
             c.append(chips(K.FOLLOW, (f) => e.f === f, (f) => refine(() => change(R.cur.resp, { f: e.f === f ? "" : f })), "rf"));
             words(c, "resp", "The words, if you have a second"); c.append(btn("btn ghost", "Next student", () => refine(() => { R.cur.resp = ""; })));
@@ -156,9 +158,9 @@ export function makeCapture(X) {
     function finished() {
         const all = X.day(done.day) || [], run = all.find((e) => e.id === done.id); if (!run) { done = null; return setup(); }
         const mine = all.filter((e) => e.run === done.id && e.k !== "run"), lines = K.runLines(run, mine), c = el("section", "evCard"), ul = el("ul", "evSum");
-        c.append(el("h2", null, done.p + " period captured"), el("p", "evNote", X.time(run.at) + " to " + X.time(run.end) + ". It's in your log."));
+        c.append(el("h2", null, done.p + " period captured"), el("p", "evNote", X.time(run.at) + " to " + X.time(run.end) + say2(". It's in your log.", ". The teacher can see it now. You can close this page or start another.")));
         lines.forEach((l) => ul.append(el("li", null, l.t))); const notes = mine.filter((e) => e.k === "note").length; if (notes) ul.append(el("li", null, notes + (notes === 1 ? " note." : " notes.")));
-        c.append(ul.children.length ? ul : el("p", "evNote", "Nothing was tapped this time.")); const r = el("div", "evRow"); r.append(btn("btn go", "Add the after-class log", () => X.go("after", { per: done.p, day: done.day })), btn("btn ghost", "Start another", () => { done = null; paint(); })); c.append(r); root.append(c);
+        c.append(ul.children.length ? ul : el("p", "evNote", "Nothing was tapped this time.")); const r = el("div", "evRow"); if (!obs) r.append(btn("btn go", "Add the after-class log", () => X.go("after", { per: done.p, day: done.day }))); r.append(btn("btn ghost", "Start another", () => { done = null; paint(); })); c.append(r); root.append(c);
     }
     const sig = () => { const d = R || done; return d ? JSON.stringify(X.day(d.day)) : ""; }; let seen = "";
     function paint() {
