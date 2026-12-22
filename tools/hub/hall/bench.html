@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- The Arcade Hall on its own, with made-up names and scores: for pictures and speed checks (tools/hub/hall/cam.mjs). Never hosted. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hall bench</title>
+<style>html,body{margin:0;height:100%;background:#081B45;overflow:hidden}#stage{position:fixed;inset:0;touch-action:none}#stage canvas{display:block;width:100%;height:100%}</style></head>
+<body><div id="stage"></div>
+<script type="module">
+import { openHall } from "/js/hall3d.js?v=1";
+import { layout, STOPS } from "/js/hallStops.js?v=1";
+import { makeBoard } from "/js/hallBoard.js?v=1";
+import { demoBoard } from "/js/hubDemo.js?v=8";
+const q = new URLSearchParams(location.search), climb = q.get("climb") !== "0"; layout({ climb });
+const f = document.createElement("link"); f.rel = "stylesheet"; f.href = "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Press+Start+2P&display=swap"; document.head.append(f);
+await new Promise((r) => { f.onload = f.onerror = r; setTimeout(r, 4000); });
+await Promise.race([Promise.all(['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A×÷").catch(() => {}))), new Promise((r) => setTimeout(r, 2500))]);
+const board = makeBoard(demoBoard({}, new Date().toISOString().slice(0, 10))), log = [];
+const free = () => (innerWidth < innerHeight ? { w: 0.96, h: 0.5, x: 0, y: 0.3 } : { w: 0.68, h: 0.86, x: -0.28, y: -0.06 });   // about what the panel leaves clear
+const t0 = performance.now(), games = STOPS.filter((s) => s.kind === "cab").map((s) => ({ id: s.id, t: s.t, c: s.c }));
+window.h = await openHall(document.getElementById("stage"), { data: { pick: q.get("pick") || "blitz", games }, board, free, force: q.get("live") !== "1", manual: q.get("live") !== "1", progress: (k) => log.push([+k.toFixed(2), Math.round(performance.now() - t0)]) });
+window.board = board; window.opened = log; document.body.classList.add("ready");
+</script></body></html>
