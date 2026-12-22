@@ -587,14 +587,16 @@ const AGAIN = 75, ways = [];
    They come from the site's own fresh questions (js/freshAll.js), the ones The Climb asks, so any standard with those can be
    dived. The level sets the depth. A number is typed, and gets a second try worth half; a pick from four gets one try. */
 export const ONE = { 1: 50, 2: 75, 3: 100 };
-export const given = (t) => String(t == null ? "" : t).replace(/^\s*[a-z](\([^)]*\))?\s*=\s*/i, "").replace(/[$()]/g, " ").replace(/\s*(%|°?\s*[a-z]([a-z .]*[a-z.])?(\^?[23]|[²³])?)\s*$/i, "").replace(/\s+/g, " ").trim();   // "x = 5", "f(2) = 5", "$5" and "5 cm³" are all 5
+export const given = (t) => String(t == null ? "" : t).replace(/^\s*[a-z](\([^)]*\))?\s*=\s*/i, "").replace(/[$()]/g, " ").replace(/\s*(%|°|°?\s*[a-z]([a-z .]*[a-z.])?(\^?[23]|[²³])?)\s*$/i, "").replace(/\s+/g, " ").trim();   // "x = 5", "f(2) = 5", "$5" and "5 cm³" are all 5
 function judgeOne(p, text) {
     if (!String(text == null ? "" : text).trim()) return cant(p.how.typed ? "Type an answer first." : "Pick an answer first."); const n = p.how.typed ? readNum(given(text)) : null;
     if (p.how.typed && !n) return cant("Type one number, like −3, 2.5 or 3/4."); if (p.how.typed ? !sameNum(n, p.how.num) : text !== p.a) return why(p.how.typed ? "That's not it yet." : "");
     return { ok: true, pts: ONE[p.lvl], ft: ONE[p.lvl] * DEPTH.ft, tier: p.lvl, way: null, keys: [], used: [], more: [] };
 }
+/** A picture inside a question ([[graph {...}]], js/figures.js). Its numbers can hold ]] too, so it ends at the }]] and not before. */
+export const PIC = /\s*\[\[\w+\s*\{[\s\S]*?\}\s*\]\]/g;
 /** How much of the quick bonus is left after this many seconds of thinking, 1 down to 0. Time to read comes free, and a prompt they have to make something up for gets longer. */
-export function quickLeft(p, secs) { const read = 5 + String(p.q).replace(/\[\[.*?\]\]/g, "").split(/\s+/).length * 0.45 + (/\[\[/.test(p.q) ? 6 : 0), full = read + (p.solo ? 8 : 14), gone = full + (p.solo ? 45 : 70); return Math.max(0, Math.min(1, (gone - secs) / (gone - full))); }
+export function quickLeft(p, secs) { const read = 5 + String(p.q).replace(PIC, "").split(/\s+/).length * 0.45 + (/\[\[/.test(p.q) ? 6 : 0), full = read + (p.solo ? 8 : 14), gone = full + (p.solo ? 45 : 70); return Math.max(0, Math.min(1, (gone - secs) / (gone - full))); }
 const quickFt = (p, ft, secs) => (secs == null ? 0 : Math.round(ft * DEPTH.quick * quickLeft(p, secs) / 25) * 25);
 
 /** Judge an answer: { ok: true, pts, ft, tier, used: [ideas], more: [ideas to try], keys: [their k], again }, { ok: false, why } or { ok: null, why } (can't be read, no try used). again: it is built like one of the last
@@ -648,7 +650,10 @@ export function newDive(o) {
     [0, 0, 1, 0, 1, 0, 1].forEach((back, i) => {
         if (turn[i] === "1") { const p = makeOne(o, r, back && oneOld.length ? oneOld : oneNow.length ? oneNow : oneOld, plan, last, before, i); if (p) { plan.push(p); return; } } if (!open) return;
         const l = back ? old : now, cost = (x) => count((y) => y.kind === x.k.id) * 1000 + (l.includes(x) ? 0 : i === 5 ? 6 : 40) + count((y) => y.std === x.std) * 4 + (last.kinds.includes(x.k.id) ? 11 : 0), all = now.concat(old).map((x) => ({ x, c: cost(x) })), c = all.reduce((a, b) => (b.c < a.c ? b : a)).x;
-        let p = null; for (let n = 0; n < 12; n++) { p = makePrompt(c.k, c.std, o.seed + "-" + i + (n ? "-" + n : "")); if (!before.includes(p.q) && !plan.some((y) => y.q === p.q)) break; } plan.push(p);
+        // one not asked in this dive, and not in the last two dives either while there are others
+        const tries = Array.from({ length: 60 }, (_, n) => o.seed + "-" + i + (n ? "-" + n : "")); let p = null, spare = null;
+        for (const seed of tries) { const q = makePrompt(c.k, c.std, seed); if (plan.some((y) => y.q === q.q)) continue; if (!before.includes(q.q)) { p = q; break; } spare = spare || q; }
+        plan.push(p || spare || makePrompt(c.k, c.std, tries[0]));
     });
     if (!plan.length) return null; asked = [{ kinds: plan.map((p) => p.kind), qs: plan.map((p) => p.q) }, ...asked].slice(0, 2); plan[0] = { ...plan[0], before: ways.slice() }; return { plan, i: 0, tries: 0, best: null, log: [], ft: 0, first: 0, deeper: false, ...(o.std && { std: o.std }) };
 }

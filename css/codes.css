@@ -129,3 +129,4 @@ html[data-mode="dark"] .cdRow.locked,html[data-mode="dark"] .cdSure,html[data-mo
 .cdDiveRow .cdHrsTimes{margin-top:10px}
 .cdDiveRow .cdHrsT{min-width:0}
 .cdDiveRow select{width:min(26em,72vw)}
+.cdDiveGo:disabled{opacity:.5;cursor:default;box-shadow:none}

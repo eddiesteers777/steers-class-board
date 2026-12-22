@@ -130,7 +130,7 @@ export function startDive(root, o) {
         if (!sea || dead) return; const W = root.clientWidth, H = root.clientHeight, w = isWide(); let x = 0.5, y = 0.45, zoom = 1;
         if (st === "launch") { x = w ? 0.72 : 0.5; y = w ? 0.6 : 0.52; zoom = w ? 1.3 : 1.1; }   // css/depth.css sets the title on the sky and the words in the water by these
         else if (st === "dive") { x = w ? 0.44 : 0.5; y = w ? 0.42 : 0.44; zoom = w ? 1.1 : 1; }
-        else if (slate.size() === "big") { const b = scene.querySelector(".sl-port"); x = (b.offsetLeft + b.offsetWidth / 2) / W; y = (b.offsetTop + b.offsetHeight / 2) / H; zoom = w ? 0.62 : 0.4; }
+        else if (slate.size() === "big") { const b = scene.querySelector(".sl-port"); if (b.offsetWidth) { x = (b.offsetLeft + b.offsetWidth / 2) / W; y = (b.offsetTop + b.offsetHeight / 2) / H; } zoom = w ? 0.62 : 0.4; }
         else if (slate.size() && w) { x = 0.73; y = 0.15; zoom = 0.62; }
         else {
             const pad = scene && scene.querySelector(".dv-pad"), first = scene && scene.querySelector(".dv-words");
@@ -184,7 +184,7 @@ export function startDive(root, o) {
     const total = () => D.depthNow(d);
 
     /* ---------- the words of a prompt: ones they make up are typed like code, one-answer ones are already set ---------- */
-    const PIC = /\s*\[\[[\s\S]*?\]\]/g, qText = (p) => (p.solo ? p.q.replace(PIC, "") : pretty(p.q)), qWords = (p) => qText(p).replace(/§/g, "$").replace(/[{}]/g, "");
+    const PIC = D.PIC, qText = (p) => (p.solo ? p.q.replace(PIC, "").replace(/\b([a-z])-(?=[a-z])/g, "$1\u2060-\u2060") : pretty(p.q)), qWords = (p) => qText(p).replace(/§/g, "$").replace(/[{}]/g, "");
     /** The picture of a question, if it has one: a tap makes it as big as the window. side: a square one, which sits beside the answers. */
     function figs(p) {
         const l = p.solo ? p.q.match(PIC) : null; if (!l) return null; const b = btn("dv-pic" + (/\[\[(graph|scatter|angle|map)/.test(l[0]) && l.length < 2 ? " side" : ""), null, () => { if (over) return; const w = el("div", "dv-over dv-zoom"), c = math("div", "dv-zoomed", l.join(" ")), x = btn("dv-go", "Close", () => over.close()); w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-label", "The picture"); w.append(c, x); lay(w, ".dv-go"); }); b.setAttribute("aria-label", "Make the picture bigger"); b.append(math("div", null, l.join(" "))); return b;
@@ -223,7 +223,7 @@ export function startDive(root, o) {
         step(lineBox, 2); if (cho) step(cho, 2); if (pre) step(pre, 2); if (pow) step(pow, touch ? 3 : 4); step(k, 0); step(q, 0); if (!side) step(note, 1); if (pic && !side) step(pic, 1);
         /* A square picture stands beside the answers, so both fit without scrolling. */
         const right = side ? el("div", "dv-right") : null, parts = [note, cho, lineBox, pre, sym, foot, pow].filter(Boolean), words = side ? [k, q, body] : [k, q, pic, ...parts].filter(Boolean); if (side) { right.append(...parts); body.append(pic, right); } w.append(...words); s.append(w); if (pad) s.append(pad);
-        slate.ask({ s, foot: picks ? lineBox : foot, pad, sym, go, input: i, line: lineBox, ft: FT(at), card: side ? [k, q, body] : [k, q, pic, note, cho, pow].filter(Boolean), home: [[w, words], ...(side ? [[right, parts]] : []), ...(pad ? [[s, [pad]]] : []), [pad || lineBox, [go]]] });
+        slate.ask({ s, foot: picks ? lineBox : foot, pad, sym, go, input: i, line: lineBox, cho, ft: FT(at), card: side ? [k, q, body] : [k, q, pic, note, cho, pow].filter(Boolean), home: [[w, words], ...(side ? [[right, parts]] : []), ...(pad ? [[s, [pad]]] : []), [pad || lineBox, [go]]] });
         show("ask", s); tall(); aim(); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(text.length, text.length); } else if (!touch) root.focus({ preventScroll: true }); say("Prompt " + (d.i + 1) + " of " + d.plan.length + ". " + qWords(p) + " " + plain); if (first) { clockAt = performance.now(); clock(p); }
         if (still()) root.classList.add("calm");
     }

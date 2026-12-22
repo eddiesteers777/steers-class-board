@@ -157,6 +157,20 @@ await page.locator(".cdArcRow .cdSw").click();
 await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw").getAttribute("aria-checked") === "true");
 assert.equal(store.docs.get("hubTeach/" + UID).arcAllOff, false);
 ok("the all-classes leaderboard switch turns off and on, stays after a reload, and keeps the links");
+
+/* ---------- Assign a dive (Dec 22): one standard for this period's Depth Finder ---------- */
+await page.waitForFunction(() => document.querySelectorAll(".cdDiveRow option").length > 5); const dvRow = page.locator(".cdDiveRow"), pick = dvRow.locator("select"), dvSt = dvRow.locator(".cdArcSt");
+assert.equal(await dvSt.textContent(), "None right now."); assert.equal(await page.locator(".cdDiveGo").isDisabled(), true);
+const offered = await pick.locator("option").evaluateAll((l) => l.map((o) => [o.value, o.textContent])); assert.ok(offered.slice(1).every(([v, t]) => v && t.startsWith(v + "  ") && t.length > v.length + 4), "every standard has its name"); const [first, second] = [offered[3][0], offered[5][0]];
+await pick.selectOption(first); assert.equal(await page.locator(".cdDiveGo").isDisabled(), false); await page.locator(".cdDiveGo").click();
+await page.waitForFunction(() => /0 of 2 have done it/.test(document.querySelector(".cdDiveRow .cdArcSt").textContent)); assert.ok((await dvSt.textContent()).startsWith(first + " ")); assert.deepEqual(store.docs.get("hubTeach/" + UID).dive["2nd"].s, first);
+const giaS = (await hub({ op: "enter", k: (await hub({ op: "tLinks", pers: [["2nd", "7th"]] }, teacher)).links["2nd"], nm: "Gia P.", code: "2580", again: "2580" })).s; assert.equal((await hub({ op: "board", s: giaS })).dive.s, first, "Gia's page is told");
+await hub({ op: "arcade", s: giaS, id: "divebatch1", runs: [{ g: "depth", st: 3, std: first, ft: 21000, q: Array.from({ length: 7 }, () => ["Depth " + first, 2, 1]) }] });
+await page.reload(); await page.waitForFunction(() => /1 of 2 have done it/.test((document.querySelector(".cdDiveRow .cdArcSt") || {}).textContent)); assert.match(await dvRow.textContent(), /Not yet: Hal R\./); await shot("10-assign-a-dive", ".cdArc");
+await page.waitForFunction(() => document.querySelectorAll(".cdDiveRow option").length > 5); await pick.selectOption(second); await page.locator(".cdDiveGo").click(); await page.waitForFunction((s) => document.querySelector(".cdDiveRow .cdArcSt").textContent.startsWith(s + " ") && /0 of 2/.test(document.querySelector(".cdDiveRow .cdArcSt").textContent), second);
+if (SHOTS) { await page.setViewportSize({ width: 390, height: 844 }); await shot("10-assign-a-dive-phone", ".cdArc"); assert.ok(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), "no sideways scroll on a phone"); await page.setViewportSize({ width: 1280, height: 900 }); }
+await dvRow.locator(".btn", { hasText: "Take it back" }).click(); await page.waitForFunction(() => document.querySelector(".cdDiveRow .cdArcSt").textContent === "None right now."); assert.equal((await hub({ op: "board", s: giaS })).dive, undefined);
+ok("Assign a dive: pick a standard for the period, their page is told, it says who has done it and who hasn't, change it or take it back");
 // Dec 17: School hours, off by default, one window for every period with the teacher's time zone
 const hsw = page.locator(".cdHrs > .cdSw");
 await page.waitForFunction(() => !document.querySelector(".cdHrs > .cdSw").disabled);
@@ -173,7 +187,7 @@ assert.match(await page.locator(".cdHrs > .cdArcT .cdArcSt").first().textContent
 const hr = store.docs.get("hubTeach/" + UID).hrs;
 assert.deepEqual([hr.on, hr.s, hr.e, typeof hr.tz], [true, "07:45", "15:15", "string"]);
 assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
-await shot("11-school-hours", ".cdHrs");
+await shot("11-school-hours", ".cdHrs:not(.cdTp)");
 await page.reload(); await page.waitForFunction(() => document.querySelector(".cdHrs > .cdSw") && document.querySelector(".cdHrs > .cdSw").getAttribute("aria-checked") === "true" && !document.querySelector(".cdHrs > .cdSw").disabled);
 assert.equal(await page.locator(".cdHrsT input").nth(0).inputValue(), "07:45");
 await page.locator(".cdHrs > .cdSw").click();

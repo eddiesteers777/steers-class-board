@@ -7,7 +7,8 @@
      hubTeach/{uid}          the teacher's links: { links: { <period>: <link> } }, and arcOff: { <period>: true } for
                              each period with the Arcade turned off, arcAllOff: true when the all-classes Arcade leaderboard is off (Dec 16),
                              hrs: hub hours (Dec 17, core.js cleanHours): outside them style, look, arcade, join, buy, wear and
-                             board are refused or empty; work returns hrs { on, open, why, s, e, until }
+                             board are refused or empty; work returns hrs { on, open, why, s, e, until },
+                             dive: { <period>: { s: standard, at } }, the Depth Finder dive given to a period (Dec 22)
    Written for the teacher's own pages: teacher/{uid}/settings/hubLinks, the same { links } (the board's Student link
    panel reads it for its QR). The rules already let only that teacher (and their linked board screens) read it.
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
@@ -56,6 +57,9 @@
                                      Chromebook's notes doc (f/{guest}.cy) as the teacher's page does (carryAhead.js, Dec 17)
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
+       tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
+         dive { <period>: { s, at } }, and the student's board returns dive { s, at }
+       tDiveDone {per}             -> { dive, kids: [{ nm, ft: their best on that standard, done: a full dive on it since it was given }] }
        tPin {pin, nm} | {pin: null} | {unlock: true}   the teacher's own PIN and game name (Dec 18); tCheck {pin} -> { ok, nm } | { bad, left } | { locked, until } | { none }
          (the teacher's Remote checks a Vault Raid or Live Arena "Teacher sign-in" with it)
        tRosterCheck {adds} -> { found }   records left behind that a name about to be added might belong to (Dec 22, rosterMove.js)

@@ -1081,4 +1081,27 @@ ok("a batch of Arcade rounds sent again later, after another batch from another 
 }
 ok("a period, block or room number in a class name is never read as the grade");
 
+
+// ---- Dec 22: a teacher gives a period a Depth Finder dive on one standard ----
+{   // its own copy of the pretend database, so nothing above or below moves
+    let clock = T + 3 * 864e5; const store = fakeStore(seed), hub = makeHub(store, { now: () => clock, approved: async (t) => t.email === "teacher@x.org" });
+    const link = (await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).links["1st"], sA = (await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580", again: "2580" })).s;
+    const guest = { uid: "guest123456", token: { firebase: { sign_in_provider: "anonymous" } } }, dive = (std, wh = teacher) => hub({ op: "tDive", per: "1st", std }, wh), done = (wh = teacher, per = "1st") => hub({ op: "tDiveDone", per }, wh);
+    for (const who of [null, guest]) { await fails(dive("8.11", who), "permission-denied"); await fails(done(who), "permission-denied"); }
+    for (const bad of [{ per: "1st" }, { per: "1st", std: "" }, { per: "1st", std: "<b>" }, { per: "", std: "8.11" }]) await fails(hub(Object.assign({ op: "tDive" }, bad), teacher), "invalid-argument");
+    await fails(done(teacher, ""), "invalid-argument"); const keep = JSON.parse(JSON.stringify(store.docs.get("hubTeach/" + UID)));
+    assert.equal((await hub({ op: "board", s: sA })).dive, undefined); assert.deepEqual(await done(), { dive: null, kids: [] }); assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).dive, {});
+    // a dive before it was given doesn't count for it, a full one after does, half of one doesn't
+    const q = (n, r = n) => Array.from({ length: n }, (_, i) => ["Depth 8.11", 2, i < r ? 1 : 0]), save = async (id, r) => { clock += 7000; return hub({ op: "arcade", s: sA, id, runs: [{ g: "depth", st: 1, std: "8.11", ...r }] }); }, day = 864e5;
+    await save("diveaaa1", { q: q(7, 3), ft: 9000 }); clock += 2 * day;
+    assert.deepEqual(await dive("8.11"), { dive: { s: "8.11", at: clock } }); assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).dive, { "1st": { s: "8.11", at: clock } });
+    const now = store.docs.get("hubTeach/" + UID); assert.deepEqual(now.links, keep.links); assert.deepEqual(now.arcOff, keep.arcOff);
+    assert.deepEqual((await hub({ op: "board", s: sA })).dive, { s: "8.11", at: clock }, "her page is told"); let D = await done(); assert.deepEqual(D.kids.map((x) => x.nm), ["Ava R.", "Ben L.", "Cara D."]); assert.deepEqual(D.kids[0], { nm: "Ava R.", ft: 9000, done: false }); assert.deepEqual(D.kids[1], { nm: "Ben L.", ft: 0, done: false });
+    await save("diveaaa2", { q: q(3), ft: 12000 }); assert.deepEqual((await done()).kids[0], { nm: "Ava R.", ft: 12000, done: false }, "leaving halfway isn't done, but its depth counts");
+    await save("diveaaa3", { q: [...q(6), ["Depth 8.12", 2, 1]], ft: 30000 }); assert.deepEqual((await done()).kids[0], { nm: "Ava R.", ft: 12000, done: false }, "a mixed dive isn't one on that standard");
+    const me = (await save("diveaaa4", { q: q(7, 2), ft: 5000 })).me; assert.deepEqual((await done()).kids[0], { nm: "Ava R.", ft: 12000, done: true }, "a full one is done, and the best stays"); assert.equal(JSON.stringify(me).includes("12000"), true, "her page gets her best on it back");
+    assert.deepEqual(await dive(null), { dive: null }); assert.equal((await hub({ op: "board", s: sA })).dive, undefined); assert.deepEqual(await done(), { dive: null, kids: [] });
+}
+ok("a teacher gives a period a dive on one standard and sees who has done a full one since; a mixed or half dive isn't one; the best on it only goes up");
+
 console.log("1.." + n);

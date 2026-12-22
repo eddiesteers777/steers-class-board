@@ -1,6 +1,6 @@
 // Depth Finder (js/depthCore.js): reading what they type, judging, ideas, a dive, and the save. node tools/hub/depth.test.mjs [show]
 import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
-import * as D from "../../js/depthCore.js"; import * as K from "../../functions-hub/core.js"; import { okStd, climbApply } from "../../js/climbCore.js";
+import * as D from "../../js/depthCore.js"; import * as K from "../../functions-hub/core.js"; import * as L from "../../js/diveStds.js"; import * as BANK from "../../js/freshAll.js"; import { figuresIn } from "../../js/figures.js"; import { okStd, climbApply, readNum } from "../../js/climbCore.js";
 const K1 = (id) => D.kinds().find((k) => k.id === id), mk = (id, s = 1, std) => D.makePrompt(K1(id), std || K1(id).stds[0], s);
 /* The prompt of this kind whose words match. */
 const find = (id, re, std) => { for (let s = 0; s < 6000; s++) { const p = mk(id, s, std); if (re.test(p.q)) return p; } throw new Error("no " + id + " prompt like " + re); };
@@ -176,12 +176,53 @@ assert.equal(D.newDive({ now: ["8.99"], old: [], seed: 1 }), null);
     d = D.answer(d, "0-12").d; assert.equal(d.best.ft, ft, "a shallower second answer loses nothing"); assert.ok(d.deeper); d = D.next(d); assert.equal(d.ft, ft); assert.equal(d.first, 0);
     for (let i = 0; i < 3; i++) d = D.answer(d, "zzz").d; assert.ok(!D.stuck(d)); while (!d.over) { d = D.answer(d, D.typed(d.plan[d.i].ex[2])).d; d = D.next(d); }
     const run = K.cleanRuns([D.round(d)])[0]; assert.equal(run.n, 7); assert.equal(run.r, 6); assert.equal(run.ft, d.ft); const out = K.arcadeApply({ nm: "Avery" }, [run], "2026-12-22", "batch12345", [], null, "2026-12-22");
-    assert.equal(out.xp, 30); assert.equal(out.ar.g.depth.ft, d.ft); assert.deepEqual(out.kid.cl, climbApply({}, run.q, "2026-12-22").cl); const two = K.arcadeApply(out.kid, [Object.assign({}, run, { ft: 100 })], "2026-12-22", "batch12346", [], null, "2026-12-22"); assert.equal(two.ar.g.depth.ft, d.ft, "the best dive stays"); assert.equal(K.cleanRuns([Object.assign({}, run, { ft: 9e9 })])[0].ft, D.DEPTH.max);
+    assert.equal(out.xp, 30); assert.equal(out.ar.g.depth.ft, d.ft); assert.deepEqual(out.kid.cl, climbApply({}, run.q, "2026-12-22").cl); const two = K.arcadeApply(out.kid, [Object.assign({}, run, { ft: 100 })], "2026-12-22", "batch12346", [], null, "2026-12-22"); assert.equal(two.ar.g.depth.ft, d.ft, "the best dive stays"); assert.equal(K.cleanRuns([Object.assign({}, run, { ft: 9e9 })])[0].ft, D.DEPTH.floor);
 }
-{ const l = JSON.parse(/DEPTH_STDS = (\[[^\]]*\])/.exec(readFileSync(new URL("../../js/hubDepth.js", import.meta.url), "utf8"))[1]); assert.deepEqual(l.slice().sort(), D.DEPTH_STDS.slice().sort(), "js/hubDepth.js DEPTH_STDS has to list the same standards as js/depthCore.js"); }
+{   // js/diveStds.js lists the same standards the rules can really dive, so the cabinet and the Codes page tell the truth
+    assert.deepEqual(L.DEPTH_STDS.slice().sort(), D.DEPTH_STDS.slice().sort(), "js/diveStds.js DEPTH_STDS has to list the same standards as js/depthCore.js");
+    const every = [...Array.from({ length: 22 }, (_, i) => "7." + (i + 1)), ...Array.from({ length: 30 }, (_, i) => "8." + (i + 1)), ...Array.from({ length: 41 }, (_, i) => "Alg I." + (i + 1))];
+    assert.deepEqual(L.DIVE_STDS, every.filter((s) => D.canDive(s, BANK)), "js/diveStds.js DIVE_STDS has to list every standard a dive can be on"); L.DIVE_STDS.forEach((s) => assert.ok(okStd(s) && okStd("Depth " + s), s));
+    for (const s of L.DIVE_STDS) for (let i = 0; i < 6; i++) { const d = D.newDive({ std: s, now: ["7.4"], old: ["8.2"], bank: BANK, seed: s + i }); assert.ok(d, s); assert.equal(d.plan.length, 7, s); assert.ok(d.plan.every((p) => p.std === s), "every prompt is on " + s); assert.equal(new Set(d.plan.map((p) => p.q)).size, 7, "nothing asked twice: " + s); assert.equal(d.std, s); assert.ok(okStd(s)); }
+    // every picture comes out of its question whole, and the words left behind read as words
+    let pics = 0; for (const s of L.DIVE_STDS) for (const t of BANK.templatesFor(s)) for (let i = 0; i < 6; i++) { const p = BANK.build(t.id, "pic" + i); if (!p) continue; const l = p.q.match(D.PIC) || [], words = p.q.replace(D.PIC, ""); assert.equal(l.length, figuresIn(p.q).length, p.q); assert.ok(words.length > 8 && !/\[\[|\]\]|[{,]"|":/.test(words), words); l.forEach((x) => assert.equal(figuresIn(x).length, 1, x)); pics += l.length; } assert.ok(pics > 500, "pictures " + pics);
+    assert.equal(D.newDive({ std: "7.18", bank: BANK, seed: 1 }), null); assert.ok(D.newDive({ std: "7.4", bank: null, seed: 1 }), "without the questions, the open prompts still make a dive"); assert.equal(D.newDive({ std: "7.10", bank: null, seed: 1 }), null);
+}
+/* ---------- questions with one right answer (Dec 22) ---------- */
+{   let typedOnes = 0, picks = 0, total = 0; const opens = { 0: 0, 1: 0 };
+    for (const [c, [now, old]] of Object.entries(classes)) for (let s = 0; s < 40; s++) {
+        const d = D.newDive({ now, old, bank: BANK, seed: "mix" + s }); assert.equal(d.plan.length, 7); assert.deepEqual(d.plan.map((p) => !!p.solo), [false, true, false, true, false, true, false], c + ": every other prompt has one right answer"); opens[0]++;
+        for (const p of d.plan.filter((x) => x.solo)) {
+            total++; const how = p.how; assert.ok(now.concat(old).includes(p.std), p.std); assert.ok(D.ONE[p.lvl]); assert.ok(p.st.length, "steps to show after a miss: " + p.kind);
+            const right = J(p, p.a); assert.equal(right.ok, true, told(p, p.a, right)); assert.equal(right.ft, { 1: 2500, 2: 3750, 3: 5000 }[p.lvl], "the level sets the depth");
+            if (how.typed) { typedOnes++; assert.equal(D.triesOf(p), 2); cant(p, "", /Type an answer/); cant(p, "idk", /one number/); no(p, (how.num.n + how.num.d) + "/" + how.num.d, /not it yet/); } else { picks++; assert.equal(D.triesOf(p), 1); assert.equal(p.ch.length, 4); p.ch.filter((x) => x !== p.a).forEach((x) => no(p, x)); }
+        }
+    }
+    assert.ok(typedOnes > total * 0.3 && picks > 0, "typed " + typedOnes + ", picked " + picks);
+    // the ways a kid writes a right answer that is one number
+    const one = (num, lvl = 2) => ({ solo: true, kind: "t", q: "What is it?", a: String(num), ch: [String(num), "9", "8", "7"], st: ["a"], std: "7.4", lvl, name: "T", how: { typed: true, num: readNum(String(num)) }, keys: [], ex: [String(num)] });
+    all(one(5), ["5", "x = 5", "x=5", "f(2) = 5", "$5", "5 cm³", "5 cm^2", "5%", "5°", "5 square units", "10/2", "5.0"]); all(one(-3), ["-3", "−3", "x = −3"]); all(one(0.75), ["3/4", ".75", "0.75"]); all(one(1250), ["1,250", "1250"]); none(one(5), ["-5", "x = 6", "50"]); asks(one(5), ["", "five", "5 or 6", "x"]);
+    // a second typed try is worth half, a first try is what counts for XP, and a pick gets one try
+    let d = { plan: [one(5), one(5)], i: 0, tries: 0, best: null, log: [], ft: 0, first: 0, deeper: false }, r = D.answer(d, "4", 3); assert.ok(!D.stuck(r.d)); r = D.answer(r.d, "5", 4); assert.equal(r.j.half, true); assert.equal(r.d.best.ft, 1875); assert.equal(r.d.best.quick, 0, "no quick bonus after a miss"); assert.equal(D.next(r.d).first, 0); assert.deepEqual(D.next(r.d).log[0], ["Depth 7.4", 2, 0]);
+    r = D.answer(D.answer(d, "4").d, "3"); assert.ok(D.stuck(r.d)); assert.equal(D.next(r.d).ft, 0, "a miss never sinks and never costs"); const pick = { ...one(5), how: { typed: false } }; assert.ok(D.stuck(D.answer({ ...d, plan: [pick, pick] }, "9").d));
+}
+/* ---------- the quick bonus: small, on the first try only, with free time to read ---------- */
+{   const p = find("make", /equals −12\./), base = { plan: [p, p], i: 0, tries: 0, best: null, log: [], ft: 0, first: 0, deeper: false }, at = (secs) => D.answer(base, "-3*4", secs).d.best;
+    assert.equal(at(undefined).quick, 0, "no clock, no bonus"); assert.equal(at(3).quick, Math.round(at(3).ft * 0.1 / 25) * 25, "a tenth of the depth"); assert.equal(at(12).quick, at(3).quick, "time to read comes free"); assert.equal(at(500).quick, 0); let was = Infinity; for (let s = 0; s < 120; s += 5) { const q = at(s).quick; assert.ok(q <= was && q >= 0 && q <= at(3).ft * 0.1 + 25); was = q; } assert.equal(at(500).ft, at(3).ft, "slow and right is still the whole depth");
+    const deep = D.answer(base, "(-2)^3-4", 500).d.best; assert.ok(deep.ft > at(3).ft + at(3).quick, "harder math always beats faster"); assert.equal(D.answer(D.answer(base, "3*4", 2).d, "-3*4", 4).d.best.quick, 0);
+    const more = D.answer(D.answer(base, "0-12", 3).d, "(-2)^3-4", 4).d.best; assert.equal(more.quick, D.answer(base, "0-12", 3).d.best.quick, "going deeper keeps the bonus of the first answer");
+    assert.equal(D.depthNow({ ft: 35000, best: { ft: 5000, quick: 500 } }), 35876, "nothing is below the floor"); const solo = { ...p, solo: true }; assert.ok(D.quickLeft(p, 25) > D.quickLeft(solo, 25), "longer when they have to make something up");
+}
+/* ---------- a dive on one standard: the best on it is kept apart, and a dive a teacher gave is done by a full one ---------- */
+{   const play = (std, seed, right = 7) => { let d = D.newDive({ std, bank: BANK, seed }), i = 0; while (!d.over) { const p = d.plan[d.i]; if (i++ < right) d = D.answer(d, p.solo ? p.a : D.typed(p.ex[0]), 999).d; d = D.next(d); } return D.round(d); };
+    const one = K.cleanRuns([play("7.4", 1)])[0]; assert.equal(one.std, "7.4"); assert.equal(one.n, 7); assert.ok(one.ft > 0); let k = K.arcadeApply({ nm: "Avery" }, [one], "2026-12-22", "batch12345", [], null, "2026-12-22"); assert.deepEqual(K.diveBest(k.ar, "7.4"), { ft: one.ft, d: "2026-12-22" }); assert.equal(k.ar.g.depth.ft, one.ft);
+    const less = K.cleanRuns([play("7.4", 2, 2)])[0], two = K.arcadeApply(k.kid, [less, K.cleanRuns([play("8.2", 3)])[0]], "2026-12-23", "batch12346", [], null, "2026-12-23"); assert.deepEqual(K.diveBest(two.ar, "7.4"), { ft: one.ft, d: "2026-12-23" }, "the best stays, the day moves"); assert.ok(K.diveBest(two.ar, "8.2").ft > 0); assert.deepEqual(K.diveBest(two.ar, "8.3"), { ft: 0, d: "" }); assert.deepEqual(K.diveBest(two.ar, "constructor"), { ft: 0, d: "" });
+    const half = K.arcadeApply({ nm: "Avery" }, [K.cleanRuns([{ ...play("7.4", 4), q: play("7.4", 4).q.slice(0, 3) }])[0]], "2026-12-22", "batch12347", [], null, "2026-12-22"); assert.equal(K.diveBest(half.ar, "7.4").d, "", "a dive left halfway isn't a full one"); assert.ok(K.diveBest(half.ar, "7.4").ft > 0, "but its depth counts");
+    const mixed = D.round({ ...D.newDive({ now: ["7.4"], old: ["7.5"], seed: 9 }), log: [["Depth 7.4", 1, 1], ["Depth 7.5", 1, 1]], ft: 900 }); assert.equal(K.cleanRuns([{ ...mixed, std: "7.4" }])[0].std, undefined, "a mixed dive can't be claimed as one standard's"); assert.equal(K.cleanRuns([{ ...mixed, std: { a: 1 } }])[0].std, undefined);
+    assert.equal(K.diveOf({ dive: { "1st": { s: "7.4", at: 5 } } }, "1st").s, "7.4"); for (const bad of [null, {}, { dive: 3 }, { dive: { "1st": "7.4" } }, { dive: { "1st": { s: "<b>", at: 5 } } }, { dive: { "1st": { s: "7.4" } } }]) assert.equal(K.diveOf(bad, "1st"), null);
+}
 {   // the server: a round can't claim more than its prompts can give, or more than seven of them
     const q = (n) => Array.from({ length: n }, () => ["Depth 8.11", 3, 1]), run = (n, ft) => K.cleanRuns([{ g: "depth", q: q(n), ft }])[0];
-    assert.equal(run(1, 35000).ft, 5000); assert.equal(run(10, 1e9).ft, 35000); assert.equal(run(10, 1).n, 7); assert.equal(run(7, -5).ft, 0); assert.equal(run(7, "abc").ft, 0); assert.equal(K.cleanRuns([{ g: "depth", q: "x", ft: 9 }]).length, 0);
+    assert.equal(run(1, 35000).ft, K.DIVE_ONE); assert.equal(run(10, 1e9).ft, D.DEPTH.floor); assert.equal(K.DIVE_MAX, D.DEPTH.floor); assert.equal(K.DIVE_ONE, 100 * D.DEPTH.ft * (1 + D.DEPTH.quick), "the deepest one prompt can go, with the whole quick bonus"); assert.equal(run(10, 1).n, 7); assert.equal(run(7, -5).ft, 0); assert.equal(run(7, "abc").ft, 0); assert.equal(K.cleanRuns([{ g: "depth", q: "x", ft: 9 }]).length, 0);
     const p = D.makePrompt(D.kinds()[0], D.kinds()[0].stds[0], 1); assert.match(D.judge(p, "\u{1F600}").why, /^I can't read that\. Use numbers/);
 }
 console.log("depth finder: " + n + " examples and " + tried + " random expressions judged, all checks pass");

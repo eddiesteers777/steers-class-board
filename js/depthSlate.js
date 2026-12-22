@@ -4,14 +4,14 @@
    the pens, the paper and the math tools are the ones they know.
 
    small: a yellow dive slate hung by two ropes from their sub, beside the prompt (under it on a phone).
-   big: the whiteboard over the whole window, with the prompt in a card, the answer along the bottom, and the sub still
-   there in a round window. Tapping the window goes back to the water.
+   big: the whiteboard, with the prompt in a card beside it (above it on a phone), the answer along the bottom, and the sub
+   still there in a round window. Hide folds the prompt away for more paper. Tapping the window goes back to the water.
    One pad for the whole dive: what they wrote stays when the size changes, on a second try and while they go deeper, and
    it is wiped for the next prompt. Nothing on it is saved or sent.
 
    makeSlate(o) -> { load(), ask(parts), size(), open(size), close(), wipe(), off(), ropes(), fit(), esc() }
    o: { root, touch, wide(), tight() -> no room for the prompt beside a small one, sub() -> the sub's place on the screen or null, moved(size) after every change, btn(cls, text, fn) }
-   parts: { s: the scene, home: [[parent, [its parts in order]], ...], card: [...], line, sym, pad, go, input, ft }
+   parts: { s: the scene, home: [[parent, [its parts in order]], ...], card: [...], line, cho, sym, pad, go, input, ft }
    The prompt's own parts are moved, not copied, so what they typed, a chosen answer and every button stay as they are.
 ========================================== */
 import { el } from "./hubClimb.js?v=4";
@@ -39,12 +39,14 @@ export function makeSlate(o) {
             const bar = el("div", "sl-bar"); bar.append(el("i", "sl-riv"), el("b", null, "Slate"), btn("sl-b sl-more", "big", "Bigger", () => show("big")), A.pad ? btn("sl-b sl-x", "keys", "Keys", shut, "Back to the keys") : btn("sl-b sl-x x", "x", "", shut, "Close the slate")); box.append(bar, paper);
             rope = document.createElementNS(NS, "svg"); rope.setAttribute("class", "sl-rope"); rope.setAttribute("aria-hidden", "true"); rope.innerHTML = "<path/><path/>"; if (A.pad) A.pad.inert = true; A.s.append(rope, box);
         } else {
-            const card = el("div", "sl-card"), top = el("div", "sl-top"), fold = btn("sl-hide", "up", "Hide", () => { const f = card.classList.toggle("fold"); fold.lastChild.textContent = f ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!f)); });
-            fold.setAttribute("aria-expanded", "true"); top.append(A.card[0], fold); card.append(top, ...A.card.slice(1)); const dock = el("div", "sl-dock"); if (A.sym) dock.append(A.sym); A.line.append(A.go); dock.append(A.line);
-            const port = btn("sl-port", null, "", shut, "Close the whiteboard and go back to the water"); port.append(el("span", null, A.ft)); const less = btn("sl-b sl-less", "small", "Smaller", () => show("small")); box.append(paper, card, port, less, dock); less.hidden = o.tight(); A.s.append(box); if (A.pad) A.s.append(A.pad);
+            const card = el("div", "sl-card"), top = el("div", "sl-top"), fold = btn("sl-hide", "up", "Hide", () => { const f = card.classList.toggle("fold"); fold.lastChild.textContent = f ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!f)); under(); o.moved(at); });
+            fold.setAttribute("aria-expanded", "true"); top.append(A.card[0], fold); card.append(top, ...A.card.slice(1)); const dock = el("div", "sl-dock"); if (A.sym) dock.append(A.sym); if (A.cho && o.wide() && !A.cho.classList.contains("long")) dock.append(A.cho); A.line.append(A.go); dock.append(A.line);   // four short answers fit along the bottom, so a graph and the answers are both in sight
+            const port = btn("sl-port", null, "", shut, "Close the whiteboard and go back to the water"); port.append(el("span", null, A.ft)); const less = btn("sl-b sl-less", "small", "Smaller", () => show("small")); box.append(paper, card, port, dock); if (o.wide()) dock.prepend(less); else box.append(less); less.hidden = o.tight(); A.s.append(box); if (A.pad) A.s.append(A.pad);
         }
-        pad.mount(paper); o.moved(was);
+        under(); pad.mount(paper); o.moved(was);
     }
+    /** The paper starts beside the question (under it on a phone) and gets that room too when the question is hidden, so nothing they wrote is ever behind it. */
+    function under() { const c = box && box.querySelector(".sl-card"); if (!c) return; const all = c.classList.contains("fold"); box.classList.toggle("all", all); box.classList.remove("full"); if (!all && o.wide() && c.scrollHeight > c.clientHeight + 2) box.classList.add("full"); box.style.setProperty("--ct", c.offsetHeight + "px"); }
     async function open(size) {
         const t = ++ticket; let m = null; if (!pad) { A.open.disabled = true; try { m = await load(); } catch (e) { m = null; } if (A) A.open.disabled = false; if (t !== ticket || !A) return; if (!m) { A.open.lastChild.textContent = "Try again"; return; } pad = pad || m.createStudentPad({ grow: true, zoom: false }); }
         show(size || (o.tight() ? "big" : "small"));
