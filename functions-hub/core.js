@@ -513,7 +513,7 @@ export const factRun = (x) => !!BOARDS[x.g] && !GAME_PRACTICE.includes(x.p);
     A board round also needs what it practised (p), and its board best (bt) is kept to what that board can hold. */
 export function cleanRuns(runs) {
     return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g) && (!BOARDS[x.g] || okPractice(x.p))).map((x) => {
-        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(x.g === "depth" ? { ft: int(x.ft, DIVE_MAX) } : {}) }; }
+        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).slice(0, x.g === "depth" ? 7 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * 5000)) } : {}) }; }
         const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
         return BOARDS[x.g] ? { g: x.g, p: x.p, n, r, st, hi, bt: int(x.bt, BOARDS[x.g]) } : { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);

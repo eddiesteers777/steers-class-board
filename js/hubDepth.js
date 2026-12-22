@@ -52,6 +52,7 @@ let loading = null;
 function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=1", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
 function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=1"), css()]).then(([m]) => m).catch((e) => { loading = null; throw e; })); }
 
+const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
 /** Everything behind the dive is put away. Returns the undo. */
 function putAway(root) {
     const page = document.documentElement, was = page.style.overflow, off = [...document.body.children].filter((n) => n !== root && !n.inert && !n.classList.contains("cel") && !/^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(n.tagName));
@@ -67,21 +68,24 @@ export function makeDepth(ctx) {
         if (G) return; const me = G = { root: el("div", "dive"), full: makeFull(), game: null }; me.full.enter();
         const r = me.root; r.setAttribute("role", "dialog"); r.setAttribute("aria-modal", "true"); r.setAttribute("aria-label", "Depth Finder"); r.tabIndex = -1;
         /* Its styles are still on the way, so the first look is set here: the same water the game opens on. */
-        r.style.cssText = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
-        ctx.redraw(); document.body.append(r); me.back = putAway(r); r.focus({ preventScroll: true });
+        r.style.cssText = SHELL;
+        try { ctx.redraw(); } catch (e) { console.error(e); }   // the page behind; the dive doesn't need it
+        document.body.append(r); me.back = putAway(r); r.focus({ preventScroll: true });
         /* "Try it on" on the level-up card opens the character panel, which lives on the page behind: the dive makes way. */
         me.eye = new MutationObserver((l) => { if (G === me && l.some((x) => [...x.addedNodes].some((n) => n.classList && n.classList.contains("hs-wrap")))) leave(); }); me.eye.observe(document.body, { childList: true });
+        me.key = (ev) => { if (G === me && !me.game && ev.key === "Escape" && !me.full.on()) { ev.preventDefault(); leave(); } }; document.addEventListener("keydown", me.key);   // before the game is there to listen itself
         begin(me);
     }
     async function begin(me) {
-        const wait = el("p", null, "Getting your sub ready…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif);color:#04142E"; me.root.replaceChildren(wait);
-        let m = null; try { m = await load(); } catch (e) { m = null; } if (G !== me) return;
+        const out = () => { const b = btn("pbtn ghost", "Back to the Arcade", leave); b.style.cssText = "margin-top:14px;color:#081B45"; return b; }, wait = el("p", null, "Getting your sub ready…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif);color:#04142E;text-align:center"; me.root.replaceChildren(wait);
+        const slow = setTimeout(() => { if (G === me && wait.isConnected) wait.append(document.createElement("br"), out()); }, 2500);   // a slow download can be left too
+        let m = null; try { m = await load(); } catch (e) { m = null; } clearTimeout(slow); if (G !== me) return;
         if (m) { me.root.replaceChildren(); try { me.game = m.startDive(me.root, { ctx, stds: mine, full: me.full, best: me.best || best, leave }); } catch (e) { console.error(e); me.game = null; } if (me.game) return; }
         const w = el("div"); w.setAttribute("role", "alert"); w.style.cssText = "display:grid;gap:14px;justify-items:center;text-align:center;padding:20px;color:#04142E;font-weight:600";
-        const again = btn("pbtn go", "Try again", () => begin(me)); w.append(el("h2", null, "The dive didn't load"), el("p", null, "Check the wifi and try again."), again, btn("pbtn ghost", "Back to the Arcade", leave)); me.root.replaceChildren(w); again.focus();
+        const again = btn("pbtn go", "Try again", () => begin(me)); w.append(el("h2", null, "The dive didn't load"), el("p", null, "Check the wifi and try again."), again, out()); me.root.className = "dive"; me.root.style.cssText = SHELL; me.root.replaceChildren(w); again.focus();
     }
     /** Takes the dive down. The prompts they finished are handed to the Arcade first (js/depthDive.js does that once). */
-    function shut() { const me = G; if (!me) return false; G = null; me.eye.disconnect(); try { if (me.game) me.game.stop(); } finally { me.root.remove(); me.back(); me.full.exit(); } return true; }
+    function shut() { const me = G; if (!me) return false; G = null; me.eye.disconnect(); document.removeEventListener("keydown", me.key); try { if (me.game) me.game.stop(); } catch (e) { console.error(e); } me.root.remove(); me.back(); me.full.exit(); return true; }
     function leave() { if (!shut()) return; ctx.redraw(); const p = document.querySelector(".hn-cab-depth .ar-play"); if (p) p.focus({ preventScroll: true }); }
 
     let best = 0;

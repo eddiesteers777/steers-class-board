@@ -20,17 +20,30 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = 
 const hash = (s) => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 13; h = Math.imul(h, 1540483477); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
 /* ---------- the color of the water, by depth. Both painters read this one list. ---------- */
-const RAMP = [[0, 58, 190, 200], [110, 26, 164, 198], [330, 12, 127, 182], [660, 8, 97, 158], [1150, 6, 66, 122], [1900, 4, 41, 86], [2600, 3, 27, 62], [3300, 3, 17, 43], [5000, 2, 10, 30], [9000, 2, 8, 25], [13100, 2, 7, 21], [19700, 3, 9, 21], [27000, 2, 8, 18], [35900, 5, 13, 23]];
+const RAMP = [[0, 58, 190, 200], [110, 26, 164, 198], [330, 12, 127, 182], [660, 8, 97, 158], [1150, 6, 66, 122], [1900, 4, 41, 86], [2600, 3, 27, 62], [3300, 3, 18, 46], [4200, 1, 14, 38], [5600, 4, 10, 37], [7600, 5, 10, 33], [9400, 5, 12, 29], [11200, 9, 15, 27], [13300, 6, 11, 22], [14700, 2, 6, 18], [16300, 7, 7, 15], [17700, 4, 9, 19], [19600, 9, 16, 26], [20600, 3, 11, 24], [24000, 2, 12, 21], [28500, 3, 11, 14], [32500, 6, 9, 11], [34600, 11, 11, 13], [35900, 17, 15, 15]];
 const tone = (ft, i) => { let k = 1; while (k < RAMP.length - 1 && ft > RAMP[k][0]) k++; const a = RAMP[k - 1], b = RAMP[k]; return lerp(a[i], b[i], clamp((ft - a[0]) / (b[0] - a[0]), 0, 1)); };
 const darkAt = (ft) => ss(560, 3100, ft);
+/* What the dark is like, place by place, so every few thousand feet feel like somewhere else. All of it is faint, and most of it is real:
+   the bright layer of living light under the last daylight (3,300 to 9,000 ft), then the long snowfall of dead plankton (9,400 to 13,300),
+   the clear, empty abyss, the smoke of the vents (16,300), the plain (19,000), and in the trench the dust that hangs over the bottom.
+   ft | the water's own shimmer, rgb | glowing plankton, rgb | snow: how much, how big, how fast it sinks | the rock's tint, rgb | how many living sparks */
+const PLACE = [[0, 4, 16, 30, 0, 0, 0, 1, 1, 5, 1, 1, 1, 1], [2500, 4, 16, 34, 0, 6, 10, 0.9, 1, 5, 1, 1, 1, 1], [3900, 3, 22, 40, 0, 74, 66, 0.8, 0.9, 4, 1, 1, 1, 1.25], [5600, 6, 16, 42, 4, 60, 90, 0.8, 0.9, 4, 0.92, 0.98, 1.12, 1.1], [7600, 9, 14, 38, 24, 34, 86, 0.9, 1, 6, 0.95, 0.95, 1.12, 1], [9400, 11, 18, 30, 6, 12, 22, 1.5, 1.4, 13, 1, 1, 1.05, 0.7],
+    [11200, 18, 24, 31, 0, 0, 0, 2.3, 1.9, 19, 1, 1, 1, 0.4], [13300, 11, 15, 22, 0, 0, 0, 1.5, 1.5, 13, 1, 1, 1, 0.5], [14700, 2, 6, 13, 0, 0, 0, 0.45, 0.8, 2, 1, 0.92, 0.86, 0.9], [16300, 46, 23, 10, 14, 5, 0, 0.9, 1.1, -7, 1.12, 0.88, 0.74, 0.35], [17600, 6, 11, 18, 0, 0, 0, 0.5, 0.8, 2, 1, 1, 1, 0.6], [19500, 12, 17, 22, 0, 0, 0, 1.1, 1.1, 4, 0.98, 1, 1.02, 0.4],
+    [21500, 2, 15, 26, 0, 32, 46, 0.6, 0.9, 3, 0.84, 1, 1.16, 0.8], [26500, 3, 16, 18, 0, 46, 34, 0.7, 0.9, 3, 0.80, 1.08, 0.92, 0.6], [30000, 7, 13, 12, 8, 32, 16, 0.9, 1, 4, 0.92, 1.04, 0.78, 0.45], [33200, 20, 16, 9, 0, 0, 0, 1.4, 1, 3, 1.22, 0.98, 0.72, 0.25], [35900, 44, 34, 22, 0, 0, 0, 1.9, 0.9, 2, 1.26, 1.02, 0.76, 0.15]];
+const LIP = 19700;   // the abyssal plain breaks off here and the trench begins: the same depth as the zone's name
+/* How far the rock reaches in from a side (share of the screen height), at a depth: far = the wall behind, near = the one beside us.
+   The edge of a continent on the right (5,600 to 9,800 ft), the ridge with the vents on the left, then both walls of the trench, closing in. */
+const ROCK = (dd, far) => `(${far ? "R*.30*smoothstep(5600.,7000.," + dd + ")*(1.-smoothstep(8300.,9800.," + dd + "))+(1.-R)*.27*smoothstep(14300.,15800.," + dd + ")*(1.-smoothstep(16700.,17900.," + dd + "))+" : ""}smoothstep(${LIP - 30}.,${LIP + 60}.,${dd})*(${far ? ".13+.17" : ".045+.135"}*smoothstep(21500.,33000.,${dd})))`;
 const HORIZON = 0.115, SUN = 0.34;   // the sea's far edge above the waterline and the sun's place, in screen heights
 /* The surface: the same three waves in the water program (wv) and here, so the sub floats on what is painted. */
 const wave = (x, t) => 0.0052 * Math.sin(x * 7 + t * 1.1) + 0.0036 * Math.sin(x * 13 - t * 1.6) + 0.0018 * Math.sin(x * 29 + t * 2.4);
 
-/* ---------- how a dive moves: speed over time, added up once into a table ----------
-   Speed builds over the first third, holds a moment, then the water takes the rest of the time to slow the sub. */
-const GO = (() => { const n = 256, t = new Float64Array(n + 1); let s = 0; for (let i = 1; i <= n; i++) { const p = (i - 0.5) / n; s += ss(0, 0.36, p) * Math.pow(1 - ss(0.4, 1, p), 1.25); t[i] = s; } for (let i = 0; i <= n; i++) t[i] /= s; return t; })();
-const gone = (p) => { const x = clamp(p, 0, 1) * 256, i = Math.min(255, x | 0); return GO[i] + (GO[i + 1] - GO[i]) * (x - i); };
+/* ---------- how a dive moves: worked out once at the start of each dive into two short tables, how fast and how far ----------
+   First the bottom falls out: near half speed inside a third of a second, however long the dive. Then it keeps gaining, like a fall does, and only the
+   last second is brakes. So 750 ft is a drop and a catch, and 5,000 ft is a long way down that gets faster and faster. */
+const FALL = 2200, GO = new Float64Array(257), HOW = new Float64Array(257);   // FALL: feet a second that count as full speed for streaks, camera and bubbles
+const plot = (run) => { const kick = Math.min(0.36, 330 / run), brake = 1 - clamp(1000 / run, 0.26, 0.52); let s = 0; for (let i = 0; i <= 256; i++) { const p = i / 256, v = (0.42 * ss(0, kick, p) + 0.58 * ss(0, brake, p)) * (1 - ss(brake, 1, p)); if (i) s += (v + HOW[i - 1]) / 2; HOW[i] = v; GO[i] = s; } for (let i = 0; i <= 256; i++) { GO[i] /= s; HOW[i] *= 256 / s; } };
+const read = (l, p) => { const x = clamp(p, 0, 1) * 256, i = Math.min(255, x | 0); return l[i] + (l[i + 1] - l[i]) * (x - i); };
 export const diveMs = (ft) => clamp(1088 + Math.abs(ft) * 0.682, 900, 9000);
 
 /* ---------- the water program ---------- */
@@ -44,7 +57,7 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 u;varying vec3 c;varying float D;
-uniform float T,Top,S,A,At,V,K,Q,Lamp,Ys,Hz,Flash,Sx;uniform vec2 Sub,P,M;
+uniform float T,Top,S,A,At,V,K,Q,Lamp,Ys,Hz,Flash,Sx,Fd,Wl;uniform vec2 Sub,P,M,Sn,Bu;uniform vec3 Mk,Wx,Rk;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){return n2(p)*.56+n2(p*2.07+7.3)*.28+n2(p*4.3+3.1)*.16;}
@@ -54,7 +67,7 @@ vec3 nd(vec2 p){vec2 i=floor(p),f=fract(p),w=f*f*(3.-2.*f),dw=6.*f*(1.-f);float 
 vec3 rg(vec2 p){vec3 n=nd(vec2(p.x*.82+p.y*.57,p.y*.82-p.x*.57));float k=n.x*2.-1.;return vec3(1.-sqrt(k*k+.012),-2.*clamp(k*4.5,-1.,1.)*vec2(n.y*.82-n.z*.57,n.y*.57+n.z*.82));}
 float wv(float x){return .0052*sin(x*7.+T*1.1)+.0036*sin(x*13.-T*1.6)+.0018*sin(x*29.+T*2.4);}
 float web(vec2 p){float t=T*.45,k=1.;p=mod(p,6.28318)-250.;vec2 i=p;for(int n=0;n<4;n++){float q=t*(1.-3.5/float(n+1));i=p+vec2(cos(q-i.x)+sin(q+i.y),sin(q-i.y)+cos(q+i.x));k+=1./length(vec2(p.x/(sin(i.x+q)*200.),p.y/(cos(i.y+q)*200.)));}k=1.17-pow(k*.25,1.4);return min(1.2,pow(abs(k),8.));}
-float snow(vec2 p,float n,float z,float r,float st){vec2 q=vec2(p.x+sin(T*.13+n)*.02,p.y+z)*n,i=floor(q),f=fract(q);float h=h1(i+n);vec2 o=vec2(h1(i+3.7),h)*.5+.25;return smoothstep(r,0.,length((f-o)*vec2(1.,1./st)))*step(.42,h);}
+float snow(vec2 p,float n,float z,float r,float st){vec2 q=vec2(p.x+sin(T*.13+n)*.02,p.y+z)*n,i=floor(q),f=fract(q);float h=h1(i+n);vec2 o=vec2(h1(i+3.7),h)*.5+.25;return smoothstep(r*Sn.y,0.,length((f-o)*vec2(1.,1./st)))*step(.42,h);}
 /* how much of the headlight reaches a point */
 float beam(vec2 q,out float gl){float al=dot(q,M),pe=abs(q.x*M.y-q.y*M.x),w=.012+al*.34,e=clamp(1.-pe/max(w,.001),0.,1.);gl=exp(-dot(q,q)*26.);return al>0.?e*e*(3.-2.*e)*exp(-al*2.1)*smoothstep(0.,.03,al):0.;}
 void sky(inout vec3 col,float yw){
@@ -99,40 +112,46 @@ void main(){
   }
   float Zy=At/${SPAN}.,Zf=S/${SPAN}.;vec2 w=vec2(u.x,u.y-Sub.y)*Zf;
   /* slow murk, so black water still has a body */
-  float mk=fb(vec2(u.x*1.6+T*.02,w.y*1.5+Zy*.55)+n2(vec2(u.x*2.3-T*.013,w.y*2.+Zy*.55))*.8);
-  col*=.80+.42*mk;col+=vec3(.004,.016,.030)*K*smoothstep(.35,.85,mk);
+  vec2 mq=vec2(u.x*1.6+T*.02,w.y*1.5+Zy*.55)+n2(vec2(u.x*2.3-T*.013,w.y*2.+Zy*.55))*.8;float mk=n2(mq)*.62+n2(mq*2.07+7.3)*.38;
+  col*=.80+.42*mk;col+=Mk*K*smoothstep(.35,.85,mk);
+  /* living light: thin sheets of plankton that brighten as a slow swell goes through them, and once more when the sub arrives (Bu: how far that has run, how strong) */
+  float br=0.;
+  if(Wx.b+Bu.y>.012){br=(length(u-Sub)-Bu.x)*5.;br=Bu.y*exp(-br*br);float sh=1.-abs(mk-.52)*5.5;if(sh>0.){float sw=.5+.5*sin(u.x*1.9+w.y*1.3+Zy*.8-T*.46);sh*=sh*(.12+1.25*n2(vec2(u.x*31.+mk*9.,w.y*5.+Zy*4.)));col+=(Wx*(.18+.82*sw*sw)*sh+(Wx+vec3(.02,.10,.11))*br*(.25+sh))*K;}}
   float st=1.+abs(V)*5.;
-  float sn=snow(w,13.,Zy*.35,.085,st)*.5;if(Q>.5)sn+=snow(w+.37,21.,Zy*.55,.075,st)*.55;
-  if(K>.5&&Q>.5){vec2 fq=vec2(w.x+.2,w.y+Zy*.22)*15.,fi=floor(fq),ff=fract(fq)-.5;float fh=h1(fi+4.4);vec2 fo=vec2(h1(fi+9.1),h1(fi+2.7))*.6-.3;float tw=max(0.,sin(T*(.4+fh)+fh*40.));col+=mix(vec3(.25,1.,.86),vec3(.42,.55,1.),step(.86,fh))*smoothstep(.07,0.,length((ff-fo)*vec2(1.,1./st)))*step(.72,fh)*tw*tw*(K-.5)*.75;}
+  float sn=snow(w,13.,Zy*.35,.085,st)*.5*Sn.x;if(Q>.5)sn+=snow(w+.37,21.,Zy*.55,.075,st)*.55*Sn.x;
+  if(K>.5&&Q>.5){vec2 fq=vec2(w.x+.2,w.y+Zy*.22)*15.,fi=floor(fq),ff=fract(fq)-.5;float fh=h1(fi+4.4);vec2 fo=vec2(h1(fi+9.1),h1(fi+2.7))*.6-.3;float tw=max(0.,sin(T*(.4+fh)+fh*40.));col+=mix(vec3(.25,1.,.86),vec3(.42,.55,1.),step(.86,fh))*smoothstep(.07,0.,length((ff-fo)*vec2(1.,1./st)))*step(.72,fh)*(tw*tw+br*1.6)*(K-.5)*.75;}
   float amb=mix(.26,.055,K);
   col+=vec3(.70,.90,1.)*sn*(1.-.35*min(1.,abs(V)*2.))*(amb+Lamp*(bm*1.5+gl*.35));
-  if(At>17500.&&Q>-.5){                            /* the trench */
-    float fit=min(1.,A/1.45),e=A*.5-abs(u.x),sd=u.x<0.?3.1:17.7;vec2 L=normalize(P-u+vec2(0.,.0001));
-    for(int i=0;i<2;i++){
+  if(Wl>.5){                                       /* rock: a slope, a ridge, the plain and the trench under it */
+    float fit=min(1.,A/1.45),e=A*.5-abs(u.x),R=step(0.,u.x),sd=R>.5?17.7:3.1;vec2 L=normalize(P-u+vec2(0.,.0001));
+    if(e<.66*fit&&abs(Wl-3.+R)>.5)for(int i=0;i<2;i++){
       float nr=float(i),par=mix(.55,1.,nr),dd=At+w.y*${SPAN}./par,yy=w.y+Zy*par;
-      float ins=(mix(.16,.055,nr)*smoothstep(18200.,22500.,dd)+mix(.13,.115,nr)*smoothstep(22500.,34500.,dd))*fit;
+      float ins=(i==0?${ROCK("dd",1)}:${ROCK("dd",0)})*fit;
       if(ins<.002||e>ins*2.2+.05)continue;
-      vec2 p=vec2(u.x*Zf,yy)+sd+nr*31.;
-      vec3 a=nd(p*vec2(4.,3.)),b=rg(p*vec2(8.,8.5)+vec2(a.x*1.2,5.2+a.x)),d=vec3(.5,0.,0.);if(Q>.5)d=rg(p*vec2(21.,25.)+vec2(b.x,1.7));
-      /* shelves: the edge steps in and out on the way down */
+      vec2 p=vec2(u.x*Zf,yy)+sd+nr*31.;vec3 a=nd(p*vec2(4.,3.));
+      /* shelves: the edge steps in and out on the way down. The fine rock is worked out only where there is any. */
       float lq=yy*mix(4.2,3.1,nr)+a.x*.9+sd,li0=floor(lq),lf=fract(lq),shelf=mix(h1(vec2(li0,sd+nr)),h1(vec2(li0+1.,sd+nr)),smoothstep(.62,1.,lf));
-      float s=ins*(.30+.95*shelf+.55*n2(vec2(sd+nr*5.,yy*1.3)))+((a.x-.5)*.13+(b.x-.5)*.060)*fit+(d.x-.5)*.020-e;
+      float s=ins*(.30+.95*shelf+.55*n2(vec2(sd+nr*5.,yy*1.3)))+(a.x-.5)*.13*fit-e;if(s<-.04)continue;
+      vec3 b=rg(p*vec2(8.,8.5)+vec2(a.x*1.2,5.2+a.x)),d=vec3(.5,0.,0.);if(Q>.5&&i>0)d=rg(p*vec2(21.,25.)+vec2(b.x,1.7));
+      s+=(b.x-.5)*.060*fit+(d.x-.5)*.020;
       if(s>0.){
         vec2 g=a.yz*vec2(4.,3.)*.15+b.yz*vec2(8.,8.5)*.070+d.yz*vec2(21.,25.)*.022;vec3 N=normalize(vec3(-g,.70));
         float df=clamp(dot(N,normalize(vec3(L,.36))),0.,1.),up=clamp(-N.y,0.,1.),ds=length(q);
         float str=.70+.42*n2(vec2(p.x*2.,yy*30.+a.x*5.)),cr=smoothstep(.10,.55,b.x*.62+d.x*.38);
-        vec3 rock=mix(vec3(.20,.23,.27),vec3(.42,.42,.40),b.x*.5+a.x*.5)*str*(.35+.75*cr);rock=mix(rock,vec3(.56,.55,.50),smoothstep(.30,.85,up)*.6);
+        vec3 rock=mix(vec3(.20,.23,.27),vec3(.42,.42,.40),b.x*.5+a.x*.5)*str*(.35+.75*cr);rock=mix(rock,vec3(.56,.55,.50),smoothstep(.30,.85,up)*.6);rock*=Rk;
         float li=Lamp*(bm*mix(1.3,2.3,nr)+exp(-ds*mix(3.0,1.9,nr))*mix(.60,1.55,nr));
         vec3 rc=rock*(vec3(.18,.32,.48)*mix(1.45,.85,nr)*(.40+1.1*up)+vec3(1.,.90,.70)*li*(.10+1.25*df));
-        rc+=vec3(.05,.09,.13)*smoothstep(.022,0.,s)*mix(.45,.9,nr);
+        rc+=vec3(.05,.09,.13)*smoothstep(.022,0.,s)*mix(.45,.9,nr);rc/=1.+rc*.45;
         rc=mix(col+vec3(.006,.013,.020),rc,mix(.66,1.,nr));
         col=mix(col*(1.-.35*nr),rc,smoothstep(0.,.005,s));
       }
     }
-    float yf=Sub.y+(${FLOOR}.-At)/S*.42,yn=Sub.y+(${FLOOR}.-At)/S*1.05+.03;
-    float yh=yf-.020*n2(vec2(u.x*3.+4.,1.))-.012*n2(vec2(u.x*9.,3.))-.055*smoothstep(.45,1.,abs(u.x)*2./A);
-    if(u.y>yh){                                     /* pale silt, running back into the dark */
-      float t=(u.y-yh)/max(.02,yn-yf),z=1./(t+.20),near=smoothstep(.02,.45,t);vec2 g=vec2(u.x*z*1.9+3.,z*2.3);
+    /* flat ground, seen from above: the bottom of the ocean, or the plain with the trench cut through it, running away to the horizon */
+    float yf=Sub.y+(Fd-At)/S*.42,yn=Sub.y+(Fd-At)/S*1.05+.03,pl0=step(Fd,${LIP}.5);
+    if(u.y>yf-.09){float yh=yf-.020*n2(vec2(u.x*3.+4.,1.))-.012*n2(vec2(u.x*9.,3.))-.055*smoothstep(.45,1.,abs(u.x)*2./A);
+    float t=(u.y-yh)/max(.02,yn-yf),z=1./(t+.20);vec2 g=vec2(u.x*z*1.9+3.,z*2.3);
+    if(u.y>yh&&pl0*max(t-1.02,A*.42*(t+.13)+.02+(n2(g*vec2(1.,4.))-.5)*.16*(t+.1)-abs(u.x))<=0.){   /* pale silt, running back into the dark */
+      float near=smoothstep(.02,.45,t);
       vec3 a=nd(g*1.3),b=nd(g*3.7+a.x),d=nd(g*vec2(13.,16.)+b.x*2.);
       vec3 N=normalize(vec3(-(a.yz*.34+b.yz*.20*near+d.yz*.040*near),1.));
       float df=clamp(dot(N,normalize(vec3((P-u)*vec2(1.6,.9),.55))),0.,1.);
@@ -143,20 +162,20 @@ void main(){
       si*=1.-peb*.55*smoothstep(cr*1.7,cr*.9,length((cf-co-vec2(0.,cr*.5))*vec2(1.,1.35)));si=mix(si,vec3(.30,.31,.32)*(1.2-cd/cr*.6-(cf.y-co.y)*2.2),peb*smoothstep(cr,cr*.82,cd));
       si*=vec3(.050,.066,.085)+vec3(1.,.93,.78)*li*(.14+1.0*df);
       far=smoothstep(0.,.26,t);col=mix(col+vec3(.010,.018,.024)*(1.-far),si,smoothstep(0.,.005,u.y-yh)*(.30+.70*far));
-    }
+    }}
   }
   /* the beam itself: dust in warm light, cooling with distance */
-  float du=.62+.55*n2(vec2(dot(q,M)*5.-T*.12,(q.x*M.y-q.y*M.x)*16.+T*.05+Zy*3.));
+  float du=.62;if(bm>.004)du+=.55*n2(vec2(dot(q,M)*5.-T*.12,(q.x*M.y-q.y*M.x)*16.+T*.05+Zy*3.));
   float al=max(0.,dot(q,M));vec3 lc=mix(vec3(1.,.90,.68),vec3(.46,.80,.92),smoothstep(0.,.75,al));
   col+=lc*Lamp*(bm*du*.60+gl*.17)+vec3(1.,.86,.55)*Flash*exp(-dot(u-Sub,u-Sub)*7.)*.55;
-  col*=1.-K*.30*smoothstep(.25,1.2,length(vec2(u.x/A*1.7,u.y-.5)));
+  col*=1.-(K*.30+.42*smoothstep(.15,.9,abs(V)))*smoothstep(.25,1.2,length(vec2(u.x/A*1.7,u.y-.5)));
   col+=(h1(gl_FragCoord.xy+fract(T)*61.)-.5)*.0075;
   gl_FragColor=vec4(col,1.);
 }`;
-const UNI = ["T", "Top", "S", "A", "At", "V", "K", "Q", "Lamp", "Ys", "Hz", "Flash", "Sx", "Sub", "P", "M"];
+const UNI = ["T", "Top", "S", "A", "At", "V", "K", "Q", "Lamp", "Ys", "Hz", "Flash", "Sx", "Fd", "Wl", "Sub", "P", "M", "Sn", "Bu", "Mk", "Wx", "Rk"];
 
 /* Everything the painters need to know about this frame, in one object that is reused. y runs down, 0 to 1. */
-const newView = () => ({ T: 0, Top: 0, S: SPAN, A: 1.78, At: 0, V: 0, K: 0, Q: 1, Lamp: 0, Ys: 0, Hz: HORIZON, Flash: 0, Sx: SUN, sx: 0, sy: 0.45, px: 0, py: 0.45, mx: 1, my: 0, k: 1, sxp: 0, syp: 0, lx: 0, ly: 0, rot: 0, aim: 0 });
+const newView = () => ({ T: 0, Top: 0, S: SPAN, A: 1.78, At: 0, V: 0, K: 0, Q: 1, Lamp: 0, Ys: 0, Hz: HORIZON, Flash: 0, Sx: SUN, sx: 0, sy: 0.45, px: 0, py: 0.45, mx: 1, my: 0, k: 1, sxp: 0, syp: 0, lx: 0, ly: 0, rot: 0, aim: 0, Fd: FLOOR, Wl: 0, bur: 0, bus: 0, pl: new Float32Array(13) });
 
 function glWater(cv) {
     const gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power", preserveDrawingBuffer: false }); if (!gl) return null;
@@ -170,7 +189,8 @@ function glWater(cv) {
         kind: "gl",
         paint(v) {
             gl.viewport(0, 0, cv.width, cv.height); gl.uniform1f(at.T, v.T); gl.uniform1f(at.Top, v.Top); gl.uniform1f(at.S, v.S); gl.uniform1f(at.A, v.A); gl.uniform1f(at.At, v.At); gl.uniform1f(at.V, v.V); gl.uniform1f(at.K, v.K); gl.uniform1f(at.Q, v.Q);
-            gl.uniform1f(at.Lamp, v.Lamp); gl.uniform1f(at.Ys, v.Ys); gl.uniform1f(at.Hz, v.Hz); gl.uniform1f(at.Flash, v.Flash); gl.uniform1f(at.Sx, v.Sx); gl.uniform2f(at.Sub, v.sx, v.sy); gl.uniform2f(at.P, v.px, v.py); gl.uniform2f(at.M, v.mx, v.my); gl.drawArrays(gl.TRIANGLE_STRIP, 0, (N + 1) * 2);
+            gl.uniform1f(at.Lamp, v.Lamp); gl.uniform1f(at.Ys, v.Ys); gl.uniform1f(at.Hz, v.Hz); gl.uniform1f(at.Flash, v.Flash); gl.uniform1f(at.Sx, v.Sx); gl.uniform2f(at.Sub, v.sx, v.sy); gl.uniform2f(at.P, v.px, v.py); gl.uniform2f(at.M, v.mx, v.my); const q = v.pl; gl.uniform1f(at.Fd, v.Fd); gl.uniform1f(at.Wl, v.Wl); gl.uniform2f(at.Sn, q[6], q[7]); gl.uniform2f(at.Bu, v.bur, v.bus); gl.uniform3f(at.Mk, q[0] / 255, q[1] / 255, q[2] / 255); gl.uniform3f(at.Wx, q[3] / 255, q[4] / 255, q[5] / 255); gl.uniform3f(at.Rk, q[9], q[10], q[11]);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, (N + 1) * 2);
         },
         free() { gl.deleteBuffer(buf); gl.deleteProgram(pr); gl.deleteShader(vs); gl.deleteShader(fs); const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
     };
@@ -197,9 +217,10 @@ function flatWater(cv) {
     const top = paint(8, 64, (c, w, h) => { c.fillStyle = stops(c.createLinearGradient(0, 0, 0, h), [0, "#F6E2B8", 0.3, "#5DB7C6", 1, "#0E7C98"]); c.fillRect(0, 0, w, h); });
     const rays = paint(256, 256, (c) => { c.filter = "blur(5px)"; for (let i = 0; i < 9; i++) { const x = 40 + i * 24 + hash("ray" + i) * 14, w = 8 + hash("w" + i) * 20; c.fillStyle = stops(c.createLinearGradient(0, 0, 0, 256), [0, "rgba(190,245,245,.0)", 0.12, "rgba(190,245,245,.30)", 1, "rgba(190,245,245,0)"]); c.beginPath(); c.moveTo(150 + (x - 150) * 0.35, 0); c.lineTo(150 + (x - 150) * 0.35 + w * 0.3, 0); c.lineTo(x + w - 20, 256); c.lineTo(x - 40, 256); c.fill(); } });
     const cone = beamPic(192, (_, al, l) => [lerp(255, 130, clamp(al, 0, 1)), lerp(230, 205, clamp(al, 0, 1)), lerp(180, 235, clamp(al, 0, 1)), l * 0.46]), silt = paint(8, 64, (c, w, h) => { c.fillStyle = stops(c.createLinearGradient(0, 0, 0, h), [0, "rgba(120,126,124,.15)", 0.25, "#4B5150", 1, "#83857D"]); c.fillRect(0, 0, w, h); });
-    const wall = (v, W, H, par, ins, col) => {
+    const reach = (dd, far, s) => (far ? (s > 0 ? 0.30 * ss(5600, 7000, dd) * (1 - ss(8300, 9800, dd)) : 0.27 * ss(14300, 15800, dd) * (1 - ss(16700, 17900, dd))) : 0) + ss(LIP - 30, LIP + 60, dd) * (far ? 0.13 + 0.17 * ss(21500, 33000, dd) : 0.045 + 0.135 * ss(21500, 33000, dd));   // ROCK, for this painter
+    const wall = (v, W, H, par, far, col) => {
         g.fillStyle = col; const fit = Math.min(1, v.A / 1.45);
-        for (let s = -1; s <= 1; s += 2) { g.beginPath(); const x0 = s < 0 ? 0 : W; g.moveTo(x0, 0); for (let i = 0; i <= 30; i++) { const y = i / 30, z = (y - v.sy) + v.At / v.S * par, i0 = Math.floor(z * 14), dep = v.At + (y - v.sy) * v.S / par, w = ins * ss(18200, 30000, dep) * fit * (0.55 + 0.9 * Math.abs(Math.sin(i0 * 12.9 + s * 4 + par * 7))) * H; const yy = ((i0 + 0.5) / 14 - v.At / v.S * par + v.sy) * H; g.lineTo(x0 - s * w, yy); } g.lineTo(x0, H); g.fill(); }
+        for (let s = -1; s <= 1; s += 2) { g.beginPath(); const x0 = s < 0 ? 0 : W; g.moveTo(x0, 0); for (let i = 0; i <= 30; i++) { const y = i / 30, z = (y - v.sy) + v.At / v.S * par, i0 = Math.floor(z * 14), dep = v.At + (y - v.sy) * v.S / par, w = reach(dep, far, s) * fit * (0.55 + 0.9 * Math.abs(Math.sin(i0 * 12.9 + s * 4 + par * 7))) * H; const yy = ((i0 + 0.5) / 14 - v.At / v.S * par + v.sy) * H; g.lineTo(x0 - s * w, yy); } g.lineTo(x0, H); g.fill(); }
     };
     return {
         kind: "2d",
@@ -208,7 +229,11 @@ function flatWater(cv) {
             g.drawImage(strip, 0, clamp(v.Top / PER, 0, strip.height - v.S / PER - 1), 1, v.S / PER, 0, 0, W, H);
             if (v.Ys > -0.02) { const hz = ys - v.Hz * H; g.drawImage(strip, 0, 0, 1, v.S * (1 - v.Ys) / PER, 0, ys, W, H - ys); if (hz > 0) { g.drawImage(sky, 0, 0, 64, 256, 0, hz - 0.8 * H, W, 0.8 * H); g.drawImage(sun, W / 2 + v.Sx * H - 0.3 * H, hz - 0.45 * H, 0.6 * H, 0.6 * H); } g.drawImage(top, 0, hz, W, v.Hz * H + 1); }
             if (v.Top < 1500) { g.globalCompositeOperation = "lighter"; g.globalAlpha = Math.exp(-Math.max(0, v.Top) / 500); g.drawImage(rays, W / 2 - H * 0.9 + Math.sin(v.T * 0.15) * 0.03 * H, Math.max(0, ys), H * 1.9, H * 0.95); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; }
-            if (v.At > 17500) { wall(v, W, H, 0.55, 0.26, "#07121D"); const yf = (v.sy + (FLOOR - v.At) / v.S * 0.42) * H; if (yf < H) { g.globalAlpha = 0.55; g.drawImage(silt, 0, yf, W, H - yf + 60); g.globalAlpha = 1; } wall(v, W, H, 1, 0.17, "#03080F"); }
+            if (v.Wl) {
+                wall(v, W, H, 0.55, true, "#07121D"); const yf = (v.sy + (v.Fd - v.At) / v.S * 0.42) * H, yn = (v.sy + (v.Fd - v.At) / v.S * 1.05) * H;
+                if (yf < H) { g.globalAlpha = 0.55; if (v.Fd === FLOOR) g.drawImage(silt, 0, yf, W, H - yf + 60); else for (let s = -1; s <= 1; s += 2) { g.save(); g.beginPath(); g.moveTo(W / 2 + s * 0.055 * W, yf); g.lineTo(W / 2 + s * W, yf); g.lineTo(W / 2 + s * W, yn); g.lineTo(W / 2 + s * 0.475 * W, yn); g.clip(); g.drawImage(silt, 0, yf, W, yn - yf + 2); g.restore(); } g.globalAlpha = 1; }
+                wall(v, W, H, 1, false, "#03080F");
+            }
             if (v.Lamp > 0.01) { const r = 2.2 * H; g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = v.Lamp; g.translate(W / 2 + v.px * H, v.py * H); g.rotate(Math.atan2(v.my, v.mx)); g.drawImage(cone, -r, -r, r * 2, r * 2); g.restore(); }
         },
         free() { [strip, sky, sun, top, rays, cone, silt].forEach((c) => { c.width = c.height = 0; }); }
@@ -296,13 +321,13 @@ export function makeSea(host, { ft = 0, best = 0, reduce = false, seen = [], qua
     const el = document.createElement("div"); el.className = "dp-sea"; el.setAttribute("aria-hidden", "true"); el.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#081B45";
     const layer = () => { const c = canvas(2, 2); c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:block"; return c; };
     let wet = layer(), water = null; const top = layer(), g = top.getContext("2d"); el.append(wet, top); host.append(el);
-    const heard = { tick: [], zone: [], meet: [] }, tell = (k, v) => { const l = heard[k]; for (let i = 0; i < l.length; i++) { try { l[i](v); } catch (e) { console.error(e); } } };
+    const heard = { tick: [], zone: [], meet: [], paint: [] }, tell = (k, v) => { const l = heard[k]; for (let i = 0; i < l.length; i++) { try { l[i](v); } catch (e) { console.error(e); } } };
     const old = new Set(seen), v = newView(), tick = { ft: 0, v: 0 };
     let W = 1, H = 1, vmin = 1, R = 1, ppf = 1, level = quality == null ? 2 : quality, dead = false, raf = 0, last = 0, T = hash("t" + ft) * 40 + 3, hot = 1, fresh = true, sized = false;
     let at = clamp(+ft || 0, 0, FLOOR), rec = +best || 0, vel = 0, V = 0, scr = at * 0.64, zone = -1, moved = false;
     const zoneAt = (f) => { let i = 0; for (let k = 1; k < ZONES.length; k++) if (f >= ZONES[k][1]) i = k; return i; }; zone = zoneAt(at);
-    const lk = { x: 0.5, y: 0.45, z: 1, ax: 0.5, ay: 0.45, az: 1, bx: 0.5, by: 0.45, bz: 1, t: 1, ms: 900 }, dv = { on: false, a: 0, b: 0, t: 0, ms: 0, wait: 0, done: null };
-    let lead = 0, leadV = 0, pitch = 0, pitchV = 0, turn = 1, face = 1, lean = 0, leanV = 0, wob = 0, flash = 0, spin = 0, dim = 0, quiet = 1, recHit = 0, puff = 0, pan = 0;
+    const lk = { x: 0.5, y: 0.45, z: 1, ax: 0.5, ay: 0.45, az: 1, bx: 0.5, by: 0.45, bz: 1, t: 1, ms: 900 }, dv = { on: false, a: 0, b: 0, t: 0, ms: 0, wait: 0, done: null, hms: 0, ha: 0, hv: 0 };
+    let lead = 0, leadV = 0, hop = 0, hopV = 0, pitch = 0, pitchV = 0, turn = 1, face = 1, lean = 0, leanV = 0, wob = 0, flash = 0, spin = 0, dim = 0, quiet = 1, recHit = 0, puff = 0, pan = 0, burst = 9, fallen = 0;
 
     /* ---------- pictures ---------- */
     const strip = rampStrip(), dot1 = orb(32, [0, "rgba(255,255,255,1)", 0.35, "rgba(240,250,255,.75)", 1, "rgba(220,240,255,0)"]), dust = orb(32, [0, "rgba(255,248,226,1)", 0.35, "rgba(255,240,206,.7)", 1, "rgba(255,232,190,0)"]);
@@ -332,11 +357,11 @@ export function makeSea(host, { ft = 0, best = 0, reduce = false, seen = [], qua
     const ring = (x, ft, r, d, amber, wait, sub) => { let o = rings[0]; for (const q of rings) if (q.t - q.d > o.t - o.d) o = q; o.t = -wait; o.d = d; o.x = x; o.f = ft; o.r = r; o.a = amber; o.sub = sub; };
 
     /* ---------- who lives where ---------- */
-    let life = null, items = [], drift = []; const opt = { dark: 0, quality: 1 };
+    let life = null, items = [], drift = [], paints = 0; const byId = new Map(), me = { shown: 0, bad: false, pos: { x: 0, y: 0, top: 0, bot: 0, wide: 0 } }; const opt = { dark: 0, quality: 1 };
     import("./depthLife.js?v=1").then((m) => {
         if (dead || typeof m.draw !== "function") return; life = m; const all = (m.LIFE || []).slice().sort((a, b) => a.ft - b.ft); let ia = 0, ip = 0;
         /* Sides take turns going down, so nothing piles up on one side; how far out comes from the name. Places sit further back and pass more slowly. */
-        items = all.map((x) => { const place = x.kind === "place", n = place ? ip++ : ia++; return { id: x.id, ft: +x.ft || 0, w: +x.w || 12, place, top: x.top != null ? x.top / 100 : place ? -0.4 : -0.5, bot: x.bot != null ? x.bot / 100 : place ? 0.4 : 0.5, half: x.half ? x.half / 100 : place ? 0.5 : 0.6, side: (n % 2 ? 1 : -1) * (place ? -1 : 1), off: hash(x.id), par: place ? 0.66 + hash(x.id + "p") * 0.1 : 0.86 + hash(x.id + "p") * 0.26, ph: hash(x.id + "t") * TAU, sp: 0.10 + hash(x.id + "s") * 0.09, isNew: !old.has(x.id), met: false, bad: false, glint: 0 }; });
+        items = all.map((x) => { const place = x.kind === "place", n = place ? ip++ : ia++; return { id: x.id, ft: +x.ft || 0, w: +x.w || 12, place, top: x.top != null ? x.top / 100 : place ? -0.4 : -0.5, bot: x.bot != null ? x.bot / 100 : place ? 0.4 : 0.5, half: x.half ? x.half / 100 : place ? 0.5 : 0.6, side: (n % 2 ? 1 : -1) * (place ? -1 : 1), off: hash(x.id), par: place ? 0.66 + hash(x.id + "p") * 0.1 : 0.86 + hash(x.id + "p") * 0.26, ph: hash(x.id + "t") * TAU, sp: 0.10 + hash(x.id + "s") * 0.09, isNew: !old.has(x.id), met: false, bad: false, glint: 0, up: 0, low: 0, out: 0, shown: -1, pos: { x: 0, y: 0, top: 0, bot: 0, wide: 0 } }; }); items.forEach((o) => byId.set(o.id, o)); byId.set("sub", me);
         drift = (m.AMBIENT || []).flatMap((a) => Array.from({ length: Math.max(1, Math.min(6, a.n | 0)) }, (_, i) => { const h = (k) => hash(a.id + i + k); return { id: a.id, from: a.from, to: a.to, w: a.w * (0.65 + h("w") * 0.5), x: h("x"), y: h("y"), par: 0.42 + h("p") * 0.4, sp: (h("d") < 0.5 ? -1 : 1) * (0.004 + h("s") * 0.007), ph: h("t") * TAU, bad: false }; }));
     }).catch((e) => console.warn("Depth Finder: no sea life", e));
 
@@ -357,32 +382,43 @@ export function makeSea(host, { ft = 0, best = 0, reduce = false, seen = [], qua
 
     /* ---------- one step of time ---------- */
     const spring = (x, xv, to, k, c, dt) => xv + ((to - x) * k - xv * c) * dt;
-    function settle(b) { at = b; vel = 0; dv.on = false; const f = dv.done; dv.done = null; tick.ft = at; tick.v = 0; tell("tick", tick); if (f) f(true); }
+    function settle(b) { at = b; vel = 0; dv.on = false; dv.hms = 0; const f = dv.done; dv.done = null; tick.ft = at; tick.v = 0; tell("tick", tick); if (f) f(true); }
     function zoneNow() { const z = zoneAt(at); if (z !== zone) { zone = z; tell("zone", { i: z, name: ZONES[z][0] }); } }
+    function passed(was) { if (rec > 0 && (was - rec) * (at - rec) < 0) { recHit = 1; ring(W - Math.max(30, W * 0.05), rec, 0.16 * H, 0.9, true, 0, false); } }
     function step(dt) {
         T += reduce ? dt * 0.5 : dt; hot = Math.max(0, hot - dt);
         if (lk.t < 1) { lk.t = Math.min(1, lk.t + dt * 1000 / Math.max(1, lk.ms)); const e = smooth(lk.t); const was = lk.x; lk.x = lerp(lk.ax, lk.bx, e); const by = (lk.x - was) * W; pan += by; for (let i = 0; i < NB; i++) bx[i] += by * 0.8; lk.y = lerp(lk.ay, lk.by, e); lk.z = lerp(lk.az, lk.bz, e); }
-        let nose = 0.035 * Math.sin(T * 0.53), push = 0;
+        let nose = 0.035 * Math.sin(T * 0.53), push = 0, up2 = 0;
         if (dv.on) {
             dv.t += dt * 1000; const was = at, up = dv.b < dv.a ? -1 : 1;
-            if (dv.t < dv.wait) { const p = dv.t / dv.wait; push = -0.024 * Math.sin(Math.min(1, p * 1.15) * Math.PI); nose = 0.30 * p * up; vel = 0; }   // the breath before it goes: a small lift, the nose already dipping
+            if (dv.hms) {   // in a hurry: one smooth curve from the speed it has now to rest at the same place
+                const p = Math.min(1, dv.t / dv.hms), q = dv.hms / 1000, far = dv.b - dv.ha, go = dv.hv * q; at = p < 1 ? dv.ha + far * p * p * (3 - 2 * p) + go * p * (1 - p) * (1 - p) : dv.b; vel = p < 1 ? (far * 6 * p * (1 - p) + go * (1 - p) * (1 - 3 * p)) / q : 0; scr += (at - was) * H / SPAN;
+                const s = Math.min(1, Math.abs(vel) / FALL); nose = up * lerp(0.10, up > 0 ? 0.95 : 0.55, ss(0.02, 0.34, s)); push = up * 0.05 * s; passed(was);
+            } else if (dv.t < dv.wait) { const p = dv.t / dv.wait; up2 = -0.060 * up * Math.sin(Math.min(1, p * 1.1) * Math.PI); nose = 0.34 * p * up; vel = 0; }   // the breath before it goes: a small lift, the nose already dipping
             else {
-                at = dv.a + (dv.b - dv.a) * gone((dv.t - dv.wait) / (dv.ms - dv.wait)); vel = (at - was) / dt; scr += (at - was) * H / SPAN; const s = Math.min(1, Math.abs(vel) / 2600); nose = up * lerp(0.10, up > 0 ? 1.08 : 0.55, ss(0.02, 0.34, s)); push = up * 0.075 * ss(0, 0.6, s);
-                if (rec > 0 && (was - rec) * (at - rec) < 0) { recHit = 1; ring(W - Math.max(30, W * 0.05), rec, 0.16 * H, 0.9, true, 0, false); }
+                const run = dv.ms - dv.wait, p = (dv.t - dv.wait) / run, far = (dv.b - dv.a) * 1000 / run; at = dv.a + (dv.b - dv.a) * read(GO, p); vel = p < 1 ? far * read(HOW, p) : 0; scr += (at - was) * H / SPAN;
+                /* The camera is on a spring behind the sub: as it drops away the sub falls down the picture, and when it brakes the picture catches up and it rises. That is the feeling in the stomach. */
+                const s = Math.min(1, Math.abs(vel) / FALL), gain = far * (read(HOW, p + 60 / run) - read(HOW, p - 60 / run)) / 0.12; nose = up * lerp(0.10, up > 0 ? 1.08 : 0.55, ss(0.02, 0.34, s)) * (1 - 0.35 * ss(500, 2600, -gain * up)); push = clamp(gain / 2300, -1, 1.2) * 0.135 + up * 0.03 * s; const gap = Math.abs(at - dv.a) / SPAN * 0.8; if (push * up > gap) push = gap * up;   // never further than it has fallen, or the water would seem to run backward
+                passed(was);
+            }
+            if (dv.hms || dv.t >= dv.wait) {
                 tick.ft = at; tick.v = vel; tell("tick", tick); zoneNow(); if (dead) return;
-                if (dv.t >= dv.ms) { settle(dv.b); zoneNow(); hot = 1.6; flash = Math.max(flash, 0.12); }
+                if (dv.t >= (dv.hms || dv.ms)) { settle(dv.b); zoneNow(); hot = 2.6; burst = 0; flash = Math.max(flash, 0.12); }
             }
         }
-        V = clamp(vel / 2600, -1, 1); const sub = Math.min(dt, 0.033), n = Math.ceil(dt / sub - 1e-6);
-        for (let i = 0; i < n; i++) { leadV = spring(lead, leadV, push, 42, 5.4, sub); lead += leadV * sub; pitchV = spring(pitch, pitchV, nose, 52, 6.6, sub); pitch += pitchV * sub; leanV = spring(lean, leanV, clamp(-leadV * 26 - pitchV * 1.6, -5, 5), 90, 9, sub); lean += leanV * sub; }
+        V = clamp(vel / FALL, -1, 1); const sub = Math.min(dt, 0.033), n = Math.ceil(dt / sub - 1e-6);
+        for (let i = 0; i < n; i++) { leadV = spring(lead, leadV, push, 42, 5.4, sub); lead += leadV * sub; hopV = spring(hop, hopV, up2, 130, 15, sub); hop += hopV * sub; pitchV = spring(pitch, pitchV, nose, 52, 6.6, sub); pitch += pitchV * sub; leanV = spring(lean, leanV, clamp(-leadV * 26 - pitchV * 1.6, -5, 5), 90, 9, sub); lean += leanV * sub; }
         if (lk.bx > 0.6) face = -1; else if (lk.bx < 0.4) face = 1; turn += (face - turn) * Math.min(1, dt * 5.5);
-        wob *= Math.exp(-dt * 2.6); flash *= Math.exp(-dt * 2.2); dim *= Math.exp(-dt * 3.4); recHit *= Math.exp(-dt * 1.4); quiet += ((dv.on ? 0 : 1) - quiet) * Math.min(1, dt * 2.2); spin += dt * (5 + Math.abs(V) * 60 + (dv.on ? 14 : 0));
+        wob *= Math.exp(-dt * 2.6); flash *= Math.exp(-dt * 2.2); dim *= Math.exp(-dt * 3.4); recHit *= Math.exp(-dt * 1.4); quiet += ((dv.on ? 0 : 1) - quiet) * Math.min(1, dt * 2.2); burst += dt; fallen += dt * v.pl[8] * (reduce ? 0.4 : 1); spin += dt * (5 + Math.abs(V) * 60 + (dv.on ? 14 : 0));
     }
     function look3(dt) {
-        const wz = (1 + (lk.z - 1) * 0.35) * (1 - (reduce ? 0 : 0.17 * ss(0.05, 0.8, Math.abs(V)))), calm = reduce ? 0.35 : 1; ppf = H * wz / SPAN;
+        const wz = (1 + (lk.z - 1) * 0.35) * (1 - (reduce ? 0 : 0.21 * ss(0.03, 0.85, Math.abs(V)))), calm = reduce ? 0.35 : 1; ppf = H * wz / SPAN;
         v.T = T; v.A = W / H; v.Sx = Math.min(SUN, v.A * 0.28); v.S = SPAN / wz; v.At = at; v.V = reduce ? 0 : V; v.K = darkAt(at); v.Q = LEVEL[level].q; v.sy = lk.y + lead; v.Top = at - v.sy * v.S; v.Ys = v.sy - at / v.S; v.Hz = HORIZON * (1 - ss(0, 420, at) * 0.96); v.Flash = flash;
-        const afloat = 1 - ss(10, 170, at), wx = (lk.x * W - W / 2) / H, k = subW() * lk.z / 200, sway = (1 - afloat) * calm; v.k = k; v.sxp = lk.x * W + (Math.sin(T * 0.37) * 0.010 + Math.sin(T * 0.23 + 2) * 0.006) * H * sway + Math.sin(T * 27) * wob * 7;
-        v.syp = v.sy * H + (Math.sin(T * 0.86) * 0.0085 * sway + wave(wx, T) * 1.5 * afloat * calm) * H - 6 * k * afloat; v.sx = (v.sxp - W / 2) / H;
+        let i = 1; while (i < PLACE.length - 1 && at > PLACE[i][0]) i++; const a0 = PLACE[i - 1], b0 = PLACE[i], m0 = clamp((at - a0[0]) / (b0[0] - a0[0]), 0, 1); for (let j = 0; j < 13; j++) v.pl[j] = a0[j + 1] + (b0[j + 1] - a0[j + 1]) * m0;
+        v.Fd = at < LIP ? LIP : FLOOR; v.Wl = at > 17900 ? 1 : at > 13100 ? 2 : at > 4400 && at < 11000 ? 3 : 0;   // rock on both sides, on the left, on the right
+        v.bur = burst * 0.62; v.bus = reduce ? 0 : 0.9 * Math.exp(-burst * 1.15) * ss(0, 0.12, burst) * ss(2300, 3600, at) * (1 - 0.55 * ss(9000, 14000, at));
+        const afloat = 1 - ss(10, 170, at), wx = (lk.x * W - W / 2) / H, k = subW() * lk.z / 200, sway = (1 - afloat) * calm; v.k = k; v.sxp = lk.x * W + (Math.sin(T * 0.37) * 0.010 + Math.sin(T * 0.23 + 2) * 0.006) * H * sway + Math.sin(T * 27) * wob * 7 + (reduce ? 0 : Math.sin(T * 47) * ss(0.35, 1, Math.abs(V)) * 0.0022 * H);
+        v.syp = v.sy * H + (hop + Math.sin(T * 0.86) * 0.0085 * sway + wave(wx, T) * 1.5 * afloat * calm) * H - 6 * k * afloat; v.sx = (v.sxp - W / 2) / H;
         v.rot = pitch + (wave(wx + 0.03, T) - wave(wx - 0.03, T)) * 7 * afloat * calm + Math.sin(T * 0.71 + 1) * 0.022 * sway + Math.sin(T * 21) * wob * 0.13;
         const c = Math.cos(v.rot), s = Math.sin(v.rot), f = turn; v.lx = v.sxp + (LAMP.x * c - LAMP.y * s) * k * f; v.ly = v.syp + (LAMP.x * s + LAMP.y * c) * k; v.px = (v.lx - W / 2) / H; v.py = v.ly / H;
         const a = Math.PI / 2 - f * (Math.PI / 2 - clamp(v.rot + AIM, -0.4, 1.48)); v.aim = a; v.mx = Math.cos(a); v.my = Math.sin(a); v.Lamp = ss(620, 2700, at) * (1 - dim * 0.75 * (0.6 + 0.4 * Math.sin(T * 60))) * (1 + flash * 0.5);
@@ -412,6 +448,13 @@ export function makeSea(host, { ft = 0, best = 0, reduce = false, seen = [], qua
     }
     /* Behind the words (left of the sub on a wide screen, under it on a phone) everything steps back a little, until the next dive. */
     const hush = (x, y) => 1 - quiet * (W > H ? ss(0.58, 0.70, lk.x) * (1 - ss(0.30, 0.47, x / W)) * 0.6 : ss(0.14, 0.30, y / H - v.sy) * 0.55);
+    /* How tall and wide an animal really is, read once off a small picture of it: a caption has to sit next to the fish, not next to the box it swims in. */
+    let ruler = null; const RULE = { dark: 0, quality: 0 };
+    function gauge(o) {
+        o.up = o.top; o.low = o.bot; o.out = 0.5; if (o.place) return; const n = 128, px = 80; if (!ruler) ruler = canvas(n, n).getContext("2d", { willReadFrequently: true });
+        ruler.setTransform(1, 0, 0, 1, 0, 0); ruler.globalAlpha = 1; ruler.globalCompositeOperation = "source-over"; ruler.clearRect(0, 0, n, n); ruler.setTransform(1, 0, 0, 1, n / 2, n / 2);
+        try { life.draw(ruler, o.id, o.ph, px, RULE); const d = ruler.getImageData(0, 0, n, n).data; let a = n, b = -1, c = 0; for (let i = 3, k = 0; i < d.length; i += 4, k++) if (d[i] > 90) { const x = Math.abs(k % n - n / 2), y = (k / n) | 0; if (y < a) a = y; if (y > b) b = y; if (x > c) c = x; } if (b > a) { o.up = (a - n / 2) / px; o.low = (b + 1 - n / 2) / px; o.out = Math.min(0.7, c / px); } } catch { /* the box will do */ }
+    }
     function creatures(place) {
         const K = v.K, skin = v.Ys * H, aside = W > H ? quiet * ss(0.58, 0.70, lk.x) : 0;   // words on the left: what's on that side comes in closer to the sub
         for (let i = 0; i < items.length; i++) {
@@ -421,6 +464,7 @@ export function makeSea(host, { ft = 0, best = 0, reduce = false, seen = [], qua
             if (aside > 0.01) { const lo = W * (0.52 + o.off * 0.08) + px * (place ? 0.20 : 0.34); x = Math.max(x, (place ? lo : Math.min(lo, lk.x * W - free)) * aside); }
             if (!place) { const a = o.ph + T * o.sp; x += Math.sin(a) * Math.min(W * 0.05, px * 0.5); y += Math.cos(a * 1.7) * px * 0.07; flip = clamp(Math.cos(a) * 6, -1, 1); if (Math.abs(flip) < 0.14) flip = flip < 0 ? -0.14 : 0.14; }
             opt.dark = darkAt(o.ft); if (o.glint > 0.02) { o.glint -= 0.012; plain(); g.globalAlpha = Math.sin(o.glint * Math.PI) * 0.22; g.drawImage(warm, x - px * 0.85, y - px * 0.6, px * 1.7, px * 1.2); g.globalAlpha = 1; } one(o, x, y, px, flip, T + o.ph); box(x - o.half * px, y + up, x + o.half * px, y + down);
+            if (!o.out) gauge(o); o.shown = paints; o.pos.x = x / W; o.pos.y = y / H; o.pos.top = (y + o.up * px) / H; o.pos.bot = (y + o.low * px) / H; o.pos.wide = 2 * o.out * px / W;
             if (moved && !o.met && Math.abs(y - v.sy * H) < H * (dv.on ? 0.25 : 0.36) && y > H * 0.06 && y < H * 0.94 && x > 0 && x < W) { o.met = true; if (o.isNew) o.glint = 1; tell("meet", { id: o.id, x: x / W, y: y / H }); if (dead) return; }
         }
         if (place && K < 0.96) sink(0.30 * (1 - K * 0.4), 0);
@@ -433,21 +477,22 @@ export function makeSea(host, { ft = 0, best = 0, reduce = false, seen = [], qua
         }
     }
     function snow(front) {
-        const n = Math.round(NS * LEVEL[level].n), hh = H * 1.12, ww = W * 1.06, blur = reduce ? 0 : Math.abs(vel) * ppf / 60, day = 0.30 * (1 - v.K), K = v.K, skin = v.Ys * H;
+        const n = Math.round(NS * LEVEL[level].n), hh = H * 1.12, ww = W * 1.06, blur = reduce ? 0 : Math.abs(vel) * ppf / 60, day = 0.30 * (1 - v.K), K = v.K, skin = v.Ys * H, many = v.pl[6], big = v.pl[7] * vmin, seen0 = 0.045 * K * many, lit0 = 1.25 * Math.min(1.4, 0.6 + 0.4 * many);
         for (let i = 0; i < n; i++) {
-            const z = sz[i], near = z > 1.25; if (near !== front) continue; const y = mod(sy[i] * hh - scr * z + T * 5 * z, hh) - H * 0.06, x = mod(sx[i] * ww + pan * z * 0.5 + Math.sin(T * 0.31 + sp[i]) * 9 * z, ww) - W * 0.03; if (y < skin + 4) continue;
-            const l = K > 0.05 ? litAt(x, y) : 0, s = Math.max(1.4, sr[i] * vmin * z), len = s + blur * z * 0.8; let a = (day + 0.045 * K + l * 1.25) * (0.75 + 0.25 * Math.sin(T * 1.7 + sp[i] * 3)) / (1 + (len / s - 1) * 0.06); if (a < 0.02) continue; g.globalAlpha = a > 1 ? 1 : a; g.drawImage(l > 0.05 ? dust : dot1, x - s, y - len, s * 2, len * 2);
+            const z = sz[i], near = z > 1.25; if (near !== front) continue; const y = mod(sy[i] * hh - scr * z + fallen * z, hh) - H * 0.06, x = mod(sx[i] * ww + pan * z * 0.5 + Math.sin(T * 0.31 + sp[i]) * 9 * z, ww) - W * 0.03; if (y < skin + 4) continue;
+            const l = K > 0.05 ? litAt(x, y) : 0, s = Math.max(1.4, sr[i] * big * z), len = s + blur * z * 0.8; let a = (day + seen0 + l * lit0) * (0.75 + 0.25 * Math.sin(T * 1.7 + sp[i] * 3)) / (1 + (len / s - 1) * 0.06); if (a < 0.02) continue; g.globalAlpha = a > 1 ? 1 : a; g.drawImage(l > 0.05 ? dust : dot1, x - s, y - len, s * 2, len * 2);
         }
         if (!front || reduce) { g.globalAlpha = 1; return; }
-        const q = ss(0.05, 0.5, Math.abs(V)); if (q > 0.01) { const m = Math.round(NL * LEVEL[level].n), h2 = H * 1.9; for (let i = 0; i < m; i++) { const z = lz[i], y = mod(ly[i] * h2 - scr * z, h2) - H * 0.45, x = lx[i] * W, len = H * (0.012 + 0.075 * Math.abs(V)) * z * (0.35 + la[i] * 0.65); if (y - len < skin) continue; g.globalAlpha = q * la[i] * la[i] * (0.34 - 0.14 * K); g.drawImage(streak, x - 0.8 * z, y - len, 1.6 * z, len * 2); } }
+        const q = ss(0.05, 0.5, Math.abs(V)); if (q > 0.01) { const m = Math.round(NL * LEVEL[level].n), h2 = H * 1.9; for (let i = 0; i < m; i++) { const z = lz[i], y = mod(ly[i] * h2 - scr * z, h2) - H * 0.45, x = lx[i] * W, len = H * (0.012 + 0.15 * V * V) * z * (0.35 + la[i] * 0.65); if (y - len < skin) continue; g.globalAlpha = q * la[i] * (0.44 - 0.16 * K); g.drawImage(streak, x - 0.9 * z, y - len, 1.8 * z, len * 2); } }
         g.globalAlpha = 1;
     }
-    /* Living sparks in the dark. They answer the sub: brighter close to it, brighter still when it rushes by. Fewest in the trenches. */
+    /* Living sparks in the dark. They answer the sub: brighter close to it, brighter still when it rushes by. Green and teal under the last daylight, blue and violet further down, green again in the trench. */
+    const HUES = [[0, 6000, 0, 3, 0, 1], [6000, 9800, 1, 2, 0, 1], [9800, 19700, 1, 0, 1, 2], [19700, 26500, 0, 1, 0, 1], [26500, 40000, 3, 0, 3, 0]];
     function sparks() {
-        const K = ss(2300, 4300, at) * (1 - 0.4 * ss(13000, 20000, at)); if (K < 0.02) return; const n = Math.round(NK * LEVEL[level].n), hh = H * 1.2, ww = W * 1.08, blur = reduce ? 0 : Math.abs(vel) * ppf / 60; g.globalCompositeOperation = "lighter";
+        const K = ss(2300, 4300, at) * v.pl[12]; if (K < 0.02) return; const n = Math.round(NK * LEVEL[level].n), hh = H * 1.2, ww = W * 1.08, blur = reduce ? 0 : Math.abs(vel) * ppf / 60; g.globalCompositeOperation = "lighter";
         for (let i = 0; i < n; i++) {
             const z = kz[i], y = mod(ky[i] * hh - scr * z + Math.sin(T * 0.21 + kp[i]) * 14, hh) - H * 0.1, x = mod(kx[i] * ww + pan * z * 0.5 + Math.sin(T * 0.17 + kp[i] * 2) * 22, ww) - W * 0.04, dx = (x - v.sxp) / H, dy = (y - v.syp) / H, near = Math.exp(-(dx * dx + dy * dy) * 9); let p = Math.sin(T * ks[i] + kp[i]); p = p > 0 ? p * p : 0; const a = K * Math.min(1, 0.10 + p * 0.8 + near * (0.25 + Math.abs(V) * 0.9)), s = kr[i] * vmin * z * (0.8 + 0.4 * p), len = s + blur * z * 0.7; if (a < 0.02) continue;
-            g.globalAlpha = a / (1 + (len / s - 1) * 0.10); g.drawImage(glows[i & 3], x - s, y - len, s * 2, len * 2);
+            g.globalAlpha = a / (1 + (len / s - 1) * 0.10); let b = 0; while (b < 4 && at + i * 30 >= HUES[b][1]) b++; g.drawImage(glows[HUES[b][2 + (i & 3)]], x - s, y - len, s * 2, len * 2);
         }
         g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
     }
@@ -490,16 +535,18 @@ export function makeSea(host, { ft = 0, best = 0, reduce = false, seen = [], qua
         g.beginPath(); for (let x = -st; x <= W + st; x += st) { const y = skin + wave((x - W / 2) / H, T) * H; if (x < 0) g.moveTo(x, y); else g.lineTo(x, y); } g.strokeStyle = "#F4FFFE"; g.lineWidth = Math.max(2.2, 1.1 * W / wet.width); g.globalAlpha = 0.7; g.stroke(); g.strokeStyle = "#0B7F9C"; g.lineWidth = 5; g.globalAlpha = 0.10; g.stroke(); g.globalAlpha = 1;
         if (afloat) for (let i = 0; i < 7; i++) { const q = (i - 3) / 3, x = v.sxp + q * 84 * v.k + Math.sin(T * 1.3 + i * 2) * 4, y = skin + wave((x - W / 2) / H, T) * H, a = (26 + 14 * Math.sin(T * 1.1 + i * 1.9)) * v.k; g.globalAlpha = 0.72; g.drawImage(dot1, x - a, y - 4.5 * v.k, a * 2, 9 * v.k); } g.globalAlpha = 1;
     }
+    /** The sub's own place, for where("sub"): a tilted hull needs a taller, narrower box. */
+    function mine() { const p = me.pos, k = v.k, c = Math.abs(Math.cos(v.rot)), s = Math.abs(Math.sin(v.rot)), h = (72 * c + 108 * s) * k; me.shown = paints; p.x = v.sxp / W; p.y = v.syp / H; p.top = (v.syp - h) / H; p.bot = (v.syp + h) / H; p.wide = (216 * c + 144 * s) * k / W; }
     /* Breath and wake. */
     function breathe(dt) {
         const k = v.k, f = turn, c = Math.cos(v.rot), s = Math.sin(v.rot), tx = v.sxp + (-108 * c - 17 * s) * k * f, ty = v.syp + (-108 * s + 17 * c) * k, sp1 = Math.abs(V);
-        if (dv.on && !reduce) { puff += dt * (dv.t < dv.wait ? 26 : 16 + 110 * sp1); while (puff > 1) { puff--; const tail = Math.random() < 0.6, a = Math.random(); bubble((tail ? tx : v.sxp + (a - 0.5) * 150 * k) + (Math.random() - 0.5) * 22 * k, (tail ? ty : v.syp - 24 * k) + (Math.random() - 0.5) * 26 * k, (1.8 + Math.random() * Math.random() * 10) * Math.max(0.62, k), 90 + Math.random() * 190, (Math.random() - 0.5) * 60, 1.4 + Math.random() * 1.3); } return; }
+        if (dv.on && !reduce) { puff += dt * (dv.t < dv.wait ? 60 : 16 + 110 * sp1); while (puff > 1) { puff--; const tail = Math.random() < 0.6, a = Math.random(); bubble((tail ? tx : v.sxp + (a - 0.5) * 150 * k) + (Math.random() - 0.5) * 22 * k, (tail ? ty : v.syp - 24 * k) + (Math.random() - 0.5) * 26 * k, (1.8 + Math.random() * Math.random() * 10) * Math.max(0.62, k), 90 + Math.random() * 190, (Math.random() - 0.5) * 60, 1.4 + Math.random() * 1.3); } return; }
         puff += dt * (at > 40 ? 0.42 : 0); if (puff > 1) { puff = 0; const n = 2 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) bubble(v.sxp + (-46 + Math.random() * 8) * k * f, v.syp - (56 + i * 8) * k, (2 + Math.random() * 4) * Math.max(0.7, k), 70 + Math.random() * 40 + i * 12, (Math.random() - 0.5) * 12, 4.5); }
     }
     function draw(dt) {
-        look3(dt); water.paint(v); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, top.width, top.height); plain();
+        paints++; look3(dt); mine(); water.paint(v); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, top.width, top.height); plain();
         if (life) { bxN = 0; creatures(true); if (dead) return; creatures(false); if (dead) return; if (v.K > 0.05) sink(0, v.K * 0.40); small(); }
-        plain(); record(); sparks(); snow(false); bubbles(dt); ringsNow(dt); ship(); surface(); snow(true); breathe(dt);
+        plain(); record(); sparks(); snow(false); bubbles(dt); ringsNow(dt); ship(); surface(); snow(true); breathe(dt); tell("paint", tick);
     }
 
     /* ---------- the loop, and keeping up ---------- */
@@ -525,8 +572,11 @@ export function makeSea(host, { ft = 0, best = 0, reduce = false, seen = [], qua
         dive(to, { ms } = {}) {
             to = clamp(+to || 0, 0, FLOOR); if (dv.on) settle(at); moved = true;
             if (reduce) return fade(to, ms || 500);
-            return new Promise((done) => { dv.a = at; dv.b = to; dv.t = 0; dv.ms = Math.max(200, ms || diveMs(to - at)); dv.wait = Math.min(330, dv.ms * 0.2); dv.done = done; dv.on = true; wake(1); if (at < 60) splash(); });
+            return new Promise((done) => { dv.a = at; dv.b = to; dv.t = 0; dv.ms = Math.max(200, ms || diveMs(to - at)); dv.wait = Math.min(330, dv.ms * 0.2); dv.done = done; dv.hms = 0; dv.on = true; plot(dv.ms - dv.wait); wake(1); if (at < 60) splash(); });
         },
+        /** A dive that is on goes to its end in about ms from now, with no stop and no jump; its promise resolves as usual. Nothing happens when no dive is on.
+            At that speed things can go by between two frames, so "meet" may not come for each one. */
+        hurry(ms = 420) { if (!dv.on || dv.hms || (dv.ms - dv.t) <= ms) return; const d = Math.abs(dv.b - at), v0 = Math.abs(vel); dv.ha = at; dv.hv = vel; dv.t = 0; dv.hms = Math.max(60, v0 * ms / 1000 > 2.6 * d ? 2600 * d / v0 : ms); wake(1); },
         look(o = {}, ms = 900) { lk.ax = lk.x; lk.ay = lk.y; lk.az = lk.z; if (o.x != null) lk.bx = clamp(+o.x, 0, 1); if (o.y != null) lk.by = clamp(+o.y, 0, 1); if (o.zoom != null) lk.bz = clamp(+o.zoom, 0.3, 2); if (reduce && !fresh && ms > 0 && Math.abs(lk.bx - lk.x) + Math.abs(lk.by - lk.y) > 0.02) { ghost(350); ms = 0; } lk.ms = ms; lk.t = 0; if (fresh || !(ms > 0)) { lk.t = 1; lk.x = lk.bx; lk.y = lk.by; lk.z = lk.bz; if (fresh) turn = face = lk.bx > 0.6 ? -1 : 1; } wake(0.2); },
         buddy(s) { buddySvg = String(s || ""); if (subs) dress(); },
         best(f) { rec = Math.max(0, +f || 0); label = null; writeLabel(); wake(0.1); },
@@ -536,10 +586,13 @@ export function makeSea(host, { ft = 0, best = 0, reduce = false, seen = [], qua
             const m = [10, 22, 40][n - 1]; for (let i = 0; i < m; i++) { const q = i / m * TAU, r = 96 * v.k; bubble(v.sxp + Math.cos(q) * r, v.syp + Math.sin(q) * r * 0.62, (2.4 + (i % 3) * 1.6) * Math.max(0.65, v.k), 40 - Math.sin(q) * 90, Math.cos(q) * (90 + 60 * n), 1.5 + (i % 4) * 0.2); }
         },
         on(name, f) { if (heard[name] && typeof f === "function") heard[name].push(f); return sea; },
+        /** Where a creature or place is on the screen in the frame just painted: { x, y } of its middle, its top and bottom edge and its width,
+            as shares of the screen; null when its middle is off the screen. One object per id, kept up to date, so read it, don't keep it. "sub" is the submarine. */
+        where(id) { const o = byId.get(id); return o && o.shown === paints && !o.bad && o.pos.x >= 0 && o.pos.x <= 1 && o.pos.y >= 0 && o.pos.y <= 1 ? o.pos : null; },
         state: () => ({ ft: at, diving: dv.on, fps, quality: level, cost: Math.round(cost * 100) / 100, water: water ? water.kind : "none" }),
         destroy() {
             if (dead) return; dead = true; cancelAnimationFrame(raf); if (watch) watch.disconnect(); else window.removeEventListener("resize", onSize); document.removeEventListener("visibilitychange", onShow); wet.removeEventListener("webglcontextlost", lost); if (dv.done) { const f = dv.done; dv.done = null; f(false); } if (water) water.free();
-            heard.tick = heard.zone = heard.meet = []; [wet, top, strip, shade, dot1, dust, warm, red, bub, streak, cable, float, label, face1, ...glows, ...(subs ? subs.body.concat(subs.glass, subs.wet) : [])].forEach((c) => { if (c) c.width = c.height = 0; }); items = []; drift = []; life = null; el.remove();
+            heard.tick = heard.zone = heard.meet = heard.paint = []; [wet, top, ruler && ruler.canvas, strip, shade, dot1, dust, warm, red, bub, streak, cable, float, label, face1, ...glows, ...(subs ? subs.body.concat(subs.glass, subs.wet) : [])].forEach((c) => { if (c) c.width = c.height = 0; }); items = []; byId.clear(); drift = []; life = null; el.remove();
         }
     };
     function splash() { for (let i = 0; i < 26; i++) bubble(v.sxp + (Math.random() - 0.5) * 210 * v.k, v.syp + (14 + Math.random() * 46) * v.k, (2 + Math.random() * 7) * Math.max(0.65, v.k), 20 + Math.random() * 70, (Math.random() - 0.5) * 150, 0.9 + Math.random()); }

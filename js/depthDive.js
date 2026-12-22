@@ -7,6 +7,8 @@
 
    startDive(root, o) -> { stop(), over() }
    root: the fixed box over the page (js/hubDepth.js makes it and takes it away).
+   Nothing in here may hold a student: a dive can be hurried, it ends even if the picture stalls, the words work with no
+   picture at all, a prompt can be given up for its answers, and anything unforeseen ends in trouble(), which has the way out.
    o: { ctx (key, lk(), add(run), xpFor(n)), stds() -> { now, old }, full (the browser's full screen), best (feet), leave() }
 ========================================== */
 import * as D from "./depthCore.js?v=1";
@@ -14,7 +16,7 @@ import * as Buddy from "./buddy.js?v=2";
 import { makeSea } from "./depthSea.js?v=1";
 import { LIFE, draw as drawLife } from "./depthLife.js?v=1";
 import { makeSound } from "./depthSound.js?v=1";
-import { el, btn, ls, icon as hubIcon, math, listOf } from "./hubClimb.js?v=3";
+import { el, btn as plainBtn, ls, icon as hubIcon, math, listOf } from "./hubClimb.js?v=3";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 36000, num = (n) => Math.round(n || 0).toLocaleString("en-US"), FT = (n) => num(n) + " ft";
 const ICON = { shut: '<path d="M6 6l12 12M18 6 6 18"/>', on: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>', off: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>', full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', down: '<path d="M12 4v15M5 12l7 7 7-7"/>', next: '<path d="M4 12h15M12 5l7 7-7 7"/>', book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2 2 0 0 0 6 22h14v-4"/>' };
@@ -33,14 +35,16 @@ export function startDive(root, o) {
     const ctx = o.ctx, still = () => matchMedia("(prefers-reduced-motion: reduce)").matches, touch = !matchMedia("(hover: hover) and (pointer: fine)").matches;
     const wideQ = matchMedia("(min-width: 820px) and (min-aspect-ratio: 1/1), (max-height: 520px) and (min-aspect-ratio: 1/1)"), LOG = ctx.key + ":depthlog", ids = new Set(LIFE.map((x) => x.id));
     let seen = new Set((ls.get(LOG) || []).filter((x) => ids.has(x))), best = +o.best || 0;
-    let d = null, j = null, st = "launch", text = "", at = 0, dead = false, sent = false, fresh = [], met = [], shownCaps = 0, xp = 0, scene = null, sea = null, timers = [], over = null, zoneName = "", known = new Set(), oldBest = 0, capAt = 0;
+    let d = null, j = null, st = "launch", text = "", at = 0, dead = false, sent = false, fresh = [], met = [], xp = 0, scene = null, sea = null, timers = [], over = null, zoneName = "", oldBest = 0, capAt = 0, near = [], tried = [], blur = 0, hitAt = 0, landAt = 0, fallAt = 0, hurried = false, speed = 0, slowing = false, vw = 1, vh = 1, numW = 0, numT = 0, numB = 0;
+    /* Every tap and key goes through this, so a fault shows a way out and not a frozen sea. */
+    const safe = (f) => (...a) => { try { const r = f(...a); if (r && r.catch) r.catch(trouble); return r; } catch (e) { trouble(e); } }, btn = (cls, t, f) => plainBtn(cls, t, safe(f));
 
     /* ---------- the parts that stay up ---------- */
     root.removeAttribute("style"); root.className = "dive";
     const world = el("div", "dv-world"), veil = el("div", "dv-veil"), rail = el("div", "dv-rail"), top = el("div", "dv-top"), count = el("div", "dv-count"), caps = el("div", "dv-caps"), stage = el("div", "dv-stage"), said = el("p", "dv-said");
     [world, veil, rail, count, caps].forEach((n) => n.setAttribute("aria-hidden", "true")); said.setAttribute("role", "status"); said.setAttribute("aria-live", "polite");
     root.append(world, veil, rail, count, caps, stage, top, said);
-    const snd = makeSound(), later = (f, ms) => { const t = setTimeout(() => { timers = timers.filter((x) => x !== t); if (!dead) f(); }, ms); timers.push(t); return t; };
+    const snd = makeSound(), later = (f, ms) => { const t = setTimeout(() => { timers = timers.filter((x) => x !== t); if (!dead) try { f(); } catch (e) { console.error(e); } }, ms); timers.push(t); return t; };
     const say = (t) => { said.textContent = ""; later(() => { said.textContent = t; }, 60); };
 
     const shut = btn("dv-ib dv-shut", null, () => askLeave()), pips = el("div", "dv-pips"), tools = el("div", "dv-tools"), bigger = btn("dv-ib dv-full", null, () => { o.full.enter(); back(); }), noise = btn("dv-ib dv-snd", null, () => { snd.set(!snd.on()); snd.start(); snd.depth(at); snd.tap(); showSound(); back(); });
@@ -59,7 +63,7 @@ export function startDive(root, o) {
     let railH = 0;
     function roll(ft) {
         const t = String(Math.max(0, Math.min(99999, Math.round(ft)))).padStart(5, "0"), s = t.slice(0, 2) + "," + t.slice(2), lead = 5 - String(+t).length;
-        for (let i = 0, n = 0; i < 6; i++) { const c = cells[i], hide = i === 2 ? lead > 1 : n < lead; if (i !== 2) n++; if (c._t !== s[i]) c.textContent = c._t = s[i]; if (c._h !== hide) { c._h = hide; c.hidden = hide; } }
+        for (let i = 0, n = 0; i < 6; i++) { const c = cells[i], hide = i === 2 ? lead > 1 : n < lead; if (i !== 2) n++; if (c._t !== s[i]) c.textContent = c._t = s[i]; if (c._h !== hide) { c._h = hide; c.hidden = hide; numW = 0; } }
         const y = Math.min(1, ft / MAX); if (!ft !== !!count._0) { count._0 = !ft; count.classList.toggle("zero", !ft); } here.style.transform = "translateY(" + (y * railH).toFixed(1) + "px)"; done.style.transform = "scaleY(" + y.toFixed(4) + ")"; at = ft;
     }
     /** The shade behind the words is the color of the water they are in: blue near the top, black below, and fainter where the water is dark by itself. */
@@ -71,20 +75,47 @@ export function startDive(root, o) {
     }
 
     /* ---------- the sea ---------- */
+    /* Stands in when the ocean can't be drawn at all: plain water, and every dive still arrives. */
+    const noSea = () => ({ dive: () => new Promise((r) => later(r, 700)), look() {}, miss() {}, cheer() {}, destroy() {} });
+    const tell = (k, ...a) => { try { if (sea) sea[k](...a); } catch (e) { console.error(e); } };   // the picture is never worth stopping for
     function newSea(ft) {
-        if (sea) sea.destroy(); sea = makeSea(world, { ft, best, reduce: still(), seen: [...seen] }); sea.buddy(Buddy.svg(ctx.lk(), { size: 150 }));
-        sea.on("tick", (e) => { roll(e.ft); snd.depth(e.ft); for (let c = caps.firstChild; c; c = c.nextSibling) c.style.transform = "translateY(" + ((c._ft - e.ft) * c._k).toFixed(1) + "px)"; }); sea.on("zone", (e) => { zoneName = e.name; zn.textContent = e.name; if (st === "dive") { zn.classList.remove("new"); void zn.offsetWidth; zn.classList.add("new"); } }); sea.on("meet", meet);
+        if (sea) sea.destroy(); sea = null; world.replaceChildren();
+        try {
+            sea = makeSea(world, { ft, best, reduce: still(), seen: [...seen] }); sea.on("tick", (e) => { roll(e.ft); snd.depth(e.ft); const v = Math.abs(e.v) || 0; slowing = v < speed; speed = v; }); sea.on("meet", meet); sea.on("paint", names);
+            sea.on("zone", (e) => { zoneName = e.name; zn.textContent = e.name; numW = 0; if (st === "dive") { zn.classList.remove("new"); void zn.offsetWidth; zn.classList.add("new"); } });
+        } catch (e) { console.error(e); world.replaceChildren(); sea = noSea(); }
+        try { if (sea.buddy) sea.buddy(Buddy.svg(ctx.lk() || {}, { size: 150 })); } catch (e) { console.error(e); }
         zoneName = D.zoneOf(ft); zn.textContent = zoneName; roll(ft); tint(ft);
     }
-    /** Something came into view. The first time ever it goes in their log; the first two on a way down are named beside it. */
+    /** Something came into view. The first time ever it goes in their log. */
     function meet(e) {
         const x = LIFE.find((l) => l.id === e.id); if (!x || dead) return; if (!met.includes(x.id)) met.push(x.id);
-        if (seen.has(x.id)) return; seen.add(x.id); fresh.push(x); ls.set(LOG, [...seen]);
-        const now = performance.now(); if (st !== "dive" || shownCaps >= 2 || still() || now - capAt < 1100) return; shownCaps++; capAt = now; snd.find();
-        /* The name rises past with the thing it names: far things (places) slower, as js/depthSea.js draws them. */
-        const c = el("div", "dv-cap"), t = el("div"), W = root.clientWidth, H = root.clientHeight, half = Math.min(60, x.w || 20) / 200 * Math.min(W, H) + 10, px = (e.x == null ? 0.2 : e.x) * W, room = 215; t.append(el("b", null, x.name), el("span", null, FT(x.ft))); c.append(t);
-        let y = Math.max(0.14, e.y == null ? 0.5 : e.y) * H - 26, left = px + half, right = false; if (left + room > W) { right = true; left = W - px + half; if (left + room > W) { left = Math.max(16, left - half * 1.6); y += half * 0.7; } }   // beside it where there is room, or under it
-        c.classList.toggle("r", right); c.style[right ? "right" : "left"] = Math.round(left) + "px"; c.style.top = Math.round(Math.min(y, H * (right ? 0.56 : 0.8))) + "px"; c._ft = at; c._k = root.clientHeight / 1200 * (x.kind === "place" ? 0.7 : 0.97); caps.append(c); later(() => c.remove(), 2100);
+        const isNew = !seen.has(x.id); if (isNew) { seen.add(x.id); fresh.push(x); ls.set(LOG, [...seen]); } if (st === "dive" && !still()) near.push({ x, isNew });
+    }
+    /* Names on the way down. A name belongs to its thing: it is carried along with it (sea.where), and goes when the thing
+       does. Two at once at the most, never over the depth, the sub or each other, and only when it will be there long
+       enough to read, which leaves out the fastest part of a long plunge. */
+    const hits = (a, x, y, w, h) => a._x < x + w + 8 && x < a._x + a._w + 8 && a._y < y + h + 10 && y < a._y + a._h + 10;
+    function clear(x, y, w, h, me) {
+        if (x < (isWide() ? 34 : 24) || x + w > vw - 8 || y < 6 || y + h > vh - 6) return false; if (!numW) { numW = Math.max(count.offsetWidth, dig.offsetHeight / 0.92 * (0.62 * String(Math.round(total())).length + 0.85)) + 14; numT = count.offsetTop - 14; numB = count.offsetTop + count.offsetHeight + 14; }   // as wide as the number will be when it stops
+        if (x + w > vw - numW - 14 && y + h > numT && y < numB) return false;
+        for (let c = caps.firstChild; c; c = c.nextSibling) if (c !== me && !c._off && hits(c, x, y, w, h)) return false; return true;
+    }
+    const offSub = (x, y, w, h) => { const q = sea.where("sub"); return !q || Math.abs(x + w / 2 - q.x * vw) > (w + q.wide * vw) / 2 + 8 || y > q.bot * vh + 8 || y + h < q.top * vh - 8; };
+    const drop = (c) => { if (c._off) return; c._off = true; c.style.transition = "opacity .16s"; c.style.opacity = "0"; later(() => c.remove(), 170); };
+    function names() {
+        if (st !== "dive" || !sea || !sea.where || !(caps.firstChild || near.length)) return; const v = Math.max(1, speed); let up = 0;
+        for (let c = caps.firstChild, n; c; c = n) { n = c.nextSibling; if (c._off) continue; const p = sea.where(c._id), x = p && p.x * vw + c._dx, y = p && p.y * vh + c._dy; if (!p || !clear(x, y, c._w, c._h, c) || !offSub(x, y, c._w, c._h)) { drop(c); continue; } up++; c._x = x; c._y = y; c.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; }
+        const now = performance.now(); if (up >= 2 || !near.length || now - capAt < 320) return;
+        for (let i = near.length - 1; i >= 0; i--) { const p = sea.where(near[i].x.id); if (!p || p.y < 0.1) { near.splice(i, 1); continue; } if ((p.y - 0.06) * 1200 / v < (slowing ? 0.42 : 0.8)) continue; if (name(near[i], p)) { near.splice(i, 1); capAt = now; return; } }
+    }
+    /** Beside its thing where there is room, right or left, or just under it. */
+    function name({ x, isNew }, p) {
+        const c = el("div", "dv-cap"), t = el("div"), half = (p.wide || 0.1) * vw / 2 + 8, low = (p.bot - p.y) * vh + 4; t.append(el("b", null, x.name), el("span", null, FT(x.ft))); c.append(t); c.style.cssText = "left:0;top:0;visibility:hidden"; caps.append(c); const w = c.offsetWidth, h = c.offsetHeight, X = p.x * vw, Y = p.y * vh;
+        const all = [[half, -h / 2], [-half - w, -h / 2], [-w / 2, low], [Math.max(40 - X, -w / 2), low], [Math.min(vw - 12 - w - X, -w / 2), low]], rise = (isWide() ? 1 : 0.5) * Math.min(speed * (slowing ? 0.45 : 0.8), 700) / 1200 * vh + vh * 0.03, good = ([a, b]) => clear(X + a, Y + b, w, h, c) && offSub(X + a, Y + b - rise, w, h + rise);   // rise: where the next moment takes it, so a name is not up for a blink
+        const lone = ([a, b]) => !met.slice(-9).some((id) => { const q = id !== x.id && sea.where(id); return q && Math.abs(q.x * vw - X - a - w / 2) < (q.wide * vw + w) / 2 && q.top * vh < Y + b + h && q.bot * vh > Y + b; });   // not across some other thing, or it names the wrong one
+        const spot = all.findIndex((q) => good(q) && lone(q)); if (spot >= 0) [c._dx, c._dy] = all[spot];
+        if (spot < 0) { c.remove(); return false; } c._id = x.id; c._w = w; c._h = h; c._x = X + c._dx; c._y = Y + c._dy; c.classList.toggle("r", spot === 1); c.style.cssText = "left:0;top:0;transform:translate(" + c._x.toFixed(1) + "px," + c._y.toFixed(1) + "px)"; if (isNew) snd.find(); later(() => { c._off = true; c.remove(); }, 2100); return true;
     }
     /** Where the sub hangs: the open water beside or above the words, whatever size the words turned out to be. */
     function aim(ms) {
@@ -96,7 +127,7 @@ export function startDive(root, o) {
             if (w) { x = 0.76; y = pad ? Math.max(0.2, (pad.offsetTop / H) * 0.55) : 0.42; zoom = pad ? 0.8 : 1.12; }
             else { const free = (first ? first.getBoundingClientRect().top - root.getBoundingClientRect().top : H * 0.3); y = Math.max(0.12, (58 + free) / 2 / H); x = free < 190 ? 0.32 : 0.5; zoom = Math.max(0.55, Math.min(1, (free - 50) / 190)); veil.style.setProperty("--wt", Math.round(free) + "px"); }
         }
-        sea.look({ x, y, zoom }, ms == null ? 900 : ms);
+        tell("look", { x, y, zoom }, ms == null ? 900 : ms);
     }
 
     /* ---------- the words ---------- */
@@ -116,7 +147,7 @@ export function startDive(root, o) {
     }
     function begin() {
         const n = D.newDive(Object.assign(o.stds(), { seed: Math.floor(Math.random() * 2147483646) + 1 })); if (!n) { o.leave(); return; }
-        d = n; j = null; text = ""; sent = false; fresh = []; met = []; open = -1; snd.start(); snd.tap(); snd.depth(0); ask();
+        d = n; j = null; text = ""; sent = false; fresh = []; met = []; near = []; tried = []; blur = 0; open = -1; snd.start(); snd.tap(); snd.depth(0); ask();
     }
     const total = () => d.ft + (d.best ? d.best.ft : 0);
 
@@ -124,7 +155,7 @@ export function startDive(root, o) {
         const p = d.plan[d.i], again = !!d.best, s = el("section"), w = el("div", "dv-words"), k = el("p", "dv-k"), i = el("input", "dv-in"), pre = el("div", "dv-pre"), go = btn("dv-go", null, check), lineBox = el("div", "dv-line"), note = el("div", "dv-note"); s.setAttribute("aria-label", "Prompt " + (d.i + 1) + " of " + d.plan.length);
         j = null; showPips(); k.append(el("b", null, p.name), el("span", null, p.std)); go.append(el("span", null, again ? "Try it" : "Dive"), icon("down"));
         i.type = "text"; i.value = text; i.maxLength = 40; i.autocomplete = "off"; i.spellcheck = false; i.placeholder = "Your answer"; i.enterKeyHint = "go"; i.setAttribute("autocapitalize", "off"); i.setAttribute("autocorrect", "off"); i.setAttribute("aria-label", "Your answer"); if (touch) i.setAttribute("inputmode", "none");
-        const plain = again ? "One try for a deeper answer. You keep the better one." : "Any answer that works counts."; note.append(el("span", null, plain)); note.id = "dvNote"; i.setAttribute("aria-describedby", "dvNote");
+        const plain = again ? "One try to go deeper. You keep the better one." : "Any answer that works counts."; note.append(el("span", null, plain)); if (again) note.append(wayOn()); note.id = "dvNote"; note.style.cssText = "flex:none;align-items:center;row-gap:6px" + (again ? ";margin-bottom:6px" : ""); i.setAttribute("aria-describedby", "dvNote");
         /* Dive power: the ideas in what they have typed so far. It never says if the answer is right. */
         const pow = el("div", "dv-pow"), lamps = {}, list = el("ul"); pow.append(el("p", null, "Ways to go deeper"), list); D.ideasIn(p, "").forEach((x) => { const b = el("li", null, null); b.append(el("i"), el("span", null, x.t)); lamps[x.k] = b; list.append(b); });
         const showIn = () => { text = i.value; const any = !!text.trim(); go.disabled = !any; pre.replaceChildren(); if (any) pre.append(math("span", null, pretty(text))); i.classList.toggle("long", text.length > 20); let lit = 0; D.ideasIn(p, text).forEach((x) => { const b = lamps[x.k], was = b.classList.contains("on"); if (x.on) lit++; if (was !== x.on) { b.classList.toggle("on", x.on); if (x.on && !still()) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); } } }); pow.style.setProperty("--n", lit); };
@@ -137,21 +168,44 @@ export function startDive(root, o) {
         show("ask", s); showIn(); aim(); i.focus({ preventScroll: true }); i.setSelectionRange(text.length, text.length); say("Prompt " + (d.i + 1) + " of " + d.plan.length + ". " + s.querySelector(".dv-q").textContent + " " + plain);
         if (still()) root.classList.add("calm");
     }
+    /** Always a way on. A second go can be let go; a prompt they are stuck on can be traded for its answers. */
+    function wayOn() {
+        const keep = !!d.best, b = btn("dv-quiet dv-way", keep ? "Keep my " + FT(d.best.ft) : "Show me answers", () => { if (st !== "ask") return; if (keep) { onward(); return; } d = Object.assign({}, d, { tries: Math.max(d.tries, D.DEPTH.tries) }); j = { ok: false, why: "", up: 0 }; landed(); });
+        b.style.cssText = "min-height:44px;padding:6px 16px;margin-left:-2px;background:rgba(4,16,42,.42);box-shadow:inset 0 0 0 1.5px rgba(211,228,245,.55);font-size:.98rem"; return b;
+    }
     /** Not yet: said where they are looking, with what they typed left alone. */
     function notYet() {
-        const n = scene.querySelector(".dv-note"), i = scene.querySelector(".dv-in"), cantRead = j.ok === null, left = D.DEPTH.tries - d.tries; n.className = "dv-note say" + (cantRead ? "" : " miss"); n.replaceChildren(math("b", null, pretty(j.why)));
-        if (!cantRead) n.append(el("span", null, (at ? "You stay at " + FT(at) + ". " : "") + left + (left === 1 ? " try left." : " tries left."))); void n.offsetWidth; n.classList.add("in");
-        say(n.textContent); if (!cantRead) { snd.miss(); sea.miss(); } i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); aim(400);
+        const n = scene.querySelector(".dv-note"), i = scene.querySelector(".dv-in"), cantRead = j.ok === null, left = D.DEPTH.tries - d.tries; n.className = "dv-note say" + (cantRead ? "" : " miss"); n.style.marginBottom = "6px"; n.replaceChildren(math("b", null, pretty(j.why)));
+        if (!cantRead) n.append(el("span", null, (at ? "You stay at " + FT(at) + ". " : "") + left + (left === 1 ? " try left." : " tries left."))); if (d.best || d.tries || blur > 1) n.append(wayOn()); void n.offsetWidth; n.classList.add("in");
+        say(n.textContent); if (!cantRead) { snd.miss(); tell("miss"); } i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); aim(400);
     }
+    /* The same answer again is a slip of the Enter key, or a second go left as it was: it is pointed out, and costs nothing. */
+    const plainText = (t) => D.tidy(t).replace(/\s+/g, "").toLowerCase();
     async function check() {
-        if (st !== "ask" || !text.trim() || over) return; const had = !!d.best, old = had ? d.best.used : [], was = total(), r = D.answer(d, text); d = r.d; j = Object.assign({ had, old, was: text, up: total() - was }, r.j);
+        if (st !== "ask" || !text.trim() || over) return; const had = !!d.best, old = had ? d.best.used : [], was = total(), now = plainText(text);
+        if (had && now === plainText(d.best.text)) { j = { ok: null, why: "That's the answer you have. Add to it to go deeper." }; notYet(); return; }
+        const before = tried.find((x) => x[0] === now); if (before) { j = { ok: null, why: "You tried that one. " + before[1] }; notYet(); return; }
+        const r = D.answer(d, text); d = r.d; j = Object.assign({ had, old, was: text, up: total() - was }, r.j); if (j.ok === null) blur++; else if (!j.ok) tried.push([now, j.why]);
         if (!j.ok && !(j.ok === false && (had || D.stuck(d)))) { notYet(); return; }
-        if (!j.up) { if (!j.ok) { snd.miss(); sea.miss(); } landed(); return; }
-        const to = total(); tint(to); const ms = still() ? 500 : Math.round(1100 + j.up * 0.68), from = d; shownCaps = 0; capAt = performance.now() - 700; if (document.activeElement && root.contains(document.activeElement)) root.focus({ preventScroll: true });
-        show("dive", null); aim(700); snd.dive(ms, j.tier); say("Diving."); await sea.dive(to, { ms }); if (dead || d !== from || st !== "dive") return;
-        if (still()) LIFE.forEach((x) => { if (x.ft > was && x.ft <= to) meet(x); });   // with less motion nothing sweeps past, but they went by it all the same
-        roll(to); sea.cheer(j.tier); snd.arrive(j.tier); landed();
+        if (!j.up) { if (!j.ok) { snd.miss(); tell("miss"); } hitAt = performance.now(); landed(); return; }
+        const to = total(); tint(to); const ms = still() ? 500 : Math.round(1100 + j.up * 0.68), from = d; near = []; hurried = false; fallAt = performance.now(); capAt = fallAt + 230; if (document.activeElement && root.contains(document.activeElement)) root.focus({ preventScroll: true });
+        show("dive", null); aim(700); snd.dive(ms, j.tier); say("Diving."); await fall(to, ms); if (dead || d !== from || st !== "dive") return;
+        LIFE.forEach((x) => { if (x.ft > was && x.ft <= to && !met.includes(x.id)) meet(x); });   // a hurried dive, a slow laptop or less motion shows fewer of them, but they went by it all the same
+        roll(to); tell("cheer", j.tier); snd.arrive(j.tier); landed();
     }
+    /** The way down. It always ends: a picture that stalls (a very slow laptop, a fault) is not waited for. */
+    async function fall(to, ms) {
+        let there = false; const late = new Promise((r) => { let left = ms + 2200; const wait = () => { if (there) return; if (!document.hidden) left -= 200; if (left <= 0) r(); else later(wait, 200); }; later(wait, 200); });
+        try { await Promise.race([sea.dive(to, { ms }), late]); } catch (e) { console.error(e); } there = true; if (dead || st !== "dive") return;
+        try { if (sea.state && Math.abs(sea.state().ft - to) > 1) sea.set(to); } catch (e) { console.error(e); }
+    }
+    /** Enter, Space, a click or a tap on the way down: straight on to the end of this dive. The first half second is left alone, so a double click doesn't throw the dive away. */
+    function hurry() {
+        const now = performance.now(); hitAt = now; if (st !== "dive" || over || hurried || now - fallAt < 450) return; hurried = true; near = []; [...caps.children].forEach(drop);
+        try { if (sea.hurry) sea.hurry(380); else sea.set(total()); } catch (e) { console.error(e); }
+    }
+    /* A key hit again and again carries on past a screen that has just come up; it waits until there was time to see it. */
+    const tooSoon = () => landAt - hitAt < 450 && performance.now() - landAt < 350;
 
     /* ---------- landed: what it was worth, and why ---------- */
     const examples = (p) => p.ex.map((x) => ({ x, j: D.judge(p, D.typed(x)) })).filter((x) => x.j.ok).sort((a, b) => a.j.ft - b.j.ft);
@@ -163,30 +217,35 @@ export function startDive(root, o) {
         if (dark) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = dark; g.fillRect(0, 0, c.width, c.height); } c.setAttribute("aria-hidden", "true"); return c;
     }
     function landed() {
-        [...caps.children].forEach((c) => c.remove()); const p = d.plan[d.i], b = d.best, more = !!b && !d.deeper && b.pts < 100, last = d.i + 1 >= d.plan.length, s = el("section"), w = el("div", "dv-words"), f = el("div", "dv-row"), next = btn("dv-go", null, onward); next.append(el("span", null, last ? "See your dive" : "Next"), icon("next"));
-        if (!b) w.append(step(math("p", "dv-lead", pretty(j.why)), 0), step(el("h2", "dv-h", "These all work"), 0), step(exList(p), 1), step(el("p", "dv-fine", "You lost no depth. " + (at ? "You're still at " + FT(at) + "." : last ? "" : "The next one is a fresh start.")), 2));
+        [...caps.children].forEach((c) => c.remove()); landAt = performance.now(); const p = d.plan[d.i], b = d.best, more = !!b && !d.deeper && b.pts < 100, last = d.i + 1 >= d.plan.length, s = el("section"), w = el("div", "dv-words"), f = el("div", "dv-row"), next = btn("dv-go", null, onward); next.append(el("span", null, last ? "See your dive" : "Next"), icon("next"));
+        if (!b) w.append(...(j.why ? [step(math("p", "dv-lead", pretty(j.why)), 0)] : []), step(el("h2", "dv-h", "These all work"), 0), step(exList(p), 1), step(el("p", "dv-fine", "You lost no depth. " + (at ? "You're still at " + FT(at) + "." : last ? "" : "The next one is a fresh start.")), 2));
         else {
             const up = j.up, h = el("h2", "dv-big"); h.append(el("b", null, num(up || b.ft)), el("span", null, up ? (j.had ? "ft deeper" : "ft down") : "ft kept")); w.append(step(rankMark(b.pts), 0), step(h, 0), step(math("p", "dv-ans", pretty(b.text)), 1));
             const t = j.had && !j.ok ? pretty(j.why) + " You keep your first answer." : j.had && !up ? "That works too. Your first answer went deeper, so you keep it." : j.had ? "You added " + listOf(b.used.filter((x) => !j.old.includes(x))) + ". That makes " + FT(b.ft) + " for this prompt." : b.used.length ? "You used " + listOf(b.used) + "." : "It works. A short drop, with no extra ideas in it.";
             w.append(step(math("p", "dv-why", t), 1));
         }
-        f.append(next); if (more) { const m = btn("dv-ghost dv-more", "Go deeper", () => { j = null; text = d.best.text; ask(); }), hint = el("p", "dv-hint"); f.append(m); if (b.more.length) { hint.append(el("b", null, "To go deeper, "), b.more.join(", or ").replace(/(\d)-(?=\d)/g, "$1\u2060-\u2060") + "."); f.append(hint); } } w.append(step(f, 2));
-        const news = fresh; fresh = []; if (news.length) w.append(step(newLine(news), 3)); s.append(w); show("landed", s); aim(); focus(".dv-go"); setBest();
+        f.append(next); if (more) { const m = btn("dv-ghost dv-more", "Go deeper", () => { if (st !== "landed" || tooSoon()) return; j = null; blur = 0; tried = []; text = d.best.text; ask(); }), hint = el("p", "dv-hint"); f.append(m); if (b.more.length) { hint.append(el("b", null, "To go deeper, "), b.more.join(", or ").replace(/(\d)-(?=\d)/g, "$1\u2060-\u2060") + "."); f.append(hint); } } w.append(step(f, 2));
+        const news = fresh; fresh = []; if (news.length) w.append(step(newLine(news), 3)); s.append(w); show("landed", s); if (w.scrollHeight > w.clientHeight + 4) w.insertBefore(f, w.querySelector(".dv-h,.dv-big").nextSibling); /* a very short window: the button before the reading, so it is never below the edge */ aim(); focus(".dv-go"); setBest();
         say([...w.children].filter((n) => !n.classList.contains("dv-row")).map((n) => n.textContent).join(". ") + (b ? " You are at " + FT(at) + "." : ""));
     }
     /** New in the log: the deepest one of them, with its fact. */
     function newLine(list) { const x = list.slice().sort((a, b) => (b.fact ? 1 : 0) - (a.fact ? 1 : 0) || b.ft - a.ft)[0], n = el("div", "dv-new"), t = el("div"), h = el("p"); h.append(el("em", null, (list.length > 1 ? list.length + " new" : "New") + " in your log"), el("b", null, x.name)); t.append(h, el("p", null, x.fact || FT(x.ft) + " down.")); n.append(thumb(x, 112), t); return n; }
     function onward() {
-        if (st !== "landed") return; d = D.next(d); text = ""; j = null; snd.tap(); if (!d.over) { ask(); return; }
-        oldBest = best; xp = ctx.xpFor(d.first); best = Math.max(best, d.ft); send(); end();
+        if ((st !== "landed" && st !== "ask") || tooSoon()) return; d = D.next(d); text = ""; j = null; blur = 0; tried = []; snd.tap(); if (!d.over) { ask(); return; }
+        oldBest = best; try { xp = +ctx.xpFor(d.first) || 0; } catch (e) { xp = 0; } best = Math.max(best, d.ft); send(); end();
     }
     /** The prompts done go in the Arcade's waiting list, once; one that's answered counts even if they leave before Next. */
-    function send() { if (!d || sent) return; if (!d.over && (d.best || D.stuck(d))) d = D.next(d); if (!d.log.length) return; sent = true; ctx.add(D.round(d)); }
+    function send() { if (!d || sent) return; if (!d.over && (d.best || D.stuck(d))) d = D.next(d); if (!d.log.length) return; sent = true; try { ctx.add(D.round(d)); } catch (e) { console.error(e); } }
 
     /* ---------- the end: the whole ocean, and their way down it ---------- */
+    /** The next thing down from here: the reason for another dive. */
+    function goal(ft) {
+        const all = D.ZONES.map((z) => [z[1], inZone(z[1])]).concat(D.MARKS.map((m) => [m[1], "the " + m[2]]), best > ft ? [[best, "your deepest dive"]] : []).filter((x) => x[0] > ft).sort((a, b) => a[0] - b[0])[0];
+        return all ? "Next down: " + all[1] + ", " + FT(all[0] - ft) + " deeper." : ft < D.DEPTH.max ? "A full dive is " + FT(D.DEPTH.max) + "." : "That is a full dive. No answer goes deeper.";
+    }
     function end() {
         st = "end"; const s = el("section"), w = el("div", "dv-words"), h = el("h2", "dv-big"), past = D.MARKS.filter((m) => d.ft >= m[1]).pop(), z = inZone(d.ft); h.tabIndex = -1; h.append(el("b", null, num(d.ft)), el("span", null, "ft"));
-        const newBest = d.ft > oldBest; w.append(step(el("p", "dv-k2", newBest ? (oldBest ? "New deepest dive" : "Your first dive") : "You reached"), 0), step(h, 0), step(el("p", "dv-lead", !d.ft ? "Still at the surface. Open a stop to see answers that work, then go again." : cap(z) + (past ? ", past the " + past[2] : "") + "." + (newBest && oldBest ? " Your old best was " + FT(oldBest) + "." : "")), 1));
+        const newBest = d.ft > oldBest; w.append(step(el("p", "dv-k2", newBest ? (oldBest ? "New deepest dive" : "Your first dive") : "You reached"), 0), step(h, 0), step(el("p", "dv-lead", !d.ft ? "Still at the surface. Open a stop to see answers that work, then go again." : cap(z) + (past ? ", past the " + past[2] : "") + "." + (newBest && oldBest ? " Your old best was " + FT(oldBest) + "." : "") + " " + goal(d.ft)), 1));
         if (xp) w.append(step(el("p", "dv-xp", "+" + xp + " XP for " + d.first + " right on the first try." + (xp < 5 * d.first ? " Full-speed XP is done for today." : "")), 1));   // fewer than 5 each: the day's full-rate XP ran out partway
         const f = el("div", "dv-row"), again = btn("dv-go", null, () => { newSea(0); begin(); }), log = btn("dv-ghost dv-log", null, openLog); again.append(el("span", null, "Dive again"), icon("down")); log.append(el("span", null, "Field log")); f.append(again, log, btn("dv-ghost", "Back to the Arcade", () => o.leave())); w.append(step(f, 2)); s.append(profile(), w); if (newBest) s.classList.add("rec");
         show("end", s); showPips(); setBest(); snd.arrive(newBest ? 3 : 2); h.focus({ preventScroll: true }); say("You reached " + FT(d.ft) + ", " + z + ". " + (xp ? "+" + xp + " XP." : ""));
@@ -242,7 +301,7 @@ export function startDive(root, o) {
 
     /* ---------- on top: the field log, and the leave step ---------- */
     function lay(node, first) {
-        const from = document.activeElement; over = { node, close() { if (!over) return; over = null; node.remove(); stage.inert = top.inert = false; if (from && root.contains(from) && from !== root) from.focus({ preventScroll: true }); else { focus(".dv-go"); back(); } } };
+        const from = document.activeElement; over = { node, close() { if (!over) return; over = null; node.remove(); stage.inert = top.inert = false; if (st === "ask" && !touch) back(); else if (from && root.contains(from) && from !== root) from.focus({ preventScroll: true }); else { focus(".dv-go"); back(); } } };
         stage.inert = top.inert = true; root.append(node); const f = node.querySelector(first); if (f) f.focus({ preventScroll: true });
     }
     function askLeave() {
@@ -265,22 +324,30 @@ export function startDive(root, o) {
     /** Side by side when there is room for it. The end picture also needs height: a phone on its side scrolls down it instead. */
     const isWide = () => wideQ.matches && !(st === "end" && root.clientHeight < 560);
     function fit(quick) {
-        root.dataset.wide = isWide() ? "1" : ""; railH = rail.clientHeight; roll(at); if (quick === true) return; aim(250);
+        root.dataset.wide = isWide() ? "1" : ""; railH = rail.clientHeight; vw = root.clientWidth; vh = root.clientHeight; numW = 0; roll(at); if (quick === true) return; aim(250);
         if (st === "end" && scene) { const p = scene.querySelector(".dv-prof"); if (p) p.replaceWith(profile()); scene.classList.add("set"); }
     }
     let fitT = 0, fullAt = 0; const onSize = () => { clearTimeout(fitT); fitT = setTimeout(() => { if (!dead) { fit(); showFull(); } }, 80); }, onFull = () => { fullAt = Date.now(); showFull(); onSize(); };
     function onKey(ev) {
         if (dead || document.querySelector(".cel")) return; if (ev.key === "Enter" && ev.repeat) { ev.preventDefault(); return; }   // a held Enter would answer and go straight on
         if (ev.key === "Escape") { if (o.full.on() || Date.now() - fullAt < 700) return; ev.preventDefault(); if (over) over.close(); else if (st === "end" && open >= 0) pick(open); else askLeave(); return; }   // the Esc that ends full screen is the browser's, not ours
-        if (ev.ctrlKey || ev.metaKey || ev.altKey) return; const t = ev.target, inBox = t && t.tagName === "INPUT";
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) return; if (st === "dive" && !over) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); hurry(); } return; } const t = ev.target, inBox = t && t.tagName === "INPUT";
         if (ev.key === "Enter" && inBox) { ev.preventDefault(); check(); }
         else if (st === "ask" && !over && !inBox && ev.key.length === 1 && ev.key !== " ") { const i = scene.querySelector(".dv-in"); if (i) i.focus({ preventScroll: true }); }
     }
-    document.addEventListener("keydown", onKey); window.addEventListener("resize", onSize); document.addEventListener("fullscreenchange", onFull); document.addEventListener("webkitfullscreenchange", onFull);
-    root.dataset.touch = touch ? "1" : ""; showSound(); showFull(); newSea(0); launch();
-
-    return {
+    const onDown = () => { if (st === "dive") hurry(); }, onEnd = (ev) => { if (!ev.persisted) send(); };   // the tab closed, or another page: the finished prompts are kept in this browser and go in next time
+    /** Something nobody saw coming. Plain words, and the way out in reach; the finished prompts still count. */
+    function trouble(e) {
+        console.error(e); if (dead) return; if (over) { over.node.remove(); over = null; } stage.inert = top.inert = false; caps.replaceChildren();
+        const s = el("section"), w = el("div", "dv-words"), f = el("div", "dv-row"), go = plainBtn("dv-go", "Back to the Arcade", () => o.leave()); f.append(go); if (d && !d.over) f.prepend(plainBtn("dv-ghost", "Keep diving", () => { try { if (D.stuck(d) || (d.best && d.deeper)) { st = "landed"; hitAt = 0; onward(); } else ask(); } catch (x) { trouble(x); } }));
+        w.append(el("h2", "dv-h", "The sub hit a snag"), el("p", "dv-lead", "Something went wrong here, not in your math. Your finished prompts count."), f); s.append(w); stage.replaceChildren(); scene = null; show("landed", s); landAt = 0; go.focus({ preventScroll: true });
+    }
+    const keyed = safe(onKey); document.addEventListener("keydown", keyed); root.addEventListener("pointerdown", onDown); window.addEventListener("pagehide", onEnd); window.addEventListener("resize", onSize); document.addEventListener("fullscreenchange", onFull); document.addEventListener("webkitfullscreenchange", onFull);
+    root.dataset.touch = touch ? "1" : ""; showSound(); showFull();
+    const game = {
         over: () => st === "end",
-        stop() { if (dead) return; send(); dead = true; timers.forEach(clearTimeout); clearTimeout(fitT); document.removeEventListener("keydown", onKey); window.removeEventListener("resize", onSize); document.removeEventListener("fullscreenchange", onFull); document.removeEventListener("webkitfullscreenchange", onFull); if (sea) sea.destroy(); sea = null; snd.stop(); },
+        stop() { if (dead) return; send(); dead = true; timers.forEach(clearTimeout); clearTimeout(fitT); document.removeEventListener("keydown", keyed); root.removeEventListener("pointerdown", onDown); window.removeEventListener("pagehide", onEnd); window.removeEventListener("resize", onSize); document.removeEventListener("fullscreenchange", onFull); document.removeEventListener("webkitfullscreenchange", onFull); try { if (sea) sea.destroy(); } catch (e) { console.error(e); } sea = null; snd.stop(); },
     };
+    try { newSea(0); launch(); } catch (e) { game.stop(); throw e; }   // js/hubDepth.js says so and offers to try again
+    return game;
 }

@@ -8,7 +8,7 @@
 html.dive-on{font-size:clamp(16px,1.06vw,23px)}
 html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 .dive{--ink:#fff;--soft:#D3E4F5;--gold:#F2B33D;--gold2:#FFD98A;--deep:4,16,42;--pad:clamp(16px,2.4vw,40px);--out:cubic-bezier(.16,.8,.24,1);
-  position:fixed;inset:0;height:100vh;height:100dvh;z-index:59;overflow:hidden;overscroll-behavior:contain;touch-action:manipulation;outline:0;background:#0C4F86;color:var(--ink);font-family:var(--ui,"Instrument Sans",system-ui,sans-serif);font-size:1rem;line-height:1.35;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  position:fixed;inset:0;height:100vh;height:100dvh;z-index:59;overflow:hidden;overflow:clip;overscroll-behavior:contain;touch-action:manipulation;outline:0;background:#0C4F86;color:var(--ink);font-family:var(--ui,"Instrument Sans",system-ui,sans-serif);font-size:1rem;line-height:1.35;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .dive *{box-sizing:border-box}
 .dive h1,.dive h2,.dive h3,.dive p,.dive ul,.dive ol{margin:0;padding:0;list-style:none}
 .dive i,.dive em{font-style:normal}
@@ -65,7 +65,9 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 .dive[data-st="launch"] .dv-rail,.dive[data-st="end"] .dv-rail{opacity:0}
 
 /* ---------- the depth counter: small beside the sub, huge on the way down ---------- */
-.dv-count{position:absolute;right:calc(var(--pad) + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));text-align:right;transform-origin:100% 100%;transform:scale(.36);transition:transform .8s var(--out),opacity .4s;pointer-events:none;text-shadow:0 2px 26px rgba(4,16,42,.75),0 0 3px rgba(4,16,42,.5)}
+.dv-count{isolation:isolate;position:absolute;right:calc(var(--pad) + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));text-align:right;transform-origin:100% 100%;transform:scale(.36);transition:transform .8s var(--out),opacity .4s;pointer-events:none;text-shadow:0 2px 26px rgba(4,16,42,.75),0 0 3px rgba(4,16,42,.5)}
+/* a soft dark patch of water behind the numbers: whales, snow and lit rock go by there */
+.dv-count::before{content:"";position:absolute;z-index:-1;inset:-62% -46% -72% -52%;background:radial-gradient(closest-side,rgba(2,9,24,.7),rgba(2,9,24,.66) 58%,rgba(2,9,24,.28) 82%,rgba(2,9,24,0));pointer-events:none}
 .dv-dig{display:flex;justify-content:flex-end;align-items:baseline;font:800 clamp(84px,min(12vw,23vh),190px)/.92 var(--display,sans-serif);letter-spacing:-.02em}
 .dv-dig i{display:block;width:.62em;text-align:center}
 .dv-dig i.c{width:.27em}
@@ -80,9 +82,9 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 
 /* ---------- names of things passing by ---------- */
 .dv-cap{position:absolute;left:12%;will-change:transform;text-shadow:0 1px 10px rgba(4,16,42,.9),0 0 3px rgba(4,16,42,.7)}
-.dv-cap>div{display:grid;padding-left:14px;border-left:3px solid var(--gold);animation:dvCap 2.1s both}
+.dv-cap>div{display:grid;padding:3px 26px 5px 12px;border-left:3px solid var(--gold);background:linear-gradient(90deg,rgba(3,18,48,.72),rgba(3,18,48,.62) 72%,rgba(3,18,48,0));animation:dvCap 2.1s both}
 .dv-cap.r{left:auto}
-.dv-cap.r>div{padding:0 14px 0 0;border:0;border-right:3px solid var(--gold);text-align:right}
+.dv-cap.r>div{padding:3px 12px 5px 26px;background:linear-gradient(270deg,rgba(3,18,48,.72),rgba(3,18,48,.62) 72%,rgba(3,18,48,0));border:0;border-right:3px solid var(--gold);text-align:right}
 .dv-cap b{font:700 1.5rem/1.15 var(--display,sans-serif)}
 .dv-cap span{font-weight:700}
 @keyframes dvCap{0%{opacity:0}14%{opacity:1}80%{opacity:1}100%{opacity:0}}
@@ -100,7 +102,7 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 .dv-go{background:var(--gold);color:#2E2100;box-shadow:0 8px 26px rgba(4,16,42,.35);transition:transform .15s,filter .15s}
 .dv-go svg{width:20px;height:20px;stroke-width:3}
 .dv-go:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px)}
-.dv-go:disabled{background:rgba(var(--deep),.5);color:var(--soft);box-shadow:inset 0 0 0 1.5px rgba(211,228,245,.5);cursor:default}
+.dv-go:disabled{background:rgba(var(--deep),.72);color:var(--soft);box-shadow:inset 0 0 0 1.5px rgba(211,228,245,.5);cursor:default}
 .dive .dv-go:focus-visible{outline-color:#fff}
 .dv-ghost{background:rgba(var(--deep),.42);box-shadow:inset 0 0 0 1.5px rgba(211,228,245,.65)}
 .dv-ghost:hover{background:rgba(23,69,143,.7)}
@@ -264,7 +266,10 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 [data-wide=""] .dv-rb span{display:none}
 [data-wide=""] .dv-count{top:calc(56px + env(safe-area-inset-top));bottom:auto;right:14px;transform-origin:100% 0;transform:scale(.3)}
 [data-wide=""] .dv-dig{font-size:min(25vw,20vh)}
-[data-wide=""][data-st="dive"] .dv-count{transform:translateY(12px)}
+/* on the way down the numbers go low, onto the water: at the top they would stand on the bright sky. They fade across, so they never cross the sub. */
+[data-wide=""] .dv-count{transition:opacity .4s;animation:dvIn .5s both}
+[data-wide=""][data-st="dive"] .dv-count{top:auto;bottom:calc(20px + env(safe-area-inset-bottom));transform:none;animation-name:dvLow}
+@keyframes dvLow{0%{opacity:0}}
 [data-wide=""] .dv-zn{font-size:46px}
 [data-wide=""][data-st="dive"] .dv-zn{font-size:24px}
 [data-wide=""] .dv-words{left:calc(26px + env(safe-area-inset-left));right:calc(14px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom))}
@@ -336,5 +341,7 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 [data-wide="1"] .dv-landed .dv-row{margin-top:10px}
 [data-wide="1"] .dv-new{margin-top:12px}
 }
-@media (max-height:700px){[data-wide="1"] .dv-pow{margin-top:10px}[data-wide="1"] .dv-pre{min-height:42px}[data-wide="1"] .dv-in,[data-wide="1"] .dv-line .dv-go{height:56px;min-height:56px}}
+/* a short phone: the words on the launch start below the sub, not on it */
+@media (max-height:700px){[data-wide=""] .dv-launch .dv-lead{font-size:1.02rem;line-height:1.32}[data-wide=""] .dv-launch .dv-go{min-height:52px;font-size:1.2rem}[data-wide=""] .dv-launch .dv-row{gap:0;margin-top:10px}[data-wide=""] .dv-launch .dv-words{left:14px;right:14px;bottom:calc(6px + env(safe-area-inset-bottom))}
+[data-wide="1"] .dv-pow{margin-top:10px}[data-wide="1"] .dv-pre{min-height:42px}[data-wide="1"] .dv-in,[data-wide="1"] .dv-line .dv-go{height:56px;min-height:56px}}
 @media (prefers-reduced-motion:reduce){.dive *,.dive *::before{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}

@@ -11,7 +11,7 @@
    the still part starts when only moving parts go higher; half is half its width when that is less than 50.
 ========================================== */
 export const PLACES = [
-    { id: "p-forest", name: "Sunken Cypress Forest", ft: 60, w: 78, top: -8, bot: 46, fact: "This cypress forest off Alabama is more than 60,000 years old.", src: "LSU 2024 and NOAA Ocean Exploration (Alabama underwater forest): 60 ft down, more than 60,000 years old" },
+    { id: "p-forest", name: "Sunken Cypress Forest", ft: 60, w: 78, top: -8, bot: 46, fact: "This cypress forest off Alabama grew about 60,000 years ago.", src: "NPR 2018 (about 60 ft down, 50,000 to 70,000 years); NOAA Ocean Exploration (nearly 60,000 years); LSU 2024 (more than 60,000)" },
     { id: "p-drum", name: "USS Drum", ft: 300, w: 62, top: -18, bot: 10, fact: "This WWII submarine, now in Mobile, Alabama, was built to dive 300 feet.", src: "Encyclopedia of Alabama, USS Drum (SS-228): designed to operate at up to 300 ft" },
     { id: "p-scuba", name: "Deepest Scuba Dive", ft: 1090, w: 34, top: -74, bot: 74, fact: "The 2014 record took about 12 minutes going down and nearly 15 hours coming up.", src: "Guinness World Records, Ahmed Gabr, Sept 18 2014: 1,090 ft 4.5 in" },
     { id: "p-tower", name: "Burj Khalifa, Upside Down", ft: 2717, w: 92, top: -75, bot: 5, half: 24, fact: "This tower is 2,717 feet tall. Turned upside down, its tip would reach here.", src: "Guinness World Records and CTBUH: 828 m, 2,717 ft" },
@@ -20,13 +20,13 @@ export const PLACES = [
     { id: "p-canyon", name: "Grand Canyon Deep", ft: 6000, w: 92, top: -60, bot: 14, fact: "At its deepest, the Grand Canyon drops 6,000 feet from rim to river.", src: "National Park Service, Grand Canyon FAQ" },
     { id: "p-greek", name: "Ancient Greek Ship", ft: 6600, w: 60, top: -42, bot: 28, fact: "This ship sank about 2,400 years ago, and its mast and rudders are still there.", src: "University of Southampton 2018 (more than 2 km down, Black Sea) and Smithsonian Magazine (mast, rudders)" },
     { id: "p-endurance", name: "Endurance", ft: 9869, w: 72, top: -34, bot: 28, fact: "Shackleton's ship sank in 1915 and was found in 2022. All 28 men survived.", src: "CBS News 2022 (9,869 ft, Weddell Sea) and Smithsonian Magazine 2022 (all 28 men)" },
-    { id: "p-titanic", name: "Titanic", ft: 12500, w: 94, top: -40, bot: 30, fact: "The Titanic rests 2 and a half miles down, near the ocean's average depth.", src: "NOAA Sanctuaries: 12,467 ft; NOAA Ocean Exploration: average depth 12,080 ft" },
-    { id: "p-rocket", name: "Moon Rocket Engine", ft: 14000, w: 54, top: -30, bot: 36, fact: "An engine that launched Apollo 11 toward the moon was found here.", src: "NBC News 2012 (14,000 ft down); Space.com 2013 (serial number matches Apollo 11)" },
-    { id: "p-vents", name: "Black Smokers", ft: 16273, w: 70, top: -88, bot: 28, art: -44, fact: "Water gushes out near 750 °F, and the pressure keeps it from boiling.", src: "Nature Communications 2012, Beebe Vent Field: 4,960 m; National Geographic Education: 400 °C, 750 °F" },
+    { id: "p-titanic", name: "Titanic", ft: 12500, w: 94, top: -40, bot: 30, fact: "The Titanic rests over 2 miles down, near the ocean's average depth.", src: "NOAA.gov, R.M.S. Titanic history: 12,500 ft; NOAA Ocean Exploration: average depth 12,080 ft" },
+    { id: "p-rocket", name: "Moon Rocket Engine", ft: 14000, w: 54, top: -30, bot: 36, fact: "Part of an engine that helped launch Apollo 11 to the moon was found here.", src: "Space.com 2013: 14,000 ft down, serial number matches Apollo 11 F-1 engine 5" },
+    { id: "p-vents", name: "Black Smokers", ft: 16273, w: 70, top: -88, bot: 28, art: -44, fact: "Water gushes out near 750 °F, and the pressure keeps it from boiling.", src: "Nature Communications 2012 (PMC3274706), Beebe Vent Field: 4,960 m, over 400 °C; BBC Wildlife: 401 °C, pressure stops boiling" },
     { id: "p-nodules", name: "Metal Nodules", ft: 18000, w: 84, top: -26, bot: 32, fact: "These metal lumps grow less than half a centimeter in a million years.", src: "NOAA Ocean Exploration (growth); Smithsonian Ocean (found 13,000 to 19,000 ft down)" },
     { id: "p-roberts", name: "USS Samuel B. Roberts", ft: 22523, w: 84, top: -32, bot: 28, fact: "Lost in battle in 1944, this Navy ship is the deepest wreck found so far.", src: "Guinness World Records: 6,865 m, 22,523 ft (first reported as 22,621)" },
     { id: "p-everest", name: "Mount Everest, Upside Down", ft: 29032, w: 90, top: -64, bot: 12, fact: "Mount Everest turned upside down would end here, 29,032 feet below the waves.", src: "National Geographic Education: 29,032 ft" },
-    { id: "p-trieste", name: "Trieste, 1960", ft: 35797, w: 46, top: -24, bot: 42, fact: "Two people rode the Trieste to the bottom in 1960. It took 4 hours 47 minutes.", src: "Naval History and Heritage Command: 35,797 ft, Jan 23 1960" }
+    { id: "p-trieste", name: "Trieste, 1960", ft: 35797, w: 46, top: -24, bot: 42, fact: "Two people rode the Trieste to the bottom in 1960. Going down took almost 5 hours.", src: "Naval History and Heritage Command: 35,797 ft, Jan 23 1960" }
 ].map((p) => Object.assign(p, { kind: "place" }));
 const BY = {}; PLACES.forEach((p) => { BY[p.id] = p; });
 
