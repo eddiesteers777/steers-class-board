@@ -5,12 +5,13 @@
    time, so two devices never write over each other. Undo and delete leave a marker (x: 1) with the words emptied.
    ENTRY = { k, at, p (period), topic, std ("8.13, 8.15"), src, run (the live capture it belongs to), … }
    src, always one of three: "app" = Recorded by app (a score or result the site already had),
-     "me" = Entered by me (every tap and every word is the teacher's), "plan" = Planned only.
+     "me" = Entered by me (every tap and every word is the teacher's), "plan" = Planned only,
+     "obs" = Entered by observer (a colleague's capture from observe.html, once the teacher adds it; by = their role).
    Where an entry comes from saved scores it also keeps sets: [{ id, asg, date }] (the Class Data set and its assignment).
    seg is free for an optional tag that groups a run of lessons later; nothing writes it yet.
    Seats are saved as seat ids from the seating chart, never as names. No certificate names or numbers live here.
 ========================================== */
-export const SRC = { app: "Recorded by app", me: "Entered by me", plan: "Planned only" };
+export const SRC = { app: "Recorded by app", me: "Entered by me", plan: "Planned only", obs: "Entered by observer" };
 export const RUN_MIN = 20, CHECK_MIN = 3, RESP_MAX = 10;
 
 /* The live tools, in the order they show. */
@@ -66,6 +67,22 @@ export function removed(e) {
     return Object.assign(blank(e), { k: e.k, p: e.p, src: e.src, x: 1 });
 }
 
+/** What one top-level entry says, as [{ t, src }]: the same words in the log and in an export. kids: a capture's taps. */
+export function entryLines(e, kids) {
+    const out = [], add = (t, src) => { if (String(t || "").trim()) out.push({ t: String(t).trim(), src: src || e.src }); };
+    if (e.k === "run") { runLines(e, kids || []).forEach((l) => add(l.t)); (kids || []).filter((x) => x.k === "note").forEach((x) => add("Note: " + x.t)); }
+    else if (e.k === "log") ASK.forEach((a) => { const v = String((e.f || {})[a.id] || "").trim(); if (v) add(a.label + " " + v); });
+    else if (e.k === "live") { liveLines(e).forEach((t) => add(t)); add(e.t); }
+    else lineOf(e).split("\n").forEach((t) => add(t));
+    (e.pre || []).forEach((p) => add(p.t + (p.was === "plan" ? ", planned, and I confirmed it happened" : ""), SRC[p.src] ? p.src : "me"));
+    return out;
+}
+/** A day's entries as the log shows them: [{ e, kids }], captures holding their own taps, empty logs left out. */
+export function grouped(list) {
+    const runs = new Set(list.filter((e) => e.k === "run").map((e) => e.id));
+    return list.filter((e) => (e.k === "run" || !e.run || !runs.has(e.run)) && (e.k !== "log" || hasLog(e) || (e.pre || []).length)).map((e) => ({ e, kids: e.k === "run" ? list.filter((x) => x.run === e.id && x.k !== "run") : null }));
+}
+
 /* ---------- clock ---------- */
 export const minsOf = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : null; };
 /** Today's bell times from settings/bells (same rule as Home: today's pick, then the day's schedule, then Regular). */
@@ -94,9 +111,11 @@ export function responding(list, of) {
     const n = new Set(list.filter((e) => e.k === "seat" && e.seat).map((e) => e.seat)).size;
     return { n, of: of > 0 ? Math.max(of, n) : 0, pct: of > 0 ? Math.round((n / Math.max(of, n)) * 100) : null };
 }
+/** The app's own words for an observer's capture: the teacher is someone else. Never used on words a person typed. */
+const third = (t) => t.replace("How I responded", "How the teacher responded").replace("How I helped", "How the teacher helped").replace("Conflict I helped with", "Conflict the teacher helped with").replace("after my question", "after the teacher's question").replace("My follow-up", "The teacher's follow-up").replace("Timed by my taps", "Timed by the observer's taps").replace(/(^|\. )I (?=[a-z])/g, "$1The teacher ");
 /** One live capture in plain sentences: counts only, with the number behind every average. */
 export function runLines(run, list) {
-    const by = (k) => list.filter((e) => e.k === k), out = [], add = (k, t) => out.push({ k, t });
+    const by = (k) => list.filter((e) => e.k === k), out = [], add = (k, t) => out.push({ k, t: run.src === "obs" ? third(t) : t });
     const b = by("block"), c = by("check"), g = by("group"), t = by("tech"), a = by("act"), w = by("wait"), q = by("q"), s = by("seat"), r = by("resp"), x = by("exp");
     if (b.length) add("block", plural(b.length, "roadblock") + "." + (b.some((e) => (e.how || []).length) ? " How I responded: " + tally(b.flatMap((e) => e.how || [])) + "." : ""));
     if (c.length) {
@@ -121,6 +140,7 @@ export function runLines(run, list) {
 }
 /** What one entry says, for the log. */
 export function lineOf(e) {
+    if (e.src === "obs") { const own = str(e.t, 2000).trim(); return [third(lineOf(Object.assign({}, e, { src: "me", t: "" }))), own].filter(Boolean).join(". "); }
     const how = (e.how || []).join(", "), t = str(e.t, 2000).trim(), join = (...l) => l.filter(Boolean).join(". ");
     switch (e.k) {
         case "block": return join("Student hit a roadblock", how && "I " + how.charAt(0).toLowerCase() + how.slice(1), t);
@@ -138,6 +158,7 @@ export function lineOf(e) {
 }
 /** A detail the teacher skipped while teaching, as a question to finish after class, or null. */
 export function missing(e) {
+    if (e.src === "obs") return null;   // an observer's capture stays as they tapped it
     if (e.k === "block" && !(e.how || []).length) return { ask: "How did you respond?", key: "how", opts: HOW, many: 1 };
     if (e.k === "group" && e.g === "conflict" && !(e.how || []).length) return { ask: "How did you help?", key: "how", opts: FIX, many: 1 };
     if (e.k === "resp" && !e.f) return { ask: "What was your follow-up?", key: "f", opts: FOLLOW };

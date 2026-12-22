@@ -5,7 +5,7 @@
    Log: one week at a time, with every entry's label. Editing a capture's topic or standard changes its taps too.
    Rules: js/captureCore.js.
 ========================================== */
-import * as K from "./captureCore.js?v=2";
+import * as K from "./captureCore.js?v=3";
 
 const addDays = (d, n) => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + n); return K.isoOf(t); };
 const mondayOf = (d) => addDays(d, -((new Date(d + "T12:00:00").getDay() + 6) % 7));
@@ -29,7 +29,7 @@ export function makeAfter(X) {
     }
     function found() {
         const list = X.day(S.day) || [], out = [], runs = list.filter((e) => e.k === "run" && e.p === S.per);
-        runs.forEach((r) => { const n = list.filter((e) => e.run === r.id && e.k !== "run").length; out.push({ src: "me", in: 1, t: "Live capture at " + X.time(r.at) + ", " + n + (n === 1 ? " tap" : " taps") + ". Already in your log." }); });
+        runs.forEach((r) => { const n = list.filter((e) => e.run === r.id && e.k !== "run").length; out.push({ src: r.src, in: 1, t: (r.src === "obs" ? "Observer's capture at " : "Live capture at ") + X.time(r.at) + ", " + n + (n === 1 ? " tap" : " taps") + ". Already in your log." }); });
         list.filter((e) => e.k === "live" && e.p === S.per).forEach((e) => out.push({ src: "app", in: 1, t: "Live notes at " + X.time(e.at) + ", " + K.liveLines(e)[0].replace(/\.$/, "") + ". Already in your log." }));
         const sc = X.scores.onDay(S.per, S.day), wait = sc.some((x) => x.wait); sc.forEach((x) => { if (!x.wait) out.push({ src: x.src, t: x.t, sets: x.sets }); });
         X.plan(S.per, S.day).items.forEach((t) => out.push({ src: "plan", t })); return { out, wait };
@@ -85,16 +85,16 @@ export function makeAfter(X) {
 }
 
 export function makeLog(X) {
-    const { el, btn, chip } = X, S = { mon: "", kind: "", src: "", open: new Set(), edit: "", gone: null }; let root = null;
+    const { el, btn, chip } = X, S = { mon: "", kind: "", src: "", open: new Set(), edit: "", gone: null, to: "" }; let root = null;
     const KINDS = [["", "Everything"], ["run", "Live capture"], ["log", "After class"], ["live", "Live notes"], ["results", "Results"]];
     function editor(day, e, extra) {
         const w = el("div", "evEdit"), v = { topic: e.topic, std: e.std, t: e.t || "" }; w.append(X.about(e.p, day, () => v, (o) => Object.assign(v, o)));
-        if (e.k !== "run") { const l = el("label", "evLab", "Note"), t = el("textarea"), warn = X.nameWarn(); t.id = "ed" + e.id; l.htmlFor = t.id; t.value = v.t; t.rows = 1; t.oninput = () => { v.t = t.value; warn.check(t.value); X.grow(t); }; warn.check(t.value); if (e.src !== "app") w.append(l, t, warn); }
-        const r = el("div", "evRow"); r.append(btn("btn", "Save", () => { const { t, ...ab } = v, more = e.k === "run" || e.src === "app" ? ab : v; [e].concat(extra || []).forEach((x, i) => X.put(day, x.id, Object.assign({}, x, i ? ab : more))); S.edit = ""; paint(); }), btn("btn ghost", "Cancel", () => { S.edit = ""; paint(); })); w.append(r); return w;
+        if (e.k !== "run") { const l = el("label", "evLab", "Note"), t = el("textarea"), warn = X.nameWarn(); t.id = "ed" + e.id; l.htmlFor = t.id; t.value = v.t; t.rows = 1; t.oninput = () => { v.t = t.value; warn.check(t.value); X.grow(t); }; warn.check(t.value); if (e.src !== "app" && e.src !== "obs") w.append(l, t, warn); }
+        const r = el("div", "evRow"); r.append(btn("btn", "Save", () => { const { t, ...ab } = v, more = e.k === "run" || e.src === "app" || e.src === "obs" ? ab : v; [e].concat(extra || []).forEach((x, i) => X.put(day, x.id, Object.assign({}, x, i ? ab : more))); S.edit = ""; paint(); }), btn("btn ghost", "Cancel", () => { S.edit = ""; paint(); })); w.append(r); return w;
     }
     const kill = (day, list) => { S.gone = { day, list: list.map((e) => Object.assign({}, e)) }; list.forEach((e) => X.put(day, e.id, K.removed(e))); paint(); };
     function item(day, e, kids) {
-        const c = el("article", "evItem"), h = el("div", "evHead"), sub = [e.topic, e.std].filter(Boolean).join(" · "); h.append(el("b", null, e.p + " period, " + K.KIND[e.k].toLowerCase()), el("span", null, X.time(e.at) + ((e.k === "run" || e.k === "live") && e.end ? " to " + X.time(e.end) : "")), X.badge(e.src)); c.append(h, el("p", "evSub", sub || "No topic or standard yet"));
+        const c = el("article", "evItem"), h = el("div", "evHead"), sub = [e.topic, e.std].filter(Boolean).join(" · "); h.append(el("b", null, e.p + " period, " + K.KIND[e.k].toLowerCase()), el("span", null, X.time(e.at) + ((e.k === "run" || e.k === "live") && e.end ? " to " + X.time(e.end) : "")), X.badge(e.src)); c.append(h, el("p", "evSub", (sub || "No topic or standard yet") + (e.src === "obs" && e.by ? " · Observer: " + e.by : "")));
         if (e.k === "run") {
             const lines = K.runLines(e, kids), ul = el("ul", "evSum"); lines.forEach((l) => ul.append(el("li", null, l.t))); kids.filter((x) => x.k === "note").forEach((x) => ul.append(el("li", null, "Note: " + x.t))); c.append(ul.children.length ? ul : el("p", "evNote", "Nothing was tapped."));
         } else if (e.k === "log") {
@@ -109,6 +109,9 @@ export function makeLog(X) {
         else r.append(btn("btn ghost", "Edit", () => { S.edit = S.edit === key ? "" : key; paint(); }));
         r.append(btn("btn ghost", "Delete", () => kill(day, [e].concat(kids || []))));
         if (kids && kids.length) { const on = S.open.has(key); r.append(btn("btn ghost", on ? "Hide each tap" : "Show each tap, " + kids.length, () => { if (on) S.open.delete(key); else S.open.add(key); paint(); })); }
+        const items = X.list.items();
+        if (S.to) { const on = X.list.has(S.to, day, e.id), b = chip(on ? "Attached" : "Attach", on, () => { X.list.attach(S.to, day, e.id, !on); paint(); }, "at" + key); r.prepend(b); }
+        else if (items.length) { const s = el("select"); s.setAttribute("aria-label", "Add to my checklist"); s.append(new Option("Add to my checklist", "")); items.forEach((x) => s.append(new Option((X.list.has(x.id, day, e.id) ? "✓ " : "") + x.t.slice(0, 70), x.id))); s.onchange = () => { if (s.value) X.list.attach(s.value, day, e.id, !X.list.has(s.value, day, e.id)); paint(); }; const w = el("span", "evChips"); w.append(s); r.append(w); }
         c.append(r); if (S.edit === key) c.append(editor(day, e, kids));
         if (kids && S.open.has(key)) { const ul = el("ul", "evTaps"); kids.forEach((x) => { const li = el("li"), k2 = day + x.id; li.append(el("span", null, X.time(x.at)), el("p", null, K.KIND[x.k] + ": " + K.lineOf(x)), btn("evChip", "Edit", () => { S.edit = S.edit === k2 ? "" : k2; paint(); }), btn("evChip", "Delete", () => kill(day, [x]))); const f = finishRow(X, day, x, paint); if (f) li.append(f); if (S.edit === k2) li.append(editor(day, x)); ul.append(li); }); c.append(ul); }
         return c;
@@ -118,17 +121,17 @@ export function makeLog(X) {
         const step = (n) => { S.mon = addDays(S.mon, n * 7); S.gone = null; paint(); }, prev = btn("btn ghost", "Earlier", () => step(-1)), next = btn("btn ghost", "Later", () => step(1)); next.disabled = addDays(S.mon, 7) > today;
         nav.append(prev, el("b", null, "Week of " + X.fmtDay(S.mon, { month: "long", day: "numeric" })), next); bar.append(nav);
         const f = el("div", "evChips"); KINDS.forEach(([k, l]) => f.append(chip(l, S.kind === k, () => { S.kind = k; paint(); }))); const s = el("select"); s.setAttribute("aria-label", "Label"); s.append(new Option("All labels", "")); Object.entries(K.SRC).forEach(([k, l]) => s.append(new Option(l, k))); s.value = S.src; s.onchange = () => { S.src = s.value; paint(); }; f.append(s); bar.append(f); root.append(bar);
+        if (S.to) { const it = X.list.items().find((x) => x.id === S.to); if (!it) S.to = ""; else { const u = el("section", "evCard evTo"); u.setAttribute("role", "status"); u.append(el("h2", null, "Attach evidence to"), el("p", null, it.t), btn("btn go", "Done", () => X.go("list", { item: S.to }))); root.prepend(u); } }
         if (S.gone) { const g = S.gone, u = el("p", "evWarn"); u.setAttribute("role", "status"); u.append(el("span", null, "Deleted."), btn("btn ghost", "Put it back", () => { g.list.forEach((e) => X.put(g.day, e.id, e)); S.gone = null; paint(); })); root.append(u); }
         let n = 0, loading = false;
         for (let i = 6; i >= 0; i--) {
             const day = addDays(S.mon, i); if (day > today) continue; const all = X.day(day); if (all === null) { loading = true; continue; }
-            const runs = new Set(all.filter((e) => e.k === "run").map((e) => e.id)), top = all.filter((e) => e.k === "run" || !e.run || !runs.has(e.run)).filter((e) => e.k !== "log" || K.hasLog(e) || (e.pre || []).length);
-            const show = top.filter((e) => (!S.kind || e.k === S.kind || (S.kind === "results" && ["score", "wrong", "again"].includes(e.k))) && (!S.src || e.src === S.src || (e.pre || []).some((p) => p.src === S.src))); if (!show.length) continue;
-            const d = el("section", "evDay"); d.append(el("h2", null, X.fmtDay(day, { weekday: "long", month: "long", day: "numeric" }))); show.reverse().forEach((e) => { n++; d.append(item(day, e, e.k === "run" ? all.filter((x) => x.run === e.id && x.k !== "run") : null)); }); root.append(d);
+            const show = K.grouped(all).filter(({ e }) => (!S.kind || e.k === S.kind || (S.kind === "results" && ["score", "wrong", "again"].includes(e.k))) && (!S.src || e.src === S.src || (e.pre || []).some((p) => p.src === S.src))); if (!show.length) continue;
+            const d = el("section", "evDay"); d.append(el("h2", null, X.fmtDay(day, { weekday: "long", month: "long", day: "numeric" }))); show.reverse().forEach(({ e, kids }) => { n++; d.append(item(day, e, kids)); }); root.append(d);
         }
         if (loading && !n) { const k = el("div", "evSkel"); k.append(el("i"), el("i")); root.append(k); }
         else if (!n) { const c = el("section", "evCard"), any = S.kind || S.src; c.append(el("h2", null, any ? "Nothing matches" : "Nothing saved this week"), el("p", "evNote", any ? "Try another filter or another week." : "Capture part of a class, or add an after-class log.")); c.append(any ? btn("btn go", "Show everything", () => { S.kind = ""; S.src = ""; paint(); }) : btn("btn go", "Start a capture", () => X.go("capture"))); root.append(c); }
         root.querySelectorAll("textarea").forEach(X.grow);
     }
-    return { draw(r, o) { root = r; S.mon = mondayOf(o.day || X.today()); S.edit = ""; S.gone = null; paint(); let q = 0; const off = X.listen(() => { if (S.edit) return; clearTimeout(q); q = setTimeout(() => { if (root && !S.edit) paint(); }, 60); }); return () => { off(); clearTimeout(q); root = null; }; } };
+    return { draw(r, o) { root = r; S.mon = mondayOf(o.day || X.today()); S.edit = ""; S.to = o.to || ""; S.gone = null; paint(); let q = 0; const off = X.listen(() => { if (S.edit) return; clearTimeout(q); q = setTimeout(() => { if (root && !S.edit) paint(); }, 60); }); return () => { off(); clearTimeout(q); root = null; }; } };
 }
