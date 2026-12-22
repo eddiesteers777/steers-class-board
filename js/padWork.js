@@ -6,6 +6,8 @@
      { s: stroke, t }   a pen, highlighter or eraser line: { c colour, w width, h highlighter, e eraser, p [[x, y], …] }
      { u: 1, t }        Undo                 { x: 1, t }   Clear the pad
      { a: n, t }        the student checked an answer here (attempt n), so the teacher can step through attempts
+     { d: i, t }        Dec 22: the whole-line eraser took line i off the pad (i counts the lines there at that moment). Redo
+                        writes the undone entry again, so it needs no entry of its own.
      { g: kind, t }     Dec 16 (Eddie: "the entire background could become a graph"): the student changed the paper
                         (one of PAPERS); work with none is on the grid. Pages from before Dec 16 skip it (decodeOp: null).
    Erased and redone work stays in the log, so the teacher's replay shows everything (spec 3.5).
@@ -28,6 +30,7 @@ const n36 = (s) => parseInt(s, 36) || 0;
 export function encodeOp(op) {
     const t = b36(op.t);
     if (op.u) return "u" + t; if (op.x) return "x" + t; if (op.a != null) return "a" + t + "." + b36(op.a);
+    if (op.d != null) return "d" + t + "." + b36(op.d);
     if (op.g) return "g" + t + "." + Math.max(0, PAPERS.indexOf(op.g));
     const s = op.s || {}, ci = Math.max(0, COLORS.indexOf(s.c)), f = (s.h ? 1 : 0) + (s.e ? 2 : 0);
     return "s" + t + "." + ci + "." + b36(s.w) + "." + f + "." + (s.p || []).map(([x, y]) => b36(x) + "," + b36(y)).join(";");
@@ -36,6 +39,7 @@ export function decodeOp(str) {
     const k = String(str || "")[0], rest = String(str || "").slice(1);
     if (k === "u") return { u: 1, t: n36(rest) }; if (k === "x") return { x: 1, t: n36(rest) };
     if (k === "a") { const [t, a] = rest.split("."); return { a: n36(a), t: n36(t) }; }
+    if (k === "d") { const [t, d] = rest.split("."); return { d: n36(d), t: n36(t) }; }
     if (k === "g") { const [t, g] = rest.split("."); return PAPERS[+g] ? { g: PAPERS[+g], t: n36(t) } : null; }
     if (k !== "s") return null;
     const [t, ci, w, f, pts] = rest.split("."), s = { c: COLORS[+ci] || COLORS[0], w: n36(w), p: (pts || "").split(";").filter(Boolean).map((xy) => xy.split(",").map(n36)) };
@@ -58,8 +62,9 @@ export function strokesAt(ops, upto = Infinity) {
     let strokes = []; const hist = [], list = ops || [], n = Math.min(list.length, upto);
     for (let j = 0; j < n; j++) { const op = list[j];
         if (op.s) { hist.push(strokes.length); strokes.push(op.s); }
+        else if (op.d != null) { if (!strokes[op.d]) continue; hist.push({ i: op.d, s: strokes[op.d] }); strokes.splice(op.d, 1); }
         else if (op.x) { if (!strokes.length) continue; hist.push(strokes); strokes = []; }
-        else if (op.u) { if (!hist.length) continue; const h = hist.pop(); if (typeof h === "number") strokes.length = h; else strokes = h; }
+        else if (op.u) { if (!hist.length) continue; const h = hist.pop(); if (typeof h === "number") strokes.length = h; else if (Array.isArray(h)) strokes = h; else strokes.splice(h.i, 0, h.s); }
     }
     return strokes.slice();
 }

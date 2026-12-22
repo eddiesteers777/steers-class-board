@@ -33,8 +33,8 @@ import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=5";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=13";
-import { createStudentPad } from "./studentPad.js?v=9";
-import * as W from "./padWork.js?v=4";
+import { createStudentPad } from "./studentPad.js?v=10";
+import * as W from "./padWork.js?v=5";
 import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer for the teacher's "Check this kid" flags
 import { calcBox } from "./stuCalc.js?v=2";
 import * as TT from "./testTools.js?v=1";   // Dec 15: multiplication chart and formula sheet
