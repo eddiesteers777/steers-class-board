@@ -1,18 +1,22 @@
 /* ==========================================
    Anchor Board — edTPA evidence (edtpa.html, Dec 21, 2026). Rules: js/edtpaCore.js.
-   Three parts: the lessons, one class test, three focus students. Each prints on its own.
+   Six parts: the lessons, one class test, three focus students, results after reteaching, key words, video prep
+   (permission counts and a clip log; no video, file or link is ever stored). Each prints on its own.
    Reads (never writes): rosters/all, the approved weeks and their plans, asg/index, the picked test and its corrections
-   (asg/a_<id>), and those students' answers, work and notes (asg/{code}/p, /w, /f).
-   Writes only edtpa/main: which lessons, papers, test, question types and students he picked.
+   (asg/a_<id>), and those students' answers, work and notes (asg/{code}/p, /w, /f). Part 4 also reads
+   the later test he picks and the after-class logs (evidence/{day}, the STEM Evidence page) for those school days.
+   Writes only edtpa/main: which lessons, papers, tests, question types, students and words he picked or marked,
+   permission counts and clip notes.
    No student name is printed: students print as A, B and C, and names in his notes print as [name].
    ?demo: a made-up class in this tab only, nothing is saved.
 ========================================== */
-import * as P from "./edtpaCore.js?v=1";
+import * as P from "./edtpaCore.js?v=3";
 import * as C from "./assignCore.js?v=51";
 import * as Sync from "./asgSync.js?v=36";
 import * as W from "./padWork.js?v=4";
 import { drawPaper } from "./padPaper.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
+import { contentOf, fx } from "./stdContent.js?v=2";
 import { STANDARDS } from "../data/standards.js?v=68";
 import { rich, DAYS } from "./weekSheets.js?v=69";
 import { papersFor } from "./weekPapers.js?v=9";
@@ -28,22 +32,24 @@ const when = (ms) => (ms ? new Date(ms).toLocaleDateString("en-US", { month: "sh
 const kids = (n) => n + (n === 1 ? " student" : " students");
 const math = (tag, cls, text) => { const e = el(tag, cls); e.append(rich(text)); return e; };
 const remember = (v) => { try { if (v === undefined) return localStorage.getItem("anchorboard-edtpa-step"); localStorage.setItem("anchorboard-edtpa-step", v); } catch { /* storage off */ } return null; };
-const STEPS = [["les", "1. Lessons"], ["test", "2. Class test"], ["kids", "3. Focus students"]];
+const STEPS = [["les", "1. Lessons"], ["test", "2. Class test"], ["kids", "3. Focus students"], ["after", "4. After reteaching"], ["words", "5. Key words"], ["video", "6. Video"]];
+const RETEACH_DAYS = 30;   // how long after the test the after-class logs are read
 
 export async function mountEdtpa() {
     const demo = new URLSearchParams(location.search).has("demo");
     if (!demo) await import("./caleraOnly.js?v=1");
     const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
-    const { WEEKS: PUB, PERIODS: PER } = demo ? await import("./edtpaDemo.js?v=1") : await import("../data/weeks.js?v=64");
+    const { WEEKS: PUB, PERIODS: PER } = demo ? await import("./edtpaDemo.js?v=2") : await import("../data/weeks.js?v=64");
     const CLS = Object.fromEntries(PER), status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
     const user = await store.ready(); if (!user) { location.replace("login.html"); return; }
-    const rooms = demo ? await (await import("./edtpaDemo.js?v=1")).seed(store) : store.rooms;
+    const rooms = demo ? await (await import("./edtpaDemo.js?v=2")).seed(store) : store.rooms;
     $("who").textContent = demo ? "Sample class, nothing is saved" : "For teachers";
 
-    const D = { doc: null, rosters: {}, weeks: demo ? PUB : savedWeeks(PUB, user.uid), plans: {}, index: null, defs: new Map(), raw: new Map(), kid: new Map() };
+    const D = { doc: null, rosters: {}, weeks: demo ? PUB : savedWeeks(PUB, user.uid), plans: {}, index: null, defs: new Map(), raw: new Map(), kid: new Map(), logs: new Map() };
     let step = STEPS.some(([k]) => k === remember()) ? remember() : "les", older = false; const inks = new Set();   // inks: work pictures he checked for names, this visit only
-    // a redraw from loading data waits while a dropdown is open (it would close it)
-    let drawT = 0, openSel = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => (openSel ? soon() : draw()), openSel ? 300 : 40); };
+    // a redraw from loading data waits while a dropdown is open or he is typing (it would close it or move the cursor)
+    let drawT = 0, openSel = false; const typing = () => { const a = document.activeElement; return !!a && a.matches("main input[type=text], main input[type=number], main textarea"); }, busy = () => openSel || typing();
+    const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => (busy() ? soon() : draw()), busy() ? 300 : 40); };
     document.addEventListener("pointerdown", (e) => { openSel = e.target.tagName === "SELECT"; }, true);
     ["change", "focusout", "keydown"].forEach((t) => document.addEventListener(t, () => { openSel = false; }, true));
 
@@ -52,7 +58,8 @@ export async function mountEdtpa() {
     async function flush() { clearTimeout(saveT); if (!dirty) return; dirty = false;
         try { await store.save("edtpa/main", Object.assign(JSON.parse(JSON.stringify(D.doc)), { at: Date.now() })); if (!dirty) status(demo ? "Sample data" : "Saved", "ok"); }
         catch { dirty = true; status("Not saved. Check your wifi; it will try again.", "bad"); saveT = setTimeout(flush, 8000); } }
-    const touch = () => { dirty = true; if (!demo) status("Saving…"); clearTimeout(saveT); saveT = setTimeout(flush, 900); draw(); };
+    const quiet = () => { dirty = true; if (!demo) status("Saving…"); clearTimeout(saveT); saveT = setTimeout(flush, 900); };   // typing: save, but leave the page as it is
+    const touch = () => { quiet(); draw(); };
     addEventListener("pagehide", flush); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
 
     // ---------- loading ----------
@@ -221,14 +228,122 @@ export async function mountEdtpa() {
         inkOf.set(entry, url); return url;
     }
 
+    // ---------- 4. after reteaching ----------
+    /** The focus students he picked for this test: [{ L, key }]. */
+    const focusOf = (T) => (D.doc.focus[T.id + "|" + per()] || []).map((key, i) => ({ L: P.LETTERS[i], key })).filter((x) => x.key);
+    const isoOf = (ms) => { const t = new Date(ms); return t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2); };
+    /** The after-class logs from the first picked lesson (or the test) to 30 days after the test. Read once, only for this part. */
+    function reteachLogs(T) {
+        const t0 = +T.d.opened || +T.d.at || Date.now(), test = isoOf(t0), first = lessons().filter((x) => D.doc.seg.includes(x.id)).map((x) => x.iso)[0], from = first && first < test && first >= isoOf(t0 - RETEACH_DAYS * 864e5) ? first : test, end = Math.min(Date.now(), t0 + RETEACH_DAYS * 864e5), docs = {}; let wait = false, bad = false;
+        const t = new Date(from + "T12:00:00"); for (; isoOf(t.getTime()) <= isoOf(end); t.setDate(t.getDate() + 1)) {
+            const iso = isoOf(t.getTime()); if (!isSchoolDay(iso)) continue;
+            if (!D.logs.has(iso)) { D.logs.set(iso, null); store.watch("evidence/" + iso, (s) => { if (s.pending || (s.fromCache && !s.exists)) return; D.logs.set(iso, s.exists ? s.data : {}); soon(); }, () => { D.logs.set(iso, false); soon(); }); }
+            const d = D.logs.get(iso); if (d === null) wait = true; else if (d === false) bad = true; else docs[iso] = d;
+        }
+        return { wait, bad, notes: P.reteachNotes(docs, per()) };
+    }
+    const noteWho = (n) => [n.when, n.who].filter(Boolean).join(", ");
+    function drawAfter(out) {
+        const T = test(), c = card("How did they do after reteaching?", "The same students on the same standards, first try both times."); out.append(c); if (!T.A) { testPick(c, T); return; }
+        say(c, "First test: " + T.d.title + ", " + when(T.d.opened || T.d.at) + ".");
+        const later = P.laterTests(D.index, per(), T.d), id = later.some((m) => m.id === D.doc.again[T.id]) ? D.doc.again[T.id] : "", l = el("label", "field"), s = el("select"); s.dataset.k = "again"; l.append(el("span", null, "Test or quiz after you retaught"), s);
+        [["", later.length ? "Pick one" : "No later online tests for this period yet"]].concat(later.map((m) => [m.id, m.title + ", " + when(m.opened || m.at)])).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; s.append(o); }); s.value = id; s.onchange = () => { D.doc.again[T.id] = s.value; touch(); }; c.append(l);
+        const d2 = id ? getDef(id) : null, raw = d2 ? D.raw.get(id) : null, rows = d2 && raw ? rowsOf(d2) : null, K = rows ? P.compare(T.d, T.rows, d2, rows, per()) : null, wait = id && !K && d2 !== false && raw !== false;
+        if (wait) say(c, "Loading the results…"); else if (id && !K) say(c, "Couldn't load that test. Check your wifi and reload.", "tpWarn");
+        if (K && !K.stds.length) say(c, "These two tests don't share a standard, so there's nothing to compare.", "tpWarn"); else if (K && !K.n) say(c, "No student has finished both yet.", "tpWarn");
+        if (K && K.n) {
+            const nums = el("div", "tpNums"), num = (t, v, x) => { const n = el("div", "tpNum"); n.append(el("p", null, t), el("strong", null, v), el("p", null, x)); nums.append(n); };
+            num("First test", pct(K.a), kids(K.n)); num("After", pct(K.b), "Same " + kids(K.n)); num("Went up", String(K.up), "of " + kids(K.n)); num("Stayed the same", String(K.same), "of " + kids(K.n)); num("Went down", String(K.down), "of " + kids(K.n)); nums.style.marginTop = "16px"; c.append(nums);
+            const left = [K.only.a ? kids(K.only.a) + " took only the first test" : "", K.only.b ? kids(K.only.b) + " took only the second" : ""].filter(Boolean).join(", and "); if (left) say(c, left + ", so they aren't counted.");
+            K.stds.forEach((x) => { const b = el("div", "tpQ"); b.append(el("b", null, x.std), el("p", "tpQt", pct(x.a) + " on the first test, " + pct(x.b) + " after."), el("p", "tpNote", x.qa + (x.qa === 1 ? " question" : " questions") + " then, " + x.qb + " after.")); c.append(b); });
+            const f = focusOf(T); if (f.length) { const b = el("div", "tpQ"); b.append(el("b", null, "Your focus students")); f.forEach((x) => { const w = K.who[x.key]; b.append(el("p", "tpQt", "Student " + x.L + ": " + (w ? pct(w.a) + " on the first test, " + pct(w.b) + " after." : "hasn't finished both."))); }); c.append(b); }
+        }
+        const R = reteachLogs(T), names = (D.rosters[per()] || []).concat(T.rows.map((r) => r.nm)), n = card("What you wrote about reteaching", "From your after-class log in STEM Evidence, up to " + RETEACH_DAYS + " days after the test."); out.append(n);
+        if (R.wait) say(n, "Looking through your logs…"); else if (R.bad) say(n, "Couldn't load every log. Check your wifi and reload.", "tpWarn"); if (!R.wait && !R.notes.length) say(n, "Nothing about reteaching is saved for this period on those days.");
+        R.notes.forEach((x) => { const b = el("div", "tpFb"); b.append(P.scrub(x.t, names)); b.append(el("small", null, [day(x.day), x.std, noteWho(x)].filter(Boolean).join(", "))); n.append(b); });
+        n.append(printRow("Print the reteach results", () => [{ id: "after", file: "Reteach", build: () => afterSheet(T, d2, K, R, names) }], "edTPA Reteach Results", R.wait || wait ? "Still loading." : R.bad || (id && !K) ? "Some of this didn't load." : !(K && K.n) && !R.notes.length ? "Nothing to print yet." : ""));
+    }
+    function afterSheet(T, d2, K, R, names) {
+        const s = sheet("Results after reteaching", K && K.n ? kids(K.n) + " who finished both. First tries on the standards both tests share." : "");
+        if (K && K.n) {
+            table(s, ["", "Average", "Date"], [[T.d.title, pct(K.a), when(T.d.opened || T.d.at)], [d2.title, pct(K.b), when(d2.opened || d2.at)]]); s.append(el("p", null, K.up + " went up, " + K.same + " stayed the same, " + K.down + " went down."));
+            s.append(el("h2", null, "By standard")); table(s, ["Standard", "First test", "After"], K.stds.map((x) => [x.std, pct(x.a) + " (" + x.qa + (x.qa === 1 ? " question)" : " questions)"), pct(x.b) + " (" + x.qb + (x.qb === 1 ? " question)" : " questions)")]));
+            const f = focusOf(T).filter((x) => K.who[x.key]); if (f.length) { s.append(el("h2", null, "Focus students")); table(s, ["Student", "First test", "After"], f.map((x) => [x.L, pct(K.who[x.key].a), pct(K.who[x.key].b)])); }
+        }
+        if (R.notes.length) { s.append(el("h2", null, "My notes on reteaching")); table(s, ["Date", "Standards", "What I retaught", "When and to whom"], R.notes.map((x) => [day(x.day), x.std || "–", P.scrub(x.t, names), P.scrub(noteWho(x), names) || "–"])); } return s;
+    }
+
+    // ---------- 5. key words ----------
+    let wordNew = "";
+    function drawWords(out) {
+        const L = lessons().filter((x) => D.doc.seg.includes(x.id)), T = test(), codes = [...new Set(L.flatMap((x) => x.stds).concat(L.length ? [] : T.A ? T.d.skills.map((sk) => sk.std) : []))].filter((x) => contentOf(x));
+        const c = card("Pick your key words", codes.length ? "Words for the standards in your " + (L.length ? "lessons" : "test") + ". Tap the ones your lessons use, up to " + P.MAX_WORDS + "." : "Pick your lessons in part 1 to see words for their standards, or add your own."), W = D.doc.words, has = (w) => W.some((x) => x.toLowerCase() === w.toLowerCase()), shown = new Set();
+        const flip = (w) => { if (has(w)) D.doc.words = W.filter((x) => x.toLowerCase() !== w.toLowerCase()); else { if (W.length >= P.MAX_WORDS) { status(P.MAX_WORDS + " words is the most.", "bad"); return false; } D.doc.words = P.cleanWords(W.concat(w)); } touch(); return true; };
+        const chip = (w) => { const b = btn("tpWord", w, () => flip(w)); b.dataset.k = "w" + w; b.setAttribute("aria-pressed", String(has(w))); return b; };
+        codes.forEach((code) => { const v = contentOf(code).vocab.map((x) => x.term).filter((t) => t && !shown.has(t.toLowerCase()) && shown.add(t.toLowerCase())); if (!v.length) return; const g = el("div", "tpWk"), r = el("div", "tpWords"); g.append(el("b", null, code)); v.forEach((t) => r.append(chip(t))); g.append(r); c.append(g); });
+        const mine = W.filter((w) => !shown.has(w.toLowerCase())); if (mine.length) { const g = el("div", "tpWk"), r = el("div", "tpWords"); g.append(el("b", null, "Your own")); mine.forEach((w) => r.append(chip(w))); g.append(r); c.append(g); }
+        const f = el("form", "tpAdd"), l = el("label", "field"), i = el("input"); i.type = "text"; i.maxLength = 40; i.value = wordNew; i.dataset.k = "wnew"; i.oninput = () => { wordNew = i.value; }; l.append(el("span", null, "Add a word or symbol"), i); const add = el("button", "btn", "Add"); add.type = "submit"; f.append(l, add);
+        f.onsubmit = (e) => { e.preventDefault(); const w = P.cleanWords([wordNew])[0]; if (!w) return; if (has(w)) { wordNew = ""; draw(); } else { const keep = wordNew; wordNew = ""; if (!flip(w)) { wordNew = keep; } } }; c.append(f); out.append(c); if (!W.length) return;
+        const u = card("Who used them?", "AnchorBoard finds a word only where a student typed it: answers with no choices, and what they wrote on corrections. It can't read handwriting, so mark those yourself."); out.append(u);
+        if (!T.A) { testPick(u, T); return; } const S = usage(T); if (S.wait) { say(u, "Loading what they typed…"); return; } if (S.bad) { say(u, "Couldn't load everything they typed. Check your wifi and reload.", "tpWarn"); return; }
+        say(u, T.d.title + ": " + S.typed + " of " + kids(S.n) + " typed something in words.");
+        if (!S.focus.length) say(u, "Pick your three students in part 3 to mark the words you see in their work.");
+        W.forEach((w) => { const b = el("div", "tpQ"), h = el("div", "tpQh"), t = el("div", "tpWords"); t.setAttribute("role", "group"); t.setAttribute("aria-label", "Who used " + w); h.append(el("b", null, w), t); b.append(h);
+            S.focus.forEach((x) => { const typed = P.usesWord(x.texts, w), on = typed || x.marked.includes(w), y = btn("tpWord", "Student " + x.L + (typed ? ", typed it" : ""), () => { const k = T.id + "|" + per(), o = Object.assign({}, D.doc.used[k]); o[x.key] = x.marked.includes(w) ? x.marked.filter((z) => z !== w) : x.marked.concat(w); D.doc.used[k] = o; touch(); }); y.dataset.k = "u" + x.L + w; y.disabled = typed; y.setAttribute("aria-pressed", String(on)); t.append(y); });
+            b.append(el("p", "tpNote", S.count(w) + " of " + S.n + " in the class typed it.")); u.append(b); });
+        u.append(printRow("Print the key words", () => [{ id: "words", file: "Key words", build: () => wordSheet(T, S) }], "edTPA Key Words"));
+    }
+    /** What each finished student typed on the picked test and its corrections. */
+    function usage(T) {
+        const fix = T.d.fixId ? getDef(T.d.fixId) : false, fr = fix ? rowsOf(fix) : null; if (T.d.fixId && (fix === null || (fix && D.raw.get(fix.id) == null))) return { wait: 1 }; if (T.d.fixId && (fix === false || D.raw.get(fix.id) === false)) return { bad: 1 };
+        const rows = T.rows.filter((r) => r.per === per() && C.finished(T.d, r)), at = new Map((fr || []).map((r) => [C.markKey(r), r])), texts = new Map(rows.map((r) => [C.markKey(r), P.typedText(T.d, r, at.get(C.markKey(r)))])), used = D.doc.used[T.id + "|" + per()] || {};
+        return { n: rows.length, typed: [...texts.values()].filter((x) => x.length).length, count: (w) => [...texts.values()].filter((x) => P.usesWord(x, w)).length, focus: focusOf(T).filter((x) => texts.has(x.key)).map((x) => Object.assign({ texts: texts.get(x.key), marked: used[x.key] || [] }, x)) };
+    }
+    function wordSheet(T, S) {
+        const s = sheet("Key words", T.d.title + ". Typed: found in what students typed. Seen: marked by me from their work."), defs = new Map(); lessons().filter((x) => D.doc.seg.includes(x.id)).flatMap((x) => x.stds).concat(T.d.skills.map((sk) => sk.std)).forEach((code) => ((contentOf(code) || {}).vocab || []).forEach((v) => { if (!defs.has(v.term.toLowerCase())) defs.set(v.term.toLowerCase(), v.def); }));
+        table(s, ["Word", "Meaning", "Class"].concat(S.focus.map((x) => "Student " + x.L)), D.doc.words.map((w) => { const m = el("div"); m.append(defs.has(w.toLowerCase()) ? rich(fx(defs.get(w.toLowerCase()))) : "–"); return [w, m, S.count(w) + " of " + S.n + " typed it"].concat(S.focus.map((x) => (P.usesWord(x.texts, w) ? "Typed" : x.marked.includes(w) ? "Seen" : "–"))); })); return s;
+    }
+
+    // ---------- 6. video ----------
+    function drawVideo(out) {
+        const size = (D.rosters[per()] || []).filter(Boolean).length, c = card("Permission forms", per() + " period. Counts only. Keep the signed forms and the list of names off AnchorBoard."), g = el("div", "tpWho"), left = el("div", "tpNum"), warn = el("p", "tpWarn");
+        const nowP = () => P.permCounts(D.doc.perm[per()], size), tell = () => { const k = nowP(); left.replaceChildren(el("p", null, "Still out"), el("strong", null, String(k.out)), el("p", null, "of " + k.sent + " sent")); warn.textContent = k.say; warn.hidden = !k.say; };
+        [["sent", "Forms sent home"], ["yes", "Back, said yes"], ["no", "Back, said no"]].forEach(([k, t]) => { const l = el("label", "field"), i = el("input"); i.type = "number"; i.min = 0; i.max = 99; i.inputMode = "numeric"; i.value = (D.doc.perm[per()] || {})[k] || ""; i.placeholder = "0"; i.dataset.k = "p" + k;
+            i.oninput = () => { D.doc.perm[per()] = Object.assign({ sent: 0, yes: 0, no: 0 }, D.doc.perm[per()], { [k]: Math.max(0, Math.min(99, Math.round(+i.value) || 0)) }); quiet(); tell(); }; l.append(el("span", null, t), i); g.append(l); });
+        tell(); const lw = el("div", "tpNums"); lw.style.marginTop = "16px"; lw.append(left); c.append(g, lw, warn); say(c, "Anyone without a yes has to stay out of the video."); out.append(c);
+
+        const L = lessons().filter((x) => D.doc.seg.includes(x.id)), v = card("Clip log", "Watch your own recording and write down what happens and when. 1 or 2 clips, 3 to 15 minutes in all, each one unedited. AnchorBoard doesn't store the video."), total = el("p", "tpNote"); out.append(v);
+        const names = D.rosters[per()] || [], hasName = (t) => P.scrub(t, names) !== t, clip = (id) => D.doc.clips.find((x) => x.id === id), sum = () => { const t = P.clipsTotal(D.doc.clips); total.textContent = t.say ? (t.n ? "Total " + P.clockOf(t.n) + ". " : "") + t.say : ""; total.className = t.all && !t.ok ? "tpWarn" : "tpNote"; total.hidden = !t.say; pr(); };
+        const text = (label, val, k, max, set, ph) => { const l = el("label", "field"), i = el("input"); i.type = "text"; i.maxLength = max; i.value = val; i.dataset.k = k; i.autocomplete = "off"; if (ph) i.placeholder = ph; i.oninput = () => { set(i.value); quiet(); }; l.append(el("span", null, label), i); return l; };
+        const row = el("div"); let pr = () => {};
+        D.doc.clips.forEach((c0, j) => {
+            const id = c0.id, b = el("div", "tpLes"), t = el("div", "tpClip"), len = el("p", "tpNote"), l = el("label", "field"), s = el("select"); s.dataset.k = "cl" + id; b.append(el("b", null, "Clip " + (j + 1)));
+            [["", L.length ? "Pick a lesson" : "Pick your lessons in part 1"]].concat(L.map((x) => [x.id, DAYS[x.i].slice(0, 3) + " " + day(x.iso) + ", " + x.short])).forEach(([val, tx]) => { const o = el("option", null, tx); o.value = val; s.append(o); }); s.value = L.some((x) => x.id === c0.les) ? c0.les : ""; s.onchange = () => { clip(id).les = s.value; touch(); }; l.append(el("span", null, "Lesson"), s);
+            const show = () => { const z = P.clipLen(clip(id)); len.textContent = z.n ? "Length " + P.clockOf(z.n) + "." : z.say; len.hidden = !len.textContent; sum(); };
+            t.append(l, text("Starts at", c0.a, "ca" + id, 10, (x) => { clip(id).a = x; show(); }, "12:30"), text("Ends at", c0.b, "cb" + id, 10, (x) => { clip(id).b = x; show(); }, "19:45")); b.append(t, len);
+            c0.n.forEach((n0, q) => { const r = el("div", "tpNoteRow"), w = el("p", "tpWarn", "That looks like a student's name. It prints as [name]."); w.hidden = !hasName(n0.x);
+                r.append(text("Time", n0.t, "nt" + id + q, 10, (x) => { clip(id).n[q].t = x; }, "14:05"), text("What happens", n0.x, "nx" + id + q, 400, (x) => { clip(id).n[q].x = x; w.hidden = !hasName(x); }), btn("btn ghost", "Remove", () => { const n = clip(id).n[q]; if ((n.x.trim() || n.t.trim()) && !confirm("Remove this note?")) return; clip(id).n.splice(q, 1); touch(); })); b.append(r, w); });
+            const k = el("div", "tpRow"), add = btn("btn", "Add a note", () => { clip(id).n.push({ t: "", x: "" }); touch(); const n = document.querySelector('[data-k="nt' + id + (clip(id).n.length - 1) + '"]'); if (n) n.focus(); }); add.dataset.k = "na" + id; add.disabled = c0.n.length >= P.MAX_NOTES; k.append(add, btn("btn ghost", "Remove clip " + (j + 1), () => { if (!confirm("Remove clip " + (j + 1) + " and its notes?")) return; D.doc.clips = D.doc.clips.filter((x) => x.id !== id); touch(); })); b.append(k); v.append(b);
+            show();
+        });
+        if (D.doc.clips.length < P.MAX_CLIPS) { const k = el("div", "tpRow"), a = btn("btn", D.doc.clips.length ? "Add a second clip" : "Add a clip", () => { D.doc.clips.push({ id: "c" + Date.now().toString(36), les: "", a: "", b: "", n: [] }); touch(); }); a.dataset.k = "cadd"; k.append(a); v.append(k); }
+        total.style.marginTop = "16px"; v.append(total); say(v, "Before you submit, check that your face shows in the video and that nobody says a last name, the school or the state.");
+        pr = () => row.replaceChildren(printRow("Print the clip log", () => [{ id: "clips", file: "Clip log", build: () => clipSheet(L, names) }], "edTPA Clip Log", D.doc.clips.length ? "" : "Add a clip first.")); v.append(row); sum();
+    }
+    function clipSheet(L, names) {
+        const s = sheet("Clip log", ""), t = P.clipsTotal(D.doc.clips); if (t.all) s.append(el("p", null, "Total " + P.clockOf(t.n)));
+        D.doc.clips.forEach((c, j) => { const x = L.find((y) => y.id === c.les), z = P.clipLen(c), n = P.notesInOrder(c); s.append(el("h2", null, "Clip " + (j + 1)), el("p", null, [x ? DAYS[x.i] + ", " + day(x.iso) + ": " + x.short : "", z.n ? P.clockOf(P.secsOf(c.a)) + " to " + P.clockOf(P.secsOf(c.b)) + ", " + P.clockOf(z.n) + " long" : ""].filter(Boolean).join(". ")));
+            if (n.length) table(s, ["Time", "What happens"], n.map((y) => [P.secsOf(y.t) != null ? P.clockOf(P.secsOf(y.t)) : y.t || "–", P.scrub(y.x, names)])); }); return s;
+    }
+
     // ---------- the page ----------
     function draw() {
         clearTimeout(drawT); if (!D.doc) return; const a = document.activeElement, had = a && a.dataset ? a.dataset.k : "", y = scrollY;
         const pl = el("label", "field"), ps = el("select"); ps.dataset.k = "per"; pl.append(el("span", null, "Class"), ps); PER.forEach(([p, c]) => { const o = el("option", null, p + " period, " + ((STANDARDS[c] || {}).label || c)); o.value = p; ps.append(o); }); ps.value = per();
         ps.onchange = () => { if (CLS[ps.value] !== CLS[per()]) { D.doc.seg = []; D.doc.mats = {}; } D.doc.per = ps.value; touch(); }; $("perPick").replaceChildren(pl);
-        const run = P.checkRun(D.doc.seg, lessons()), tm = P.testsFor(D.index, per()).find((m) => m.id === D.doc.asg), nf = ((tm && D.doc.focus[tm.id + "|" + per()]) || []).filter(Boolean).length, sub = { les: run.n ? run.n + (run.n === 1 ? " lesson picked" : " lessons picked") : "Pick 3 to 5", test: tm ? tm.title : "Pick one", kids: nf + " of 3 picked" };
+        const run = P.checkRun(D.doc.seg, lessons()), tm = P.testsFor(D.index, per()).find((m) => m.id === D.doc.asg), nf = ((tm && D.doc.focus[tm.id + "|" + per()]) || []).filter(Boolean).length, sub = { les: run.n ? run.n + (run.n === 1 ? " lesson picked" : " lessons picked") : "Pick 3 to 5", test: tm ? tm.title : "Pick one", kids: nf + " of 3 picked", after: tm && D.doc.again[tm.id] ? "Second test picked" : "Pick the second test", words: D.doc.words.length ? D.doc.words.length + (D.doc.words.length === 1 ? " word" : " words") : "Pick your words", video: D.doc.clips.length ? D.doc.clips.length + (D.doc.clips.length === 1 ? " clip" : " clips") : "Forms and clip log" };
         $("steps").replaceChildren(...STEPS.map(([k, t]) => { const b = btn(null, null, () => { step = k; remember(k); draw(); scrollTo(0, 0); }); b.dataset.k = "s" + k; b.setAttribute("aria-pressed", String(k === step)); b.append(el("b", null, t), el("small", null, sub[k])); return b; }));
-        const out = el("div"); ({ les: drawLessons, test: drawTest, kids: drawKids })[step](out); $("out").replaceChildren(...out.childNodes);
+        const out = el("div"); ({ les: drawLessons, test: drawTest, kids: drawKids, after: drawAfter, words: drawWords, video: drawVideo })[step](out); $("out").replaceChildren(...out.childNodes);
         if (had) { const n = [...document.querySelectorAll(".tp [data-k]")].find((x) => x.dataset.k === had); if (n) n.focus({ preventScroll: true }); } scrollTo(0, y);
     }
     draw();
