@@ -17,7 +17,7 @@ import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import { mountBuddyLobby } from "./buddyLobby.js?v=3";   // Dec 18: the class waiting room (walk around before the game)
+import { mountBuddyLobby } from "./buddyLobby.js?v=4";   // Dec 18: the class waiting room (walk around before the game)
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
@@ -233,8 +233,16 @@ async function signIn() {
     if (auth.currentUser) return auth.currentUser.uid;
     const c = await signInAnonymously(auth); return c.user.uid;
 }
-async function join(code) {
-    ST.err = ""; ST.busy = true; draw();
+/** Dec 22: listen to the same game again, as the same guest, with this screen left as it is. */
+async function rejoin(code) {
+    for (let i = 0; i < 20 && !(auth.currentUser && auth.currentUser.uid === ST.uid); i++) await new Promise((r) => setTimeout(r, 250));
+    if (ST.code !== code) return;
+    if (LB) { stopLobby(); sig = ""; }   // the waiting room stopped hearing the class too: it opens again with the next news
+    if (auth.currentUser && auth.currentUser.uid === ST.uid) return join(code, true);
+    ST.step = "code"; ST.pick = null; ST.view = "q"; ST.sentQ = -1; ST.sentK = 0; join(code);   // another guest now: pick the name again
+}
+async function join(code, same) {
+    if (!same) { ST.err = ""; ST.busy = true; draw(); }
     try { ST.uid = await signIn(); }
     catch (e) {
         ST.busy = false;
@@ -242,8 +250,7 @@ async function join(code) {
         draw(); return;
     }
     if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe();
-    ST.code = code; ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false; MP.reset();
-    ST.be = await whereIs(code);
+    ST.code = code; if (!same) { ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false; MP.reset(); ST.be = await whereIs(code); }
     if (ST.code !== code) return;   // another code was typed meanwhile
     unsubRoom = listenTo("room", code, ST.uid, (s) => {
         ST.busy = false;
@@ -273,7 +280,12 @@ async function join(code) {
         if (!ST.me && ST.room.status === "done") { ST.err = "That game has ended."; ST.step = "code"; ST.code = ""; stopAll(); }
         else if (ST.step === "code") ST.step = "name";
         draw();
-    }, () => { ST.busy = false; ST.err = "Couldn't open that game. Check the code."; ST.step = "code"; ST.code = ""; stopAll(); draw(); });
+    }, () => {
+        /* Dec 22: opening this page in a second tab can sign the first one out for a moment (the sign-in is moved between
+           the browser's two stores), which ends its listening. A student in a game is put straight back, up to 5 times. */
+        clearTimeout(ST.agT); if (ST.hadMe && ST.code === code && (ST.again = (+ST.again || 0) + 1) <= 5) { setTimeout(() => { if (ST.code === code) rejoin(code); }, 700 * ST.again); return; }
+        ST.busy = false; ST.err = "Couldn't open that game. Check the code."; ST.step = "code"; ST.code = ""; stopAll(); draw();
+    });
     unsubMe = listenTo("me", code, ST.uid, (s) => {
         if (!s.exists()) {
             // Closing the room deletes this first and the room a moment later, so wait before saying the name was freed.
@@ -286,6 +298,7 @@ async function join(code) {
         // Dec 1 audit: Send it back and the exit ticket open on their question, not behind an old screen (a cracked vault,
         // a hack result, their last answer's result with a Hack button).
         { const ph = d.status + (d.exit ? "x" : "") + (d.redo ? "r" : ""); if (ST.phase && ph !== ST.phase && (d.exit || d.redo)) { ST.view = "q"; ST.sentQ = -1; ST.sentK = 0; ST.err = ""; if (d.hit) ST.seenHit = d.hit.at; } ST.phase = ph; }
+        if (ST.again) { clearTimeout(ST.agT); ST.agT = setTimeout(() => { ST.again = 0; }, 30000); }   // back and steady
         ST.me = d; ST.hadMe = true; ST.busy = false; ST.err = ""; remember(d); MP.onMe(d);
         if (ST.skinsSeen == null) ST.skinsSeen = V.skinsOpen(d.top);
         if (d.hit && d.hit.at > ST.seenHit && d.need) { ST.view = "hit"; }

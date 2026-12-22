@@ -10,8 +10,8 @@
 ========================================== */
 import * as SC from "./storeCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import * as Cel from "./hubCelebrate.js?v=2";
-import * as C3 from "./char3d.js?v=1";
+import * as Cel from "./hubCelebrate.js?v=3";
+import * as C3 from "./char3d.js?v=3";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn, title) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; if (title) { b.title = title; b.setAttribute("aria-label", title); } return b; };

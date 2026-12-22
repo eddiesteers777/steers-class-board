@@ -81,6 +81,8 @@ function codeMatches(code, k) {
  *          tx(path, fn(current) => ({ data, out })) }   data null = leave the document as it is
  * opts:  { now(), approved(token), scoring() -> Promise<{ C, E }> (the teacher page's scoring code; default ./shared) }
  */
+/** Dec 22: a side save that failed (tokens, the class boss) goes in the server's log. It used to vanish: tokens never saved for four days and nothing said so. No names or answers. */
+const oops = (what, e) => console.error("hub side save failed: " + what, (e && (e.code || e.message)) || e);
 export function makeHub(store, opts = {}) {
     const now = opts.now || Date.now;
     const cache = new Map();
@@ -324,7 +326,7 @@ export function makeHub(store, opts = {}) {
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
             const [items, me, pd, tc, bd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null),
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
-            const tk = await claimTokens(x, k, items, bd).catch(() => Object.assign(K.tkSlim(k.tk), { got: [] }));   // a failure here never stops the page
+            const tk = await claimTokens(x, k, items, bd).catch((e) => (oops("tokens for work", e), Object.assign(K.tkSlim(k.tk), { got: [] })));   // a failure here never stops the page
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
             return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), tk, now: t, lb: await labelOf(tc, x.per),
                 hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until } };
@@ -391,7 +393,7 @@ export function makeHub(store, opts = {}) {
                         const r = K.bossHit(cur, hp, K.weekOf(day), day, x.nm, key, out.hits, now());
                         return r.hit > 0 ? { data: r.boss, out: r.hit } : { data: null, out: 0 };
                     });
-                } catch (e) { boss = 0; }
+                } catch (e) { oops("class boss", e); boss = 0; }
             }
             // Dec 17 (tokens): personal bests in this save earn tokens, on the student's own hubKids document
             let tk = null;
@@ -402,7 +404,7 @@ export function makeHub(store, opts = {}) {
                         const r = K.tkPb(cur.tk, out.pb, day, now());
                         return r.got.length ? { data: Object.assign({}, cur, { tk: r.tk }), out: Object.assign(K.tkSlim(r.tk), { got: r.got }) } : { data: null, out: null };
                     });
-                } catch (e) { tk = null; }
+                } catch (e) { oops("tokens for a best", e); tk = null; }
             }
             return Object.assign({ ok: true, xp: out.xp, me: K.slimKid(out.kid), boss }, tk ? { tk } : {});
         },

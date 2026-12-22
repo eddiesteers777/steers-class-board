@@ -30,7 +30,7 @@
 ========================================== */
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
-import * as Cel from "./hubCelebrate.js?v=2";
+import * as Cel from "./hubCelebrate.js?v=3";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -238,7 +238,7 @@ export function makeBlitz(ctx) {
         const facts = el("div", "ar-facts");
         [["Your best", String(one(Math.max(B.was, B.pm)))], ["This run", String(B.pm)], ["XP", "+" + B.xp]].forEach(([k, v], i) => { const f = el("div", "ar-fact" + (i === 0 && B.best ? " pb" : "")); f.append(el("b", null, v), el("span", null, k)); facts.append(f); });
         const note = !sc.n ? "No answers that time. Try again!" : B.tg ? (B.dy ? "It counts as today's try too. " : "") + "Your hits are on their way to the boss." : B.dy
-            ? (B.goal ? (goalMet ? "Goal met: today's goal was " + B.goal + " a minute. " : "Today's goal is " + B.goal + " a minute. ") : "") + "It's on today's leaderboard."
+            ? (B.goal ? (goalMet ? "Goal met: today's goal was " + B.goal + " a minute. " : "Today's goal is " + B.goal + " a minute. ") : "") + "It goes on today's leaderboard when it saves."
             : (B.best && B.was ? "Up from " + one(B.was) + " a minute. " : "") + "It saves when you leave the Arcade.";
         t.append(facts, el("p", "ar-overnote", note));
         const b = el("div", "ar-overbtns"), set = B.set, dl = B.dy && ctx.daily ? ctx.daily() : null;
