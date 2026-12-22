@@ -5,9 +5,9 @@
    move (claim a land, fire, buy, go up), and Game over. Every move is only a request; the teacher's Remote decides.
    The move panel (#mdplay) is updated in place, so a classmate's battle never closes it or loses a pick.
 ========================================== */
-import * as MC from "./modeCore.js?v=2";
+import * as MC from "./modeCore.js?v=3";
 import { LANDS } from "./islandMap.js?v=1";
-import { islandMap, img, el, move, calm } from "./modeArt.js?v=2";
+import { islandMap, img, el, move, calm } from "./modeArt.js?v=3";
 
 let C = null, ST = null, PN = null;   // PN: the panel on screen { el, key, paint, result }
 const MS = { sent: 0, seen: 0, sel: -1, n: 0, note: "", bad: false, tm: 0, last: "" };
