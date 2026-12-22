@@ -56,14 +56,10 @@ body.vrgame .pmain{padding-top:10px}
 .pqcard.folded .pvfold svg{transform:rotate(180deg)}
 .pqcard.folded{width:auto!important}
 .pqcard.folded .pqleft>:not(.pqtop){display:none}
-/* the pen rail: a glass bar along the bottom of the pad (it was a column on the left), clear of the problem card */
-.pvstage .ppaper .wbrail{top:auto;bottom:10px;left:50%;transform:translateX(-50%);flex-direction:row;padding:.25em .4em;border-radius:.9em;
-  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.86);border:1px solid rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 14px 40px rgba(2,8,26,.35)}
-.pvstage .ppaper .wbrail .rsep{width:.06em;height:1.2em;margin:0 .12em}
-.pvstage .ppaper .wbrail .rsw{grid-template-columns:repeat(4,1fr);padding:0 .1em}
+/* the pen bar (css/padbar.css) sits along the bottom of the pad, clear of the problem card */
 @media (min-width:1040px){
-  .pvstage .ppaper .wbrail{left:calc(50% + (min(clamp(360px,32vw,520px),46%) + 12px) / 2)}
-  .pvstage:has(.pqcard.folded) .ppaper .wbrail{left:50%}
+  .pvstage .ppaper .padbar{left:calc(50% + (min(clamp(360px,32vw,520px),46%) + 12px) / 2);max-width:calc(100% - min(clamp(360px,32vw,520px),46%) - 28px)}
+  .pvstage:has(.pqcard.folded) .ppaper .padbar{left:50%;max-width:calc(100% - 16px)}
 }
 .pvstage .pmathtray,.pvstage .mtray{bottom:4.2em}
 /* the answer strip */
@@ -139,7 +135,7 @@ body.vrgame .pmain{padding-top:10px}
   .pvstage{flex-direction:column;gap:6px}
   .pcard.vrq .pqcard.fit{position:static;width:auto;max-height:none;flex:none;padding:10px 12px;border-radius:14px;order:-1}
   .pvstage>.ppaper{border-radius:14px;min-height:150px}
-  .pvstage .ppaper .wbrail{bottom:6px}
+  .pvstage .ppaper .padbar{bottom:6px}
   .pvfold{display:none}
   .pvdock{padding:8px;border-radius:14px}
   .pvdock .pform.ans{flex-direction:column;align-items:stretch;gap:6px}

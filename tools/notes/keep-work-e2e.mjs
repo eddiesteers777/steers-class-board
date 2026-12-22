@@ -82,7 +82,7 @@ const sendQ = async (q, a) => {
   await R.click(".lntab:has-text('Send')"); await sleep(300); await R.click(".lnways .lnsegb:has-text('Type one')"); await R.fill("textarea.lnq", q); await R.fill(".lnkey", a);
   await R.click("#notesPanel button:has-text('Send to every Chromebook')");
 };
-const draw = async (pg) => { const bb = await (await pg.$("#padhost canvas.padcv")).boundingBox(), x = bb.width > 700 ? 640 : 30; for (const y of [70, 130]) { await pg.mouse.move(bb.x + x, bb.y + y); await pg.mouse.down(); await pg.mouse.move(bb.x + x + 220, bb.y + y + 40, { steps: 10 }); await pg.mouse.up(); } };
+const draw = async (pg) => { const bb = await (await pg.$("#padhost")).boundingBox(), x = bb.width > 700 ? 640 : 30; for (const y of [70, 130]) { await pg.mouse.move(bb.x + x, bb.y + y); await pg.mouse.down(); await pg.mouse.move(bb.x + x + 220, bb.y + y + 40, { steps: 10 }); await pg.mouse.up(); } };
 const ink = (pg) => pg.evaluate(() => { const c = document.querySelector("canvas.padcv"); if (!c) return 0; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
 const typed = (pg) => pg.inputValue(".pform.ans .ptext");
 const notesDoc = () => get("teacher/" + uid + "/games/notes");

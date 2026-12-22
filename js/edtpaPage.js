@@ -13,7 +13,7 @@
 import * as P from "./edtpaCore.js?v=6";
 import * as C from "./assignCore.js?v=52";
 import * as Sync from "./asgSync.js?v=37";
-import * as W from "./padWork.js?v=4";
+import * as W from "./padWork.js?v=5";
 import { drawPaper } from "./padPaper.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import { contentOf, fx } from "./stdContent.js?v=2";
@@ -39,10 +39,10 @@ export async function mountEdtpa() {
     const demo = new URLSearchParams(location.search).has("demo");
     if (!demo) await import("./caleraOnly.js?v=1");
     const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
-    const { WEEKS: PUB, PERIODS: PER } = demo ? await import("./edtpaDemo.js?v=2") : await import("../data/weeks.js?v=64");
+    const { WEEKS: PUB, PERIODS: PER } = demo ? await import("./edtpaDemo.js?v=3") : await import("../data/weeks.js?v=64");
     const CLS = Object.fromEntries(PER), status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
     const user = await store.ready(); if (!user) { location.replace("login.html"); return; }
-    const rooms = demo ? await (await import("./edtpaDemo.js?v=2")).seed(store) : store.rooms;
+    const rooms = demo ? await (await import("./edtpaDemo.js?v=3")).seed(store) : store.rooms;
     $("who").textContent = demo ? "Sample class, nothing is saved" : "For teachers";
 
     const D = { doc: null, rosters: {}, weeks: demo ? PUB : savedWeeks(PUB, user.uid), plans: {}, index: null, defs: new Map(), raw: new Map(), kid: new Map(), logs: new Map() };

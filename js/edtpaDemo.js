@@ -1,7 +1,7 @@
 /* Anchor Board — the made-up class for edtpa.html?demo. No real students; nothing is saved. */
 import week4 from "../data/week4.js?v=58";
 import week5 from "../data/week5.js?v=58";
-import { encode } from "./padWork.js?v=4";
+import { encode } from "./padWork.js?v=5";
 
 export const WEEKS = [week4, week5];
 export const PERIODS = [["1st", "8th"], ["2nd", "8th"]];
