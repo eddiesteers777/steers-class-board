@@ -25,7 +25,9 @@ import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=4";
 import * as PC from "./profileCore.js?v=2";
 import * as FSC from "./fsCount.js?v=1";
-import * as AC from "./arenaCore.js?v=2";
+import * as AC from "./arenaCore.js?v=3";
+import * as WC from "./wickCore.js?v=1";   // Dec 21: Wickwood
+import * as Buddy from "./buddy.js?v=2";
 import * as TJ from "./teachJoin.js?v=2";   // Dec 18: Teacher sign-in
 import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
 
@@ -37,6 +39,7 @@ const STALE = 20000;         // a referee that hasn't checked in for this long c
 const HB_MS = 8000;          // the referee checks in this often (its saved copy, in the Realtime Database)
 const HOST_MS = 4000;        // changes to the saved copy are bundled this long
 const STAGE_MS = 1000;       // the board's scoreboard changes at most once a second
+const WICK_MS = 10000, WICK_WRAP = 4500;   // Wickwood: everything this Remote saves goes in one save this often; how long it waits for the last drop-offs when time is up
 const LEFT_OPEN = 24 * 3600 * 1000;
 const SETUP_KEY = "anchorboard-arena-setup";
 
@@ -54,7 +57,7 @@ let hostT = 0, hostDirty = false, lastHost = 0, stageT = 0, stageDirty = false, 
 const draft = { game: "drop", fmt: "duel", mins: 10, names: "roster", board: true, prof: true, snd: true, fs: true };
 try { const k = JSON.parse(localStorage.getItem(SETUP_KEY) || "null"); if (k && typeof k === "object") Object.keys(draft).forEach((f) => { if (typeof k[f] === typeof draft[f]) draft[f] = k[f]; }); } catch (e) { /* none saved yet */ }
 if (!AC.GAMES.some((g) => g[0] === draft.game)) draft.game = "drop";
-if (!AC.FORMATS.some((f) => f[0] === draft.fmt)) draft.fmt = "duel";
+if (!AC.formatsOf(draft.game).some((f) => f[0] === draft.fmt)) draft.fmt = draft.game === "wick" ? "ffa" : "duel";
 const keepDraft = () => { try { localStorage.setItem(SETUP_KEY, JSON.stringify(draft)); } catch (e) { /* private window */ } };
 
 export function mountArena(api) { L = api; }
@@ -121,7 +124,7 @@ async function resume() {
 }
 function stopHost() {
     hosting = false; if (unsubP) { unsubP(); unsubP = null; } listenFor = "";
-    clearTimeout(hostT); hostT = 0; clearTimeout(stageT); stageT = 0; hostDirty = stageDirty = false;
+    clearTimeout(hostT); hostT = 0; clearTimeout(stageT); stageT = 0; clearTimeout(wickT); wickT = 0; hostDirty = stageDirty = false;
     if (PT) { const c = vFor; vFor = ""; watchStage(c); }   // follow the scoreboard again
 }
 function loadPf() {
@@ -148,6 +151,7 @@ function hostCopy() { const o = Object.assign({}, G); delete o.qs; o.hb = Date.n
 /** The referee's copy (rooms/{code}/s/_host): bundled, or at once. */
 function saveHost(now) {
     if (!hosting || !G) return;
+    if (wick() && G.status === "play" && !now) { wickSave(); return; }   // Dec 21: goes with the scoreboard, in one save
     hostDirty = true;
     if (!now && hostT) return;
     clearTimeout(hostT); hostT = 0;
@@ -162,9 +166,21 @@ function checkIn() {
     if (!hosting || !G) return; lastHb = Date.now();
     L.RT().save("rooms/" + G.code + "/s/_hb", { hb: lastHb, host: G.host, tk: +G.tk || 0 }).catch(() => {});
 }
+/** Wickwood: the scoreboard, this Remote's backup and its check-in, together in one save, at most every 10 seconds and only when something changed. */
+const wick = () => !!G && G.game === "wick";
+let wickT = 0, lastWick = 0;
+function wickSave() {
+    if (wickT) return;
+    wickT = setTimeout(() => {
+        wickT = 0; if (!hosting || !wick() || G.status !== "play") return; lastWick = lastHb = lastHost = lastStage = Date.now(); SV = stageDoc();
+        L.RT().many([{ path: "rooms/" + G.code + "/v", data: SV }, { path: "rooms/" + G.code + "/s/_host", data: hostCopy() }, { path: "rooms/" + G.code + "/s/_hb", data: { hb: lastHb, host: G.host, tk: +G.tk || 0 } }]).catch((e) => { note = "Could not save the game (" + why(e) + ")."; panel(); });
+        A().redraw();
+    }, Math.max(0, WICK_MS - (Date.now() - lastWick)));
+}
 /** The board's scoreboard (rooms/{code}/v): at most once a second. */
 function flushStage(now) {
     if (!hosting || !G) return;
+    if (wick() && G.status === "play" && !now) { wickSave(); return; }
     stageDirty = true;
     if (!now && stageT) return;
     clearTimeout(stageT); stageT = 0;
@@ -179,9 +195,13 @@ function roomDoc() {
         game: G.game, fmt: G.fmt, ends: G.ends || 0, paused: +G.paused || 0, fs: G.opts.fs !== false, snd: G.opts.snd !== false, work: false, at: Date.now() };
 }
 const everyone = () => { const s = new Set(Object.keys(G.players)); s.add("room"); return s; };
+let joinT = 0, joinOut = new Set();
 /** Send the room and each named student's view, then mark the copies to save. */
-function send(out) {
+function send(out, now) {
     if (!G || !hosting) return;
+    if (wick() && G.status === "lobby" && !now) {   // Dec 21: a class joining Wickwood: everyone who came in within the same second is answered in one save
+        out.forEach((x) => joinOut.add(x)); if (!joinT) joinT = setTimeout(() => { joinT = 0; const o = joinOut; joinOut = new Set(); if (hosting && G) send(o, true); }, 1000); bump(); return;
+    }
     if (out.size) {
         const ord = rankedIds(), list = [], named = [];
         if (out.has("room")) list.push({ path: "rooms/" + G.code, data: roomDoc() });
@@ -208,6 +228,7 @@ const qOf = (p) => G.qs[p.ord[p.qn % p.ord.length]];
 function order() { const o = G.qs.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
 function newBoard(rg) {
     if (G.game === "drop") return { c: AC.emptyDrop(), nx: AC.bag(rg) + AC.bag(rg), pc: 0 };
+    if (G.game === "wick") return WC.fresh(G.qs.length, rg.r);
     if (G.game === "merge") return { c: AC.newMerge(rg), sc: 0, bt: 1, rs: 0, mv: 0 };
     return { c: AC.emptyGrid(), m: "", sc: 0, bc: 0, bm: 0 };
 }
@@ -220,17 +241,33 @@ const boardOf = (p) => (sh() ? teamBoard(+p.tm || 0) : p.b);
 function feed(f) { G.feed = (G.feed || []).concat([Object.assign({ t: Date.now() }, f)]).slice(-14); }
 
 function handle(id, d, out) {
-    let p = P(id);
+    let p = P(id); const fresh = !p;
     if (!p) { p = join(id, d, out); if (!p) return; }
     if (typeof d.fs === "string" && d.fs !== p.fs && FSC.parse(d.fs)) p.fs = d.fs;   // times out of full screen (teacher only)
     const a = d.a;
     if (a && (+a.n || 0) > (+p.sa || 0)) { p.sa = +a.n; answer(id, p, a, out); }
+    if (wick()) { const news = wickHear(id, p, d); if (!fresh && !news) return; out.add(id); return; }   // Dec 21: nothing goes back for a drop-off; the scoreboard shows it
     const mv = d.mv;
     if (mv && (+mv.n || 0) > (+p.mn || 0)) {
         AC.decMoves(G.game, mv.d, +mv.n).forEach((m) => { if (m.n > p.mn) { p.mn = m.n; move(id, p, m, out); } });
         p.mn = Math.max(p.mn, +mv.n);
     }
     out.add(id);
+}
+/** Wickwood: a student's list of what happened since their last save. Every answer, spark, find and price is worked out again here. True when they need a new copy of their game. */
+function wickHear(id, p, d) {
+    if (typeof d.lk === "string" && d.lk && Buddy.validLook(d.lk) && d.lk !== p.lk) p.lk = d.lk;
+    const t = d.tl; if (!t || !p.b || +t.n === p.tn || G.status !== "play") return false; p.tn = +t.n;
+    const was = p.b.up.l;
+    const ok = WC.catchUp(p.b, t, G.qs, (r) => {
+        if (r.k === "a") { p.lg = (p.lg || []).concat([r.ok ? { i: r.q, ok: 1 } : { i: r.q, ok: 0, y: String(r.typed).slice(0, 40) }]).slice(-150); }
+        else if (r.k === "d") G.tot = (+G.tot || 0) + r.gain;
+    });
+    p.sc = p.b.sc; p.r = p.b.r; p.n = p.b.n; p.st = p.b.st; p.best = p.b.best;
+    if (p.b.up.l > was) feed({ k: "lan", who: id, v: p.b.up.l });
+    const lit = Math.max(+G.lit || 0, WC.litOf(G.tot, G.goal || 1)); if (lit > (+G.lit || 0)) { G.lit = lit; feed({ k: "lamp", v: lit }); }
+    if (!ok) { p.tn = 0; p.rz = (+p.rz || 0) + 1; return true; }   // the list didn't fit: their page starts again from this copy
+    return false;
 }
 function join(id, d, out) {
     const tch = d.tp != null && d.ni == null && !d.nm;
@@ -264,6 +301,7 @@ function join(id, d, out) {
         ko: 0, to: 0, gs: 0, gr: 0, ln: 0, lb: "", tm: 0, sn: 0, fb: null, ev: null, at: Date.now(), rg };
     p.av = kid && Number.isInteger(kid.av) && kid.av < PC.avatarsOpen(kid.xp) ? kid.av : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0)));
     if (!sh()) p.b = newBoard(rg);
+    if (wick()) { p.lk = kid && kid.lk && Buddy.validLook(kid.lk) ? kid.lk : Buddy.seedLook(nm); if (G.status === "play" && G.t0) G.goal = Math.max(+G.goal || 0, WC.goalFor(Object.keys(G.players).length, G.opts.mins)); }
     if (ni >= 0) G.taken = (G.taken || []).concat([ni]);
     seat(id, out);
     feed({ k: "join", who: id }); out.add("room");
@@ -384,7 +422,7 @@ function gridMove(id, p, m, out) {
 /* ---------- what each screen may see ---------- */
 /** A board for a student's screen: never the mines. */
 function boardView(b) {
-    if (!b) return null;
+    if (!b || G.game === "wick") return null;
     if (G.game === "drop") return { c: b.c, nx: String(b.nx || "").slice(0, 2) };
     if (G.game === "merge") return { c: b.c, bt: +b.bt || 0, rs: +b.rs || 0, sc: +b.sc || 0, lm: b.lm || null };
     return { c: b.c, bc: +b.bc || 0, sc: +b.sc || 0, lm: b.lm || null };
@@ -422,6 +460,7 @@ function view(id, ord) {
     const v = { n: p.sn, k: "arena", status: G.status, title: G.title, game: G.game, fmt: G.fmt, nm: p.nm, av: p.av, ends: G.ends || 0, paused: +G.paused || 0,
         sc: p.sc, r: p.r, of: p.n, st: p.st, best: p.best, rank, players: ord.length, tk: p.tk, cd: +p.cd || 0, mn: p.mn, ko: p.ko, ln: p.ln, to: p.to,
         q: q ? { n: p.qn, c: q.c, t: q.q, f: F.formOf(q), ch: q.ch || null } : null, fb: p.fb || null, ev: p.ev || null, me: boardView(boardOf(p)), opp: null, tm: null };
+    if (wick()) { v.no = p.no; v.lk = p.lk || ""; v.rz = +p.rz || 0; v.q = null; if (G.status === "play") { v.wk = p.b; v.qs = G.qs.map((x, i) => WC.hide(x, i, F.formOf(x))); } else if (G.status === "done") v.wt = { tot: p.b.tot, dr: p.b.dr, up: p.b.up, lit: +G.lit || 0, all: +G.tot || 0 }; }
     if (G.fmt === "duel") v.opp = (AC.matchOf(G.matches, id) || []).filter((x) => x !== id && P(x)).map((x) => { const o = P(x); return { nm: o.nm, av: o.av, sc: o.sc, ko: o.ko, ln: o.ln, b: boardView(o.b) }; });
     if (G.fmt === "teams") {
         const ts = teamRows(), at = ts.findIndex((t) => t.t === (+p.tm || 0)), me = ts[at];
@@ -444,22 +483,26 @@ function feedText(f) {
     if (f.k === "ko") return who + " scored a KO! +" + AC.KO_PTS;
     if (f.k === "tile") return (f.t >= 0 ? team(f.t) : who) + " made a " + AC.tileOf(f.v) + "!";
     if (f.k === "clear") return (f.t >= 0 ? team(f.t) : who) + " cleared a grid! +" + AC.CLEAR_PTS;
+    if (f.k === "lan") return who + " opened " + WC.AREAS[Math.max(0, f.v - 1)].n;
+    if (f.k === "lamp") return f.v >= WC.LAMPS ? "The whole valley is lit!" : "Lamp " + f.v + " of " + WC.LAMPS + " is on";
     if (f.k === "start") return "Game on!";
     if (f.k === "end") return "Game over";
     return "";
 }
-const STAGE_FEED = new Set(["line", "ko", "tile", "clear", "start", "end"]);
+const STAGE_FEED = new Set(["line", "ko", "tile", "clear", "lan", "lamp", "start", "end"]);
 /** A board for the projected screen: a dug mine shows like a flag, so no one's miss is on the board. */
 const stageBoard = (b) => (!b ? "" : G.game === "grid" ? String(b.c).replace(/x/g, "f") : String(b.c));
-function statOf(p) { return G.game === "drop" ? { ln: p.ln, ko: p.ko } : G.game === "merge" ? { bt: p.b ? +p.b.bt || 0 : 0 } : { bc: p.b ? +p.b.bc || 0 : 0 }; }
+function statOf(p) { return G.game === "wick" ? {} : G.game === "drop" ? { ln: p.ln, ko: p.ko } : G.game === "merge" ? { bt: p.b ? +p.b.bt || 0 : 0 } : { bc: p.b ? +p.b.bc || 0 : 0 }; }
 function stageDoc() {
     const ord = rankedIds(), s = sh(), duelBoards = (G.matches || []).length <= 8;
     G.vn = (+G.vn || 0) + 1;
     const d = { n: G.vn, code: G.code, status: G.status, title: G.title, game: G.game, fmt: G.fmt, ends: G.ends || 0, paused: +G.paused || 0, names: !!G.opts.board, np: ord.length,
         feed: (G.feed || []).filter((f) => STAGE_FEED.has(f.k)).slice(-6).map((f) => ({ t: f.t, k: f.k, x: feedText(f) })).filter((f) => f.x) };
-    if (G.fmt === "ffa") d.lead = ord.slice(0, 10).map((p, i) => Object.assign({ nm: boardName(p.id), sc: p.sc, av: p.av }, statOf(p), i < 6 ? { b: stageBoard(p.b) } : {}));
+    if (G.fmt === "ffa") d.lead = ord.slice(0, 10).map((p, i) => Object.assign({ nm: boardName(p.id), sc: p.sc, av: p.av }, statOf(p), i < 6 && !wick() ? { b: stageBoard(p.b) } : {}));
     if (G.fmt === "duel") d.duels = (G.matches || []).map((m) => m.filter((id) => P(id)).map((id) => Object.assign({ nm: boardName(id), sc: P(id).sc, ko: P(id).ko }, statOf(P(id)), duelBoards ? { b: stageBoard(P(id).b) } : {}))).filter((m) => m.length);
     if (G.fmt === "teams") d.teams = teamRows().map((t) => Object.assign({ t: t.t, ic: t.ic, nm: t.nm, sc: t.sc, n: t.ids.length }, s ? { b: stageBoard(teamBoard(t.t)), x: G.game === "merge" ? +teamBoard(t.t).bt || 0 : +teamBoard(t.t).bc || 0 } : { x: t.ids.reduce((a, id) => a + P(id).ln, 0) }, G.status === "lobby" && G.opts.board ? { m: t.ids.map((id) => P(id).nm) } : {}));
+    // Wickwood: a short row for everyone, [number, name, look, points, area, lantern, how much of their list is in]. Both the board and the students' maps read it.
+    if (wick() && G.status !== "lobby") { d.tot = +G.tot || 0; d.goal = +G.goal || 1; d.lit = +G.lit || 0; d.kd = ord.map((p) => [p.no, boardName(p.id), p.lk || "", p.sc, p.b.n || p.b.dr ? p.b.z : -1, p.b.up.l, p.b.en]); }
     if (G.status === "lobby" && G.opts.board && G.fmt === "ffa") d.who = ord.map((p) => p.nm);
     return d;
 }
@@ -494,10 +537,11 @@ function start() {
     if (!G || G.status !== "lobby") return;
     G.status = "play"; G.t0 = Date.now(); G.ends = G.opts.mins ? G.t0 + G.opts.mins * 60000 : 0; sel = "";
     if (sh()) teamRows().forEach((t) => teamBoard(t.t));
+    if (wick()) { G.tot = 0; G.lit = 0; G.goal = WC.goalFor(Object.keys(G.players).length, G.opts.mins); }
     feed({ k: "start" }); savePtr(); send(everyone()); saveHost(true); flushStage(true); panel();
 }
 function setPause(on) {
-    if (!G || G.status !== "play") return;
+    if (!G || G.status !== "play" || G.wrap) return;
     if (on && !G.paused) G.paused = Date.now();
     else if (!on && G.paused) {
         const gap = Date.now() - G.paused; G.paused = 0;
@@ -506,9 +550,15 @@ function setPause(on) {
     }
     send(everyone()); saveHost(true); flushStage(true); panel();
 }
-function addTime(mins) { if (!G || G.status !== "play" || !G.ends) return; G.ends += mins * 60000; endArm = 0; send(everyone()); saveHost(true); flushStage(true); panel(); }
+function addTime(mins) { if (!G || G.status !== "play" || !G.ends || G.wrap) return; G.ends += mins * 60000; endArm = 0; send(everyone()); saveHost(true); flushStage(true); panel(); }
+/** Wickwood: stop every clock, then give the last drop-offs a few seconds to arrive. */
+function wrapUp() {
+    if (!G || G.status !== "play" || G.wrap) return; G.wrap = Date.now(); if (G.paused) { G.paused = 0; }
+    if (!G.ends || G.ends > Date.now()) G.ends = Date.now(); endArm = 0; send(new Set(["room"])); panel();
+}
 function end() {
     if (!G || G.status !== "play") return;
+    if (wick() && !G.wrap) { wrapUp(); return; }
     G.status = "done"; endArm = 0; feed({ k: "end" });
     savePtr(); send(everyone()); saveHost(true); flushStage(true); panel();
     saveProfiles();
@@ -592,13 +642,14 @@ export function tickArena() {
     if (!L) return;
     const now = Date.now();
     if (hosting && G) {
-        if (G.status === "play" && G.ends && !G.paused && now >= G.ends) end();
-        if (running(G) && now - lastHb > HB_MS) checkIn();
+        if (G.status === "play" && G.wrap) { if (now - G.wrap > WICK_WRAP) end(); }
+        else if (G.status === "play" && G.ends && !G.paused && now >= G.ends) end();
+        if (running(G) && now - lastHb > (wick() && G.status === "play" ? 15000 : HB_MS)) checkIn();
         // Places and team scores move when other students score: every few seconds, tell the students whose place changed.
-        if (G.status === "play" && now - lastRank > 4000) { lastRank = now; const out = new Set(); rankedIds().forEach((x) => { if (P(x.id).sk !== sumKey(x.id)) out.add(x.id); }); if (out.size) send(out); }
+        if (G.status === "play" && !wick() && now - lastRank > 4000) { lastRank = now; const out = new Set(); rankedIds().forEach((x) => { if (P(x.id).sk !== sumKey(x.id)) out.add(x.id); }); if (out.size) send(out); }
     }
     // The Remote running the game stopped checking in (closed, asleep, off the Wi-Fi): this Remote carries on.
-    if (PT && hbFor && !hosting && !resuming && L.isRemote() && running(PT) && now - hbSeen > STALE) { hbSeen = now; resume(); }
+    if (PT && hbFor && !hosting && !resuming && L.isRemote() && running(PT) && now - hbSeen > (PT.game === "wick" ? 40000 : STALE)) { hbSeen = now; resume(); }
     if (PT && L.isRemote() && !hosting && !busy && !closing && now - (+PT.at || 0) > LEFT_OPEN) close(true);
     if (endArm && now - endArm > 4000) { endArm = 0; panel(); }
     if (closeArm && now - closeArm > 4000) { closeArm = 0; panel(); }
@@ -658,6 +709,7 @@ const statText = (game, x) => (game === "drop" ? (x.ln || 0) + (x.ln === 1 ? " r
 const RULES = {
     drop: "Answer right to get a piece. Place it to clear rows. In 1v1 and Teams, every row you clear sends a garbage line to an opponent.",
     merge: "Every right answer earns " + AC.PER_RIGHT.merge + " swipes. Slide the tiles: two the same make one bigger tile. Build the biggest tile you can.",
+    wick: "Walk the dark valley. Right answers at spark stones earn sparks. Spend a spark to gather glow, carry it to the Beacon, and buy upgrades. Together you light the valley.",
     grid: "Every right answer earns " + AC.PER_RIGHT.grid + " digs. Open the safe squares; the numbers tell how many mines touch a square. Flag the mines. Clear the grid for +" + AC.CLEAR_PTS + ".",
 };
 const FMT_LINE = { ffa: "Everyone races for the top of the leaderboard.", duel: "Head to head: you play one classmate.", teams: "Teams play together. Your team's score is everyone's." };
@@ -695,7 +747,14 @@ function feedBox(d) {
     if (!(d.feed || []).length) fd.append(el("p", "vrf", "Rows, KOs and big moves show here."));
     return fd;
 }
+let WS = null, wsLoading = null;
+/** The board's Wickwood picture, loaded the first time it's needed. */
+function wickPlayStage(body, d) {
+    if (!WS) { if (!wsLoading) wsLoading = import("./wickStage.js?v=1").then((m) => { WS = m; A().redraw(); }, () => { wsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Lighting the lamps…")); body.append(e); return; }
+    body.append(WS.wickStage(d, { top: [clockBox()], foot: [feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }));
+}
 function playStage(body, d) {
+    if (d.game === "wick") { wickPlayStage(body, d); return; }
     const grid = el("div", "arplay"), main = el("div", "armain"), side = el("div", "vrside");
     if (d.fmt === "duel") {
         const cards = el("div", "arduels" + ((d.duels || []).length > 8 ? " many" : ""));
@@ -732,8 +791,14 @@ function playStage(body, d) {
     side.append(clockBox(), feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code));
     grid.append(main, side); body.append(grid);
 }
+/** Who stands on the podium: in Wickwood, the student's own character. */
+function podFace(d, x, i) {
+    const k = d.game === "wick" && (d.kd || []).find((r) => r[1] === x.nm); if (!k) return el("i", "vravatar", V.avatar(x.av)[0]);
+    const f = el("i", "vravatar wkpod"); f.innerHTML = Buddy.svg(Buddy.validLook(k[2]) && k[2] ? k[2] : Buddy.seedLook(x.nm), { size: 150, pose: i ? "wave" : "cheer" }); return f;
+}
 function doneStage(body, d) {
     const box = el("div", "gdone ardone"); box.append(el("p", "gwinlab", "Game over"));
+    if (d.game === "wick") { if (WS) WS.endWick(); box.append(el("p", "gwin", d.tot >= d.goal ? "You lit the whole valley!" : "You lit " + (d.lit || 0) + " of " + WC.LAMPS + " lamps")); }
     if (d.fmt === "teams") {
         const ts = d.teams || [], tl = el("div", "arfinal");
         ts.forEach((t, i) => tl.append(el("div", "arfin" + (i === 0 ? " win" : ""), (i === 0 ? "🏆 " : (i + 1) + ". ") + t.ic + " " + t.nm + " · " + t.sc)));
@@ -744,14 +809,14 @@ function doneStage(body, d) {
         box.append(tl);
     } else {
         const lead = d.lead || [], pod = el("div", "vrpod");
-        lead.slice(0, 3).forEach((x, i) => { const s = el("div", "vrstep s" + (i + 1)); s.append(el("b", null, ["1st", "2nd", "3rd"][i]), el("i", "vravatar", V.avatar(x.av)[0]), el("span", null, x.nm), el("small", null, x.sc + " points")); pod.append(s); });
+        lead.slice(0, 3).forEach((x, i) => { const s = el("div", "vrstep s" + (i + 1)); s.append(el("b", null, ["1st", "2nd", "3rd"][i]), podFace(d, x, i), el("span", null, x.nm), el("small", null, x.sc + " points")); pod.append(s); });
         if (lead.length) box.append(pod); else box.append(el("p", "gwin", "No players"));
     }
     body.append(box);
 }
 
 /* ---------- the Remote's panel ---------- */
-const SETUP_HOW = "Students join at " + "/join with the code and their name, no sign-in, and answer questions from your set. Right answers earn moves on their own live board: pieces in Block Drop, swipes in Number Merge, digs in Safe Grid. Answers are checked on this Remote and never sent to a student's device.";
+const SETUP_HOW = "Students join at " + "/join with the code and their name, no sign-in, and answer questions from your set. Right answers earn moves on their own live board: pieces in Block Drop, swipes in Number Merge, digs in Safe Grid, sparks in Wickwood. Answers are checked on this Remote. They are never sent to a student's device, except in Wickwood: there the page checks answers itself so it can save less often, with the answers scrambled, and this Remote checks them again.";
 export function arenaPanel(p) {
     const ui = L.ui;
     if (note) p.append(el("p", "gpnote bad", note));
@@ -769,11 +834,11 @@ function setupView(p) {
     const ui = L.ui, how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, SETUP_HOW));
     ui.hero(p, "setup", "Not open yet", { title: "Live Arena", sub: "Live games, head to head or in teams. A code and a name. No sign-in.", main: how });
     const set = (k) => (v) => { draft[k] = v; keepDraft(); };
-    p.append(ui.sec("Game"), ui.seg(AC.GAMES.map(([k, n, ic]) => [k, ic + " " + n]), draft.game, set("game"), "argamesw", "Arena game"), el("p", "gpnote", RULES[draft.game]));
-    p.append(ui.sec("Format"), ui.seg(AC.FORMATS.map(([k, n]) => [k, n]), draft.fmt, set("fmt"), "arfmtsw", "Format"),
+    p.append(ui.sec("Game"), ui.seg(AC.GAMES.map(([k, n, ic]) => [k, ic + " " + n]), draft.game, (v) => { draft.game = v; if (!AC.formatsOf(v).some((f) => f[0] === draft.fmt)) draft.fmt = "ffa"; keepDraft(); }, "argamesw", "Arena game"), el("p", "gpnote", RULES[draft.game]));
+    p.append(ui.sec("Format"), ui.seg(AC.formatsOf(draft.game).map(([k, n]) => [k, n]), draft.fmt, set("fmt"), "arfmtsw", "Format"),
         el("p", "gpnote", draft.fmt === "duel" ? "Students are paired by level as they join (a three-way match when the count is odd). Tap two names to swap them, or Re-pair for new opponents." + (draft.game === "drop" ? " Clearing rows sends garbage lines to the opponent; a board that fills up starts fresh and the opponent gets KO points." : "")
-            : draft.fmt === "teams" ? "Teams of 3-4, mixed by level as students join, with sea-animal names." + (AC.shared(draft.game, "teams") ? " Each team shares one board: every teammate's right answers earn moves on it." : " Each student has a board; rows they clear send garbage to the other teams.")
-            : "Everyone plays their own board. The board shows the top of the leaderboard."));
+            : draft.fmt === "teams" ? "Teams of 3-4, mixed by level as students join, with sea-animal names." + (draft.game === "wick" ? " Everyone walks the same valley, and a team's glow counts together." : AC.shared(draft.game, "teams") ? " Each team shares one board: every teammate's right answers earn moves on it." : " Each student has a board; rows they clear send garbage to the other teams.")
+            : draft.game === "wick" ? "Everyone walks the same valley and lights it together. The board shows the whole map and the top 10." : "Everyone plays their own board. The board shows the top of the leaderboard."));
     if (!L.setPicker(p)) return;
     p.append(ui.sec("Length"), ui.chips(L.lengths.map(([m, t]) => [m, m ? (m === draft.mins ? m + " min" : String(m)) : "No limit", t]), draft.mins, set("mins"), "Game length"));
     const more = el("details", "gpopts vpmore"), sm = el("summary"); sm.append(el("b", null, "⚙ More options"), el("small", null, [draft.names === "roster" ? "Class list" : "Typed names", draft.board ? "names on the board" : "no names on the board", draft.prof ? "profiles on" : "profiles off"].join(" · "))); more.append(sm);
@@ -849,7 +914,7 @@ function playerRows(p, final) {
     rankedIds().forEach((x, i) => {
         const row = el("div", "gprow vrprow arprow"), last = (x.lg || []).slice(-1)[0];
         row.append(el("span", "vrav", V.avatar(x.av)[0]));
-        const t = el("div", "arpn"); t.append(el("b", "gpname", (i + 1) + ". " + x.nm), el("small", null, x.r + " of " + x.n + " right" + (final ? "" : " · " + x.tk + (G.game === "drop" ? (x.tk === 1 ? " piece" : " pieces") : G.game === "merge" ? " swipes" : " digs") + " left") + (G.fmt === "teams" ? " · " + teamOf(x)[0] : "")));
+        const t = el("div", "arpn"); t.append(el("b", "gpname", (i + 1) + ". " + x.nm), el("small", null, x.r + " of " + x.n + " right" + (final ? "" : G.game === "wick" ? " · Lantern " + x.b.up.l : " · " + x.tk + (G.game === "drop" ? (x.tk === 1 ? " piece" : " pieces") : G.game === "merge" ? " swipes" : " digs") + " left") + (G.fmt === "teams" ? " · " + teamOf(x)[0] : "")));
         const fs = FSC.parse(x.fs); if (fs && fs.n) { const c = el("span", "vrfs", FSC.chip(fs)); c.title = FSC.tip(fs); t.append(c); }
         row.append(t, el("span", "gpscore", String(x.sc)));
         if (!final) row.append(el("small", "vrla " + (!last ? "" : last.ok ? "ok" : "no"), !last ? "–" : last.ok ? "✓" : "✗"));
@@ -866,7 +931,7 @@ function playView(p) {
     ui.hero(p, G.paused ? "paused" : "live", G.paused ? "Paused" : "Live", { right: "Code " + G.code, main: cr, stats: [[ord.length, "playing"], [all[1] ? Math.round(100 * all[0] / all[1]) + "%" : "–", "right so far"], [all[1], "answers"]] });
     const ctl = el("div", "vrctl2");
     const pz = ui.ctlBtn("vrpausebtn" + (G.paused ? " on" : ""), G.paused ? "▶" : "❚❚", G.paused ? "Resume" : "Pause", () => setPause(!G.paused)); pz.title = G.paused ? "Unfreeze every screen" : "Freeze every screen";
-    const end1 = ui.ctlBtn("vrendbtn" + (endArm ? " armed" : ""), "■", endArm ? "Tap again to end" : "End the game", () => { if (endArm) end(); else { endArm = Date.now(); panel(); } }); end1.title = endArm ? "Ends the game for everyone" : "Tap twice to end the game";
+    const end1 = ui.ctlBtn("vrendbtn" + (endArm ? " armed" : ""), "■", G.wrap ? "Finishing…" : endArm ? "Tap again to end" : "End the game", () => { if (endArm) end(); else { endArm = Date.now(); panel(); } }); end1.title = endArm ? "Ends the game for everyone" : "Tap twice to end the game";
     ctl.append(pz);
     if (G.fmt === "duel") { const rp = ui.ctlBtn("arrepair", "⇄", "Re-pair", rePair); rp.title = "New opponents for everyone. Scores and boards stay."; ctl.append(rp); }
     ctl.append(end1); p.append(ctl);

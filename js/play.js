@@ -72,6 +72,12 @@ function listenTo(kind, code, uid, next, err) {
     }
     return onSnapshot(kind === "room" ? doc(db, "rooms", code) : doc(db, "rooms", code, "s", uid), next, err || (() => {}));
 }
+/** Dec 21: the class scoreboard (rooms/{code}/v), which Wickwood's map follows (js/wickPlay.js). Returns stop. */
+function hearBoard(next) {
+    if (ST.be !== "rt") return null; let un = null, stopped = false; const code = ST.code;
+    rtdb().then((d) => { if (stopped) return; un = RD.onValue(RD.ref(d, "rooms/" + code + "/v"), (s) => { const x = jsonSnap(s.val()); if (x.exists()) next(x.data()); }, () => {}); });
+    return () => { stopped = true; if (un) un(); };
+}
 /** Add these fields to my own entry (merged). */
 async function writeMine(data) {
     if (PK.on) return;   // Student view writes nothing
@@ -176,8 +182,8 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=4").then((m) => {
-        m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom });
+    import("./arenaPlay.js?v=5").then((m) => {
+        m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
 }
