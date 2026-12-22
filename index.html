@@ -588,7 +588,7 @@
         else {
             waitOff();
             // The site owner manages early access on Teacher access (access.html); nobody else sees the row.
-            import("./js/auth.js").then((m) => m.waitForUser()).then((u) => import("./js/access.js?v=2").then((m) => m.checkAccess(u))).then((a) => {
+            import("./js/auth.js").then((m) => m.waitForUser()).then((u) => import("./js/access.js?v=3").then((m) => m.checkAccess(u))).then((a) => {
                 const al = document.getElementById("accessLink"); if (al && a === "owner") { al.hidden = false; al.style.display = ""; }
             }).catch(() => {});
             // Starter, but this account has real Calera work (rosters, week files, plans): offer it back instead of the sample.
