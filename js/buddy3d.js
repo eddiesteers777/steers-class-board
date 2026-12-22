@@ -15,10 +15,10 @@
 import * as T from "./vendor/three.min.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
-import { makeKid, makeMats, makeCache, geo, setFrame } from "./kid3d.js?v=3";
-import { makeThing } from "./pets3d.js?v=2";
+import { makeKid, makeMats, makeCache, geo, setFrame } from "./kid3d.js?v=4";
+import { makeThing } from "./pets3d.js?v=3";
 import { rgb, dark, light, tint, lathe, ring, ell, plate, tube, merge, WORLD, TAU, smooth, clamp, turned } from "./shape3d.js?v=2";
-import { starPts, roundPts } from "./kid3d.js?v=3";
+import { starPts, roundPts } from "./kid3d.js?v=4";
 
 const HOME = -24;   // three-quarters: the way every character stands to begin with
 let S = null, mat = null, cache = null, lost = null, tier = 0, raf = 0;
@@ -164,33 +164,37 @@ class View {
     }
 }
 const wake = () => { if (!raf && S && LIVE.size) raf = requestAnimationFrame(tick); };
-let lastTs = 0, input = 0;   // input: when someone last touched the page
+let lastTs = 0, input = 0, later = 0;   // input: when someone last touched the page
 ["pointermove", "pointerdown", "keydown", "wheel"].forEach((k) => window.addEventListener(k, () => { input = performance.now(); }, { passive: true }));
 function tick(ts) {
     raf = 0; if (!S) return;
-    let any = false;
+    let any = false, drew = false, away = false;
     const gapNow = ts - lastTs; lastTs = ts;
     for (const v of LIVE) {
-        if (!v.c.isConnected) { if (++v.seen > 120) v.stop(); else any = true; continue; }
-        v.seen = 0;
+        /* Dec 22: off the page for now (an Arcade game or another tab is showing): wait for it. Before, 2 seconds away
+           stopped the character for good, so the hub page came back without one until a reload. Its owner stops it. */
+        if (!v.c.isConnected) { away = true; continue; }
         if (!v.vis || v.paused || document.hidden) continue;
         if (reduce()) { if (v.dirty || v.to || v.vy) v.draw(ts); any = any || !!v.to; continue; }
         any = true;
         const every = v.busy(ts) ? 31 : tier >= 3 || ts - input > 45000 ? 110 : 47; if (!v.dirty && ts - v.last < every) continue;
-        v.draw(ts); pace(gapNow, ts); if (!S) return;
+        v.draw(ts); drew = true; if (!S) return;
     }
-    if (any) wake();
+    if (drew) { pace(gapNow, ts); if (!S) return; }   // once a page frame, however many characters are showing
+    if (any) wake(); else if (away && !later) later = setTimeout(() => { later = 0; wake(); }, 250);   // all of them off the page: look again in a moment
 }
 /** Is this device keeping up? Long waits between page frames, again and again, mean no: do less, and in the end give up. */
-let bad = 0, n = 0, sum = 0, since = 0;
+/* Dec 22: strikes are what ends it, and good stretches take them back, so a few hiccups in a long visit (another tab
+   loading, a video starting) no longer add up to "too slow". */
+let bad = 0, n = 0, sum = 0, since = 0, strikes = 0, fine = 0;
 export const TIERS = ["full", "no extra sharpness", "no soft shadows", "slower when standing", "the drawing"];
 function pace(gap, ts) {
     if (forced()) return; if (!since) since = ts; if (ts - since < 2000 || gap > 4000) return;   // the page is still loading, or the tab was away
     n++; sum += Math.min(gap, 1000); if (gap > 58) bad++;
     if (n < 24) return;
-    const awful = sum / n > 130, slow = bad > n * 0.6; n = sum = bad = 0; if (!slow) return;
-    tier += awful ? 2 : 1; since = ts - 1200;
-    if (tier >= 4) { fail("slow"); return; }
+    const awful = sum / n > 130, slow = bad > n * 0.6; n = sum = bad = 0; if (!slow) { if (strikes && ++fine >= 3) { fine = 0; strikes--; } return; }
+    fine = 0; strikes += awful ? 2 : 1; tier = Math.min(3, tier + (awful ? 2 : 1)); since = ts - 1200;
+    if (strikes >= 4) { fail("slow"); return; }
     if (tier >= 1) LIVE.forEach((v) => v.size()); if (tier >= 2 && S.renderer.shadowMap.enabled) S.setShadows(false);
 }
 const forced = () => { try { return localStorage.getItem("anchor-3d") === "force"; } catch { return false; } };
@@ -218,7 +222,7 @@ function work() {
         S.scene.add(g); S.render(w, h, Object.assign({ root: g }, o)); S.copy(j.to, w, h); S.scene.remove(g); if (kid) kid.dispose(); if (th) th.dispose();
         j.done && j.done();
     }
-    if (jobs.length && S) setTimeout(work, 20); else { working = false; }
+    if (jobs.length && S) setTimeout(work, 20); else { working = false; tidy(); }   // Dec 22: every new set of tiles lets old shapes go, not only closing the panel
 }
 /** Let go of shapes nobody is wearing. */
 export function tidy() { if (S && !jobs.length && cache.size > 140) cache.trim(100); }   // a shape still worn is sent to the graphics again by itself

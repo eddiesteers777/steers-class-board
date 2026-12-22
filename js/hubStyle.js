@@ -15,7 +15,7 @@
 import { LOOK_THEMES, LOOK_BGS, PHOTO_SECTIONS, LOOK_PHOTOS, DAILY_PHOTOS, dailyPhoto, LOOK_PRESETS, gradOf } from "./lookData.js?v=1";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
 import { STICKER_SETS } from "./stickers.js?v=1";
-import * as Hl from "./hubLook.js?v=2";   // the Character tab (their Vault Raid character)
+import * as Hl from "./hubLook.js?v=3";   // the Character tab (their Vault Raid character)
 
 /* Same list as functions-hub/core.js KID_WORDS (tools/hub/hub-style.test.mjs checks they match). */
 export const KID_WORDS = ["Let's go!", "Math is my thing", "Keep going", "I've got this", "Level up", "Mistakes help me learn", "Never give up",

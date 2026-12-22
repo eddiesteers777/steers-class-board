@@ -15,8 +15,8 @@
 import * as T from "./vendor/three.min.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
-import { makeCrowd, jog } from "./crowd3d.js?v=1";
-import { makeMats, geo } from "./kid3d.js?v=3";
+import { makeCrowd, jog } from "./crowd3d.js?v=2";
+import { makeMats, geo } from "./kid3d.js?v=4";
 import * as G from "./shape3d.js?v=2";
 const { D2R, TAU, smooth, clamp, mixN, rgb, dark, light, tint, WORLD, turned, frameOf, ell, tube, lathe, ring, surf, merge } = G;
 
@@ -264,12 +264,12 @@ export function open3d(box, o) {
     }
 
     /* ---------- the clock, and keeping up ---------- */
-    let bad = 0, n = 0, sum = 0, since = 0, wake = null;
+    let bad = 0, n = 0, sum = 0, since = 0, wake = null, strikes = 0, fine = 0;   // strikes: see js/buddy3d.js pace()
     function pace(gap, ts) {
         if (forced()) return; if (!since) since = ts; if (ts - since < 2500 || gap > 3000 || [...who.values()].some((a) => ts - a.born < 1500)) return;   // still loading, or someone just came in
         n++; sum += Math.min(gap, 1000); if (gap > 60) bad++; if (n < 30) return;
-        const awful = sum / n > 140, slow = bad > n * 0.55; n = sum = bad = 0; if (!slow) return;
-        tier += awful ? 2 : 1; since = ts - 1000; if (tier >= 4) { quit("slow"); return; }
+        const awful = sum / n > 140, slow = bad > n * 0.55; n = sum = bad = 0; if (!slow) { if (strikes && ++fine >= 3) { fine = 0; strikes--; } return; }
+        fine = 0; strikes += awful ? 2 : 1; tier = Math.min(3, tier + (awful ? 2 : 1)); since = ts - 1000; if (strikes >= 4) { quit("slow"); return; }
         settle();
     }
     /** What this step leaves out. */

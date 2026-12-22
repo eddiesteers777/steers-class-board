@@ -255,8 +255,10 @@ function hats(o, put, hang) {
         put("cloth", lathe([0, 2.6, -0.6], [[0, 24.4], [8, 24.1], [14, 22.6], [17.6, 19.6], [20.2, 14], [21.9, 8.6], [22.8, 7.2], [25.6, 5], [28.3, 2.8], [30, 1.2], [29.8, 0.4], [28, 1.6], [25, 3.8], [22.4, 6], [21, 8]].reverse(), (u, v) => { const w = 1 - v; return tint(hat, deep, 0.1 + st(w) + (w > 0.68 ? 0.5 : 0)); }, { nu: 48, F, rz: 0.97, soft: 2 }));
         put("cloth", ring([0, 11.4, -0.6], F, 22.3, 0.95, dark(hat, 0.4), { nv: 48, nu: 8, rz: 0.97 }));
     } else if (o.a === 4) {   // headband
-        const n = [0, 1, -0.42], D = around(n);
-        put("cloth", surf(72, 10, (u, v) => { const b = TAU * v, a = Math.acos(0.35) + 0.105 * Math.cos(b); return headPt(D(TAU * (u - 0.5), a), 2.9 + 0.95 * Math.sin(b)); }, (u, v) => (Math.abs(Math.cos(TAU * v)) < 0.35 ? light(hat, 0.75) : hat)));
+        /* Dec 22: the band shows its own color, with a thin light edge, and sits outside thick hair (it was nearly all white,
+           and gone under Short and Swoop hair) */
+        const n = [0, 1, -0.42], D = around(n), H = HAIR[o.h] || {}, out = H.swoop ? 5.5 : H.fringe ? 4 : H.curls || H.spikes ? 4.4 : !H.th || H.buzz ? 1.4 : 2.6;
+        put("cloth", surf(72, 14, (u, v) => { const b = TAU * v, a = Math.acos(0.35) + 0.125 * Math.cos(b); return headPt(D(TAU * (u - 0.5), a), out + 0.95 * Math.sin(b)); }, (u, v) => (Math.abs(Math.cos(TAU * v)) > 0.86 ? light(hat, 0.75) : hat)));
     } else if (o.a === 5) {   // headphones
         put("gloss", tube((t) => { const a = Math.PI * (1 - t); return [Math.cos(a) * 24.6, Math.sin(a) * 25.4 - 1.5, -1.5]; }, [2.5, 1.35], rgb("#28324E"), { nu: 12, nv: 40, hint: (t) => { const a = Math.PI * (1 - t); return [Math.cos(a), Math.sin(a), 0]; } }));
         put("cloth", tube((t) => { const a = Math.PI * (0.72 - 0.44 * t); return [Math.cos(a) * 23.6, Math.sin(a) * 24.2 - 1.5, -1.5]; }, [2.9, 1.2], hat, { nu: 12, nv: 20, hint: (t) => { const a = Math.PI * (0.72 - 0.44 * t); return [Math.cos(a), Math.sin(a), 0]; } }));
@@ -460,7 +462,7 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
     /* the head */
     const head = part("head"), noEars = HAIR[o.h] && HAIR[o.h].noEars ? 1 : 0, lineK = HAT_LINE[o.a] ? o.a : 0;
     slot("skin" + o.s + noEars, head, (put) => headSkin(o, put));
-    const hangs = [...slot(["hair", o.h, o.c, lineK, o.s, o.k].join(), head, (put, hang) => hairShapes(o, put, hang)), ...slot("hat" + o.a + "," + o.k, head, (put, hang) => hats(o, put, hang))];
+    const hangs = [...slot(["hair", o.h, o.c, lineK, o.s, o.k].join(), head, (put, hang) => hairShapes(o, put, hang)), ...slot("hat" + o.a + "," + o.k + (o.a === 4 ? "," + o.h : ""), head, (put, hang) => hats(o, put, hang))];
     slot("glasses" + o.g, head, (put) => glasses(o, put));
     const browC = HAIR[o.h] ? tint(rgb((Buddy.HAIR_COLORS[o.c] || Buddy.HAIR_COLORS[0])[0]), inkL, 0.25) : dark(skin, 0.3);
     // brows

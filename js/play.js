@@ -17,7 +17,7 @@ import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import { mountBuddyLobby } from "./buddyLobby.js?v=3";   // Dec 18: the class waiting room (walk around before the game)
+import { mountBuddyLobby } from "./buddyLobby.js?v=4";   // Dec 18: the class waiting room (walk around before the game)
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
@@ -72,6 +72,19 @@ function listenTo(kind, code, uid, next, err) {
         return () => { stopped = true; if (un) un(); };
     }
     return onSnapshot(kind === "room" ? doc(db, "rooms", code) : doc(db, "rooms", code, "s", uid), next, err || (() => {}));
+}
+/** Dec 21: the class scoreboard (rooms/{code}/v), which Wickwood's map follows (js/wickPlay.js). Returns stop. */
+function hearBoard(next) {
+    if (ST.be !== "rt") return null; let un = null, stopped = false, tries = 0, timer = 0; const code = ST.code;
+    /* Dec 22: a sign-in that blinked ends this listening too (see rejoin), so it starts again, slower each time */
+    const hear = () => rtdb().then((d) => { if (stopped || !d) return; un = RD.onValue(RD.ref(d, "rooms/" + code + "/v"), (s) => { tries = 0; const x = jsonSnap(s.val()); if (x.exists()) next(x.data()); }, () => { un = null; if (!stopped && tries++ < 8) timer = setTimeout(hear, 1500 * tries); }); });
+    hear(); return () => { stopped = true; clearTimeout(timer); if (un) un(); };
+}
+/** Dec 22: how far this device's clock is from the database's, in ms: next(offset). Returns stop. */
+function hearClock(next) {
+    if (ST.be !== "rt") return null; let un = null, stopped = false;
+    rtdb().then((d) => { if (stopped || !d) return; un = RD.onValue(RD.ref(d, ".info/serverTimeOffset"), (s) => next(Math.round(+s.val() || 0)), () => {}); });
+    return () => { stopped = true; if (un) un(); };
 }
 /** Add these fields to my own entry (merged). */
 async function writeMine(data) {
@@ -177,8 +190,8 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=4").then((m) => {
-        m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom });
+    import("./arenaPlay.js?v=5").then((m) => {
+        m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard, clock: hearClock, pad, fitQ });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
 }
@@ -233,8 +246,16 @@ async function signIn() {
     if (auth.currentUser) return auth.currentUser.uid;
     const c = await signInAnonymously(auth); return c.user.uid;
 }
-async function join(code) {
-    ST.err = ""; ST.busy = true; draw();
+/** Dec 22: listen to the same game again, as the same guest, with this screen left as it is. */
+async function rejoin(code) {
+    for (let i = 0; i < 20 && !(auth.currentUser && auth.currentUser.uid === ST.uid); i++) await new Promise((r) => setTimeout(r, 250));
+    if (ST.code !== code) return;
+    if (LB) { stopLobby(); sig = ""; }   // the waiting room stopped hearing the class too: it opens again with the next news
+    if (auth.currentUser && auth.currentUser.uid === ST.uid) return join(code, true);
+    ST.step = "code"; ST.pick = null; ST.view = "q"; ST.sentQ = -1; ST.sentK = 0; join(code);   // another guest now: pick the name again
+}
+async function join(code, same) {
+    if (!same) { ST.err = ""; ST.busy = true; draw(); }
     try { ST.uid = await signIn(); }
     catch (e) {
         ST.busy = false;
@@ -242,8 +263,7 @@ async function join(code) {
         draw(); return;
     }
     if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe();
-    ST.code = code; ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false; MP.reset();
-    ST.be = await whereIs(code);
+    ST.code = code; if (!same) { ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false; MP.reset(); ST.be = await whereIs(code); }
     if (ST.code !== code) return;   // another code was typed meanwhile
     unsubRoom = listenTo("room", code, ST.uid, (s) => {
         ST.busy = false;
@@ -273,7 +293,12 @@ async function join(code) {
         if (!ST.me && ST.room.status === "done") { ST.err = "That game has ended."; ST.step = "code"; ST.code = ""; stopAll(); }
         else if (ST.step === "code") ST.step = "name";
         draw();
-    }, () => { ST.busy = false; ST.err = "Couldn't open that game. Check the code."; ST.step = "code"; ST.code = ""; stopAll(); draw(); });
+    }, () => {
+        /* Dec 22: opening this page in a second tab can sign the first one out for a moment (the sign-in is moved between
+           the browser's two stores), which ends its listening. A student in a game is put straight back, up to 5 times. */
+        clearTimeout(ST.agT); if (ST.hadMe && ST.code === code && (ST.again = (+ST.again || 0) + 1) <= 5) { setTimeout(() => { if (ST.code === code) rejoin(code); }, 700 * ST.again); return; }
+        ST.busy = false; ST.err = "Couldn't open that game. Check the code."; ST.step = "code"; ST.code = ""; stopAll(); draw();
+    });
     unsubMe = listenTo("me", code, ST.uid, (s) => {
         if (!s.exists()) {
             // Closing the room deletes this first and the room a moment later, so wait before saying the name was freed.
@@ -286,6 +311,7 @@ async function join(code) {
         // Dec 1 audit: Send it back and the exit ticket open on their question, not behind an old screen (a cracked vault,
         // a hack result, their last answer's result with a Hack button).
         { const ph = d.status + (d.exit ? "x" : "") + (d.redo ? "r" : ""); if (ST.phase && ph !== ST.phase && (d.exit || d.redo)) { ST.view = "q"; ST.sentQ = -1; ST.sentK = 0; ST.err = ""; if (d.hit) ST.seenHit = d.hit.at; } ST.phase = ph; }
+        if (ST.again) { clearTimeout(ST.agT); ST.agT = setTimeout(() => { ST.again = 0; }, 30000); }   // back and steady
         ST.me = d; ST.hadMe = true; ST.busy = false; ST.err = ""; remember(d); MP.onMe(d);
         if (ST.skinsSeen == null) ST.skinsSeen = V.skinsOpen(d.top);
         if (d.hit && d.hit.at > ST.seenHit && d.need) { ST.view = "hit"; }
@@ -323,7 +349,7 @@ function send(data) {
     }).catch((e) => {
         ST.busy = false; ST.sentQ = -1; ST.sentK = 0;
         ST.err = (e && e.code) === "permission-denied" ? "The game isn't taking answers right now." : "That didn't send. Check the Wi-Fi and try again.";
-        draw();
+        draw(); return false;
     });
 }
 
@@ -1028,7 +1054,7 @@ function draw(force) {
         if (AP) return AP.drawArena();
         loadArena(); const main = $("main"); main.textContent = ""; const c = el("section", "pcard"); c.append(el("h1", null, "Loading the game…")); main.append(c); return;
     }
-    if (document.body.classList.contains("argame")) { document.body.classList.remove("argame"); const a = $("armain"); if (a) a.remove(); }
+    if (document.body.classList.contains("argame")) { document.body.classList.remove("argame"); if (AP && AP.leaveArena) AP.leaveArena(); const a = $("armain"); if (a) a.remove(); }
     const k = JSON.stringify([ST.step, ST.view, ST.err, ST.busy, ST.target, ST.guess, ST.vault, ST.sabK, ST.sentS, ST.sentM, ST.mg && ST.mg.cur, ST.mg && ST.mg.hist.length, ST.roomGone, ST.room && [ST.room.status, ST.step === "name" ? [ST.room.taken, ST.room.names && ST.room.names.length] : 0, ST.room.bonus, ST.room.rw ? ST.room.rw.k : 0], m && [m.status === "lobby" ? 0 : m.n, m.status, m.need, m.tm ? [m.tm.nm, m.tm.mates.join()] : 0, m.status !== "play" && m.pf ? [m.pf.lv, m.pf.xp, m.pf.coins, m.avo, m.sko, m.bsp, m.blk, !!m.pf.saved] : 0]]);
     const mg = MP.mode() ? JSON.stringify([ST.room && ST.room.g, ST.room && ST.room.lock, m && m.gs, m && m.ga]) : "";
     if (k === sig && !force && mg === ST.mgSig) return;
