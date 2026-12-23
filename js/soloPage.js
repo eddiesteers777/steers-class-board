@@ -16,7 +16,7 @@ import * as RA from "./readAloud.js?v=5";
 import { el, btn, mathEl, makeSfx, answerBox, confetti, toast, ordinal, fitQ } from "./playKit.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=10";
 
-const main = document.getElementById("main"), HUB = window.parent !== window ? window.parent : null, say = (m) => { if (HUB) HUB.postMessage(m, location.origin === "null" ? "*" : location.origin); };
+const main = document.getElementById("main"), HUB = window.parent !== window ? window.parent : null, say = (m) => { if (HUB) HUB.postMessage(m, self.origin === "null" ? "*" : self.origin); };
 const day = () => new Date().toISOString().slice(0, 10), REST_MS = 6 * 3600e3;
 let G = null;   // the game on this page
 
@@ -68,7 +68,7 @@ function countIn(me, ST) {
 function shut() { const me = G; G = null; if (me && me.game) try { me.game.stop(); } catch (e) { console.error(e); } main.replaceChildren(); }
 
 window.addEventListener("message", (e) => {
-    if (e.source !== HUB || (location.origin !== "null" && e.origin !== location.origin) || !e.data || typeof e.data !== "object") return; const d = e.data;
+    if (e.source !== HUB || (self.origin !== "null" && e.origin !== self.origin) || !e.data || typeof e.data !== "object") return; const d = e.data;
     if (d.t === "begin") begin(d); else if (d.t === "rivals" && G && G.rivals) G.rivals(d.list);
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented && G && G.out && G.game && !document.querySelector(".mastg.open,.wickg.open")) setTimeout(() => G && G.out && G.out()); });
