@@ -60,8 +60,9 @@
 .glassg.slim .gright{order:1;flex:none;align-self:stretch;padding:8px;max-height:none;overflow:visible}.glassg.slim .gleft{order:2;flex:none;align-self:stretch;flex-direction:row;flex-wrap:wrap;justify-content:center;overflow:visible;padding:6px;gap:6px;max-height:none}
 .glassg.slim .ggo{order:3;flex-direction:row}.glassg.slim .ggo .pbtn{min-height:52px;font-size:1rem}
 .glassg.slim .gset{display:flex;flex:none;gap:5px}.glassg.slim .gleft .gset+.gset{border-top:0;padding-top:0;border-left:1px solid var(--ln);padding-left:6px}.glassg.slim .gleft .gtool{width:38px}.glassg.slim .gleft .gwd .gtool{width:30px}
-.glassg.slim .gco{display:grid;grid-template-columns:repeat(auto-fill,minmax(31px,1fr));gap:6px}.glassg.slim .gpw:not(:has(.gmv)){display:none}.glassg.slim:not(.tall) .gleft .gac{border-left:0;padding-left:0}.glassg.slim .gpw{overflow-x:auto;padding-top:6px}.glassg.slim .gcap{display:none}
+.glassg.slim .gco{display:grid;grid-template-columns:repeat(auto-fill,minmax(29px,1fr));gap:6px}.glassg.slim .gpw:not(:has(.gmv)){display:none}.glassg.slim:not(.tall) .gleft .gac{border-left:0;padding-left:0}.glassg.slim .gpw{overflow-x:auto;padding-top:6px}.glassg.slim .gcap{display:none}
 .glassg.slim .gmv{flex:none;min-height:44px;width:auto;display:flex;align-items:center;gap:5px;padding:2px 10px 2px 4px}
+.glassg.slim.racing:not(.tall) .gwins{display:none}.glassg.slim.racing:not(.tall) .gkiln{padding-right:10px}   /* the race clock and the way out need the room */
 .glassg.slim .gnote{font-size:1.3rem}
 .glassg.slim .gcards{flex-direction:column;gap:8px}.glassg.slim .gcard{width:min(88vw,360px);flex-direction:row;text-align:left;padding:10px 14px}.glassg.slim .gpbox h2{font-size:1.35rem;margin-bottom:8px}
 .glassg.slim .glit{left:8px;right:8px;bottom:8px;width:auto}.glassg.slim .glbox{gap:12px;text-align:center;padding:14px}.glassg.slim .glrow{flex-direction:row}.glassg.slim .glrow .pbtn{flex:1;padding:8px}
@@ -75,6 +76,11 @@
 @media (min-width:1700px){.glassg:not(.slim){--gt:72px}.glassg:not(.slim) .ghall{inset:92px 12px 12px;grid-template-columns:auto minmax(0,1fr) 320px;gap:18px}.gtool{font-size:1.7rem}.gcard{width:290px}.gct b{font-size:1.6rem}.gct small{font-size:1.2rem}.gct em{font-size:1.05rem}.gpbox h2{font-size:2.4rem}.gmv{font-size:1.02rem;min-height:84px}.ggo .pbtn{min-height:76px;font-size:1.35rem}.gidea{font-size:1.35rem}.glt b{font-size:1.9rem}.gpips i{width:22px;height:22px}.gnote{font-size:2.6rem}}
 @media (prefers-reduced-motion:reduce){.grays,.gfire,.glbox,.gpick{animation:none}.gcard{transition:none}}
 
+/* ---------- the Arcade: a student's own windows ---------- */
+button.gwins{appearance:none;font:inherit;background:none;border:0;border-left:1px solid var(--ln);border-radius:0;min-height:44px;margin:-8px 0}button.gwins:not(:disabled):hover{color:var(--amber,#F2B33D)}
+.gshelf{width:min(860px,100%);max-height:100%;display:flex;flex-direction:column;gap:12px;padding:16px;background:color-mix(in srgb,var(--navy,#081B45) 90%,transparent)}.gshelf>p{color:var(--light,#B9D3EE);font-size:.9rem}
+.gshtop{display:flex;align-items:center;justify-content:space-between}.gshtop h2{font-family:var(--display,inherit);font-size:1.4rem;font-weight:800}
+.gshrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:16px;overflow-y:auto;min-height:0;padding:5px}.gshrow div{display:flex;flex-direction:column;align-items:center;gap:8px}.gshrow canvas{width:148px;height:148px;border-radius:50%;box-shadow:0 0 0 4px #C58A3E}.gshrow .pbtn{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px;font-size:.95rem;background:transparent;color:var(--on,#F4F7FB);border-color:var(--ln)}
 /* ---------- the board ---------- */
 .glstage canvas{height:calc(100% - 3.4em)}
 .wkside2>.gwinlab{font-size:1.5em;margin:0;text-align:center}

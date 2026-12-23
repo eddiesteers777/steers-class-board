@@ -21,7 +21,7 @@ export function mountArenaPlay(api) { U = api; }
 const OWN = {
     wick: { load: () => import("./wickPlay.js?v=5"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
     mast: { load: () => import("./mastPlay.js?v=1"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
-    glass: { load: () => import("./glassPlay.js?v=1"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
+    glass: { load: () => import("./glassPlay.js?v=2"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
 };
 let WK = null;
 function stopWick() { if (WK) { WK.stop(); WK = null; } document.body.classList.remove("wkon"); }
