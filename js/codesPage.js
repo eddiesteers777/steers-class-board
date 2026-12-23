@@ -18,6 +18,7 @@
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import * as H from "./hubWords.js?v=3";
+import { blueprintFor } from "./readiness.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { GIVE_WHY, TOKENS, tokenSvg } from "./storeCore.js?v=1";
 
@@ -38,6 +39,7 @@ const ICON = {
     key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    way: '<path d="M9 21h6M10 21l.8-11h2.4l.8 11M9.5 10h5M10.5 10V6.5L12 4l1.5 2.5V10M4 7.5l3.4.9M20 7.5l-3.4.9"/>',
     pad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
 };
 const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + "</svg>";
@@ -62,7 +64,7 @@ export async function mountCodes(opts = {}) {
     /** The teacher's own name for a class ("Math 7"), for the student page (Dec 21; a new teacher's class ids are c1, c2). */
     const labelOf = (c) => { const w = (WK || []).find((x) => x.classes && x.classes[c]); return w ? String(w.classes[c].label || "").slice(0, 40) : ""; };
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
-    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, arcAll: true, dive: {}, diveDone: new Map(), stds: null, divePick: "", hrs: null, hrsEdit: null, hrsErr: "", tp: null, tpEdit: null, tpMsg: "", kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "", give: null };
+    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, mpOff: null, arcAll: true, dive: {}, diveDone: new Map(), stds: null, divePick: "", hrs: null, hrsEdit: null, hrsErr: "", tp: null, tpEdit: null, tpMsg: "", kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "", give: null };
 
     PER.forEach(([k]) => { const b = btn(null, k + " period", () => { S.period = k; S.sure = ""; remember("period", k); saveSharedPeriod(k); S.divePick = ""; loadKids(); if (S.dive[k]) loadDive(k); draw(); syncTabs(); }); b.dataset.k = k; $("periodTabs").append(b); });
     const syncTabs = () => [...$("periodTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === S.period)));
@@ -85,7 +87,7 @@ export async function mountCodes(opts = {}) {
     };
 
     async function loadLinks() {
-        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c, labelOf(c)]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.arcAll = r.arcAll !== false; S.dive = r.dive || {}; loadDive(); S.hrs = r.hrs || { on: false, s: "08:00", e: "15:30", yr: false }; S.tp = r.tp || { on: false, nm: "", lock: 0, fails: 0 }; S.err = ""; status("Live", "ok"); }
+        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c, labelOf(c)]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.mpOff = r.mpOff || null; S.arcAll = r.arcAll !== false; S.dive = r.dive || {}; loadDive(); S.hrs = r.hrs || { on: false, s: "08:00", e: "15:30", yr: false }; S.tp = r.tp || { on: false, nm: "", lock: 0, fails: 0 }; S.err = ""; status("Live", "ok"); }
         catch (e) { S.err = why(e); status("Not connected", "bad"); }
         draw();
     }
@@ -105,7 +107,7 @@ export async function mountCodes(opts = {}) {
     function draw() {
         const out = $("out"); out.replaceChildren();
         if (S.err) { const b = el("div", "cdErr"); b.setAttribute("role", "alert"); b.append(el("b", null, "Student codes aren't working yet"), el("span", null, S.err)); b.append(btn("btn ghost", "Try again", () => { S.err = ""; loadLinks(); loadKids(); draw(); })); out.append(b); }
-        out.append(linkCard(), arcCard(), hoursCard(), tpCard(), kidsCard());
+        out.append(linkCard(), arcCard()); if (S.mpOff && blueprintFor((PER.find((x) => x[0] === S.period) || [])[1])) out.append(pathCard()); out.append(hoursCard(), tpCard(), kidsCard());
     }
     function linkCard() {
         const c = el("section", "cdLink"), url = linkOf(S.period), cls = (PER.find((x) => x[0] === S.period) || [])[1];
@@ -164,6 +166,20 @@ export async function mountCodes(opts = {}) {
         if (ready && on) c.append(diveRow());
         return c;
     }
+    /* ---------- the My Path switch for this period (Dec 22), only for a class on the ACAP ---------- */
+    function pathCard() {
+        const c = el("section", "cdArc cdPath"), on = !S.mpOff[S.period], busy = S.busy === "mp", ic = el("span", "cdArcIc"), t = el("div", "cdArcT"); ic.innerHTML = svg("way");
+        const see = el("a", "cdSee", "See it as a student"); see.href = "hub.html?demo&preview&view=path"; see.target = "_blank"; see.rel = "noopener";
+        t.append(el("h2", null, "My Path"), el("p", "cdSub", "A 3D lighthouse and islands, one island for each ACAP standard. Each student sees their own readiness from your tests, quizzes, bellringers and assignments, next to their own earlier work. Practice there is kept apart and never changes a grade."), see);
+        const st = el("p", "cdArcSt" + (on ? " on" : ""), busy ? "Saving…" : on ? "On for " + S.period + " period" : "Off for " + S.period + " period. Students stop seeing it the next time their page loads."); st.setAttribute("aria-live", "polite"); t.append(st);
+        const sw = btn("cdSw", null, () => setPath(!on)); sw.append(el("i")); sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(on)); sw.setAttribute("aria-label", "My Path for " + S.period + " period"); sw.disabled = busy;
+        c.append(ic, t, sw); return c;
+    }
+    async function setPath(on) {
+        S.busy = "mp"; draw();
+        try { S.mpOff = (await call({ op: "tPath", per: S.period, on })).mpOff || {}; } catch (e) { S.err = why(e); }
+        S.busy = ""; draw();
+    }
     /* ---------- Assign a dive (Dec 22): one standard for this period's Depth Finder ---------- */
     async function loadDive(p = S.period) {
         if (!S.stds) {
@@ -200,7 +216,7 @@ export async function mountCodes(opts = {}) {
         const c = el("section", "cdHrs"), h = S.hrs, ready = !!h, busy = S.busy === "hrs", ed = S.hrsEdit || (h ? { s: h.s, e: h.e } : { s: "08:00", e: "15:30" });
         const ic = el("span", "cdArcIc"); ic.innerHTML = svg("clock");
         const t = el("div", "cdArcT");
-        t.append(el("h2", null, "School hours"), el("p", "cdSub", "Outside these hours, and all day when there's no school, the Arcade, the Store and Make it yours stay on the Student hub with a lock. Assignments always open."));
+        t.append(el("h2", null, "School hours"), el("p", "cdSub", "Outside these hours, and all day when there's no school, the Arcade, My Path, the Store and Make it yours stay on the Student hub with a lock. Assignments always open."));
         const st = el("p", "cdArcSt" + (h && h.on ? " on" : ""), !ready ? (S.err ? "Not available" : "Loading…") : busy ? "Saving…" : h.on ? "On for every period, " + hm(h.s) + " to " + hm(h.e) + "." : "Off. Everything on the hub is open all the time.");
         st.setAttribute("aria-live", "polite"); t.append(st);
         const sw = btn("cdSw", null, () => saveHours(!(h && h.on))); sw.append(el("i"));

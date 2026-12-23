@@ -239,7 +239,7 @@ export function slimKid(k) {
         b: (Array.isArray(k.b) ? k.b : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20)),
         best: { c: num(k.best && k.best.c), acc: num(k.best && k.best.acc, 1), st: num(k.best && k.best.st, 1e4) },
         fd: k.fd && typeof k.fd === "object" && typeof k.fd.d === "string" ? { d: str(k.fd.d, 10), s: str(k.fd.s, 6), n: num(k.fd.n, 99), b: num(k.fd.b, 1000) } : null,
-        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar), cl: cleanCl(k.cl) };
+        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar), cl: cleanCl(k.cl), mp: cleanLamps(k.mp) };
     Object.entries(k.t && typeof k.t === "object" ? k.t : {}).slice(0, 80).forEach(([key, t]) => {
         if (!t || typeof t !== "object") return;
         out.t[String(key).slice(0, 40)] = { l: str(t.l, 60), a: num(t.a), r: num(t.r), h: str(t.h, 20).replace(/[^01]/g, ""), d: num(t.d, 1e4), m: str(t.m, 10) };
@@ -361,13 +361,13 @@ export function cleanPath(raw, items) {
     { <period>: true } for each period with the Arcade off. On unless the teacher turned it off. */
 export const arcOn = (teach, per) => !(teach && teach.arcOff && typeof teach.arcOff === "object" && teach.arcOff[per] === true);
 export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
-export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
+export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
 /** Dec 18: the board games and the most each board's best can be (rows on one 10 × 16 grid, kept to 99; a 4 × 4 merge
     board's biggest tile is 2^17; an 8 × 8 Safe Grid has 54 safe squares). GAME_PRACTICE earns the full 5 a right answer. */
 export const BOARDS = { drop: 99, merge: 17, grid: 54 };
 export const GAME_PRACTICE = ["golf", "bridge"];
 /** Dec 22: games that send a log of what each question was on (cleanClimbLog) and keep a record by standard (kids[key].cl). */
-export const LOGGED = ["climb", "signal", "slip", "depth"];
+export const LOGGED = ["climb", "signal", "slip", "depth", "path"];
 /** Depth Finder (js/depthCore.js): the bottom of the ocean, and the most one prompt is worth (5,000 feet and a tenth more for a quick first try). */
 export const DIVE_MAX = 35876, DIVE_ONE = 5500;
 /** The dive a teacher gave a period (hubTeach/{uid}.dive): { s: the standard, at } or null. */
@@ -494,6 +494,25 @@ export function climbStds(marks, cls) {
     const teach = all.filter((x) => x.s === "teaching"), on = new Set(all.filter((x) => x.s === "reteach").concat(near(teach.length ? teach : all)).map((x) => x.c));
     return { now: all.filter((x) => on.has(x.c)).map((x) => x.c), old: all.filter((x) => !on.has(x.c)).map((x) => x.c) };
 }
+/* ---------- My Path (Dec 22; js/pathStop.js, functions-hub/myPath.js) ----------
+   A finished stop comes with the Arcade's rounds: { g: "path", q: [[standard, level, right], ...] }. Three right at a level
+   lights that lamp on the standard's island and the easier ones under it. kids[key].mp is the lamps, { "7.1": 2 }: practice,
+   shown apart from class scores. Lamps never go out. js/pathStop.js has the same code (tools/hub/path-server.test.mjs). */
+const PATH_CODE = /^[78]\.\d{1,2}$/;
+export function cleanLamps(l) { const out = {}; Object.entries(l && typeof l === "object" && !Array.isArray(l) ? l : {}).filter(([k, v]) => PATH_CODE.test(k) && [1, 2, 3].includes(v)).slice(0, 60).forEach(([k, v]) => { out[k] = v; }); return out; }
+export function lampsAfter(l0, q) {
+    const l = cleanLamps(l0), n = {}; (Array.isArray(q) ? q : []).forEach((x) => { if (Array.isArray(x) && PATH_CODE.test(x[0]) && [1, 2, 3].includes(x[1]) && x[2] === 1) { const k = x[0] + "|" + x[1]; n[k] = (n[k] || 0) + 1; } });
+    Object.entries(n).forEach(([k, c]) => { const [code, lvl] = k.split("|"); if (c >= 3 && (l[code] || Object.keys(l).length < 60)) l[code] = Math.max(l[code] || 0, +lvl); });
+    return l;
+}
+/** One student's readiness line (hubReady), made safe: only what her lighthouse shows. */
+export function cleanReady(x) {
+    const r = x && typeof x === "object" ? x : {}, digits = (s, top) => (typeof s === "string" ? s.replace(new RegExp("[^0-" + top + "]", "g"), "").slice(0, 60) : "");
+    return { s: digits(r.s, 3), f: digits(r.f, 1), w: (Array.isArray(r.w) ? r.w : []).filter((d) => typeof d === "string" && /^\d{4}-\d\d-\d\d [0-3]{1,60}$/.test(d)).slice(-8), n: (Array.isArray(r.n) ? r.n : []).filter((c) => typeof c === "string" && PATH_CODE.test(c)).slice(0, 3) };
+}
+/** My Path is on unless the teacher turned it off for the period (hubTeach/{uid}.mpOff, like arcOff). */
+export const pathOn = (teach, per) => !(teach && teach.mpOff && typeof teach.mpOff === "object" && teach.mpOff[per] === true);
+export const pathOffOf = (teach) => { const o = {}; const a = teach && teach.mpOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
 export function cleanAr(a) {
     const out = { d: "", dx: 0, g: {} };
     if (!a || typeof a !== "object") return out;
@@ -518,7 +537,7 @@ export const factRun = (x) => !!BOARDS[x.g] && !GAME_PRACTICE.includes(x.p);
     A board round also needs what it practised (p), and its board best (bt) is kept to what that board can hold. */
 export function cleanRuns(runs) {
     return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g) && (!BOARDS[x.g] || okPractice(x.p))).map((x) => {
-        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).slice(0, x.g === "depth" ? 7 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * DIVE_ONE)), ...(okStd(x.std) && q.every((y) => y[0] === "Depth " + x.std) ? { std: x.std } : {}) } : {}) }; }
+        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).filter((y) => x.g !== "path" || PATH_CODE.test(y[0])).slice(0, x.g === "depth" ? 7 : x.g === "path" ? 8 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * DIVE_ONE)), ...(okStd(x.std) && q.every((y) => y[0] === "Depth " + x.std) ? { std: x.std } : {}) } : {}) }; }
         const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
         return BOARDS[x.g] ? { g: x.g, p: x.p, n, r, st, hi, bt: int(x.bt, BOARDS[x.g]) } : { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);
@@ -693,7 +712,7 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
         const g = ar.g[x.g] || (ar.g[x.g] = BOARDS[x.g] ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 });
         g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r;
         if (BOARDS[x.g]) g.bt = Math.max(g.bt || 0, x.bt || 0);
-        if (LOGGED.includes(x.g)) { const c = climbApply(kid.cl, x.q, day); kid.cl = c.cl; if (x.g === "climb") g.ft = (g.ft || 0) + c.ft; if (x.g === "depth") { g.ft = Math.max(g.ft || 0, x.ft || 0); if (x.std && ((g.by || {})[x.std] || Object.keys(g.by || {}).length < CLIMB.stds)) { const b = diveBest(ar, x.std); g.by = Object.assign({}, g.by, { [x.std]: { ft: Math.max(b.ft, x.ft || 0), d: x.n >= 7 ? day : b.d } }); } } }
+        if (LOGGED.includes(x.g)) { const c = climbApply(kid.cl, x.q, day); kid.cl = c.cl; if (x.g === "path") kid.mp = lampsAfter(kid.mp, x.q); if (x.g === "climb") g.ft = (g.ft || 0) + c.ft; if (x.g === "depth") { g.ft = Math.max(g.ft || 0, x.ft || 0); if (x.std && ((g.by || {})[x.std] || Object.keys(g.by || {}).length < CLIMB.stds)) { const b = diveBest(ar, x.std); g.by = Object.assign({}, g.by, { [x.std]: { ft: Math.max(b.ft, x.ft || 0), d: x.n >= 7 ? day : b.d } }); } } }
         if (factRun(x)) factRight += factXp(x.r, cold(x.p)); else right += x.r;
     });
     const fb = {};
@@ -866,7 +885,7 @@ export function tkClaim(tkIn, items, wins, t) {
 /** How many personal bests an Arcade save set: a game or Fact Blitz set they had played before, beaten. Pure. */
 export function pbCount(was, now) {
     const a0 = cleanAr(was && was.ar), a1 = cleanAr(now && now.ar); let n = 0;
-    ARCADE.games.forEach((g) => { const x = a0.g[g], y = a1.g[g]; if (x && y && ((x.b > 0 && y.b > x.b) || (x.bt > 0 && y.bt > x.bt))) n++; });   // a board: best in a row or best board, once a save
+    ARCADE.games.forEach((g) => { if (g === "path") return; const x = a0.g[g], y = a1.g[g]; if (x && y && ((x.b > 0 && y.b > x.b) || (x.bt > 0 && y.bt > x.bt))) n++; });   // a board: best in a row or best board, once a save
     const f0 = was && was.fl && typeof was.fl === "object" ? was.fl : {}, f1 = now && now.fl && typeof now.fl === "object" ? now.fl : {};
     Object.keys(f1).forEach((s) => { const b0 = +(f0[s] && f0[s].b) || 0, b1 = +(f1[s] && f1[s].b) || 0; if (b0 > 0 && b1 > b0) n++; });
     return n;

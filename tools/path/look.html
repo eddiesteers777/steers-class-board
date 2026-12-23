@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>My Path, look</title><style>html,body{margin:0;height:100%;background:#0B2150;overflow:hidden}#b{position:fixed;inset:0}canvas{width:100%;height:100%;display:block}</style><div id="b"></div>
+<script type="module">
+// One view of My Path at a time, for looking at while building (tools/path). view("8th|world|home|0.4"): class, where, what, ready.
+import { openPath } from "../../js/path3d.js?v=1"; import { mapFor } from "../../js/pathMap.js?v=1";
+let P = null, key = "";
+window.view = async (v) => {
+    const [cls, where, what = "", rd = "0.42", yaw = "", pitch = "", dist = ""] = v.split("|"), k = cls + rd; const map = mapFor(cls), isles = {}; let n = 0;
+    map.isles.forEach((i) => { const q = Math.sin(++n * 12.9898) * 43758.5453, r = q - Math.floor(q), x = r + (+rd - 0.5); isles[i.code] = { st: x > 0.72 ? "secure" : x > 0.42 ? "developing" : x > 0.2 ? "notyet" : "none", lamps: x > 0.8 ? 3 : x > 0.55 ? 2 : x > 0.34 ? 1 : 0 }; });
+    const cats = {}; map.cats.forEach((c) => { const w = { secure: 1, developing: 0.5 }; cats[c.id] = c.codes.reduce((s, q) => s + (w[isles[q].st] || 0), 0) / c.codes.length; });
+    if (key !== k) { if (P) P.stop(); P = openPath(document.getElementById("b"), { cls, look: "s2h3c1u0v0w1", isles, ready: +rd, cats, next: map.isles[1].code, where, manual: true, on: { gone: (w) => console.error("gone " + w), label: (l) => { window.labels = l; } } }); key = k; }
+    if (where === "room") P.go("room"); else if (what === "home" || !what) P.go("world"); else if (what === "map") { P.go("world"); P.over(true); } else P.go("world", what);
+    if (yaw) P.debug.eye.yaw = +yaw; if (pitch) P.debug.eye.pitch = +pitch; if (dist) P.debug.eye.dist = +dist;
+    P.debug.eye.set = false; let t = 1000; P.frame(t, 0); for (let i = 0; i < (what === "map" ? 3 : 2); i++) P.frame(t += 50, 0.05); if (what === "map") { P.debug.eye.set = true; for (let i = 0; i < 40; i++) P.frame(t += 50, 0.1); }
+    return P.debug.info();
+};
+window.ready = true;
+</script>

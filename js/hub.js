@@ -20,6 +20,12 @@
    "My path" (Dec 16 2026 preview, js/hubPath.js): the student's own practice path, the step to do now and the next two;
    each step starts on its own when the one before is done. ?demo shows made-up work and a made-up path with no server.
 
+   "My Path" the place (Dec 22 2026, Eddie: "I want to create another room, but it's dedicated to like my path. So as soon as you
+   walk in ... it is customized to you"): a card on the My path tab opens a 3D lighthouse with the student's own readiness, and
+   a world of islands to walk, one a standard (js/pathPage.js, js/path3d.js, loaded only then). What it shows comes from op
+   mypath (their own class scores); its stops go in the Arcade's one save. On unless the teacher turns it off for the period
+   (Students > Codes). It has the same hours as the Arcade.
+
    "Hub hours" (Dec 17, Eddie: "a lock on all those features other than completing assignments ... at specific times of
    the day ... I wouldn't want them not to appear"): when the teacher turns hours on (Students > Codes), the Arcade, the
    Store and Make it yours show with a lock outside the school-day window and all day on days with no school; My work,
@@ -39,8 +45,10 @@ import * as Me from "./hubMe.js?v=6";
 import * as Hs from "./hubStyle.js?v=4";
 import * as Hl from "./hubLook.js?v=3";   // Dec 16: their character, changed in Make it yours
 import * as C3 from "./char3d.js?v=3";    // Dec 21: the character in real 3D, the drawing where a device can't
-import * as Hp from "./hubPath.js?v=2";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=25";
+import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
+import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
+import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
+import { makeArcade } from "./hubArcade.js?v=26";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=3";      // Dec 16: level-up moments ("While you were away")
@@ -73,8 +81,8 @@ const extrasOpen = () => !S.hrs || S.hrs.open !== false;
 const hm = (s) => { const m = /^(\d{2}):(\d{2})$/.exec(s || ""); if (!m) return ""; const h = +m[1]; return (h % 12 || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM"); };
 const noSchoolToday = () => !!S.hrs && /^(weekend|off|plan)$/.test(S.hrs.why || "");
 function hoursWords() {
-    if (noSchoolToday()) return "No school today, so the Arcade, Store and Make it yours are closed.";
-    return "The Arcade, Store and Make it yours open during school hours, " + hm(S.hrs.s) + " to " + hm(S.hrs.e) + ".";
+    if (noSchoolToday()) return "No school today, so the Arcade, My Path, Store and Make it yours are closed.";
+    return "The Arcade, My Path, Store and Make it yours open during school hours, " + hm(S.hrs.s) + " to " + hm(S.hrs.e) + ".";
 }
 /** A locked extra was tapped: the hours line in the hero gives a small nudge (one place for the reason, no pop-up). */
 function nudgeHours() {
@@ -117,7 +125,7 @@ const DEMO = new URLSearchParams(location.search).has("demo");
 // Dec 17 (Eddie: "a preview of the student hub where I can open all the features but nothing saves"): hub.html?demo&preview,
 // opened from Students > Codes in the Student view frame. The sample page, a strip that says nothing saves, no hours lock.
 const PREVIEW = DEMO && new URLSearchParams(location.search).has("preview");
-const S = { teach: false, arc: true, arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null, hrs: null, hrsNote: 0 };
+const S = { teach: false, arc: true, mp: DEMO, mypath: null, mpBusy: false, mpMsg: "", arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null, hrs: null, hrsNote: 0 };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. keepalive: the page is closing. */
 async function call(data, keepalive) {
@@ -134,6 +142,7 @@ async function call(data, keepalive) {
 function draw() {
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
     if (S.arcade && !(S.step === "home" && S.view === "arcade")) S.arcade.shut();   // Dec 22: the 3D hall never stays up over another page (their code was reset, for one)
+    if (S.mypath && S.step !== "home") shutMyPath();
     const main = $("main"), me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
     if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", S.teach ? "Sign out" : "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
@@ -362,20 +371,27 @@ function homeCard() {
     const views = el("div", "hb-views"); views.setAttribute("role", "tablist"); views.setAttribute("aria-label", "Show");
     // My path shows only while the teacher sends steps (the server sends path: null otherwise)
     // the Arcade shows unless the teacher turned it off for this period (Students > Codes; the server sends arc: false)
-    const vtabs = [["work", "My work"]].concat(S.arc ? [["arcade", "Arcade"]] : [], S.path ? [["path", "My path"]] : [], [["stats", "My stats"]]);
+    // Dec 22: and for a class on the ACAP, the walk-around My Path (the server sends mp: false when the teacher turned it off)
+    const walk = canWalk(), vtabs = [["work", "My work"]].concat(S.arc ? [["arcade", "Arcade"]] : [], S.path || walk ? [["path", "My path"]] : [], [["stats", "My stats"]]);
     const shut = !open && !(S.arcade && S.arcade.inGame());   // a game already going finishes; its save still counts just after closing
-    if (S.view === "path" && !S.path) S.view = "work";
+    if (S.view === "path" && !S.path && !walk) S.view = "work";
     if (vtabs.length > 2) views.classList.add(vtabs.length === 4 ? "four" : "three");
     vtabs.forEach(([k, label]) => {
         const b = btn("hb-view", label, () => { if (S.view !== k) { const was = S.view; S.view = k; if (was === "arcade" && S.arcade) S.arcade.leave(); draw(); if (k === "stats" && S.heroEl) Me.cheer(S.heroEl); } });
         if (k === "arcade" && shut) { b.classList.add("locked"); b.prepend(svg("lock")); b.setAttribute("aria-label", "Arcade, closed right now"); }
+        if (k === "path" && !open && !S.path) { b.classList.add("locked"); b.prepend(svg("lock")); b.setAttribute("aria-label", "My path, closed right now"); }
         b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.view === k)); views.append(b);
     });
     wrap.append(views);
     if (S.view === "stats") { wrap.append(Me.meView(S.me, S.nm)); return finishHome(wrap); }
     if (S.view === "arcade" && shut && S.arcade) S.arcade.shut();   // Dec 22: the 3D hall closes with the Arcade
     if (S.view === "arcade") { wrap.append(shut ? lockedView("The Arcade") : arcade().view()); return finishHome(wrap); }
-    if (S.view === "path") { wrap.append(Hp.pathView(S.path, { open: openStep, sample: DEMO })); return finishHome(wrap); }
+    if (S.view === "path") {
+        if (walk && !open && !S.path) { wrap.append(lockedView("My Path")); return finishHome(wrap); }
+        if (walk) wrap.append(walkCard(open));
+        if (S.path) wrap.append(Hp.pathView(S.path, { open: openStep, sample: DEMO, under: walk }));
+        return finishHome(wrap);
+    }
 
     const todo = S.items.filter((x) => x.st !== "done"), done = S.items.filter((x) => x.st === "done");
     const tabs = el("div", "hb-tabs"); tabs.setAttribute("role", "tablist");
@@ -482,6 +498,46 @@ function heroBtn() {
     b.append(heroChar(), tag);
     return b;
 }
+/* ---------- My Path, the lighthouse and the islands (Dec 22, js/pathPage.js) ---------- */
+/** Is there a My Path to walk? A class on the ACAP, and the teacher hasn't turned it off for the period. */
+const canWalk = () => S.mp === true && !!blueprintFor(S.cls);
+function walkCard(open) {
+    const c = el("section", "hb-walk"), t = el("div", "hb-walkt"), lit = Object.values(arcade().path.lamps()).reduce((n, x) => n + x, 0), row = el("div", "hb-walkb");
+    t.append(el("h2", null, "Walk your path"), el("p", null, lit ? "Your lighthouse is up and " + lit + (lit === 1 ? " lamp is" : " lamps are") + " lit. Every island is one skill for the ACAP." : "Your own lighthouse and a sea of islands. Every island is one skill for the ACAP, and you light it up."));
+    const go = btn("pbtn go hb-walkgo", null, () => (extrasOpen() ? openMyPath(false) : nudgeHours())), list = btn("pbtn ghost hb-walklist", "See it as a list", () => (extrasOpen() ? openMyPath(true) : nudgeHours()));
+    go.append(svg(open ? "go" : "lock"), el("span", null, S.mpBusy ? "Opening…" : "Walk in")); go.disabled = list.disabled = !!S.mpBusy; if (!open) { go.classList.add("locked"); go.setAttribute("aria-disabled", "true"); list.setAttribute("aria-disabled", "true"); }
+    row.append(go, list); t.append(row); if (S.mpMsg) { const m = el("p", "hb-walkmsg", S.mpMsg); m.setAttribute("role", "status"); t.append(m); }
+    c.append(t); return c;
+}
+const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=1"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
+async function openMyPath(flat) {
+    if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) return;
+    const nm = S.nm, a = arcade(); S.mpBusy = true; S.mpMsg = ""; draw(); let m = null;
+    try { [m] = await Promise.all([import("./pathPage.js?v=1"), pathCss()]); } catch (e) { m = null; }
+    S.mpBusy = false; if (S.step !== "home" || S.nm !== nm || S.mypath) return;
+    if (!m) { S.mpMsg = "My Path didn't load. Check the wifi and try again."; draw(); return; }
+    const y = window.scrollY; a.path.walk(true);
+    S.mypath = m.makeMyPath({
+        nm, per: S.per, cls: S.cls, sample: DEMO, flat, lk: savedLk, lamps: () => a.path.lamps(), add: (r) => a.path.add(r), flush: () => a.path.flush(),
+        async load() {
+            if (DEMO) { const { samplePath } = await import("./pathSample.js?v=1"); return samplePath(S.cls, 0.55); }   // made-up page: nothing to fetch
+            const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
+            const r = await call({ op: "mypath", s: sv.s }); if ((saved.get() || {}).s !== sv.s) throw { message: "Signed out." };
+            return r;
+        },
+        left(why) {
+            S.mypath = null; a.path.walk(false); if (why === "off") { S.mp = false; S.mpMsg = ""; }
+            draw(); window.scrollTo(0, y); const b = document.querySelector(".hb-walkgo"); if (b) b.focus({ preventScroll: true });
+            celebrate("Nice work out there");
+        },
+    });
+    draw();
+}
+/** Their page changed underneath (signed out, their code reset, the hours ended between stops): the room closes. */
+function shutMyPath() { const p = S.mypath; if (!p) return; S.mypath = null; p.close(); if (S.arcade) S.arcade.path.walk(false); }
+/** The hours ended while they were in it: the question they are on is theirs to finish first. */
+function pathHours() { if (!S.mypath || extrasOpen()) return; if (S.mypath.busy) { setTimeout(pathHours, 5e3); return; } const a = arcade(); shutMyPath(); a.path.flush(); S.mpMsg = ""; draw(); }
+
 /* ---------- the Arcade and level-up moments ---------- */
 const seenKey = () => "anchorboard-hub-seen:" + (DEMO ? "demo" : link) + ":" + S.nm;
 function arcade() {
@@ -568,7 +624,7 @@ function demoArcade(runs, fb) {
     let right = 0, factRight = 0; ar.g = Object.assign({}, ar.g);
     runs.forEach((x) => {
         const board = ["drop", "merge", "grid"].includes(x.g), g = Object.assign(board ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 }, ar.g[x.g]);
-        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; if (Array.isArray(x.q)) { const c = climbApply(me.cl, x.q, day); me.cl = c.cl; if (x.g === "climb") g.ft = (+g.ft || 0) + c.ft; if (x.g === "depth") g.ft = Math.max(+g.ft || 0, +x.ft || 0); } if (board) g.bt = Math.max(+g.bt || 0, +x.bt || 0); ar.g[x.g] = g;
+        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; if (Array.isArray(x.q)) { const c = climbApply(me.cl, x.q, day); me.cl = c.cl; if (x.g === "climb") g.ft = (+g.ft || 0) + c.ft; if (x.g === "depth") g.ft = Math.max(+g.ft || 0, +x.ft || 0); } if (board) g.bt = Math.max(+g.bt || 0, +x.bt || 0); ar.g[x.g] = g; if (x.g === "path") me.mp = lampsAfter(cleanLamps(me.mp), x.q);
         if (board && !["golf", "bridge"].includes(x.p)) factRight += x.r; else right += x.r;   // Dec 18: a board practising facts earns 1 a right answer
     });
     const got = arcadeXp(right, fbRight + factRight, ar.dx, ar.ds || 0), xp = got.xp; ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow;
@@ -631,15 +687,15 @@ async function loadWork(shown) {
     try {
         const r = await call({ op: "work", s: sv.s });
         if (+r.now) S.skew = +r.now - Date.now();
-        Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, lb: r.lb || "", uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, at: Date.now(), err: "", hrs: r.hrs || null });
+        Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, lb: r.lb || "", uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, mp: r.mp === true, at: Date.now(), err: "", hrs: r.hrs || null });
         hoursTimer();
-        if (!extrasOpen()) { if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); }   // the window just closed
+        if (!extrasOpen()) { if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); pathHours(); }   // the window just closed
         setStyle(r.style);
         if (r.tk) gotTokens(r.tk);
         setTimeout(() => celebrate("While you were away"), 400);
         // rounds kept from a page that closed before they were sent (Dec 21: on a fresh page too; before, they waited until
         // the student opened the Arcade again and left it)
-        if (S.arc && !S.teach && extrasOpen() && S.view !== "arcade" && !(S.arcade && S.arcade.inGame())) arcade().retry();
+        if ((S.arc || canWalk()) && !S.teach && extrasOpen() && !S.mypath && S.view !== "arcade" && !(S.arcade && S.arcade.inGame())) arcade().retry();
     } catch (e) {
         if (e.code === "unauthenticated") { saved.drop(); if (S.studio) S.studio.close(false, true); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop(); S.heroEl = null; setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
         else if (S.step !== "home") { S.step = "err"; S.err = e.message; }
@@ -661,6 +717,7 @@ async function start() {
     if (DEMO) {
         const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=8");
         Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (q.has("off")) S.path = null;   // ?demo&off: a teacher who isn't sending steps
+        if (q.has("walkoff")) S.mp = false;   // ?demo&walkoff: a teacher who turned My Path off for this period
         if (q.has("arcoff")) S.arc = false;   // ?demo&arcoff: a teacher who turned the Arcade off for this period
         // Dec 17: ?demo&closed (after school hours) and ?demo&noschool (a day off) show the extras locked
         if (q.has("closed")) S.hrs = { on: true, open: false, why: "after", s: "08:00", e: "15:30", until: 0 };
