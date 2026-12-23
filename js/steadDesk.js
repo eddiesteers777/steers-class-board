@@ -25,6 +25,9 @@ export function makeDesk({ el, btn, name, changed, redraw }) {
             if (now.get(id) === text || !B.read(text)) return; const p = G.players[id]; if (!p) return; now.set(id, text); const l = G.ws || (G.ws = []); let w = l.find((x) => x.id === id);
             if (!w) { l.push({ no: p.no, id, st: "new", v: 0, off: 1 }); redraw(); return; } if (w.st === "no" ? w.h !== short(text) : copy.get(w.no) !== text) w.st = "new"; redraw();
         },
+        /** Build Battle (js/steadJudge.js): a student's newest build, the copy on the board, a picture, and putting several up or taking one down. */
+        text: (id) => now.get(id) || "", shown: (no) => copy.get(no) || "", pic,
+        raise(G, l) { l.forEach((w) => { if (now.has(w.id) && (!w.v || w.off || copy.get(w.no) !== now.get(w.id))) put(G, w, "up"); }); }, lower(G, w) { if (w.v && !w.off) put(G, w, "down"); },
         waiting: (G) => list(G).filter((w) => w.st === "new").length,
         /** Copies to save (each once). again: that save failed, so they go with the next one. */
         out(path) { sent = [...unsaved]; unsaved = new Set(); return sent.filter((n) => copy.has(n)).map((n) => ({ path: path + "_i" + n, data: { a: copy.get(n) } })); },
