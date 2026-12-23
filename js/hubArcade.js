@@ -55,11 +55,11 @@ import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { meFacts } from "./hubMe.js?v=7";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=12";   // Dec 16: Fact Blitz as an Arcade game
-import { cabCard, dressCabs } from "./cabCard.js?v=2";
-import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=15";
-import { makeClimb } from "./hubClimb.js?v=7";   // Dec 22: The Climb, fresh questions on the class's standards
-import { makeHunt } from "./hubHunt.js?v=4";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=6";   // Dec 22: Depth Finder, prompts with many right answers
+import { cabCard, dressCabs, CABS } from "./cabCard.js?v=3";
+import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=16";
+import { makeClimb } from "./hubClimb.js?v=8";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=5";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
+import { makeDepth } from "./hubDepth.js?v=7";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
@@ -111,6 +111,7 @@ const GAMES = [
     { g: "golf", t: "Slope Golf", tag: "Slope", d: "Aim with rise over run and sink the ball.", unit: "Hole" },
     { g: "bridge", t: "Balance Bridge", tag: "Equations", d: "Find the x that keeps both sides even, plank by plank.", unit: "Plank" },
 ];
+const MACHINES = { climb: "The Climb", signal: "Signal Finder", slip: "Spot the Slip", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid", golf: "Slope Golf", bridge: "Balance Bridge", blitz: "Fact Blitz", duel: "Play a classmate" };   // the names on their signs
 const ART = {
     blitz: '<svg viewBox="0 0 200 110" aria-hidden="true"><circle cx="150" cy="55" r="34" fill="none" stroke="rgba(185,211,238,.25)" stroke-width="8"/><path d="M150 21a34 34 0 0 1 32 45" fill="none" stroke="#F2B33D" stroke-width="8" stroke-linecap="round"/><path d="M150 55V33M150 55l12 8" stroke="#B9D3EE" stroke-width="4" stroke-linecap="round"/><rect x="14" y="22" width="88" height="32" rx="8" fill="#B9D3EE"/><text x="58" y="44" font-size="17" font-weight="800" text-anchor="middle" fill="#081B45" font-family="sans-serif">7 × 8</text><rect x="14" y="62" width="88" height="32" rx="8" fill="#F2B33D"/><text x="58" y="84" font-size="17" font-weight="800" text-anchor="middle" fill="#3A2A00" font-family="sans-serif">√81</text></svg>',
     golf: '<svg viewBox="0 0 200 110" aria-hidden="true"><defs><pattern id="arg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(185,211,238,.18)"/></pattern></defs><rect width="200" height="110" fill="url(#arg)"/><path d="M20 95 168 26" stroke="#F2B33D" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/><circle cx="20" cy="95" r="7" fill="#fff"/><path d="M168 30v-26l18 7-18 7" fill="#F2B33D" stroke="#F2B33D" stroke-width="2" stroke-linejoin="round"/><ellipse cx="168" cy="30" rx="10" ry="3.5" fill="#030a1c"/></svg>',
@@ -306,8 +307,8 @@ export function makeArcade(ctx) {
     async function walkAround(at) {   // at: the place to come back to (js/hub.js "Back to the hall")
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
-            const css = new Promise((ok, no) => { if (document.querySelector("link[data-hall]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/hall.css?v=3"; l.dataset.hall = "1"; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); });
-            const [m] = await Promise.all([import("./hallPage.js?v=6"), css]); hallBusy = false;
+            const css = Promise.all(["css/hall.css?v=3", "css/cabplay.css?v=1"].map((href) => new Promise((ok, no) => { if (document.querySelector('link[data-hall="' + href + '"]')) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.hall = href; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); })));   // the hall's looks, and the machine's round a game being played (js/cabPlay.js)
+            const [m] = await Promise.all([import("./hallPage.js?v=7"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "" }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
@@ -329,6 +330,12 @@ export function makeArcade(ctx) {
         tg: () => { const open = T.st === "lobby" || T.st === "count"; return { open: open && !T.joined, t: "Fact Blitz with your class: " + shortName(T.set), n: kids() + (kids() === 1 ? " student has" : " students have") + " joined. Everyone starts together.", kids: kids(), msg: T.msg, busy: !!(T.busy && T.join), joined: T.joined || T.armed, soon: T.armed || (T.st === "count" && !!T.at) }; },
         /** The games with no machine in the hall yet, for its Game list: the page's own cabinets, and their own Play. */
         more: () => [climb.card(false, best("climb")), ...newCabs()].filter(Boolean).map((c) => ({ t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })),
+        /** The machine they are playing on (js/cabPlay.js), or null: Depth Finder is full screen, and the Store isn't a game. In the order pageNow looks. */
+        game() {
+            if (ctx.mine && ctx.mine.over()) return null;
+            const id = climb.active() ? "climb" : signal.active() ? "signal" : slip.active() ? "slip" : depth.active() ? "" : boards.active() ? boards.now() : blitz.active() ? (rooms && rooms.active() ? "duel" : "blitz") : rooms && rooms.active() ? "duel" : T.joined ? "blitz" : G ? G.g : "";
+            return id ? { id, t: MACHINES[id], c: id === "duel" ? "#FF7FB0" : CABS[id][0] } : null;
+        },
         /** What a machine says and opens. The words are the page's own. */
         facts(id) {
             const g = GAMES.find((x) => x.g === id), b = best(id);
@@ -696,6 +703,7 @@ export function makeArcade(ctx) {
 
     document.addEventListener("keydown", (ev) => {
         if (!G || G.over || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (G.done) { if (ev.key === "Enter" && !ev.repeat && !(ev.target && ev.target.tagName === "BUTTON")) { ev.preventDefault(); nextHole(); } return; }   // Dec 23: Enter goes on to the next one, as in the other games
         if (G.g === "golf" && !G.done) {   // Dec 19: the slope is typed, keys too
             if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); typeS(ev.key); }
             else if (ev.key === "-") { ev.preventDefault(); typeS("±"); }
