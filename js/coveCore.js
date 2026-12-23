@@ -108,6 +108,6 @@ export const sentFor = (wv) => { const n = Math.max(8, Math.min(120, 6 * (Math.f
 
 /* ---------- the class ---------- */
 /** How many waves, all together, light the whole harbor: about two for every 3 minutes a student plays. */
-export const goalFor = (players, mins) => Math.max(4, Math.round(Math.max(1, players) * Math.max(3, Math.min(30, +mins || 10)) * 0.65));
+export const goalFor = (players, mins) => Math.max(4, Math.round(Math.max(1, players) * Math.max(3, Math.min(30, +mins || 10)) * 1));
 export const LAMPS = 10;
 export const litOf = (total, goal) => Math.max(0, Math.min(LAMPS, Math.floor((LAMPS * total) / Math.max(1, goal) + 1e-9)));
