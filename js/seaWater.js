@@ -194,7 +194,7 @@ ${o.air && !tier ? "shade=1.-sunAt(at,vec3(0.,1.,0.));" : ""}
 {vec2 b=(p+R.xz/max(R.y,.08)*over-nB.xy)*nB.zw;if(b.x>0.&&b.x<1.&&b.y>0.&&b.y<1.)m=mix(m,deck*(lowC*.9+skyC*.25),texture2D(nT,b).g*.94);
 b=(p+sunL.xz/max(sunL.y,.12)*over-nB.xy)*nB.zw;if(b.x>0.&&b.x<1.&&b.y>0.&&b.y<1.)shade=max(shade,texture2D(nT,b).g);}
 #endif
-shade=max(shade,near.g*.35);body*=1.-.4*shade;
+shade=max(shade,near.g*.35);body*=1.-.18*shade;
 /* the sun on it */
 vec3 H=normalize(V+sunL);float nh=max(dot(N,H),0.),a2=.0011+rough*.55,k=nh*nh*(a2-1.)+1.,sp=a2/(k*k)*.045*pow(1.-max(dot(V,H),0.),2.)+a2/(k*k)*.0022;vec3 add=sunC*min(sp,14.)*(1.-shade)*step(0.,sunL.y);
 #ifdef MID
