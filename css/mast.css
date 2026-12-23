@@ -1,0 +1,42 @@
+/* Anchor Board — Crow's Nest (js/mastPlay.js on a student's Chromebook, js/mastStage.js on the board). The bars, the question
+   screen and the board's side come from css/wick.css; this is only what the climb adds. */
+.mastg{user-select:none;-webkit-user-select:none}
+.mastg .wkmap{cursor:default}
+.mastg .wkchip.jp{color:var(--amber,#F2B33D)}.mastg .wkchip.jp b{font-size:1.55rem;min-width:1.2em;text-align:center}
+.mastg .wkchip.pl{color:#FFC7E6}
+.mastg .wkchip.jp.none{color:#FFB4A8}
+.mastg .wkfoot{gap:8px}
+.mastg .wkact{min-width:0;min-height:48px;padding:8px 18px;background:var(--g);color:var(--on,#F4F7FB);border:1px solid var(--ln);box-shadow:0 8px 22px rgba(3,9,28,.35),inset 0 1px 0 rgba(255,255,255,.14)}
+.mastg .wkact:hover{background:color-mix(in srgb,var(--navy,#081B45) 92%,transparent)}
+.mastg .wkact.low{border-color:var(--amber,#F2B33D)}
+.mastg .wkact.need{background:var(--amber,#F2B33D);color:var(--amber-ink,#2A1E00);border-color:transparent;animation:mneed 1.1s ease-in-out infinite}
+@keyframes mneed{50%{transform:scale(1.05)}}
+.mrail{position:absolute;right:12px;top:78px;bottom:24px;width:30px;height:calc(100% - 102px);max-height:560px;margin:auto 0;padding:0;border-radius:15px;background:color-mix(in srgb,var(--navy,#081B45) 72%,transparent);border:1px solid var(--ln);pointer-events:none}
+.mastg.full .mrail,.mastg.full .msign,.mastg.full .mpad{visibility:hidden}
+.msign{position:absolute;left:50%;top:15%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:12px 30px 14px;border-radius:20px;background:var(--g);border:1px solid var(--ln);box-shadow:0 12px 34px rgba(3,9,28,.45),inset 0 1px 0 rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none;max-width:min(88vw,560px)}
+.msign b{font-family:var(--display,inherit);font-size:2rem;font-weight:800;line-height:1.1;color:#FFE3A3}.msign span{font-size:1.05rem;color:var(--on,#F4F7FB)}
+.msign.in{animation:msign .35s ease-out}
+@keyframes msign{from{opacity:0;transform:translate(-50%,-14px)}}
+.mpad{display:none}
+.mastg.touch .mpad{display:flex;justify-content:space-between;position:absolute;left:16px;right:56px;bottom:18px;pointer-events:none}
+.mlr{display:flex;gap:10px}
+.mbtn{pointer-events:auto;touch-action:none;appearance:none;width:76px;height:76px;border-radius:24px;border:1px solid var(--ln);background:var(--g);color:var(--on,#F4F7FB);display:grid;place-items:center;font-size:1.9rem;box-shadow:0 8px 22px rgba(3,9,28,.35),inset 0 1px 0 rgba(255,255,255,.14)}
+.mbtn.up{width:92px;height:92px;border-radius:50%;color:var(--amber,#F2B33D)}
+.mbtn.on{background:color-mix(in srgb,var(--blue,#10358A) 80%,transparent);transform:scale(.95)}
+.mastg.touch .wkact kbd{display:none}
+.mastg.touch.slim .wkfoot{bottom:122px}
+.mastg.touch.flat .wkfoot{bottom:10px;width:min(46vw,420px)}
+.mastg.slim .mrail{top:104px;height:calc(100% - 330px);bottom:auto;width:22px;right:8px;margin:0}
+.mastg.slim .wkval{order:3;flex:1 1 100%;justify-content:center}
+.mastg.slim .msign{top:20%;padding:10px 20px 12px}.mastg.slim .msign b{font-size:1.5rem}.mastg.slim .msign span{font-size:.95rem}
+.mastg.slim .wkchip.jp b{font-size:1.25rem}
+@media (max-height:480px){.mrail{top:58px;height:calc(100% - 70px);bottom:auto;width:22px;margin:0}.msign{top:56px;padding:6px 20px 8px}.msign b{font-size:1.3rem}.msign span{font-size:.9rem}.mastg .wkact{min-height:44px}.mbtn{width:64px;height:64px}.mbtn.up{width:76px;height:76px}.mastg .wkhint{font-size:.9rem}}
+@media (min-width:1700px){.mrail{width:42px;max-height:none;border-radius:21px}.mastg .wkchip.jp b{font-size:2rem}.msign b{font-size:2.8rem}.msign span{font-size:1.4rem}.mastg .wkact{font-size:1.25rem;min-height:60px}}
+@media (prefers-reduced-motion:reduce){.mastg .wkact.need,.msign.in{animation:none}}
+
+/* ---------- the board ---------- */
+.mststage canvas:first-child{width:78%;left:0}
+.mststage .mstmap{left:auto;right:0;width:22%;background:var(--deep,#0B2559);border-left:.1em solid color-mix(in srgb,var(--light,#B9D3EE) 30%,transparent)}
+.mstwho{position:absolute;left:1em;top:.9em;padding:.3em 1em;border-radius:99px;font-weight:800;background:color-mix(in srgb,var(--navy,#081B45) 80%,transparent);border:.08em solid color-mix(in srgb,var(--light,#B9D3EE) 34%,transparent)}
+.mstwho[hidden]{display:none}
+.mststage .wkgoal span{white-space:nowrap}

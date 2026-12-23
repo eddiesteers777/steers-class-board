@@ -108,7 +108,8 @@ body:has(.wickg.slim) .ptoast{top:calc(var(--wkt,64px) + 112px)}
 /* the podium at the end shows the students' characters */
 .vravatar.wkpod svg{display:block;width:auto;height:4.6em;margin:.1em auto 0}
 .vrstep .vravatar.wkpod{display:block;width:auto;height:auto;border:0;border-radius:0;background:none;font-size:1.7em}
-/* four games: two rows of two, so every name fits its button */
+/* two to a row, so every name fits its button; a last one alone takes the whole row */
+.vrpanel .vrseg.argamesw>:last-child:nth-child(odd){grid-column:1/-1}
 .vrpanel .vrseg.argamesw{display:grid;grid-template-columns:1fr 1fr}
 .vrstep.s1 .vravatar.wkpod svg{margin-top:.55em}
 .wkside2 .vrfeed .vrf:nth-child(n+7){display:none}

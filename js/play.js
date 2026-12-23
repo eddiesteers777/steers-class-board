@@ -189,7 +189,7 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=7").then((m) => {
+    import("./arenaPlay.js?v=8").then((m) => {
         m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard, clock: hearClock, pad, fitQ });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
@@ -210,6 +210,7 @@ const SOUNDS = {   // [frequency, start s, length s, wave, volume, slide to]
     start: [[523, 0, .12], [784, .12, .22]],
     win: [[523, 0, .14], [659, .14, .14], [784, .28, .14], [1047, .42, .5]],
     tap: [[880, 0, .06, "sine", .06]],
+    jump: [[330, 0, .1, "sine", .07, 560]], jump2: [[470, 0, .12, "sine", .07, 840]], boing: [[190, 0, .28, "sine", .11, 720]], land: [[150, 0, .09, "sine", .1, 80]],   // Dec 23: Crow's Nest
 };
 function sfx(k) {
     if (!soundOn() || !SOUNDS[k]) return;
