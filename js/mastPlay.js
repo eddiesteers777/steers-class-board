@@ -32,8 +32,8 @@ export function mountMast(U, m0) {
         key: "mast", rules: R, root,
         words: { loading: "Raising the sails…", back: (s) => (s.jp - used > 0 ? "Keep climbing" : "Back"), backTip: "Back to the ship", right: (r) => "Right! +" + jumps(r.add), streak: (n) => n + " in a row: +" + jumps(R.worth(n)), lost: "Keep playing. Your climb is safe on this Chromebook.", over: "Time!", overSub: "Your height is on its way to the board." },
         /** Jumps spent and height gained since the last time go on the list as one line. */
-        flush() { if (!me) return; const hi = Math.max(G.S.hi, best); if (used || hi > G.S.hi) { const n = used; used = 0; if (!G.happen(["m", n, hi])) used = n; } },
-        reset() { used = 0; G.extra.u = 0; best = 0; place(); }, opened() { keys.clear(); touch.x = 0; touch.hold = press = false; hud(); }, closed() { last = 0; try { canvas.focus({ preventScroll: true }); } catch (e) { /* ok */ } hud(); },
+        flush() { if (!me) return; const hi = Math.max(G.S.hi, best); if (used || hi > G.S.hi) { const n = used; used = 0; if (G.happen(["m", n, hi])) G.extra.u = G.extra.b = 0; else used = n; } },
+        reset() { used = 0; G.extra.u = G.extra.b = 0; best = 0; place(); }, opened() { keys.clear(); touch.x = 0; touch.hold = press = false; hud(); }, closed() { last = 0; try { canvas.focus({ preventScroll: true }); } catch (e) { /* ok */ } hud(); },
         answered(r) { if (r.ok) { bump(jp); if (me) bits.burst(me.x, me.y + 1, 14, 1, 1.2); } paint(); }, finish() { keys.clear(); touch.x = 0; U.sfx("start"); }, paint: () => paint(), heard: onBoard,
     });
     const S = () => G.S, have = () => Math.max(0, S().jp - used);
@@ -87,7 +87,7 @@ export function mountMast(U, m0) {
             else if (c === "H") { bits.burst(me.x, me.y + 0.8, 12, 3, 1.2); U.sfx("hit"); }
             else if (c === "N") { if (me.on >= 0) G.open(); else { bump(jp); if (still < t) { still = t + 4; say("No jumps left. Land, then answer to earn more."); } } }
             else if (c === "L") {
-                const drop = fallFrom - me.y; land = clamp(0.06 + drop * 0.03, 0.06, 0.3); bits.puff(me.x, me.y, drop > 5 ? 10 : 4); if (drop > 3) U.sfx("land"); fallFrom = me.y; const ft = C.feet(me.y); if (ft > heightNow()) { best = ft; } const z = Math.floor(ft / R.LEVEL_FT); if (z > S().z) arrive(z); const r = Math.floor(me.y / C.DECK); if (me.y - r * C.DECK > 4) told[r] = 1; G.keep(); paint();
+                const drop = fallFrom - me.y; land = clamp(0.06 + drop * 0.03, 0.06, 0.3); bits.puff(me.x, me.y, drop > 5 ? 10 : 4); if (drop > 3) U.sfx("land"); fallFrom = me.y; const ft = C.feet(me.y); if (ft > heightNow()) { best = G.extra.b = ft; } const z = Math.floor(ft / R.LEVEL_FT); if (z > S().z) arrive(z); const r = Math.floor(me.y / C.DECK); if (me.y - r * C.DECK > 4) told[r] = 1; G.keep(); paint();
             }
         }
         if (me.on < 0) fallFrom = Math.max(fallFrom, me.y);
@@ -95,7 +95,7 @@ export function mountMast(U, m0) {
         if (me.on >= 0 && me.y >= course.top - 0.01 && Math.abs(me.x - course.bell.x) < 0.9 && !ring && !G.over) { G.happen(["m", used, R.TOP]); used = 0; best = 0; if (G.happen(["t"])) { ring = 3.2; U.sfx("win"); U.confetti(170, 0.5, 0.3); banner = 3; showSign("You rang the bell!", "+" + R.BELL + " points. Down the rope for climb " + (S().lap + 1) + "."); G.save(); paint(); } }
     }
     /** Onto a new deck. */
-    function arrive(z) { G.happen(["m", used, best]); used = 0; G.extra.u = 0; bits.burst(me.x, me.y + 0.5, 22, 1, 1.5); bump(pts); G.saveSoon(); if (z >= course.levels.length) { U.sfx("streak"); showSign("The Crow's Nest!", "Ring the bell."); } else { U.sfx("crack"); showSign(course.levels[z].n, course.levels[z].tip); } }
+    function arrive(z) { G.happen(["m", used, best]); used = 0; G.extra.u = G.extra.b = 0; bits.burst(me.x, me.y + 0.5, 22, 1, 1.5); bump(pts); G.saveSoon(); if (z >= course.levels.length) { U.sfx("streak"); showSign("The Crow's Nest!", "Ring the bell."); } else { U.sfx("crack"); showSign(course.levels[z].n, course.levels[z].tip); } }
     function showSign(a, b) { sign.textContent = ""; sign.append(el("b", null, a), el("span", null, b)); sign.hidden = false; sign.classList.remove("in"); void sign.offsetWidth; sign.classList.add("in"); banner = 3; }
 
     /* ---------- every frame ---------- */
@@ -127,11 +127,11 @@ export function mountMast(U, m0) {
         board = d; rank = 1 + d.kd.filter((r) => r[0] !== m().no && r[3] > S().sc).length; const was = lit; lit = Math.max(was, d.lit || 0); if (lit > was && world && left > 4) { say("Together your class has out-climbed " + R.MARKS[lit - 1][0] + "!", "good"); U.sfx("box"); } crowd(); paint();
     }
 
-    used = Math.max(0, Math.min(S().jp, +G.extra.u || 0)); sound(); place(); size(); paint();
+    used = Math.max(0, Math.min(S().jp, +G.extra.u || 0)); { const b = +G.extra.b || 0; if (b > S().hi && G.happen(["m", used, b])) used = 0; G.extra.u = used; G.extra.b = 0; } sound(); place();   // height made since the last deck counts after a reload too size(); paint();
     loadArt(U.site || "").then((art) => { if (dead) return; kids = makeKids({ side: true }); world = makeWorld({ art, kids, canvas }); kids.get(U.myLook(m()), 2); G.ready(); size(); raf = requestAnimationFrame(frame); try { canvas.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, () => G.shade("The ship didn't load.", "Check the Wi-Fi, then reload. Your climb is saved.", btn("pbtn go", "Reload", () => location.reload())));
     const api = {
         el: root, view: (v) => G.view(v),
-        state: () => ({ S: S(), me, cam, used, best, t, board, lit, ring, asking: G.asking, tier: world && world.tier, names: world ? world.names() : [] }), debug: { G, C, course: () => course, put(x, y) { me.x = x; me.y = y; me.on = -1; me.vy = 0; fallFrom = y; cam.x = x; cam.y = y + 2; }, climbers },
+        state: () => ({ S: S(), me, cam, used, best, t, broke, board, lit, ring, asking: G.asking, tier: world && world.tier, names: world ? world.names() : [] }), debug: { G, C, course: () => course, put(x, y) { me.x = x; me.y = y; me.on = -1; me.vy = 0; fallFrom = y; cam.x = x; cam.y = y + 2; }, climbers },
         stop() { if (dead) return; dead = true; if (raf) cancelAnimationFrame(raf); if (ro) ro.disconnect(); document.removeEventListener("keydown", onKey); document.removeEventListener("keyup", offKey); window.removeEventListener("blur", noKeys); G.stop(); if (kids) kids.stop(); root.remove(); },
     };
     if (LAB) root.mast = api; return api;
