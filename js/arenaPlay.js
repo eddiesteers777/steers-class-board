@@ -8,23 +8,30 @@
    Moves show here at once (the Remote's board replaces the guess a moment later): rows drop, tiles slide.
    A miss shows the right answer to this student only. Nothing they do takes points away.
 ========================================== */
-import * as AC from "./arenaCore.js?v=3";
+import * as AC from "./arenaCore.js?v=4";
 import * as WC from "./wickCore.js?v=2";
+import * as GC from "./glassCore.js?v=1";
 import * as CK from "./choiceKey.js?v=1";
 
 let U = null;   // what js/play.js lends: { ST, classRoom (Dec 18: the class waiting room), $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
 export function mountArenaPlay(api) { U = api; }
 
-let WK = null, WKmod = null, WKload = null;   // Dec 21: Wickwood (js/wickPlay.js), loaded only for that game
+/* Dec 21: Wickwood; Dec 23: Harbor Glass. Each fills the screen and runs itself (js/wickPlay.js, js/glassPlay.js), and is loaded only for its own game. */
+const OWN = {
+    wick: { load: () => import("./wickPlay.js?v=4"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
+    glass: { load: () => import("./glassPlay.js?v=1"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
+};
+let WK = null;
 function stopWick() { if (WK) { WK.stop(); WK = null; } document.body.classList.remove("wkon"); }
 /** Dec 22: js/play.js took the game off the page (the name was freed, or the room closed): stop it, and give the page its scrolling back. */
 export function leaveArena() { stopWick(); S.screen = ""; }
-/** Wickwood fills the screen and runs itself; this only starts it, hands it news and stops it. */
-function wickLayout(wrap, m) {
+/** A game that runs itself: this only starts it, hands it news and stops it. */
+function ownLayout(wrap, m) {
     wrap.classList.add("arplaying"); document.body.classList.add("wkon");
-    if (WKmod) { if (!m.wk) return; stopWick(); document.body.classList.add("wkon"); WK = WKmod.mountWick(U, m); wrap.append(WK.el); return; }
-    wrap.append(U.el("section", "pcard")); wrap.lastChild.append(U.el("h1", null, "Loading the valley…"));
-    if (!WKload) WKload = import("./wickPlay.js?v=4").then((x) => { WKmod = x; S.screen = ""; U.redraw(); }, () => { WKload = null; U.ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; U.toast(U.ST.err, "bad"); });
+    const g = OWN[m.game];
+    if (g.mod) { if (!m.wk) return; stopWick(); document.body.classList.add("wkon"); WK = g.mount(g.mod, m); wrap.append(WK.el); return; }
+    wrap.append(U.el("section", "pcard")); wrap.lastChild.append(U.el("h1", null, g.wait));
+    if (!g.busy) g.busy = g.load().then((x) => { g.mod = x; S.screen = ""; U.redraw(); }, () => { g.busy = null; U.ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; U.toast(U.ST.err, "bad"); });
 }
 
 const S = {
@@ -38,10 +45,11 @@ const HOW = {
     drop: "Answer right to get a piece. Move it with ◀ ▶, turn it with ⟳, then Drop. Fill a row to clear it.",
     merge: "Every right answer gives you " + AC.PER_RIGHT.merge + " swipes. Slide the tiles: two the same join into one bigger tile.",
     wick: "Answer at a spark stone to earn sparks. Walk into the dark and gather glow, one spark each. Carry it to the Beacon to score, then buy upgrades at the Workshop.",
+    glass: "Draw a stained glass window, any way you like. Every right answer lets you pick a power: a move that repeats your drawing, or a new color or brush. A few right answers heat the kiln, and then you fire your window and it lights up.",
     grid: "Every right answer gives you " + AC.PER_RIGHT.grid + " digs. Tap a square to open it. A number tells how many mines touch it. Flags are free.",
 };
 const FMT = {
-    ffa: "Everyone plays their own board. Climb the leaderboard!", wick: "Your whole class lights the valley together. The more glow you bring, the more lamps come on.",
+    ffa: "Everyone plays their own board. Climb the leaderboard!", glass: "Your score comes from right answers and lit windows, never from how a drawing looks. Your teacher sees every window first and picks what goes on the board.", wick: "Your whole class lights the valley together. The more glow you bring, the more lamps come on.",
     duel: "Head to head: you play one classmate." ,
     teams: "You're on a team. Your team's score is everyone's.",
 };
@@ -57,7 +65,7 @@ export function drawArena() {
     const more = !m ? "" : m.status === "lobby" ? JSON.stringify([(m.opp || []).map((x) => x.nm), m.tm]) : m.status === "done" ? JSON.stringify([m.pf, (m.res || []).length, m.rank, m.tm, (m.opp || []).map((x) => x.sc)]) : "";
     const screen = [ST.step, status, !!m, more].join("|");
     if (m) took(m);
-    if (WK && !(m && m.status === "play" && m.game === "wick" && ST.step === "play")) stopWick();
+    if (WK && !(m && m.status === "play" && OWN[m.game] && ST.step === "play")) stopWick();
     stats(m);
     if (screen !== S.screen || !$("armain")) {
         S.screen = screen; S.qn = -1;
@@ -67,10 +75,10 @@ export function drawArena() {
         if (ST.step === "vault" || !m) joinCard(wrap, R);
         else if (m.status === "lobby") lobbyCard(wrap, m);
         else if (m.status === "done") doneCard(wrap, m);
-        else if (m.game === "wick") wickLayout(wrap, m);
+        else if (OWN[m.game]) ownLayout(wrap, m);
         else playLayout(wrap, m);
     }
-    if (m && m.status === "play" && ST.step === "play") { if (m.game === "wick") { if (WK) WK.view(m); } else update(m); }
+    if (m && m.status === "play" && ST.step === "play") { if (OWN[m.game]) { if (WK) WK.view(m); } else update(m); }
     document.body.classList.toggle("vrgame", !!(m && m.status === "play"));
 }
 /** A new view came from the Remote: forget moves it has now applied, and say what happened (once each). */
@@ -134,7 +142,7 @@ function joinCard(wrap, R) {
     const hi = el("div", "pvhi"), face = U.buddyEl(ST.face || U.seedLook(ST.pick.nm), { size: 96, move: "wave" }, "pvface");
     const t = el("div"); t.append(el("b", null, "Hi, " + ST.pick.nm + "!"), el("small", null, "Live Arena · " + AC.gameIcon(R.game) + " " + AC.gameName(R.game) + " · " + AC.fmtName(R.fmt)));
     hi.append(face, t); card.append(hi);
-    card.append(el("h1", null, AC.gameIcon(R.game) + " " + AC.gameName(R.game)), el("p", "plead", HOW[R.game] || ""), el("p", "pnote", (R.game === "wick" && R.fmt === "ffa" ? FMT.wick : FMT[R.fmt] || "") + (R.fmt !== "ffa" && R.game === "drop" ? DUEL_DROP : "")));
+    card.append(el("h1", null, AC.gameIcon(R.game) + " " + AC.gameName(R.game)), el("p", "plead", HOW[R.game] || ""), el("p", "pnote", (OWN[R.game] && R.fmt === "ffa" ? FMT[R.game] : FMT[R.fmt] || "") + (R.fmt !== "ffa" && R.game === "drop" ? DUEL_DROP : "")));
     const go = btn("pbtn go", ST.busy ? "Joining…" : "Join the game", async () => {
         if (ST.busy) return; ST.busy = true; ST.err = ""; go.disabled = true; go.textContent = "Joining…";
         await U.send(U.pickEntry ? U.pickEntry(ST.pick) : ST.pick.ni != null ? { ni: ST.pick.ni } : { nm: ST.pick.nm });   // Dec 18: a Teacher sign-in sends its PIN
@@ -154,10 +162,10 @@ function lobbyCard(wrap, m) {
         card.append(el("p", "arvsline", o.length ? "Your match: " + m.nm + " vs " + o.join(" and ") : "Waiting for an opponent…"));
     }
     if (m.fmt === "teams" && m.tm) card.append(el("p", "arvsline", "Your team: " + m.tm.ic + " " + m.tm.nm + (m.tm.mates.length ? " with " + m.tm.mates.join(", ") : "")));
-    const how = el("div", "arhow"); how.append(el("b", null, "How to play"), el("p", null, HOW[m.game]), el("p", null, (m.game === "wick" && m.fmt === "ffa" ? FMT.wick : FMT[m.fmt]) + (m.fmt !== "ffa" && m.game === "drop" ? DUEL_DROP : "")));
+    const how = el("div", "arhow"); how.append(el("b", null, "How to play"), el("p", null, HOW[m.game]), el("p", null, (OWN[m.game] && m.fmt === "ffa" ? FMT[m.game] : FMT[m.fmt]) + (m.fmt !== "ffa" && m.game === "drop" ? DUEL_DROP : "")));
     if (m.game === "merge" && m.fmt === "teams") how.append(el("p", null, "Your team shares one board: every right answer on your team earns swipes for it."));
     if (m.game === "grid" && m.fmt === "teams") how.append(el("p", null, "Your team shares one grid: every right answer on your team earns digs for it."));
-    how.append(el("p", "pnote", m.game === "wick" ? "A miss never costs points. Read the answer: you'll see that question again. Two misses in a row means a longer look." : "Two misses in a row means a short wait. A miss never costs points."));
+    how.append(el("p", "pnote", OWN[m.game] ? "A miss never costs points. Read the answer: you'll see that question again. Two misses in a row means a longer look." : "Two misses in a row means a short wait. A miss never costs points."));
     card.append(how, el("p", "pnote", "The game starts when your teacher says go."));
 }
 
@@ -405,6 +413,12 @@ function oppBoard(game, c) {
 }
 
 /* ---------- game over ---------- */
+/** Harbor Glass: the windows this student made, to keep as pictures. They are on this Chromebook only; nobody else's are here. */
+function myGlass(card) {
+    const { el, btn } = U, X = OWN.glass.mod, w = X.myWindows(U.ST.code), all = w.wins.concat(w.open ? [w.open] : []); if (!all.length) return;
+    const row = el("div", "glmine"); all.forEach((t, i) => { const c = X.pictureOf(t, 264); if (!c) return; const d = el("div"), b = btn("pbtn ghost", "Save picture", () => X.savePicture(t, i + 1)); b.setAttribute("aria-label", "Save window " + (i + 1) + " as a picture"); d.append(c, b); row.append(d); });
+    card.append(el("h2", "wrh", all.length === 1 ? "Your window" : "Your windows"), row);
+}
 function doneCard(wrap, m) {
     const { el } = U, card = el("section", "pcard done ardone"); wrap.append(card);
     let head = "Game over!", win = m.rank <= 3;
@@ -418,9 +432,11 @@ function doneCard(wrap, m) {
     if (m.tm) tile(m.tm.ic + " " + U.ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.sc + " points");
     tile(m.sc, m.game === "wick" ? "glow delivered" : "points"); tile(m.r + " of " + m.of, "right"); if (m.best) tile(m.best, "best streak");
     if (m.game === "drop") { tile(m.ln || 0, m.ln === 1 ? "row cleared" : "rows cleared"); if (m.ko) tile(m.ko, "KO"); }
-    if (m.wt) tile(m.wt.lit + " of " + WC.LAMPS, "lamps your class lit");
+    if (m.wt && m.game === "glass") { tile(m.wt.wn, m.wt.wn === 1 ? "window lit" : "windows lit"); tile(m.wt.all, "lit by your class"); }
+    else if (m.wt) tile(m.wt.lit + " of " + WC.LAMPS, "lamps your class lit");
     if (m.of) tile(Math.round(100 * m.r / m.of) + "%", "correct");
     card.append(tiles, el("p", "pnote", "Great work. Look at the board for the final scores."));
+    if (m.game === "glass" && OWN.glass.mod) myGlass(card);
     if (m.pf && m.pf.gx != null) card.append(U.gameGain(m.pf));
     if (Array.isArray(m.res) && m.res.length) card.append(U.myResults(m.res));
     if (!S.endSnd) { S.endSnd = true; setTimeout(() => U.sfx(win ? "win" : "start"), 80); }

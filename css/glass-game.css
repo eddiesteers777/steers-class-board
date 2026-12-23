@@ -1,0 +1,88 @@
+/* Anchor Board — Harbor Glass (js/glassPlay.js on a student's Chromebook, js/glassStage.js on the board, js/glassDesk.js on the
+   Remote). The bars and the question screen come from css/wick.css. (css/glass.css is the teaching screens' look, not this game.) */
+.glassg{user-select:none;-webkit-user-select:none;background:linear-gradient(rgba(6,14,42,.5),rgba(6,14,42,.72)),url("../art/glass/wall.webp?v=1") center/cover #0A1534;--gt:52px}
+.glassg .wkbar{align-items:stretch;z-index:1}
+.gkiln{gap:12px;color:var(--light,#B9D3EE)}.gkiln>.wkic{font-size:1.25rem}
+.gkiln.hot{border-color:var(--amber,#F2B33D)}.gkiln.hot>.wkic{color:#FF9A3D}
+.gpips{display:inline-flex;gap:6px}.gpips i{width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1.5px rgba(185,211,238,.45);transition:background .3s}
+.gpips i.on{background:radial-gradient(circle at 40% 35%,#FFF0B8,#FF9A2E 60%,#E3561F);box-shadow:0 0 12px rgba(255,150,50,.75)}
+.gwins{color:var(--on,#F4F7FB);padding-left:12px;border-left:1px solid var(--ln)}
+.glassg .gidea{gap:8px;flex:0 1 auto;min-width:0;padding-right:8px;font-weight:600;font-size:1.05rem}.gidea>.wkic{color:var(--amber,#F2B33D)}
+.gidt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gmini{appearance:none;flex:none;width:44px;height:44px;margin:-6px 0;border:1px solid transparent;border-radius:12px;background:none;color:var(--light,#B9D3EE);display:grid;place-items:center;font-size:1.05rem}.gmini:hover{background:rgba(255,255,255,.1)}.gmini.on{background:var(--amber,#F2B33D);color:var(--amber-ink,#2A1E00)}
+.ghall{position:absolute;inset:72px 12px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(216px,236px);grid-template-rows:minmax(0,1fr) auto;gap:12px}
+.glmid{grid-column:2;grid-row:1/3;min-width:0;min-height:0;display:grid;place-items:center;overflow:visible}
+.gtray{min-height:0;padding:8px;display:flex;flex-direction:column;gap:8px}
+.gleft{grid-column:1;grid-row:1/3;align-self:center;max-height:100%;overflow:auto;scrollbar-width:none}
+.gright{grid-column:3;grid-row:1;align-self:start;max-height:100%;overflow:auto;scrollbar-width:thin;padding:12px}
+.gset{display:grid;grid-template-columns:repeat(2,var(--gt));gap:6px}.gset+.gset{border-top:1px solid var(--ln);padding-top:8px}
+.gwd{grid-template-columns:repeat(3,1fr)}.gwd .gtool{width:auto}
+.gtool{appearance:none;width:var(--gt);height:var(--gt);border:1px solid transparent;border-radius:13px;background:rgba(255,255,255,.07);color:var(--on,#F4F7FB);display:grid;place-items:center;font-size:1.2rem;padding:0}
+.gtool:hover:not(:disabled){background:rgba(255,255,255,.16)}.gtool:disabled{opacity:.35}
+.gtool[aria-pressed=true]{background:var(--amber,#F2B33D);color:var(--amber-ink,#2A1E00)}
+.gdot{border-radius:50%;background:currentColor;width:7px;height:7px}.gdot.d1{width:13px;height:13px}.gdot.d2{width:21px;height:21px}
+.gco{grid-template-columns:repeat(5,1fr);gap:8px}
+.gcol{appearance:none;aspect-ratio:1;width:100%;min-width:0;padding:0;border-radius:50%;border:2px solid rgba(8,20,54,.7);box-shadow:0 0 0 1px rgba(185,211,238,.4),inset 0 2px 5px rgba(255,255,255,.35)}
+.gcol[aria-pressed=true]{box-shadow:0 0 0 3px var(--navy,#081B45),0 0 0 6px var(--amber,#F2B33D)}
+.gpw{grid-template-columns:repeat(2,minmax(0,1fr))}.gcap{grid-column:1/-1;line-height:1.3;color:var(--light,#B9D3EE);font-size:.85rem;font-weight:600}
+.gmv{width:auto;height:auto;min-height:66px;padding:5px 3px;font-size:.8rem;font-weight:600;align-content:center;gap:1px;line-height:1.15}.gmv[aria-pressed=true]{background:color-mix(in srgb,var(--blue,#10358A) 78%,transparent);border-color:var(--amber,#F2B33D);color:var(--on,#F4F7FB)}.gmv[aria-pressed=false] canvas{opacity:.4;filter:grayscale(1)}
+.gpic{display:block;border-radius:50%}
+.ggo{grid-column:3;grid-row:2;display:flex;flex-direction:column;gap:8px}.ggo.off{visibility:hidden}
+.ggo .pbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;padding:8px 10px;line-height:1.15;box-shadow:0 8px 22px rgba(3,9,28,.4)}
+.gask.ghost2{background:var(--g);color:var(--on,#F4F7FB);border:1px solid var(--ln);min-height:48px;font-size:1rem}
+.gfire{animation:gfire 1.3s ease-in-out infinite}@keyframes gfire{50%{box-shadow:0 0 28px rgba(255,150,50,.85)}}
+.gframe{position:relative;flex:none}
+.gcv{position:absolute;left:6.5%;top:6.5%;width:87%;height:87%;border-radius:50%;touch-action:none;outline:none;cursor:crosshair;background:#11255A}
+.gcv.rub{cursor:cell}
+.glring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 12px 20px rgba(2,6,22,.55))}
+.gnote{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-family:var(--display,inherit);font-weight:700;font-size:1.7rem;color:rgba(214,230,252,.5);pointer-events:none}
+.gheat,.grays{position:absolute;pointer-events:none;border-radius:50%;opacity:0;transition:opacity .5s}
+.gheat{inset:0;box-shadow:0 0 60px 14px rgba(255,140,40,.7)}.glfire .gheat{opacity:1}
+.grays{inset:-46%;background:repeating-conic-gradient(from 0deg,rgba(255,226,150,.34) 0 7deg,transparent 9deg 20deg);-webkit-mask:radial-gradient(closest-side,#000 40%,transparent 94%);mask:radial-gradient(closest-side,#000 40%,transparent 94%);animation:grays 40s linear infinite}.gllit .grays{opacity:1}
+@keyframes grays{to{transform:rotate(1turn)}}
+.gpick{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:76px 14px 14px;background:rgba(5,11,34,.62);outline:none;animation:wkfull .2s ease-out}
+.gpbox{text-align:center;max-width:100%}.gpbox h2{font-family:var(--display,inherit);font-size:1.7rem;font-weight:800;margin-bottom:14px}
+.gcards{display:flex;gap:14px;justify-content:center}
+.gcard{appearance:none;width:216px;min-width:0;padding:16px 12px 14px;border-radius:20px;border:1px solid var(--ln);color:var(--on,#F4F7FB);display:flex;flex-direction:column;align-items:center;gap:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--blue,#10358A) 74%,transparent),color-mix(in srgb,var(--navy,#081B45) 92%,transparent));box-shadow:0 14px 34px rgba(3,9,28,.5),inset 0 1px 0 rgba(255,255,255,.18);transition:transform .16s}
+.gcard:hover,.gcard:focus-visible{transform:translateY(-6px);border-color:var(--amber,#F2B33D)}
+.gcard.rare{border-color:var(--amber,#F2B33D)}
+.gct{display:flex;flex-direction:column;gap:3px}.gct b{font-family:var(--display,inherit);font-size:1.25rem;font-weight:800}.gct small{font-size:.95rem;line-height:1.25;color:var(--light,#B9D3EE)}.gct em{font-style:normal;font-weight:700;font-size:.85rem;color:var(--amber,#F2B33D);margin-top:3px}
+.glit{position:absolute;right:12px;bottom:12px;z-index:2;width:clamp(216px,18vw,320px)}
+.glbox{display:flex;flex-direction:column;gap:14px;padding:18px;animation:wkup2 .3s ease-out;background:color-mix(in srgb,var(--navy,#081B45) 88%,transparent)}
+.glt{display:flex;flex-direction:column;gap:6px}.glt b{font-family:var(--display,inherit);font-size:1.45rem;font-weight:800;line-height:1.15}.glt span{color:var(--light,#B9D3EE);line-height:1.35}
+.glrow{display:flex;flex-direction:column-reverse;gap:8px}.glrow .pbtn{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.glrow .pbtn.ghost{background:transparent;color:var(--on,#F4F7FB);border-color:var(--ln)}
+.glshow .gleft,.glshow .gright,.glshow .gidea,.glfire .gleft,.glfire .gright,.glfire .gidea,.glfire .ggo{visibility:hidden}
+.glassg.full .ghall,.glassg.full .gidea{visibility:hidden}
+/* a phone held upright: the window on top, then colors, moves and tools in rows, then the button */
+.glassg.slim{--gt:44px}
+.glassg.slim .ghall{inset:104px 8px 8px;display:flex;flex-direction:column;gap:8px}.glassg.slim .glmid{flex:1 1 0;order:0}
+.glassg.slim .gidea{order:3;flex:1 1 100%;padding-right:4px}.glassg.slim .gidt{flex:1;white-space:normal;line-height:1.2}
+.glassg.slim .gright{order:1;flex:none;padding:8px;max-height:none;overflow:visible}.glassg.slim .gleft{order:2;flex:none;align-self:stretch;flex-direction:row;overflow-x:auto;padding:6px;gap:6px;max-height:none}
+.glassg.slim .ggo{order:3;flex-direction:row}.glassg.slim .ggo .pbtn{min-height:52px;font-size:1rem}
+.glassg.slim .gset{display:flex;flex:none;gap:5px}.glassg.slim .gleft .gset+.gset{border-top:0;padding-top:0;border-left:1px solid var(--ln);padding-left:6px}.glassg.slim .gwd .gtool{width:36px}
+.glassg.slim .gco{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}.glassg.slim .gpw{overflow-x:auto;padding-top:6px}.glassg.slim .gcap{display:none}
+.glassg.slim .gmv{flex:none;min-height:44px;width:auto;display:flex;align-items:center;gap:5px;padding:2px 10px 2px 4px}
+.glassg.slim .gnote{font-size:1.3rem}
+.glassg.slim .gcards{flex-direction:column;gap:8px}.glassg.slim .gcard{width:min(88vw,360px);flex-direction:row;text-align:left;padding:10px 14px}.glassg.slim .gpbox h2{font-size:1.35rem;margin-bottom:8px}
+.glassg.slim .glit{left:8px;right:8px;bottom:8px;width:auto}.glassg.slim .glbox{gap:12px;text-align:center;padding:14px}.glassg.slim .glrow{flex-direction:row}.glassg.slim .glrow .pbtn{flex:1;padding:8px}
+/* a phone on its side, or a very short window */
+.glassg.flat:not(.slim){--gt:40px}.glassg.flat .ghall{inset:56px 8px 6px;grid-template-columns:auto minmax(0,1fr) 190px;gap:8px}
+.glassg.flat .gright{padding:8px}.glassg.flat .gco{gap:5px}.glassg.flat .gset{gap:4px}.glassg.flat .gset+.gset{padding-top:4px}.glassg.flat .gtray{gap:4px;padding:5px}.glassg.flat .gleft .gset{grid-template-columns:repeat(4,var(--gt))}.glassg.flat .gwd.gwd{grid-template-columns:repeat(3,1fr)}
+.glassg.flat .ggo .pbtn{min-height:44px;font-size:.92rem;padding:4px 8px}.glassg.flat .gcard{width:180px;padding:8px;gap:6px}.glassg.flat .gpick{padding-top:52px}.glassg.flat .gpbox h2{font-size:1.1rem;margin-bottom:4px}.glassg.flat .gct small{font-size:.82rem}.glassg.flat .gct b{font-size:1rem}.glassg.flat .glit{bottom:6px;right:8px;width:190px}.glassg.flat .glbox{padding:10px;gap:8px}.glassg.flat .glt b{font-size:1.1rem}.glassg.flat .glt span{font-size:.85rem}.glassg.flat .glrow .pbtn{min-height:44px;font-size:.92rem;padding:4px 8px}.glassg.flat .gidea{min-width:0}
+@media (min-width:1700px){.glassg:not(.slim){--gt:72px}.glassg .ghall{inset:92px 18px 18px;grid-template-columns:auto minmax(0,1fr) 320px;gap:18px}.gtool{font-size:1.7rem}.gcard{width:290px}.gct b{font-size:1.6rem}.gct small{font-size:1.2rem}.gct em{font-size:1.05rem}.gpbox h2{font-size:2.4rem}.gmv{font-size:1.02rem;min-height:84px}.ggo .pbtn{min-height:76px;font-size:1.35rem}.gidea{font-size:1.35rem}.glt b{font-size:1.9rem}.gpips i{width:22px;height:22px}.gnote{font-size:2.6rem}}
+@media (prefers-reduced-motion:reduce){.grays,.gfire,.glbox,.gpick{animation:none}.gcard{transition:none}}
+
+/* ---------- the board ---------- */
+.glstage canvas{height:calc(100% - 3.4em)}
+.wkside2>.gwinlab{font-size:1.5em;margin:0;text-align:center}
+/* ---------- the Remote: windows waiting for the teacher (the Student Game panel is always dark, css/games.css --gp-*) ---------- */
+.gldesk{display:flex;flex-direction:column;gap:10px}
+.glgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.glcard{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:10px;border-radius:16px;background:var(--gp-s1);border:1px solid var(--gp-ln);color:var(--gp-ink)}.glcard.big{grid-column:1/-1}
+.glcard>b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}
+.glsee{appearance:none;border:0;background:none;padding:3px;width:100%;display:grid;place-items:center;border-radius:50%;cursor:zoom-in}.glcard.big .glsee{cursor:zoom-out}.glpic{width:100%;max-width:300px;height:auto;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 3px #C58A3E,0 6px 16px rgba(3,9,28,.45)}
+.glbtns{display:grid;gap:6px;width:100%}.vrpanel .glbtns .btn{width:100%;min-height:44px;padding:6px 8px;font-size:.88rem;white-space:nowrap}.glcard.big .glbtns{grid-template-columns:1fr 1fr}
+.vrpanel .glall{width:100%;min-height:44px}.glno summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--gp-mute);font-weight:600}.glno .glgrid{margin-top:8px}
+.gltheme{width:100%;min-height:44px;font:inherit;font-size:16px;padding:8px 12px;border-radius:12px;border:1px solid var(--gp-ln2);background:var(--gp-s2);color:var(--gp-ink)}.gltheme::placeholder{color:var(--gp-mute)}
+/* ---------- Game over: a student's own windows ---------- */
+.glmine{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}.glmine div{display:flex;flex-direction:column;align-items:center;gap:6px;width:132px}.glmine canvas{width:132px;height:132px;border-radius:50%;box-shadow:0 0 0 4px #C58A3E}.glmine .pbtn{min-height:44px;padding:6px 12px;font-size:.95rem}
