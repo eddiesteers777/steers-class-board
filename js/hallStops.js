@@ -23,6 +23,10 @@ const ALL = [
     { id: "blitz", kind: "cab", t: "Fact Blitz", c: "#F2B33D", x: -246, z: 24, yaw: 66 },
     { id: "golf", kind: "cab", t: "Slope Golf", c: "#46D08A", x: -246, z: -112, yaw: 66 },
     { id: "bridge", kind: "cab", t: "Balance Bridge", c: "#7FC4FF", x: -246, z: -248, yaw: 66 },
+    // Dec 23: the class games that can be played alone (js/soloGames.js). Each stands here once the Arcade page has it (layout's has.solo): Crow's Nest by the lighthouse door, the other two by the way in
+    { id: "mast", kind: "cab", solo: 1, t: "Crow's Nest", c: "#FF9F4A", x: -246, z: 270, yaw: 66 },
+    { id: "glass", kind: "cab", solo: 1, south: 1, t: "Harbor Glass", c: "#54C8FF", x: -122, z: 434, yaw: 180 },
+    { id: "stead", kind: "cab", solo: 1, south: 1, t: "Cloudstead", c: "#9BE26B", x: -214, z: 434, yaw: 180 },
     { id: "drop", kind: "cab", t: "Block Drop", c: "#FF6B5E", x: 246, z: 24, yaw: -66 },
     { id: "merge", kind: "cab", t: "Number Merge", c: "#A98BFF", x: 246, z: -112, yaw: -66 },
     { id: "grid", kind: "cab", t: "Safe Grid", c: "#3FD6C8", x: 246, z: -248, yaw: -66 },
@@ -73,28 +77,28 @@ export const STOPS = [];
 export const DRESS = [];
 /** The neon math signs by the doors: [sign, x, y, z, color]. Each wall has a pair that undo each other. layout() leaves out a pair that something stands in front of. */
 export const MATH = [];
-/** Where a poster can hang: [yaw, x, z, the stops that would cover it]. They keep their order: each place has its own picture (js/hallSigns.js posters). */
-export const POSTERS = [[90, 3.4 - X, -44], [90, 3.4 - X, -180], [-90, X - 3.4, -44], [-90, X - 3.4, -180], [90, 3.4 - X, 92], [-90, X - 3.4, 228, "work"], [180, 162, Z - 3.4, "stats"], [180, -162, Z - 3.4], [90, 3.4 - X, 228]];
+/** Where a poster can hang: [yaw, x, z, ...the stops that would cover it]. They keep their order: each place has its own picture (js/hallSigns.js posters). */
+export const POSTERS = [[90, 3.4 - X, -44], [90, 3.4 - X, -180], [-90, X - 3.4, -44], [-90, X - 3.4, -180], [90, 3.4 - X, 92], [-90, X - 3.4, 228, "work"], [180, 162, Z - 3.4, "stats"], [180, -162, Z - 3.4, "glass", "stead"], [90, 3.4 - X, 228, "mast"]];
 /**
  * What stands in the hall for this student. has: { depth (false: none of the class's standards have a dive, and the Arcade page leaves it out too; a bench and a
- * plant take its place), class, duel, work, path, stats, ward, coast (each true when that student has it) }. What isn't there leaves the wall as it was.
+ * plant take its place), class, duel, work, path, stats, ward, coast (each true when that student has it), solo: the class games on their Arcade page [id] (what isn't in ALL has no machine yet) }. What isn't there leaves the wall as it was.
  */
 export function layout(has = {}) {
-    const here = (id) => (id === "depth" ? has.depth !== false : ["class", "duel", "work", "path", "stats", "ward", "coast"].includes(id) ? !!has[id] : true), right = has.path;
+    const solo = has.solo || [], south = ALL.some((s) => s.south && solo.includes(s.id)), here = (id) => (id === "depth" ? has.depth !== false : ["class", "duel", "work", "path", "stats", "ward", "coast"].includes(id) ? !!has[id] : ALL.find((s) => s.id === id).solo ? solo.includes(id) : true), right = has.path;
     STOPS.splice(0, STOPS.length, ...ALL.filter((s) => here(s.id))); const add = (when, d) => { if (when) DRESS.push({ yaw: 0, ...d }); }; DRESS.length = 0;
     for (const k of [-1, 1]) {
-        add(k < 0 || !has.stats, { k: "bench", x: k * 162, z: Z - 21, yaw: 180, w: 108, back: 1 }); add(k > 0 || !has.coast, { k: "plant", x: k * 278, z: Z - 34, tall: 70 });
+        add(k < 0 ? !south : !has.stats, { k: "bench", x: k * 162, z: Z - 21, yaw: 180, w: 108, back: 1 }); add(k > 0 || !(has.coast || solo.includes("stead")), { k: "plant", x: k * 278, z: Z - 34, tall: 70 });
         add(!has[k < 0 ? "class" : "duel"], { k: "bench", x: k * 250, z: 24 - Z, w: 88 }); add(!has[k < 0 ? "class" : "duel"], { k: "plant", x: k * 193, z: 28 - Z, tall: 62 });
     }
-    add(!here("depth"), { k: "bench", x: 21 - X, z: 228, yaw: 90, w: 108, back: 1 }); add(!here("depth"), { k: "plant", x: 30 - X, z: 86, tall: 74 });
+    add(!here("depth") && !here("mast"), { k: "bench", x: 21 - X, z: 228, yaw: 90, w: 108, back: 1 }); add(!here("depth"), { k: "plant", x: 30 - X, z: 86, tall: 74 });
     MATH.splice(0, MATH.length, ...(has.coast ? [] : [["+", -X, 130, 395, "#F2B33D"], ["\u2212", -X, 130, 333, "#7FC4FF"]]), ...(right ? [] : [["\u00D7", X, 130, 333, "#F2B33D"], ["\u00F7", X, 130, 395, "#7FC4FF"]])); return STOPS;
 }
 layout();
 export const stop = (id) => ALL.find((s) => s.id === id) || WARD.find((s) => s.id === id) || COAST.find((s) => s.id === id);
 export const isCab = (s) => s.kind === "cab";
-/** The seven games (and not the machine for two). */
+/** The games (and not the machine for two). */
 export const isGame = (s) => isCab(s) && !s.duo;
 export const facing = (yaw) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)];
-/** The machines on one side (-1 left, 1 right), and the middle of their row: the neon words hang over it. */
-export const row = (k) => STOPS.filter((s) => isCab(s) && !s.duo && s.x * k > 0);
+/** The machines along one side (-1 left, 1 right; not the ones by the way in), and the middle of their row: the neon words hang over it. */
+export const row = (k) => STOPS.filter((s) => isCab(s) && !s.duo && !s.south && s.x * k > 0);
 export const midRow = (k) => { const L = row(k); return L.reduce((a, s) => a + s.z, 0) / L.length; };

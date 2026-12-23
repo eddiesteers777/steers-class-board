@@ -12,11 +12,11 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { flat } from "./hallKit.js?v=4";
-import { portal, HALF, HIGH } from "./hallDoors.js?v=2";
+import { portal, HALF, HIGH } from "./hallDoors.js?v=3";
 import { slab, bulb } from "./hallShapes.js?v=3";
-import { landD, heightAt, ISLE, PLAZA, PIER, HALLBOX, WARDBOX, LONG, BY } from "./coastMap.js?v=3";
+import { landD, heightAt, ISLE, PLAZA, PIER, HALLBOX, WARDBOX, LONG, BY } from "./coastMap.js?v=4";
 import { SEA } from "./pathIsles.js?v=3";
-import { stop } from "./hallStops.js?v=4";
+import { stop } from "./hallStops.js?v=5";
 import { RIB, HIGH_WINS, HIGH_WIN } from "./hallWins.js?v=1";
 import { LAMPS } from "./path3d.js?v=3";
 const { rgb, tint, light, dark, mul, tube, lathe, ell, ring, surf, place, turned, WORLD, TAU, D2R, smooth, clamp, mixN, lerp } = G;
