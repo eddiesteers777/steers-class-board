@@ -1655,19 +1655,19 @@ async function liveWall() {
         detail(k, r) {
             const box = document.createDocumentFragment(), w = r && wallQ(k, r.id); if (!w) return box;
             box.append(mathEl("p", "wwQ", w.q.q));
-            const a = r.la && r.la.qi === w.qi ? r.la : null, y = el("p", "wwA" + (a ? (a.ok ? " ok" : " no") : "")); if (a) { y.append((a.ok ? "✓ " : "✗ ") + "Answered "); y.append(a.y ? V.mathText(a.y) : "(blank)"); } else y.append("No answer yet"); box.append(y);
+            const a = w.lb === "Again" ? r.rr : r.la && "q" + r.la.q === k ? r.la : null, y = el("p", "wwA" + (a ? (a.ok ? " ok" : " no") : "")); if (a) { y.append((a.ok ? "✓ " : "✗ ") + "Answered "); y.append(a.y ? V.mathText(a.y) : "(blank)"); } else y.append("No answer yet"); box.append(y);
             const kq = el("p", "wwKey", "Key: "); kq.append(V.mathText(String(w.q.a))); box.append(kq);
             return box;
         },
         board: { live: true, can: () => !!H && H.status === "play", on: (id) => (H && H.status === "play" && H.show && H.show.id === id ? "live" : ""), async show(id) { if (H && P(id)) showWork(id, false); }, off: () => showWork("", false) },
     });
 }
-/** The question a student's pad on the wall is for: its spot (to sort by), the label on the tile, the question, and its number in the set (-1: not a game question). */
+/** The question a student's pad on the wall is for: its spot (to sort by), the label on the tile and the question. */
 function wallQ(k, id) {
     const n = /^q\d+$/.test(String(k)) ? +String(k).slice(1) : -1, p = H ? P(id) : null; if (!p || n < 0) return null;
-    if (H.redo && n === redoN()) { const qi = H.redo.qi; return { i: qi, lb: "Again", q: H.qs[qi], qi: -1 }; }
-    if (n >= 200000) { const i = H.exit ? n - exitN(0) : -1; return H.exit && i >= 0 && i < H.exit.qis.length ? { i, lb: "Exit " + (i + 1), q: exitQ(H.exit, i), qi: -1 } : null; }
-    const q = n < 100000 ? qOf(p, n) : null, qi = q ? H.qs.indexOf(q) : -1; return q ? { i: qi, lb: "Q" + (qi + 1), q, qi } : null;
+    if (H.redo && n === redoN()) { const qi = H.redo.qi; return { i: qi, lb: "Again", q: H.qs[qi] }; }
+    if (n >= 200000) { const i = H.exit ? n - exitN(0) : -1; return H.exit && i >= 0 && i < H.exit.qis.length ? { i, lb: "Exit " + (i + 1), q: exitQ(H.exit, i) } : null; }
+    const q = n < 100000 ? qOf(p, n) : null, qi = q ? H.qs.indexOf(q) : -1; return q ? { i: qi, lb: "Q" + (qi + 1), q } : null;
 }
 /** One student on the wall. need: why they need the teacher (needsYou), if they do. */
 const sentWas = new Map();   // student -> what they had sent when the wall last looked, and when that changed
@@ -1678,7 +1678,7 @@ function wallRow(x, need) {
         : !x.code ? ["none", "Making a code"] : medNeed(x) ? ["none", "Picking a level"] : H.paused ? ["none", "Paused"] : need && need.stuck ? ["help", "Stuck"] : null;
     const few = ex ? mine + " of " + ex.qis.length + " sent" : rd ? (rr ? (rr.ok ? "✓ " : "✗ ") + (rr.y || "(blank)") : "") : x.n ? (la ? (la.ok ? "✓ " : "✗ ") : "") + x.r + " of " + x.n + " right" : "", a = rd ? rr : la;
     return { key: x.id, nm: x.nm, ni: x.ni, ids: [x.id], sig, few, did: ex || rd ? few : x.n ? x.r + " of " + x.n + " right" + (need ? " · " + need.why : "") : "No answers yet", ok: a ? (a.ok ? "ok" : "no") : "", flag, done: false,
-        img: pd ? pd.img : "", imgK: pd ? "q" + pd.iq : "", at: sentWas.get(x.id).at, r: { id: x.id, la: x.la } };
+        img: pd ? pd.img : "", imgK: pd ? "q" + pd.iq : "", at: sentWas.get(x.id).at, r: { id: x.id, la: x.la, rr } };
 }
 function wallBtn() { const b = btn("btn ghost lnwallb", null, liveWall); b.append(ico("wall"), el("span", null, "Live wall"), el("small", null, "See their work as they write")); b.title = "See every student's whiteboard as they write. Only you see it."; return b; }
 function setLive(on) { H.opts.live = on; flush(new Set(["room"])); saveSoon(true); }
