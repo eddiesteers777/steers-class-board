@@ -1,3 +1,4 @@
+import { door, answer, plain } from "./doors.mjs";
 // Student hub end to end: the real hub.html + js/hub.js in Chromium, talking to the real server code
 // (functions-hub/hub.js) over a pretend network, with the pretend class from fixture.mjs.
 // node tools/hub/hub-e2e.mjs [shots-dir]
@@ -41,7 +42,7 @@ const BASE = "http://127.0.0.1:" + server.address().port;
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1180, height: 860 }, deviceScaleFactor: SHOTS ? 2 : 1 });
-await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+await plain(ctx); await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
 await ctx.route("https://us-central1-steers-class-board.cloudfunctions.net/hub", async (route) => {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" } });
@@ -80,7 +81,7 @@ await keys("2581");
 await page.waitForSelector("text=didn't match");
 await page.waitForSelector("text=Make your code");
 await keys("2580"); await page.waitForSelector("text=Type your code again"); await keys("2580");
-await page.waitForSelector(".hb-home");
+await door(page, "My work");
 assert.match(await page.locator(".hb-made").textContent(), /code is set/);
 ok("first time: easy codes are refused, a mismatch starts over, the same code twice signs her in");
 
@@ -104,7 +105,7 @@ ok("Done: the turned-in test with its released score");
 // My stats: her own Vault Raid / Fact Blitz record and her character
 assert.equal(await page.locator(".hb-hero .me-stage svg.bd").getAttribute("data-lk"), "s2h3c4e1m1t1u2b2v0f0w3a1k1g0x1");
 assert.deepEqual(await page.locator(".hb-pill").allTextContents(), ["Level 1", "340 XP", "150 coins"]);
-await page.locator(".hb-view", { hasText: "My stats" }).click();
+await door(page, "My stats");
 await page.waitForSelector(".me-tiles");
 const tiles = await page.locator(".me-tile b").allTextContents();
 assert.deepEqual(tiles, ["1", "340", "150", "9"]);
@@ -124,7 +125,7 @@ await page.locator(".hb-view", { hasText: "My work" }).click();
 await page.waitForSelector(".hb-tabs");
 
 // Make it yours: the Board Builder's looks, backgrounds, effects and stickers on her own page, saved with her code
-await page.locator(".hb-mine").click();
+await door(page, "Wardrobe"); await page.locator(".hb-mine").click();
 await page.locator(".hs-tab", { hasText: "Quick looks" }).click();   // it opens on Character since Dec 16
 await page.waitForSelector(".hs-panel .hs-tile");
 await page.waitForTimeout(300);
@@ -164,7 +165,7 @@ await page.waitForSelector(".hs-wrap", { state: "detached" });
 assert.equal(calls.slice(nCalls).filter((x) => x !== "game")[0], "style");   // game: the page asking if the Wardrobe is still open
 await page.waitForTimeout(400);
 await shot("9d-my-look");
-await page.locator(".hb-view", { hasText: "My stats" }).click();
+await door(page, "My stats");
 await page.waitForTimeout(500);
 await shot("9e-my-look-stats");
 await page.locator(".hb-view", { hasText: "My work" }).click();
@@ -172,12 +173,12 @@ ok("Make it yours: quick look, colors, a board photo, stickers dragged and sized
 
 // it follows her: a fresh Chromebook (no saved copy) gets it from the server
 await page.evaluate((k) => localStorage.removeItem("anchorboard-hub-style:" + k), link);
-await page.reload(); await page.waitForSelector(".hb-home");
+await page.reload(); await door(page, "My work");
 assert.equal(await page.evaluate(() => document.body.dataset.bg), "ph-sky-peaks");
 assert.equal(await page.locator(".hs-layer .hs-stk").count(), 3);
 assert.ok(await page.evaluate(() => document.body.classList.contains("hb-card-glass")));
 // Cancel puts it back
-await page.locator(".hb-mine").click(); await page.waitForSelector(".hs-panel .hs-tab");
+await door(page, "Wardrobe"); await page.locator(".hb-mine").click(); await page.waitForSelector(".hs-panel .hs-tab");
 await page.locator(".hs-tab", { hasText: "Background" }).click();
 await page.locator(".hs-tile", { hasText: "Graph paper" }).click();
 assert.equal(await page.evaluate(() => document.body.dataset.bg), "grid");
@@ -186,7 +187,7 @@ await page.waitForSelector(".hs-wrap", { state: "detached" });
 assert.equal(await page.evaluate(() => document.body.dataset.bg), "ph-sky-peaks");
 ok("her look comes back from the server on a new Chromebook; Cancel undoes a try-on");
 
-await page.locator(".hb-tab", { hasText: "To do" }).click();
+await door(page, "My work"); await page.locator(".hb-tab", { hasText: "To do" }).click();
 await page.route(BASE + "/do.html*", (r) => r.fulfill({ contentType: "text/html", body: "<p>do page</p>" }));
 await page.locator(".hb-item", { hasText: "Quiz: Functions" }).locator(".hb-open").click();
 await page.waitForURL(/do\.html\?c=666666$/);
@@ -194,9 +195,9 @@ assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("anch
 ok("opening one goes to do.html with her code and her name ready for the one-tap start");
 
 await page.goto(BASE + "/hub.html#" + link);
-await page.waitForSelector(".hb-home");
+await door(page, "My work");
 assert.equal(await page.locator("#me b").textContent(), "Ava R.");
-assert.ok(!calls.slice(-2).includes("names"));
+assert.ok(!calls.slice(-4).includes("names"));
 ok("coming back: straight to her work, no code (this Chromebook stays signed in)");
 
 await page.locator(".hb-notme").click();
@@ -224,11 +225,11 @@ await page.locator(".hb-back").click();
 await page.locator(".pname", { hasText: "Ben L." }).click();
 await page.waitForSelector("text=Make your code");
 await page.keyboard.type("1357"); await page.waitForSelector("text=Type your code again"); await page.keyboard.type("1357");
-await page.waitForSelector(".hb-home");
+await door(page, "My work");
 assert.ok((await page.locator(".hb-item h2").allTextContents()).includes("Work on next"));
 assert.equal(await page.locator(".hb-pill").count(), 0);
 assert.equal(await page.locator(".hb-hero .me-stage svg.bd").count(), 1);
-await page.locator(".hb-view", { hasText: "My stats" }).click();
+await door(page, "My stats");
 await page.waitForSelector("text=Your stats start in class");
 await page.locator(".hb-view", { hasText: "My work" }).click();
 ok("the keyboard works too; Ben sees the assignment made just for him");
@@ -236,49 +237,18 @@ ok("the keyboard works too; Ben sees the assignment made just for him");
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(150);
 await shot("7-phone");
-await page.locator(".hb-view", { hasText: "My stats" }).click();
+await door(page, "My stats");
 await page.waitForTimeout(300);
 await shot("8-phone-stats-empty");
 await page.locator(".hb-view", { hasText: "My work" }).click();
-await page.locator(".hb-mine").click(); await page.locator(".hs-tab", { hasText: "Quick looks" }).click(); await page.waitForSelector(".hs-panel .hs-tile");
+await door(page, "Wardrobe"); await page.locator(".hb-mine").click(); await page.locator(".hs-tab", { hasText: "Quick looks" }).click(); await page.waitForSelector(".hs-panel .hs-tile");
 await page.locator(".hs-tile", { hasText: "Under the sea" }).click();
 await page.waitForTimeout(400);
 await shot("10-phone-studio");
 await page.locator(".hs-ghost", { hasText: "Cancel" }).click();
 await page.waitForSelector(".hs-wrap", { state: "detached" });
 
-/* ---------- Dec 22: the teacher closes the Wardrobe for this period while pages are open (functions-hub tWard) ---------- */
-await page.setViewportSize({ width: 1180, height: 860 });
-const teach = { uid: UID, token: { email: "t@x.org", email_verified: true, firebase: { sign_in_provider: "google.com" } } }, ward = (on, per = "1st") => hub({ op: "tWard", per, on }, teach);
-// the same page with its 20-second waits made short; everything else is as it is. __same: gone after a reload
-await page.addInitScript(() => { const st = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => st(f, ms === 20e3 ? 1200 : ms, ...a); });
-await page.reload(); await page.waitForSelector(".hb-home"); await page.evaluate(() => { window.__same = 1; });
-const locked = async (v, same = 1) => { await page.waitForFunction((x) => { const a = document.querySelector(".hb-mine"), b = document.querySelector(".hb-herobtns > :first-child"); return a && b && a !== b && [a, b].every((e) => e.classList.contains("locked") === x && (e.getAttribute("aria-disabled") === "true") === x); }, v); if (same) assert.equal(await page.evaluate(() => window.__same), 1, "no reload"); };
-const tokenBtn = page.locator(".hb-herobtns > :first-child"), SHUT = "Your teacher closed the Wardrobe for now, so the Store and Make it yours are closed. Your assignments are always open.";
-await locked(false);
-await page.locator(".hb-view", { hasText: "Arcade" }).click(); await page.waitForSelector(".ar-lobby");
-await tokenBtn.click(); await page.waitForSelector(".st-wrap, .hs-wrap"); await ward(false, "5th"); const nG = calls.filter((x) => x === "game").length;
-for (let i = 0; i < 40 && calls.filter((x) => x === "game").length < nG + 2; i++) await page.waitForTimeout(200);
-assert.ok(calls.filter((x) => x === "game").length >= nG + 2); assert.equal(await page.locator(".hs-wrap").count(), 1, "another period's switch does nothing here"); await shot("11a-store-open");
-await ward(false); await page.waitForSelector(".hs-wrap", { state: "detached" }); await locked(true);
-assert.equal(await page.locator(".hb-hours").textContent(), SHUT); assert.equal(await page.locator(".hb-hours").getAttribute("role"), "status"); assert.equal(await page.locator(".ar-lobby").count(), 1, "the Arcade stays"); await page.waitForTimeout(200); const onWhy = () => page.evaluate(() => document.activeElement.classList.contains("hb-hours")); assert.equal(await onWhy(), true, "the reason has the keyboard, so it is read out"); const badge = () => page.locator(".hb-charbtn").evaluate((b) => [b.getAttribute("aria-disabled"), b.querySelector(".hb-dress svg").innerHTML.includes("<rect")]); assert.deepEqual(await badge(), ["true", true], "a lock on their character too"); const join = page.locator(".ar-tg .ar-play").first(); assert.deepEqual([await join.textContent(), await join.isDisabled()], ["Join", false], "the class game's button isn't left on Joining"); await shot("11b-wardrobe-closed");
-for (const b of [tokenBtn, page.locator(".hb-mine")]) await b.dispatchEvent("click"); await page.waitForTimeout(300); assert.equal(await page.locator(".hs-wrap").count(), 0, "neither opens"); await locked(true);
-await ward(true); await locked(false); assert.equal(await page.locator(".hb-hours").count(), 0); assert.deepEqual(await badge(), [null, false]); await tokenBtn.click(); await page.waitForSelector(".hs-wrap"); await page.keyboard.press("Escape"); await page.waitForSelector(".hs-wrap", { state: "detached" });
-ok("the teacher closes the Wardrobe while a student in the Arcade has the Store open: the next check closes it and locks the two buttons with the reason, the Arcade stays; opened again they unlock, with no reload");
-
-await page.locator(".hb-view", { hasText: "My work" }).click(); await page.waitForSelector(".hb-tabs"); await page.waitForTimeout(3100);   // the page asks at most every 3 seconds
-await page.locator(".hb-mine").click(); await page.waitForSelector(".hs-panel .hs-tab"); await page.locator(".hs-tab", { hasText: "Background" }).click(); const bgWas = await page.evaluate(() => document.body.dataset.bg || ""); await page.locator(".hs-tile", { hasText: "Graph paper" }).click(); assert.equal(await page.evaluate(() => document.body.dataset.bg), "grid");
-await page.waitForTimeout(3100); await ward(false); await page.waitForSelector(".hs-wrap", { state: "detached" }); await locked(true); assert.equal(await page.evaluate(() => document.body.dataset.bg || ""), bgWas === "grid" ? "" : bgWas, "what wasn't saved goes back"); assert.ok(await page.locator(".hb-item").count(), "their work is there"); await page.waitForTimeout(100); assert.equal(await onWhy(), true);
-await page.waitForTimeout(3100); await ward(true); await page.locator(".hb-mine").dispatchEvent("click"); await locked(false);   // a tap on the closed one asks again
-await ward(false); await page.reload(); await page.waitForSelector(".hb-home"); await page.evaluate(() => { window.__same = 1; }); await locked(true); assert.equal(await page.locator(".hb-hours").textContent(), SHUT); await ward(true);
-// tokens and new gear still arrive while it is closed, and neither card offers a button that would do nothing
-const arrives = async () => {
-    await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ xp: 0, lv: 0, locks: [], b: [], pieces: [] })), "anchorboard-hub-seen:" + link + ":" + (await page.locator("#me b").textContent()));   // what they had last time: nothing
-    bend = (op, r) => (op === "work" ? Object.assign({}, r, { me: Object.assign({}, r.me, { xp: 3400 }), tk: Object.assign({}, r.tk, { got: [[2, "pb", "Slope Golf"]] }) }) : r); await page.reload(); await page.waitForSelector(".cel .pbtn"); const gear = await page.locator(".cel .pbtn").allTextContents(); await page.keyboard.press("Escape"); await page.waitForSelector(".st-toast.in");
-    const tokens = await page.locator(".st-toast button").evaluateAll((l) => l.map((x) => x.textContent || x.getAttribute("aria-label"))); bend = null; return [gear, tokens];
-};
-await ward(false); assert.deepEqual(await arrives(), [["Keep going"], ["Close"]]); await locked(true, 0); await shot("11c-tokens-while-closed"); await ward(true); await page.waitForTimeout(100); assert.deepEqual(await arrives(), [["Keep going", "Try it on"], ["Store", "Close"]]); await locked(false, 0);
-ok("outside the Arcade too: Make it yours closes by itself, what wasn't saved goes back, a tap opens it again once the teacher does, and a page that loads while it's closed shows it locked. Tokens and new gear that arrive meanwhile offer no button into it");
+// Dec 22 and 23: the teacher closing a door while pages are open: tools/hub/lobby-e2e.mjs
 assert.deepEqual(errs, []);
 ok("no page errors");
 
