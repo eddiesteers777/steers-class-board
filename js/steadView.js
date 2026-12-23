@@ -63,6 +63,8 @@ export function makeView(T, canvas, im, { sharp = 1.5, small = false, clouds = t
             "vec3 d=uSun*vL.x+uSky*vL.y+uFloor;float g=vL.z*vL.z;d+=vec3(1.18,.86,.52)*g*(1.-.62*clamp(dot(d,vec3(.34)),0.,1.));d*=vL.w;vec3 c=t.rgb*d;" + (clear ? "c+=.05*max(0.,sin(vP.x*3.+uT*1.3)*sin(vP.z*3.4-uT)*sin(vP.y*2.6+uT*5.))*uSky;" : "") + "float f=1.-exp(-vD*vD*uFar*uFar);gl_FragColor=vec4(mix(c,uFog,f),t.a*uGone);}",
     });
     const solidM = block(false), clearM = block(true);
+    /** A see-through world: the blocks of a plan that still have to be built. */
+    const ghostly = (o) => { const g = new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: solidM.vertexShader, fragmentShader: "uniform sampler2D uMap;uniform float uT;varying vec2 vUv;varying vec4 vL;varying vec3 vP;void main(){vec4 t=texture2D(uMap,vUv);if(t.a<.1)discard;vec3 e=abs(fract(vP)-.5);float m=max(max(min(e.x,e.y),min(e.y,e.z)),min(e.x,e.z));float k=smoothstep(.44,.49,m);gl_FragColor=vec4(mix(t.rgb*.75+vec3(.16,.24,.32),vec3(.86,.95,1.),k),.36+.34*k+.05*sin(uT*2.6));}" }); o.group.children.forEach((c) => { c.material = g; c.renderOrder = 6; }); };
     /* ---------- sky ---------- */
     const dome = new T.BufferGeometry(); dome.setAttribute("position", new T.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3)); const sky = new T.Mesh(dome, new T.ShaderMaterial({
         uniforms: Object.assign({ uInv: { value: new T.Matrix4() } }, U), depthTest: false, depthWrite: false,
@@ -111,7 +113,7 @@ export function makeView(T, canvas, im, { sharp = 1.5, small = false, clouds = t
         cam.updateMatrixWorld(); sky.material.uniforms.uInv.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse); ren.render(scene, cam);
     }
     day(0.2);
-    return { T, ren, scene, cam, world, day, burst, shade, render, fit, pace, toyOf, toyM, im, puffs, get tier() { return tier; }, setTier(n) { tier = n; }, get t() { return t; }, get now() { return d0; }, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, w, h, tier }), stop() { ren.dispose(); map.dispose(); const x = ren.getContext().getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } };
+    return { T, ren, scene, cam, world, ghostly, day, burst, shade, render, fit, pace, toyOf, toyM, im, puffs, get tier() { return tier; }, setTier(n) { tier = n; }, get t() { return t; }, get now() { return d0; }, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, w, h, tier }), stop() { ren.dispose(); map.dispose(); const x = ren.getContext().getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } };
 }
 
 /* ---------- a crate of blocks under a balloon ---------- */
