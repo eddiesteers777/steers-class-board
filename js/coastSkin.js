@@ -92,7 +92,7 @@ async function stack(T, M, rest, A) {
         g.drawImage(a, 0, l * N, N, N, 0, 0, N, N); const col = g.getImageData(0, 0, N, N).data; g.drawImage(b, 0, l * N, N, N, 0, 0, N, N);   // the first row of a texture is its bottom, so the pictures go in upside down
         const hh = g.getImageData(0, 0, N, N).data, o = l * N * N * 4;
         for (let y = 0, i = 0; y < N; y++) { const up = ((y + N - 1) % N) * N, dn = ((y + 1) % N) * N, me = y * N; for (let x = 0; x < N; x++, i += 4) { const lf = (x + N - 1) % N, rt = (x + 1) % N, dx = hh[(me + lf) * 4] - hh[(me + rt) * 4] + 0.5 * (hh[(up + lf) * 4] - hh[(up + rt) * 4] + hh[(dn + lf) * 4] - hh[(dn + rt) * 4]), dy = hh[(up + x) * 4] - hh[(dn + x) * 4] + 0.5 * (hh[(up + lf) * 4] - hh[(dn + lf) * 4] + hh[(up + rt) * 4] - hh[(dn + rt) * 4]); out[o + i] = 0.3 * col[i] + 0.59 * col[i + 1] + 0.11 * col[i + 2]; out[o + i + 1] = Math.max(0, Math.min(255, 128 + (col[i] - col[i + 2]) * 1.0)); out[o + i + 2] = Math.max(0, Math.min(255, 128 + dx * 1.1)); out[o + i + 3] = Math.max(0, Math.min(255, 128 + dy * 1.1)); } }
-        if (l % 3 === 2) await rest();
+        await rest();
     }
     const t = new M.DataArrayTexture(out, N, N, L); Object.assign(t, { format: T.RGBAFormat, type: M.UnsignedByteType, wrapS: M.RepeatWrapping, wrapT: M.RepeatWrapping, magFilter: T.LinearFilter, minFilter: M.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: A.lvl.value ? 2 : 8, needsUpdate: true }); return t;
 }

@@ -7,8 +7,8 @@
    Then: "way more precise and more detailed and more high definition". Lapped boards, columns with bases and caps, a cornice with brackets, cut stone, real roofs.
 
    Shapes only, on the lighthouse's own map (js/coastMap.js). What each is made of: js/coastSkin.js. js/coast3d.js draws them.
-   island(seed) -> { front, side (bags: what shows through the hall's door, and the rest), plants ([kind, x, z, high, lean]), flags, solid, lights, shines }
-   building(b, flags, o) -> the pictures' faces: the two buildings, into the bag b.
+   await island(rest) -> { front, side (bags: what shows through the hall's door, and the rest), plants ([kind, x, z, high, lean]), flags, solid, lights, shines }
+   await building(b, flags, o) -> the pictures' faces: the two buildings, into the bag b.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, ground, place, bag } from "./coastSkin.js?v=1";
@@ -30,7 +30,7 @@ const onSquare = (x, z, pad) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r +
 export const SIDE = 240;
 
 /* ---------- the island ---------- */
-export function island(seed = 11) {
+export async function island(rest = async () => {}, seed = 11) {
     const rnd = dice(seed), front = bag(), side = bag(), plants = [], flags = [], solid = [], lights = [], shines = [], x0 = ISLE.x - ISLE.hx - 150, x1 = ISLE.x + ISLE.hx + 150, z0 = ISLE.z - ISLE.hz - 150, z1 = -1120;
     const put = (kind, ...g) => g.forEach((q) => { const s = q.done ? q.done() : q; let x = 0, z = 0; for (let i = 0; i < s.p.length; i += 3) { x += s.p[i]; z += s.p[i + 2]; } const n = s.p.length / 3; (Math.abs(x / n) > SIDE || z / n < -LONG ? side : front).put(kind, s); });
     // the ground: turf, a beach round it with small dunes, wet sand at the water, rock under it
@@ -51,10 +51,12 @@ export function island(seed = 11) {
                 for (const [a, b, s] of [[a0, a0 + am, -1], [a1, a1 - am, 1]]) q.quad(polar(a, r0, y - 1), polar(a, r1, y - 1), polar(b, r1 - e, y), polar(b, r0 + e, y), mul(c, 0.8), { out: [Math.cos(m) * s, 1, -Math.sin(m) * s] });
             }
         }
+        await rest();
         // set in the stones outside the door: a brass compass on dark stone, pointing out along the way
         const [hx, cz] = hub, star = flat(); front.put("stone", f, lathe([hx, 0, cz], [[66, -1], [66, 1.1], [65, 1.5], [59, 1.5], [59, 1.1]], mul(STONE, 1.05), { nu: 48 }), lathe([hx, 0, cz], [[58, 1.15], [0, 1.15]], mul(NAVY, 0.55), { nu: 48 })); side.put("stone", f2);
         for (const r of [57, 40, 14]) front.put("metal", lathe([hx, 0, cz], [[r, 1.1], [r - 0.2, 1.7], [r - 1.8, 1.7], [r - 2, 1.1]], BRASS, { nu: 48 })); for (let i = 0; i < 32; i++) { const a = (i * TAU) / 32; const q = flat(); q.beam([hx + 48.5 * Math.sin(a), 1.4, cz + 48.5 * Math.cos(a)], turned(WORLD, [0, a / D2R, 0]), [i % 4 ? 0.4 : 0.9, 0.3, i % 4 ? 3 : 6.4], BRASS, 0); front.put("metal", q); }
         for (let i = 0; i < 16; i++) { const a = (i * TAU) / 16, l = i % 2 ? 20 : i % 4 ? 33 : 54, p = (b, d, y = 1.6) => [hx + d * Math.sin(b), y, cz + d * Math.cos(b)], tip = p(a, l), mid = [hx, 3, cz]; for (const q of [1, -1]) star.quad(mid, p(a + (q * TAU) / 32, 9), tip, tip, q > 0 ? light(BRASS, 0.1) : dark(BRASS, 0.55), { out: [0, 1, 0] }); } front.put("metal", star);
+        await rest();
         // the wall: blocks of stone, a coping, earth along the top
         const toPier = Math.atan2(PIER.x - P.x, PIER.z - P.z), gap = 0.36, W = P.r + 22, N = 44;
         for (let i = 0; i < N; i++) {
@@ -66,13 +68,15 @@ export function island(seed = 11) {
         // lamp posts, two on each side of the way out: fluted iron, a cross bar, a lantern
         for (const a of [-1.2, -0.55, 0.55, 1.2].map((k) => toPier + k)) { const x = P.x + (P.r - 26) * Math.sin(a), z = P.z + (P.r - 26) * Math.cos(a); if (z < -LONG + 40) continue; const C = mul(rgb("#2B3A57"), 0.8); put("metal", lathe([x, 0, z], [[13, 0], [13, 3], [11.4, 5], [11, 13], [8, 16], [6.4, 24], [7, 26], [4.4, 29], [3.9, 60], [3.3, 118], [5, 120], [5, 122], [3, 124], [2.4, 134]], C, { nu: 20, wav: (k, v) => (v > 0.55 && v < 0.75 ? 1 + 0.06 * Math.cos(k * 10) : 1) }), tube([[x - 10, 114, z], [x + 10, 114, z]], 0.9, C, { nu: 6, nv: 2 }), ell([x - 11, 114, z], [1.9, 1.9, 1.9], BRASS, { nu: 8, nv: 6 }), ell([x + 11, 114, z], [1.9, 1.9, 1.9], BRASS, { nu: 8, nv: 6 })); const tmp = bag(), g = lantern(tmp, [x, 172, z], 1.15); tmp.by.solid.forEach((q) => put("metal", q)); put("lamp", { ...g, c: g.c.map((_, i) => WARM[i % 3]) }); shines.push([x, 143, z, 90, mul(WARM, 0.32), 17]); lights.push([x, 143, z, 0.55]); solid.push([x, z, 11]); }
     }
+    await rest();
     // rocks along the beach, more where the waves come in
     for (let i = 0, k = 0; i < 64 && k < 1200; k++) { const x = mixN(x0, x1, rnd()), z = mixN(z0, z1, rnd()), d = landD(x, z); if (d < -40 || d > 40 || onSquare(x, z, 40)) continue; const n = 1 + Math.floor(rnd() * 3); for (let j = 0; j < n; j++) { const r = (7 + rnd() ** 2 * 26) * (j ? 0.55 : 1), a = rnd() * TAU, X = x + j * 20 * Math.sin(a), Z = z + j * 20 * Math.cos(a); put("rock", boulder(X, heightAt(landD(X, Z)) - r * 0.1, Z, r, rnd)); } i++; }
+    await rest();
     // where things grow (js/coast3d.js hands these to the plants): palms near the beach, round trees and pines further in; never on the square, the way to the landing or a building
     const planted = [], free = (x, z, r) => planted.every(([a, b, q]) => Math.hypot(x - a, z - b) > q + r);
     const plant = (n, lo, hi, pad, make) => { for (let i = 0, k = 0; i < n && k < 1500; k++) { const x = mixN(x0, x1, rnd()), z = mixN(z0, z1, rnd()), d = landD(x, z); if (d < lo || d > hi || under(x, z, pad) || onSquare(x, z, pad) || !free(x, z, pad) || (pad > 20 && x > 150 && x < 640 && z > -LONG - 90)) continue; make(x, z, d); i++; } };
     plant(20, -190, -88, 36, (x, z) => { plants.push(["palm", x, z, 150 + rnd() * 60, 0, Math.atan2(x - ISLE.x, z - ISLE.z) + (rnd() - 0.5)]); planted.push([x, z, 34]); solid.push([x, z, 10]); });
-    plant(26, -600, -150, 40, (x, z) => { const h = 90 + rnd() * 60; plants.push(rnd() > 0.62 ? ["pine", x, z, h * 1.2, 0] : ["tree", x, z, h, 0]); planted.push([x, z, 40]); solid.push([x, z, 14]); });
+    plant(26, -600, -150, 40, (x, z) => { const h = 90 + rnd() * 60; plants.push(rnd() > 0.62 ? ["pine", x, z, h * 1.2, 0] : ["tree", x, z, h, 0]); planted.push([x, z, 40]); solid.push([x, z, 46]); });   // nobody walks with their face in the leaves
     plant(60, -600, -112, 12, (x, z) => plants.push(["bush", x, z, 12 + rnd() * 12, 0])); plant(50, -600, -112, 8, (x, z) => plants.push(["flowers", x, z, 12 + rnd() * 8, 0]));
     // a flagpole on each side of the door, flying the hall's colors, clear of the Wardrobe's sign and of the picture in the hall's windows (js/hallWins.js VIEW)
     for (const s of [1, -1]) {
@@ -103,12 +107,13 @@ const pic = (faces, uv, a, b, c, d, out) => { const f = flat(); f.quad(a, b, c, 
  * The hall and the Wardrobe from outside, facing the water: x along the front, the hall's front wall at z = -LONG.
  * o: { uv: { sign, ward, shop, inside } (on the picture sheet), shines, lights, solid } -> the pictures' faces.
  */
-export function building(b, flags, o) {
+export async function building(b, flags, o) {
     const Z = -LONG, faces = [], rnd = dice(5), paint = flat(), trim = flat(), stone = flat(), metal = flat(), H = 322, X0 = HALLBOX[0][0] - 16, X1 = HALLBOX[0][1] + 16, back = HALLBOX[1][0] - 16, wall = mul(rgb("#2F5C9E"), 0.82), T = (x0, y0, z0, x1, y1, z1, c = WHITE, e = 0.8, f = trim) => f.beam([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], WORLD, [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], c, e);
     // the front: lapped boards; the doorway and the high windows are left open
     lapped(paint, X0, X1, 12, H - 22, wall, (x, y, d) => [x, y, Z + d], [0, 0, 1], rnd, (y0, y1) => [...(y0 < HIGH ? [[-HALF - 12, HALF + 12]] : []), ...(y1 > PANE_Y[0] - 6 && y0 < PANE_Y[1] + 6 ? PANES : [])].sort((p, q) => p[0] - q[0]));
     const tall = [[180, 303], [-303, -180]].map(([a, c]) => [Z - 324 - c, Z - 324 - a]);   // the far end, where the leaderboard is inside: its two tall windows (js/hallPlace.js, the north wall)
     lapped(paint, back, Z, 12, H - 22, wall, (z, y, d) => [X0 - d, y, z], [-1, 0, 0], rnd, (y0, y1) => (y1 > 14 && y0 < 257 ? tall.slice().sort((p, q) => p[0] - q[0]) : []), 18); lapped(paint, back, Z, 12, H - 22, wall, (z, y, d) => [X1 + d, y, z], [1, 0, 0], rnd, undefined, 18); lapped(paint, X0, X1, 12, H - 22, wall, (x, y, d) => [x, y, back - d], [0, 0, -1], rnd, undefined, 36);
+    await o.rest();
     // windows: the room inside, seen through glass with the sky in it, in a painted frame with bars, a sill and a cap
     const span = PANES[PANES.length - 1][1] - PANES[0][0];
     for (const [a, c] of PANES) { const [y0, y1] = PANE_Y, m = (a + c) / 2; void span; o.rooms.push({ at: [[a, y0, Z - 5], [c, y0, Z - 5], [c, y1, Z - 5], [a, y1, Z - 5]], n: [0, 0, 1], pic: ROOM.high, span: [m - 330 + m * 0.35, m + 330 + m * 0.35, 208, 208 + 137.5], deep: 60, lit: 2.5 }); T(a - 9, y0 - 6, Z - 5, c + 9, y0, Z + 10); T(a - 6, y0 - 13, Z - 1, c + 6, y0 - 6, Z + 5, mul(WHITE, 0.92)); T(a - 9, y1, Z - 5, c + 9, y1 + 8, Z + 6); T(a - 12, y1 + 8, Z - 4, c + 12, y1 + 11, Z + 9.6); for (const x of [a - 4, c + 4]) T(x - 4.4, y0, Z - 5, x + 4.4, y1, Z + 6); const n = Math.max(2, Math.round((c - a) / 34)); for (let i = 1; i < n; i++) { const x = mixN(a, c, i / n), w = i % 2 ? 1 : 1.9; T(x - w, y0, Z - 5, x + w, y1, Z - 1, WHITE, 0.4); } T(a, mixN(y0, y1, 0.62) - 1, Z - 5, c, mixN(y0, y1, 0.62) + 1, Z - 1.6, WHITE, 0.4); o.shines.push([(a + c) / 2, (y0 + y1) / 2, Z + 14, Math.min(150, c - a), mul(WARM, 0.07)]); }
@@ -121,6 +126,7 @@ export function building(b, flags, o) {
     for (const [y0, y1, d] of [[H - 22, H - 6, 7], [H - 6, H - 2, 10], [H + 7, H + 14, 27], [H + 14, H + 18, 30], [H + 18, H + 21, 24]]) { T(X0 - d, y0, Z - 3, X1 + d, y1, Z + d); T(X0 - d, y0, back - d, X0 + 2, y1, Z - 3); T(X1 - 2, y0, back - d, X1 + d, y1, Z - 3); T(X0 + 2, y0, back - d, X1 - 2, y1, back + 2); } T(X0 - 9, H - 2, Z - 3, X1 + 9, H + 7, Z + 9, mul(WHITE, 0.9)); T(X0 - 9, H - 2, back - 9, X0 + 2, H + 7, Z - 3, mul(WHITE, 0.9));
     for (let x = X0 + 4; x < X1; x += 21) { T(x - 3.2, H - 2, Z + 8, x + 3.2, H + 7, Z + 24, mul(WHITE, 0.96), 0.9); T(x - 2.4, H - 5, Z + 8, x + 2.4, H - 2, Z + 15, mul(WHITE, 0.9), 0.6); } for (let z = back + 10; z < Z; z += 21) T(X0 - 24, H - 2, z - 3.2, X0 - 8, H + 7, z + 3.2, mul(WHITE, 0.96), 0.9);
     T(X0, H + 14, back, X1, H + 19, Z, rgb("#4C5260"), 0, metal); T(X0 - 6, H + 20, Z - 8, X1 + 6, H + 38, Z + 2, wall, 1); T(X0 - 10, H + 38, Z - 12, X1 + 10, H + 42, Z + 6); T(X0 - 6, H + 20, back - 4, X0 + 4, H + 38, Z - 8, wall, 1); T(X0 - 10, H + 38, back - 8, X0 + 8, H + 42, Z - 12); T(X1 - 4, H + 20, back - 4, X1 + 6, H + 38, Z - 8, wall, 1); T(X1 - 8, H + 38, back - 8, X1 + 10, H + 42, Z - 12);
+    await o.rest();
     // on the roof: boxes for the air with slats, a round tank on legs, a pipe
     for (const [x, z, w, d, h] of [[-640, -420, 90, 70, 46], [-480, -180, 60, 60, 30], [40, -300, 70, 90, 40]]) { const c = rgb("#8C929C"); T(x - w / 2, H + 20, Z + z - d / 2, x + w / 2, H + 20 + h, Z + z + d / 2, c, 1.4, metal); for (let i = 0; i < 6; i++) T(x - w / 2 + 6, H + 26 + (i * (h - 14)) / 5, Z + z + d / 2 - 0.4, x + w / 2 - 6, H + 27.6 + (i * (h - 14)) / 5, Z + z + d / 2 + 1.8, mul(c, 0.6), 0.3, metal); T(x - w / 2 - 3, H + 20 + h, Z + z - d / 2 - 3, x + w / 2 + 3, H + 24 + h, Z + z + d / 2 + 3, mul(c, 0.86), 1, metal); }
     { const x = -240, z = Z - 330, c = rgb("#8A6A4C"); b.put("wood", lathe([x, H + 62, z], [[0, 0], [34, 0], [35, 28], [34, 62], [0, 62]], c, { nu: 28 })); b.put("shingle", lathe([x, H + 124, z], [[40, 0], [20, 20], [0, 38]], rgb("#4F5A70"), { nu: 28 })); for (const y of [70, 92, 114]) b.put("metal", ring([x, H + y, z], WORLD, 35.6, 1, IRON, { nu: 4, nv: 28 })); for (const [i, k] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { timber(metal, [x + i * 24, H + 18, z + k * 24], [x + i * 20, H + 62, z + k * 20], 2, 2, IRON, 0.3); timber(metal, [x + i * 24, H + 22, z + k * 24], [x - i * 20, H + 58, z + k * 20], 0.8, 0.8, IRON, 0); } }
@@ -128,11 +134,13 @@ export function building(b, flags, o) {
     for (const s of [1, -1]) { T(Math.min(s * (HALF + 1), s * (HALF + 18)), 0, Z - 2, Math.max(s * (HALF + 1), s * (HALF + 18)), HIGH + 16, Z + 12, WHITE, 1.2); T(Math.min(s * (HALF + 5), s * (HALF + 14)), 24, Z + 11, Math.max(s * (HALF + 5), s * (HALF + 14)), HIGH + 2, Z + 14, WHITE, 0.8); T(Math.min(s * (HALF - 1), s * (HALF + 21)), 0, Z - 2, Math.max(s * (HALF - 1), s * (HALF + 21)), 16, Z + 15, mul(WHITE, 0.94), 1.2); T(Math.min(s * HALF, s * (HALF + 2.2)), 0, Z - 2, Math.max(s * HALF, s * (HALF + 2.2)), HIGH, Z + 13.6, BRASS, 0.5, metal); } T(-HALF - 22, HIGH + 1, Z - 2, HALF + 22, HIGH + 17, Z + 13, WHITE, 1.2); T(-HALF - 27, HIGH + 17, Z - 2, HALF + 27, HIGH + 21, Z + 20, WHITE, 1); T(-HALF - 2, HIGH, Z - 2, HALF + 2, HIGH + 2.2, Z + 13.6, BRASS, 0.5, metal);
     awning(flags, b, -HALF - 30, HALF + 30, HIGH + 58, Z, 54, 34, WHITE, rgb("#C9502B"), 12); for (const s of [1, -1]) sconce(b, s * (HALF + 40), 100, Z + 2, o.shines); o.lights.push([0, 128, Z + 46, 0.8]);
     bulbs(b, [X0 - 6, 206, Z + 11], [-HALF - 40, 206, Z + 11], 0.01, 17); bulbs(b, [HALF + 40, 206, Z + 11], [X1 + 6, 206, Z + 11], 0.01, 17);
+    await o.rest();
     // the name in lights on the roof, over the middle of the hall: a frame of steel, the board, bulbs all round
     { const mx = (X0 + X1) / 2 - 40, y = H + 118, z = Z - 8; T(mx - 176, y - 54, z - 26, mx + 176, y + 54, z - 2, mul(NAVY, 0.62), 2); for (const [a, c, d, e] of [[-184, -176, -60, 60], [176, 184, -60, 60], [-184, 184, 54, 62], [-184, 184, -62, -54]]) T(mx + a, y + d, z - 28, mx + c, y + e, z + 3, BRASS, 1.4, metal); pic(faces, o.uv.sign, [mx - 160, y - 40, z - 1.4], [mx + 160, y - 40, z - 1.4], [mx + 160, y + 40, z - 1.4], [mx - 160, y + 40, z - 1.4], [0, 0, 1]);
         for (let i = 0; i < 30; i++) for (const s of [1, -1]) b.put("lamp", ell([mx - 169 + (338 * i) / 29, y + s * 48, z + 1], [2.6, 2.6, 2.6], i % 2 ? WARM : CREAM, { nu: 8, nv: 6 })); for (let i = 1; i < 9; i++) for (const s of [1, -1]) b.put("lamp", ell([mx + s * 169, y - 48 + (96 * i) / 9, z + 1], [2.6, 2.6, 2.6], i % 2 ? WARM : CREAM, { nu: 8, nv: 6 })); for (const x of [-150, -50, 50, 150]) { timber(metal, [mx + x, H + 19, z - 14], [mx + x, y - 58, z - 14], 3, 3, IRON, 0.4); timber(metal, [mx + x, H + 19, z - 90], [mx + x, y + 30, z - 28], 2.2, 2.2, IRON, 0.4); if (x < 150) timber(metal, [mx + x, H + 22, z - 14], [mx + x + 100, y - 60, z - 14], 1.4, 1.4, IRON, 0.2); } o.shines.push([mx, y, Z + 30, 460, mul(BRASS, 0.12)]); o.lights.push([mx, y, Z + 60, 0.7]); }
     void wall;
 
+    await o.rest();
     // ---------- the Wardrobe: lower, set back, a hipped roof of shingles, its own sign and shop windows ----------
     {
         const W0 = WARDBOX[0][0], W1 = WARDBOX[0][1] + 16, wz0 = WARDBOX[1][1] + 16, wz1 = WARDBOX[1][0] - 16, Hw = 262, lilac = mul(rgb("#7566AE"), 0.86), cream = rgb("#EFE4D2"), slate = rgb("#5A5876"), mid = (W0 + W1) / 2 + 8, wins = [[mid - 206, mid - 42], [mid + 42, mid + 206]], C = (x0, y0, z0, x1, y1, z1, e = 0.9) => T(x0, y0, z0, x1, y1, z1, cream, e);
@@ -142,6 +150,7 @@ export function building(b, flags, o) {
         slope(r0, r1, rb, ra, [0, 1, 1]); slope(r2, r3, ra, rb, [0, 1, -1]); slope(r1, r2, rb, rb, [1, 1, 0]); slope(r3, r0, ra, ra, [-1, 1, 0]); { const g = roof.done(); for (let i = 0; i < roof.fix.length; i++) { g.q[i * 2] = roof.fix[i][0]; g.q[i * 2 + 1] = roof.fix[i][1]; } b.put("shingle", g); }
         for (const [p, q] of [[ra, rb], [r0, ra], [r1, rb], [r2, rb], [r3, ra]]) b.put("metal", tube([[p[0], p[1] + 1, p[2]], [q[0], q[1] + 1, q[2]]], 2.8, mul(BRASS, 0.9), { nu: 8, nv: 4 })); for (const p of [ra, rb]) b.put("metal", lathe([p[0], p[1], p[2]], [[4, 0], [4, 4], [2, 7], [5, 12], [5, 17], [1.6, 21], [0.8, 34], [0, 36]], BRASS, { nu: 14 }));
         C(W0 + 8 - e, Hw - 7, wz0 + e - 10, W1 + e, Hw + 1, wz0 + e + 2); C(W1 + e - 12, Hw - 7, wz1 - e, W1 + e + 2, Hw + 1, wz0 + e); T(W0 + 8 - e, Hw - 5, wz1 - e, W1 + e, Hw - 3, wz0 + e, mul(cream, 0.75), 0); C(W0 + 10, Hw - 20, wz0 - 2, W1 + 6, Hw - 7, wz0 + 7); for (let x = W0 + 26; x < W1 + 4; x += 24) { C(x - 3, Hw - 16, wz0 + 6, x + 3, Hw - 7, wz0 + 24); C(x - 2.2, Hw - 21, wz0 + 6, x + 2.2, Hw - 16, wz0 + 14, 0.5); }
+        await o.rest();
         // a turret on the roof with a round lit window, its own pointed roof, and a coat hanger for a weather vane
         { const dx = mid, dz = (wz0 + wz1) / 2 + 118, y = Hw + 46; b.put("shingle", lathe([dx, Hw, dz], [[34, 0], [34, 58]], mul(lilac, 1.05), { nu: 28 }), lathe([dx, Hw + 58, dz], [[41, 0], [30, 14], [15, 38], [0, 66]], slate, { nu: 28 })); b.put("paint", lathe([dx, Hw + 54, dz], [[35, 0], [41, 3], [41, 6], [36, 7]], cream, { nu: 28 })); b.put("lamp", place(ell([0, 0, 0], [14, 14, 2.4], mul(WARM, 0.7), { nu: 20, nv: 8 }), [dx, y - 10, dz + 33.4])); b.put("metal", place(ring([0, 0, 0], [[1, 0, 0], [0, 0, 1], [0, -1, 0]], 15.6, 2.4, BRASS, { nu: 7, nv: 28 }), [dx, y - 10, dz + 34]), tube([[dx, Hw + 122, dz], [dx, Hw + 158, dz]], 1.1, BRASS, { nu: 6, nv: 1 }), tube([[dx, Hw + 158, dz], [dx + 3, Hw + 164, dz], [dx - 1, Hw + 167, dz], [dx - 3.6, Hw + 163, dz]], 0.8, BRASS, { nu: 6, nv: 12 }), tube([[dx, Hw + 156, dz], [dx - 21, Hw + 144, dz]], 1.1, BRASS, { nu: 6, nv: 1 }), tube([[dx, Hw + 156, dz], [dx + 21, Hw + 144, dz]], 1.1, BRASS, { nu: 6, nv: 1 }), tube([[dx - 21, Hw + 144, dz], [dx + 21, Hw + 144, dz]], 1.1, BRASS, { nu: 6, nv: 1 })); T(dx - 1, y - 23, dz + 34, dx + 1, y + 3, dz + 36.4, BRASS, 0, metal); T(dx - 13, y - 11, dz + 34, dx + 13, y - 9, dz + 36.4, BRASS, 0, metal); }
         for (const x of [W0 + 18, W1 - 2]) { C(x - 9, 12, wz0 - 4, x + 9, Hw - 20, wz0 + 7, 1); C(x - 12, 12, wz0 - 4, x + 12, 27, wz0 + 10, 1); C(x - 12, Hw - 30, wz0 - 4, x + 12, Hw - 20, wz0 + 10, 1); } for (let x = W0 + 6; x < W1 + 7;) { const q = Math.min(W1 + 8, x + 36 + rnd() * 26); T(x, -50, wz0 - 2, q - 0.4, 12, wz0 + 8, mul(tint(STONE, COOL, rnd() * 0.6), 0.75 + 0.2 * rnd()), 1, stone); x = q; } T(W1 - 2, -50, wz1 - 6, W1 + 8, 12, wz0 + 8, mul(STONE, 0.8), 1, stone);

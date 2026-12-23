@@ -25,10 +25,10 @@ export const SUN = (() => { const e = 0.2, a = (-38 * Math.PI) / 180, x = Math.s
 /** What the sun's camera covers: from, to, on the lighthouse's own map. */
 const BOX = [[-1130, -60, -2440], [1010, 790, 330]], SHW = 4096, SHH = 2048, AOW = 1024, AOH = 1024;
 
-const picture = (src) => new Promise((ok, no) => { const m = new Image(); m.onload = () => ok(m); m.onerror = () => no(new Error("no picture: " + src)); m.src = new URL(src, import.meta.url).href; });
+/** A picture, or an error if it can't be had or takes too long (then the hall says the door won't open, and the next try asks again). */
+export const picture = (src) => new Promise((ok, no) => { const m = new Image(), late = setTimeout(() => { m.onload = null; no(new Error("the picture took too long: " + src)); }, 15000); m.onload = () => { clearTimeout(late); (m.decode ? m.decode() : Promise.resolve()).then(() => ok(m), () => ok(m)); }; m.onerror = () => { clearTimeout(late); no(new Error("no picture: " + src)); }; m.src = new URL(src, import.meta.url).href; });
 /** A picture as a texture. three.min.js has none of its own for this, only for canvases. */
 export async function texture(T, M, src, set = {}) { const m = await picture(src), t = new M.Texture(m); Object.assign(t, { magFilter: T.LinearFilter, minFilter: M.LinearMipmapLinearFilter, generateMipmaps: true, wrapS: M.RepeatWrapping, wrapT: M.ClampToEdgeWrapping, needsUpdate: true }, set); return t; }
-export { picture };
 
 export async function makeLight(T, M, dawn) {
     const d = clamp(dawn, 0, 1), v3 = (c) => ({ value: new T.Vector3(c[0], c[1], c[2]) }), at = (a, b) => lerp(a, b, d), empty = new M.DepthTexture(1, 1); empty.compareFunction = M.LessEqualCompare; empty.needsUpdate = true;
@@ -44,20 +44,25 @@ export async function makeLight(T, M, dawn) {
     let kept = [];
     /**
      * Shadows, and how much sky the ground sees, each drawn once. world: the group on the lighthouse's own map. hide: what casts nothing (the sky, the water, light in the air).
-     * Everything is drawn with its own material, so leaves cast the shadow of leaves.
+     * Everything is drawn with its own material, so leaves cast the shadow of leaves. A few shapes at a time, with a rest between, since the first drawing also sends each one to the card.
      */
-    function bake(ren, scene, world, hide = []) {
+    async function bake(ren, scene, world, hide = [], rest = async () => {}) {
         kept.forEach((q) => q.dispose()); kept = []; const was = hide.map((x) => x.visible); hide.forEach((x) => { x.visible = false; }); world.updateMatrixWorld(true); A.shT.value = empty; A.aoT.value = white; A.shK.value = 0;
         const cam = new T.PerspectiveCamera(), W = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(world.matrixWorld), pts = []; for (const x of [BOX[0][0], BOX[1][0]]) for (const y of [BOX[0][1], BOX[1][1]]) for (const z of [BOX[0][2], BOX[1][2]]) pts.push([x, y, z]);
-        const shoot = (dir, up, pick, w, h, compare) => {   // look along dir at all of it, and keep how far away each place is
+        const all = [], sets = []; world.traverseVisible((x) => { if (x.isMesh) all.push(x); }); { let set = [], n = 0; for (const x of all) { const p = x.geometry.attributes.position.count; if (set.length && n + p > 24000) { sets.push(set); set = []; n = 0; } set.push(x); n += p; } sets.push(set); }
+        const shoot = async (dir, up, pick, w, h, compare) => {   // look along dir at all of it, and keep how far away each place is
             cam.position.set(0, 0, 0); cam.up.set(...up); cam.lookAt(-dir[0], -dir[1], -dir[2]); cam.updateMatrixWorld(); const inv = cam.matrixWorld.clone().invert(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; pick.forEach((p) => { const q = W(...p).applyMatrix4(inv); [q.x, q.y, q.z].forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); }); });
             cam.projectionMatrix.set(2 / (hi[0] - lo[0]), 0, 0, -(hi[0] + lo[0]) / (hi[0] - lo[0]), 0, 2 / (hi[1] - lo[1]), 0, -(hi[1] + lo[1]) / (hi[1] - lo[1]), 0, 0, -2 / (hi[2] - lo[2] + 40), -(-lo[2] - hi[2]) / (hi[2] - lo[2] + 40) - 0, 0, 0, 0, 1); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-            const dt = new M.DepthTexture(w, h, M.UnsignedIntType); if (compare) { dt.compareFunction = M.LessEqualCompare; dt.magFilter = dt.minFilter = T.LinearFilter; } const rt = new M.WebGLRenderTarget(w, h, { depthTexture: dt, generateMipmaps: false, format: 1028 }); kept.push(rt, dt);
-            const auto = ren.shadowMap.autoUpdate, need = ren.shadowMap.needsUpdate; ren.shadowMap.needsUpdate = false; ren.setScissorTest(false); ren.setRenderTarget(rt); ren.clear(); ren.render(scene, cam); ren.setRenderTarget(null); ren.shadowMap.autoUpdate = auto; ren.shadowMap.needsUpdate = need;
+            const dt = new M.DepthTexture(w, h, M.UnsignedIntType); if (compare) { dt.compareFunction = M.LessEqualCompare; dt.magFilter = dt.minFilter = T.LinearFilter; } const rt = new M.WebGLRenderTarget(w, h, { depthTexture: dt, generateMipmaps: false, format: 1028 }); kept.push(rt, dt); rt.isXRRenderTarget = true; rt.texture.colorSpace = ren.outputColorSpace;   // three.js then uses the very programs that draw to the screen, and doesn't make a second set only for this
+            for (const set of sets) {
+                const auto = ren.shadowMap.autoUpdate, need = ren.shadowMap.needsUpdate, clear = ren.autoClear; all.forEach((x) => { x.visible = false; }); set.forEach((x) => { x.visible = true; });
+                ren.shadowMap.needsUpdate = false; ren.setScissorTest(false); ren.setRenderTarget(rt); if (set === sets[0]) ren.clear(); ren.autoClear = false; ren.render(scene, cam); ren.setRenderTarget(null); ren.autoClear = clear; ren.shadowMap.autoUpdate = auto; ren.shadowMap.needsUpdate = need; all.forEach((x) => { x.visible = true; });
+                await rest();
+            }
             return { dt, m: new T.Matrix4().multiplyMatrices(cam.projectionMatrix, inv), span: hi[2] - lo[2] + 40 };
         };
         const half = A.lvl.value ? 2 : 1; A.shS.value.set(half / SHW, half / SHH);   // 24 MB less on the card below High, and one channel is plenty for a picture nobody looks at
-        const s = shoot(SUN, [0, 1, 0], pts, SHW / half, SHH / half, true), top = pts.map(([x, y, z]) => [x, clamp(y, -60, 420), z]), o = shoot([0, 1, 0], [1, 0, 0], top, AOW, AOH, false);
+        const s = await shoot(SUN, [0, 1, 0], pts, SHW / half, SHH / half, true), top = pts.map(([x, y, z]) => [x, clamp(y, -60, 420), z]), o = await shoot([0, 1, 0], [1, 0, 0], top, AOW, AOH, false);
         // the ground's share of the sky: for each place, how much stands round it, near and further off
         const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const im = o.m.clone().invert();
         const m = new T.ShaderMaterial({ uniforms: { d: { value: o.dt }, m: { value: o.m }, im: { value: im } }, depthTest: false, depthWrite: false, vertexShader: "varying vec2 q;void main(){q=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: `varying vec2 q;uniform sampler2D d;uniform mat4 m,im;
