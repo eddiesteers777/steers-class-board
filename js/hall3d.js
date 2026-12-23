@@ -39,6 +39,7 @@ import { makeTickets } from "./hallTickets.js?v=9";
 import { makeParty } from "./hallParty.js?v=5";
 import { makeCrew } from "./hallCrew.js?v=4";
 import { onlySeen } from "./onlySeen.js?v=1";
+import { makeLevel } from "./outLevel.js?v=1";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
 
 export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
@@ -124,6 +125,7 @@ async function build(box, o, way) {
     let go = null, dock = null, near = null, mark = null, drag = null, stand = "spot", inside = "", low = 0;   // stand: where you are at a stop, "spot" up close or "win" further back while it pays out. low: how far the lights are down
     /* ---------- the rooms. All on one map, each starting where the hall's wall ends; R is the one you are in. What is behind a door is made the first time you
        come near it (the Wardrobe: js/ward3d.js, the path to the lighthouse: js/coast3d.js), so nobody waits for it on the way in ---------- */
+    const level = makeLevel({ gl: ren.getContext(), slot: o.force ? null : undefined, start: o.force ? 0 : null }); ends.push(level.end); let beenOut = false;   // how detailed the outside is on this device: High, Medium or Low
     const HALL = { id: "hall", scene, stops: STOPS, land, at: [] }; let R = HALL, ward = null, over = null, trying = null, view = ["body", 0]; const jobs = [];
     /** The doors in the hall's walls. deep(p): how far past the door p is (under 0 in the hall), across(p): how far to its side, at(d): the place d past it, toward(x, z): how
         much of a step goes in. yaw: looking in. out: looking back into the hall. box: the corners of the doorway. room: what is behind it, once it is made. */
@@ -190,7 +192,7 @@ async function build(box, o, way) {
                 if (many) for (let i = 0; i < 300 && [...kinds.values()].some((m) => { const p = ren.properties.get(m.material).currentProgram; return p && !p.isReady(); }); i++) { await new Promise((r) => setTimeout(r, 12)); if (dead) { w.end(); throw new Error("left"); } }
                 await Promise.all(all.map((m) => new Promise((done) => jobs.push(() => { if (dead) { done(); return; } const vis = []; w.scene.traverse((q) => { if (q.isMesh) { vis.push([q, q.visible]); q.visible = q === m; } }); const g = w.scene.children.find((q) => q.isGroup && q.scale.z < 0), gv = g && g.visible; if (g) g.visible = true; ren.setViewport(0, 0, 1, 1); ren.render(w.scene, cam); if (g) g.visible = gv; vis.forEach(([q, v]) => { q.visible = v; }); done(); })))); if (dead) throw new Error("left");
             }
-            if (w.only) w.only.on(true); door.room = w; if (door.id === "ward") ward = w; if (you) w.dress(you); return w;
+            if (w.only) w.only.on(true); if (w.tier) level.on((k) => w.tier(k)); door.room = w; if (door.id === "ward") ward = w; if (you) w.dress(you); return w;
         })().catch((e) => { door.making = null; throw e; }));
     }
     /** Be in the other room. Your place doesn't change: they are all on one map. The door goes with you: it is drawn with the room you are in. */
@@ -281,11 +283,11 @@ async function build(box, o, way) {
         /** Be somewhere at once: out in the hall, at no stop. */
         place(x, z, yaw, pitch = 0) { over = null; const w = ways.find((q) => q.room && (q.id === "coast" ? x < -X - 8 : x > -X - 8 && z > Z + 8)); swap(w ? w.room : HALL); ways.forEach((q) => { q.doors.want = 0; q.doors.quick(); }); const p = R.land.stand(x, z); go = null; dock = null; sit = null; left = ""; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); },
         /** What is going on in here (tests). */
-        info: () => ({ room: R.id, door: Math.max(0, ...ways.filter((w) => w.id === "ward").map((w) => w.doors.k)), doors: Object.fromEntries(ways.map((w) => [w.id, w.doors.k])), ward: ward ? ward.info() : null, coast: (ways.find((w) => w.id === "coast" && w.room) || { room: { info: () => null } }).room.info(), pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
+        info: () => ({ room: R.id, door: Math.max(0, ...ways.filter((w) => w.id === "ward").map((w) => w.doors.k)), doors: Object.fromEntries(ways.map((w) => [w.id, w.doors.k])), ward: ward ? ward.info() : null, coast: (ways.find((w) => w.id === "coast" && w.room) || { room: { info: () => null } }).room.info(), pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, level: level.info(), fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
         /** What a tap at this place on the page would mean (tests): "pet", a stop's id, or "floor". */
         under(x, y) { const h = hit(x, y); return !h ? "" : h.pet ? "pet" : h.s ? h.s.id : "floor"; },
         /** One moment by hand (tests). quiet: move everything on, draw nothing. */
-        frame(ts = 1000, dt = 0.033, quiet = false) { if (dead) return; size(); step(dt); if (!dead) draw(dt, quiet); }, /** Draw every joined shape whole, seen or not (tests: the picture must be the same). */ whole(on) { only.on(!on); ways.forEach((w) => { if (w.room && w.room.only) w.room.only.on(!on); }); }, tierTo(k) { tier = k; settle(); }, stop: stopAll,
+        frame(ts = 1000, dt = 0.033, quiet = false) { if (dead) return; size(); step(dt); if (!dead) draw(dt, quiet); }, /** High, Medium or Low outside (0, 1, 2), or null: by itself again. */ detail(k) { level.set(k); }, /** Draw every joined shape whole, seen or not (tests: the picture must be the same). */ whole(on) { only.on(!on); ways.forEach((w) => { if (w.room && w.room.only) w.room.only.on(!on); }); }, tierTo(k) { tier = k; settle(); }, stop: stopAll,
     };
 
     /* ---------- hands: keys, drag to look, tap to go, trackpad ---------- */
@@ -407,18 +409,23 @@ async function build(box, o, way) {
         ren.render(R.scene, cam); cam.layers.enable(1);
     }
     /** Measure the box. A hidden one has no size: keep what we had. */
-    function size() { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const k = Math.min(SHARP[tier], devicePixelRatio || 1, Math.sqrt(DOTS[tier] / (w * h))); if (W !== w || H !== h || px !== k) { const moved = W && (W !== w || H !== h); W = w; H = h; px = k; ren.setSize(Math.round(w * k), Math.round(h * k), false); if (moved) api.refit(); } }
+    function size() { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const q = R.id === "coast" ? level.is : { sharp: 9, dots: Infinity }, k = Math.min(SHARP[tier], q.sharp, devicePixelRatio || 1, Math.sqrt(Math.min(DOTS[tier], q.dots) / (w * h))); if (W !== w || H !== h || px !== k) { const moved = W && (W !== w || H !== h); W = w; H = h; px = k; ren.setSize(Math.round(w * k), Math.round(h * k), false); if (moved) api.refit(); } }
 
     /* ---------- the clock, and keeping up: too slow for a while and the shine goes, then some sharpness, then the shadows ---------- */
     let n = 0, sum = 0, bad = 0, since = 0, strikes = 0, fine = 0, told = false, acc = 0, lastDraw = 0, slips = 0, shade = true;
-    function settle() { const on = tier === 0; twins.forEach((q) => { q.visible = on; }); crew.shine(on); tiles.see(on); under.visible = on; if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } px = 0; }
+    function settle() { const on = tier === 0; twins.forEach((q) => { q.visible = on; }); crew.shine(on); tiles.see(on); under.visible = on; if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } px = 0; if (!o.force && tier) level.lower(tier); }
     /** gap: how long the last picture took, in ms. Two seconds or so of mostly slow ones is a step down; one hiccup never is. Four slow spells with no
         good stretch between them is too slow. Good stretches take spells back, so a few in a long visit (another tab loading) don't add up, as in
         js/buddy3d.js. What was put away stays away: bringing it back would freeze the picture again. */
     function pace(gap, ts) {
-        if (o.force || told) return; if (over || ways.some((w) => w.doors.k > 0.01)) { since = n = sum = bad = 0; return; } if (!since) since = ts;   // two rooms at once, for a moment: not a fair test
+        if (o.force || told) return; if (over || ways.some((w) => w.doors.k > 0.01)) { since = n = sum = bad = 0; level.pause(); return; }   // two rooms at once, for a moment: not a fair test
+        if (R.id === "coast") { beenOut = true; if (!level.frame(gap, ts)) worse(ts); return; } if (beenOut) { beenOut = false; level.unseen(); } if (!since) since = ts;   // outside, the level goes down first; the hall's own steps only help once it is at Low
         if (ts - since < 2500 || gap > 1500) return; n++; sum += gap; if (gap > 42) bad++; if (n < 40 && (n < 12 || sum < 2500)) return;
         const slow = bad > n * 0.5; n = sum = bad = 0; if (!slow) { if (strikes && ++fine > 2) { fine = 0; strikes--; } return; }
+        worse(ts);
+    }
+    /** Too slow: one step plainer, or the hall gives up. */
+    function worse(ts) {
         fine = 0; since = ts - 1200; if (++strikes > 3) { told = true; if (o.gone) o.gone("slow"); } else if (tier < 3) { tier++; settle(); }
     }
     const moving = () => { if (go || dock || drag || inside || keys.size || stick.x || stick.y || P.vx || P.vz || P.fov || F.busy || crew.busy || tickets.busy || party.busy || over || jobs.length || (R.crew && R.crew.busy) || ways.some((w) => w.doors.k !== w.doors.want)) return true; for (const q of screens) if (q.bt < 1.6) return true; return false; };

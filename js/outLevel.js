@@ -10,6 +10,7 @@
                        device. false: slow at Low, so whoever asked has to help in another way.
      level.pause()     the next few seconds are no fair test (a door is open, a tab came back)
      level.unseen()    nobody is looking at the outside: the only moment it may go up, once, and only when the start was a guess that turned out too careful
+     level.lower(k)    something else found the device slow (js/hall3d.js settle): no better than k from here on
      level.set(k)      the student picked one (null: by itself again). A pick is never changed by slow pictures
    guess(name, more) -> { k, why }: the start, from the graphics chip's name. Numbers only, so tools/hub/out-level.test.mjs runs it in node.
    Kept on the device only: a level, never anything about the student.
@@ -46,6 +47,7 @@ export function makeLevel({ gl = null, slot = "ab-outside-level", start = null }
         },
         pause: clear,
         unseen() { clear(); if (pick === null && k > floor && good >= GOOD) { floor = k - 1; go(k - 1, "smooth"); write(); } else if (pick === null && good >= GOOD) write(); },   // floor: one step up at most
+        lower(to) { to = Math.min(2, to); if (pick === null && to > floor) { floor = to; if (to > k) go(to, "the hall was slow"); write(); } },
         set(to) { pick = to === null || !LEVELS[to] ? null : to; if (pick !== null) go(pick, "picked"); else { const v = read(); go(v ? v.k : Math.max(floor, first.k), "by itself"); } },
         info: () => ({ k, name: LEVELS[k].name, start: first.k, why: was ? "the level it had last time" : first.why, floor, picked: pick, went: went.slice() }), end() { fns.clear(); },
     };

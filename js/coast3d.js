@@ -201,7 +201,7 @@ export async function openCoast(T, o) {
         const floor = shore(solid), crew = o.you ? makeCrew(T, { scene, calm, land: floor, home: { x: toHall(0, PIER.z + 60)[0], z: AT.z }, C }) : null; if (crew) { ends.push(() => crew.end()); crew.shine(false); crew.dress(Object.assign({}, o.you, { sign: "" })); }
 
         /* ---------- one moment ---------- */
-        const bulbs = ARCHES.map(() => 0); let seenK = "", was = -1, next = 0;
+        let rank = 0; const bulbs = ARCHES.map(() => 0); let seenK = "", was = -1, next = 0;
         /** The few lights nearest the student are real: they fall on what is round them. */
         const near = (x, z) => { const l = [...tips.map((q, i) => [q[0], q[1], q[2], 0.8 * bulbs[i]]).filter((q) => q[3] > 0.01), ...lights].map((q) => [...q, Math.hypot(q[0] - x, q[2] - z)]).sort((a, b) => a[4] - b[4]); for (let i = 0; i < LAMPS; i++) { const q = l[i]; if (q) { const [a, b] = toHall(q[0], q[2]); A.lampP.value[i].set(a, q[1], b); A.lampK.value[i] = q[3]; } else A.lampK.value[i] = 0; } };
         /** The soft lights in the air, seen from here. Right beside one it steps back, so it never washes the view out; a lantern's is a little nearer than its glass, so the glass shines too. */
@@ -214,14 +214,16 @@ export async function openCoast(T, o) {
             const y = calm ? 0 : t; near2(x, P.y, z); shine.done(); beam.x.rotation.y = calm ? 0.5 : t * 0.22; sails.forEach((q, i) => { q.x.rotation.z = calm ? 0.4 : t * (0.35 + 0.25 * q.k) + i; });
             boat.position.set(berth[0], I.SEA + 3 + 2.4 * Math.sin(y * 0.9), berth[1]); boat.rotation.set(0.03 * Math.sin(y * 0.7), 0.5 + 0.05 * Math.sin(y * 0.31), 0.05 * Math.sin(y * 1.1)); sea.u.t.value = y; sea.u.eye.value.set(P.x, P.y, P.z); sky.x.position.set(P.x, 0, P.z);
             if (!calm) { star.at -= dt; if (star.at <= 0) { star.at = 22 + 26 * Math.random(); star.k = 0; const a = Math.PI / 2 + (Math.random() - 0.5) * 1.3; star.d = [-Math.sin(a) * 7600, 3300 + 1500 * Math.random(), -Math.cos(a) * 7600]; star.x.rotation.set(0, Math.PI / 2 - 0.2, -0.5 - 0.3 * Math.random()); } star.k += dt / 0.9; star.x.visible = star.k < 1; if (star.x.visible) { const u = star.k * 1700; star.x.position.set(P.x + star.d[0], star.d[1] - u * 0.45, P.z + star.d[2] + u); star.m.opacity = 0.9 * Math.sin(Math.PI * star.k); } }
-            matT.uniforms.wt.value = matF.uniforms.wt.value = y; surfX.tick(y); life.tick(dt, t, { x, z }, Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0)));   // which way they look, on this map
+            matT.uniforms.wt.value = matF.uniforms.wt.value = rank < 2 ? y : 0; surfX.tick(y); life.tick(dt, t, { x, z }, Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0)));   // which way they look, on this map
             if (o.hear) for (const [sx, sz] of life.splashes()) o.hear("splash", clamp(1 - Math.hypot(sx - x, sz - z) / 700, 0.15, 1));
-            hole.visible = !!at.here && !!at.open; for (const m of sides) m.visible = !!at.here; life.group.visible = surfX.x.visible = !!at.here;   // the gulls, the fish, the buoys and the foam too: through the doorway they would hardly show
+            hole.visible = !!at.here && !!at.open; for (const m of sides) m.visible = !!at.here; life.group.visible = !!at.here; surfX.x.visible = !!at.here && rank < 2;   // the gulls, the fish, the buoys and the foam too: through the doorway they would hardly show
             if (crew) crew.step(dt, t, P, at.aspect, !at.here || !!at.inside || !!at.dock, { on: false, k: 0, len: 0, at: null }, null);
         }
         world.updateMatrixWorld(true); const moves = new Set([boat, beam.x, life.group, ...sails.map((q) => q.x)]), only = onlySeen(T, { line: [0, 1], grow: 40 }); only.all(world, (x) => moves.has(x) || moves.has(x.parent) || x.material === matG && x === gg || x.geometry === hole.geometry); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
         return {
             scene, only, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
+            /** How detailed: 0 High, 1 Medium, 2 Low (js/outLevel.js). Every part that can be drawn more simply is told here: part.tier(k). It may be called at any moment. */
+            tier(k) { rank = k; },
             /** Something of theirs changed while they were out here: only a pet can. */
             dress(you) { if (crew) crew.dress(Object.assign({}, you, { sign: "" })); },
             /** What is underfoot at hall x, z, for the sound of a step: "wood" on the boardwalk and the decks, "stone" on the square, "sand" on the beach. */
