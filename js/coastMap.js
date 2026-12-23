@@ -50,11 +50,13 @@ const nearest = (x, z) => { let b = 0, bd = Infinity; LINE.forEach((q, i) => { c
 export const along = (x, z) => LINE[nearest(x, z)][2];
 /** Where the way is at s along it, and which way it runs there: [x, z, dx, dz]. */
 export const lineAt = (s) => { const i = Math.max(1, LINE.findIndex((q) => q[2] >= s)), p = LINE[i < 1 ? LINE.length - 1 : i], q = LINE[Math.min(LINE.length - 1, i + 1)], r = LINE[i - 1], dx = q[0] - r[0], dz = q[1] - r[1], l = Math.hypot(dx, dz) || 1; return [p[0], p[1], dx / l, dz / l]; };
-/** The arches of lanterns over the way: the first one where the landing starts, then about every 170, never on a round deck or right at the lighthouse's own gateway.
+/** The gateway with the lighthouse's name, where the boardwalk leaves the landing: far enough from the door that it is read, not walked into. */
+export const GATE = (() => { const s = along(PIER.x, PIER.z) + PIER.r + 6, [x, z, dx, dz] = lineAt(s); return { x, z, yaw: Math.atan2(dx, dz), s, w: WALK2 + 6 }; })();
+/** The arches of lanterns over the way: the first one a little past the gateway, then about every 110, never on a round deck or right at the lighthouse's own gateway.
     { x, z, yaw (the way it faces along the way), s (how far along), w (half its width) }. Each one lights up as you come to it. */
 export const ARCHES = (() => {
     const out = [], end = LINE[LINE.length - 1][2], gate = along(...onWalk(WALKS[0], 96 / longOf(WALKS[0]))), pier = along(PIER.x, PIER.z), onDeck = (x, z) => Math.hypot(x - PIER.x, z - PIER.z) < PIER.r + 22 || Math.hypot(x - REST.x, z - REST.z) < REST.r - 4;
-    for (let s = pier + PIER.r + 26; s < end - 120; s += 122) { let t = s; while (onDeck(...lineAt(t)) && t < end) t += 12; if (Math.abs(t - gate) < 110 || t > end - 120) continue; if (out.length && t - out[out.length - 1].s < 104) continue; const [x, z, dx, dz] = lineAt(t); out.push({ x, z, yaw: Math.atan2(dx, dz), s: t, w: WALK2 + 12 }); }
+    for (let s = pier + PIER.r + 118; s < end - 120; s += 112) { let t = s; while (onDeck(...lineAt(t)) && t < end) t += 12; if (Math.abs(t - gate) < 110 || t > end - 120) continue; if (out.length && t - out[out.length - 1].s < 104) continue; const [x, z, dx, dz] = lineAt(t); out.push({ x, z, yaw: Math.atan2(dx, dz), s: t, w: WALK2 + 12 }); }
     return out;
 })();
 /** The arches' posts, beside the way: { x, z, s }. Nothing walks through them. */
