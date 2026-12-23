@@ -23,6 +23,9 @@ const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', BR
 /** What is on the sign over each pair and its color, and the paint: the frame of a leaf, the dark behind its window, its panels. port: round windows. bed: what the sign's bulbs sit in. at: where the group stands: [turn, x, z]. */
 const LOOK = {
     ward: { name: "Wardrobe", c: "#A98BFF", soft: "#E3D9FF", face: "#4A3698", deep: "#1E1548", pan: "#403088", bed: PLUM, at: [0, 0, 0] },
+    arcade: { name: "Arcade", c: "#F2B33D", soft: "#FFF0CC", face: "#7A3F14", deep: "#2A1206", pan: "#6A3410", bed: rgb("#3A1D08"), at: [0, 0, 0] },
+    work: { name: "My work", c: "#46D08A", soft: "#DFFFEE", face: "#1D6B4A", deep: "#0A2A20", pan: "#185A3E", bed: rgb("#0E3526"), at: [0, 0, 0] },
+    mypath: { name: "My Path", c: "#3FD6C8", soft: "#D6FFF8", face: "#17667A", deep: "#0B2E44", pan: "#145A6E", bed: rgb("#12384F"), port: true, at: [0, 0, 0] },
     coast: { name: "Lighthouse", c: "#3FD6C8", soft: "#D6FFF8", face: "#17667A", deep: "#0B2E44", pan: "#145A6E", bed: rgb("#12384F"), port: true, at: [-Math.PI / 2, 168, stop("coast").z] },
 };
 
