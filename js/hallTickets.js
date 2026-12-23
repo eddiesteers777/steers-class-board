@@ -3,7 +3,7 @@
    it shiny right now?), done(stop) (the last one is out) }. clear() takes them away; one that is cleared before it finishes never calls done.
    One long strip, one draw: its soft shadow, its shine in the floor, then the paper itself. Its shape is worked out again only while it feeds. */
 import * as G from "./shape3d.js?v=2";
-import { SLOT } from "./hallCabs.js?v=4";
+import { SLOT } from "./hallCabs.js?v=5";
 import { facing } from "./hallStops.js?v=3";
 const { D2R, TAU, smooth, clamp, mixN } = G;
 

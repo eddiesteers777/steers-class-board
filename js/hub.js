@@ -48,7 +48,7 @@ import * as C3 from "./char3d.js?v=3";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { makeArcade } from "./hubArcade.js?v=29";
+import { makeArcade } from "./hubArcade.js?v=30";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=3";      // Dec 16: level-up moments ("While you were away")
@@ -539,7 +539,7 @@ const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link
 async function openMyPath(flat) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) return;
     const nm = S.nm, a = arcade(); S.mpBusy = true; S.mpMsg = ""; draw(); let m = null;
-    try { [m] = await Promise.all([import("./pathPage.js?v=4"), pathCss()]); } catch (e) { m = null; }
+    try { [m] = await Promise.all([import("./pathPage.js?v=5"), pathCss()]); } catch (e) { m = null; }
     S.mpBusy = false; if (S.step !== "home" || S.nm !== nm || S.mypath) return;
     if (!m) { S.mpMsg = "My Path didn't load. Check the wifi and try again."; draw(); return; }
     const y = window.scrollY; a.path.walk(true);
