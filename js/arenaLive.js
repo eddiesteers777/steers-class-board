@@ -160,7 +160,7 @@ function listen() {
 }
 
 /* ---------- saving ---------- */
-function ptDoc() { return { v: 1, kind: "arena", code: G.code, status: G.status, title: G.title, game: G.game, fmt: G.fmt, host: G.host, tk: +G.tk || 0, at: Date.now(), ...(war() ? { way: "battle" } : {}) }; }
+function ptDoc() { return { v: 1, kind: "arena", code: G.code, status: G.status, title: G.title, game: G.game, fmt: G.fmt, per: G.per || "", host: G.host, tk: +G.tk || 0, at: Date.now(), ...(war() ? { way: "battle" } : {}) }; }
 async function savePtr() { PT = ptDoc(); return A().store().save("games/arena", PT).catch((e) => { note = "Could not save the game (" + why(e) + ")."; }); }
 function hostCopy() { const o = Object.assign({}, G); delete o.qs; o.hb = Date.now(); return o; }
 /** The referee's copy (rooms/{code}/s/_host): bundled, or at once. */

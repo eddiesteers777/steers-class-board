@@ -45,6 +45,11 @@
                                      for this link's period (core.js tgState); by the link, no session, both reads cached.
                                      Dec 22: also wd (false while the Wardrobe is closed for this period; left out when it was never
                                      closed). w: 1 = asked only for wd, so an answer up to 10 seconds old will do
+       lobby {k}                   -> { d: { arc, mp, wd } (which doors are open), lv: { k, t } | null (what the teacher has open), b: { k, at } | null
+                                     (Bring the class in), now }   Dec 23: the lobby's check, by the link, no session, everything cached
+       go    {s}                   -> { k, code?, ni?, nm, per, uid } | { none }   Join, from the lobby: the code of what is open, only for a signed-in student
+       seen  {s, h}                -> { ok }   they answered the week's question (hubKids/{kid}.seen { h, at }: one write a week, and one more if a quiz or test moves)
+                                     work also returns ag (the week, lobby.js agendaOf) and seen (the h they last answered)
        join  {s}                   -> the same, after adding their first name to its lobby (one small write)
        rOpen {s, cap, set}         -> a room (Dec 18): { st, set, at, cap, code, host, nms, sc, in, me, now }   cap 2 (1v1) or 6 (group)
        rJoin {s, code}             -> the same, or { bad }   room {k, code, nm} the waiting check (by the link, cached)
@@ -68,6 +73,9 @@
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
        tArcade {per, on} -> { arcOff }, tWard {per, on} -> { wardOff }   the Arcade, or the Wardrobe (Dec 22), open or closed for one period
+       tHub {per, cls, who}        -> { d, all, lv, ag: { h, q } | null, kids?: [{ nm, seen }] }   the Remote's Student hub card (Dec 23). who: with the class list
+       tDoors {per, arc?, mp?, wd?} or {per, all}   the three doors, changed together. all false: everyone to the lobby; all true: open them again as they were
+       tBring {per, k}             Bring the class in: open pages of that period go to what is open now
        tPath {per, on}             -> { mpOff }   My Path on or off for a period (Dec 22); tLinks returns mpOff
        tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
          dive { <period>: { s, at } }, and the student's board returns dive { s, at }
@@ -86,6 +94,7 @@ import { makeTestWork } from "./testWork.js";   // Dec 22: her own test work on 
 import { makeCarry } from "./carryAhead.js";   // Dec 17: her work follows her to another Chromebook (op carry)
 import { makeRosterMove, newGen } from "./rosterMove.js";   // Dec 22: a record stays with its student when the class list changes
 import { makeMyPath } from "./myPath.js";   // Dec 22: a student's own readiness for My Path (op mypath)
+import * as L from "./lobby.js";   // Dec 23: the main lobby (the agenda, the doors, what is open right now)
 import * as W from "./workDone.js";   // Dec 17: how far a student is on test corrections (To do / Done)
 
 export class HubError extends Error { constructor(code, message) { super(message); this.code = code; } }
@@ -229,6 +238,8 @@ export function makeHub(store, opts = {}) {
         const day = K.hoursDay(hrs, t), plan = await planOf(uid, day).catch(() => null);
         return K.hoursNow(hrs, t, plan, grace || 0);
     }
+    /** Dec 23: was this student in the class game that just ran (its run saves a little after it ends)? */
+    const ranTogether = (go, nm) => !!go && +go.at > 0 && now() - go.at < 10 * 60e3 && now() >= go.at && Array.isArray(go.in) && go.in.includes(nm);
     /** Refuses a save outside the hours (the page locks these too; this is the real lock). */
     async function mustBeOpen(uid, grace) { const h = await hoursOf(uid, grace); if (!h.open) no("failed-precondition", K.closedWords(h)); return h; }
     /* Dec 22: the Wardrobe switch. Refuses a look or a Store change while it is closed for this student's period; school hours first.
@@ -285,6 +296,17 @@ export function makeHub(store, opts = {}) {
         return data;
     }
     const dailyFor = async (uid, cls, day) => (cls ? K.dailyFrom(await planOf(uid, day), cls, day) : null);
+    /* Dec 23: the main lobby. The week comes from the class page's own copy (pub/{uid}, no answers in it), kept ten minutes. */
+    async function weekOf(uid, cls, day) {
+        if (!cls) return null; const ix = await cached("pub/" + uid, 600e3), w = L.weekFor(ix, day); if (!w) return null;
+        return L.agendaOf(await cached("pub/" + uid + "/weeks/" + w.id, 600e3), cls);
+    }
+    /** What the teacher has open for this period: { k, t, code } or null. */
+    async function liveOf(uid, per) {
+        const at = "teacher/" + uid + "/games/", get = (p) => cached(p, 15e3).catch(() => null), [go, room, arena, notes] = await Promise.all([goOf(uid, per, 15e3).catch(() => null), get(at + "room"), get(at + "arena"), get(at + "notes")]);
+        return L.liveNow({ go: K.tgState(go, now()), room, arena, notes }, per, now());
+    }
+    const noCode = (l) => (l ? { k: l.k, t: l.t } : null);
     /** Each period's class, from its student link (hubLinks/{link}.cls), for the grade boards. Cached 10 minutes. */
     async function classesOf(tc) {
         const links = tc && tc.links && typeof tc.links === "object" ? tc.links : {}, out = {};
@@ -397,7 +419,8 @@ export function makeHub(store, opts = {}) {
             const tk = await claimTokens(x, k, items, bd).catch((e) => (oops("tokens for work", e), Object.assign(K.tkSlim(k.tk), { got: [] })));   // a failure here never stops the page
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
             return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), tk, now: t, lb: await labelOf(tc, x.per),
-                hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until } };
+                hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until },
+                ag: await weekOf(x.uid, x.cls || "", K.localDay(d.date, t)).catch((e) => (oops("the lobby's week", e), null)), seen: (k.seen && typeof k.seen.h === "string" && k.seen.h) || "" };
         },
         /* Dec 22 (My Path): where this student stands on the ACAP blueprint, from the class's saved scores (myPath.js), and
            which standards the class has started. Their own line only. */
@@ -447,7 +470,7 @@ export function makeHub(store, opts = {}) {
             const sent = K.cleanRuns(d.runs), sentFb = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
             if (!sent.length && !sentFb.length) no("invalid-argument", "Nothing to save.");
             // the teacher turned the Arcade off for this period: its rounds count for nothing. My Path (Dec 22) has its own switch.
-            const tcs = await teachDocOf(x.uid), on = K.arcOn(tcs, x.per), pOn = K.pathOn(tcs, x.per), runs = sent.filter((r) => (r.g === "path" ? pOn : on)), blitz = on ? sentFb : [];
+            const tcs = await teachDocOf(x.uid), on = K.arcOn(tcs, x.per), pOn = K.pathOn(tcs, x.per), runs = sent.filter((r) => (r.g === "path" ? pOn : on)), blitz = on || (sentFb.length && ranTogether(await goOf(x.uid, x.per, 5e3).catch(() => null), x.nm)) ? sentFb : [];   // Dec 23: with the Arcade's door closed, a class game run still counts
             if (!runs.length && !blitz.length) return { ok: true, xp: 0, off: true };
             await mustBeOpen(x.uid, K.HOURS.grace);   // Dec 17: outside hub hours the rounds stay on the Chromebook (a game finished just after closing still saves)
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
@@ -498,9 +521,27 @@ export function makeHub(store, opts = {}) {
             const go = await goOf(l.uid, l.per, d.w === 1 ? 10e3 : 2e3), g = K.tgState(go, now());
             return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: !!d.nm && typeof d.nm === "string" && g.nms.includes(d.nm), tch: g.tch || "", ...(go && typeof go.wd === "boolean" && { wd: go.wd }), now: now() };
         },
+        async lobby(d) {
+            if (!K.okLink(d.k)) no("invalid-argument", "This link isn't right.");
+            const l = await cached("hubLinks/" + d.k, 60e3); if (!l || !K.okUid(l.uid) || !K.okPer(l.per)) return { d: null, lv: null, b: null, now: now() };
+            const [tc, lv] = await Promise.all([cached("hubTeach/" + l.uid, 10e3), liveOf(l.uid, l.per)]);
+            return { d: L.doorsOf(tc, l.per), lv: noCode(lv), b: L.bringOf(tc, l.per, now()), now: now() };
+        },
+        async go(d) {
+            const { x } = await sessionOf(d.s), lv = await liveOf(x.uid, x.per); if (!lv) return { none: 1 };
+            const out = { k: lv.k, nm: x.nm, per: x.per, uid: x.uid }; if (!lv.code) return out;
+            out.code = lv.code; if (lv.k === "notes") { const n = await cached("teacher/" + x.uid + "/games/notes", 15e3), i = Array.isArray(n && n.names) ? n.names.indexOf(x.nm) : -1; if (i >= 0) out.ni = i; }
+            return out;
+        },
+        async seen(d) {
+            const { x, k } = await sessionOf(d.s); if (x.t === 1) return { ok: true };
+            const h = String(d.h || ""); if (!/^\d{4}-\d{2}-\d{2}:[0-4QT]{0,10}$/.test(h)) no("invalid-argument", "That couldn't be saved.");
+            if (!(k.seen && k.seen.h === h)) await store.merge("hubKids/" + x.kid, { seen: { h, at: now() } });
+            return { ok: true };
+        },
         async join(d) {
             const { x } = await sessionOf(d.s), teach = x.t === 1;
-            if (!teach && !K.arcOn(await teachDocOf(x.uid), x.per)) return { st: "none", off: true, now: now() };
+            // Dec 23: a closed Arcade door doesn't shut a student out of the class game: their teacher opened that for them
             if (!teach && !(await hoursOf(x.uid)).open) return { st: "none", closed: true, now: now() };
             const path = goPath(x.uid, x.per);
             const g = await store.tx(path, (cur) => {
@@ -707,6 +748,29 @@ export function makeHub(store, opts = {}) {
             });
             cache.delete("hubTeach/" + uid);
             return { arcOff };
+        },
+        /* Dec 23: the Remote's Student hub card. */
+        async tHub(d, auth) {
+            const uid = await teacherOf(auth); if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
+            const [tc, lv, names] = await Promise.all([store.get("hubTeach/" + uid), liveOf(uid, d.per), namesOf(uid, d.per)]), k = tc && tc.links && tc.links[d.per], l = K.okLink(k) ? await cached("hubLinks/" + k, 60e3).catch(() => null) : null, cls = (l && l.cls) || (K.okCls(d.cls) ? d.cls : "");
+            const ag = await weekOf(uid, cls, K.localDay(d.date, now())).catch(() => null), out = { d: L.doorsOf(tc, d.per), all: L.calledIn(tc, d.per), lv: noCode(lv), ag: ag ? { h: ag.h } : null, n: names.length };
+            if (d.who === true && ag) { const by = new Map(); (await store.query("hubKids", [["uid", uid], ["per", d.per]])).forEach((r) => by.set(r.data.nm, r.data)); out.kids = names.map((nm) => { const q = by.get(nm); return { nm, seen: !!(q && q.seen && q.seen.h === ag.h) }; }); }
+            return out;
+        },
+        async tDoors(d, auth) {
+            const uid = await teacherOf(auth); if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
+            if (typeof d.all !== "boolean" && !L.DOORS.some((k) => typeof d[k] === "boolean")) no("invalid-argument", "Pick a door.");
+            const rec = "hubTeach/" + uid, go = goPath(uid, d.per), out = await store.many(async (tx) => {
+                const cur = await tx.get(rec), g = await tx.get(go), nx = d.all === false ? L.shutAll(cur, d.per) : d.all === true ? L.openAgain(cur, d.per) : L.setDoors(cur, d.per, d), was = L.doorsOf(cur, d.per), is = L.doorsOf(nx, d.per);
+                tx.set(rec, Object.assign(nx, { doorAt: now() })); if (was.wd !== is.wd || (g && typeof g.wd === "boolean" && g.wd !== is.wd)) tx.set(go, Object.assign({}, g || {}, { wd: is.wd }));   // open pages in the Wardrobe hear about it from the class-game document, as before
+                return { d: is, all: L.calledIn(nx, d.per) };
+            });
+            cache.delete(rec); cache.delete(go); return out;
+        },
+        async tBring(d, auth) {
+            const uid = await teacherOf(auth); if (!K.okPer(d.per) || !["game", "room", "arena", "notes"].includes(d.k)) no("invalid-argument", "Pick a period.");
+            await store.tx("hubTeach/" + uid, (cur) => ({ data: Object.assign({}, cur || {}, { bring: Object.assign({}, cur && cur.bring, { [d.per]: { k: d.k, at: now() } }) }), out: 1 }));
+            cache.delete("hubTeach/" + uid); return { ok: true, at: now() };
         },
         /* Dec 22: My Path on or off for one period (Students > Codes), the same way. */
         async tPath(d, auth) {
