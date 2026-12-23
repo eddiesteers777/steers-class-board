@@ -26,8 +26,8 @@
    - Waves: four long swells move the corners of the sheet, each in a small circle, so crests are sharper than troughs (Gerstner waves: GPU Gems 1, ch. 1).
      The sheet goes round the eye, fine near it and coarse far off, and only the slices in view are drawn (the idea of a clipmap: GPU Gems 2, ch. 2).
    - Small waves: one tiling picture of slopes made from 40 waves, laid down three times at different sizes and speeds.
-   - Light: deep color, shallow color, more mirror at a low angle (Schlick), light through the crests that face the sun (as talked about for Sea of Thieves,
-     SIGGRAPH 2018), and less mirror far off where the small waves blur together (Bruneton and others, 2010).
+   - Light: deep color, shallow color, more mirror at a low angle (Schlick), light through the crests that face the sun,
+     and less mirror far off where the small waves blur together (Bruneton and others, 2010).
    - Mirror images without drawing the world twice: the tower and the buildings are worked out as simple solids, the boardwalk as a flat sheet looked up where
      the mirrored line of sight meets it.
    - Foam: how far each spot is from a shore or a post, worked out once from the shapes themselves (a distance field), eats away a picture of foam cells.

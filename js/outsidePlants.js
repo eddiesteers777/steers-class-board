@@ -19,7 +19,7 @@
 
    How: every kind is one shape drawn many times in one go (InstancedMesh), leaves and bark on one picture (art/hall/plants.webp, drawn by tools/hub/plants/draw.py), so a
    whole island of plants is six to eight draws. The leaves are cut out by the picture's alpha, softened by the canvas's own antialiasing (alpha to coverage). Ideas, not code, from: GPU Gems 3
-   ch. 16 (Crysis: main bend, branch bend, flutter); Sucker Punch's GDC 2021 talk on Ghost of Tsushima's grass (single blades near by, gusts that roll over the field);
+   ch. 16 (main bend, branch bend, flutter); published talks on drawing grass (single blades near by, gusts that roll over the field);
    round normals for leaf cards, and "Anti-aliased Alpha Test" by Ben Golus (cut-outs that keep their thickness far away). Every line and picture here is our own.
 ========================================== */
 const TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, t) => a + (b - a) * t, ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
