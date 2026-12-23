@@ -16,7 +16,7 @@
    ctx: { call(op, data) (op rOpen | rJoin | room | rStart | rScore | rLeave), blitz (js/hubBlitz.js), nm, lk(), redraw(),
           el, btn, icon }
 ========================================== */
-import { GROUPS, shortName } from "./hubBlitz.js?v=12";
+import { GROUPS, shortName } from "./hubBlitz.js?v=13";
 import { SOLO, isSolo } from "./soloGames.js?v=8";   // Dec 23: a room can race a class game too (Crow's Nest)
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=3";
