@@ -24,7 +24,7 @@
 import { layout, stop, STOPS, RACKS, ROOMS, isCab, isGame, inWard, onCoast } from "./hallStops.js?v=5";
 import { PLACES, SHUT, NOWALK, place, brief, nextUp, paintOf, guide } from "./hallWords.js?v=4";
 import { makeCabPlay } from "./cabPlay.js?v=7";
-import { makeSound } from "./hallSound.js?v=1";
+import { makeSound } from "./hallSound.js?v=2";
 import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -157,12 +157,12 @@ export function makeHall(o) {
     const onMachine = () => { const m = o.game ? o.game() : null; if (m) machine.on(m.id, m); else machine.off(); return !!m; };
     /** A game has the page: out of its way, with the clock stopped. */
     function hide() {
-        away = true; later = null; closeSheet(); show(panel, false); show(prompt, false); body.classList.remove("hl-on"); root.classList.add("away"); root.inert = true; if (!onMachine()) tv("hl-tvin"); if (!hall) return;
+        away = true; later = null; sound.rest(true); closeSheet(); show(panel, false); show(prompt, false); body.classList.remove("hl-on"); root.classList.add("away"); root.inert = true; if (!onMachine()) tv("hl-tvin"); if (!hall) return;
         if (hall.inside === "in") { const p = hall.P; hall.place(p.x, p.z, p.yaw, 0); root.classList.remove("docked", "diving"); going = null; } else hall.refit(); hall.sleep(true);
     }
     /** The game is over, or they left it: the hall comes back where it was. xp: paid out in tickets. */
     function back(xp) {
-        began = now(); away = passing = false; skipWords(); const framed = machine.up; machine.off(); body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; if (!framed) tv("hl-tvout"); fresh(); if (!hall) return;
+        began = now(); away = passing = false; sound.rest(false); skipWords(); const framed = machine.up; machine.off(); body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; if (!framed) tv("hl-tvout"); fresh(); if (!hall) return;
         hall.sleep(false); const id = hall.dock, on = id && hall.inside === "on", cab = on && isCab(stop(id)); stale(); hall.frame(0, 0.001, true);   // the window may have changed while the hall slept: measure again before the view pulls out
         won = xp > 0 && cab ? { id, k: last && last.id === id ? last.k : 0, xp } : null; rest();
         if (xp > 0 && !cab) toast("+" + xp + " XP"); if (on) { hall.surface(won ? xp : 0, () => landed(id)); hall.frame(0, 0.001); return; }   // the machine's own screen shows before the page folds away
@@ -258,7 +258,7 @@ export function makeHall(o) {
     const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea through the lighthouse door: only with the site's sound on (js/hallSound.js)
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=12"), import("./hallBoard.js?v=5"), o.ready()]); if (dead) return; step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=15"), import("./hallBoard.js?v=5"), o.ready()]); if (dead) return; step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
         you = o.you ? o.you() : null; lit = o.tg().open; layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, ward: !!you, coast: !!(you && you.walk), solo: o.solo ? o.solo() : [] }); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));
@@ -280,7 +280,7 @@ export function makeHall(o) {
             soon, blink() { blinkEl.classList.remove("go"); void blinkEl.offsetWidth; blinkEl.classList.add("go"); }, gone: (why) => fall(why) });
         if (dead) { h.stop(); return; } if (o.at && here(o.at) && !STOPS.some((s) => s.id === o.at)) { try { await h.ready(o.at); } catch { /* they start in the hall */ } if (dead) { h.stop(); return; } }   // coming back to somewhere behind a door: it is ready before they see the hall
         hall = h; if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; if (comfort.bob !== null) h.set.bob = comfort.bob; h.set.look = comfort.look; h.set.wide = comfort.wide;
-        youWas = JSON.stringify(mine); calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); return; } fresh(); if (o.at && here(o.at)) { hall.visit(o.at, { fast: true }); return; } if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
+        youWas = JSON.stringify(mine); calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); sound.rest(true); return; } fresh(); if (o.at && here(o.at)) { hall.visit(o.at, { fast: true }); return; } if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
     }
     /** The 3D stopped (taken away, or too slow here). Whatever was being opened still opens, on the normal page. */
     function fall(why) { const g = going, was = away; leave(why); if (g && !was) run(g.id, g.k); }

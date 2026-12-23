@@ -10,7 +10,8 @@
    and a ceiling at the very end keeps everything under about -3 dBFS whatever overlaps.
 
    makeRig(ac): the instrument, on any audio context (tools can render it offline and measure it).
-   makeSound(): what the hall uses: { set(where, out), step(kind, k), hear(what, k), sync(), end() }.
+   makeSound(): what the hall uses: { set(where, out), step(kind, k), hear(what, k), rest(on), sync(), end() }.
+     rest(true): the hall sleeps (a game or a room has the page), so nothing is heard until rest(false). A tab nobody is looking at is silent too.
      where: "hall" | "coast" | "ward"; out: 0..1, how much of the outside can be heard (1 outside, a little through the open door).
 ========================================== */
 import { soundOn } from "./hubCelebrate.js?v=4";
@@ -65,9 +66,11 @@ export function makeRig(ac) {
 }
 
 export function makeSound() {
-    let ac = null, rig = null, want = { where: "hall", out: 0 }, last = 0, waiting = false;
+    let ac = null, rig = null, want = { where: "hall", out: 0 }, last = 0, waiting = false, resting = false;
+    const still = () => resting || document.hidden, hush = () => { if (!ac) return; if (still()) { if (ac.state === "running") ac.suspend().catch(() => {}); } else if (ac.state === "suspended") ac.resume().catch(() => {}); };
+    document.addEventListener("visibilitychange", hush);
     const start = () => { if (rig || !soundOn()) return; try { ac = new (window.AudioContext || window.webkitAudioContext)(); rig = makeRig(ac); rig.outside(want.out); last = performance.now(); } catch { ac = rig = null; } };
-    const poke = () => { waiting = false; window.removeEventListener("pointerdown", poke, true); window.removeEventListener("keydown", poke, true); start(); if (ac && ac.state === "suspended") ac.resume().catch(() => {}); };
+    const poke = () => { waiting = false; window.removeEventListener("pointerdown", poke, true); window.removeEventListener("keydown", poke, true); start(); hush(); };
     const ask = () => { if (waiting || rig) return; waiting = true; window.addEventListener("pointerdown", poke, true); window.addEventListener("keydown", poke, true); };
     const stop = () => { if (rig) rig.end(); if (ac) ac.close().catch(() => {}); ac = rig = null; };
     if (soundOn()) ask();
@@ -75,13 +78,14 @@ export function makeSound() {
         /** Where the student is, and how much of the outside they can hear. Call every frame: it is cheap. */
         set(where, out) {
             want = { where, out }; if (!rig) return; rig.outside(out); const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; if (out > 0.01) rig.tick(dt);
-            if (ac.state === "suspended") ac.resume().catch(() => {});
+            hush();
         },
         step(kind, k) { if (rig) rig.step(kind, k); },
         /** Something happened outside: "ting" (a lantern lit), "splash" (a fish), with how near, 0..1. */
         hear(what, k = 1) { if (!rig || want.out < 0.05) return; if (what === "ting") rig.ting(k * want.out); else if (what === "splash") rig.splash(k * want.out); },
         /** The site's sound switch changed: start or stop to match. Turning it on is itself a click, so the sound can start at once. */
         sync() { if (soundOn()) { if (!rig) poke(); } else stop(); },
-        end() { poke && window.removeEventListener("pointerdown", poke, true); window.removeEventListener("keydown", poke, true); stop(); },
+        rest(on) { resting = !!on; hush(); },
+        end() { document.removeEventListener("visibilitychange", hush); window.removeEventListener("pointerdown", poke, true); window.removeEventListener("keydown", poke, true); stop(); },
     };
 }
