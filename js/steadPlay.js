@@ -320,7 +320,7 @@ export function mountStead(U, m0) {
         /* what they point at */
         if (ts - slow0 > 30) { slow0 = ts; { const mid = locked || (!ptr.on && !root.classList.contains("touch")); if (cross.hidden === mid) cross.hidden = !mid; } aim = stop || (root.classList.contains("touch") && !ptr.on && !tool) ? null : find(); if (corner && foot2 && !stop) { const dir = locked || !ptr.on ? look() : rayOf(ptr.x, ptr.y), px = foot2[0] + 0.5 - cx, pz = foot2[2] + 0.5 - cz, k = (px * dir[0] + pz * dir[2]) / Math.max(1e-4, dir[0] * dir[0] + dir[2] * dir[2]); foot2[3] = clamp(Math.floor(cy + dir[1] * Math.max(0, k)), slot === 0 ? 0 : corner[1], H - 1); aim = aim || { x: foot2[0], y: foot2[1], z: foot2[2], n: [0, 1, 0], p: foot2.slice(0, 3) }; } outline(stop); }
         /* the sky follows the clock: morning when the game starts, night as it ends */
-        const l = G.leftMs(), full = ST.room && ST.room.ends && m().mins ? m().mins * 60000 : longest(l); view.day(l == null ? 0.12 + 0.5 * (0.5 - 0.5 * Math.cos(left / 95)) : clamp(1 - l / full, 0.03, 1) * 0.97);
+        const l = G.leftMs(), full = ST.room && ST.room.ends && m().mins ? m().mins * 60000 : longest(l); view.day(l == null ? 0.12 + 0.5 * (0.5 - 0.5 * Math.cos(left / 95)) : clamp(1 - l / full, 0.03, 1) * (war ? 0.55 : 0.97));   // Build Battle stays in daylight: the colors are the math
         if (bp) bp.light(view.now); if (tower && towerAt !== want()) { towerAt = want(); tower.set(P.towerAt(towerAt)); }
         if (dirty && Date.now() - dirty > 1200) save3();
         /* what lies about, the cracks, and what is in their hand */

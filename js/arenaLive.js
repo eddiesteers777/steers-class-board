@@ -80,6 +80,7 @@ export const arenaStageSig = () => (PT ? PT.code + PT.status + (PT.host || "") :
 /** The Remote's panel: every change. */
 export const arenaPanelSig = () => arenaStageSig() + "#" + rev + "#" + note + "#" + busy + "#" + sel + "#" + endArm + "#" + closeArm + "#" + tab + "#" + JSON.stringify(draft) + "#" + (L && L.rtOk());
 const running = (d) => !!d && (d.status === "lobby" || d.status === "play");
+const judging = (d) => !!d && d.status === "done" && d.way === "battle";   // Build Battle: the stars come after time is up, so a reloaded Remote carries on
 function bump() { rev++; if (!L) return; A().redraw(); L.redrawPanel(false); }
 function panel() { rev++; if (L) L.redrawPanel(true); }
 
@@ -98,7 +99,7 @@ export function syncArena() {
         if (L.isRemote()) {
             // Another Remote took the game over: stop refereeing here.
             if (hosting && G && d.host && d.host !== L.page && (+d.tk || 0) > (+G.tk || 0)) { stopHost(); G = null; note = "This game is running from another Remote now."; }
-            else if (!hosting && running(d) && d.host === L.page) resume();   // this tab ran it before a reload
+            else if (!hosting && (running(d) || judging(d)) && d.host === L.page) resume();   // this tab ran it before a reload
             watchHb(!hosting && running(d) ? d.code : "");
         }
         bump();
@@ -159,7 +160,7 @@ function listen() {
 }
 
 /* ---------- saving ---------- */
-function ptDoc() { return { v: 1, kind: "arena", code: G.code, status: G.status, title: G.title, game: G.game, fmt: G.fmt, host: G.host, tk: +G.tk || 0, at: Date.now() }; }
+function ptDoc() { return { v: 1, kind: "arena", code: G.code, status: G.status, title: G.title, game: G.game, fmt: G.fmt, host: G.host, tk: +G.tk || 0, at: Date.now(), ...(war() ? { way: "battle" } : {}) }; }
 async function savePtr() { PT = ptDoc(); return A().store().save("games/arena", PT).catch((e) => { note = "Could not save the game (" + why(e) + ")."; }); }
 function hostCopy() { const o = Object.assign({}, G); delete o.qs; o.hb = Date.now(); return o; }
 /** The referee's copy (rooms/{code}/s/_host): bundled, or at once. */
@@ -191,7 +192,7 @@ const islands = makeIslands({ el, btn, name: (id) => (P(id) ? P(id).nm : ""), ch
 const stead = () => !!G && G.game === "stead";
 const print = () => stead() && G.opts.way === "print", builds = makeBuilds({ el, btn, mathEl: (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; } });   // Blueprints: the build is the answer (js/steadPrints.js)
 const war = () => stead() && G.opts.way === "battle", judge = makeJudge({ el, btn, name: (id) => (P(id) ? P(id).nm : ""), desk: islands, mathEl: (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; },
-    changed(tell) { if (tell) send(everyone()); else { flushStage(false); saveHost(false); } const l = deskOut(); if (l.length) L.RT().many(l).catch(() => islands.again()); bump(); panel(); } });   // Build Battle. tell: the winners went up or came down, so each student hears about their own stars
+    changed(tell) { if (tell) send(everyone()); else flushStage(false); saveHost(true); const l = deskOut(); if (l.length) L.RT().many(l).catch(() => islands.again()); bump(); panel(); } });   // Build Battle. tell: the winners went up or came down, so each student hears about their own stars. Every star is saved at once, so a reload never loses one
 /** The desk of the game that is on, or null: windows or islands. */
 const deskNow = () => (glass() ? desk : stead() ? islands : null);
 /** soon: the teacher just put a window up or took one down, so the board hears within a second or so. */
@@ -974,7 +975,7 @@ function setupView(p) {
 }
 function elsewhereView(p) {
     const ui = L.ui;
-    p.append(ui.hd("Live Arena"), el("p", "gpnote", resuming ? "Picking up the game…" : "This game is running from another Remote. Answers are checked there, so keep that one open."));
+    p.append(ui.hd("Live Arena"), el("p", "gpnote", resuming ? "Picking up the game…" : judging(PT) ? "This Build Battle is being judged on another Remote." : "This game is running from another Remote. Answers are checked there, so keep that one open."));
     p.append(btn("btn ghost", "Run it from this Remote instead", () => resume()));
     p.append(closeBtn());
 }

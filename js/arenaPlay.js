@@ -436,17 +436,17 @@ function doneCard(wrap, m) {
     const bt = m.wt && m.wt.bt; if (m.fmt === "ffa" && (!bt || bt.w)) gd.append(U.medal(bt ? bt.w : m.rank));
     card.append(el("h1", null, head), gd);
     if (m.fmt === "ffa") card.append(el("p", "pbig", bt ? (m.wt.build || "Build Battle") : U.ordinal(m.rank) + " place"));
-    const tiles = el("div", "ptiles"), tile = (v, l) => { const t = el("div", "ptile"); t.append(el("b", null, String(v)), el("small", null, l)); tiles.append(t); };
+    const tiles = el("div", "ptiles"), tile = (v, l) => { const t = el("div", "ptile"); t.append(el("b", null, String(v)), el("small", null, l)); tiles.append(t); return t; };
     if (m.tm) tile(m.tm.ic + " " + U.ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.sc + " points");
-    tile(m.sc, m.game === "wick" ? "glow delivered" : m.game === "stead" && !m.way ? "blocks earned" : "points"); tile(m.r + " of " + m.of, "right"); if (m.best) tile(m.best, "best streak");
+    tile(m.sc, m.game === "wick" ? "glow delivered" : m.game === "stead" && !m.way ? "blocks earned" : "points"); if (!bt) { tile(m.r + " of " + m.of, "right"); if (m.best) tile(m.best, "best streak"); }
     if (m.game === "drop") { tile(m.ln || 0, m.ln === 1 ? "row cleared" : "rows cleared"); if (m.ko) tile(m.ko, "KO"); }
     if (m.wt && m.game === "mast") { tile(m.wt.ft + " ft", "climbed"); if (m.wt.lap) tile(m.wt.lap, m.wt.lap === 1 ? "bell rung" : "bells rung"); if (m.wt.np) tile(m.wt.np, m.wt.np === 1 ? "pearl" : "pearls"); if (m.wt.lit) tile("Higher than " + MC.MARKS[m.wt.lit - 1][0], "your class together"); }
     else if (m.wt && m.game === "glass") { tile(m.wt.wn, m.wt.wn === 1 ? "window lit" : "windows lit"); tile(m.wt.all, "lit by your class"); }
-    else if (m.wt && m.wt.bt) { const b = m.wt.bt; tile(b.rm + " of " + b.of, b.of === 1 ? "math rule true at the end" : "math rules true at the end"); if (b.s) tile("★".repeat(b.s), b.s === 1 ? "star from your teacher" : "stars from your teacher"); }
+    else if (bt) { tile(bt.rm + " of " + bt.of, bt.of === 1 ? "math rule true at the end" : "math rules true at the end"); if (m.r) tile(m.r, "met on the first try"); if (bt.s) tile("★".repeat(bt.s), bt.s === 1 ? "star from your teacher" : "stars from your teacher").classList.add("ptstars"); }
     else if (m.wt && m.game === "stead") tile(m.wt.pc + "%", "of the class tower");
     else if (m.wt) tile(m.wt.lit + " of " + WC.LAMPS, "lamps your class lit");
-    if (m.of) tile(Math.round(100 * m.r / m.of) + "%", "correct");
-    card.append(tiles, el("p", "pnote", m.wt && m.wt.bt ? (m.wt.bt.up ? "Great work. The winners are on the board." : "Now watch the board. Your teacher looks at every island and gives stars.") : "Great work. Look at the board for the final scores."));
+    if (m.of && !bt) tile(Math.round(100 * m.r / m.of) + "%", "correct");
+    card.append(tiles, el("p", "pnote", bt ? (bt.up ? "Great work. The winners are on the board." : "Now watch the board. Your teacher looks at every island and gives stars.") : "Great work. Look at the board for the final scores."));
     if (m.game === "glass" && OWN.glass.mod) myGlass(card);
     if (m.game === "stead" && m.way !== "print" && OWN.stead.mod) OWN.stead.mod.keepsake(U, card);   // a picture of their island, to save
     if (m.pf && m.pf.gx != null) card.append(U.gameGain(m.pf));
