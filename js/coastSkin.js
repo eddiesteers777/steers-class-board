@@ -92,13 +92,15 @@ export const LIT = `vec3 lit(vec3 a,vec3 n,vec3 g,vec3 e,vec3 w,float r,float s,
 vec3 f=normalize(vec3(sunD.x,.0,sunD.z));vec3 up=mix(lowC,skyC,n.y*.5+.5)+horC*.20*max(0.,dot(n,f))+antC*.08*max(0.,-dot(n,f));
 vec3 c=a*(sunC*nl*sh+(up+lampsAt(w,n))*o);vec3 h=normalize(e+sunD);float q=max(.03,r*r),nh=max(0.,dot(n,h)),d=nh*nh*(q*q-1.)+1.,nv=max(.001,dot(n,e));
 float F=.04+.96*pow(1.-max(0.,dot(h,e)),5.);c+=sunC*nl*sh*s*F*min(40.,q*q/(3.1416*d*d))/(4.*mix(max(nl,.05)*nv+.02,1.,q)+.02)*.5;
-float fr=.04+.6*pow(1.-nv,5.)*(1.-r*.75);vec3 m=reflect(-e,n);c+=airAt(normalize(vec3(m.x,abs(m.y)+.02,m.z)))*fr*s*o*(1.-r*.55);return c;}
+if(lvl>.5)return c;float fr=.04+.6*pow(1.-nv,5.)*(1.-r*.75);vec3 m=reflect(-e,n);c+=airAt(normalize(vec3(m.x,abs(m.y)+.02,m.z)))*fr*s*o*(1.-r*.55);return c;}
 `;
 export async function skins(T, M, A, rest = async () => {}) {
     const map = await stack(T, M, rest), ends = [() => map.dispose()], mat = (o) => { const m = new T.ShaderMaterial(o); ends.push(() => m.dispose()); return m; };
     const solid = mat({ uniforms: Object.assign({ skin: { value: map } }, A), vertexShader: "attribute vec3 color;attribute vec4 k;varying vec3 c,w,n;varying vec2 q;varying float o;flat varying float m;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;c=color;q=k.xy;m=k.z;o=k.w;gl_Position=projectionMatrix*viewMatrix*p;}",
         fragmentShader: AIR + SUNNY + LAMP + LOOK + LIT + `varying vec3 c,w,n;varying vec2 q;varying float o;flat varying float m;
-void main(){vec4 H=HOW[int(m+.5)];vec3 g=normalize(n),v=cameraPosition-w,e=normalize(v);vec2 dx=dFdx(q),dy=dFdy(q);vec4 t=texture(skin,vec3(q,H.x));
+void main(){vec4 H=HOW[int(m+.5)];
+if(lvl>1.5){vec3 g=normalize(n),a=texture(skin,vec3(q,H.x)).rgg;a=c*(a.r*2.)*(vec3(1.)+vec3(.34,.02,-.4)*(a.g-.502));if(w.y<-20.&&(H.x==0.||H.x==4.||H.x==6.))a*=1.-.45*smoothstep(-20.,-44.,w.y);float nl=dot(g,sunD);gl_FragColor=done1(a*(sunC*(nl>0.?nl*sunAt(w,g):0.)+mix(lowC,skyC,g.y*.5+.5)*(g.y>.3&&w.y<40.?o*skyOn(w):o)),w);return;}
+vec3 g=normalize(n),v=cameraPosition-w,e=normalize(v);vec2 dx=dFdx(q),dy=dFdy(q);vec4 t=texture(skin,vec3(q,H.x));
 vec3 px=dFdx(w),py=dFdy(w),r1=cross(py,g),r2=cross(g,px);vec3 tu=r1*dx.x+r2*dy.x,tv=r1*dx.y+r2*dy.y;float im=inversesqrt(max(max(dot(tu,tu),dot(tv,tv)),1e-20));
 vec2 b=(t.ba-.502)*2.*H.z;vec3 N=normalize(g+(tu*b.x+tv*b.y)*im*1.35);float dep=1.-dot(b,b)*.35;
 vec3 a=c*(t.r*2.);a*=vec3(1.)+vec3(.34,.02,-.4)*(t.g-.502);float rough=clamp(H.y+(.5-t.r)*.5,.04,1.);
