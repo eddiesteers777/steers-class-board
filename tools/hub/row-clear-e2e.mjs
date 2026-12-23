@@ -13,7 +13,7 @@ const BASE = "http://127.0.0.1:" + server.address().port, browser = await chromi
 async function clear(viewport, tag, rows, calm) {
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: calm ? "reduce" : "no-preference" }), page = await ctx.newPage(); page.setDefaultTimeout(8000);
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" })); page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto(BASE + "/hub.html?demo&view=arcade"); await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await page.waitForSelector(".bd-pick");
+    await page.goto(BASE + "/hub.html?demo&view=arcade"); await page.click(".ar-cab-drop .ar-play"); await page.waitForSelector(".bd-pick");
     await page.click(".bd-pill:has-text('Multiplication')"); await page.click(".bd-mode:has-text('Block Drop')"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-dgrid"); await page.click(".ar-gx"); await page.waitForSelector(".bd-pick");
     // nine of ten squares full in the bottom rows, two loose blocks above, and a long piece on its way
     await page.evaluate((rows) => { const k = Object.keys(localStorage).find((x) => x.endsWith(":board:drop")), v = JSON.parse(localStorage.getItem(k)), L = "OTSZJLOTS"; v.b.g = v.b.g.map((_, y) => (y >= 16 - rows ? [...L].map((c, i) => L[(i + y) % 9]).join("") + "." : y >= 14 - rows ? "ZZ...JJ..." : ".........." )); v.b.q = ["I"].concat(v.b.q); localStorage.setItem(k, JSON.stringify(v)); }, rows);

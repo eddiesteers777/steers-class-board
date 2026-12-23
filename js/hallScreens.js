@@ -65,8 +65,8 @@ const THIN = new Map(); { const F = "A4699F999B4E99E99EC46988896D4E99999EE4F88E8
 const thinW = (t) => { let w = -1; for (const ch of t) w += (THIN.has(ch) ? THIN.get(ch).w : 2) + 1; return w; };
 function thin(g, t, x, y, c, al = 0) { x = round(x - thinW(t) * al); y = round(y); g.fillStyle = c; for (const ch of t) { const q = THIN.get(ch); if (!q) { x += 3; continue; } for (let r = 0; r < 7; r++) for (let k = 0; k < q.w; k++) if ((q.r[r] >> (3 - k)) & 1) { let n = 1; while (k + n < q.w && (q.r[r] >> (3 - k - n)) & 1) n++; g.fillRect(x + k, y + r, n, 1); k += n; } x += q.w + 1; } }
 
-let NEAR = false;   // someone is standing at this cabinet
-export const at = (yes) => { NEAR = yes; };
+let NEAR = false, FLAT = false;   // someone is standing at this cabinet; it is a card on the Arcade page, so nobody walks up to it
+export const at = (yes, flat = false) => { NEAR = yes; FLAT = flat; };
 
 /* ---------- the round every machine goes: title, real play, "walk up to play" ---------- */
 const TITLE = 2.8, CALL = 2.4;
@@ -80,9 +80,9 @@ function show(c, name, art, play, len, at0, w = W) {
             const k = ease(u / 0.9); for (let i = 0; i < 4; i++) soft(g, cx, 30, 14 + k * (12 + i * 22), 3, i % 2 ? p.deep : p.dim); art(g, cx, 28, u);
             let i0 = 0; name.forEach((t2, r) => { const base = i0; big(g, t2, cx, 53 + r * 28, 3, st, 0.5, S[r], (i) => { const q = c01((u - 0.12 - (base + i) * 0.055) / 0.42); return q <= 0 ? -140 : -(1 - back(q)) * 46; }); if (u > 1.35) gleam(g, t2, cx, 53 + r * 28, 3, st, S[r], cx - 90 + (u - 1.35) * 190 - r * 14); i0 += t2.length; });
         } else if (u < TITLE + len) play(g, u - TITLE, dt, n); else {   // the call: come and play
-            const v = u - TITLE - len, a = NEAR ? "PRESS" : "WALK UP", b = NEAR ? "PLAY" : "TO PLAY", s = 3, y = 30; for (let i = 0; i < 3; i++) { const r = 30 + ((v * 26 + i * 24) % 72); soft(g, cx, 60, r, 2, r > 80 ? p.deep : p.dim); }
-            const hop = (i) => (NEAR ? 0 : -2.4 * max(0, sin(v * 6 - i * 0.55))); big(g, a, cx, y, s, st, 0.5, 2, hop); big(g, b, cx, y + 31, s, call, 0.5, 2, hop);
-            const d = floor(v * 4) % 4; for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) { const q = i === d ? AMBER : p.dk, x = cx - 17 + i * 17, h = NEAR ? 99 + j : 103 - j; px(g, x - 5 + j, h, 3, 1, q); px(g, x + 3 - j, h, 3, 1, q); }   // arrows: up to the machine, or down to the buttons
+            const v = u - TITLE - len, near = NEAR || FLAT, a = near ? "PRESS" : "WALK UP", b = near ? "PLAY" : "TO PLAY", s = 3, y = 30; for (let i = 0; i < 3; i++) { const r = 30 + ((v * 26 + i * 24) % 72); soft(g, cx, 60, r, 2, r > 80 ? p.deep : p.dim); }
+            const hop = (i) => (near ? 0 : -2.4 * max(0, sin(v * 6 - i * 0.55))); big(g, a, cx, y, s, st, 0.5, 2, hop); big(g, b, cx, y + 31, s, call, 0.5, 2, hop);
+            const d = floor(v * 4) % 4; for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) { const q = i === d ? AMBER : p.dk, x = cx - 17 + i * 17, h = near ? 99 + j : 103 - j; px(g, x - 5 + j, h, 3, 1, q); px(g, x + 3 - j, h, 3, 1, q); }   // arrows: up to the machine, or down to the buttons
         }
         const e = min(u, abs(u - TITLE), abs(u - TITLE - len), all - u); if (e < 0.28) iris(g, (e / 0.28) * (cx + 8), c);
     };
@@ -292,6 +292,8 @@ function duel(c) {
 }
 
 export const MAKERS = { depth, golf, bridge, blitz, drop, merge, grid, duel };
+/** The same show and brushes, for the machines that are only on the Arcade page (js/cabScreens.js). */
+export const kit = { show, page, clear, px, big, say, thin, soft, hoop, sparks, pin, flat, pal, mix, c01, ease, back };
 
 /* ---------- when a student picks a game: k runs 0..1 while the view moves in ---------- */
 /** How much of the picture the page will still show when the view has landed: [wide, tall] in picture dots. */

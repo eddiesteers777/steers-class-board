@@ -1,0 +1,109 @@
+/* Anchor Board — the Arcade page as an arcade (Dec 22 2026, Eddie: "make all the cards in the arcade arcade esk"). Loaded after arcade.css.
+   Every game is a machine (js/cabCard.js), the cards over them are lit signs, and the leaderboard is a big screen. Same navy, amber and
+   fonts as before; --c is a machine's own color, the one it has in the 3D hall. Order on the page: signs, today's XP, machines, leaderboard. */
+
+/* ---------- the room: the hall's navy wall, a strip of light on top. Wider than the tabs, so the machines stand in rows ---------- */
+.ar-lobby{--px:"Press Start 2P",ui-monospace,"Courier New",monospace;--room:min(1180px,100vw - 28px);width:var(--room);margin-inline:calc(50% - var(--room)/2);padding:18px 18px 20px;border:0;border-radius:20px;background:radial-gradient(120% 340px at 50% 0,#17397F,transparent 70%),linear-gradient(180deg,#0C2358,#081640 46%,#060F2D);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 3px 0 #F2B33D,inset 0 4px 16px rgba(242,179,61,.5),inset 0 0 0 1px rgba(127,174,221,.26),0 18px 50px rgba(2,6,20,.5)}
+.ar-head h2 span{font-weight:800;color:#FFE9BE;text-shadow:0 0 2px #FFD98A,0 0 12px rgba(242,179,61,.75),0 0 30px rgba(242,179,61,.45)}
+.ar-head .ar-hic{filter:drop-shadow(0 0 6px rgba(242,179,61,.7))}
+.ar-walk{border-radius:12px;border:2px solid var(--amber);background:#0B1D4B;box-shadow:0 0 14px rgba(242,179,61,.28),inset 0 0 10px rgba(242,179,61,.16)}
+@media(hover:hover){.ar-walk:hover:not(:disabled){background:#14307A;border-color:#FFD98A}}
+
+/* small caps in the arcade's own letters */
+.ar-lobby :is(.ar-tag,.ar-lbn,.ar-lbyou,.ar-lbper){font-family:var(--px);font-weight:400;letter-spacing:0}
+.ar-lobby .ar-tag{font-size:.56rem;line-height:1.5;color:color-mix(in srgb,var(--c,#F2B33D) 72%,#fff)}
+
+/* ---------- the lit signs: bulbs all round, the words on dark glass ---------- */
+.ar-signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-bottom:14px}
+.ar-signs>:is(.ar-tg,.ar-today){--c:#F2B33D;position:relative;margin:0;padding:12px 14px;border:15px solid transparent;border-radius:16px;align-content:space-between;-webkit-backdrop-filter:none;backdrop-filter:none;
+    background:radial-gradient(130% 150% at 50% 0,color-mix(in srgb,var(--c) 26%,#0A1A45),#071133 72%) padding-box,radial-gradient(circle at 50% 50%,#FFF3D2 0 1.9px,#FFCF6E 2.6px,rgba(255,190,80,.34) 4px,transparent 6px) 0 0/15px 15px round border-box,linear-gradient(180deg,color-mix(in srgb,var(--c) 46%,#0A1230),color-mix(in srgb,var(--c) 26%,#050B1F)) border-box;
+    box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 60%,#050B1F),0 0 24px color-mix(in srgb,var(--c) 30%,transparent),0 12px 26px rgba(0,0,0,.35),inset 0 0 0 2px rgba(3,7,22,.75)}
+.ar-signs>.ar-tg{--c:#5B7FC4}.ar-signs>.ar-tg.open{--c:#46D08A}.ar-signs>.ar-rm{--c:#7FC4FF}
+.ar-signs h3{font-family:var(--display);font-size:1.3rem;line-height:1.15;color:#fff;text-shadow:0 0 16px color-mix(in srgb,var(--c) 70%,transparent)}
+.ar-signs p{font-size:.88rem;color:#C6D6EC}
+.ar-signs>*>:first-child{flex:1 1 100%}
+.ar-signs>*>:last-child{width:100%;justify-content:flex-start;gap:10px 8px}.ar-signs .ar-play{padding:4px 13px}.ar-signs .ar-rmbtns .ar-play{padding:4px 11px;font-size:.9rem;gap:5px;white-space:nowrap}
+.ar-signs>.ar-tg.open::after{content:"";position:absolute;inset:-15px;z-index:-1;border-radius:16px;box-shadow:0 0 38px color-mix(in srgb,var(--c) 70%,transparent);opacity:.25;will-change:opacity;pointer-events:none}   /* the glow breathes by opacity alone, so nothing is painted again */
+@media(prefers-reduced-motion:no-preference){.ar-signs>.ar-tg.open::after{animation:cb-glow 2s ease-in-out infinite alternate}@keyframes cb-glow{to{opacity:1}}}
+
+/* every Play is a push button: a cap you can press down */
+.ar-lobby .ar-play{position:relative;top:0;border-radius:11px;padding:4px 16px;min-height:44px;justify-content:center;background:linear-gradient(180deg,#FFE09A,#F7C056 42%,#EDA62C);color:#2A1B00;box-shadow:0 5px 0 #8F5A0C,0 6px 0 1px #02050F,0 10px 16px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.7);transition:top .07s,box-shadow .07s}
+.ar-lobby .ar-play:active{top:4px;box-shadow:0 1px 0 #8F5A0C,0 2px 0 1px #02050F,inset 0 2px 4px rgba(120,72,0,.35)}
+.ar-lobby .ar-play.ar-ghost{background:linear-gradient(180deg,#2C56AE,#1B3B84);color:#fff;border:0;box-shadow:0 5px 0 #0B1D4B,0 6px 0 1px #02050F,0 10px 16px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.32)}
+@media(hover:hover){.ar-lobby .ar-play:hover:not(:disabled){filter:brightness(1.07)}}
+
+/* ---------- today's XP: a counter that lights up block by block ---------- */
+.ar-lobby .ar-meter{display:grid;grid-template-columns:auto minmax(120px,1fr) auto;align-items:center;gap:6px 16px;padding:12px 16px;border-radius:12px;background:#050B22;border:1px solid #24407E;box-shadow:inset 0 2px 10px #000,0 1px 0 rgba(185,211,238,.18);margin-bottom:34px}
+.ar-lobby .ar-mt{display:contents}.ar-lobby .ar-mt b{grid-column:1;grid-row:1;font-size:.95rem}.ar-lobby .ar-mt span{grid-column:3;grid-row:1;color:#FFD98A}
+.ar-lobby .ar-bar{grid-column:2;grid-row:1;height:16px;border-radius:3px;background:#12244F;-webkit-mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 12px);mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 12px)}.ar-lobby .ar-bar i{border-radius:0;background:linear-gradient(180deg,#FFE09A,#F2B33D 55%,#C98114)}
+.ar-lobby :is(.ar-next,.ar-capped){grid-column:1/-1;margin-top:2px}
+
+/* ---------- a machine ---------- */
+.ar-cabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(208px,17%),1fr));gap:34px 18px;justify-content:center}
+.cb{--c:#7FC4FF;--n:7px;--dk:72px;--fr:46px;container-type:inline-size;position:relative;min-width:0;max-width:300px;width:100%;justify-self:center;color:#fff}
+.cb::after{content:"";position:absolute;inset:auto 2% -15px;height:26px;z-index:0;background:radial-gradient(50% 50%,rgba(1,3,12,.85),color-mix(in srgb,var(--c) 22%,transparent) 55%,transparent);pointer-events:none}   /* its shadow on the floor, and its light */
+.cb-m{--s:calc(30.74cqw + 7px);--d:calc(100% - var(--dk) - var(--fr));position:relative;z-index:1;isolation:isolate;display:grid;grid-template:auto auto 1fr var(--dk) var(--fr)/minmax(0,1fr);height:100%}
+.cb-m::before,.cb-m::after{content:"";position:absolute;z-index:-1;
+    clip-path:polygon(0 9px,9px 0,calc(100% - 9px) 0,100% 9px,100% var(--s),calc(100% - var(--n)) calc(var(--s) + 9px),calc(100% - var(--n)) calc(var(--d) - 8px),100% calc(var(--d) + 1px),100% calc(100% - var(--fr) + 2px),calc(100% - var(--n)) calc(100% - var(--fr) + 9px),calc(100% - var(--n)) 100%,var(--n) 100%,var(--n) calc(100% - var(--fr) + 9px),0 calc(100% - var(--fr) + 2px),0 calc(var(--d) + 1px),var(--n) calc(var(--d) - 8px),var(--n) calc(var(--s) + 9px),0 var(--s))}
+.cb-m::before{inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 30%,color-mix(in srgb,var(--c) 62%,#050B1F))}   /* the bright edge */
+.cb-m::after{inset:3px;background:linear-gradient(90deg,rgba(2,5,16,.55),transparent 9% 91%,rgba(2,5,16,.55)),linear-gradient(180deg,color-mix(in srgb,var(--c) 30%,#081230),color-mix(in srgb,var(--c) 15%,#060D26) 55%,color-mix(in srgb,var(--c) 10%,#040919))}
+.cb-sign{position:relative;margin:6px 6px 0;aspect-ratio:540/166;border-radius:7px 7px 4px 4px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(90% 130% at 50% 50%,color-mix(in srgb,var(--c) 60%,#fff),color-mix(in srgb,var(--c) 60%,#081B45) 60%,color-mix(in srgb,var(--c) 32%,#050B1F));box-shadow:0 0 0 2px #03060F,0 0 20px color-mix(in srgb,var(--c) 45%,transparent)}
+.cb-sign :is(canvas,img){position:absolute;inset:0;width:100%;height:100%;display:block}
+.cb-sign::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.05) 34%,transparent 36%,transparent 78%,rgba(255,255,255,.12));pointer-events:none}
+.cb-name{font:800 min(1.35rem,10.4cqw)/1 var(--display);color:#FFF6DF;text-transform:uppercase;text-shadow:0 2px 0 #050B1F,0 0 6px #050B1F;white-space:nowrap}.lit .cb-name{position:absolute;opacity:0}
+/* the speaker holes, then the screen set back in its dark frame */
+.cb-tube{margin:4px 13px 0;padding:13px 8px 8px;border-radius:5px 5px 9px 9px;background:radial-gradient(circle,rgba(0,0,0,.95) 1.2px,transparent 1.7px) 50% 4px/6px 5px repeat-x,linear-gradient(180deg,#262E47,#0B1021 14px,#05080F);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),0 -1px 0 rgba(255,255,255,.16);cursor:pointer}
+.cb-glass{position:relative;aspect-ratio:4/3;border-radius:11px/9px;overflow:hidden;background:radial-gradient(circle at 50% 120%,color-mix(in srgb,var(--c) 30%,transparent),transparent 65%),#03081C;box-shadow:0 0 0 2px #000,0 0 20px color-mix(in srgb,var(--c) 26%,transparent)}
+.cb-glass :is(canvas,svg){display:block;width:100%;height:100%}.cb-glass svg{stroke:none}
+.cb-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(118deg,rgba(255,255,255,.17),rgba(255,255,255,.03) 26%,transparent 27%),repeating-linear-gradient(180deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 22px rgba(0,0,0,.72)}
+/* the how-to card, printed under the glass */
+.cb-how{margin:9px 13px 13px;padding:9px 11px 10px;border-radius:5px;background:#070E27;border:1px solid color-mix(in srgb,var(--c) 44%,#0A1230);box-shadow:inset 0 0 14px rgba(0,0,0,.5)}
+.cb-how p{font-size:.86rem;line-height:1.35;color:#D9E5F6;margin-top:3px;text-wrap:pretty}.cb-how .cb-note{margin-top:8px;padding:5px 9px;border-radius:4px;background:#F2B33D;color:#2A1B00;font-weight:700}
+/* the deck slopes toward you: rings round the stick, the screen's light along the back */
+.cb-deck{position:relative;margin:0 3px;padding:0 11px 5px 5px;display:flex;align-items:center;justify-content:space-between;gap:4px;border-top:3px solid color-mix(in srgb,var(--c) 60%,#fff);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 48%,transparent),transparent 40%),repeating-radial-gradient(ellipse 34px 20px at 32px 62%,color-mix(in srgb,var(--c) 40%,#0A1230) 0 7%,color-mix(in srgb,var(--c) 14%,#0A1230) 9% 46%,color-mix(in srgb,var(--c) 40%,#0A1230) 48%);box-shadow:inset 0 -7px 0 color-mix(in srgb,var(--c) 34%,#050B1F),inset 0 -8px 0 color-mix(in srgb,var(--c) 70%,#fff)}
+.cb-deck>svg{height:52px;width:auto;flex:0 1 auto;min-width:0;overflow:visible;stroke:none}
+.ar-lobby .cb-play{flex:none;min-width:74px;font-size:1rem;padding:4px 13px}
+/* the front: two lit slots, and the best so far */
+.cb-front{margin:0 var(--n);padding:0 12px 3px;display:flex;align-items:center;gap:10px;font-size:.82rem}
+.cb-slots{display:flex;gap:4px;flex:none;padding:4px;border-radius:4px;background:#02050F;box-shadow:0 0 0 1px rgba(185,211,238,.24)}.cb-slots i{width:13px;height:19px;border-radius:2px;background:linear-gradient(90deg,transparent 42%,#02050F 42% 58%,transparent 58%),radial-gradient(color-mix(in srgb,var(--c) 40%,#fff),var(--c))}
+.cb .ar-best{color:#FFE3A6;font-weight:700;line-height:1.2;min-width:0}
+/* the one to start with: a topper on the sign, and its lights up */
+.cb.hot .cb-m{filter:drop-shadow(0 0 13px color-mix(in srgb,var(--c) 55%,transparent))}
+.ar-ribbon{position:absolute;left:50%;top:-23px;translate:-50% 0;z-index:0;height:36px;padding:6px 14px 0;border-radius:12px 12px 0 0;background:linear-gradient(180deg,#FFE09A,#F2B33D);color:#2A1B00;font-size:.82rem;font-weight:800;white-space:nowrap;box-shadow:0 0 0 2px #050B1F,0 0 18px rgba(242,179,61,.55)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.cb-m{transition:transform .18s cubic-bezier(.2,.8,.2,1)}.cb:hover .cb-m{transform:translateY(-4px)}.cb:hover .cb-sign{filter:brightness(1.12)}}
+@container (max-width:200px){.cb-deck>svg{height:34px}.cb-how p{font-size:.82rem}}
+
+/* ---------- the leaderboard: one big screen ---------- */
+.ar-lobby .ar-lb{margin-top:38px;padding:18px 20px 20px;border:9px solid #0A1022;border-radius:20px/18px;background:repeating-linear-gradient(180deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px),radial-gradient(120% 130% at 50% 0,#10286A,#050D2B 74%);box-shadow:0 0 0 2px #F2B33D,0 0 26px rgba(242,179,61,.28),inset 0 0 40px rgba(0,0,0,.6)}
+.ar-lobby .ar-lbhead h3{font-size:1.5rem;font-weight:800;color:#FFE9BE;text-shadow:0 0 14px rgba(242,179,61,.6)}
+.ar-lobby .ar-lbrow{border-radius:5px;background:rgba(3,9,30,.72);border-color:rgba(127,174,221,.24)}
+.ar-lobby .ar-lbn{border-radius:4px;font-size:.72rem;padding-left:1px}
+.ar-lobby .ar-lbv{font-weight:800;color:#FFD98A}
+.ar-lobby .ar-lbyou{font-size:.52rem;padding:4px 6px;border-radius:3px}.ar-lobby .ar-lbper{font-size:.52rem;padding:4px 6px;border-radius:3px}
+.ar-lobby :is(.ar-lbseg,.ar-lbseg button,.ar-lbgame,.ar-lbmine){border-radius:8px}
+
+@media(min-width:1500px){.ar-lobby{--room:min(1500px,100vw - 60px)}.cb{max-width:330px}.cb-how p{font-size:1rem}}
+/* a phone: two machines side by side */
+@media(max-width:760px){
+  .ar-lobby{padding:16px 12px 18px}.ar-cabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 12px}
+  .cb{--n:5px;--dk:66px}.cb-tube{margin:4px 9px 0;padding:12px 5px 5px}.cb-how{margin:8px 9px 11px;padding:8px 9px}.cb-front{padding:0 7px 3px;gap:7px;font-size:.76rem}
+  .cb-deck{justify-content:center;padding:0 8px 5px}.cb-deck>svg{display:none}.ar-lobby .cb-play{flex:1}
+  .ar-lobby .ar-meter{grid-template-columns:1fr auto}.ar-lobby .ar-bar{grid-column:1/-1;grid-row:2}.ar-lobby .ar-mt span{grid-column:2}
+}
+@media(max-width:340px){.ar-cabs{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- inside: picking a set, a board or a room is the machine's own control panel ---------- */
+.ar-game .ar-gbar{border:0;border-radius:12px;background:linear-gradient(180deg,#143172,#0A1D4C);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 3px 0 #F2B33D,inset 0 4px 12px rgba(242,179,61,.36),inset 0 0 0 1px rgba(127,174,221,.3),0 6px 18px rgba(2,6,20,.4);padding-top:13px}
+.ar-game .ar-gtitle b{font-weight:800;color:#FFE9BE;text-shadow:0 0 14px rgba(242,179,61,.6)}
+.ar-game :is(.ar-gx,.ar-gsnd){border-radius:10px;background:#0B1D4B}
+:is(.fbz-pick,.bd-pick,.ar-rmmake){border:2px solid #35559C;border-radius:14px;background:radial-gradient(90% 260px at 50% 0,rgba(66,110,205,.36),transparent),linear-gradient(180deg,#0D2050,#081235);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 2px #03060F,0 14px 34px rgba(2,6,20,.45)}
+:is(.fbz-set,.bd-pill,.ar-rmopt){border-radius:10px;border:1px solid #2C4A8E;background:linear-gradient(180deg,#142C68,#0C1C48);box-shadow:0 4px 0 #050C24,0 5px 0 1px #02050F,inset 0 1px 0 rgba(185,211,238,.22);transition:translate .07s,box-shadow .07s,border-color .15s}
+:is(.fbz-set,.bd-pill,.ar-rmopt):active{translate:0 3px;box-shadow:0 1px 0 #050C24,0 2px 0 1px #02050F}
+:is(.fbz-sym,.bd-sym){border-radius:50%;border:0;color:#2A1B00;background:radial-gradient(60% 34% at 50% 24%,rgba(255,255,255,.75),transparent),linear-gradient(180deg,#FFD98A,#F2B33D 58%,#C98114);box-shadow:0 3px 0 #7A4B06,0 4px 5px rgba(0,0,0,.55)}
+.fbz-sym.long{font-size:.64rem}
+.bd-mode{border:3px solid #35559C;border-radius:12px;background:linear-gradient(180deg,#0F2356,#0A173C);box-shadow:0 0 0 2px #03060F}
+.bd-mode .bd-art{margin:8px 8px 0;border:0;border-radius:10px/8px;background:repeating-linear-gradient(180deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px),radial-gradient(circle at 50% 120%,rgba(127,174,221,.34),transparent 65%),#03081C;box-shadow:0 0 0 2px #000,inset 0 0 18px rgba(0,0,0,.7)}
+:is(.bd-mode[aria-pressed=true],.fbz-set.hot,.bd-pill[aria-pressed=true],.ar-rmopt.on){border-color:#F2B33D;box-shadow:0 0 0 2px #03060F,0 0 20px rgba(242,179,61,.4)}
+.bd-go{border-radius:10px;background:#050B22;border-color:#24407E}
+.ar-game :is(.bd-gobtns .ar-play,.bd-playbtn){border-radius:11px;background:linear-gradient(180deg,#FFE09A,#F7C056 42%,#EDA62C);box-shadow:0 5px 0 #8F5A0C,0 6px 0 1px #02050F,inset 0 1px 0 rgba(255,255,255,.7)}
+.ar-rmfoot{border-radius:0 0 12px 12px;background:#070F2C;-webkit-backdrop-filter:none;backdrop-filter:none}
