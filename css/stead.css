@@ -220,3 +220,4 @@
 .sdstage.rest .sdwho{top:auto;bottom:5.6em}.rdwin{display:flex;justify-content:space-between;align-items:baseline;flex:1;min-width:0;gap:.6em}.sdwin>.rdwin{overflow-wrap:break-word}.rdwin b{font-size:1.25em;min-width:0}.sdwin:has(.rdwin){padding:.42em .7em;gap:.55em}.sdwin:has(.rdwin)>i{font-size:1.25em}.rdwin em{white-space:nowrap;font-style:normal;font-family:var(--display,inherit);font-weight:800;font-size:1.25em;color:var(--amber,#F2B33D);font-variant-numeric:tabular-nums}
 .wkside2 .rdsay{margin:0;font-size:1.35em;line-height:1.35;font-weight:700;color:var(--on,#F4F7FB)}
 .steadg .msign:not([hidden])~.sdtag{visibility:hidden}   /* the round's sign and the height of the block in view would sit on top of each other */
+.steadg.prints:not(.slim) .msign{left:calc(50% - 182px);margin-top:14px}   /* in line with the hint above it, and clear of it */
