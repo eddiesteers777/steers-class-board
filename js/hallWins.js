@@ -1,0 +1,7 @@
+/* Where the hall's pillars stand along its long walls (z), and its high windows in the left wall between them (Dec 23 2026, QUEUE 354). Eddie: "When you look
+   outside ... outside a window inside the arcade, you can see the lighthouse". Inside, js/hallPlace.js puts the windows here and js/hallView.js shows the
+   lighthouse through them; outside, js/coastLand.js lights the same windows on the hall's front. Numbers only. */
+import { Z, stop } from "./hallStops.js?v=4";
+export const RIB = [-384, -248, -112, 24, 160, 296, 432], HIGH_WIN = { y0: 214, y1: 281 };
+/** [z from, to] of each high window: one between each pair of pillars, but not over the door to the lighthouse. */
+export const HIGH_WINS = (() => { const door = stop("coast").z, e = [-Z, ...RIB, Z], out = []; for (let i = 0; i + 1 < e.length; i++) { const a = e[i] + (i ? 9 : 4), b = e[i + 1] - (i + 2 < e.length ? 9 : 4); if (b - a > 40 && !(a < door && b > door)) out.push([a, b]); } return out; })();

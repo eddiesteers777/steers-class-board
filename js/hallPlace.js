@@ -59,7 +59,9 @@ if(m<1.03){vec3 rt=normalize(cross(s,vec3(0.,1.,0.)));vec2 u=vec2(dot(z,rt),dot(
 gl_FragColor=vec4(k,1.);` + TAIL;
 
 /* ---------- a strip of city, painted once, that joins up with itself ---------- */
-function skyline(T, C, far, seed) {
+/** o (the path to the lighthouse uses it, js/coast3d.js, so the city in the hall's far windows is across the bay from outside too): { R, y0, tall, from, to (how
+    much of the way round, 0 to 1), rep (how many times the picture goes round) }. */
+export function skyline(T, C, far, seed, o = {}) {
     const W = 2048, H = 512, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"), rnd = dice(seed), css = (v, a = 1) => "rgba(" + v.map((x) => Math.round(255 * Math.pow(clamp(x, 0, 1), 1 / 2.2))).join(",") + "," + a + ")";
     const wall = far ? tint(C.nv, C.bl, 0.72) : tint(C.nv, C.bl, 0.16), low = far ? tint(C.bl, rgb("#8B6A8E"), 0.24) : tint(C.nv, C.bl, 0.8), glows = ["#F2B33D", "#7FC4FF", "#FF7FB0", "#3FD6C8", "#A98BFF"], line = far ? 277 : 327;   // line: how high the horizon is on the picture
     const tower = (x, w, h, k) => {
@@ -82,7 +84,7 @@ function skyline(T, C, far, seed) {
     }
     const a = g.createLinearGradient(0, H - line, 0, H); a.addColorStop(0, css(low, 0)); a.addColorStop(1, css(mul(low, 0.9), far ? 0.95 : 0.9)); g.globalCompositeOperation = "source-atop"; g.fillStyle = a; g.fillRect(0, H - line, W, line);   // mist between the streets
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.wrapS = 1000;
-    const R = far ? 1150 : 760, y0 = far ? -200 : -170, tall = far ? 543 : 413, q = geo(T, G.surf(64, 1, (u, v) => [R * Math.sin(u * TAU), y0 + v * tall, -R * Math.cos(u * TAU)], [1, 1, 1], { round: false, flip: false })), uv = q.attributes.uv.array; for (let i = 0; i < uv.length; i += 2) uv[i] = uv[i] * 3 + (far ? 0.12 : 0.4);
+    const R = o.R || (far ? 1150 : 760), y0 = o.y0 != null ? o.y0 : far ? -200 : -170, tall = o.tall || (far ? 543 : 413), a0 = o.from || 0, a1 = o.to == null ? 1 : o.to, q = geo(T, G.surf(64, 1, (u, v) => { const a = (a0 + (a1 - a0) * u) * TAU; return [R * Math.sin(a), y0 + v * tall, -R * Math.cos(a)]; }, [1, 1, 1], { round: false, flip: false })), uv = q.attributes.uv.array; for (let i = 0; i < uv.length; i += 2) uv[i] = uv[i] * (o.rep || 3) + (far ? 0.12 : 0.4);
     const m = new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }), x = new T.Mesh(q, m); x.frustumCulled = false; x.renderOrder = far ? -4 : -3; return { x, end() { q.dispose(); m.dispose(); t.dispose(); } };
 }
 
