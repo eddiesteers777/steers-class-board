@@ -78,7 +78,11 @@ body.console .fold .count[data-off]{color:var(--c-mute);background:color-mix(in 
 
 /* the "not today" note: beside the days on a computer, one short line on a phone */
 body.console:not(.phone):not(.board) .flowbar .nottoday{flex:0 1 auto;min-width:0;margin:0;flex-wrap:nowrap}
-@media (min-width:1200px){body.console:not(.phone):not(.board):not(.gaming) .flowbar{flex-wrap:nowrap}}
+/* Dec 22 (Eddie: "looks weird"): an open side panel or a wide rail leaves this row too narrow for the note, and it was squeezed
+   to one word a line. The row's own width decides now, not the window's: under 900px the note takes a line of its own. */
+body.console:not(.phone):not(.board):not(.gaming) .flowbar{container:flowbar / inline-size}
+@container flowbar (min-width:900.01px){body.console:not(.phone):not(.board):not(.gaming) .flowbar .nottoday{flex:1 1 0;max-width:max-content}}
+@container flowbar (max-width:900px){body.console:not(.phone):not(.board):not(.gaming) .flowbar .nottoday{order:3;flex:1 0 100%;box-sizing:border-box}}
 body.console:not(.phone):not(.board) .flowbar .nottoday span{min-width:0;line-height:1.25}
 body.phone.console:not(.board) .nottoday{align-items:center;flex-wrap:nowrap}
 body.phone.console:not(.board) .nottoday span{flex:1 1 0;min-width:0}
