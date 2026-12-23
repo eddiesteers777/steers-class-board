@@ -38,7 +38,7 @@ const ALL = [
     { id: "mast", kind: "cab", solo: 1, t: "Crow's Nest", c: "#FF9F4A", g: "adv", x: 402, z: -214, yaw: 14 },
     { id: "glass", kind: "cab", solo: 1, t: "Harbor Glass", c: "#54C8FF", g: "adv", x: 566, z: -214, yaw: 6 },
     { id: "stead", kind: "cab", solo: 1, t: "Cloudstead", c: "#9BE26B", g: "adv", x: 694, z: -112, yaw: -78 },
-    { id: "cove", kind: "cab", solo: 1, t: "Countdown Cove", c: "#3FD6C8", g: "adv", x: 694, z: 30, yaw: -84 },
+    { id: "cove", kind: "cab", solo: 1, t: "Countdown Cove", c: "#FF7A62", g: "adv", x: 694, z: 30, yaw: -84 },
     { id: "drop", kind: "cab", t: "Block Drop", c: "#FF6B5E", g: "board", x: 402, z: -602, yaw: 14 },
     { id: "merge", kind: "cab", t: "Number Merge", c: "#A98BFF", g: "board", x: 566, z: -602, yaw: 6 },
     { id: "grid", kind: "cab", t: "Safe Grid", c: "#3FD6C8", g: "board", x: 694, z: -496, yaw: -78 },
