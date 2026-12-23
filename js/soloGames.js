@@ -21,19 +21,19 @@ let CV = null;   // Countdown Cove's rules, once they are loaded
 export const SOLO = {
     mast: {
         t: "Crow's Nest", tag: "What you're learning", c: "#FF9F4A", d: "Jump block to block up a tall ship. Right answers earn your jumps.", race: "Four minutes. The most points wins.", secs: 240, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./mastCore.js?v=4"), import("./mastPlay.js?v=6")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
+        load: () => Promise.all([import("./mastCore.js?v=4"), import("./mastPlay.js?v=7")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
         art: ["art/mast/things.webp?v=1", "art/mast/walls.webp?v=1", "art/modes/storm.webp", "art/modes/arm.webp"],
         now: (S) => ({ v: S.sc, h: S.hi, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     glass: {
         t: "Harbor Glass", tag: "Draw", c: "#54C8FF", d: "Draw a stained glass window. Right answers win powers, colors and brushes.", race: "Five minutes. Right answers and lit windows score.", secs: 300, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./glassCore.js?v=3"), import("./glassPlay.js?v=6")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
+        load: () => Promise.all([import("./glassCore.js?v=3"), import("./glassPlay.js?v=7")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
         art: ["art/glass/ring.webp?v=1", "art/glass/wall.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.wn, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     stead: {
         t: "Cloudstead", tag: "What you're learning", c: "#9BE26B", d: "Build anything on your own island in the sky. Right answers bring crates of blocks.", race: "Four minutes, one plan. The most blocks in place wins.", secs: 240, unit: (n) => n0(n) + " blocks",
-        load: () => Promise.all([import("./steadCore.js?v=5"), import("./steadPlay.js?v=5")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
+        load: () => Promise.all([import("./steadCore.js?v=6"), import("./steadPlay.js?v=6")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
         art: ["art/stead/tiles.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.pd, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
         fresh: (R, nq, seed, race, way) => R.fresh(nq, seed, race ? { md: "plan" } : way && way.k === "print" ? { md: "print", ks: way.ks, lv: way.lv } : null),   // a race: the same plan for everyone

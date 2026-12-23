@@ -15,7 +15,7 @@ import * as R from "./coveCore.js?v=1";
 import * as S from "./coveSim.js?v=1";
 import * as MAP from "./coveMap.js?v=1";
 import * as D from "./coveDraw.js?v=1";
-import { soloGame, lineIcon } from "./soloGame.js?v=5";
+import { soloGame, lineIcon } from "./soloGame.js?v=6";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), WARN_S = 3, WAIT_S = 7, PICK_S = 15, BOOST_S = 15;
 const ICON = {

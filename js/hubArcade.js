@@ -61,11 +61,11 @@ import { makeClimb } from "./hubClimb.js?v=15";   // Dec 22: The Climb, fresh qu
 import { makeHunt } from "./hubHunt.js?v=12";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
 import { makeDepth } from "./hubDepth.js?v=14";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
-import { SOLO } from "./soloGames.js?v=7";   // Dec 23: class games played alone or raced (Crow's Nest)
-import { makeSolo } from "./hubSolo.js?v=9";
+import { SOLO } from "./soloGames.js?v=8";   // Dec 23: class games played alone or raced (Crow's Nest)
+import { makeSolo } from "./hubSolo.js?v=10";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
-import { makeRooms } from "./hubRooms.js?v=16";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeRooms } from "./hubRooms.js?v=17";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };

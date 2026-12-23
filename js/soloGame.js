@@ -33,9 +33,10 @@ export function soloGame(U, m0, o) {
     /** Something happened: apply it here at once, and put it on the list for the next save. */
     function happen(ev) { const r = R.apply(S, ev, qs); if (r) { list.push(ev); keep(); } return r; }
     function save() {
-        if (away) return; o.flush(); due = 0; if (!list.length || sentN === S.en) return; const tl = R.pack(base, list); sentN = S.en; cut = tl.n < S.en; saved = Date.now(); pending = pending || saved;
-        const out = { tl }; if (first) { out.lk = U.myLook(m); first = false; } if (o.more) o.more(out, over);   // more: something else to send along (Cloudstead's build)
-        Promise.resolve(U.send(out)).then((ok) => { if (ok === false) { sentN = -1; tries++; } else { tries = 0; pending = 0; } }, () => { sentN = -1; tries++; });
+        if (away) return; o.flush(); due = 0; if (sentN === S.en) return; const out = {}; if (over && !list.length && o.more) { o.more(out, true); if (!Object.keys(out).length) return; }   // time's up and every answer is already in: a build they went on with still has to go (Dec 23)
+        else { if (!list.length) return; out.tl = R.pack(base, list); cut = out.tl.n < S.en; } sentN = S.en; saved = Date.now(); pending = pending || saved;
+        if (first) { out.lk = U.myLook(m); first = false; } if (o.more && out.tl) o.more(out, over);   // more: something else to send along (Cloudstead's build)
+        const failed = () => { sentN = -1; tries++; if (o.unsent) o.unsent(); }; Promise.resolve(U.send(out)).then((ok) => { if (ok === false) failed(); else { tries = 0; pending = 0; } }, failed);
     }
     /** Worth a save, but never two within 15 seconds: quick climbers would send twice as many. */
     function saveSoon() { due = Math.max(Date.now(), saved + GAP_MS); if (due <= Date.now()) save(); }
@@ -51,7 +52,7 @@ export function soloGame(U, m0, o) {
     /** Twice a second, also in a tab that isn't showing. */
     function beat() {
         if (dead) return; const q = ST.room || {}; if (!over && !+q.paused && (q.wrap || leftMs() === 0)) { finish(); return; } o.paint();
-        if (due && Date.now() >= due && !over) save(); else if (list.length && ((over && sentN < 0) || (tries && Date.now() - saved > 8000) || (!over && Date.now() - Math.max(saved, began) > LATE_MS && list.some((x) => x[0] === "a" || x[0] === "b")))) { sentN = -1; save(); }
+        if (due && Date.now() >= due && !over) save(); else if ((over && sentN < 0 && tries && Date.now() - saved > 3000) || list.length && ((over && sentN < 0) || (tries && Date.now() - saved > 8000) || (!over && Date.now() - Math.max(saved, began) > LATE_MS && list.some((x) => x[0] === "a" || x[0] === "b")))) { sentN = -1; save(); }
         const bad = stuck(); if (bad !== !lost.hidden) lost.hidden = !bad;
     }
     const began = Date.now(), beatT = setInterval(beat, 500), onHide = () => { if (document.visibilityState === "hidden" && !dead && !over && Date.now() - saved > AWAY_MS) { o.flush(); if (list.length) save(); } }; document.addEventListener("visibilitychange", onHide);
