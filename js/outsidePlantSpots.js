@@ -1,8 +1,8 @@
 /* Where the plants outside the Arcade stand (Dec 23 2026), for js/outsidePlants.js: the very spots where today's palms, trees, bushes and flowers stand on the Arcade's
    island (js/coastLand.js island()) and on the lighthouse's (js/pathIsles.js lighthouse()), and where grass can grow round them. On the lighthouse's own map (js/coastMap.js).
    Numbers only. spots(cats) -> the list for createPlants. meadow() -> its lawn. solids(cats) -> [[x, z, r]], what nobody walks through: the same as now. */
-import { landD, heightAt, HALLBOX, WARDBOX, PLAZA, PIER, WALKS, WALK2, LONG } from "./coastMap.js?v=5";
-import { onWalk, HOME_R } from "./pathMap.js?v=1";
+import { landD, heightAt, HALLBOX, WARDBOX, PLAZA, PIER, LINE, WALK2, LONG } from "./coastMap.js?v=5";
+import { HOME_R } from "./pathMap.js?v=1";
 /** How far either side of the door the island can be seen through it (js/coastLand.js SIDE). */
 const SIDE = 240, TAU = Math.PI * 2;
 /** Palms: [x, z, how tall, which way it leans]. Trees: [x, z, how tall, 0 the yellower green or 1 the bluer]. Tall: the ones that were pines. Bushes: [x, z, r, how high they stand], in the planters and under the Wardrobe's mirror. Flowers: [x, z, which color]. */
@@ -37,11 +37,11 @@ export function spots(cats = []) {
 export const solids = (cats = []) => [...PALMS.map(([x, z]) => [x, z, 10]), ...[...TREES, ...TALL].map(([x, z]) => [x, z, 14]), ...home(cats).trees.map(([x, z]) => [x, z, 14])];
 /** Grass on both islands: thinner toward the beach, none on the square, the ways, under a building, or behind them where nobody can see it. */
 export function meadow(cats = [], soil) {
-    const h = home(cats), W = WALKS.flatMap((w) => Array.from({ length: 41 }, (_, i) => onWalk(w, i / 40))), box = [HALLBOX, WARDBOX], step = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const h = home(cats), onWay = (x, z, r) => LINE.some((q) => Math.hypot(q[0] - x, q[1] - z) < r), box = [HALLBOX, WARDBOX], step = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
     return { soil, boxes: [[-1060, -2300, 960, -1230], [-HOME_R, -HOME_R, HOME_R, HOME_R]], floor: (x, z) => (Math.hypot(x, z) < HOME_R ? 0 : heightAt(landD(x, z))),
         thick(x, z) {
-            const d0 = Math.hypot(x, z); if (d0 < HOME_R) { const k = Math.min(step(236, 250, d0), 1 - step(HOME_R * 0.84, HOME_R * 0.95, d0)); return k > 0 && h.bowls.every((q) => Math.hypot(q[0] - x, q[1] - z) > 30) && !(Math.abs(x) < 72 && z < 0) ? k : 0; }
+            const d0 = Math.hypot(x, z); if (d0 < HOME_R) { const k = Math.min(step(236, 250, d0), 1 - step(HOME_R * 0.84, HOME_R * 0.95, d0)); return k > 0 && h.bowls.every((q) => Math.hypot(q[0] - x, q[1] - z) > 30) && !(z < 0 && onWay(x, z, WALK2 + 8)) ? k : 0; }
             const d = landD(x, z), k = 1 - step(-142, -98, d); if (k <= 0 || (z < -1600 && x > -850 && x < 660) || box.some(([X, Z]) => x > X[0] - 20 && x < X[1] + 20 && z > Z[0] - 20 && z < Z[1] + 20)) return 0;
-            const p = Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r - 37; if (p < 0 || Math.hypot(x - PIER.x, z - PIER.z) < PIER.r + 8 || W.some((q) => Math.hypot(q[0] - x, q[1] - z) < WALK2 + 12)) return 0; return k;
+            const p = Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r - 37; if (p < 0 || Math.hypot(x - PIER.x, z - PIER.z) < PIER.r + 8 || (z > -1320 && onWay(x, z, WALK2 + 12))) return 0; return k;
         } };
 }
