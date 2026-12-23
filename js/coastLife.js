@@ -9,6 +9,7 @@ import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat } from "./hallKit.js?v=4";
 import { SEA } from "./pathIsles.js?v=3";
+import { AIR } from "./coastLight.js?v=1";
 const { rgb, tint, light, dark, mul, lathe, ell, ring, tube, merge, place, turned, WORLD, TAU, clamp } = G;
 
 /** A gull: a body and two wings of two parts each, facing +z. The picture place's u says how far out along a wing a point is (0 on the body), for the beat. */
@@ -25,8 +26,8 @@ const fish = () => merge([ell([0, 0, 0], [3.2, 5.6, 13], (u, v) => tint(rgb("#3D
 const buoy = () => { const R = rgb("#D8492F"), Wt = rgb("#F4F7FB"), Gd = rgb("#F2B33D"), out = [lathe([0, 0, 0], [[0, -16], [20, -14], [24, -4], [22, 4], [16, 10], [8, 14], [0, 15]], (u, v) => (v > 0.42 && v < 0.7 ? Wt : R), { nu: 16 })]; for (let i = 0; i < 4; i++) { const a = (i * TAU) / 4; out.push(tube([[12 * Math.sin(a), 12, 12 * Math.cos(a)], [5 * Math.sin(a), 52, 5 * Math.cos(a)]], 1.2, dark(Wt, 0.8), { nu: 4, nv: 1 })); } out.push(lathe([0, 36, 0], [[7, 0], [6, 6], [3, 11], [0, 12]], Gd, { nu: 10 }), ell([0, 58, 0], [4, 5, 4], light(Gd, 0.5), { nu: 8, nv: 6 }), ring([0, 12, 0], WORLD, 14, 1.4, Gd, { nu: 5, nv: 20 })); return merge(out); };
 
 const SHADE = (T, A, extra = "") => new T.ShaderMaterial({ uniforms: Object.assign({ t: { value: 0 } }, A), side: T.DoubleSide,
-    vertexShader: `attribute vec3 color;uniform float t,fogA,fogB;uniform vec3 sunD,sunC,skyC,lowC;varying vec3 c;varying float f;void main(){vec4 P=vec4(position,1.);${extra}vec4 w=modelMatrix*instanceMatrix*P;vec4 e=viewMatrix*w;gl_Position=projectionMatrix*e;vec3 n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);c=color*(mix(lowC,skyC,n.y*.5+.5)*1.1+sunC*max(0.,dot(n,sunD))*.8);f=clamp((-e.z-fogA)/(fogB-fogA),0.,1.);f=f*f*(3.-2.*f);}`,
-    fragmentShader: "varying vec3 c;varying float f;uniform vec3 fogC;void main(){gl_FragColor=vec4(mix(c,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
+    vertexShader: `attribute vec3 color;uniform float t;varying vec3 c,w,n;void main(){vec4 P=vec4(position,1.);${extra}vec4 q=modelMatrix*instanceMatrix*P;w=q.xyz;n=mat3(modelMatrix)*mat3(instanceMatrix)*normal;c=color;gl_Position=projectionMatrix*viewMatrix*q;}`,
+    fragmentShader: AIR + "varying vec3 c,w,n;void main(){vec3 g=normalize(n),e=normalize(cameraPosition-w);float s=dot(g,sunD);vec3 l=mix(lowC,skyC,g.y*.5+.5)+sunC*(max(0.,s)+.22*max(0.,-s));float r=pow(max(0.,dot(g,normalize(e+sunD))),40.);gl_FragColor=done(c*l+sunC*r*.1,w);}" });
 
 export function makeLife(T, A, o) {
     const group = new T.Group(), ends = [], M = new T.Matrix4(), R = new T.Matrix4(), S = new T.Vector3();

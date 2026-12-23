@@ -176,7 +176,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { ward: async () => (await import("./ward3d.js?v=5")).openWard, coast: async () => (await import("./coast3d.js?v=5")).openCoast };
+    const OPEN = { ward: async () => (await import("./ward3d.js?v=5")).openWard, coast: async () => (await import("./coast3d.js?v=6")).openCoast };
     /** Make the room behind a door, once. Its first pictures are drawn a few at a time inside the hall's own (jobs), so nothing flickers. */
     function load(door) {
         return door.making || (door.making = (async () => {

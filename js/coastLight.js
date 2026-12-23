@@ -98,7 +98,7 @@ vec3 lampsAt(vec3 w,vec3 n){float s=0.;for(int i=0;i<${LAMPS};i++){vec3 d=lampP[
 /** The sky, drawn behind everything. */
 export function heaven3(T, A) {
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 1, 3, -1, 1, -1, 3, 1], 3));
-    const m = new T.ShaderMaterial({ uniforms: Object.assign({ iv: { value: new T.Matrix4() } }, A), depthWrite: false, depthTest: false, vertexShader: "uniform mat4 iv;varying vec3 d;void main(){vec4 a=iv*vec4(position.xy,1.,1.);d=a.xyz/a.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}",
+    const m = new T.ShaderMaterial({ uniforms: Object.assign({ iv: { value: new T.Matrix4() } }, A), depthWrite: false, depthTest: true, vertexShader: "uniform mat4 iv;varying vec3 d;void main(){vec4 a=iv*vec4(position.xy,1.,1.);d=a.xyz/a.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}",
         fragmentShader: AIR + "varying vec3 d;void main(){vec3 c=skyAt(normalize(d),0.)*dim;if(raw>.5){gl_FragColor=vec4(sqrt(c/(1.+c)),1.);return;}float n=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));gl_FragColor=vec4(toEye(film(c))+(n-.5)/255.,1.);}" }), x = new T.Mesh(g, m); x.frustumCulled = false; x.renderOrder = -9;
     x.onBeforeRender = (r, s, cam) => { m.uniforms.iv.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); m.uniformsNeedUpdate = true; };
     return { x, end() { g.dispose(); m.dispose(); } };

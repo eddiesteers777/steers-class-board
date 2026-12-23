@@ -12,8 +12,8 @@ import * as G from "./shape3d.js?v=2";
 import { AIR, SUNNY, LAMP, picture } from "./coastLight.js?v=1";
 const { cross, sub, unit, dot, mul, len, WORLD, TAU } = G;
 const N = 512;
-/** Each surface: where it is in the picture, how big one tile of it is, how rough (0 a mirror, 1 chalk), how deep its relief looks, how much it shines. */
-export const KINDS = { wood: [0, 74, 0.62, 0.62, 0.5], paint: [1, 96, 0.42, 0.8, 0.7], brick: [2, 150, 0.7, 0.8, 0.35], stone: [3, 90, 0.55, 0.8, 0.55], sand: [4, 130, 0.95, 0.62, 0.12], turf: [5, 84, 0.9, 1.4, 0.15], rock: [6, 120, 0.72, 1.15, 0.35], bark: [7, 60, 0.9, 1.7, 0.15], shingle: [8, 150, 0.66, 1.7, 0.4], metal: [9, 70, 0.3, 0.45, 1.6], rope: [10, 12, 0.85, 1.4, 0.2], cloth: [11, 60, 0.9, 0.5, 0.15], smooth: [9, 260, 0.38, 0.15, 0.8], glass: [9, 400, 0.05, 0.02, 1.6] };
+/** Each surface (land is sand with turf growing over it: for those shapes g.b says how much is sand, 0 to 1): where it is in the picture, how big one tile of it is, how rough (0 a mirror, 1 chalk), how deep its relief looks, how much it shines. */
+export const KINDS = { wood: [0, 74, 0.62, 0.62, 0.5], paint: [1, 96, 0.42, 0.34, 0.6], brick: [2, 150, 0.7, 0.8, 0.35], stone: [3, 90, 0.6, 0.55, 0.4], sand: [4, 130, 0.95, 0.62, 0.12], turf: [5, 84, 0.9, 1.4, 0.15], rock: [6, 120, 0.72, 1.15, 0.35], bark: [7, 60, 0.9, 1.7, 0.15], shingle: [8, 150, 0.66, 1.7, 0.4], metal: [9, 70, 0.3, 0.45, 1.6], rope: [10, 12, 0.85, 1.4, 0.2], cloth: [11, 60, 0.9, 0.5, 0.15], land: [4, 130, 0.95, 0.62, 0.12], smooth: [9, 260, 0.38, 0.15, 0.8], glass: [9, 400, 0.05, 0.02, 1.6] };
 const NAMES = Object.keys(KINDS);
 
 /* ---------- shapes that know where they are on their material: g.q holds, for each point, how far along and up it is ---------- */
@@ -67,8 +67,21 @@ export function made(kind, g, size) {
     const [, S0] = KINDS[kind], n = NAMES.indexOf(kind); if (!g.q) flatQ(g); const s = size || S0, V = g.p.length / 3, k = new Float32Array(V * 4), sx = g.round ? Math.max(1, Math.round(g.round / s)) / g.round : 1 / s;
     for (let i = 0; i < V; i++) { k[i * 4] = g.q[i * 2] * sx; k[i * 4 + 1] = g.q[i * 2 + 1] / s; k[i * 4 + 2] = n; k[i * 4 + 3] = g.b ? g.b[i] : 1; } g.k = k; return g;
 }
+/**
+ * A shape that came in one piece and says nothing about what it is made of (js/pathIsles.js): what each point is made of is told by its color, and its picture is laid on
+ * from whichever side it faces. The toy colors come down to what the same thing looks like under a real sky.
+ */
+export function guess(g) {
+    const V = g.p.length / 3, k = new Float32Array(V * 4), c = g.c.slice(); g = { ...g, c };
+    for (let i = 0; i < V; i++) {
+        const r = c[i * 3], q = c[i * 3 + 1], b = c[i * 3 + 2], mx = Math.max(r, q, b), mn = Math.min(r, q, b), sat = (mx - mn) / (mx + 1e-6); let kind = "smooth", f = [1, 1, 1];
+        if (q > r * 1.15 && q > b * 1.05) { kind = g.n[i * 3 + 1] > 0.97 && Math.abs(g.p[i * 3 + 1]) < 5 ? "turf" : "bush"; const m = (r + q + b) / 3; f = [(0.55 * r + 0.62 * m) / r, 0.62, (0.4 * b + 0.12 * m) / b]; } else if (r > b * 1.9 && r > q * 1.25 && r < 0.6) { kind = "wood"; f = [0.8, 0.86, 0.95]; } else if (r > b * 1.5 && r > 0.45 && q > 0.3 && q > r * 0.62) kind = "sand"; else if (sat < 0.62 && mx < 0.62 && b >= r) { kind = "rock"; f = [1.15, 0.98, 0.72]; }
+        if (kind === "bush") kind = "turf"; k[i * 4] = 1e4 + KINDS[kind][1]; k[i * 4 + 2] = NAMES.indexOf(kind); k[i * 4 + 3] = 1; for (let j = 0; j < 3; j++) c[i * 3 + j] *= f[j];
+    }
+    g.k = k; return g;
+}
 /** Shapes sorted by how they are drawn. */
-export function bag() { const by = { solid: [], lamp: [] }; return { by, put(kind, ...g) { for (const q of g) { const s = q.done ? q.done() : q; if (kind === "lamp") by.lamp.push(s); else by.solid.push(made(kind, s)); } return this; }, add(b) { by.solid.push(...b.by.solid); by.lamp.push(...b.by.lamp); }, solid: () => (by.solid.length ? join(by.solid) : null), lamp: () => (by.lamp.length ? G.merge(by.lamp) : null) }; }
+export function bag() { const by = { solid: [], lamp: [] }; return { by, put(kind, ...g) { for (const q of g) { const s = q.done ? q.done() : q; if (kind === "lamp") by.lamp.push(s); else by.solid.push(s.k ? s : made(kind, s)); } return this; }, add(b) { by.solid.push(...b.by.solid); by.lamp.push(...b.by.lamp); }, solid: () => (by.solid.length ? join(by.solid) : null), lamp: () => (by.lamp.length ? G.merge(by.lamp) : null) }; }
 
 /* ---------- the pictures: color and slopes for each surface, in one stack ---------- */
 /** r: how light, g: how warm, b and a: which way the surface leans there. */
@@ -83,7 +96,7 @@ async function stack(T, M, rest) {
     const t = new M.DataArrayTexture(out, N, N, L); Object.assign(t, { format: T.RGBAFormat, type: M.UnsignedByteType, wrapS: M.RepeatWrapping, wrapT: M.RepeatWrapping, magFilter: T.LinearFilter, minFilter: M.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); return t;
 }
 
-const LOOK = `uniform mediump sampler2DArray skin;const vec4 HOW[${NAMES.length}]=vec4[](${NAMES.map((k) => { const [l, , r, d, s] = KINDS[k]; return `vec4(${l}.,${r.toFixed(3)},${d.toFixed(3)},${s.toFixed(3)})`; }).join(",")});
+const LOOK = `const int LAND=${NAMES.indexOf("land")},TURF=${NAMES.indexOf("turf")};uniform mediump sampler2DArray skin;const vec4 HOW[${NAMES.length}]=vec4[](${NAMES.map((k) => { const [l, , r, d, s] = KINDS[k]; return `vec4(${l}.,${r.toFixed(3)},${d.toFixed(3)},${s.toFixed(3)})`; }).join(",")});
 `;
 /**
  * The light on a solid point. a: its own color, n: which way it faces, r: how rough, s: how much it shines, o: how open to the sky it is (0 to 1), e: toward the eye.
@@ -98,16 +111,21 @@ export async function skins(T, M, A, rest = async () => {}) {
     const map = await stack(T, M, rest), ends = [() => map.dispose()], mat = (o) => { const m = new T.ShaderMaterial(o); ends.push(() => m.dispose()); return m; };
     const solid = mat({ uniforms: Object.assign({ skin: { value: map } }, A), vertexShader: "attribute vec3 color;attribute vec4 k;varying vec3 c,w,n;varying vec2 q;varying float o;flat varying float m;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;c=color;q=k.xy;m=k.z;o=k.w;gl_Position=projectionMatrix*viewMatrix*p;}",
         fragmentShader: AIR + SUNNY + LAMP + LOOK + LIT + `varying vec3 c,w,n;varying vec2 q;varying float o;flat varying float m;
-void main(){vec4 H=HOW[int(m+.5)];vec3 g=normalize(n),v=cameraPosition-w,e=normalize(v);vec2 dx=dFdx(q),dy=dFdy(q);vec4 t=texture(skin,vec3(q,H.x));
-vec3 px=dFdx(w),py=dFdy(w),r1=cross(py,g),r2=cross(g,px);vec3 tu=r1*dx.x+r2*dy.x,tv=r1*dx.y+r2*dy.y;float im=inversesqrt(max(max(dot(tu,tu),dot(tv,tv)),1e-20));
+void main(){vec4 H=HOW[int(m+.5)];vec3 cc=c;vec3 g=normalize(n),v=cameraPosition-w,e=normalize(v);vec3 px=dFdx(w),py=dFdy(w);vec2 u=q,dx=dFdx(q),dy=dFdy(q);
+if(q.x>9e3){float s=1./(q.x-1e4);vec3 z=abs(g);if(z.y>.62){u=w.zx*s;dx=px.zx*s;dy=py.zx*s;}else if(z.x>z.z){u=w.zy*s;dx=px.zy*s;dy=py.zy*s;}else{u=w.xy*s;dx=px.xy*s;dy=py.xy*s;}}
+vec4 t=textureGrad(skin,vec3(u,H.x),dx,dy);vec3 r1=cross(py,g),r2=cross(g,px);vec3 tu=r1*dx.x+r2*dy.x,tv=r1*dx.y+r2*dy.y;float im=inversesqrt(max(max(dot(tu,tu),dot(tv,tv)),1e-20));
+float ao=o;if(int(m+.5)==LAND){ao=1.;if(o<.999){vec4 y=textureGrad(skin,vec3(u*1.52,5.),dx*1.52,dy*1.52);float big=textureGrad(skin,vec3(u*.13+.3,3.),dx*.13,dy*.13).r;float z=smoothstep(-.16,.16,o-.5+(t.r-y.r)*.9+(big-.5)*.9);if(o<.001)z=0.;t=mix(y,t,z);H=mix(HOW[TURF],H,z);cc=mix(mix(vec3(.105,.185,.040),vec3(.185,.215,.060),smoothstep(.35,.65,big)),cc,z);}}
 vec2 b=(t.ba-.502)*2.*H.z;vec3 N=normalize(g+(tu*b.x+tv*b.y)*im*1.35);float dep=1.-dot(b,b)*.35;
-vec3 a=c*(t.r*2.);a*=vec3(1.)+vec3(.34,.02,-.4)*(t.g-.502);float rough=clamp(H.y+(.5-t.r)*.5,.04,1.);
+vec3 a=cc*(t.r*2.);a*=vec3(1.)+vec3(.34,.02,-.4)*(t.g-.502);float rough=clamp(H.y+(.5-t.r)*.5,.04,1.);
 if(H.x==0.||H.x==4.||H.x==6.){float wet=smoothstep(-20.,-44.,w.y);a*=1.-.45*wet;rough=mix(rough,.16,wet);}
-gl_FragColor=done(lit(a,N,g,e,w,rough,H.w,o*clamp(dep,.5,1.)),w);}` });
+gl_FragColor=done(lit(a,N,g,e,w,rough,H.w,ao*clamp(dep,.5,1.)),w);}` });
     const lamp = mat({ uniforms: Object.assign({}, A), vertexShader: "attribute vec3 color;varying vec3 c,w,n;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;c=color;gl_Position=projectionMatrix*viewMatrix*p;}", fragmentShader: AIR + "varying vec3 c,w,n;void main(){vec3 e=normalize(cameraPosition-w);float f=max(0.,dot(normalize(n),e));gl_FragColor=done(c*c*(1.2+2.6*f*f),w);}" });
     /** Painted pictures: signs, and windows with something behind them. glow: how much they shine by themselves. */
     const paint = (pic, glow = 1.15) => mat({ uniforms: Object.assign({ pic: { value: pic } }, A), vertexShader: "varying vec3 w,n;varying vec2 q;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;q=uv;gl_Position=projectionMatrix*viewMatrix*p;}", fragmentShader: AIR + `uniform sampler2D pic;varying vec3 w,n;varying vec2 q;void main(){vec3 e=normalize(cameraPosition-w),g=normalize(n);vec3 c=texture2D(pic,q).rgb;float f=.03+.5*pow(1.-max(0.,dot(g,e)),5.);vec3 m=reflect(-e,g);gl_FragColor=done(c*${glow.toFixed(2)}*(1.+c*.7)+airAt(normalize(vec3(m.x,abs(m.y)+.02,m.z)))*f,w);}` });
-    const mesh = (g, m) => { const b = new T.BufferGeometry(); b.setAttribute("position", new T.BufferAttribute(g.p, 3)); b.setAttribute("normal", new T.BufferAttribute(g.n, 3)); b.setAttribute("color", new T.BufferAttribute(g.c, 3)); if (g.k) b.setAttribute("k", new T.BufferAttribute(g.k, 4)); if (m.uniforms && m.uniforms.pic) b.setAttribute("uv", new T.BufferAttribute(g.t, 2)); b.setIndex(new T.BufferAttribute(g.i, 1)); b.computeBoundingSphere(); const x = new T.Mesh(b, m); ends.push(() => b.dispose()); return x; };
-    return { map, solid, lamp, paint, mesh, end() { ends.forEach((f) => f()); } };
+    /** Cloth in the wind: v of the picture place is how far from its rope a point is (js/coastLand.js, js/coastWalk.js), the sun comes through it. wt is the time. */
+    const flag = mat({ side: T.DoubleSide, uniforms: Object.assign({ skin: { value: map }, wt: { value: 0 } }, A), vertexShader: "attribute vec3 color;uniform float wt;varying vec3 c,w,n;varying vec2 q;void main(){vec4 p=modelMatrix*vec4(position,1.);float h=uv.y,a=wt*5.1+dot(p.xz,vec2(.05,.04)),b=wt*8.3+p.x*.09+p.y*.05;vec2 d=vec2(.8,.6);p.xz+=d*(9.*h+(sin(a)*.6+sin(b)*.3)*9.*h);p.y+=sin(wt*6.+p.z*.08)*3.*h;w=p.xyz;n=normalize(mat3(modelMatrix)*normal+vec3(d.x,0.,d.y)*(cos(a)*.35+cos(b)*.25)*h);c=color;q=vec2(uv.x,position.y*.014)*1.3;gl_Position=projectionMatrix*viewMatrix*p;}",
+        fragmentShader: AIR + SUNNY + LAMP + LOOK + LIT + "varying vec3 c,w,n;varying vec2 q;void main(){vec3 e=normalize(cameraPosition-w),g=normalize(n);if(dot(g,e)<0.)g=-g;vec3 a=c*(texture(skin,vec3(q,11.)).r*2.);float back=max(0.,-dot(g,sunD));gl_FragColor=done(lit(a,g,g,e,w,.9,.1,1.)+a*sunC*back*.55*sunAt(w,-g),w);}" });
+    const mesh = (g, m) => { const b = new T.BufferGeometry(); b.setAttribute("position", new T.BufferAttribute(g.p, 3)); b.setAttribute("normal", new T.BufferAttribute(g.n, 3)); b.setAttribute("color", new T.BufferAttribute(g.c, 3)); if (g.k) b.setAttribute("k", new T.BufferAttribute(g.k, 4)); if (m.uniforms && (m.uniforms.pic || m.uniforms.wt)) b.setAttribute("uv", new T.BufferAttribute(g.t, 2)); b.setIndex(new T.BufferAttribute(g.i, 1)); b.computeBoundingSphere(); const x = new T.Mesh(b, m); ends.push(() => b.dispose()); return x; };
+    return { map, solid, lamp, flag, paint, mesh, end() { ends.forEach((f) => f()); } };
 }
 void TAU;
