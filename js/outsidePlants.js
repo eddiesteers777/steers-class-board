@@ -14,7 +14,7 @@
      quality  "high" | "medium" | "low".     calm: less motion was asked for, so nothing sways.
    plants.group            add it where the spots are measured from (its own turn and place are followed)
    plants.update(t, eye)   once a frame. t: seconds. eye: { x, z, yaw } on the same map as the spots, yaw as atan2(dx, dz) of the way they look (left out: all round)
-   plants.through(on)      only what shows through the hall's open door, and no grass: for the frames drawn from inside the hall
+   plants.through(on)      only the trees that show through the hall's open door (2 draws): for the frames drawn from inside the hall
    plants.setQuality(q)    plants.setCalm(on)    plants.info() -> { draws, tris, blades }    plants.dispose()
 
    How: every kind is one shape drawn many times in one go (InstancedMesh), leaves and bark on one picture (art/hall/plants.webp, drawn by tools/hub/plants/draw.py), so a
@@ -30,7 +30,7 @@ const cell = (n, pad = 5) => { const [x, y, w, h] = CELLS[n]; return { u0: (x + 
 
 /** How much of everything. cards: leaf pictures in a crown. near: how far single blades of grass go (under: how much nearer the pictures of tufts start, to fill in between fewer blades). far: how far grass goes at all. gap: how far apart tufts stand (blades, cards). */
 export const LEVELS = {
-    high: { pic: "plants", soft: true, tree: 150, oval: 130, shrub: 40, core: [7, 4], fronds: 24, joints: 7, nuts: 5, trunk: [10, 8], limbs: 5, blades: 9, bend: 3, near: 430, far: 1500, gap: [9.5, 28], most: [1700, 2200], undergrowth: 1, foot: true },
+    high: { pic: "plants", soft: true, tree: 150, oval: 130, shrub: 40, core: [6, 3], fronds: 24, joints: 7, nuts: 5, trunk: [10, 8], limbs: 5, blades: 9, bend: 3, near: 430, far: 1500, gap: [9.5, 28], most: [1700, 2200], undergrowth: 1, foot: true },
     medium: { pic: "plants-s", soft: true, tree: 92, oval: 80, shrub: 26, core: [6, 3], fronds: 18, joints: 5, nuts: 3, trunk: [7, 5], limbs: 4, blades: 6, bend: 2, near: 260, far: 1200, gap: [11.5, 33], most: [1300, 1700], under: 0.3, undergrowth: 0.6, foot: true },
     low: { pic: "plants-s", soft: false, tree: 46, oval: 40, shrub: 13, core: [6, 3], fronds: 12, joints: 3, nuts: 0, trunk: [5, 3], limbs: 0, blades: 0, bend: 0, near: 0, far: 800, gap: [0, 38], most: [0, 1000], undergrowth: 0, foot: true },
 };
@@ -67,8 +67,8 @@ const spread = (n, seed) => Array.from({ length: n }, (_, i) => { const y = 1 - 
 /** A crown: cards of leaves laid over a few round heads, thickest outside, their normals turned out from the crown so light rolls over all of it as one. */
 function crown(s, heads, many, c, rnd, o) {
     const mid = o.mid, top = o.top, whole = heads.reduce((n, q) => n + q[3] * q[3], 0), high = (p) => clamp(p[1] / top, 0, 1), lo = Math.min(...heads.map((q) => q[1] - q[3] * q[4])), hi = Math.max(...heads.map((q) => q[1] + q[3] * q[4]));
+    if (o.core) for (const [x, y, z, r, flat] of heads) s.lump([x, y - r * 0.06, z], [r * 0.7, r * 0.66 * flat, r * 0.7], ...o.core, o.inside, o.dark, high);   // all of them before the first leaf: what is behind them is then never painted
     for (const [x, y, z, r, flat] of heads) {
-        if (o.core) s.lump([x, y - r * 0.06, z], [r * 0.7, r * 0.66 * flat, r * 0.7], ...o.core, o.inside, o.dark, high);
         const n = Math.max(5, Math.round((many * r * r) / whole));
         for (const d of spread(Math.round(n * 1.35), rnd() * 9)) {
             const e = r * (0.7 + 0.3 * rnd()), p = [x + d[0] * e, y + d[1] * e * flat, z + d[2] * e]; if (d[1] < -0.72 || heads.some((q) => q[3] !== r && Math.hypot(p[0] - q[0], (p[1] - q[1]) / q[4], p[2] - q[2]) < q[3] * 0.62)) continue;   // nothing deep inside another head
@@ -109,7 +109,7 @@ const MAKE = {
     },
     /** A round shrub, 20 from its middle to its edge. */
     shrub(T, L) {
-        const s = shape(), rnd = dice(19), heads = [[0, 13, 0, 13, 0.95], [10, 9, 4, 10.5, 0.9], [-8, 9.5, 7, 10.5, 0.9], [-3, 8.5, -10, 10.2, 0.9]]; crown(s, heads, L.shrub, cell("shrub", 8), rnd, { mid: [0, 2, 0], top: 60, size: 84 / Math.sqrt(L.shrub), core: L.core, inside: cell("shrub", 8), dark: 0.42 }); return s.geo(T);
+        const s = shape(), rnd = dice(19), heads = [[0, 13, 0, 13, 0.95], [10, 9, 4, 10.5, 0.9], [-8, 9.5, 7, 10.5, 0.9], [-3, 8.5, -10, 10.2, 0.9]]; crown(s, heads, L.shrub, cell("shrub", 8), rnd, { mid: [0, 2, 0], top: 60, size: 84 / Math.sqrt(L.shrub), core: [5, 3], inside: cell("shrub", 8), dark: 0.42 }); return s.geo(T);
     },
     /** A clump of flowers, 20 tall: the same picture on two crossed cards. Which flower: the instance's own `cell`. */
     flower(T) { const s = shape(), c = cell("flower", 6); for (const a of [0.3, 0.3 + Math.PI / 2]) s.card([0, 9.4, 0], [Math.sin(a), 0, Math.cos(a)], 20, 20, 0, c, (p, i, j) => [j < 0 ? 0.6 : 1, j < 0 ? 0 : 0.55, a, j < 0 ? 0 : 0.42], () => V.unit([Math.sin(a) * 0.3, 1, Math.cos(a) * 0.3])); return s.geo(T); },
@@ -204,7 +204,7 @@ export async function createPlants(T, o = {}) {
     let calm = !!o.calm, level = "", L = null, live = [], grass = null, door = false, dead = false, asked = 0; group.name = "outside plants";
 
     /** One picture sheet, fetched once each. */
-    const picture = (name) => (pics[name] = pics[name] || new Promise((done, fail) => { const m = new Image(); m.onload = () => { const t = new T.CanvasTexture(m); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; done(t); }; m.onerror = () => { delete pics[name]; fail(new Error("the plants' picture didn't come")); }; m.src = (o.art || new URL("../art/hall/", import.meta.url).href) + name + ".webp?v=1"; }));
+    const picture = (name) => (pics[name] = pics[name] || new Promise((done, fail) => { const m = new Image(); m.onload = () => { const t = new T.CanvasTexture(m); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = name === "plants" ? 4 : 1; t.needsUpdate = true; done(t); }; m.onerror = () => { delete pics[name]; fail(new Error("the plants' picture didn't come")); }; m.src = (o.art || new URL("../art/hall/", import.meta.url).href) + name + ".webp?v=1"; }));
     const own = {}; if (o.shadows) for (const k of SHADOW_LIGHTS) own[k] = val(k === "ltc_1" || k === "ltc_2" || k === "ambientLightColor" || k === "lightProbe" ? null : []);
     const skin = (how, extra = {}, side = T.DoubleSide) => {
         const m = new T.ShaderMaterial({ uniforms: Object.assign({}, U, own, { how: val(how) }), defines: Object.assign(L.soft ? { SOFT: 1 } : {}, extra), vertexShader: o.look ? lookVert(base.lampP.value.length) : o.shadows ? VERT : VERT.replace(/#include <(common|shadowmap_pars_vertex)>\n/g, ""), fragmentShader: o.look ? lookFrag(o.look) : o.shadows ? FRAG : PLAIN, side, lights: !!o.shadows });
@@ -216,7 +216,7 @@ export async function createPlants(T, o = {}) {
     void M;
     function many(name, geo, mat, n, list, how) {
         const x = new T.InstancedMesh(geo, mat, n); x.frustumCulled = false; x.name = name; x.count = list ? list.length : 0; if (o.shadows) { x.receiveShadow = true; if (how) { x.castShadow = true; x.customDepthMaterial = depth(how); } }
-        group.add(x); live.push({ x, geo, mat, door: list ? list.filter((q) => q.door).length : 0, all: x.count }); return x;
+        group.add(x); live.push({ x, geo, mat, door: list && (name === "tree" || name === "oval" || name === "palm") ? list.filter((q) => q.door).length : 0, all: x.count }); return live[live.length - 1];
     }
     const NOM = { palm: 200, tree: 120, oval: 140, shrub: 20, flower: 20 }, HOW = { palm: [22, 7, 0], tree: [9, 2.6, 0], oval: [12, 2.4, 0], shrub: [7, 1.5, 0], flower: [16, 2, 0] };
 
@@ -230,12 +230,13 @@ export async function createPlants(T, o = {}) {
         if (L.undergrowth && lawn) for (const s of o.spots || []) if (s.kind === "tree" || s.kind === "oval" || s.kind === "palm") for (let i = 0; i < 4; i++) { const a = rnd() * TAU, r = 16 + 26 * rnd(), x = s.x + r * Math.sin(a), z = s.z + r * Math.cos(a), k = rnd(), sh = rnd(); if (k > L.undergrowth * 0.8 || lawn.thick(x, z) < 0.5) continue; spots.push(sh < 0.5 ? { kind: "shrub", x, y: lawn.floor(x, z), z, h: 9 + 9 * rnd(), turn: rnd() * TAU, hue: rnd(), door: s.door } : { kind: "flower", x, y: lawn.floor(x, z), z, h: 13 + 8 * rnd(), turn: rnd() * TAU, hue: rnd(), door: s.door }); }
         for (const kind of ["palm", "tree", "oval", "shrub", "flower"]) {
             const list = spots.filter((s) => s.kind === kind).sort((a, b) => (b.door ? 1 : 0) - (a.door ? 1 : 0)); if (!list.length) continue;   // the ones seen through the door first, so through() only has to draw fewer
-            const geo = MAKE[kind](T, L), x = many(kind, geo, skin(HOW[kind], kind === "tree" || kind === "oval" || kind === "shrub" ? { CROWN: 1 } : {}), list.length, list, kind === "flower" ? null : HOW[kind]), c = new T.Color(), w = new Float32Array(list.length * 2);
+            const geo = MAKE[kind](T, L), entry = many(kind, geo, skin(HOW[kind], kind === "tree" || kind === "oval" || kind === "shrub" ? { CROWN: 1 } : {}), list.length, list, kind === "flower" ? null : HOW[kind]), x = entry.x, c = new T.Color(), w = new Float32Array(list.length * 2);
             list.forEach((s, i) => { const k = s.h / NOM[kind], hue = s.hue == null ? 0.5 : s.hue; put(x, i, s.x, s.y || 0, s.z, s.turn || 0, k); c.setRGB(...(kind === "flower" ? [1, 1, 1] : shadeOf(hue, 0.9 + 0.2 * ((s.x * 0.37 + s.z * 0.11) % 1 + 1) % 1))); x.setColorAt(i, c); if (kind === "flower") { const b = BLOOMS[Math.floor(hue * 3.999)]; w[i * 2] = b[0]; w[i * 2 + 1] = b[1]; } else if (!(s.y > 1)) feet.push([s.x, s.y || 0, s.z, { palm: 30, tree: 62, oval: 46, shrub: 30 }[kind] * k, kind === "palm" ? 0.45 : 0.6, s.door]); });
             if (kind === "flower") geo.setAttribute("cell", new T.InstancedBufferAttribute(w, 2));
+            else Object.assign(entry, { list, wide: list.map((s) => s.h * (kind === "shrub" ? 1.3 : 0.6)), mat0: x.instanceMatrix.array.slice(), col0: x.instanceColor.array.slice(), shown: x.count });
         }
         if (L.foot && feet.length && o.foot !== false) {   // the dark under each plant
-            feet.sort((a, b) => (b[5] ? 1 : 0) - (a[5] ? 1 : 0)); const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 200, blendDst: 202, blendSrcAlpha: 200, blendDstAlpha: 201, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexShader: "varying vec2 p;varying float k;void main(){p=uv;k=instanceColor.r;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 p;varying float k;void main(){float r=length(p);if(r>1.)discard;r=1.-r;gl_FragColor=vec4(vec3(1.-k*r*r*(3.-2.*r)),1.);}" }), x = many("foot", MAKE.foot(T), m, feet.length, feet.map((q) => ({ door: q[5] }))), c = new T.Color(); x.renderOrder = -2; x.castShadow = x.receiveShadow = false; feet.forEach((q, i) => { put(x, i, q[0], q[1] + 0.7, q[2], 0, q[3], 1); x.setColorAt(i, c.setRGB(q[4] * (o.shadows ? 0.55 : 1), 0, 0)); });
+            feet.sort((a, b) => (b[5] ? 1 : 0) - (a[5] ? 1 : 0)); const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 200, blendDst: 202, blendSrcAlpha: 200, blendDstAlpha: 201, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexShader: "varying vec2 p;varying float k;void main(){p=uv;k=instanceColor.r;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 p;varying float k;void main(){float r=length(p);if(r>1.)discard;r=1.-r;gl_FragColor=vec4(vec3(1.-k*r*r*(3.-2.*r)),1.);}" }), x = many("foot", MAKE.foot(T), m, feet.length, feet.map((q) => ({ door: q[5] }))).x, c = new T.Color(); x.renderOrder = -2; x.castShadow = x.receiveShadow = false; feet.forEach((q, i) => { put(x, i, q[0], q[1] + 0.7, q[2], 0, q[3], 1); x.setColorAt(i, c.setRGB(q[4] * (o.shadows ? 0.55 : 1), 0, 0)); });
         }
         if (lawn) grass = makeGrass(); see(); at0 = null;
     }
@@ -248,26 +249,36 @@ export async function createPlants(T, o = {}) {
     }
     function makeGrass() {
         const g = { blades: null, turf: null, A: sow(L.near ? L.gap[0] : 0, 3301), B: sow(L.gap[1], 771) };
-        if (L.near) { g.blades = many("blades", MAKE.blades(T, L), skin([9, 1.2, 1], { BLADE: 1 }), L.most[0], null); g.blades.setColorAt(0, new T.Color()); } g.turf = many("turf", MAKE.turf(T), skin([9, 1.4, 1], { TURF: 1 }), L.most[1], null); g.turf.setColorAt(0, new T.Color()); return g;
+        if (L.near) { g.blades = many("blades", MAKE.blades(T, L), skin([9, 1.2, 1], { BLADE: 1 }), L.most[0], null).x; g.blades.setColorAt(0, new T.Color()); } g.turf = many("turf", MAKE.turf(T), skin([9, 1.4, 1], { TURF: 1 }), L.most[1], null).x; g.turf.setColorAt(0, new T.Color()); return g;
     }
     let at0 = null; const near = [];
     function pick(eye) {   // the squares in view, nearest first, until there is no more room
-        const look = eye.yaw == null ? null : [Math.sin(eye.yaw), Math.cos(eye.yaw)], sees = (q, far) => { const dx = q.x - eye.x, dz = q.z - eye.z, d = Math.hypot(dx, dz); return d > far + 85 || (look && d > 170 && (dx * look[0] + dz * look[1]) / d < 0.34) ? -1 : d; };
+        const sees = (q, far) => { const d = inView(q.x - eye.x, q.z - eye.z, eye, 85); return d > far + 85 ? -1 : d; };
         const fill = (x, list, lo, hi, tone) => { if (!x) return; near.length = 0; for (const q of list) { const d = sees(q, hi); if (d >= 0 && d > lo - 85) near.push([d, q]); } near.sort((a, b) => a[0] - b[0]); let n = 0; const c = x.instanceColor.array, room = x.instanceMatrix.count;
             for (const [, q] of near) { for (let i = 0; i < q.a.length && n < room; i += 6) { const a = q.a, d = Math.hypot(a[i] - eye.x, a[i + 2] - eye.z), k = ease((hi - d) / (hi * 0.22)) * (lo ? ease((d - lo * 0.62) / (lo * 0.3)) : 1); if (k < 0.06) continue; put(x, n, a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4] * mix(0.7, 1, k), a[i + 4] * k); const t = tone(a[i + 5]); c[n * 3] = t[0]; c[n * 3 + 1] = t[1]; c[n * 3 + 2] = t[2]; n++; } if (n >= room) break; }
             x.count = n; x.instanceMatrix.needsUpdate = true; x.instanceColor.needsUpdate = true; };
         fill(grass.blades, grass.A, 0, L.near, (s) => [mix(0.12, 0.25, s), mix(0.33, 0.42, s), mix(0.06, 0.085, s)]); fill(grass.turf, grass.B, L.near * (L.under || 1), L.far, (s) => [mix(1.15, 1.5, s), mix(1.3, 1.42, s), 1]);
     }
+    /** Trees, palms and shrubs: only the ones in view, nearest first, so what they hide is never painted twice. (With shadows, all of them: one behind you can still throw its shadow in front.) */
+    function arrange(eye) {
+        for (const q of live) {
+            if (!q.list) continue; const A = q.x.instanceMatrix.array, B = q.x.instanceColor.array, order = []; q.list.forEach((s, i) => { const d = eye ? inView(s.x - eye.x, s.z - eye.z, eye, o.shadows ? 1e9 : q.wide[i]) : i; if (d >= 0) order.push([d, i]); }); if (eye) order.sort((a, b) => a[0] - b[0]);
+            order.forEach(([, i], n) => { for (let k = 0; k < 16; k++) A[n * 16 + k] = q.mat0[i * 16 + k]; for (let k = 0; k < 3; k++) B[n * 3 + k] = q.col0[i * 3 + k]; }); q.shown = order.length; q.x.instanceMatrix.needsUpdate = q.x.instanceColor.needsUpdate = true;
+        }
+        see();
+    }
+    /** How far away something is, or -1 when it is behind them or well off to the side. wide: how big it is. */
+    function inView(dx, dz, eye, wide) { const d = Math.hypot(dx, dz); return eye.yaw != null && d > 90 + wide && (dx * Math.sin(eye.yaw) + dz * Math.cos(eye.yaw)) / d < 0.34 ? -1 : d; }
     /** Which of them are drawn: all, or only what shows through the hall's door. */
-    function see() { for (const q of live) { if (grass && (q.x === grass.blades || q.x === grass.turf)) { q.x.visible = !door; continue; } q.x.count = door ? q.door : q.all; q.x.visible = q.x.count > 0; } }
+    function see() { for (const q of live) { if (grass && (q.x === grass.blades || q.x === grass.turf)) { q.x.visible = !door; continue; } q.x.count = door ? q.door : q.list ? q.shown : q.all; q.x.visible = q.x.count > 0; } }
 
     const e3 = new T.Vector3(), t3 = new T.Vector3();
     const api = {
-        group, setQuality, get quality() { return level; }, setCalm(on) { calm = !!on; }, through(on) { if (door !== !!on) { door = !!on; at0 = null; see(); } },
+        group, setQuality, get quality() { return level; }, setCalm(on) { calm = !!on; }, through(on) { if (door !== !!on) { door = !!on; at0 = null; arrange(null); } },
         update(t, eye) {
             if (dead || !L) return; U.wt.value = calm ? 0 : t % 3600;
             const s = o.lamps; if (!air && s) { if (s.sun) { e3.setFromMatrixPosition(s.sun.matrixWorld); t3.setFromMatrixPosition(s.sun.target.matrixWorld); base.sunD.value.subVectors(e3, t3).normalize(); base.sunC.value.copy(s.sun.color).multiplyScalar(s.sun.intensity * 0.32); } if (s.sky) { base.skyC.value.copy(s.sky.color).multiplyScalar(s.sky.intensity * 0.32); base.lowC.value.copy(s.sky.groundColor).multiplyScalar(s.sky.intensity * 0.32); } if (s.fog) { base.fogC.value.copy(s.fog.color); if (s.fog.density) { U.fogD.value = s.fog.density; base.fogA.value = 1e8; base.fogB.value = 2e8; } else { base.fogA.value = s.fog.near; base.fogB.value = s.fog.far; } } }   // 0.32: three's own lights are divided by pi when they reach a matte surface
-            if (grass && !door && eye) { const turn = at0 && eye.yaw != null && at0.yaw != null ? Math.abs(Math.atan2(Math.sin(eye.yaw - at0.yaw), Math.cos(eye.yaw - at0.yaw))) : 0; if (!at0 || (eye.yaw == null) !== (at0.yaw == null) || turn > 0.2 || Math.hypot(eye.x - at0.x, eye.z - at0.z) > 26) { at0 = { x: eye.x, z: eye.z, yaw: eye.yaw }; pick(eye); } }
+            if (!door && eye) { const turn = at0 && eye.yaw != null && at0.yaw != null ? Math.abs(Math.atan2(Math.sin(eye.yaw - at0.yaw), Math.cos(eye.yaw - at0.yaw))) : 0; if (!at0 || (eye.yaw == null) !== (at0.yaw == null) || turn > 0.2 || Math.hypot(eye.x - at0.x, eye.z - at0.z) > 26) { at0 = { x: eye.x, z: eye.z, yaw: eye.yaw }; arrange(eye); if (grass) pick(eye); } }
         },
         info() { let draws = 0, tris = 0; const by = {}; for (const q of live) if (q.x.visible && q.x.count) { draws++; const n = q.x.count * q.geo.userData.tris; tris += n; by[q.x.name] = [q.x.count, n]; } return { quality: level, draws, tris, by, blades: grass && grass.blades ? grass.blades.count * (L.blades || 0) : 0 }; },
         dispose() { if (dead) return; dead = true; clear(); for (const p of Object.values(pics)) p.then((t) => t.dispose(), () => { /* it never came */ }); if (group.parent) group.parent.remove(group); },
