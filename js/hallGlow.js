@@ -62,8 +62,6 @@ export function makeGlow(T, o) {
         if (isCab(s)) { const h = halfOf(s); foot(s, 0, -3.3, h - 3, 26, 2, 46, 0.94); const [e, f] = facing(s.yaw); offAt[i] = feet.length; feet.push([[s.x + e * 13.5, 129.2, s.z + f * 13.5], [f, 0, -e], [e * 0.166, 0.986, f * 0.166], 2 * (h - 5), 16, [h - 5, 8, 0, 0]]); }
         else if (s.kind === "board") { foot(s, 0, 32, 50, 16, 6, 46, 0.92); for (const q of [1, -1]) foot(s, q * 124, 0, 11, 11, 2, 16, 0.8); }
         else if (s.kind === "gate") { foot(s, 0, 0, 0, 0, 76, 26, 0.85); foot(s, 60, 50, 0, 0, 9, 12, 0.7); }   // the round steps, and the small sign beside them
-        else if (s.kind === "podium") { foot(s, 0, 0, 0, 0, 46, 40, 0.85); foot(s, 0, -39, 46, 8, 2, 28, 0.8); }   // the round steps, and the arch behind them
-        else if (s.kind === "store") foot(s, 0, -3, 71, 33, 1, 42, 0.92);
         else if (s.kind === "case") foot(s, 0, 7, 67, 19, 1, 42, 0.92);   // it stands 6 out from its spot (js/hallYours.js)
         else if (s.kind === "show") { foot(s, 0, -3, 62, 1, 0, 34, 0.42); for (const q of [1, -1]) foot(s, q * 44, -3, 0, 0, 13, 14, 0.85); }   // the display is up in the air: only its two feet stand in the dark
         else foot(s, 0, 0, 38, 11, 4, 32, 0.92);
@@ -97,15 +95,11 @@ export function makeGlow(T, o) {
             lay({ m: at(0, 82, -3), a: ax, b: up, w: 236, h: 236, k: [0, 0, 0, 62], c, s: i, open: [0.2, 0.5, 0.26], back: 1 });             // round the ring
             lay({ m: at(0, 0.8, 0), a: E1, b: E3, w: 208, h: 208, k: [0, 0, 0, 72], c: AM, v: 0.2 });                                       // the amber line round its steps
             lay({ m: [Math.sign(s.x) * (X - 9.7), 88, 63 - Z], a: up, b: [0, 0, 1], w: 190, h: 122, k: [-1, 0.62, 0.22, 1.6], c, open: [0.16, 0.42, 0.18] });     // the wall beside it (behind it is a window)
-        } else if (s.kind === "podium") {
-            lay({ m: at(0, 0.95, 0), a: E1, b: E3, w: 236, h: 236, k: [0, 0, 0, 46], c, v: 0.46 });                                         // the light line round its steps
-            lay({ m: at(0, 74, -43), a: ax, b: up, w: 2 * (46 + 44), h: 2 * (70 + 44), k: [0, 0, 24, 43], c, s: i, v: 0.34, back: 1 });       // round the arch
-            lay({ m: [Math.sign(s.x) * (X - 9.7), 112, at(0, 0, -50)[2]], a: [0, 0, 1], b: up, w: 2 * (56 + 74), h: 2 * (72 + 62), k: [1, 24, 60, 20], c, v: 0.26 });    // the wall behind it, up to the words
         } else if (s.kind === "show") {
             floorFan(4, 138, 104, [0.62, 0.2, 1.7], { v: 0.4 }); lay({ m: [Math.sign(s.x) * (X - 9.7), 106.5, s.z], a: [0, 0, 1], b: up, w: 2 * (65 + 50), h: 2 * (51 + 50), k: [0, 58, 44, 7], c, s: i, v: 0.5, back: 1 });   // what the picture throws down, and on the wall round it
-        } else if (s.kind === "store" || s.kind === "case") {
-            const shop = s.kind === "store", tall = shop ? 168 : 154, w = shop ? 73 : 71;
-            floorFan(shop ? 30 : 17, 148, shop ? 124 : 116, [0.6, 0.18, 1.7], { v: shop ? 0.56 : 0.48 }); lay({ m: [s.x, tall / 2, Z - 9.7], a: E1, b: up, w: 2 * (w + 48), h: 2 * (tall / 2 + 48), k: [0, w - 3, tall / 2 - 3, 3], c, s: i, v: 0.36, back: 1 });   // out from the lit shelves, and on the wall round them
+        } else if (s.kind === "case") {
+            const tall = 154, w = 71;
+            floorFan(17, 148, 116, [0.6, 0.18, 1.7], { v: 0.48 }); lay({ m: [s.x, tall / 2, Z - 9.7], a: E1, b: up, w: 2 * (w + 48), h: 2 * (tall / 2 + 48), k: [0, w - 3, tall / 2 - 3, 3], c, s: i, v: 0.36, back: 1 });   // out from the lit shelves, and on the wall round them
         } else if (s.kind !== "door") { floorFan(10, 130, 74, [0.6, 0.22, 1.7], { c: rich(SKY), v: 0.26 }); lay({ m: at(0, 86, -8), a: ax, b: up, w: 2 * (41 + 34), h: 2 * (85 + 34), k: [0, 35, 78, 6], c: AM, v: 0.2 }); }
     });
     // the hall itself: the neon on the walls, the strips along them, the two ring lamps

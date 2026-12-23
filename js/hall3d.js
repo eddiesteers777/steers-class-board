@@ -114,7 +114,7 @@ async function build(box, o, way) {
     }
     const land = ground(SOLID, { x1: X - 34, z0: 40 - Z, z1: Z - 30, me: 16 });
     // the pet (or the small light) that knows what is due. Their character is in the Wardrobe
-    const you = o.data.you || null, crew = makeCrew(T, { scene, mats, calm, land, me: null, home: { x: -84, z: 200 }, C }); ends.push(() => crew.end()); if (you) crew.dress(you);
+    const you = o.data.you || null, crew = makeCrew(T, { scene, mats, calm, land, home: { x: -84, z: 200 }, C }); ends.push(() => crew.end()); if (you) crew.dress(you);
 
     /* ---------- where you are ---------- */
     const P = { x: HOME.x, z: HOME.z, y: EYE, yaw: HOME.yaw, pitch: HOME.pitch, vx: 0, vz: 0, fov: 0, sx: 0, sy: 0 }, keys = new Set(), stick = { x: 0, y: 0 }, set = { look: 1, wide: 66, jump: calm };   // fov 0: as wide as the student likes it
@@ -342,7 +342,7 @@ async function build(box, o, way) {
         const two = twoRooms(); if (ward && (two || R !== HALL)) ward.tick(dt, t, P, { aspect: aspect(), here: R !== HALL, low, dock: dock || "", near: near ? near.id : "", inside, trying: !!trying, calm: set.jump }); if (doors) { doors.step(dt); if (R !== HALL && !two) { paintOut(dt, quiet, false); return; } }
         // the tiles under you light up, like the waiting room
         tiles.spot(tiles.at(P.x, P.z), C.am, 0.5); tiles.tick(dt, t, calm); places.tick(t);
-        lead.on = !!(go && go.way && sit); if (lead.on) { lead.k = go.k; lead.len = go.way.len; lead.at = go.way.at; } crew.step(dt, t, P, aspect(), !!inside || (!!dock && !sit), lead, sit);
+        lead.on = !!(go && go.way && sit); if (lead.on) { lead.k = go.k; lead.len = go.way.len; lead.at = go.way.at; } crew.step(dt, t, P, aspect(), R !== HALL || !!inside || (!!dock && !sit), lead, sit);
         // squash, stretch, settle; and the little sculpture on top goes along with it
         BN.fill(0); let slot = 0; for (const q of screens) {
             q.bt += dt; const a = q.bt < 1.4 ? q.amp * Math.exp(-4.6 * q.bt) * Math.sin(17 * q.bt) : 0; if (Math.abs(a) > 0.0006 && slot < 8) { BN[slot] = q.s.x; BN[slot + 1] = q.s.z; BN[slot + 2] = q.s.wide ? 5200 : 2900; BN[slot + 3] = a; slot += 4; }

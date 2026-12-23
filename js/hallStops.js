@@ -14,7 +14,7 @@ export const X = 308, Z = 476, TOP = 300, EYE = 94, WALK = 235, TURN = 1.9;
 /* yaw: which way it faces (0 is south, toward the door). at: where you stand. fit: how much of it fills the view (w, h, its middle).
    view, win: stand this many degrees off to the side, up close, or further back while it pays out. wide: a machine's width when it isn't 64.
    duo: a machine for two, not one of the seven games. kind: cab (a machine), gate, board, wall (the Game list), show (a lit display on a
-   stand), podium, store, case.
+   stand), case, door. Nothing stands in both rooms: the character, the Store and all there is to wear are only in the Wardrobe (Eddie, Dec 23).
    Skill games stand on the left (x under 0), board games on the right. The Game list faces the door, just past the last machine, so
    you can read all of it from where you come in. */
 const ALL = [

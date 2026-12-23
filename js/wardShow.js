@@ -62,7 +62,7 @@ export async function makeShow(T, x) {
         const q = new T.BufferGeometry(), of = (L) => new T.BufferAttribute(new ix.constructor(L), 1); for (const k in me.geo.attributes) q.setAttribute(k, me.geo.attributes[k]); q.setIndex(of(b)); me.geo.setIndex(of(a)); me.clear = q;
     }
     const first = String((x.you && x.you.look) || Buddy.stringify(Buddy.parse(""))), hero = person(first, STAGE, scene, 512); await rest(); const star = person(first, FINE, scene, 512); await rest();
-    const self = person(first, PLAIN, glass), h2 = mesh(self.geo, hero.mat, glass), all = [hero, star, self]; h2.position.set(...O); await rest();   // h2: the one on the stage, as the mirror shows it
+    const self = person(first, PLAIN, glass), all = [hero, star, self]; await rest();
     const who = () => (trying ? star : hero);
 
     /* ---------- what they wear, hold and keep, and the plate that turns under them: one shape with moving parts ---------- */
@@ -76,14 +76,14 @@ export async function makeShow(T, x) {
             set(out, b, hop, t, pets) { let i = base ? 1 : 0; for (const q of Q) { q.tick(t); if (!q.pet) { onThem(q, b, hop, t); M2.multiplyMatrices(root, q.at.matrix); } for (const [part] of q.list) if (i < PARTS) out[i++].multiplyMatrices(q.pet ? pets : M2, part); } } };
     }
     const kept = (v, base, to) => { let b = bundle(v.hd, v.hn, v.pet, base); const at = b.at, m = coat(T, at), k = { get b() { return b; }, at, x: to.map((q) => mesh(b.g, m, q)), wear(n) { const old = b; b = bundle(n.hd, n.hn, n.pet, base); k.x.forEach((q) => { q.geometry = b.g; }); old.g.dispose(); } }; mine.push(() => { b.g.dispose(); m.dispose(); }); return k; };
-    const things = kept({}, stage.dish, [scene, glass]), mySet = kept({}, null, [glass]);
+    const things = kept({}, stage.dish, [scene]), dish = kept({}, stage.dish, [glass]), mySet = kept({}, null, [glass]);   // dish: the empty stage, as the mirror shows it
 
     /* ---------- the mirror: a pane of glass, and the shut doors behind you ---------- */
     const pane = makePane(T), dr = makeDoors(T, { C: x.C }); scene.add(pane.x); glass.add(dr.x); mine.push(() => { scene.remove(pane.x); pane.end(); dr.end(); });
 
     /* ---------- an aura's floating bits (js/buddy3d.js), round them, round them in the mirror and round you; and the sparkle of something new ---------- */
     const glow = x.mats("glow"), tone = new T.Color(), many = (n, to, twin) => { const q = new T.InstancedMesh(twin ? twin.geometry : geo(T, BIT.ball([1, 1, 1])), glow, n); q.frustumCulled = false; q.visible = false; if (twin) { q.instanceMatrix = twin.instanceMatrix; q.instanceColor = twin.instanceColor; } else for (let i = 0; i < n; i++) { q.setMatrixAt(i, M2.makeScale(0, 0, 0)); q.setColorAt(i, tone.setRGB(1, 1, 1)); } to.add(q); mine.push(() => { to.remove(q); if (!twin) q.geometry.dispose(); q.dispose(); }); return q; };
-    const BITS = 12, bits = many(BITS, scene), bits2 = many(BITS, glass, bits), bits3 = many(BITS, glass, bits), auras = [bits, bits2, bits3]; let aura = null; bits.position.set(...O); bits2.position.set(...O);
+    const BITS = 12, bits = many(BITS, scene), bits3 = many(BITS, glass, bits), auras = [bits, bits3]; let aura = null; bits.position.set(...O);
     function halo(id) {
         const A = AURA[id]; aura = A ? { shape: A[0], up: A[2] === "rise", c: rgb(A[3]) } : null; const c = aura ? aura.c : [0, 0, 0]; all.forEach((q) => q.uni.uGlow.value.setRGB(c[0] * 0.3, c[1] * 0.3, c[2] * 0.3)); soft.shade(2, c, A ? 0.3 : 0); if (!A) return;
         const g = geo(T, BIT[A[0]]([1, 1, 1])); bits.geometry.dispose(); auras.forEach((q) => { q.geometry = g; }); A[1].map(rgb).forEach((k, i, L) => { for (let n = i; n < BITS; n += L.length) bits.setColorAt(n, tone.setRGB(...k)); }); bits.instanceColor.needsUpdate = true;
@@ -106,8 +106,8 @@ export async function makeShow(T, x) {
         if (!stars.visible && !live.some((q) => q.on)) return; let any = false; const F = turned(WORLD, [0, Math.atan2(P.x - O[0], P.z - O[2]) / D2R, 0]), e = Math.exp(-2.2 * dt);
         live.forEach((q, i) => { let k = 0; if (q.on) { q.t += dt; const u = q.t / q.life; if (u >= 1) q.on = false; else if (u > 0) { q.vx *= e; q.vz *= e; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; k = q.k * Math.sin(Math.PI * Math.sqrt(u)); } any = any || q.on; } put(stars, i, k ? [q.x, q.y, q.z] : O, k ? turned(F, [0, 0, q.a + q.spin * q.t]) : WORLD, k || 0.0001); }); stars.visible = any; stars.instanceMatrix.needsUpdate = true;
     }
-    const soft = softs(T, scene, 3), soft2 = softs(T, glass, 2); mine.push(() => { soft.end(); soft2.end(); });   // 0 theirs, 1 the pet's, 2 the aura's light round their feet. In the mirror: 0 yours, 1 theirs
-    soft.flat(0, O[0], O[1] + 0.35, O[2], 44, 40, 0.75); soft2.flat(1, O[0], O[1] + 0.35, O[2], 44, 40, 0.75); soft.flat(2, O[0], O[1] + 0.3, O[2], 92, 92, 0);
+    const soft = softs(T, scene, 3), soft2 = softs(T, glass, 1); mine.push(() => { soft.end(); soft2.end(); });   // 0 theirs, 1 the pet's, 2 the aura's light round their feet. In the mirror: 0 yours
+    soft.flat(0, O[0], O[1] + 0.35, O[2], 44, 40, 0.75); soft.flat(2, O[0], O[1] + 0.3, O[2], 92, 92, 0);
 
     /* ---------- putting on what they have, or what they are trying ---------- */
     const on = { look: first, pet: "", hd: "", hn: "", au: "" }, own = { hd: "", hn: "" }, KEYS = Object.keys(on); let goal = null, trying = false, still = calm, now = 0, made = -9;
@@ -116,7 +116,7 @@ export async function makeShow(T, x) {
     /** Make what is different between what they have on and the goal. quiet: no turn, no sparkle. */
     function apply(quiet) {
         if (!goal) return; const v = goal, w = who(), p = Buddy.parse(on.look), q = Buddy.parse(v.look), news = Object.keys(AT).filter((k) => p[k] !== q[k]), is = (k) => on[k] !== v[k]; goal = null; made = now; let spot = null, spin = false;
-        w.wear(v.look); if (!trying) { self.wear(v.look); h2.geometry = self.geo; } if (news.length) { spot = [O[0], O[1] + AT[news[0]], O[2]]; spin = news.some((k) => SPIN.includes(k)); }
+        w.wear(v.look); if (!trying) self.wear(v.look); if (news.length) { spot = [O[0], O[1] + AT[news[0]], O[2]]; spin = news.some((k) => SPIN.includes(k)); }
         if (is("hd") || is("hn") || is("pet")) { if (is("pet") && v.pet && !quiet) { pop.at = now; if (!spot) spot = [O[0] + PET.x, O[1] + 14, O[2] + PET.z, 15]; } if ((is("hd") && v.hd) || (is("hn") && v.hn)) { spin = true; spot = v.hd && is("hd") ? [O[0], O[1] + 100, O[2]] : [...hand(), 10]; } things.wear(v); }
         if (is("au")) { halo(v.au); if (v.au && !spot) spot = [O[0], O[1] + 46, O[2], 34]; } if (!trying && (own.hd !== v.hd || own.hn !== v.hn)) { own.hd = v.hd; own.hn = v.hn; mySet.wear(own); } Object.assign(on, v); high = 0; if (quiet || still) return;
         if (spot) sparkle(spot, spot[3] || 21); if (spin && now - whirl.at > 0.5) whirl.at = now; if (spin || news.length) play("hop");
@@ -135,14 +135,14 @@ export async function makeShow(T, x) {
     /** How far their head turns toward you, side to side and up or down. look: the way their body faces. */
     const nick = (P, look, amount) => { const f = near(Math.atan2(P.x - O[0], P.z - O[2]) / D2R - look), k = smooth((140 - Math.abs(f)) / 45) * amount; return [clamp(f, -56, 56) * 0.82 * k, clamp(-Math.atan2(P.y - (O[1] + 78), Math.max(40, Math.hypot(P.x - O[0], P.z - O[2]))) / D2R, -18, 24) * 0.7 * k]; };
     /** On a phone you stand so far back from the Store that they would be in the way: they step out of it (0 gone, 1 here) while you stand there. */
-    let here = 1; const blocks = (P, at) => { const s = at.aspect < 1 && at.dock && at.dock !== "me" && !trying ? x.stops.find((q) => q.id === at.dock) : null; if (!s) return false; const a = s.x - P.x, b = s.z - P.z, l = Math.hypot(a, b) || 1, u = ((O[0] - P.x) * a + (O[2] - P.z) * b) / l, off = Math.abs((O[0] - P.x) * b - (O[2] - P.z) * a) / l; return u > -40 && u < Math.min(l, 170) && off < 55; };
+    let here = 1, home = false; const blocks = (P, at) => { const s = at.aspect < 1 && at.dock && at.dock !== "me" && !trying ? x.stops.find((q) => q.id === at.dock) : null; if (!s) return false; const a = s.x - P.x, b = s.z - P.z, l = Math.hypot(a, b) || 1, u = ((O[0] - P.x) * a + (O[2] - P.z) * b) / l, off = Math.abs((O[0] - P.x) * b - (O[2] - P.z) * a) / l; return u > -40 && u < Math.min(l, 170) && off < 55; };
     function body(dt, t, P) {   // the one on the stage, with their pet and all they wear
         const m = Buddy.MOVES[act.m], mt = t - act.at, busy = !!m && mt <= m.dur; if (m && !busy) act.m = ""; const u = clamp((t - whirl.at) / 0.8, 0, 1), turn = yaw.at + (u < 1 ? 360 * (1 - Math.pow(1 - u, 3)) - 360 : 0), q = Buddy.poseAt(busy ? act.m : "", mt, still ? STILL : t);
         const [ny, nx] = nick(P, yaw.at, busy || u < 0.8 || still ? 0 : 1), e = still ? 1 : 1 - Math.exp(-5 * dt); act.neck += (ny - act.neck) * e; act.nod += (nx - act.nod) * e; q.neck = [q.neck[0] + act.nod, q.neck[1] + act.neck, q.neck[2]];
         if (!still && dt > 0) { const w = clamp(near(turn - (pose.turn == null ? turn : pose.turn)) / Math.max(dt, 0.01), -600, 600), v = pose.pos ? q.pos.map((k, i) => clamp((-(k - pose.pos[i]) / Math.max(dt, 0.01)) * 0.09, -5, 5)) : [0, 0, 0], d = Math.min(dt, 0.05); v[0] += clamp(w * 0.011, -5, 5); for (let i = 0; i < 3; i++) { lagV[i] += (60 * (v[i] - lag[i]) - 8 * lagV[i]) * d; lag[i] = clamp(lag[i] + lagV[i] * d, -7, 7); } } pose.pos = q.pos.slice(); pose.turn = turn;   // hair and capes trail behind a hop or a turn
-        const w = who(), b = w.set(things.b.held ? holding(q) : q, still ? 0.4 : t, lag); for (const m of [w.x, w.pane, h2]) { m.rotation.y = turn * D2R; m.scale.setScalar(here); } root.makeRotationY(turn * D2R).scale(tmp.setScalar(here)).setPosition(...O); things.at[0].makeRotationY(yaw.at * D2R).setPosition(ST.x, ST.y, ST.z);
+        const w = who(), b = w.set(things.b.held ? holding(q) : q, still ? 0.4 : t, lag); for (const m of [w.x, w.pane]) { m.rotation.y = turn * D2R; m.scale.setScalar(here); } root.makeRotationY(turn * D2R).scale(tmp.setScalar(here)).setPosition(...O); things.at[0].makeRotationY(yaw.at * D2R).setPosition(ST.x, ST.y, ST.z); dish.at[0].copy(things.at[0]);
         const p = things.b.pet; if (!p) soft.flat(1, 0, -9, 0, 0.001, 0.001, 0); else {
-            const fly = FLY.has(p.id), s = still ? 1 : clamp((t - pop.at) / 0.5, 0, 1), k = here * PET.k * (s < 1 ? 1.12 * Math.sin(s * 1.885) + 0.001 : 1), hops = !!(p.moves && p.moves.hop), y = still ? (fly ? 16 : 0) : fly ? 16 + 2.6 * Math.sin(t * 1.9) : (hops ? Math.pow(Math.abs(Math.sin(t * 2.3)), 0.8) * 5 : Math.max(0, Math.sin(t * 1.15)) ** 8 * 4), to = Math.atan2(P.x - (O[0] + PET.x), P.z - (O[2] + PET.z)); petAt.position.set(O[0] + PET.x, ST.y + 0.3 + y, O[2] + PET.z); petAt.rotation.set(0, Math.PI + clamp(wrap(to - Math.PI), -1.1, 1.1) + (still ? 0 : 0.14 * Math.sin(t * 0.9)), p.moves && p.moves.sway && !still ? 0.08 * Math.sin(t * 3) : 0); petAt.scale.setScalar(k); petAt.updateMatrix(); soft.flat(1, O[0] + PET.x, O[1] + 0.35, O[2] + PET.z, 27 * k, 25 * k, fly ? 0.4 : 0.7);
+            const fly = FLY.has(p.id), s = still ? 1 : clamp((t - pop.at) / 0.5, 0, 1), k = (home ? 1 : 0.001) * here * PET.k * (s < 1 ? 1.12 * Math.sin(s * 1.885) + 0.001 : 1), hops = !!(p.moves && p.moves.hop), y = still ? (fly ? 16 : 0) : fly ? 16 + 2.6 * Math.sin(t * 1.9) : (hops ? Math.pow(Math.abs(Math.sin(t * 2.3)), 0.8) * 5 : Math.max(0, Math.sin(t * 1.15)) ** 8 * 4), to = Math.atan2(P.x - (O[0] + PET.x), P.z - (O[2] + PET.z)); petAt.position.set(O[0] + PET.x, ST.y + 0.3 + y, O[2] + PET.z); petAt.rotation.set(0, Math.PI + clamp(wrap(to - Math.PI), -1.1, 1.1) + (still ? 0 : 0.14 * Math.sin(t * 0.9)), p.moves && p.moves.sway && !still ? 0.08 * Math.sin(t * 3) : 0); petAt.scale.setScalar(k); petAt.updateMatrix(); soft.flat(1, O[0] + PET.x, O[1] + 0.35, O[2] + PET.z, 27 * k, 25 * k, fly ? 0.4 : 0.7);
         }
         things.b.set(things.at, b, LIFT(w.o), still ? 0.6 : t, petAt.matrix); if (aura) float(still ? 0.6 : t);
     }
@@ -181,14 +181,16 @@ export async function makeShow(T, x) {
 
             /* the mirror: covered while you try things on and from the hall, and only as much of it as you could see */
             const want = at.here && at.low < 0.02 ? 0 : 1; cover = still || jump ? want : clamp(cover + (want ? dt : -dt) / 0.45, 0, 1); pane.set(smooth(cover)); pane.x.visible = seeGlass; const g = seeGlass && cover < 1; glass.visible = g;
-            const them = g && !trying && through(P, O[0], O[2], 60), you = g && through(P, P.x, P.z, 34); dr.x.visible = g && through(P, 0, W.N, 60);
+            const you = g && through(P, P.x, P.z, 34);   // the mirror shows you and an empty stage behind you: you stepped down to look, and there is never a second one of you in it
+            dish.x[0].visible = g && through(P, O[0], O[2], 60); dr.x.visible = g && through(P, 0, W.N, 60);
             here = calm || still || jump ? (blocks(P, at) ? 0.001 : 1) : clamp(here + (blocks(P, at) ? -dt : dt) / 0.3, 0.001, 1); const show = see && here > 0.01;
-            hero.show(show && !trying); star.show(show && trying); soft.x.visible = show; things.x[0].visible = see; bits.visible = show && !!aura; h2.visible = things.x[1].visible = them; bits2.visible = them && !!aura; self.show(you); mySet.x[0].visible = you && mySet.b.on; bits3.visible = you && !!aura; soft2.x.visible = you || them;
-            const key = still && [trying, on.look, on.hd, on.hn, on.pet, on.au, yaw.at, Math.round(d)].join(); if ((see || them) && (!still || pose.key !== key)) { body(dt, t, P); pose.key = key; } if (you) me(dt, t, P, far); else { step += far / 82; stride = far > 0.5 ? 1 : 0; } drift(dt, P);
+            hero.show(show && !trying); star.show(show && trying); soft.x.visible = show; things.x[0].visible = see; bits.visible = show && !!aura; self.show(you); mySet.x[0].visible = you && mySet.b.on; bits3.visible = you && !!aura; soft2.x.visible = you;
+            if (home !== !!at.here) { home = !!at.here; pop.at = t; }   // their pet is never in two places: out in the hall it is with them (js/hallCrew.js), and it hops up beside the stage as they come in
+            const key = still && [home, trying, on.look, on.hd, on.hn, on.pet, on.au, yaw.at, Math.round(d)].join(); if ((see || dish.x[0].visible) && (!still || pose.key !== key)) { body(dt, t, P); pose.key = key; } if (you) me(dt, t, P, far); else { step += far / 82; stride = far > 0.5 ? 1 : 0; } drift(dt, P);
         },
         /** The lights go down while they try things on: the glass goes with them. */
         dim(k) { pane.x.material.color.setScalar(1 - 0.55 * k); },
-        info: () => ({ look: on.look, trying, turned: Math.round(yaw.at), stars: live.filter((q) => q.on).length, cover: +cover.toFixed(2), shows: [pane.x, who().x, h2, self.x].map((q) => +q.visible).join("") }),
+        info: () => ({ look: on.look, pet: home && things.x[0].visible ? on.pet : "", trying, turned: Math.round(yaw.at), stars: live.filter((q) => q.on).length, cover: +cover.toFixed(2), shows: [pane.x, who().x, self.x].map((q) => +q.visible).join("") }),
         end() { mine.splice(0).reverse().forEach((f) => { try { f(); } catch { /* already gone */ } }); },
     };
 }

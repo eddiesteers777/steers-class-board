@@ -1,12 +1,11 @@
 /* The painted signs of the student's own places and the class game's gate (js/hallYours.js builds what they hang on).
-   yourSigns(sh, has(id), { you, open }) -> { rects by name: work, path, store, till, head and nums (My stats), tags (the Store's name cards), cups (the
-   trophy case's), names (two titles), cone, pool, white, coin, sign and lamp (the gate's); paint(name, v): paint one again with new numbers }.
+   yourSigns(sh, has(id), { you, open }) -> { rects by name: work, path, head and nums (My stats), cups (the trophy case's), cone, pool,
+   white, sign and lamp (the gate's); paint(name, v): paint one again with new numbers }.
    Only what is standing gets a picture; with nothing standing the sheet stays empty. yourLights(ns, has) -> soft lights and glass, on the sheet for light.
    Everything here is the student's real data: it can be long, empty, zero or huge, so every line of words is made to fit before it is drawn. */
 import { fits } from "./hallSigns.js?v=4";
-import { item } from "./storeCore.js?v=2";
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2;
-const LT = "#B9D3EE", AM = "#F2B33D", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DEEP = "#0B2559", SOFT = "#4A5B7C", GOLD = [[0, "#FFD982"], [0.5, AM], [1, "#D98E1C"]];
+const LT = "#B9D3EE", AM = "#F2B33D", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DEEP = "#0B2559", SOFT = "#4A5B7C";
 const part = (r, W, H, x, y, w, h) => { const u = (r.u1 - r.u0) / W, v = (r.v1 - r.v0) / H; return { u0: r.u0 + x * u, u1: r.u0 + (x + w) * u, v1: r.v1 - y * v, v0: r.v1 - (y + h) * v }; };
 const font = (g, wt, s, f = FB) => { g.font = wt + " " + s + "px " + f; }, many = (n) => Math.max(0, Math.floor(+n || 0)).toLocaleString("en-US");
 const box = (g, x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
@@ -37,7 +36,6 @@ const PIC = {
     clock(g, c) { g.strokeStyle = c; g.lineWidth = 10; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.arc(0, 0, 38, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 2); g.lineTo(15, 12); g.stroke(); },
     check(g, c) { g.strokeStyle = c; g.lineWidth = 15; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(-30, 2); g.lineTo(-8, 25); g.lineTo(32, -24); g.stroke(); },
     cup(g, c) { g.fillStyle = g.strokeStyle = c; g.lineWidth = 8; g.lineJoin = g.lineCap = "round"; g.beginPath(); g.moveTo(-26, -40); g.lineTo(26, -40); g.lineTo(23, -10); g.quadraticCurveTo(18, 12, 0, 14); g.quadraticCurveTo(-18, 12, -23, -10); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-28, -32); g.quadraticCurveTo(-46, -30, -42, -14); g.quadraticCurveTo(-38, -2, -22, -2); g.moveTo(28, -32); g.quadraticCurveTo(46, -30, 42, -14); g.quadraticCurveTo(38, -2, 22, -2); g.stroke(); g.fillRect(-5, 12, 10, 16); g.beginPath(); g.roundRect(-22, 27, 44, 14, 4); g.fill(); },
-    coin(g, c) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, 44, 0, TAU); g.fill(); g.strokeStyle = "rgba(27,19,0,.42)"; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 33, 0, TAU); g.stroke(); g.fillStyle = "rgba(27,19,0,.75)"; star(g, 20); g.fill(); },
 };
 const pic = (g, id, x, y, s, c) => { g.save(); g.translate(x, y); g.scale(s / 100, s / 100); PIC[id](g, c); g.restore(); };
 
@@ -83,7 +81,7 @@ function path(g, w, h, you) {
     });
 }
 
-/* ---------- the trophy case and the Store ---------- */
+/* ---------- the trophy case ---------- */
 /** How many locks are cracked, and the cups that shows: the first four, or with more than four the four newest. from: how many came before them. */
 export const locks = (S) => { const got = Math.max(0, Math.floor(+(S && S.lv) || 0)); return { got, from: Math.max(0, got - 4) }; };
 const nth = (n) => many(n) + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
@@ -98,15 +96,6 @@ function nums(g, w, h, you) {
     if (!L.some(([n]) => +n > 0)) { pic(g, "star", 84, h / 2, 56, AM); pic(g, "star", w - 84, h / 2, 56, AM); mid(g, fits(g, "Play a game and your numbers start here", w - 270, 50, 700), w / 2, h / 2, "#FFFFFF"); return; }
     L.forEach(([n, one, more], i) => { const x = cw * (i + 0.5); if (i) { g.fillStyle = "rgba(185,211,238,.25)"; g.fillRect(cw * i - 1.5, 24, 3, h - 48); } mid(g, fits(g, many(n), cw - 36, 70, 800, FT, 34), x, 45, AM); mid(g, fits(g, +n === 1 ? one : more, cw - 24, 35, 600), x, 105, "#E6EFFB"); });
 }
-function store(g, w, h, you) {
-    const n = +you.tokens || 0, t = many(n) + (n === 1 ? " token" : " tokens"); g.fillStyle = down(g, h, GOLD); g.fillRect(0, 0, w, h); font(g, 800, 112, FT); mid(g, "Store", 46, h / 2, INK, "left");
-    const s = fits(g, t, w - 640, 54, 700), tw = g.measureText(s).width, x = w - 40 - tw - 122; box(g, x, 22, tw + 122, h - 44, 46, "rgba(27,19,0,.86)"); pic(g, "coin", x + 48, h / 2, 62, AM); mid(g, s, w - 70, h / 2, "#FFE3A6", "right");
-}
-/** The till's little screen. */
-function till(g, w, h, you) {
-    const n = +you.tokens || 0; g.fillStyle = "#050F2A"; g.fillRect(0, 0, w, h); box(g, 6, 6, w - 12, h - 12, 12, DEEP); font(g, 600, 26); mid(g, "You have", w / 2, 32, LT); const t = fits(g, many(n), 116, 62, 800, FT, 30), nw = g.measureText(t).width, x = (w - nw - 50) / 2;
-    pic(g, "coin", x + 21, 78, 42, AM); mid(g, t, x + 50, 78, "#FFFFFF", "left"); font(g, 600, 26); mid(g, n === 1 ? "token" : "tokens", w / 2, 121, LT);
-}
 /** Is a class game open right now? Under the words, the color of the light round the sign: the 3D frame reads it, so it turns with the words. */
 const signH = 208, sign = (g, w, h, open) => {
     g.fillStyle = down(g, signH, [[0, "#16418C"], [1, "#0A1F4F"]]); g.fillRect(0, 0, w, signH); g.fillStyle = open ? GR : "#5C7198"; g.fillRect(0, signH, w, h - signH); g.fillStyle = open ? GR : "#8096BC"; g.beginPath(); g.arc(50, 70, 16, 0, TAU); g.fill(); if (open) { g.strokeStyle = "rgba(70,208,138,.4)"; g.lineWidth = 10; g.beginPath(); g.arc(50, 70, 24, 0, TAU); g.stroke(); }
@@ -114,42 +103,35 @@ const signH = 208, sign = (g, w, h, open) => {
 };
 
 /* ---------- the small pictures, all on one: [x, y, w, h] ---------- */
-/** Store shelves, bottom to top. Auras are glowing balls, pets are 3D (js/pets3d.js). Their names are the Store's own. */
-export const SHELF = [[["au-glow", "sky", "#5FB4FF"], ["au-leaf", "gr", "#46D08A"], ["au-fire", "fire", "#FF7A3D"], ["au-storm", "pur", "#A98BFF"]], [["pe-cat"], ["pe-dragon"], ["pe-fox"], ["pe-penguin"]], [["pe-owl"], ["pe-octo"], ["pe-bunny"], ["pe-frog"]]];
-const nameOf = (id) => (item(id) || [])[3] || "", BITS = { cone: [0, 0, 120, 140], pool: [128, 0, 120, 100], white: [140, 112, 16, 16], coin: [256, 0, 96, 96], title0: [360, 0, 240, 58], title1: [360, 66, 240, 58] };
+const BITS = { cone: [0, 0, 120, 140], pool: [128, 0, 120, 100], white: [140, 112, 16, 16] };
 function bits(g) {
     const on = (k, f) => { const [x, y, w, h] = BITS[k]; g.save(); g.beginPath(); g.rect(x - 4, y - 4, w + 8, h + 8); g.clip(); g.translate(x, y); f(w, h); g.restore(); };
     on("white", () => { g.fillStyle = "#fff"; g.fillRect(-9, -9, 40, 40); });
     // a lamp's light on the back of a shelf, and on the shelf under each thing (with its own soft shadow)
     on("cone", (w, h) => { g.fillStyle = down(g, h, [[0, "#3A6BB8"], [0.35, "#20509F"], [1, "#0E2A60"]]); g.fillRect(-4, -4, w + 8, h + 8); g.globalCompositeOperation = "lighter"; for (const [k, a] of [[1, 0.15], [0.7, 0.16], [0.42, 0.18]]) { const q = g.createRadialGradient(w / 2, -6, 0, w / 2, 40, h * 0.95 * k); q.addColorStop(0, "rgba(255,236,196," + a + ")"); q.addColorStop(1, "rgba(255,236,196,0)"); g.fillStyle = q; g.fillRect(-4, -4, w + 8, h + 8); } });
     on("pool", (w, h) => { g.fillStyle = "#21488C"; g.fillRect(-4, -4, w + 8, h + 8); g.save(); g.translate(w / 2, h / 2); g.scale(1, h / w); const q = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.52); q.addColorStop(0, "#0A1C48"); q.addColorStop(0.36, "#123068"); q.addColorStop(0.6, "#7FA6DC"); q.addColorStop(1, "#21488C"); g.fillStyle = q; g.fillRect(-w, -w, w * 2, w * 2); g.restore(); });
-    on("coin", (w, h) => { g.fillStyle = "#D99A22"; g.fillRect(-4, -4, w + 8, h + 8); pic(g, "coin", w / 2, h / 2, 104, "#FFD36B"); });
-    ["ti-ninja", "ti-legend"].forEach((id, i) => on("title" + i, (w, h) => { g.fillStyle = "#2A2A3F"; g.fillRect(-4, -4, w + 8, h + 8); g.fillStyle = down(g, h, [[0, "#4A3F2E"], [1, "#2C2A36"]]); g.fillRect(0, 0, w, h); g.fillStyle = AM; g.fillRect(0, 0, 8, h); pic(g, "star", 32, h / 2, 24, AM); mid(g, fits(g, nameOf(id), w - 64, 27, 700), 52, h / 2, "#FFE3A6", "left"); }));
 }
 
 /** What the pictures are made of: [how wide, how tall, how it is drawn, what is standing when it is needed]. In this order they fill the sheet without a gap. */
-const DRAW = { work: [992, 768, work, "work"], path: [992, 768, path, "path"], head: [1040, 190, head, "stats"], store: [1088, 136, store, "store"], nums: [1056, 136, nums, "stats"], till: [186, 144, till, "store"], sign: [480, 224, sign, "class"] };
+const DRAW = { work: [992, 768, work, "work"], path: [992, 768, path, "path"], head: [1040, 190, head, "stats"], nums: [1056, 136, nums, "stats"], sign: [480, 224, sign, "class"] };
 export function yourSigns(sh, has, { you, open }) {
     const out = {}, put = {}, C = 156, R = 45; for (const k in DRAW) { const [w, h, draw, id] = DRAW[k]; if (has(id)) out[k] = put[k] = sh.put(w, h, (g, a, b) => draw(g, a, b, k === "sign" ? open : you)); }
     if (out.sign) { out.lamp = part(put.sign, 480, 224, 200, signH + 5, 80, 6); out.sign = part(put.sign, 480, 224, 0, 0, 480, signH); }
-    // name cards for the shelves (never a price) and the cups: a name in dark ink on cream, a cup you have won in gold
+    // name cards for the cups: one you have won in gold
     const tags = (n, list, look) => { const r = sh.put(C * 6, R * Math.ceil(n / 6), (g) => list.forEach((t, i) => { const x = (i % 6) * C, y = Math.floor(i / 6) * R, [back, ink, bar] = look(i); g.fillStyle = back; g.fillRect(x, y, C, R); if (bar) { g.fillStyle = AM; g.fillRect(x, y, C, 6); } mid(g, fits(g, t, C - 14, 30, 700), x + C / 2, y + (bar ? 25 : 22.5), ink); })); return list.map((_, i) => part(r, C * 6, R * Math.ceil(n / 6), (i % 6) * C + 1, Math.floor(i / 6) * R + 1, C - 2, R - 2)); };
-    if (has("store")) out.tags = tags(12, SHELF.flat().map(([id]) => nameOf(id)), () => ["#FFF6DF", DEEP, 1]);
     if (has("stats")) { const { got, from } = locks(you.stats); out.cups = tags(4, [1, 2, 3, 4].map((n) => nth(from + n) + " lock"), (i) => (from + i < got ? [AM, INK, 0] : ["#17397A", "#DCEBFF", 0])); }
-    if (has("store") || has("stats")) { const b = sh.put(608, 144, bits); for (const k in BITS) out[k] = part(b, 608, 144, ...BITS[k]); }
+    if (has("stats")) { const b = sh.put(256, 144, bits); for (const k in BITS) out[k] = part(b, 256, 144, ...BITS[k]); }
     /** Paint one again. v: what it shows now (the student, or for the gate's sign whether a game is open). */
     out.paint = (k, v) => { if (put[k]) sh.again(put[k], (g, w, h) => DRAW[k][2](g, w, h, v)); };
     return out;
 }
 
 /* ---------- light: these are added to whatever is behind them, so black means nothing: [x, y, w, h] ---------- */
-const LIT = { pur: [0, 0, 64, 64], gr: [68, 0, 64, 64], fire: [136, 0, 64, 64], ball: [204, 0, 96, 96], ghost: [304, 0, 100, 100], glass: [0, 104, 256, 132] };
+const LIT = { glass: [0, 0, 256, 132], ghost: [260, 0, 100, 100] };
 export function yourLights(ns, has) {
-    if (!["store", "stats", "me"].some(has)) return {}; const W = 408, H = 240, r = ns.put(W, H, (g) => {
+    if (!has("stats")) return {}; const W = 364, H = 136, r = ns.put(W, H, (g) => {
         g.fillStyle = "#000"; g.fillRect(0, 0, W, H); const on = (k, f) => { const [x, y, w, h] = LIT[k]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); }, a = (c, k) => c + Math.round(k * 255).toString(16).padStart(2, "0");
-        for (const [k, c] of [["pur", "#A98BFF"], ["gr", "#46D08A"], ["fire", "#FF7A3D"]]) on(k, (w) => { const q = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2 - 2); [[0, 0.62], [0.25, 0.3], [0.55, 0.08], [1, 0]].forEach(([o, v]) => q.addColorStop(o, a(c, v))); g.fillStyle = q; g.fillRect(0, 0, w, w); });
         on("glass", (w, h) => { g.transform(1, 0, -0.55, 1, 60, 0); for (const [x, k, v] of [[20, 46, 0.13], [74, 12, 0.09], [150, 70, 0.1], [232, 20, 0.07]]) { g.fillStyle = down(g, h, [[0, a("#CFE4FF", v)], [1, a("#CFE4FF", v * 0.2)]]); g.fillRect(x, 0, k, h); } });
         on("ghost", (w, h) => { g.translate(w / 2, h / 2 + 2); g.scale(1.06, 1.06); g.strokeStyle = "#6C93CC"; g.lineWidth = 3; g.lineCap = "round"; g.setLineDash([5, 6]); g.beginPath(); g.moveTo(-26, -38); g.lineTo(26, -38); g.quadraticCurveTo(24, 10, 0, 13); g.quadraticCurveTo(-24, 10, -26, -38); g.moveTo(-27, -30); g.bezierCurveTo(-50, -30, -46, 0, -19, 0); g.moveTo(27, -30); g.bezierCurveTo(50, -30, 46, 0, 19, 0); g.moveTo(0, 14); g.lineTo(0, 27); g.moveTo(-20, 41); g.lineTo(20, 41); g.moveTo(-17, 28); g.lineTo(17, 28); g.stroke(); });
-        on("ball", (w) => { const q = g.createRadialGradient(w / 2, w / 2, w * 0.2, w / 2, w / 2, w / 2 - 3); q.addColorStop(0, a("#CFE4FF", 0.02)); q.addColorStop(0.8, a("#CFE4FF", 0.12)); q.addColorStop(0.95, a("#CFE4FF", 0.5)); q.addColorStop(1, a("#CFE4FF", 0)); g.fillStyle = q; g.fillRect(0, 0, w, w); g.fillStyle = a("#FFFFFF", 0.75); g.beginPath(); g.ellipse(w * 0.34, w * 0.27, 9, 5.5, -0.7, 0, TAU); g.fill(); });
     }), out = {}; for (const k in LIT) out[k] = part(r, W, H, ...LIT[k]); return out;
 }

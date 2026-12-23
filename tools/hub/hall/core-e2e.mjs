@@ -2,7 +2,7 @@
 // over and over, leaving while it opens, the graphics taken away, sleeping, every call in every silly order, walking into everything, the paths a
 // tap takes, tickets, less motion, and stepping down on a slow computer. Under a minute.
 //   node tools/hub/hall/core-e2e.mjs          all of it
-//   node tools/hub/hall/core-e2e.mjs 5        only one job (0 to 8, in the order they stand below)
+//   node tools/hub/hall/core-e2e.mjs 5        only one job (0 to 17, in the order they stand below)
 //   node tools/hub/hall/core-e2e.mjs speed    how long each step of opening holds up the page, with the processor slowed 4 times
 import assert from "node:assert/strict"; import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../.."), ONLY = process.argv[2] || "", t0 = Date.now();
@@ -230,6 +230,21 @@ job(async ({ page, clean }) => {
     const all = []; for (const [w, hh] of [[1366, 768], [1024, 600], [1920, 1080], [390, 844]]) { await p.setViewportSize({ width: w, height: hh }); all.push(...await p.evaluate(() => { h.frame(0, 0.01, true); const f = free(), out = [], room = [f.x - f.w, f.x + f.w, f.y - f.h, f.y + f.h];
         for (const s of RACKS) { if (s.kind === "door") continue; h.visit(s.id, { fast: true }); const [a, b] = facing(s.yaw), [w, y0, y1] = { rack: [54, 4, 186], store: [84, 4, 186], easel: [40, 56, 128], stage: [30, 14, 128] }[s.kind], e = [[-w, y0], [w, y0], [w, y1], [-w, y1]].map(([u, y]) => where(s.x + b * u, y, s.z - a * u)), box = [Math.min(...e.map((v) => v[0])), Math.max(...e.map((v) => v[0])), Math.min(...e.map((v) => v[1])), Math.max(...e.map((v) => v[1]))], over = Math.max(room[0] - box[0], box[1] - room[1], room[2] - box[2], box[3] - room[3]), fill = Math.max((box[1] - box[0]) / 2 / f.w, (box[3] - box[2]) / 2 / f.h); if (over > 0.06 || fill < 0.6) out.push([innerWidth, s.id, "over " + over.toFixed(2), "fills " + fill.toFixed(2)].join(" ")); } return out; })); }
     assert.deepEqual(all, []); clean("the Wardrobe's stops"); ok("every rack, the Store, the stage and the easel fit the free space at 1366 x 768, 1024 x 600, 1920 x 1080 and 390 x 844"); await ctx.close();
+});
+// Eddie, Dec 23: "Make sure you don't have the character or anything double in the arcade and the wardrobe"
+job(async ({ page, clean }) => {
+    const { ctx, p } = await page({ viewport: { width: 1366, height: 768 } }), r = await p.evaluate(async () => {
+        const bad = [], must = (v, t) => { if (!v) bad.push(t); }, both = STOPS.filter((s) => s.kind !== "door" && RACKS.some((q) => q.id === s.id || q.t === s.t || q.kind === s.kind)); must(!both.length, "in both rooms: " + both.map((s) => s.id)); must(!STOPS.some((s) => ["me", "store", "style"].includes(s.id)), "the hall has a stand of the Wardrobe's");
+        const h = await open(); await h.ward(); h.mine(Object.assign({}, YOU, { pet: "pe-slime" })); const pets = () => { const v = h.info(); return [v.pet && !v.pet.hidden ? "hall" : "", v.ward.pet ? "ward" : ""].filter(Boolean).join("+"); };
+        h.place(0, 330, Math.PI); run(h, 90); must(h.info().door === 1, "the doors stand open"); must(pets() === "hall", "looking in through the open doors, pets: " + pets());
+        h.visit("ward"); for (let i = 0; i < 900 && (h.busy || h.dock); i++) { h.frame(0, 0.016, true); const v = pets(); if (v.includes("+")) { bad.push("two pets on the way in, picture " + i); break; } } must(h.room === "ward", "in"); run(h, 40); must(pets() === "ward", "inside, pets: " + pets());
+        // the mirror shows them, and never the one on the stage as well; and there is one on the stage, never two
+        const w = await h.ward(), glass = w.scene.children.find((q) => q.isGroup && q.scale.z < 0), kids = (q) => { let n = 0; const go = (m) => { if (!m.visible) return; if (m.isMesh && m.material.customProgramCacheKey && m.material.customProgramCacheKey() === "ward-kid") n++; m.children.forEach((c) => { if (c !== glass) go(c); }); }; go(q); return n; };
+        let you = 0, most = [0, 0]; for (let x = -220; x <= 220; x += 20) for (let z = 520; z <= 980; z += 20) for (const yaw of [0, Math.PI, Math.PI * 0.8, Math.PI * 1.2]) { h.place(x, z, yaw); h.frame(0, 0.6, true); const a = kids(w.scene), b = kids(glass); most = [Math.max(most[0], a), Math.max(most[1], b)]; you += b; } must(most[0] === 1 && most[1] === 1 && you > 20, "characters in the room and in the mirror: " + most + ", in the mirror " + you + " times");
+        for (const id of ["hats", "store"]) { h.dive(id, () => {}); settle(h); h.wear({ look: YOU.look, pet: "pe-ghost", hd: "", hn: "", au: "", title: "", note: "", part: "body", back: false }); run(h, 40); must(kids(w.scene) === 1 && kids(glass) === 0 && pets() === "ward", "trying on at " + id + ": " + [kids(w.scene), kids(glass), pets()]); h.wear(null); h.surface(0); settle(h); }
+        h.visit("out"); for (let i = 0; i < 900 && (h.busy || h.dock); i++) { h.frame(0, 0.016, true); const v = pets(); if (v.includes("+")) { bad.push("two pets on the way out, picture " + i); break; } } run(h, 60); must(h.room === "hall" && pets() === "hall", "back out, pets: " + pets()); h.stop(); return bad;
+    });
+    assert.deepEqual(r, []); clean("nothing twice"); ok("nothing is in both rooms: no stand, no Store, no character, one pet (it goes where you go), and never two of them in the mirror"); await ctx.close();
 });
 let bad = 0; await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const f = jobs.shift(), b = await browser(); try { await f(b); b.clean("anything at all"); } catch (e) { bad++; console.log("NOT OK - " + (e.stack || e).slice(0, 2500)); } await b.close(); } })); server.close();
 console.log(bad ? bad + " FAILED" : n + " checks passed in " + ((Date.now() - t0) / 1000).toFixed(1) + " s"); process.exit(bad ? 1 : 0);

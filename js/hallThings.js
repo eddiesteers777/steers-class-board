@@ -1,7 +1,7 @@
 /* The furniture: the leaderboard and its desk, the Game list, the glowing words and signs on the walls, and the benches and plants.
    furnish(T, x) -> { lbX (the leaderboard's picture mesh), solid ([x, z, how round]: what you can't walk through, besides the machines and the
    leaderboard), paintLb() (new scores, painted in place), flipLb() (repaint it, turning its slats), busy (the slats are turning), tick(dt),
-   me (where the student's character stands, or null), mine(you) and gate(on) (js/hallYours.js: the student's own places and the class game's gate) }.
+   mine(you) and gate(on) (js/hallYours.js: the student's own places and the class game's gate) }.
    x: { scene, mats, C, sh (big picture sheet), ns (neon sheet), ys and yours: [] (the sheet and the signs of js/hallYours.js), put(kind, shape), signs: [], glowSigns: [], board, data, calm, ends: [] }.
    Everything goes into put / signs / glowSigns, so it costs no extra draws. Shading is baked into the colors: undersides, corners and anything
    near the floor are darker. Bulbs' glow and lamp light are pieces of the neon sheet, added to what is behind them. */
@@ -84,5 +84,5 @@ export function furnish(T, x) {
         if (t === "\u00D7") { rod([-15.5, -15.5], [15.5, 15.5]); rod([-15.5, 15.5], [15.5, -15.5]); } else { rod([-21, 0], [21, 0]); if (t === "+") rod([0, -21], [0, 21]); if (t === "\u00F7") for (const q of [14.5, -14.5]) K.put("glow", ell([0, y + q, 0], [4.2, 4.2, 2.6], hot, { nu: 10, nv: 6 })); }
     }
     const Y = furnishYours(T, { ...x, kit: (s, yaw) => kit(s, yaw, x.yours), words, solid, lights: E });
-    return { lbX, solid, me: Y.me, mine: Y.mine, gate: Y.gate, paintLb() { flip.now(); lbK = 1; paintLb(); }, flipLb() { flip.now(); lbK = x.calm ? 1 : 0; paintLb(); }, get busy() { return lbK < 1; }, tick(dt) { if (lbK < 1) { lbK = Math.min(1, lbK + dt / 0.85); paintLb(); } } };
+    return { lbX, solid, mine: Y.mine, gate: Y.gate, paintLb() { flip.now(); lbK = 1; paintLb(); }, flipLb() { flip.now(); lbK = x.calm ? 1 : 0; paintLb(); }, get busy() { return lbK < 1; }, tick(dt) { if (lbK < 1) { lbK = Math.min(1, lbK + dt / 0.85); paintLb(); } } };
 }
