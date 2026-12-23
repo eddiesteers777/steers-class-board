@@ -21,7 +21,8 @@
 // Dec 23: Cloudstead, a 3D island for each student to build on (js/steadCore.js has its rules; js/steadPlay.js and js/steadStage.js show it).
 // Dec 23: Harbor Glass, drawing stained glass windows (js/glassCore.js has its rules; js/glassPlay.js and js/glassStage.js show it).
 // Dec 21: Wickwood, a valley to walk round (js/wickCore.js has its rules; js/wickPlay.js and js/wickStage.js draw it).
-export const GAMES = [["drop", "Block Drop", "🧱"], ["merge", "Number Merge", "🔢"], ["grid", "Safe Grid", "💣"], ["wick", "Wickwood", "✦"], ["mast", "Crow's Nest", "▲"], ["glass", "Harbor Glass", "◈"], ["stead", "Cloudstead", "◆"]];
+// Dec 23: Countdown Cove, a tower defense game (js/coveCore.js has its rules; js/covePlay.js and js/coveStage.js show it).
+export const GAMES = [["drop", "Block Drop", "🧱"], ["merge", "Number Merge", "🔢"], ["grid", "Safe Grid", "💣"], ["wick", "Wickwood", "✦"], ["mast", "Crow's Nest", "▲"], ["glass", "Harbor Glass", "◈"], ["stead", "Cloudstead", "◆"], ["cove", "Countdown Cove", "≈"]];
 export const FORMATS = [["ffa", "Free-for-All"], ["duel", "1v1"], ["teams", "Teams"]];
 /** The formats a game has: Wickwood, Crow's Nest, Harbor Glass and Cloudstead are everyone together (each student's own score, or teams), never head to head. */
 export const formatsOf = (g) => (g === "wick" || g === "mast" || g === "glass" || g === "stead" ? FORMATS.filter((f) => f[0] !== "duel") : FORMATS);
@@ -32,7 +33,7 @@ export const fmtName = (f) => (FORMATS.find((x) => x[0] === f) || FORMATS[0])[1]
 export const shared = (game, fmt) => fmt === "teams" && (game === "merge" || game === "grid");
 
 /** Moves a right answer earns. */
-export const PER_RIGHT = { drop: 1, merge: 3, grid: 2, wick: 4, mast: 6, glass: 1, stead: 24 };
+export const PER_RIGHT = { drop: 1, merge: 3, grid: 2, wick: 4, mast: 6, glass: 1, stead: 24, cove: 10 };
 export const LINE_PTS = [0, 10, 25, 40, 60];   // Block Drop: points for clearing 1, 2, 3 or 4 rows at once
 export const SENT = [0, 1, 1, 2, 4];           // garbage lines a clear sends (1v1 and Teams)
 export const PIECE_PTS = 1, KO_PTS = 30, CLEAR_PTS = 20;

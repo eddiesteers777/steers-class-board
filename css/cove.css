@@ -1,0 +1,102 @@
+/* Anchor Board — Countdown Cove (js/covePlay.js on a student's Chromebook, js/coveStage.js on the board). The bars, the question
+   screen and the board's side come from css/wick.css; this is only what defending a cove adds. */
+.coveg{user-select:none;-webkit-user-select:none;background:linear-gradient(160deg,color-mix(in srgb,var(--navy,#081B45) 82%,#0B6E8F),var(--navy,#081B45))}
+.coveg .wkbar{position:relative;left:auto;right:auto;top:auto;padding:10px 12px 0;flex:none}
+.coveg{display:flex;flex-direction:column}
+.coveg .wkchip.co b{font-size:1.5rem;min-width:1.4em;text-align:left}
+.coveg .wkval{flex-wrap:nowrap}
+.cvlamp{display:inline-flex;align-items:center;gap:8px;color:var(--amber,#F2B33D)}.cvlamp b{min-width:1.4em;font-variant-numeric:tabular-nums}
+.cvlamp .wktrack{width:clamp(70px,11vw,170px)}.cvlamp .wkfill{transition:width .25s}
+.cvlamp.low{color:#FFB4A8}.cvlamp.low .wkfill{background:#FF7A62}
+.cvmain{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,440px);gap:12px;padding:10px 12px 12px}
+.cvfields{min-height:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.cvf{position:relative;min-height:0;min-width:0;border-radius:20px;overflow:hidden;border:1px solid var(--ln);box-shadow:0 10px 30px rgba(3,9,28,.35);background:#6DB04C}
+.cvf canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:pointer}
+.cvf canvas:focus-visible{box-shadow:inset 0 0 0 3px var(--amber,#F2B33D)}
+.cvf.theirs canvas{cursor:default}
+.cvtag{position:absolute;left:10px;top:10px;background:var(--g);border:1px solid var(--ln);border-radius:12px;padding:4px 14px;font-weight:800;font-size:1rem;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.coveg .cvf.theirs .cvtag{left:auto;right:10px}
+.cvf.mine .cvtag{color:var(--amber,#F2B33D)}
+.coveg .wkhint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 24px);width:max-content;box-sizing:border-box;background:color-mix(in srgb,var(--navy,#081B45) 86%,transparent)}
+.cvsign{position:absolute;left:50%;top:14%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:12px 28px 14px;border-radius:20px;background:color-mix(in srgb,var(--navy,#081B45) 86%,transparent);border:1px solid var(--ln);box-shadow:0 12px 34px rgba(3,9,28,.45),inset 0 1px 0 rgba(255,255,255,.16);pointer-events:none;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box}
+.cvsign b{font-family:var(--display,inherit);font-size:1.9rem;font-weight:800;line-height:1.1;color:#FFE3A3}.cvsign span{font-size:1.05rem}
+.cvsign.in{animation:cvsign .35s ease-out}@keyframes cvsign{from{opacity:0;transform:translate(-50%,-14px)}}
+/* the tray: what is coming, the towers or the one they tapped, and what to press */
+.cvtray{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:0;border-radius:20px;background:color-mix(in srgb,var(--navy,#081B45) 62%,transparent)}
+.cvh{display:block;font-size:.95rem;color:var(--light,#B9D3EE);font-weight:700}
+.cvnext{flex:none}.cvnums{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;min-height:64px;align-content:flex-start;max-height:96px;overflow:hidden}
+.cvnums span{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 10px;border:2px solid #fff;color:#fff;font-size:1rem;line-height:1.3}
+.cvnums .pos{background:#E2432B}.cvnums .neg{background:#3D53D8}.cvnums small{font-size:.82rem;font-weight:700}.cvnums i{font-style:normal;color:var(--light,#B9D3EE);align-self:center;font-size:.9rem}
+.cvshop{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:auto;scrollbar-width:thin}
+.cvbuy{appearance:none;flex:1 1 0;max-height:96px;min-height:50px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;align-content:center;align-items:center;text-align:left;border-radius:16px;border:2px solid color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 14%,rgba(255,255,255,.05));color:var(--on,#F4F7FB);font:inherit;padding:4px 12px 4px 8px;cursor:pointer;touch-action:none}
+.cvbuy:hover{background:color-mix(in srgb,var(--c) 28%,rgba(255,255,255,.06))}
+.cvbuy.on{border-color:var(--amber,#F2B33D);background:color-mix(in srgb,var(--amber,#F2B33D) 24%,transparent)}
+.cvbuy b{font-size:1.05rem;line-height:1.15;align-self:end}.cvbuy em{grid-column:2;font-style:normal;font-weight:800;font-size:1.08rem;color:color-mix(in srgb,var(--c) 62%,#fff);align-self:start;white-space:nowrap}
+.cvpic{grid-row:1/3;width:52px;height:52px;display:grid;place-items:center}.cvpic canvas{width:100%!important;height:100%!important}
+.cvcost{grid-row:1/3;grid-column:3;display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:1.1rem;color:var(--amber,#F2B33D);font-variant-numeric:tabular-nums}.cvcost i{font-style:normal}
+.cvbuy.short .cvpic{opacity:.55}.cvbuy.short .cvcost,.cvup.short .cvcost{color:color-mix(in srgb,var(--light,#B9D3EE) 75%,transparent)}
+.cvinfo{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.cvih{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}.cvih .cvpic{width:72px;height:72px}.cvih b{display:block;font-size:1.25rem;line-height:1.15}.cvih span{font-size:.98rem;color:var(--light,#B9D3EE)}
+.cvx{appearance:none;border:0;width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.1);color:inherit;display:grid;place-items:center;align-self:start}.cvx:hover{background:rgba(255,255,255,.2)}
+.cvups{display:flex;flex-direction:column;gap:8px}
+.cvup{appearance:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;min-height:60px;border-radius:16px;border:2px solid color-mix(in srgb,var(--c) 60%,transparent);background:color-mix(in srgb,var(--c) 22%,transparent);color:inherit;font:inherit;padding:8px 14px;cursor:pointer}
+.cvup:hover{background:color-mix(in srgb,var(--c) 36%,transparent)}.cvup b{display:block;font-size:1.12rem}.cvup small{color:var(--light,#B9D3EE);font-size:.92rem}
+.cvtop{color:var(--light,#B9D3EE)}
+.cvback{appearance:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:14px;border:1px solid var(--ln);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-weight:700;cursor:pointer;margin-top:auto}.cvback:hover{background:rgba(255,255,255,.16)}.cvback:disabled{opacity:.6;cursor:default}
+.cvacts{flex:none;display:flex;flex-direction:column;gap:8px}
+.cvacts .pbtn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;width:100%;margin:0;padding:8px 14px;white-space:nowrap;border:1px solid transparent}
+.cvacts kbd{font:inherit;font-size:.8rem;border:1.5px solid currentColor;border-radius:6px;padding:0 7px;opacity:.75}
+.cvask.ghosty,.cvfast{background:rgba(255,255,255,.1)!important;color:var(--on,#F4F7FB)!important;border-color:var(--ln)!important}.cvask.ghosty:hover,.cvfast:hover{background:rgba(255,255,255,.2)!important}
+.cvfast.on{border-color:var(--amber,#F2B33D)!important}
+.cvmain:has(~.cvbox:not([hidden])) .cvsign,.cvmain:has(~.cvbox:not([hidden])) .wkhint{visibility:hidden}
+.coveg.full .cvmain{visibility:hidden}
+/* the Big Question, before and after */
+.cvbox{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,12,34,.6);padding:16px;outline:none}
+.cvcard{background:color-mix(in srgb,var(--navy,#081B45) 94%,transparent);border:1px solid var(--ln);border-radius:24px;padding:24px 32px 28px;width:min(620px,94vw);box-sizing:border-box;text-align:center;box-shadow:0 20px 60px rgba(3,9,28,.6),inset 0 1px 0 rgba(255,255,255,.16);display:flex;flex-direction:column;gap:12px;align-items:center;max-height:100%;overflow:auto}
+.cvcard h2{font-family:var(--display,inherit);font-size:2.2rem;font-weight:800;color:#FFE3A3;line-height:1.1;margin:0}.cvcard>p{font-size:1.15rem;margin:0}
+.cvcard .cvcount{font-family:var(--display,inherit);font-weight:800;font-size:4.6rem;line-height:1}
+.cvcard .wkans{align-self:stretch;color:var(--navy,#081B45);background:#fff;font-size:1rem}
+.cvpicks{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-self:stretch}
+.cvpick{appearance:none;display:flex;flex-direction:column;align-items:center;gap:4px;border-radius:18px;border:2px solid var(--ln);background:rgba(255,255,255,.08);color:inherit;font:inherit;padding:18px 12px;cursor:pointer}.cvpick:hover,.cvpick:focus-visible{border-color:var(--amber,#F2B33D);background:color-mix(in srgb,var(--amber,#F2B33D) 18%,transparent)}
+.cvpick .wkic{font-size:2rem;color:var(--amber,#F2B33D)}.cvpick b{font-size:1.3rem}.cvpick span{color:var(--light,#B9D3EE);font-size:.98rem}
+.cvchip{background:var(--amber,#F2B33D)!important;color:var(--amber-ink,#2A1E00)!important;font-variant-numeric:tabular-nums}
+/* side by side */
+.coveg.duel .cvmain{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.coveg.duel .cvfields{grid-template-columns:1fr 1fr}
+.coveg.duel .cvtray{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:8px 14px;padding:10px 12px}
+.coveg.duel .cvnext{grid-column:1;display:flex;align-items:center;gap:10px;min-height:34px}.coveg.duel .cvnext .cvh{flex:none}.coveg.duel .cvnums{margin:0;flex-wrap:nowrap;max-height:none;min-height:0;align-items:center}
+.coveg.duel .cvshop{grid-column:1;flex-direction:row;overflow:visible}.coveg.duel .cvbuy{flex:1 1 0;min-width:0;padding:6px 10px 6px 6px;column-gap:8px;min-height:64px}.coveg.duel .cvbuy b{font-size:.92rem;line-height:1.05}.coveg.duel .cvbuy em{font-size:.95rem}.coveg.duel .cvpic{width:46px;height:46px}
+.coveg.duel .cvacts{grid-column:2;grid-row:1/3;width:clamp(210px,20vw,300px);justify-content:center}
+.coveg.duel .cvinfo{grid-column:1;grid-row:1/3;display:grid;grid-template-columns:minmax(240px,1.2fr) minmax(0,1.6fr) auto;align-items:center;gap:6px 14px}.coveg.duel .cvinfo .cvh{display:none}.coveg.duel .cvinfo .cvih{grid-row:1}.coveg.duel .cvups{flex-direction:row}.coveg.duel .cvup{flex:1}.coveg.duel .cvback{margin:0;padding:0 14px}.coveg.duel .cvih{grid-template-columns:auto minmax(0,1fr) auto}
+/* a narrow or upright screen: the cove on top, the tray under it */
+.coveg.slim .cvmain,.coveg.tall .cvmain{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:8px;gap:8px}
+.coveg.slim .cvfields,.coveg.tall .cvfields{aspect-ratio:4/3;max-height:56vh}
+.coveg.slim .wkbar{left:auto;right:auto;top:auto;padding:8px 8px 0;gap:6px;flex-wrap:wrap}.coveg.slim .wkval{order:3;flex:1 1 100%;justify-content:space-between}.coveg.slim .wkchip.co b{font-size:1.2rem}
+.coveg.slim .cvlamp .wktrack{flex:none;width:90px}
+.coveg.slim .cvtray{padding:10px;gap:8px;border-radius:18px}
+.coveg.slim .cvshop{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible}
+.coveg.slim .cvbuy{max-height:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;justify-items:center;padding:6px 2px;row-gap:1px;text-align:center}.coveg.slim .cvbuy b{display:none}.coveg.slim .cvpic,.coveg.slim .cvcost,.coveg.slim .cvbuy em{grid-row:auto;grid-column:1}.coveg.slim .cvpic{width:44px;height:44px}.coveg.slim .cvbuy em{font-size:.78rem;white-space:normal;line-height:1.1;min-height:2.2em;display:grid;place-items:center}.coveg.slim .cvcost{font-size:.95rem}
+.coveg.slim .cvih .cvpic{width:54px;height:54px}.coveg.slim .cvacts{margin-top:auto;flex-direction:row}.coveg.slim .cvacts .pbtn{padding:6px 8px;gap:8px;font-size:1rem;min-height:50px}.coveg.slim .cvacts kbd{display:none}
+.coveg.slim .cvnums span{font-size:.9rem;padding:1px 8px}.coveg.slim .cvnums{max-height:62px;min-height:0}
+.coveg.slim .wkhint{font-size:.85rem;bottom:8px;padding:6px 12px}.coveg.slim .cvsign{padding:8px 16px 10px;top:8%}.coveg.slim .cvsign b{font-size:1.3rem}.coveg.slim .cvsign span{font-size:.88rem}
+.coveg.slim .cvcard{padding:20px 16px}.coveg.slim .cvcard h2{font-size:1.6rem}.coveg.slim .cvtag{font-size:.8rem;padding:2px 9px;left:6px;top:6px}
+.coveg.slim.duel .cvfields{grid-template-columns:2.3fr 1fr;gap:8px;aspect-ratio:auto;height:51vw;max-height:none}.coveg.slim.duel .cvtray{display:flex}.coveg.slim.duel .cvnext{display:block}.coveg.slim.duel .cvnums{flex-wrap:wrap;margin-top:4px}.coveg.slim.duel .cvacts{width:auto}.coveg.slim.duel .cvshop{display:grid}.coveg.slim.duel .cvinfo{display:flex}.coveg.slim.duel .cvinfo .cvh{display:block}
+/* not much height: a browser with its bars showing */
+.coveg.short .cvnums{min-height:0}.coveg.short:not(.slim):not(.duel) .cvpic{width:42px;height:42px}.coveg.short .cvtray{gap:7px;padding:10px 12px}.coveg.short .cvshop{gap:6px}.coveg.short .cvacts .pbtn{min-height:46px}
+/* a phone on its side */
+.coveg.flat .wkbar{padding:4px 8px 0}.coveg.flat .wkbar>*{min-height:36px;padding:2px 12px;font-size:.92rem}.coveg.flat .cvmain{padding:6px 8px 8px;gap:8px;grid-template-columns:minmax(0,1fr) 296px}.coveg.flat .cvtray{padding:8px;gap:6px}.coveg.flat .cvnums{min-height:0;max-height:26px;margin-top:2px;flex-wrap:nowrap}.coveg.flat .cvnums span{font-size:.82rem;padding:0 7px;line-height:1.35}.coveg.flat .cvh{font-size:.82rem}
+.coveg.flat .cvshop{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;overflow:visible}.coveg.flat .cvbuy{min-height:0;max-height:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;justify-items:center;padding:4px 1px;text-align:center;row-gap:0}.coveg.flat .cvbuy b{display:none}.coveg.flat .cvpic,.coveg.flat .cvcost,.coveg.flat .cvbuy em{grid-row:auto;grid-column:1}.coveg.flat .cvpic{width:38px;height:38px}.coveg.flat .cvbuy em{font-size:.7rem;white-space:normal;line-height:1.05}.coveg.flat .cvcost{font-size:.85rem}.coveg.flat .cvacts .pbtn{min-height:42px;padding:4px 10px;font-size:.95rem}.coveg.flat .cvih .cvpic{width:44px;height:44px}.coveg.flat .cvup{min-height:46px;padding:4px 10px}.coveg.flat .cvsign{top:6%;padding:6px 18px 8px}.coveg.flat .cvsign b{font-size:1.25rem}.coveg.flat .cvsign span{font-size:.88rem}
+.coveg.flat.duel .cvmain{grid-template-columns:minmax(0,1fr) 296px;grid-template-rows:minmax(0,1fr)}.coveg.flat.duel .cvtray{display:flex}.coveg.flat.duel .cvacts{width:auto}.coveg.flat.duel .cvshop{display:grid}.coveg.flat.duel .cvfields{grid-template-columns:1.7fr 1fr}
+@media (min-width:1700px){.cvmain{gap:18px;padding:14px 18px 18px;grid-template-columns:minmax(0,1fr) 480px}.cvbuy{max-height:120px}.cvbuy b{font-size:1.3rem}.cvbuy em{font-size:1.35rem}.cvpic{width:76px;height:76px}.cvcost{font-size:1.4rem}.cvnums span{font-size:1.25rem}.cvh{font-size:1.15rem}.cvacts .pbtn{min-height:66px;font-size:1.25rem}.cvsign b{font-size:2.7rem}.cvsign span{font-size:1.35rem}.coveg .wkhint{font-size:1.25rem}.cvtag{font-size:1.35rem}.coveg.duel .cvbuy b{font-size:1.12rem}.coveg.duel .cvbuy em{font-size:1.15rem}.coveg.duel .cvpic{width:64px;height:64px}.coveg.duel .cvacts{width:360px}.cvih b{font-size:1.5rem}.cvih span,.cvup small{font-size:1.12rem}.cvup b{font-size:1.3rem}.coveg .wkchip.co b{font-size:1.9rem}}
+@media (prefers-reduced-motion:reduce){.cvsign.in{animation:none}.cvlamp .wkfill{transition:none}}
+
+/* ---------- the board ---------- */
+.cvst{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3.1fr) minmax(0,1fr);gap:1em}
+.cvstage{position:relative;min-height:0;display:flex;flex-direction:column;gap:.6em}
+.cvstf{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.8em}.cvstf.two{grid-template-columns:1fr 1fr}
+.cvstage .cvf{border-radius:1em;border:.1em solid color-mix(in srgb,var(--light,#B9D3EE) 30%,transparent)}.cvstage .cvf canvas{cursor:default}
+.cvstage .cvtag{font-size:1.25em;left:.6em;top:.6em;padding:.2em .8em;border-radius:.6em;background:color-mix(in srgb,var(--navy,#081B45) 84%,transparent);color:var(--on,#F4F7FB)}
+.cvstage .wkgoal{position:static;border:.1em solid color-mix(in srgb,var(--light,#B9D3EE) 30%,transparent);border-radius:1em;flex:none}
+.cvstbig{position:absolute;inset:0;border-radius:1em;background:color-mix(in srgb,var(--navy,#081B45) 95%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7em;text-align:center;padding:1.4em;z-index:2}.cvstbig[hidden]{display:none}
+.cvstbig h2{font-family:var(--display,inherit);font-size:2.2em;font-weight:800;color:#FFE3A3;margin:0}.cvstbig p{font-size:2.4em;font-weight:700;margin:0;max-width:24em;text-wrap:balance}.cvstbig small{font-size:1.4em;color:var(--soft,#B9D3EE)}.cvstbig ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,auto);justify-content:center;text-align:left;gap:.4em 2.4em;font-size:1.5em;font-weight:700}
+@media (max-width:699px){body:has(.coveg) .ptoast{width:max-content;max-width:92vw}}   /* on a phone a message gets the whole width, so it covers less of the cove */

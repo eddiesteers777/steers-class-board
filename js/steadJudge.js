@@ -10,8 +10,8 @@
    Kept with the game: G.jd = { st (0 looking, 1 judging, 2 winners up), at, l: [ids in order], hide, stars (on the board), win: [ids] }, and
    in G.ws each island's s (stars) and out (left out). Nothing here is saved anywhere else, and closing the room deletes it all.
 ========================================== */
-import * as BT from "./steadBattle.js?v=2";
-import * as R from "./steadCore.js?v=5";
+import * as BT from "./steadBattle.js?v=3";
+import * as R from "./steadCore.js?v=6";
 import * as B from "./steadBlocks.js?v=2";
 
 const cap = (x) => x.replace(/^./, (c) => c.toUpperCase());

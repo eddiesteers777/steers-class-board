@@ -2,7 +2,7 @@
    boards(sh, D, off (no leaderboard for this class)) -> { list, name, back (the Game list's face, its name and its back), desk, crest, front (the leaderboard's desk top, its name, the desk's
    front), left, right, up, down (its button tops) }; D.games: [{ id, t, c }] in the order they stand. posters(sh) -> nine posters. neon, neonLogo and
    lights go on the sheet for light. Drawn once, on two picture sheets: sheet.put(w, h, draw) -> where it is; part() -> a piece of it. */
-import { STOPS, BAYS, GROUPS, isCab, X, Z, NZ, EAST } from "./hallStops.js?v=6";
+import { STOPS, BAYS, GROUPS, isCab, X, Z, NZ, EAST } from "./hallStops.js?v=7";
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2;
 const NV = "#081B45", LT = "#B9D3EE", AM = "#F2B33D", CR = "#FFF6DF", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DARK = "#050E28";
 const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
@@ -34,6 +34,7 @@ const PIC = {
     mast(g, c) { line(g, [[0, 46], [0, -44]], c, 9); poly(g, [[-22, -14], [22, -14], [16, 12], [-16, 12]], c); poly(g, [[4, -46], [36, -37], [4, -27]], c); line(g, [[-40, 26], [-18, 26]], c, 9); line(g, [[18, 38], [40, 38]], c, 9); },   // the nest, and planks to jump on
     glass(g, c, b) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, 46, 0, TAU); g.fill(); for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6, P = (d, t) => [d * Math.sin(a + t), -d * Math.cos(a + t)]; poly(g, [P(6, 0), P(22, 0.4), P(38, 0), P(22, -0.4)], b); } },   // a round window
     stead(g, c, b) { poly(g, [[-46, 14], [46, 14], [18, 46], [-10, 42]], c); box(g, -20, -16, 40, 28, 3, c); poly(g, [[-30, -14], [0, -46], [30, -14]], c); box(g, -6, -6, 12, 18, 2, b); },   // a house on its island
+    cove(g, c, b) { poly(g, [[-30, 46], [30, 46], [15, -14], [-15, -14]], c); box(g, -24, -22, 48, 8, 3, c); box(g, -13, -38, 26, 18, 3, c); poly(g, [[-19, -36], [19, -36], [0, -52]], c); box(g, -20, 2, 40, 9, 0, b); box(g, -24, 22, 48, 9, 0, b); box(g, -6, -34, 12, 10, 2, b); line(g, [[-26, -32], [-46, -40]], c, 7); line(g, [[-26, -24], [-46, -18]], c, 7); line(g, [[26, -32], [46, -40]], c, 7); line(g, [[26, -24], [46, -18]], c, 7); },   // the lighthouse, lit
     drop(g, c) { for (const [x, y] of [[-45, 16], [-14, 16], [17, 16], [-45, -15], [17, -46]]) box(g, x, y, 28, 28, 6, c); line(g, [[20, -6], [31, 4], [42, -6]], c, 7); },
     merge(g, c, b) { for (const [x, y, w, t] of [[-44, -44, 40, "2"], [4, -44, 40, "2"], [-26, 6, 52, "4"]]) { box(g, x, y, w, 40, 9, c); font(g, 800, 32, FT); mid(g, t, x + w / 2, y + 20, b); } },   // 2 and 2 make 4
     grid(g, c, b) { for (let i = 0; i < 9; i++) { const x = -45 + (i % 3) * 31, y = -45 + Math.floor(i / 3) * 31; box(g, x, y, 28, 28, 6, c); if (i === 4) line(g, [[x + 7, y + 15], [x + 12, y + 20], [x + 21, y + 9]], b, 5); } },

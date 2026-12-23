@@ -24,9 +24,10 @@ const SETS = {   // [x, z, size, mark on the button, its color: 0 cream, 1 the m
     mast: [[-0.4, 21.6, 1, "left", 0], [7.4, 21.6, 1, "right", 0], [16.8, 20.8, 1.45, "up", 1]],   // run and jump
     glass: [[-0.4, 21.2, 1, "\u25CF", 0], [7.2, 17.3, 1, "\u25B2", 2], [7.2, 25.1, 1, "\u25C6", 1], [16.6, 21.2, 1.4, "check", 0]],
     stead: [[-0.4, 21.4, 1, "\u25A0", 0], [7.4, 21.4, 1, "+", 1], [16.8, 20.8, 1.45, "up", 2]],
+    cove: [[-0.4, 21.2, 1, "\u2212", 1], [7.2, 17.3, 1, "+", 0], [7.2, 25.1, 1, "\u00F7", 0], [16.6, 21.2, 1.4, "0", 2]],   // the towers' math, and where every number is headed
 };
 /** The class games' machines (js/hallStops.js solo), which came later: they are painted on a sheet of their own. */
-const LATER = ["mast", "glass", "stead"];
+const LATER = ["mast", "glass", "stead", "cove"];
 const NOSTART = ["depth", "blitz", "golf"];   // their buttons fill the corner where the start button goes
 /** Whose half is whose on a wide machine: [its middle, their color, their start button]. Player one is the blue one on the left, player two has the machine's own color. */
 const HALVES = (s) => [[-25, SKY, "1P"], [25, s.c, "2P"]];
@@ -111,6 +112,12 @@ const PIC = {
         const cube = (x, y, s, a, b, d) => { poly(g, [[x, y - s * 0.5], [x + s, y], [x, y + s * 0.5], [x - s, y]], a); poly(g, [[x - s, y], [x, y + s * 0.5], [x, y + s * 1.6], [x - s, y + s * 1.1]], b); poly(g, [[x + s, y], [x, y + s * 0.5], [x, y + s * 1.6], [x + s, y + s * 1.1]], d); }; cube(50, 36, 22, "#F4E7C8", "#D8BE8A", "#B48F58"); cube(50, 14, 22, "#F4E7C8", "#D8BE8A", "#B48F58");
         poly(g, [[50, -27], [81, 10], [50, 27], [19, 10]], INK); poly(g, [[50, -22], [77, 10], [50, 23.5]], "#3E63B8"); poly(g, [[50, -22], [50, 23.5], [23, 10]], "#6E92E6"); poly(g, [[34, 44], [43, 48.5], [43, 67], [34, 62.5]], "#5A3A20"); poly(g, [[57, 33], [66, 28.5], [66, 40], [57, 44.5]], "#FFE08A"); block(g, 84, -20, 17, "#9BE26B"); 
     },
+    cove(g, c) {   // the lighthouse, a cannon beside it, and a number on its way to 0
+        poly(g, [[40, 2], [-26, -26], [-26, 22]], "rgba(255,236,170,.5)"); poly(g, [[40, 2], [108, -30], [108, 10]], "rgba(255,236,170,.35)"); poly(g, [[4, 88], [22, 70], [70, 68], [96, 84], [104, 106], [-6, 106]], INK); poly(g, [[10, 88], [26, 75], [68, 73], [90, 86], [97, 102], [2, 102]], "#7C8CA8"); poly(g, [[10, 88], [26, 75], [68, 73], [60, 82], [28, 86], [14, 100], [2, 102]], "#A9B7CD");
+        poly(g, [[26, 86], [74, 86], [64, 10], [36, 10]], INK); for (let i = 0; i < 5; i++) { const y = 13 + i * 14, a = 11.6 + i * 1.75, b = a + 1.75; poly(g, [[50 - a, y], [50 + a, y], [50 + b, y + 14], [50 - b, y + 14]], i % 2 ? CREAM : "#F0573E"); poly(g, [[50 + a * 0.35, y], [50 + a, y], [50 + b, y + 14], [50 + b * 0.35, y + 14]], "rgba(3,7,22,.22)"); } rr(g, 42, 70, 16, 15, 7, INK);
+        rr(g, 28, 6, 44, 8, 3, INK); rr(g, 34, -14, 32, 23, 4, INK); rr(g, 37.5, -11, 25, 17, 3, "#FFE9A8"); rr(g, 45, -9, 10, 13, 5, "#FFFFFF"); poly(g, [[30, -12], [70, -12], [50, -34]], INK); poly(g, [[36, -14.5], [64, -14.5], [50, -30]], "#2F66C4"); dot(g, 50, -35, 4, AMBER);
+        for (const [x, y, t, k, r] of [[-6, 58, "8", "#E2432B", 15], [104, 62, "\u22126", "#3D53D8", 14]]) { dot(g, x + 1.5, y + 2.5, r + 3.4, INK); dot(g, x, y, r + 2.2, "#FFFFFF"); dot(g, x, y, r, k); put(g, t, x, y, r * 1.25, "#FFFFFF"); }
+    },
     duel(g, c) { kid(g, 18, 36, 0.96, SKY); kid(g, 82, 36, 0.96, c, 1); const p = Array.from({ length: 20 }, (_, i) => { const r = i % 2 ? 15 : 23, a = (i / 20) * TAU; return [50 + r * Math.sin(a), 38 - r * Math.cos(a)]; }); poly(g, p.map(([x, y]) => [x + 1.5, y + 2.5]), INK); poly(g, p, AMBER); put(g, "VS", 50, 38, 17, INK); },
 };
 function side(g, w, h, s) {
@@ -181,7 +188,7 @@ function front(g, w, h, s) {
 
 /* ---------- the small print ---------- */
 const HOW = { depth: ["Right answers take you down. Harder math goes deeper."], blitz: ["One minute. How many facts can you get right?"], golf: ["Type the slope that sends the ball to the flag."], bridge: ["Find the x that keeps both sides even."], drop: ["Right answers bring in pieces. Clear the rows."], merge: ["Right answers earn slides. Join matching tiles."], grid: ["Right answers open squares. Read the numbers."], duel: ["Start a room and share your code.", "Most facts right wins."],
-    mast: ["Right answers earn jumps. Climb to the nest."], glass: ["Draw a window. Right answers win powers."], stead: ["Right answers bring blocks. Build your island."] };
+    mast: ["Right answers earn jumps. Climb to the nest."], glass: ["Draw a window. Right answers win powers."], stead: ["Right answers bring blocks. Build your island."], cove: ["Right answers buy towers. Get every number to 0."] };
 /** How to play, printed where the sticks don't hide it. */
 function strip(g, w, h, s) {
     g.fillStyle = "#060C1E"; g.fillRect(0, 0, w, h); g.fillStyle = fade(s.c, 0.9); g.fillRect(0, h - 2.5, w, 2.5); const k = w / (s.wide ? 92.4 : 52.4), at = s.wide ? [-31, 18] : [-12];   // at: where each line starts
@@ -214,10 +221,10 @@ const PLACE = {
     strip: [...run(2, 4, 1907, 508), ...run(2, 4, 1949, 508), ...run(2, 4, 1517, 508), [4, 1991], [1092, 2009]], tick: [[1908, 881], [1908, 921], ...run(4, 516, 1995, 128), [1908, 963], [1908, 1003]],
     cap: [...run(12, 164, 1809, 72), [1020, 1913], ...run(2, 1884, 1937, 72), ...[593, 665, 737, 809].flatMap((y) => run(2, 1908, y, 72))],
 };
-/** The same for the class games' own sheet, 1536 across: room for three. */
+/** The same for the class games' own sheet, 1536 across: room for four. */
 const PLACE2 = {
-    side: run(3, 4, 4, 292), top: [[884, 4], [884, 178], [884, 352]], deck: run(3, 4, 593, 508), front: run(3, 4, 783, 272), holes: [[820, 783]], strip: [[820, 881], [820, 923], [820, 965]],
-    free: run(3, 4, 1027, 80), play: run(3, 244, 1027, 80), tick: run(3, 492, 1027, 128), cap: [...run(20, 4, 1125, 72), ...run(8, 884, 1027, 72)],
+    side: run(4, 4, 4, 292), top: [...run(2, 4, 593, 548), ...run(2, 4, 767, 548)], deck: [...run(3, 4, 941, 508), [4, 1131]], front: [[1176, 4], [1176, 248], [1100, 593], [1020, 1131]], holes: [[4, 1321]], strip: [1131, 1173, 1215, 1257].map((y) => [512, y]),
+    free: [[1372, 593], [1372, 691], [1372, 789], [1292, 1131]], play: [[1452, 593], [1452, 691], [1452, 789], [1372, 1131]], tick: [1229, 1267, 1305, 1343].map((y) => [1292, y]), cap: run(21, 4, 1419, 72),
 };
 /** How big each one is: [across, down]. The wide machine's own come second. */
 const SIZE = { side: [[284, 581], [252, 530]], top: [[540, 166], [944, 166]], holes: [[560, 90]], deck: [[500, 182], [780, 164]], front: [[264, 236], [208, 236]], free: [[72, 90]], play: [[72, 90]], strip: [[500, 34], [900, 34]], tick: [[120, 30]], cap: [[64, 64]] };

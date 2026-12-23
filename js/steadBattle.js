@@ -18,9 +18,9 @@
    same one. see() looks at a whole island and says what is there in a few letters (the "reading"); judge() says if that meets it. The
    Remote runs both again on the finished island.
 ========================================== */
-import { rnd } from "./arenaCore.js?v=6";
+import { rnd } from "./arenaCore.js?v=7";
 import { ID, W, N, GROUND } from "./steadBlocks.js?v=2";
-import { frac } from "./steadPrints.js?v=3";
+import { frac } from "./steadPrints.js?v=4";
 
 export const READ_MOST = 900, MOST = 4;   // the longest reading, and the most rules in one battle
 /** The colors rules can own, handed out in this order. Together four rules never need more. */

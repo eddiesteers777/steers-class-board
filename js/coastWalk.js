@@ -7,7 +7,7 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, place, bag, made } from "./coastSkin.js?v=2";
 import { onWalk, HOME_R } from "./pathMap.js?v=2";
-import { PIER, REST, WALKS, ARCHES, WALK2, LONG, landD } from "./coastMap.js?v=7";
+import { PIER, REST, WALKS, ARCHES, WALK2, LONG, landD } from "./coastMap.js?v=8";
 import { SEA } from "./pathIsles.js?v=4";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, frameOf, sub, len } = G;
 export const CEDAR = rgb("#A8845E"), GREY = rgb("#A59C90"), POST = rgb("#7E6048"), IRON = rgb("#3A3F4C"), BRASS = rgb("#C9973F"), ROPE = rgb("#CDB48A"), WARM = rgb("#FFC766"), CREAM = rgb("#FFF1CF");
