@@ -20,7 +20,7 @@ import * as Q from "./pathStop.js?v=1";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { readNum } from "./climbCore.js?v=2";
 import { topicOf } from "./findCore.js?v=2";
-import { math } from "./hubClimb.js?v=9";
+import { math } from "./hubClimb.js?v=8";
 import { mapFor } from "./pathMap.js?v=1";
 import { catOf } from "./readiness.js?v=1";
 
@@ -149,7 +149,7 @@ export function makeMyPath(o) {
     async function startStop(c, lvl) {
         const mine = ++turn; dropStop(); shown = "stop"; openPanel("stop", (p) => p.append(el("p", "mp-d mp-load", "Getting your questions…")));
         try {
-            bank = bank || await import("./freshAll.js?v=4"); if (!Q.freshOn(bank, c, lvl).length && !list) { list = (await (key === "7" ? import("../data/stdbank/g7.js?v=6") : import("../data/stdbank/g8.js?v=6"))).default.items; }
+            bank = bank || await import("./freshAll.js?v=4"); if (!Q.freshOn(bank, c, lvl).length && !list) { list = (await (key === "7" ? import("../data/stdbank/g7.js?v=1") : import("../data/stdbank/g8.js?v=1"))).default.items; }
         } catch (e) { if (!dead && shown === "stop" && mine === turn) openPanel("oops", (p) => p.append(el("h2", null, "The questions didn't load"), el("p", "mp-d", "Check the wifi and try again."), actions(["mp-main", "Try again", () => startStop(c, lvl)], ["mp-ghost", "Close", close]))); return; }
         if (dead || shown !== "stop" || mine !== turn) return; const s = Q.newStop({ code: c, lvl, seed: Math.floor(Math.random() * 4e9), bank, list }); if (!s) { islePanel(c); return; }
         stop = s; typed = pick = ""; sent = false; xp = 0; if (P) P.face(c); draw(); if (choice && choice !== "off") paperOnNow(true);

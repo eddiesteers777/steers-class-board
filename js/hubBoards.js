@@ -30,9 +30,9 @@
 ========================================== */
 import * as A from "./arcadeCore.js?v=4";
 import { rowClear } from "./rowClear.js?v=1";
-import * as AB from "./arcadeBoards.js?v=7";
+import * as AB from "./arcadeBoards.js?v=6";
 import * as F from "./factCore.js?v=3";
-import * as Buddy from "./buddy.js?v=2";
+import * as Buddy from "./buddy.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { GROUPS, shortName } from "./hubBlitz.js?v=12";
 
