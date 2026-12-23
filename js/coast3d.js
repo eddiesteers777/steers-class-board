@@ -23,6 +23,7 @@ import { ROOMS } from "./hallStops.js?v=5";
 import { portal, HALF, HIGH } from "./hallDoors.js?v=3";
 import { slab, bulb } from "./hallShapes.js?v=3";
 import { makeCrew } from "./hallCrew.js?v=4";
+import { onlySeen } from "./onlySeen.js?v=1";
 const { rgb, tint, light, dark, mul, tube, lathe, ell, ring, surf, place, turned, merge, WORLD, TAU, D2R, smooth, clamp, mixN } = G;
 const BERTH = [PIER.x + 170, PIER.z + 90];
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', GOLD = rgb("#F2B33D"), WOOD = rgb("#9A6B45"), CREAM = rgb("#FFF1CF"), WARM = rgb("#FFC766");
@@ -218,9 +219,9 @@ export async function openCoast(T, o) {
             hole.visible = !!at.here && !!at.open; for (const m of sides) m.visible = !!at.here; life.group.visible = surfX.x.visible = !!at.here;   // the gulls, the fish, the buoys and the foam too: through the doorway they would hardly show
             if (crew) crew.step(dt, t, P, at.aspect, !at.here || !!at.inside || !!at.dock, { on: false, k: 0, len: 0, at: null }, null);
         }
-        world.updateMatrixWorld(true);
+        world.updateMatrixWorld(true); const moves = new Set([boat, beam.x, life.group, ...sails.map((q) => q.x)]), only = onlySeen(T, { line: [0, 1], grow: 40 }); only.all(world, (x) => moves.has(x) || moves.has(x.parent) || x.material === matG && x === gg || x.geometry === hole.geometry); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
         return {
-            scene, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
+            scene, only, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
             /** Something of theirs changed while they were out here: only a pet can. */
             dress(you) { if (crew) crew.dress(Object.assign({}, you, { sign: "" })); },
             /** What is underfoot at hall x, z, for the sound of a step: "wood" on the boardwalk and the decks, "stone" on the square, "sand" on the beach. */
