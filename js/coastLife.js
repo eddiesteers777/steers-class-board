@@ -41,14 +41,14 @@ export function makeLife(T, A, o) {
     let landed = [];
     function tick(dt, t, P, look) {
         const tt = o.calm ? 0 : t;
-        FLOCK.forEach(([cx, cz, r, h, w, ph], i) => { const a = ph + tt * w, x = cx + r * Math.sin(a), z = cz + r * Math.cos(a), yaw = a + (w > 0 ? Math.PI / 2 : -Math.PI / 2); put(gulls, i, x, h + 24 * Math.sin(tt * 0.4 + ph), z, yaw, 0, (w > 0 ? -1 : 1) * 0.32, 1.7); });
+        FLOCK.forEach(([cx, cz, r, h, w, ph], i) => { const a = ph + tt * w, x = cx + r * Math.sin(a), z = cz + r * Math.cos(a), yaw = a + (w > 0 ? Math.PI / 2 : -Math.PI / 2); put(gulls, i, x, h + 24 * Math.sin(tt * 0.4 + ph), z, yaw, 0, (w > 0 ? -1 : 1) * 0.32, 1.15); });
         gulls.instanceMatrix.needsUpdate = true; gulls.material.uniforms.t.value = tt;
         BUOYS.forEach(([x, z, ph], i) => put(buoys, i, x, SEA + 2 + 3 * Math.sin(tt * 1.1 + ph), z, ph, 0.08 * Math.sin(tt * 0.9 + ph), 0.1 * Math.sin(tt * 1.3 + ph * 2), 1.3)); buoys.instanceMatrix.needsUpdate = true;
         // the fish: now and then, out in front of the student, where there is open water
         landed = [];
         if (!o.calm) {
             if (leap.k < 0) { leap.at -= dt; if (leap.at <= 0) { for (let n = 0; n < 12; n++) { const d = 200 + Math.random() * 260, s = (Math.random() - 0.5) * 1.6, x = P.x + Math.sin(look + s) * d, z = P.z + Math.cos(look + s) * d; if (o.water(x, z)) { Object.assign(leap, { k: 0, x, z, yaw: Math.random() * TAU }); o.pool(0, x, z, 40, [0.5, 0.6, 0.7]); landed.push([x, z, 0.6]); break; } } leap.at = 4 + Math.random() * 6; } }
-            else { leap.k += dt / 1.15; const u = Math.min(1, leap.k), go = 70 * u, x = leap.x + Math.sin(leap.yaw) * go, z = leap.z + Math.cos(leap.yaw) * go, y = SEA + 4 * u * (1 - u) * 62 - 6; put(fishM, 0, x, y, z, leap.yaw, -(1 - 2 * u) * 1.1, 0.4 * Math.sin(u * 9), 1.4); if (leap.k >= 1) { leap.k = -1; leap.fell = 0; o.pool(1, x, z, 10, [0.7, 0.8, 0.95]); leap.splash = [x, z]; landed.push([x, z, 1]); } }
+            else { leap.k += dt / 1.15; const u = Math.min(1, leap.k), go = 70 * u, x = leap.x + Math.sin(leap.yaw) * go, z = leap.z + Math.cos(leap.yaw) * go, y = SEA + 4 * u * (1 - u) * 62 - 6; put(fishM, 0, x, y, z, leap.yaw, -(1 - 2 * u) * 1.1, 0.4 * Math.sin(u * 9), 1.05); if (leap.k >= 1) { leap.k = -1; leap.fell = 0; o.pool(1, x, z, 10, [0.7, 0.8, 0.95]); leap.splash = [x, z]; landed.push([x, z, 1]); } }
             if (leap.splash.length) { leap.fell += dt; const k = leap.fell / 0.9; if (k >= 1) { o.pool(1, 0, 0, 0.01, [0, 0, 0]); o.pool(0, 0, 0, 0.01, [0, 0, 0]); leap.splash = []; } else o.pool(1, leap.splash[0], leap.splash[1], 20 + 70 * k, mul([0.7, 0.8, 0.95], 0.5 * (1 - k))); }
         }
         if (leap.k < 0) put(fishM, 0, 0, -9999, 0, 0, 0, 0, 0.0001); fishM.instanceMatrix.needsUpdate = true;
