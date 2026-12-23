@@ -12,16 +12,23 @@
    Two ways to play. "free": build anything; points are the blocks earned. "plan": a see-through plan to fill in, the same one
    for everyone; right answers bring the blocks, and points are the blocks of the plan that are in place (a race that nobody
    has to judge). A finished plan brings the next one. Points only go up. Tested by tools/arena/stead.test.mjs.
+
+   "print": Blueprints (Dec 23). No questions: the build itself is the answer (js/steadPrints.js). Two tries at each. Points are for
+   being right, more for the first time, and never for being fast. A right build brings a harder one of its kind; two misses bring an
+   easier one of the same kind back soon, with new numbers.
 ========================================== */
 import * as K from "./wickCore.js?v=4";
 import { rnd } from "./arenaCore.js?v=6";
 import { ID, BLOCKS } from "./steadBlocks.js?v=2";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=4";
+import * as BP from "./steadPrints.js?v=3";
+export { KINDS, KEYS, kindsFor, kindsOf, stdOf, task, inWords, asks } from "./steadPrints.js?v=3";
+export { hide, show, nowQ, pack, unpack, answersBy, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=4";
 
 export const SIZE = [24, 28, 34, 42], AGAIN = 12;          // blocks in a crate: a right answer; 3, 6 and 10 in a row; and a question they had missed before
 export const PLAN_START = 16, PLAN_ADD = 14, PLAN_AGAIN = 7;   // the race: blocks to begin with, for a right answer (and 3 more for each streak step), for one they had missed
 export const PLAN_SIZES = [164, 213, 122, 192, 193, 166];   // how many blocks each plan in js/steadPlans.js takes (the test holds the two together)
 const sizeOf = (tier) => (tier < 0 ? AGAIN : SIZE[Math.min(3, tier)]);
+export const PRINT = 20, PRINT_STEP = 4, PRINT_AGAIN = 8;   // a blueprint built right the first time, more for each streak step, and right on the second try
 /** How many blocks the next right answer brings. */
 export const worth = (s) => (s.md === "plan" ? PLAN_ADD + 3 * K.bonusOf(s.st + 1) : SIZE[K.bonusOf(s.st + 1)]);
 
@@ -49,23 +56,43 @@ export const GIFTS = [
     { r: 8, k: "pet", n: "Another friend", say: "Someone else has moved in." }, { r: 9, k: "mirror", n: "The Mirror tool", say: "Build one side and get both." }, { r: 12, k: "grow", n: "Even more land", say: "Your island is as big as they come." }, { r: 15, k: "pet", n: "A third friend", say: "Your island is getting popular." },
 ];
 export const gifts = (s, k) => GIFTS.filter((g) => g.k === k && s.r >= g.r).length;
-export const has = (s, k) => (s.md === "plan" ? k === "fly" : gifts(s, k) > 0);
-export const stageOf = (s) => (s.md === "plan" ? 0 : gifts(s, "grow"));
-export const nextGift = (s) => (s.md === "plan" ? null : GIFTS.find((g) => g.r > s.r) || null);
+export const has = (s, k) => (s.md === "plan" ? k === "fly" : s.md === "print" ? k === "fly" || k === "fill" : gifts(s, k) > 0);   // no mirror for blueprints: it would do the reflections
+export const stageOf = (s) => (s.md === "free" ? gifts(s, "grow") : 0);
+export const nextGift = (s) => (s.md !== "free" ? null : GIFTS.find((g) => g.r > s.r) || null);
 
-/** sd: the island's number. cr: crates waiting [[size step, number]]. gv: blocks picked so far { block: how many }. The race: bl: blocks for this plan so far, pd: how many of its places are counted, pn, ps: which plan, and how many blocks it takes, lap: plans finished. */
+/** sd: the island's number. cr: crates waiting [[size step, number]]. gv: blocks picked so far { block: how many }. The race: bl: blocks for this plan so far, pd: how many of its places are counted, pn, ps: which plan, and how many blocks it takes, lap: plans finished.
+    Blueprints: ks: the kinds in this game, lv: the level each is at, tk: the one now [which kind, level, number], tn: how many so far, tr: tries used on it, pq: the kinds waiting, bd: built right. */
 export function fresh(nq, seed, o) {
-    const s = Object.assign(K.fresh(nq, seed), { sd: (seed ^ 0x5bd1e995) >>> 0, md: o && o.md === "plan" ? "plan" : "free", cr: [], cn: 0, op: 0, gv: {}, bl: 0, pd: 0, pn: 0, ps: 0, lap: 0, gx: 0 });
+    const s = Object.assign(K.fresh(nq, seed), { sd: (seed ^ 0x5bd1e995) >>> 0, md: o && o.md === "plan" ? "plan" : o && o.md === "print" ? "print" : "free", cr: [], cn: 0, op: 0, gv: {}, bl: 0, pd: 0, pn: 0, ps: 0, lap: 0, gx: 0 });
+    if (s.md === "print") { s.ks = (o.ks || []).filter((k) => BP.KINDS[k]); if (!s.ks.length) s.ks = BP.KEYS.slice(); s.lv = s.ks.map((_, i) => Math.max(1, Math.min(3, +(o.lv || [])[i] || 1))); s.pq = []; s.tn = s.tr = s.bd = 0; nextPrint(s); return s; }
     if (s.md === "plan") { s.bl = PLAN_START; s.pn = (o.pn != null ? +o.pn : seed >>> 0) % PLAN_SIZES.length; s.ps = PLAN_SIZES[s.pn]; } else START.forEach(([id, n]) => { s.gv[id] = n; }); return s;
+}
+/* ---------- blueprints ---------- */
+/** The next blueprint. missed: the kind just missed twice comes back after two others. */
+function nextPrint(s, missed) {
+    const o = { r: s.r32 }, was = s.tk ? s.tk[0] : -1; if (missed) s.pq.splice(Math.min(2, s.pq.length), 0, was);
+    if (!s.pq.length) { const l = s.ks.map((_, i) => i); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd(o) * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } if (l.length > 1 && l[0] === was) l.push(l.shift()); s.pq = l; }
+    const i = s.pq.shift(); s.tk = [i, s.lv[i], 1 + Math.floor(rnd(o) * 2e9)]; s.tn++; s.tr = 0; s.r32 = o.r;
+}
+export const nowPrint = (s) => BP.task(s.ks[s.tk[0]], s.tk[1], s.tk[2]);
+function check(s, x, y) {
+    if (s.md !== "print" || x !== s.tn || !BP.isReading(y)) return null; const i = s.tk[0], first = !s.tr, t = nowPrint(s), v = BP.judge(t, y), r = { k: "b", q: i, ok: v.ok, say: v.say, first, shown: false, typed: y, t: [s.ks[i], s.tk[1], s.tk[2]], gain: 0 }; s.en++;
+    if (first) { s.n++; if (v.ok) { s.r++; s.st++; s.best = Math.max(s.best, s.st); } else s.st = 0; }
+    if (!v.ok && first) { s.tr = 1; return r; }
+    if (v.ok) { r.gain = first ? PRINT + PRINT_STEP * K.bonusOf(s.st) : PRINT_AGAIN; s.sc += r.gain; s.bd++; if (first) s.lv[i] = Math.min(3, s.lv[i] + 1); } else { r.shown = true; s.lv[i] = Math.max(1, s.lv[i] - 1); }
+    nextPrint(s, !v.ok); return r;
 }
 /**
  * One thing that happened, applied to s (changed in place). Null when it can't happen, else what came of it:
  *   ["a", q, text]   an answer                                      { k: "a", ok, q, add (blocks), gift }
  *   ["c", i]         one of the three sets in the oldest crate      { k: "c", kit, got: [[block, n]] }
+ *   ["b", n, text]   blueprint n, checked: what they built (js/steadPrints.js)   { k: "b", q (which kind), ok, say, first, shown (the second miss), t: [kind, level, number], gain }
  *   ["p", n]         n blocks of the plan are in place (the race)   { k: "p", gain, full }; the last one brings the next plan
  */
 export function apply(s, ev, qs) {
     if (!Array.isArray(ev)) return null; const [k, x] = ev;
+    if (k === "b") return check(s, x, ev[2]);
+    if (s.md === "print") return null;
     if (k === "a") {
         const r = K.apply(s, ev, qs); if (!r) return null; s.sp = 0; if (!r.ok) return r;   // Wickwood's sparks aren't used here
         if (s.md === "plan") { r.add = r.again ? PLAN_AGAIN : PLAN_ADD + 3 * K.bonusOf(s.st); s.bl += r.add; r.gain = 0; return r; }
@@ -90,6 +117,8 @@ export function catchUp(s, t, qs, each) {
     for (let i = s.en - u.from; i < u.list.length; i++) { const r = apply(s, u.list[i], qs); if (!r) return false; if (each) each(r); }
     return true;
 }
+/** How many answers a save would bring a student to: questions and blueprints. */
+export const answersIn = (s, t) => { const u = K.unpack(t); return u ? s.n + u.list.slice(Math.max(0, s.en - u.from)).filter((e) => Array.isArray(e) && (e[0] === "a" || e[0] === "b")).length : 0; };
 /** How many of a kind they hold: picked, plus dug up, minus built with. first and now: tally() of the untouched island and of theirs. */
 export const held = (s, id, first, now) => (s.gv[id] || 0) + first[id] - now[id];
 export const nameOf = (id) => BLOCKS[id].n;
@@ -97,7 +126,7 @@ export const nameOf = (id) => BLOCKS[id].n;
 /* ---------- the class ----------
    Every block anyone earns raises the class's tower on the board. About what a mixed class earns in four fifths of the game
    (tools/arena/stead-sim.mjs). */
-export const PER_MIN = 17;
-export const goalFor = (players, mins) => Math.max(60, Math.round((Math.max(1, players) * Math.max(3, Math.min(30, +mins || 10)) * PER_MIN) / 10) * 10);
+export const PER_MIN = 17, PRINT_MIN = 12;   // blueprints take longer than questions
+export const goalFor = (players, mins, o) => Math.max(60, Math.round((Math.max(1, players) * Math.max(3, Math.min(30, +mins || 10)) * (o && o.way === "print" ? PRINT_MIN : PER_MIN)) / 10) * 10);
 export const LAMPS = 10;
 export const litOf = (total, goal) => Math.max(0, Math.min(LAMPS, Math.floor((LAMPS * total) / Math.max(1, goal) + 1e-9)));

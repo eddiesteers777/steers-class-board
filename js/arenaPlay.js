@@ -20,9 +20,9 @@ export function mountArenaPlay(api) { U = api; }
 /* Dec 21: Wickwood; Dec 23: Crow's Nest, Harbor Glass and Cloudstead. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js, js/steadPlay.js), and is loaded only for its own game. */
 const OWN = {
     wick: { load: () => import("./wickPlay.js?v=7"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
-    mast: { load: () => import("./mastPlay.js?v=3"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
-    glass: { load: () => import("./glassPlay.js?v=3"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
-    stead: { load: () => import("./steadPlay.js?v=2"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
+    mast: { load: () => import("./mastPlay.js?v=5"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
+    glass: { load: () => import("./glassPlay.js?v=5"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
+    stead: { load: () => import("./steadPlay.js?v=4"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
 };
 let WK = null;
 function stopWick() { if (WK) { WK.stop(); WK = null; } document.body.classList.remove("wkon"); }
@@ -51,10 +51,11 @@ const HOW = {
     glass: "Draw a stained glass window, any way you like. Every right answer lets you pick a power: a move that repeats your drawing, or a new color or brush. A few right answers heat the kiln, and then you fire your window and it lights up.",
     stead: "You have your own island in the sky. Walk around it, dig, and build whatever you like, for free. Every right answer floats down a crate: pick one of three sets of blocks. Keep going and you can fly, fill, mirror, and get more land.",
     mast: "Answer questions to earn jumps. Run and jump from block to block up the ship: Space to jump, and again in the air to go higher. A fall never costs points. Grab pearls, and ring the bell at the very top.",
+    print: "Solve the math by building it. Read your blueprint, build the answer on your island, then check it. You get two tries at each one. A right build brings a harder one.",
     grid: "Every right answer gives you " + AC.PER_RIGHT.grid + " digs. Tap a square to open it. A number tells how many mines touch it. Flags are free.",
 };
 const FMT = {
-    ffa: "Everyone plays their own board. Climb the leaderboard!", glass: "Your score comes from right answers and lit windows, never from how a drawing looks. Your teacher sees every window first and picks what goes on the board.", mast: "Everyone climbs the same ship. A foot is a point, a pearl is " + MC.PEARL + ", and the bell is " + MC.BELL + ".", stead: "Your score is the blocks you earn with right answers, never how your build looks. Everyone's blocks raise the class tower. Your teacher sees every island first and picks what goes on the board.", wick: "Your whole class lights the valley together. The more glow you bring, the more lamps come on.",
+    ffa: "Everyone plays their own board. Climb the leaderboard!", glass: "Your score comes from right answers and lit windows, never from how a drawing looks. Your teacher sees every window first and picks what goes on the board.", mast: "Everyone climbs the same ship. A foot is a point, a pearl is " + MC.PEARL + ", and the bell is " + MC.BELL + ".", stead: "Your score is the blocks you earn with right answers, never how your build looks. Everyone's blocks raise the class tower. Your teacher sees every island first and picks what goes on the board.", print: "Points come from right builds, more for the first try and for a streak. Being fast never helps. Every right build raises the class tower.", wick: "Your whole class lights the valley together. The more glow you bring, the more lamps come on.",
     duel: "Head to head: you play one classmate." ,
     teams: "You're on a team. Your team's score is everyone's.",
 };
@@ -147,7 +148,7 @@ function joinCard(wrap, R) {
     const hi = el("div", "pvhi"), face = U.buddyEl(ST.face || U.seedLook(ST.pick.nm), { size: 96, move: "wave" }, "pvface");
     const t = el("div"); t.append(el("b", null, "Hi, " + ST.pick.nm + "!"), el("small", null, "Live Arena · " + AC.gameIcon(R.game) + " " + AC.gameName(R.game) + " · " + AC.fmtName(R.fmt)));
     hi.append(face, t); card.append(hi);
-    card.append(el("h1", null, AC.gameIcon(R.game) + " " + AC.gameName(R.game)), el("p", "plead", HOW[R.game] || ""), el("p", "pnote", (OWN[R.game] && R.fmt === "ffa" ? FMT[R.game] : FMT[R.fmt] || "") + (R.fmt !== "ffa" && R.game === "drop" ? DUEL_DROP : "")));
+    card.append(el("h1", null, AC.gameIcon(R.game) + " " + AC.gameName(R.game)), el("p", "plead", HOW[R.way || R.game] || ""), el("p", "pnote", (OWN[R.game] && R.fmt === "ffa" ? FMT[R.way || R.game] : FMT[R.fmt] || "") + (R.fmt !== "ffa" && R.game === "drop" ? DUEL_DROP : "")));
     const go = btn("pbtn go", ST.busy ? "Joining…" : "Join the game", async () => {
         if (ST.busy) return; ST.busy = true; ST.err = ""; go.disabled = true; go.textContent = "Joining…";
         await U.send(U.pickEntry ? U.pickEntry(ST.pick) : ST.pick.ni != null ? { ni: ST.pick.ni } : { nm: ST.pick.nm });   // Dec 18: a Teacher sign-in sends its PIN
@@ -167,7 +168,7 @@ function lobbyCard(wrap, m) {
         card.append(el("p", "arvsline", o.length ? "Your match: " + m.nm + " vs " + o.join(" and ") : "Waiting for an opponent…"));
     }
     if (m.fmt === "teams" && m.tm) card.append(el("p", "arvsline", "Your team: " + m.tm.ic + " " + m.tm.nm + (m.tm.mates.length ? " with " + m.tm.mates.join(", ") : "")));
-    const how = el("div", "arhow"); how.append(el("b", null, "How to play"), el("p", null, HOW[m.game]), el("p", null, (OWN[m.game] && m.fmt === "ffa" ? FMT[m.game] : FMT[m.fmt]) + (m.fmt !== "ffa" && m.game === "drop" ? DUEL_DROP : "")));
+    const how = el("div", "arhow"); how.append(el("b", null, "How to play"), el("p", null, HOW[m.way || m.game]), el("p", null, (OWN[m.game] && m.fmt === "ffa" ? FMT[m.way || m.game] : FMT[m.fmt]) + (m.fmt !== "ffa" && m.game === "drop" ? DUEL_DROP : "")));
     if (m.game === "merge" && m.fmt === "teams") how.append(el("p", null, "Your team shares one board: every right answer on your team earns swipes for it."));
     if (m.game === "grid" && m.fmt === "teams") how.append(el("p", null, "Your team shares one grid: every right answer on your team earns digs for it."));
     how.append(el("p", "pnote", OWN[m.game] ? "A miss never costs points. Read the answer: you'll see that question again. Two misses in a row means a longer look." : "Two misses in a row means a short wait. A miss never costs points."));
@@ -435,7 +436,7 @@ function doneCard(wrap, m) {
     if (m.fmt === "ffa") card.append(el("p", "pbig", U.ordinal(m.rank) + " place"));
     const tiles = el("div", "ptiles"), tile = (v, l) => { const t = el("div", "ptile"); t.append(el("b", null, String(v)), el("small", null, l)); tiles.append(t); };
     if (m.tm) tile(m.tm.ic + " " + U.ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.sc + " points");
-    tile(m.sc, m.game === "wick" ? "glow delivered" : m.game === "stead" ? "blocks earned" : "points"); tile(m.r + " of " + m.of, "right"); if (m.best) tile(m.best, "best streak");
+    tile(m.sc, m.game === "wick" ? "glow delivered" : m.game === "stead" && m.way !== "print" ? "blocks earned" : "points"); tile(m.r + " of " + m.of, "right"); if (m.best) tile(m.best, "best streak");
     if (m.game === "drop") { tile(m.ln || 0, m.ln === 1 ? "row cleared" : "rows cleared"); if (m.ko) tile(m.ko, "KO"); }
     if (m.wt && m.game === "mast") { tile(m.wt.ft + " ft", "climbed"); if (m.wt.lap) tile(m.wt.lap, m.wt.lap === 1 ? "bell rung" : "bells rung"); if (m.wt.np) tile(m.wt.np, m.wt.np === 1 ? "pearl" : "pearls"); if (m.wt.lit) tile("Higher than " + MC.MARKS[m.wt.lit - 1][0], "your class together"); }
     else if (m.wt && m.game === "glass") { tile(m.wt.wn, m.wt.wn === 1 ? "window lit" : "windows lit"); tile(m.wt.all, "lit by your class"); }
@@ -444,7 +445,7 @@ function doneCard(wrap, m) {
     if (m.of) tile(Math.round(100 * m.r / m.of) + "%", "correct");
     card.append(tiles, el("p", "pnote", "Great work. Look at the board for the final scores."));
     if (m.game === "glass" && OWN.glass.mod) myGlass(card);
-    if (m.game === "stead" && OWN.stead.mod) OWN.stead.mod.keepsake(U, card);   // a picture of their island, to save
+    if (m.game === "stead" && m.way !== "print" && OWN.stead.mod) OWN.stead.mod.keepsake(U, card);   // a picture of their island, to save
     if (m.pf && m.pf.gx != null) card.append(U.gameGain(m.pf));
     if (Array.isArray(m.res) && m.res.length) card.append(U.myResults(m.res));
     if (!S.endSnd) { S.endSnd = true; setTimeout(() => U.sfx(win ? "win" : "start"), 80); }

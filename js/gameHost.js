@@ -7,7 +7,7 @@
    Students join at /join as always. One game at a time for each account. For a games account it is kept in the
    Realtime Database, so playing saves nothing to Firestore (js/gameStore.js); a full account runs the same game as its Remote.
 ========================================== */
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, reviewBody, liveSound } from "./liveRoom.js?v=157";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, reviewBody, liveSound } from "./liveRoom.js?v=159";
 import { GAME_NAME } from "./modeCore.js?v=2";
 import * as store from "./boardStore.js?v=63";
 import { gameStore } from "./gameStore.js?v=1";
