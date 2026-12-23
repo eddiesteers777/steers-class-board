@@ -420,7 +420,7 @@ export function makeHub(store, opts = {}) {
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
             return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), tk, now: t, lb: await labelOf(tc, x.per),
                 hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until },
-                ag: await weekOf(x.uid, x.cls || "", K.localDay(d.date, t)).catch((e) => (oops("the lobby's week", e), null)), seen: (k.seen && typeof k.seen.h === "string" && k.seen.h) || "" };
+                ag: await weekOf(x.uid, x.cls || "", K.localDay(d.date, t)).catch((e) => (oops("the lobby's week", e), null)), seen: (k.seen && typeof k.seen.h === "string" && k.seen.h) || "", lv: noCode(await liveOf(x.uid, x.per).catch(() => null)) };
         },
         /* Dec 22 (My Path): where this student stands on the ACAP blueprint, from the class's saved scores (myPath.js), and
            which standards the class has started. Their own line only. */

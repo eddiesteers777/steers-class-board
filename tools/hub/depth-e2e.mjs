@@ -3,6 +3,7 @@
 // only on a Chromebook; real animated dives with their names; Esc, leaving halfway, and what gets saved. The phone runs with
 // no WebGL. Last, on a bare page: a picture that breaks, stalls or fails to load, and opening and leaving again and again.
 // node tools/hub/depth-e2e.mjs [shots-dir] [tablet,play,phone,one,moving,broken,again]
+import { door } from "./doors.mjs";
 import assert from "node:assert/strict";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 import { createRequire } from "node:module"; import * as D from "../../js/depthCore.js";
@@ -103,7 +104,7 @@ async function onOne() {
     const b = await open({ width: 900, height: 600 }, { bare: "shut", first: () => { window.__given = { std: "8.27", done: false }; } }); assert.match(await b.page.textContent(".hn-cab-depth"), /From your teacher/); await b.page.click(".ar-play"); await b.page.waitForSelector(".dv-launch"); assert.match(await b.text(".dv-on"), /From your teacher/, "already chosen"); await b.page.click(b.live(" .dv-go")); await b.asked(); const l = await b.plan(); assert.ok(l.every((p) => p.std === "8.27")); await b.right(l[0]); await b.page.click(".dv-shut"); await b.page.click(".dv-out"); await b.page.waitForSelector(".hn-cab-depth"); const run = (await b.page.evaluate(() => __runs))[0]; assert.equal(run.std, "8.27"); assert.equal(run.n, 1); await b.ctx.close();
     ok("a dive on " + std + " alone: seven prompts on it, its own best (" + num(ft) + " ft) in the list and on the start screen; a dive from the teacher is on the cabinet and already chosen");
 }
-async function xp(page, want) { await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await page.waitForTimeout(400); assert.equal(+(await page.textContent(".hb-pill.xp")).replace(/\D/g, ""), want); }
+async function xp(page, want) { await door(page, "My work"); await page.waitForSelector(".hb-pill.xp"); await page.waitForTimeout(400); assert.equal(+(await page.textContent(".hb-pill.xp")).replace(/\D/g, ""), want); }
 
 /** The real thing, moving: the words leave, the counter rolls, the sub arrives. Then Esc, a second Esc, and leaving halfway. */
 async function moving() {

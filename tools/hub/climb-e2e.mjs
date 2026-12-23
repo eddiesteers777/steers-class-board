@@ -1,6 +1,7 @@
 // The Climb in the Student Hub (Dec 22 2026; js/hubClimb.js) on the sample page (hub.html?demo, no server): the cabinet,
 // ten questions with typed and picked answers, a miss that shows how and comes back, levels, the end screen, leaving
 // early, the XP, and phone and Chromebook sizes. node tools/hub/climb-e2e.mjs [shots-dir]
+import { door } from "./doors.mjs";
 import assert from "node:assert/strict";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 import { createRequire } from "node:module";
@@ -56,7 +57,7 @@ const noSide = (page) => page.evaluate(() => document.scrollingElement.scrollWid
     assert.equal(pend.runs.length, 1); assert.equal(pend.runs[0].q.length, 10); assert.equal(pend.runs[0].r, right);
     await page.click(".cl-btns .pbtn.go"); await page.waitForSelector(".cl-q .cl-text"); await answer(page, false); await page.click(".ar-gx"); await page.waitForSelector(".ar-lobby");
     assert.match(await page.textContent(".cl-cab .ar-best"), new RegExp("camp " + right)); 
-    await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await page.waitForTimeout(400);
+    await door(page, "My work"); await page.waitForSelector(".hb-pill.xp"); await page.waitForTimeout(400);
     const xp = +(await page.textContent(".hb-pill.xp")).replace(/\D/g, ""); assert.equal(xp, 260 + right * 5, "5 XP a right answer");
     ok("one finished climb and one left early both count; saved once, " + right * 5 + " XP");
     await ctx.close();

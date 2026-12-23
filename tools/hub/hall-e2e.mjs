@@ -2,6 +2,7 @@
 // comes back, tickets match the XP, the keyboard and a phone, reduced motion, the 3D stopping, hours closing, a code that was reset, and that walking
 // saves and reads nothing. The 3D is drawn by software here and time in the hall is stepped by hand, so this says nothing about speed.
 //   node tools/hub/hall-e2e.mjs [own | ward | shut | coast | noway | door | back | duel | gate | pet | who | due | change | aloud | more | solos | games | dive | tickets | keys | lost | sizes | server | off | told | hands | taps | phone | fits | words | card | machine | boards | stick | small] [shots-dir]     (no name: every part; each part alone takes well under a minute)
+import { door } from "./doors.mjs";
 import assert from "node:assert/strict"; import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 import { makeHub } from "../../functions-hub/hub.js"; import { fakeStore, UID, seed, T } from "./fixture.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.."), PART = ["own", "ward", "shut", "coast", "noway", "door", "back", "duel", "gate", "pet", "who", "due", "change", "aloud", "more", "solos", "games", "dive", "tickets", "keys", "lost", "sizes", "server", "off", "told", "hands", "taps", "phone", "fits", "words", "card", "machine", "boards", "stick", "small"].includes(process.argv[2]) ? process.argv[2] : "", SHOTS = process.argv[PART ? 3 : 2] || ""; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -232,7 +233,7 @@ async function signedIn(first) {
         await route.fulfill({ status: out.error ? 400 : 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(out) }); });
     const { ctx, page } = await student({ before: async (p) => { await before(p); await p.clock.install(); }, url: "" }); const tick = (ms) => page.clock.runFor(ms), skip = (ms) => page.clock.fastForward(ms), until = async (sel) => { for (let i = 0; i < 60 && !(await page.locator(sel).count()); i++) { await tick(100); await new Promise((r) => setTimeout(r, 15)); } assert.ok(await page.locator(sel).count(), sel); };
     await page.goto(BASE + "/hub.html#" + link); await until(".hb-names .pname"); await page.locator(".pname", { hasText: "Ava R." }).click(); await until("text=Make your code"); const code = async () => { for (const d of "2580") await page.locator(".hb-key", { hasText: new RegExp("^" + d + "$") }).click(); }; await code(); await until("text=Type your code again"); await code(); await until(".hb-home");
-    await page.locator(".hb-view", { hasText: "Arcade" }).click(); await until(".ar-walk"); await tick(1000);
+    await door(page, "Arcade"); await until(".ar-walk"); await tick(1000);
     const opens = async () => { await page.click(".ar-walk"); for (let i = 0; i < 200 && !(await page.locator(".hl.ready").count()); i++) { await tick(60); await new Promise((r) => setTimeout(r, 25)); } assert.ok(await page.locator(".hl.ready").count()); };
     const looks = async () => { await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); for (let i = 0; i < 20 && (await st(page)).hall; i++) { await tick(100); await skip(500); await new Promise((r) => setTimeout(r, 25)); } const s = await st(page); assert.ok(!s.hall && s.main && !s.up); };   // the page asks for their work again, and the hall goes
     const go = async (id) => { await page.evaluate((id) => { const h = window.__hall; h.visit(id); for (let i = 0; i < 300 && h.busy; i++) h.frame(0, 0.05, true); }, id); await tick(50); };
@@ -384,7 +385,7 @@ async function back() {
         await page.click(".hb-hallback"); await page.waitForSelector(".hl.ready"); await run(page, 2); await backAt(page, id); assert.equal(await page.locator(".hb-hallback").count(), 0);
     }
     ok("My work, My path and My stats open on the page, and Back to the hall brings you back to where you stood");
-    await walkTo(page, "work"); await opened(page, 1, ".hb-hallback"); await page.locator(".hb-view", { hasText: "Arcade" }).click(); await page.waitForSelector(".ar-lobby"); assert.equal(await page.locator(".hb-hallback").count(), 0); await page.locator(".hb-view", { hasText: "My stats" }).click(); assert.equal(await page.locator(".hb-hallback").count(), 0); ok("a tap on the Arcade tab forgets the way back");
+    await walkTo(page, "work"); await opened(page, 1, ".hb-hallback"); await door(page, "Arcade"); await page.waitForSelector(".ar-lobby"); assert.equal(await page.locator(".hb-hallback").count(), 0); await door(page, "My stats"); assert.equal(await page.locator(".hb-hallback").count(), 0); ok("a tap on the Arcade tab forgets the way back");
     assert.equal(await page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())), store0); ok("none of it keeps anything new on the Chromebook"); await ctx.close();
 }
 async function duel() {
