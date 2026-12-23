@@ -9,7 +9,7 @@
    drop or a reload loses nothing (a student offline right when time runs out loses what they hadn't sent).
    js/arenaPlay.js hands over the screen and lends U (js/play.js: question box, sounds, sending).
 ========================================== */
-import * as W from "./wickCore.js?v=2";
+import * as W from "./wickCore.js?v=4";
 import * as M from "./wickMap.js?v=1";
 import * as CK from "./choiceKey.js?v=1";
 import { loadArt, makeWorld, makeWalkers, makeBits } from "./wickWorld.js?v=1";

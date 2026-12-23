@@ -2,7 +2,6 @@
 // Expected boards below were worked out by hand. The random-play checks at the end hold the rules over thousands of moves.
 import assert from "node:assert/strict";
 import * as B from "../../js/arcadeBoards.js";
-import { FAMILIES, namesOf } from "../../js/sameValue.js";
 
 const freeze = (o) => { if (o && typeof o === "object" && !Object.isFrozen(o)) { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -245,21 +244,10 @@ group("Number Merge: new tiles are 2s, about 1 in 10 a 4", () => {
     assert.ok(fours / all > 0.08 && fours / all < 0.12, "share of 4s " + fours / all);
 });
 
-group("Number Merge: tiles wear names of their number and join by value (Dec 23)", () => {
-    // 1/8 beside 12.5% slid left: they join into a 1/4, by any of its names, and the join is written out
-    const f = Array(16).fill(""), t = Array(16).fill(0); t[0] = 2; t[2] = 2; t[3] = 4; f[0] = "1/8"; f[2] = "12.5%"; f[3] = "0.25";
-    const b = B.mergeSlide({ ...merge(t), f, y: 0 }, "L");
-    assert.deepEqual(b.t.slice(0, 2), [4, 4]); assert.equal(b.f[1], "0.25", "a tile that only moved keeps its name");
-    assert.equal(b.last.eq.length, 1); assert.deepEqual(b.last.eq[0].slice(0, 2), ["1/8", "12.5%"]); assert.equal(b.last.eq[0][2], b.f[0]); assert.ok(namesOf(0, 4).includes(b.f[0])); assert.notEqual(b.f[0], "0.25", "the least used name comes first, so a pair looks different");
-    assert.deepEqual(B.mergeUndo({ ...b, u: 1 }).f, f, "an Undo brings the names back too");
-    // a board kept from before has no names: they come on, and nothing else changes
-    const old = { ...merge([2, 4, 8, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]) }; delete old.f; delete old.y; delete old.up;
-    const n = B.named(old); assert.deepEqual([n.t, n.pts, n.best, n.s], [old.t, old.pts, old.best, old.s]); n.t.forEach((v, i) => assert.ok(v ? namesOf(0, v).includes(n.f[i]) : n.f[i] === "")); assert.equal(B.named(n), n);
-    assert.ok(B.mergeSlide({ ...old, prev: { t: old.t } }, "D").f.length === 16); assert.equal(B.mergeUndo({ ...old, u: 1, prev: { t: old.t } }).f.length, 16);
-    // the next board brings the next family; colors help on level 1 only
-    let y = B.newBoard("merge", 3); for (let k = 1; k <= FAMILIES.length; k++) { y = B.mergeFresh(y); assert.equal(y.y, k % FAMILIES.length); }
-    assert.deepEqual([16, 32].map((top) => B.mergeColors({ top })), [true, false]);
-    assert.ok(!namesOf(0, 256).some((x) => x.includes("√")) && B.newBoard("merge", 1, { up: true, y: 7 }).up === true && B.newBoard("merge", 1, { y: 7 }).y === 2);
+group("Number Merge: a board kept from the night the tiles wore names still plays (Dec 23)", () => {
+    const f = Array(16).fill(""), t = Array(16).fill(0); t[0] = 2; t[2] = 2; f[0] = "1/8"; f[2] = "12.5%";
+    const b = B.mergeSlide({ ...merge(t), f, y: 2, up: true, u: 1, prev: { t, f } }, "L");
+    assert.equal(b.t[0], 4); assert.deepEqual(B.mergeUndo(b).t, t); assert.ok(B.mergeFresh(b).t.filter(Boolean).length === 2);
 });
 
 /* ---------- Safe Grid ---------- */
@@ -426,7 +414,6 @@ group("random play", () => {
                 assert.ok(m2.t.every((v) => v === 0 || (v & (v - 1)) === 0), "every tile is a power of 2");
                 assert.equal(m2.stuck, !B.canSlide(m2.t));
             }
-            m2.t.forEach((v, i) => assert.ok(v ? namesOf(m2.y, v).includes(m2.f[i]) : m2.f[i] === "", "every tile wears a name of its own number"));
             if (rand() < 0.1 && m2.u && m2.prev) m2 = freeze(B.mergeUndo(m2));
             assert.ok(m2.pts >= m.pts && m2.best >= m.best && m2.best >= m2.top, "merge scores only go up");
             m = { ...m2, mv: 0 }; freeze(m);
@@ -484,7 +471,7 @@ group("Block Drop: the piece falls on its own and locks where it lands", () => {
 group("Number Merge: each slide has a countdown, shorter at each level; at 0 a tile drops in", () => {
     const M = (t, more) => ({ ...B.newBoard("merge", 5), t: t.concat(Array(16 - t.length).fill(0)), top: Math.max(...t), best: Math.max(...t), mv: 3, ...more });
     assert.deepEqual([2, 16, 32, 64, 128, 256, 512, 2048].map((v) => B.mergeLevel(M([v]))), [1, 1, 2, 3, 4, 5, 6, 6]);
-    assert.equal(B.mergeMs(M([2])), 10000, "the first slide of a set has a little longer"); assert.equal(B.mergeMs(M([2], { mv: 2 })), 8000); assert.equal(B.mergeMs(M([512], { mv: 1 })), 3500);
+    assert.equal(B.mergeMs(M([2])), 7500, "the first slide of a set has a little longer"); assert.equal(B.mergeMs(M([2], { mv: 2 })), 6000); assert.equal(B.mergeMs(M([512], { mv: 1 })), 2500);
     const b = M([2, 4, 8], { u: 1 }), l = B.mergeLate(b);
     assert.equal(l.mv, 2, "the slide is used up"); assert.deepEqual(l.t.slice(0, 3), [2, 4, 8], "nothing slid");
     assert.equal(l.t.filter(Boolean).length, 4, "one new tile"); assert.ok(l.last.late); assert.equal(l.pts, b.pts); assert.equal(l.slides, b.slides);

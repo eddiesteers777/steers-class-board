@@ -10,10 +10,10 @@
      1 point a foot, the first time this climb · PEARL for a pearl · BELL for ringing the bell, then a new climb starts.
    Tested by tools/arena/mast.test.mjs.
 ========================================== */
-import * as K from "./wickCore.js?v=2";
+import * as K from "./wickCore.js?v=4";
 import { COURSE, DECK, FT } from "./mastCourse.js?v=1";
 import { NEED } from "./mastRoute.js?v=1";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=2";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=4";
 
 export const JUMPS = 6, START = 8, AGAIN = 2, PEARL = 10, BELL = 100;   // jumps for a right answer; to begin with; for a question they had missed. Points for a pearl and for the bell
 export const TOP = COURSE.top * FT, LEVEL_FT = DECK * FT, LEVELS_N = TOP / LEVEL_FT;

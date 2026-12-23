@@ -16,7 +16,7 @@ import * as R from "./steadCore.js?v=1";
 import * as B from "./steadBlocks.js?v=1";
 import * as P from "./steadPlans.js?v=1";
 import * as Q from "./steadWalk.js?v=1";
-import { soloGame, lineIcon } from "./soloGame.js?v=1";
+import { soloGame, lineIcon } from "./soloGame.js?v=2";
 
 const { W, H, ID, BLOCKS, OPAQUE, SOLID, at, inside, MID, GROUND } = B, LAB = typeof window !== "undefined" && (!!window.__wickLab || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 const SLOTS = 8, REACH = 7, SEND_GAP = 60000, SLOP = 6;

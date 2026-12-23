@@ -365,18 +365,18 @@ export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcO
     period with the Wardrobe (the Store and Make it yours) closed. Open unless the teacher closed it. */
 export const wardOn = (teach, per) => !(teach && teach.wardOff && typeof teach.wardOff === "object" && teach.wardOff[per] === true);
 export const wardOffOf = (teach) => { const o = {}; const a = teach && teach.wardOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
-export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path", "mast", "stead"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
+export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path", "mast", "glass", "stead"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
 /** Dec 18: the board games and the most each board's best can be (rows on one 10 × 16 grid, kept to 99; a 4 × 4 merge
     board's biggest tile is 2^17; an 8 × 8 Safe Grid has 54 safe squares). GAME_PRACTICE earns the full 5 a right answer. */
 export const BOARDS = { drop: 99, merge: 17, grid: 54 };
 export const GAME_PRACTICE = ["golf", "bridge"];
 /** Dec 22: games that send a log of what each question was on (cleanClimbLog) and keep a record by standard (kids[key].cl). */
-export const LOGGED = ["climb", "signal", "slip", "depth", "path", "mast", "stead"];
+export const LOGGED = ["climb", "signal", "slip", "depth", "path", "mast", "glass", "stead"];
 /** Dec 23 (Eddie: "I want this game to also be in the arcade as well so players can play it individually or vs"): the class games
     a student can also play on their own (js/soloGames.js has the same keys). Each needs its key in ARCADE.games and LOGGED, and a line here:
     max: the best score one visit can have; run: how long a race lasts; per, free: the most points one right answer can be worth, and
-    what they start with (Crow's Nest: 9 jumps at up to 40 feet each, and the pearls and bells on the way; Cloudstead: 23 blocks at the most, and 16 to begin with). */
-export const SOLO = { mast: { max: 20000, run: 4 * 60e3, per: 450, free: 500 }, stead: { max: 20000, run: 4 * 60e3, per: 23, free: 16 } };
+    what they start with (Crow's Nest: 9 jumps at up to 40 feet each, and the pearls and bells on the way; Harbor Glass: 16 at the most with a streak, 5 for a spare pick, and a third of a fired window; Cloudstead: 23 blocks at the most, and 16 to begin with). */
+export const SOLO = { mast: { max: 20000, run: 4 * 60e3, per: 450, free: 500 }, glass: { max: 20000, run: 5 * 60e3, per: 28, free: 0 }, stead: { max: 20000, run: 4 * 60e3, per: 23, free: 16 } };
 export const isSolo = (g) => typeof g === "string" && Object.prototype.hasOwnProperty.call(SOLO, g);
 /** The most a race score can be: what their right answers could buy. q: the log of what they answered. */
 export const soloCap = (g, q) => Math.min(SOLO[g].max, SOLO[g].free + SOLO[g].per * (Array.isArray(q) ? q : []).slice(0, 200).filter((x) => x === 1).length);

@@ -15,7 +15,7 @@
 ========================================== */
 import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
-import { rnd } from "./arenaCore.js?v=3";
+import { rnd } from "./arenaCore.js?v=6";
 
 /** The four areas, nearest first. Area n needs Lantern n. v: glow in one find. */
 export const AREAS = [

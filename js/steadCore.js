@@ -13,10 +13,10 @@
    for everyone; right answers bring the blocks, and points are the blocks of the plan that are in place (a race that nobody
    has to judge). A finished plan brings the next one. Points only go up. Tested by tools/arena/stead.test.mjs.
 ========================================== */
-import * as K from "./wickCore.js?v=2";
-import { rnd } from "./arenaCore.js?v=4";
+import * as K from "./wickCore.js?v=4";
+import { rnd } from "./arenaCore.js?v=6";
 import { ID, BLOCKS } from "./steadBlocks.js?v=1";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=2";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=4";
 
 export const SIZE = [24, 28, 34, 42], AGAIN = 12;          // blocks in a crate: a right answer; 3, 6 and 10 in a row; and a question they had missed before
 export const PLAN_START = 16, PLAN_ADD = 14, PLAN_AGAIN = 7;   // the race: blocks to begin with, for a right answer (and 3 more for each streak step), for one they had missed

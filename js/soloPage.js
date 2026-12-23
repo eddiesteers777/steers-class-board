@@ -8,12 +8,12 @@
    To the hub:    { t: "ready" }, { t: "round", r } ten answers (js/climbCore.js climbRound's shape, with bt: the best score), { t: "live", v, h, l } somewhere new,
                   { t: "done", v, q } a race is over (q: 1 or 0 for each answer), { t: "leave", v, q }
 ========================================== */
-import { SOLO, isSolo } from "./soloGames.js?v=1";
+import { SOLO, isSolo } from "./soloGames.js?v=3";
 import { makeQs } from "./soloQs.js?v=1";
 import * as V from "./vaultCore.js?v=80";
 import * as Buddy from "./buddy.js?v=2";
 import * as RA from "./readAloud.js?v=5";
-import { el, btn, mathEl, makeSfx, answerBox, confetti, toast, ordinal, fitQ } from "./playKit.js?v=1";
+import { el, btn, mathEl, makeSfx, answerBox, confetti, toast, ordinal, fitQ } from "./playKit.js?v=2";
 import { createStudentPad } from "./studentPad.js?v=10";
 
 const main = document.getElementById("main"), HUB = window.parent !== window ? window.parent : null, say = (m) => { if (HUB) HUB.postMessage(m, self.origin === "null" ? "*" : self.origin); };
