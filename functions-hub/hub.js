@@ -34,6 +34,8 @@
                                       path: their own steps (core.js cleanPath) or null when the teacher isn't sending them
        style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
        look  {s, lk}               -> { ok: true, lk }   their character (core.js cleanLookFor: unearned pieces reset)
+       mypath {s}                  -> { me: { s, f, w, n } | null, t } | { off }   their readiness for My Path (Dec 22, myPath.js); a finished
+                                      stop comes with the Arcade's rounds, and kids[key].mp in me is the lamps it lit
        arcade {s, runs, id}        -> { ok: true, xp, me, boss, tk? }   the Arcade rounds kept since the last save (core.js arcadeApply);
                                       boss: hits on the period's class boss (teacher/{uid}/boss/{period}, core.js bossHit);
                                       tk: their tokens, when a personal best in this save earned some (Dec 17)
@@ -59,6 +61,7 @@
                                      corrections only (testWork.js, Dec 22). Nothing is written.
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
+       tPath {per, on}             -> { mpOff }   My Path on or off for a period (Dec 22); tLinks returns mpOff
        tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
          dive { <period>: { s, at } }, and the student's board returns dive { s, at }
        tDiveDone {per}             -> { dive, kids: [{ nm, ft: their best on that standard, done: a full dive on it since it was given }] }
@@ -75,6 +78,7 @@ import { makeFix } from "./fixAhead.js";   // Dec 17: test corrections made by t
 import { makeTestWork } from "./testWork.js";   // Dec 22: her own test work on her corrections (op twork)
 import { makeCarry } from "./carryAhead.js";   // Dec 17: her work follows her to another Chromebook (op carry)
 import { makeRosterMove, newGen } from "./rosterMove.js";   // Dec 22: a record stays with its student when the class list changes
+import { makeMyPath } from "./myPath.js";   // Dec 22: a student's own readiness for My Path (op mypath)
 import * as W from "./workDone.js";   // Dec 17: how far a student is on test corrections (To do / Done)
 
 export class HubError extends Error { constructor(code, message) { super(message); this.code = code; } }
@@ -282,6 +286,10 @@ export function makeHub(store, opts = {}) {
     let carryMod = null;
     const loadCarry = async () => { const s = await load(); return s.CY ? s : Object.assign({}, s, { CY: await (carryMod || (carryMod = import("./shared/carry.js").catch((e) => { carryMod = null; throw e; }))) }); };
     const tworkOp = makeTestWork(store, { now, cached, load, no });
+    // Dec 22: My Path's readiness lines (js/pathScores.js, copied into ./shared the same way)
+    let pathMod = null;
+    const loadPath = opts.pathScores || (() => pathMod || (pathMod = import("./shared/pathScores.js").catch((e) => { pathMod = null; throw e; })));
+    const pathPart = makeMyPath(store, { now, cached, keep: (p, data) => cache.set(p, { at: now(), data }), load: loadPath, oops });
     const carryOp = makeCarry(store, { now, load: loadCarry, no });
     /* Dec 18: the teacher's PIN (hubTeach/{uid}.tp). One transaction: a right PIN clears the wrong tries, a wrong one
        counts toward the same locks as a student's code. -> { ok, nm, gen } | { none } | { bad, left } | { locked, until, msg } */
@@ -354,8 +362,17 @@ export function makeHub(store, opts = {}) {
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
             const tk = await claimTokens(x, k, items, bd).catch((e) => (oops("tokens for work", e), Object.assign(K.tkSlim(k.tk), { got: [] })));   // a failure here never stops the page
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), tk, now: t, lb: await labelOf(tc, x.per),
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), tk, now: t, lb: await labelOf(tc, x.per),
                 hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until } };
+        },
+        /* Dec 22 (My Path): where this student stands on the ACAP blueprint, from the class's saved scores (myPath.js), and
+           which standards the class has started. Their own line only. */
+        async mypath(d) {
+            const { x } = await sessionOf(d.s);
+            if (x.t === 1) return { off: true };   // the teacher's sign-in is for the Arcade; the preview (hub.html?demo&preview) has a made-up student's
+            if (!K.pathOn(await teachDocOf(x.uid), x.per)) return { off: true };
+            await mustBeOpen(x.uid);
+            return pathPart(x.uid, x.per, x.cls || "", x.nm);
         },
         async style(d) {
             const { x } = await sessionOf(d.s);
@@ -393,9 +410,11 @@ export function makeHub(store, opts = {}) {
         async arcade(d) {
             const { x } = await sessionOf(d.s);
             if (x.t === 1) return { ok: true, xp: 0, t: 1 };   // Dec 18: the teacher's rounds count for nothing (no XP, boss hits, tokens or boards)
-            const runs = K.cleanRuns(d.runs), blitz = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
-            if (!runs.length && !blitz.length) no("invalid-argument", "Nothing to save.");
-            if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { ok: true, xp: 0, off: true };   // the teacher turned the Arcade off for this period: the rounds count for nothing
+            const sent = K.cleanRuns(d.runs), sentFb = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
+            if (!sent.length && !sentFb.length) no("invalid-argument", "Nothing to save.");
+            // the teacher turned the Arcade off for this period: its rounds count for nothing. My Path (Dec 22) has its own switch.
+            const tcs = await teachDocOf(x.uid), on = K.arcOn(tcs, x.per), pOn = K.pathOn(tcs, x.per), runs = sent.filter((r) => (r.g === "path" ? pOn : on)), blitz = on ? sentFb : [];
+            if (!runs.length && !blitz.length) return { ok: true, xp: 0, off: true };
             await mustBeOpen(x.uid, K.HOURS.grace);   // Dec 17: outside hub hours the rounds stay on the Chromebook (a game finished just after closing still saves)
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
             if (!key) no("invalid-argument", "That couldn't be saved. Try again.");
@@ -620,7 +639,7 @@ export function makeHub(store, opts = {}) {
             }
             if (grew || !(await store.get("teacher/" + uid + "/settings/hubLinks"))) await saveLinks(uid, links);
             const tc = grew ? await store.get("hubTeach/" + uid) : me;
-            return { links, arcOff: K.arcOffOf(tc), arcAll: K.allBoardOn(tc), hrs: K.hoursSlim(tc && tc.hrs), tp: K.tpSlim(tc && tc.tp, now()), dive: Object.fromEntries(pers.map(([p]) => [p, K.diveOf(tc, p)]).filter((e) => e[1])) };
+            return { links, arcOff: K.arcOffOf(tc), mpOff: K.pathOffOf(tc), arcAll: K.allBoardOn(tc), hrs: K.hoursSlim(tc && tc.hrs), tp: K.tpSlim(tc && tc.tp, now()), dive: Object.fromEntries(pers.map(([p]) => [p, K.diveOf(tc, p)]).filter((e) => e[1])) };
         },
         async tNew(d, auth) {
             const uid = await teacherOf(auth);
@@ -643,6 +662,18 @@ export function makeHub(store, opts = {}) {
             });
             cache.delete("hubTeach/" + uid);
             return { arcOff };
+        },
+        /* Dec 22: My Path on or off for one period (Students > Codes), the same way. */
+        async tPath(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per) || typeof d.on !== "boolean") no("invalid-argument", "Pick a period.");
+            const mpOff = await store.tx("hubTeach/" + uid, (cur) => {
+                const off = K.pathOffOf(cur);
+                if (d.on) delete off[d.per]; else off[d.per] = true;
+                return { data: Object.assign({}, cur || {}, { mpOff: off, mpAt: now() }), out: off };
+            });
+            cache.delete("hubTeach/" + uid);
+            return { mpOff };
         },
         /* Dec 22: a Depth Finder dive on one standard for a period (Students > Codes); std null takes it back. */
         async tDive(d, auth) {

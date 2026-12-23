@@ -722,3 +722,13 @@ body.hb-card-night :is(.hp-card,.hp-empty){background:#0E1D45;border:1px solid r
   .dr-hint{bottom:8px;left:10px;transform:none;padding:4px 10px;font-size:.76rem}
 }
 @media (prefers-reduced-motion:reduce){.b3,.dr{animation:none;transition:none}.dr-hint{animation:none}}
+
+/* My Path, the way in (Dec 22; js/hub.js walkCard): a real picture of the place, words on the calm side */
+.hb-walk{position:relative;overflow:hidden;border-radius:22px;min-height:250px;display:flex;align-items:flex-end;background:#0B2150 url(../site/img/bg/mypath.jpg) 60% 22%/cover;border:1px solid rgba(185,211,238,.35);box-shadow:0 14px 40px rgba(3,9,26,.35);margin-bottom:22px}
+.hb-walk::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,21,58,.9),rgba(8,21,58,.62) 42%,rgba(8,21,58,0) 74%)}
+.hb-walkt{position:relative;display:flex;flex-direction:column;gap:8px;padding:24px 26px;max-width:30rem;color:#fff}
+.hb-walkt h2{font-family:var(--display);font-size:1.85rem;line-height:1.1;color:#fff}.hb-walkt p{font-size:1.04rem;line-height:1.45;color:#E6EEF8;text-wrap:pretty}
+.hb-walkb{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.hb-walk .pbtn{display:inline-flex;align-items:center;justify-content:center;gap:9px}.hb-walkgo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.hb-walk .pbtn.ghost{background:rgba(8,21,58,.55);border-color:rgba(230,238,248,.6);color:#fff}.hb-walk .pbtn.ghost:hover{background:rgba(8,21,58,.8)}.hb-walk .pbtn.locked{opacity:.75}
+.hb-walkt .hb-walkmsg{font-weight:700;color:#FFD98A}
+@media(max-width:560px){.hb-walk{min-height:330px;background-position:78% 0;background-size:auto 74%;background-repeat:no-repeat}.hb-walk::before{background:linear-gradient(180deg,rgba(11,33,80,0) 18%,rgba(11,33,80,.86) 48%,#0B2150 70%)}.hb-walkt{padding:18px;max-width:none}.hb-walkt h2{font-size:1.6rem}.hb-walkb .pbtn{flex:1 1 auto}}

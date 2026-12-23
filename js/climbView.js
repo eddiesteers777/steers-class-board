@@ -10,9 +10,9 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const pct = (r, n) => Math.round((100 * r) / n) + "%";
 const right = (h) => [...h].filter((x) => x === "1").length;
 
-/* A record's key: a standard (The Climb), "Slip 8.11" (Spot the Slip on that standard), "Depth 8.11" (Depth Finder; its level is how deep their answers go) or "Signal Finder" (integers). */
+/* A record's key: a standard (The Climb, and since Dec 22 My Path's stops), "Slip 8.11" (Spot the Slip on that standard), "Depth 8.11" (Depth Finder; its level is how deep their answers go) or "Signal Finder" (integers). */
 const gameOf = (c) => (c === "Signal Finder" ? "signal" : /^Slip /.test(c) ? "slip" : /^Depth /.test(c) ? "depth" : "climb");
-const GAMES = { climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip" };
+const GAMES = { climb: "The Climb and My Path", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip" };
 const nameOf = (c) => (gameOf(c) === "signal" ? "Integers" : c.replace(/^(Slip|Depth) /, ""));
 const about = (c, line) => (gameOf(c) === "signal" ? "Adding, subtracting, multiplying and dividing integers on a number line." : line(c.replace(/^(Slip|Depth) /, "")));
 const rank = (c, order) => { const i = order.indexOf(c.replace(/^(Slip|Depth) /, "")); return ["climb", "depth", "signal", "slip"].indexOf(gameOf(c)) * 1e5 + (i < 0 ? 1e4 : i); };
@@ -34,11 +34,11 @@ export function climbClass(recs, order) {
     const at = (c) => rank(c, order);
     return [...by.values()].map((b) => { b.stuck.sort((a, c) => a[1] / a[2] - c[1] / c[2]); return b; }).sort((a, b) => at(a.code) - at(b.code));
 }
-const NOTE = "Practice in the Student Hub's Arcade, kept apart. It never changes a score, group, target or grade.";
+const NOTE = "Practice on the Student Hub (My Path and the Arcade), kept apart. It never changes a score, group, target or grade.";
 export function climbClassView(out, recs, order, line, nameBtn) {
     const rows = climbClass(recs, order);
-    out.append(el("h2", null, "Practice in the Arcade"));
-    if (!rows.length) { out.append(el("p", "sub", "Nobody in this period has played The Climb, Depth Finder, Signal Finder or Spot the Slip yet. They're in the Student Hub's Arcade.")); return; }
+    out.append(el("h2", null, "Practice on the Student Hub"));
+    if (!rows.length) { out.append(el("p", "sub", "Nobody in this period has practiced in My Path, The Climb, Depth Finder, Signal Finder or Spot the Slip yet. They're on the Student Hub.")); return; }
     out.append(el("p", "sub", recs.size + (recs.size === 1 ? " student has" : " students have") + " played. " + NOTE));
     let box = null, was = "";
     rows.forEach((b) => {
@@ -53,9 +53,9 @@ export function climbClassView(out, recs, order, line, nameBtn) {
     });
 }
 export function climbKidView(out, cl, order, line) {
-    out.append(el("h3", null, "Arcade practice (kept apart)"));
+    out.append(el("h3", null, "Student Hub practice (kept apart)"));
     const codes = Object.keys(cl || {}).filter((c) => cl[c].n).sort((a, b) => rank(a, order) - rank(b, order));
-    if (!codes.length) { out.append(el("p", "pgNote", "Hasn't played The Climb, Depth Finder, Signal Finder or Spot the Slip yet.")); return; }
+    if (!codes.length) { out.append(el("p", "pgNote", "Hasn't practiced in My Path, The Climb, Depth Finder, Signal Finder or Spot the Slip yet.")); return; }
     out.append(el("p", "pgNote", NOTE));
     const box = el("div", "pgKStd");
     codes.forEach((c) => {

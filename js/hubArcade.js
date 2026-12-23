@@ -39,7 +39,11 @@
    stays underneath: the leaderboard reads, the class game and the one save are the same as without it. Tickets show the XP
    a game just earned (earned, from the same pendingXp).
 
-   makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp(), shut() }
+   My Path (Dec 22, js/pathPage.js, opened by js/hub.js): a finished stop is one more round in the same waiting list ({ g: "path",
+   q: [[standard, level, right], ...] }) and goes in the same one save. While a student is walking there nothing is sent
+   until they bring their lights home or leave (or ten stops are waiting), so a whole visit is about one save.
+
+   makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp(), shut(), path: { walk(on), add(round) -> XP, lamps(), flush() } }
    Dec 18: ctx.room(op, data) turns on rooms students start themselves (js/hubRooms.js).
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
           redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per, news() (show a level-up that waited while they were in the hall) }
@@ -54,6 +58,7 @@ import { makeClimb } from "./hubClimb.js?v=4";   // Dec 22: The Climb, fresh que
 import { makeHunt } from "./hubHunt.js?v=1";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
 import { makeDepth } from "./hubDepth.js?v=2";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
+import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=3";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
 import { makeRooms } from "./hubRooms.js?v=6";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
@@ -91,8 +96,8 @@ const today = () => new Date().toISOString().slice(0, 10);   // the server count
 const TG_POLL = 20e3, TG_WAIT = 3e3;
 /* The rounds the server takes (functions-hub/core.js ARCADE.games; Dec 18: the board games too). Anything else in the
    waiting list (an old or broken entry) is never sent. */
-const SENDS = ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth"];
-const LOGGED = ["climb", "signal", "slip", "depth"];   // these keep a record by standard
+const SENDS = ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path"];
+const LOGGED = ["climb", "signal", "slip", "depth", "path"];   // these keep a record by standard
 const sendable = (r) => SENDS.includes(r.g);
 /** A board round practising facts earns at the Fact Blitz rate (1 a right answer); every other round at 5. */
 const factRound = (r) => !!r.p && !gameRate(r.p);
@@ -111,16 +116,16 @@ const ART = {
 
 export function makeArcade(ctx) {
     const PEND = ctx.key;
-    let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false, lastSave = 0, saveT = 0, over = false;
+    let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false, lastSave = 0, saveT = 0, over = false, walking = false;
     /* Dec 17 (Eddie: "why the leaderboard isn't updating fast"): XP used to save only when a student left the Arcade, so
        classmates' boards never saw it while they kept playing. Now a finished round or Fact Blitz run saves within a
        minute (SAVE_GAP), waiting for a moment between holes so nothing jumps while they answer. */
     const SAVE_GAP = 60e3;
-    const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || climb.busy() || signal.busy() || slip.busy() || depth.busy() || !!(rooms && rooms.busy());
+    const midPlay = () => walking || (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || climb.busy() || signal.busy() || slip.busy() || depth.busy() || !!(rooms && rooms.busy());
     function saveSoon() {
         if (saveT || ctx.demo || over) return;
         saveT = setTimeout(function go() {
-            if (midPlay() || busy) { saveT = setTimeout(go, 4e3); return; }
+            if ((midPlay() && !(walking && keptRuns().length >= 10)) || busy) { saveT = setTimeout(go, 4e3); return; }
             saveT = 0; if (waiting()) flush(false);
         }, Math.max(1500, lastSave + SAVE_GAP - Date.now()));
     }
@@ -724,6 +729,13 @@ export function makeArcade(ctx) {
             return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
         },
         retry: () => flush(false),
+        /** My Path (Dec 22): its stops wait here and go in the same save. walk: they are in it, so saves wait. */
+        path: {
+            walk(yes) { walking = !!yes; },
+            add(run) { const was = pendingXp(); addRun(run); return Math.max(0, pendingXp() - was); },
+            lamps: () => keptRuns().filter((r) => r.g === "path").reduce((l, r) => lampsAfter(l, r.q), cleanLamps((ctx.me() || {}).mp)),
+            flush: () => flush(false),
+        },
         /** The Arcade is off the page (school hours ended): the hall goes too. */
         shut: closeHall,
         /** Dec 22: this student is done here (signed out, or someone else signed in). Nothing more is sent from this one; what is kept waits for their next visit. */
