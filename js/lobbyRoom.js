@@ -64,9 +64,9 @@ export async function openLobby(canvas, o) {
 
     /* ---------- the start desk under it: one big button for what the class is doing now ---------- */
     const D = stand({ x: 0, z: bs.z + 70 }, 0, { put, signs, lit: glows }), BODY = [[0, 0], [0, 86], [12, 90], [58, 48], [60, 42], [50, 9], [44, 0]], pf = flat(); pf.prism(BODY, -122, 122, (y) => mul(tint(C.nv, C.bl, 0.3 + 0.4 * clamp(y / 70, 0, 1)), 0.5 + 0.6 * smooth(y / 40))); D.put("cloth", pf);
-    const tone = live ? C.am : rgb("#46D08A"), hot = live ? "#F2B33D" : "#46D08A", lab = words(live ? live.go : "Start with My work", 760, 150, 84, "#1B1300", hot), F = [[1, 0, 0], [0, 0.956, 0.292], [0, -0.292, 0.956]].map((v) => v), tilt = [[1, 0, 0], [0, 0.674, -0.739], [0, 0.739, 0.674]];
+    const tone = live ? C.am : rgb("#46D08A"), hot = live ? "#F2B33D" : "#46D08A", lab = words(live ? live.t : o.todo || "All caught up", 760, 150, 84, "#1B1300", hot), F = [[1, 0, 0], [0, 0.956, 0.292], [0, -0.292, 0.956]].map((v) => v), tilt = [[1, 0, 0], [0, 0.674, -0.739], [0, 0.739, 0.674]];
     D.put("gloss", sweep(214, 47, 13, [[0, 0], [0, 4], [0, 4], [-3, 7], [-3, 7], [null, 7]], (a, b, z, k) => mul(tone, k < 3 ? 0.6 : 1), { n: 6 }), [0, 69.6, 35.6], tilt); D.sign(face(200, 39.5, 8, lab), [0, 74.95, 40.5], tilt); D.put("glow", edge(226, 58, 16, 0, 1.4, 1.2, tone), [0, 69.6, 35.6], tilt);
-    D.sign(face(150, 26, 4, words(live ? live.t : "Nothing running yet", 690, 120, 62, "#FFF6DF", "#0B2459")), [0, 25, 57.4], [[1, 0, 0], [0, 0.957, 0.29], [0, -0.29, 0.957]]); lamps.push({ a: [-90, 80, bs.z + 120], b: [90, 80, bs.z + 120], c: tone, r: 40, k: live ? 1.2 : 0.5 });
+    lamps.push({ a: [-90, 80, bs.z + 120], b: [90, 80, bs.z + 120], c: tone, r: 40, k: live ? 1.2 : 0.5 });
     // the way straight ahead
     { const f = flat(), n = 9; for (let i = 0; i < n; i++) { const z = 170 - i * 58, k = live ? 1 : 0.4; for (const q of [-1, 1]) f.quad([q * 3, 0.7, z - 24], [q * 24, 0.7, z], [q * 24, 0.7, z + 9], [q * 3, 0.7, z - 15], mul(tone, k * (0.35 + 0.075 * i)), { out: [0, 1, 0] }); } put("glow", f.done()); }
 
@@ -81,7 +81,7 @@ export async function openLobby(canvas, o) {
 
     /* ---------- the view: the harbor picture, bent round outside the glass ---------- */
     { const c = document.createElement("canvas"); c.width = 1600; c.height = 533; const im = new Image(); im.src = new URL("../art/hall/seaview.webp", import.meta.url).href; await im.decode(); c.getContext("2d").drawImage(im, 0, 0, 1600, 533); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = 1000;
-        const g = geo(T, G.surf(48, 1, (u, v) => { const a = (u - 0.5) * Math.PI * 1.5; return [1250 * Math.sin(a), 219 + v * 1040, -1250 * Math.cos(a)]; }, white, { round: false, flip: false })), uv = g.attributes.uv.array; for (let i = 0; i < uv.length; i += 2) { uv[i] = -0.02 + (uv[i] - 0.5) * 3.78; uv[i + 1] *= 2; } const m = new T.Mesh(g, new T.MeshBasicMaterial({ map: t, toneMapped: false, side: T.DoubleSide })); m.renderOrder = -5; scene.add(m); }
+        const g = geo(T, G.surf(96, 1, (u, v) => { const a = (u - 0.5) * Math.PI * 1.5; return [1250 * Math.sin(a), 140 + v * 1240, -1250 * Math.cos(a)]; }, white, { round: false, flip: false })), uv = g.attributes.uv.array; for (let i = 0; i < uv.length; i += 2) { uv[i] = 0.095 + (uv[i] - 0.5) * 2.9; if (uv[i] < -0.4) uv[i] = -0.8 - uv[i]; uv[i + 1] *= 2; } const m = new T.Mesh(g, new T.MeshBasicMaterial({ map: t, toneMapped: false, side: T.DoubleSide })); m.renderOrder = -5; scene.add(m); }
 
     /* ---------- the floor, and everything that stands on it once more upside down under it ---------- */
     const tiles = floor(C, { COLS: 18, ROWS: 16, FZ: -100 }); tiles.see(true); const fm = tiles.x.material; fm.roughness = 0.7; fm.envMapIntensity = 0.06; fm.color.setRGB(0.6, 0.7, 0.92); tiles.tick(0.016, 2, false); scene.add(tiles.x);
