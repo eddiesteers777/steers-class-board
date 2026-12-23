@@ -74,7 +74,7 @@ def puffs(seed, a, b, hi, n=5):
     tone = r.random(k)[who]; gap = h < -1; h = np.where(gap, 0, h); return light(h * N * .62, mix(mix(mix(flat(a), flat(b), tone), flat(hi), smooth(.1, 1, up) * .55), flat(a) * .55, gap), .62, ao=.75)
 add("leaf", puffs(170, "#3F9A4B", "#63BC58", "#A5E07F")); add("leafa", puffs(171, "#D2622B", "#EE9A3A", "#FFD07A")); add("leafb", puffs(172, "#EE8FB6", "#F8B5CF", "#FFE3EE")); add("leafp", puffs(173, "#2C7A66", "#3F977B", "#86CFB0", 6))
 # ---------- painted blocks: smooth, with a soft edge, so a class can count them ----------
-PAINT = {"red": "#E0483E", "orange": "#F2853A", "yellow": "#F6C445", "green": "#4DB35E", "teal": "#2FB3AE", "blue": "#3B7BE0", "purple": "#8A5BD6", "pink": "#F083B2", "white": "#E9EBF1", "black": "#3A4157"}
+PAINT = {"red": "#E0483E", "orange": "#F2853A", "yellow": "#F6C445", "green": "#4DB35E", "teal": "#2FB3AE", "blue": "#3B7BE0", "purple": "#8A5BD6", "pink": "#F083B2", "white": "#E9EBF1", "black": "#4A5478"}
 for i, (n, c) in enumerate(PAINT.items()): add(n, light(edge(.07, .1) * 15 + noise(180 + i, 10) * .5, flat(c) * (1 + .015 * noise(200 + i, 16))[..., None], .6, .07))
 add("gold", light(edge(.06, .08) * 14 + (1 - smooth(0, .03, np.abs(np.maximum(np.abs(X - .5), np.abs(Y - .5)) - .3))) * -7, flat("#E09E26"), .7, .28))
 # ---------- glass ----------

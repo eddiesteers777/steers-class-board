@@ -55,5 +55,5 @@ export function point(a, from, dir, most, solid) {
     }
     return null;
 }
-/** The ground under a spot: how high the top of the highest block at or below y is. -1: nothing there. */
-export function floorAt(a, x, y, z) { const i = Math.floor(x), k = Math.floor(z); for (let j = Math.min(H - 1, Math.floor(y)); j >= 0; j--) { if (!inside(i, j, k)) return -1; const id = a[at(i, j, k)]; if (SOLID[id]) return j + Math.max(...boxes(id).map((b) => b[4])) / 16; } return -1; }
+/** The ground under a spot: how high the top of the highest block at or below y is. -1: nothing there. wet: water holds it up too. */
+export function floorAt(a, x, y, z, wet) { const i = Math.floor(x), k = Math.floor(z); for (let j = Math.min(H - 1, Math.floor(y)); j >= 0; j--) { if (!inside(i, j, k)) return -1; const id = a[at(i, j, k)]; if (SOLID[id] || (wet && id && BLOCKS[id].s === "water")) return j + Math.max(...boxes(id).map((b) => b[4])) / 16; } return -1; }

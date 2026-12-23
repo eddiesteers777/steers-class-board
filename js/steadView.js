@@ -36,7 +36,7 @@ function atlas(T, im) {
         const [sx, sy] = from(i), [x, y] = SPOT[n], P = PADN; for (const [a, b, w, h, X, Y, WW, HH] of [[0, 0, PX, 1, x, y - P, PX, P], [0, PX - 1, PX, 1, x, y + PX, PX, P], [0, 0, 1, PX, x - P, y, P, PX], [PX - 1, 0, 1, PX, x + PX, y, P, PX], [0, 0, 1, 1, x - P, y - P, P, P], [PX - 1, 0, 1, 1, x + PX, y - P, P, P], [0, PX - 1, 1, 1, x - P, y + PX, P, P], [PX - 1, PX - 1, 1, 1, x + PX, y + PX, P, P]]) g.drawImage(im, sx + a, sy + b, w, h, X, Y, WW, HH);
         g.drawImage(im, sx, sy, PX, PX, x, y, PX, PX);
     });
-    const t = new T.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; t.premultiplyAlpha = false; return t;
+    const t = new T.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; t.premultiplyAlpha = true; return t;   // so a flower's edge never picks up the color of what isn't there
 }
 
 /* ---------- the time of day: 0 morning, 0.5 afternoon, 0.8 sunset, 1 night ---------- */
@@ -59,12 +59,12 @@ export function makeView(T, canvas, im, { sharp = 1.5, small = false, clouds = t
     const block = (clear) => new T.ShaderMaterial({
         uniforms: Object.assign({}, U, { uGone: { value: 1 } }), transparent: clear, depthWrite: !clear,
         vertexShader: "attribute vec2 tuv;attribute vec4 lit;varying vec2 vUv;varying vec4 vL;varying float vD;varying vec3 vP;uniform vec2 uSize;void main(){vUv=tuv/uSize;vL=lit;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vec4 m=viewMatrix*w;vD=-m.z;gl_Position=projectionMatrix*m;}",
-        fragmentShader: "uniform sampler2D uMap;uniform vec3 uSun,uSky,uFloor,uFog;uniform float uFar,uT,uGone;varying vec2 vUv;varying vec4 vL;varying float vD;varying vec3 vP;void main(){vec4 t=texture2D(uMap,vUv);" + (clear ? "" : "if(t.a<.5)discard;") +
+        fragmentShader: "uniform sampler2D uMap;uniform vec3 uSun,uSky,uFloor,uFog;uniform float uFar,uT,uGone;varying vec2 vUv;varying vec4 vL;varying float vD;varying vec3 vP;void main(){vec4 t=texture2D(uMap,vUv);" + (clear ? "t.rgb/=max(t.a,.004);" : "if(t.a<.5)discard;t.rgb/=t.a;") +
             "vec3 d=uSun*vL.x+uSky*vL.y+uFloor;float g=vL.z*vL.z;d+=vec3(1.18,.86,.52)*g*(1.-.62*clamp(dot(d,vec3(.34)),0.,1.));d*=vL.w;vec3 c=t.rgb*d;" + (clear ? "c+=.05*max(0.,sin(vP.x*3.+uT*1.3)*sin(vP.z*3.4-uT)*sin(vP.y*2.6+uT*5.))*uSky;" : "") + "float f=1.-exp(-vD*vD*uFar*uFar);gl_FragColor=vec4(mix(c,uFog,f),t.a*uGone);}",
     });
     const solidM = block(false), clearM = block(true);
     /** A see-through world: the blocks of a plan that still have to be built. */
-    const ghostly = (o) => { const g = new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: solidM.vertexShader, fragmentShader: "uniform sampler2D uMap;uniform float uT;varying vec2 vUv;varying vec4 vL;varying vec3 vP;void main(){vec4 t=texture2D(uMap,vUv);if(t.a<.1)discard;vec3 e=abs(fract(vP)-.5);float m=max(max(min(e.x,e.y),min(e.y,e.z)),min(e.x,e.z));float k=smoothstep(.44,.49,m);gl_FragColor=vec4(mix(t.rgb*.75+vec3(.16,.24,.32),vec3(.86,.95,1.),k),.36+.34*k+.05*sin(uT*2.6));}" }); o.group.children.forEach((c) => { c.material = g; c.renderOrder = 6; }); };
+    const ghostly = (o) => { const g = new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: solidM.vertexShader, fragmentShader: "uniform sampler2D uMap;uniform float uT;varying vec2 vUv;varying vec4 vL;varying vec3 vP;void main(){vec4 t=texture2D(uMap,vUv);if(t.a<.1)discard;t.rgb/=t.a;vec3 e=abs(fract(vP)-.5);float m=max(max(min(e.x,e.y),min(e.y,e.z)),min(e.x,e.z));float k=smoothstep(.44,.49,m);gl_FragColor=vec4(mix(t.rgb*.75+vec3(.16,.24,.32),vec3(.86,.95,1.),k),.36+.34*k+.05*sin(uT*2.6));}" }); o.group.children.forEach((c) => { c.material = g; c.renderOrder = 6; }); };
     /* ---------- sky ---------- */
     const dome = new T.BufferGeometry(); dome.setAttribute("position", new T.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3)); const sky = new T.Mesh(dome, new T.ShaderMaterial({
         uniforms: Object.assign({ uInv: { value: new T.Matrix4() } }, U), depthTest: false, depthWrite: false,
