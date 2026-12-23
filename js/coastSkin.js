@@ -85,7 +85,7 @@ export function bag() { const by = { solid: [], lamp: [] }; return { by, put(kin
 
 /* ---------- the pictures: color and slopes for each surface, in one stack ---------- */
 /** r: how light, g: how warm, b and a: which way the surface leans there. */
-async function stack(T, M, rest) {
+async function stack(T, M, rest, A) {
     const [a, b] = await Promise.all([picture("../art/coast/skin.webp?v=1"), picture("../art/coast/relief.webp?v=1")]), L = Math.round(a.height / N), out = new Uint8Array(N * N * 4 * L), c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d", { willReadFrequently: true }); g.setTransform(1, 0, 0, -1, 0, N);
     for (let l = 0; l < L; l++) {
         g.drawImage(a, 0, l * N, N, N, 0, 0, N, N); const col = g.getImageData(0, 0, N, N).data; g.drawImage(b, 0, l * N, N, N, 0, 0, N, N);   // the first row of a texture is its bottom, so the pictures go in upside down
@@ -93,7 +93,7 @@ async function stack(T, M, rest) {
         for (let y = 0, i = 0; y < N; y++) { const up = ((y + N - 1) % N) * N, dn = ((y + 1) % N) * N, me = y * N; for (let x = 0; x < N; x++, i += 4) { const lf = (x + N - 1) % N, rt = (x + 1) % N, dx = hh[(me + lf) * 4] - hh[(me + rt) * 4] + 0.5 * (hh[(up + lf) * 4] - hh[(up + rt) * 4] + hh[(dn + lf) * 4] - hh[(dn + rt) * 4]), dy = hh[(up + x) * 4] - hh[(dn + x) * 4] + 0.5 * (hh[(up + lf) * 4] - hh[(dn + lf) * 4] + hh[(up + rt) * 4] - hh[(dn + rt) * 4]); out[o + i] = 0.3 * col[i] + 0.59 * col[i + 1] + 0.11 * col[i + 2]; out[o + i + 1] = Math.max(0, Math.min(255, 128 + (col[i] - col[i + 2]) * 1.0)); out[o + i + 2] = Math.max(0, Math.min(255, 128 + dx * 1.1)); out[o + i + 3] = Math.max(0, Math.min(255, 128 + dy * 1.1)); } }
         if (l % 3 === 2) await rest();
     }
-    const t = new M.DataArrayTexture(out, N, N, L); Object.assign(t, { format: T.RGBAFormat, type: M.UnsignedByteType, wrapS: M.RepeatWrapping, wrapT: M.RepeatWrapping, magFilter: T.LinearFilter, minFilter: M.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); return t;
+    const t = new M.DataArrayTexture(out, N, N, L); Object.assign(t, { format: T.RGBAFormat, type: M.UnsignedByteType, wrapS: M.RepeatWrapping, wrapT: M.RepeatWrapping, magFilter: T.LinearFilter, minFilter: M.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: A.lvl.value ? 2 : 8, needsUpdate: true }); return t;
 }
 
 const LOOK = `const int LAND=${NAMES.indexOf("land")},TURF=${NAMES.indexOf("turf")};uniform mediump sampler2DArray skin;const vec4 HOW[${NAMES.length}]=vec4[](${NAMES.map((k) => { const [l, , r, d, s] = KINDS[k]; return `vec4(${l}.,${r.toFixed(3)},${d.toFixed(3)},${s.toFixed(3)})`; }).join(",")});
@@ -108,7 +108,7 @@ float F=.04+.96*pow(1.-max(0.,dot(h,e)),5.);c+=sunC*nl*sh*s*F*min(40.,q*q/(3.141
 if(lvl>.5)return c;float fr=.04+.6*pow(1.-nv,5.)*(1.-r*.75);vec3 m=reflect(-e,n);c+=airAt(normalize(vec3(m.x,abs(m.y)+.02,m.z)))*fr*s*o*(1.-r*.55);return c;}
 `;
 export async function skins(T, M, A, rest = async () => {}) {
-    const map = await stack(T, M, rest), ends = [() => map.dispose()], mat = (o) => { const m = new T.ShaderMaterial(o); ends.push(() => m.dispose()); return m; };
+    const map = await stack(T, M, rest, A), ends = [() => map.dispose()], mat = (o) => { const m = new T.ShaderMaterial(o); ends.push(() => m.dispose()); return m; };
     const solid = mat({ uniforms: Object.assign({ skin: { value: map } }, A), vertexShader: "attribute vec3 color;attribute vec4 k;varying vec3 c,w,n;varying vec2 q;varying float o;flat varying float m;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;c=color;q=k.xy;m=k.z;o=k.w;gl_Position=projectionMatrix*viewMatrix*p;}",
         fragmentShader: AIR + SUNNY + LAMP + LOOK + LIT + `varying vec3 c,w,n;varying vec2 q;varying float o;flat varying float m;
 void main(){vec4 H=HOW[int(m+.5)];vec3 cc=c;vec3 g=normalize(n),v=cameraPosition-w,e=normalize(v);vec3 px=dFdx(w),py=dFdy(w);vec2 u=q,dx=dFdx(q),dy=dFdy(q);

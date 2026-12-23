@@ -15,7 +15,7 @@
    guess(name, more) -> { k, why }: the start, from the graphics chip's name. Numbers only, so tools/hub/out-level.test.mjs runs it in node.
    Kept on the device only: a level, never anything about the student.
 ========================================== */
-export const LEVELS = [{ name: "High", sharp: 1.5, dots: 16e5 }, { name: "Medium", sharp: 1, dots: 10.5e5 }, { name: "Low", sharp: 0.8, dots: 7e5 }];
+export const LEVELS = [{ name: "High", sharp: 1.5, dots: 16e5 }, { name: "Medium", sharp: 1, dots: 10.5e5 }, { name: "Low", sharp: 0.75, dots: 6e5 }];
 /** SLOW: a picture that took longer than this (under 28 a second). FAST: one that came in good time (48 or more). LOOK: how many pictures, or how many ms, make a fair test. REST: ms after a change before testing again. */
 const SLOW = 36, FAST = 21, LOOK = [40, 2500], REST = 2500, GOOD = 5, KEPT = 21 * 864e5, VERSION = 1;
 
