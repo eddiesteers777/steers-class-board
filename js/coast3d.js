@@ -14,14 +14,16 @@ import * as M from "./vendor/three.more.min.js?v=1";
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { sheet, halos } from "./hallKit.js?v=4";
-import { makeLight, heaven3, AIR, SUN, LAMPS } from "./coastLight.js?v=1";
+import { makeLight, heaven3, AIR, SUNNY, SUN, LAMPS } from "./coastLight.js?v=1";
 import { skins, bag, guess, join, flat, tube, lathe, ell, place } from "./coastSkin.js?v=1";
 import { walkway, decks, lookout, arches, gateway, rowboat, lights as bulbs } from "./coastWalk.js?v=1";
 import { tower } from "./coastTower.js?v=1";
 import * as I from "./pathIsles.js?v=3";
 import { onWalk, HOME_R, WALK_W } from "./pathMap.js?v=1";
-import { AT, LONG, PIER, REST, PLAZA, WALKS, ARCHES, GATE, WALK2, longOf, along, landD, sea as toSea, hall as toHall, shore, around } from "./coastMap.js?v=5";
+import { AT, LONG, PIER, REST, PLAZA, WALKS, ARCHES, GATE, WALK2, HALLBOX, WARDBOX, longOf, along, landD, sea as toSea, hall as toHall, shore, around } from "./coastMap.js?v=5";
 import { island, building } from "./coastLand.js?v=3";
+import { makeSea } from "./seaWater.js?v=1";
+import { onlySeen } from "./onlySeen.js?v=1";
 import { makeLife } from "./coastLife.js?v=3";
 import { ROOMS } from "./hallStops.js?v=5";
 import { HALF, HIGH } from "./hallDoors.js?v=3";
@@ -30,12 +32,6 @@ const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN } = G;
 const BERTH = [PIER.x + 128, PIER.z + 34];
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', GOLD = rgb("#F2B33D"), WOOD = rgb("#A8845E"), CREAM = rgb("#FFF1CF"), WARM = rgb("#FFC766");
 
-/** A stand-in for the sea until the real one is merged in. */
-function seaOf(T, A) {
-    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, -1, 0, -1, 1, 0, -1], 3)); g.setIndex([0, 1, 2, 2, 1, 3]);
-    const m = new T.ShaderMaterial({ uniforms: Object.assign({ t: { value: 0 } }, A), vertexShader: "varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}", fragmentShader: AIR + "varying vec3 w;uniform float t;void main(){vec3 d=w-cameraPosition;float l=length(d);d/=l;vec2 p=w.xz;vec3 n=normalize(vec3(sin(p.x*.05+t)+sin(p.y*.083+p.x*.02-t),0.,sin(p.y*.06+t*.8)+sin(p.x*.09-p.y*.03+t))*.02+vec3(0.,1.,0.));float f=.02+.98*pow(1.-max(0.,-dot(d,n)),5.);vec3 r=reflect(d,n);r.y=abs(r.y);gl_FragColor=done(mix(vec3(.012,.05,.075),skyAt(r,3.),f),w);}" }), x = new T.Mesh(g, m);
-    x.position.y = I.SEA; x.scale.set(12000, 1, 12000); x.renderOrder = -5; x.frustumCulled = false; return { x, tick(t) { m.uniforms.t.value = t; }, end() { g.dispose(); m.dispose(); } };
-}
 /** The picture of the lighthouse's room, or null when it doesn't come soon: nobody waits at the door for it. */
 const photo = () => new Promise((done) => { const m = new Image(), late = setTimeout(() => done(null), 2500); m.onload = () => { clearTimeout(late); done(m); }; m.onerror = () => { clearTimeout(late); done(null); }; m.src = new URL("../art/hall/lighthouse.webp?v=1", import.meta.url).href; });
 
@@ -47,14 +43,14 @@ function ray(T) {
 }
 
 export async function openCoast(T, o) {
-    const scene = new T.Scene(), world = new T.Group(), ends = [], { C, calm, rest } = o, walk = (o.you && o.you.walk) || {}, lampsOf = (c) => clamp(Math.round(+(walk.lamps || {})[c] || 0), 0, 3);
+    const scene = new T.Scene(), world = new T.Group(), ends = [], stood = [], { C, calm, rest } = o, walk = (o.you && o.you.walk) || {}, lampsOf = (c) => clamp(Math.round(+(walk.lamps || {})[c] || 0), 0, 3);
     let dead = false; const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); };
     world.position.set(AT.x, 0, AT.z); world.rotation.y = -Math.PI / 2; scene.add(world);
     try {
         const map = around(walk.cls) || { isles: [], walks: [], cats: [] }, solid = [], lights = [], shines = [], all = map.cats.flatMap((c) => c.codes), lit = all.reduce((n, c) => n + lampsOf(c), 0) / Math.max(1, all.length * 3), dawn = 0.3 + 0.6 * lit;   // a little more of the morning is up with every lamp that is lit
         const A = await makeLight(T, M, dawn); ends.push(() => A.end()); await rest(); const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /** One shape on the lighthouse's own map. cull: leave it out when it isn't in view. */
-        const add = (g, m, cull = true, at = null) => { const x = S.mesh(g, m); x.frustumCulled = cull; if (at) x.position.set(at.x, 0, at.z); x.updateMatrix(); x.matrixAutoUpdate = false; world.add(x); return x; };
+        const add = (g, m, cull = true, at = null) => { if (m === S.solid) stood.push([g, at ? at.x : 0, at ? at.z : 0]); const x = S.mesh(g, m); x.frustumCulled = cull; if (at) x.position.set(at.x, 0, at.z); x.updateMatrix(); x.matrixAutoUpdate = false; world.add(x); return x; };
 
         /* ---------- pictures: the hall's name, the Wardrobe's, the shop window, the gateways' names, and the room My Path opens in ---------- */
         const names = sheet(1536), sign = names.put(1000, 250, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#14387E"); q.addColorStop(1, "#081B45"); g.fillStyle = q; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 176px " + FT; g.shadowColor = "#F2B33D"; for (const b of [54, 22]) { g.shadowBlur = b; g.fillStyle = "#F2B33D"; g.fillText("ARCADE", w / 2, h / 2 + 8); } g.shadowBlur = 0; g.fillStyle = "#FFF3D6"; g.fillText("ARCADE", w / 2, h / 2 + 8); }),
@@ -124,7 +120,10 @@ export async function openCoast(T, o) {
         const boat = (() => { const x = S.mesh(rowboat().solid(), S.solid); x.frustumCulled = false; world.add(x); return x; })(), berth = BERTH;
 
         /* ---------- the sky and the sea ---------- */
-        const sky = heaven3(T, A); scene.add(sky.x); ends.push(sky.end); const sea = seaOf(T, A); scene.add(sea.x); ends.push(sea.end);
+        const sky = heaven3(T, A); scene.add(sky.x); ends.push(sky.end); const box = [WALKS[0].a, WALKS[0].b, WALKS[0].mid, [REST.x - REST.r, REST.z], [REST.x + REST.r, REST.z], [PIER.x - PIER.r, PIER.z - PIER.r], [PIER.x + PIER.r, PIER.z]], xs = box.map((q) => q[0]), zs = box.map((q) => q[1]);
+        const sea = await makeSea(T, A, { y: I.SEA, rest, shapes: stood, calm, air: { AIR, SUNNY }, close: [Math.min(...xs) - 60, Math.min(...zs), Math.max(...xs) + 20, Math.max(...zs)], deck: dark(WOOD, 0.8), sand: rgb("#C9AE84"), leaf: rgb("#3C5A2A"),
+            towers: [{ x: 0, z: 0, top: 790, r0: 140, r1: 84, wall: rgb("#EDE6DA"), band: rgb("#16306E"), bands: [[124, 260], [400, 530]], lamp: light(GOLD, 0.4), lampY: 676 }],
+            blocks: [{ x: HALLBOX[0], z: HALLBOX[1], top: 336, wall: rgb("#2F5296"), glass: rgb("#FFC470"), panes: [214, 281], every: 170 }, { x: WARDBOX[0], z: WARDBOX[1], top: 300, wall: rgb("#5A3E9A"), glass: rgb("#E6A869"), panes: [30, 165], every: 248 }] }); world.add(sea.x); ends.push(sea.end); stood.length = 0;
         const beam = ray(T); world.add(beam.x); ends.push(beam.end); beam.m.uniforms.k.value = 0.12;
         const star = (() => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([0, 0, 0, 620, 7, 0, 620, -7, 0], 3)); g.setAttribute("color", new T.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 1, 1], 3)); g.setIndex([0, 2, 1, 0, 1, 2]); const m = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }), x = new T.Mesh(g, m); x.visible = false; x.frustumCulled = false; x.renderOrder = -7; scene.add(x); ends.push(() => { g.dispose(); m.dispose(); }); return { x, m, at: 14, k: 9 }; })();
         const shine = halos(shines.length + ARCHES.length + 1); world.add(shine.x); ends.push(shine.end); const S0 = shines.length;
@@ -149,16 +148,17 @@ export async function openCoast(T, o) {
             if (k !== seenK) { seenK = k; const col = on.map((b) => { const e = b * (1 + 0.5 * Math.sin(Math.min(1, b) * Math.PI)); return [e, G.lerp(OFF, ON, Math.min(1, e))]; }); for (const q of parts) { const [e, c] = col[q.ai]; q.k.forEach((l, a) => gc.array.set(mul(tint(c, CREAM, 0.7 * e * l * l), 0.72 + 0.3 * l), q.o + a * 3)); } gc.needsUpdate = true; next = 0; }
             if (next <= 0) { next = 0.12; near(x, z); }
             const y = calm ? 0 : t; near2(x, P.y, z); shine.done(); beam.x.rotation.y = calm ? 0.5 : t * 0.22; sails.forEach((q, i) => { q.x.rotation.z = calm ? 0.4 : t * (0.35 + 0.25 * q.k) + i; });
-            boat.position.set(berth[0], I.SEA + 3 + 2.4 * Math.sin(y * 0.9), berth[1]); boat.rotation.set(0.03 * Math.sin(y * 0.7), 0.5 + 0.05 * Math.sin(y * 0.31), 0.05 * Math.sin(y * 1.1)); sea.tick(y);
+            boat.position.set(berth[0], sea.lift(...berth) + 3, berth[1]); boat.rotation.set(0.03 * Math.sin(y * 0.7), 0.5 + 0.05 * Math.sin(y * 0.31), 0.05 * Math.sin(y * 1.1)); sea.tick(dt, y, P, at);
             if (!calm) { star.at -= dt; if (star.at <= 0) { star.at = 22 + 26 * Math.random(); star.k = 0; const a = Math.PI / 2 + (Math.random() - 0.5) * 1.3; star.d = [-Math.sin(a) * 7600, 3300 + 1500 * Math.random(), -Math.cos(a) * 7600]; star.x.rotation.set(0, Math.PI / 2 - 0.2, -0.5 - 0.3 * Math.random()); } star.k += dt / 0.9; star.x.visible = star.k < 1; if (star.x.visible) { const u = star.k * 1700; star.x.position.set(P.x + star.d[0], star.d[1] - u * 0.45, P.z + star.d[2] + u); star.m.opacity = 0.9 * Math.sin(Math.PI * star.k); } }
             S.flag.uniforms.wt.value = y; life.tick(dt, t, { x, z }, Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0)));   // which way they look, on this map
             if (o.hear) for (const [sx, sz] of life.splashes()) o.hear("splash", clamp(1 - Math.hypot(sx - x, sz - z) / 700, 0.15, 1));
             hole.visible = !!at.here && !!at.open; for (const m of sides) m.visible = !!at.here; life.group.visible = !!at.here;   // the gulls, the fish, the buoys and the foam too: through the doorway they would hardly show
             if (crew) crew.step(dt, t, P, at.aspect, !at.here || !!at.inside || !!at.dock, { on: false, k: 0, len: 0, at: null }, null);
         }
-        A.bake(o.ren, scene, world, [sky.x, sea.x, shine.x, beam.x, star.x, life.group, ...(crew ? [] : [])]);
+        A.bake(o.ren, scene, world, [sky.x, sea.x, shine.x, beam.x, star.x, life.group]);
+        const moves = new Set([boat, beam.x, life.group, sea.x, sky.x, shine.x, ...sails.map((q) => q.x)]), only = onlySeen(T, { line: [0, 1], grow: 6 }); only.all(world, (x) => moves.has(x) || moves.has(x.parent) || x === gg || x === hole); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
         return {
-            scene, sea, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
+            scene, only, sea, /** 0 the finest, 3 the plainest: the hall says when it changes (js/hall3d.js settle). */ tier(k) { sea.tier(Math.max(0, k - 1)); }, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
             /** Something of theirs changed while they were out here: only a pet can. */
             dress(you) { if (crew) crew.dress(Object.assign({}, you, { sign: "" })); },
             /** What is underfoot at hall x, z, for the sound of a step: "wood" on the boardwalk and the decks, "stone" on the square, "sand" on the beach. */

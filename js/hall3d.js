@@ -190,7 +190,7 @@ async function build(box, o, way) {
                 if (many) for (let i = 0; i < 300 && [...kinds.values()].some((m) => { const p = ren.properties.get(m.material).currentProgram; return p && !p.isReady(); }); i++) { await new Promise((r) => setTimeout(r, 12)); if (dead) { w.end(); throw new Error("left"); } }
                 await Promise.all(all.map((m) => new Promise((done) => jobs.push(() => { if (dead) { done(); return; } const vis = []; w.scene.traverse((q) => { if (q.isMesh) { vis.push([q, q.visible]); q.visible = q === m; } }); const g = w.scene.children.find((q) => q.isGroup && q.scale.z < 0), gv = g && g.visible; if (g) g.visible = true; ren.setViewport(0, 0, 1, 1); ren.render(w.scene, cam); if (g) g.visible = gv; vis.forEach(([q, v]) => { q.visible = v; }); done(); })))); if (dead) throw new Error("left");
             }
-            if (w.only) w.only.on(true); door.room = w; if (door.id === "ward") ward = w; if (you) w.dress(you); return w;
+            if (w.only) w.only.on(true); door.room = w; if (w.tier) w.tier(tier); if (door.id === "ward") ward = w; if (you) w.dress(you); return w;
         })().catch((e) => { door.making = null; throw e; }));
     }
     /** Be in the other room. Your place doesn't change: they are all on one map. The door goes with you: it is drawn with the room you are in. */
@@ -411,7 +411,7 @@ async function build(box, o, way) {
 
     /* ---------- the clock, and keeping up: too slow for a while and the shine goes, then some sharpness, then the shadows ---------- */
     let n = 0, sum = 0, bad = 0, since = 0, strikes = 0, fine = 0, told = false, acc = 0, lastDraw = 0, slips = 0, shade = true;
-    function settle() { const on = tier === 0; twins.forEach((q) => { q.visible = on; }); crew.shine(on); tiles.see(on); under.visible = on; if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } px = 0; }
+    function settle() { const on = tier === 0; twins.forEach((q) => { q.visible = on; }); crew.shine(on); tiles.see(on); under.visible = on; if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } ways.forEach((w) => { if (w.room && w.room.tier) w.room.tier(tier); }); px = 0; }
     /** gap: how long the last picture took, in ms. Two seconds or so of mostly slow ones is a step down; one hiccup never is. Four slow spells with no
         good stretch between them is too slow. Good stretches take spells back, so a few in a long visit (another tab loading) don't add up, as in
         js/buddy3d.js. What was put away stays away: bringing it back would freeze the picture again. */
