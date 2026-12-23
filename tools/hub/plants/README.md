@@ -27,5 +27,5 @@ Draw a shadow picture made once before the first `update()`: after that only wha
 From inside the hall, through the open door, only the trees are drawn: 2 draws.
 
 ## Ideas from, and nothing copied from
-GPU Gems 3 ch. 16 (how Crysis bends its plants), Sucker Punch's GDC 2021 talk on the grass in Ghost of Tsushima, Codrops "How to make the fluffiest grass with three.js" (2025),
+GPU Gems 3 ch. 16 (how plants bend), published talks on drawing grass, Codrops "How to make the fluffiest grass with three.js" (2025),
 "Procedural Instanced Forest" on the three.js forum, Ben Golus on anti-aliased alpha test. Every line and picture here was written or drawn for this.

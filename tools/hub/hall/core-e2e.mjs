@@ -202,7 +202,7 @@ job(async ({ page, clean }) => {
     await ctx.close();
 });
 job(async ({ page, clean }) => {
-    const { ctx, p } = await page({ viewport: { width: 200, height: 120 } }), start = await p.evaluate(async () => { await import("/js/buddy3d.js?v=4"); await import("/js/ward3d.js?v=5"); return left(); });
+    const { ctx, p } = await page({ viewport: { width: 200, height: 120 } }), start = await p.evaluate(async () => { await import("/js/buddy3d.js?v=4"); await import("/js/ward3d.js?v=6"); return left(); });
     // leaving, or losing the graphics, at each step while it is being made
     const q = await p.evaluate(async () => { const out = []; for (let k = 0; k < 9; k++) { const h = await open({ manual: false }); let done = false; const w = h.ward().then(() => { done = true; }, () => { done = true; }); for (let i = 0; i < [0, 1, 2, 4, 8, 16, 32, 64, 128][k] && !done; i++) await wait(0); const early = !done, lose = k % 3 === 2; if (lose) { h.el.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext(); await wait(20); } h.stop(); await w; await wait(0); const e = h.info(); out.push([early, e.geos, e.texs]); if (!early) break; } return out; });   // the real path (it builds between pictures), left after 0, 1, 2, 4, 8 ... steps
     assert.ok(q.filter((x) => x[0]).length > 6, "left early " + JSON.stringify(q)); assert.ok(q.every((x) => !x[1] && !x[2]), JSON.stringify(q)); assert.deepEqual(await p.evaluate(() => left()), start); clean("leaving while it is made"); ok("leaving, or losing the graphics, at " + q.length + " steps while the Wardrobe is being made: nothing left, no errors"); await ctx.close();
