@@ -80,7 +80,7 @@
 .coveg.slim .cvnums span{font-size:.9rem;padding:1px 8px}.coveg.slim .cvnums{max-height:62px;min-height:0}
 .coveg.slim .wkhint{font-size:.85rem;bottom:8px;padding:6px 12px}.coveg.slim .cvsign{padding:8px 16px 10px;top:8%}.coveg.slim .cvsign b{font-size:1.3rem}.coveg.slim .cvsign span{font-size:.88rem}
 .coveg.slim .cvcard{padding:20px 16px}.coveg.slim .cvcard h2{font-size:1.6rem}.coveg.slim .cvtag{font-size:.8rem;padding:2px 9px;left:6px;top:6px}
-.coveg.slim.duel .cvfields{grid-template-columns:1.9fr 1fr;aspect-ratio:auto;height:52vw;max-height:none}.coveg.slim.duel .cvtray{display:flex}.coveg.slim.duel .cvnext{display:block}.coveg.slim.duel .cvnums{flex-wrap:wrap;margin-top:4px}.coveg.slim.duel .cvacts{width:auto}.coveg.slim.duel .cvshop{display:grid}.coveg.slim.duel .cvinfo{display:flex}.coveg.slim.duel .cvinfo .cvh{display:block}
+.coveg.slim.duel .cvfields{grid-template-columns:2.3fr 1fr;gap:8px;aspect-ratio:auto;height:51vw;max-height:none}.coveg.slim.duel .cvtray{display:flex}.coveg.slim.duel .cvnext{display:block}.coveg.slim.duel .cvnums{flex-wrap:wrap;margin-top:4px}.coveg.slim.duel .cvacts{width:auto}.coveg.slim.duel .cvshop{display:grid}.coveg.slim.duel .cvinfo{display:flex}.coveg.slim.duel .cvinfo .cvh{display:block}
 /* not much height: a browser with its bars showing */
 .coveg.short .cvnums{min-height:0}.coveg.short:not(.slim):not(.duel) .cvpic{width:42px;height:42px}.coveg.short .cvtray{gap:7px;padding:10px 12px}.coveg.short .cvshop{gap:6px}.coveg.short .cvacts .pbtn{min-height:46px}
 /* a phone on its side */

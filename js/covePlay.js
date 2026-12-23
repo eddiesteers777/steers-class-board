@@ -125,7 +125,7 @@ export function mountCove(U, m0) {
         const team = m().tm && board && board.teams ? board.teams.find((x) => x.t === m().tm.t) : null, place = team && team.sc > 0 ? 1 + board.teams.filter((x) => x.sc > team.sc).length : 0, key = s.sc + "|" + rank + "|" + (board ? board.np : 0) + "|" + place;
         if (pts.dataset.k !== key) { pts.dataset.k = key; pts.textContent = ""; pts.append(icon("star"), el("b", null, String(s.sc))); if (m().tm) pts.append(el("small", null, m().tm.ic + " " + m().tm.nm + (place ? ", " + U.ordinal(place) : ""))); else if (!vs() && rank && board.np > 1 && s.sc > 0) pts.append(el("small", null, U.ordinal(rank) + " of " + board.np)); }
         side.classList.toggle("notime", !(ST.room && ST.room.ends)); set(tmb, G.clockText()); const l = G.leftMs(); tm.classList.toggle("hot", l != null && l < 30000);
-        const d = vs(); if (two.hidden === d) { two.hidden = !d; root.classList.toggle("duel", d); size(); } if (d) { set(tagA, "You · " + s.sc); set(tagB, rv ? rv.row[1] + " · " + rv.row[3] + " · Wave " + ((+rv.row[4] || 0) + 1) : "Waiting for your classmate"); } tagA.hidden = !d;
+        const d = vs(); if (two.hidden === d) { two.hidden = !d; root.classList.toggle("duel", d); size(); } if (d) { set(tagA, "You · " + s.sc); set(tagB, rv ? rv.row[1] + " · " + rv.row[3] + (root.classList.contains("slim") ? "" : " · Wave " + ((+rv.row[4] || 0) + 1)) : "Waiting for your classmate"); } tagA.hidden = !d;
         drawTray(); drawHint();
     }
     function drawHint() {
