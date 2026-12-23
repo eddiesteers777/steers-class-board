@@ -11,12 +11,12 @@
    wave takes a right answer, so points can't run ahead of the math.
    Tested by tools/arena/cove.test.mjs; waves kept fair with tools/arena/cove-sim.mjs.
 ========================================== */
-import * as K from "./wickCore.js?v=4";
+import * as K from "./wickCore.js?v=5";
 import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
 import * as MAP from "./coveMap.js?v=1";
 import { TOWERS, KEYS, LEVEL } from "./coveSim.js?v=1";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, LOOK_S, COOL_S } from "./wickCore.js?v=4";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, LOOK_S, COOL_S } from "./wickCore.js?v=5";
 export { LEVEL } from "./coveSim.js?v=1";
 
 export const RIGHT = 10, AGAIN = 4;                        // coins and points: a right answer, one they had missed before
@@ -107,7 +107,7 @@ export function readBig(n) { const v = Math.floor(+n) || 0; if (v < 4000) return
 export const sentFor = (wv) => { const n = Math.max(8, Math.min(120, 6 * (Math.floor(wv / 2) + 2))); return { v: n, k: n < 20 ? "turtle" : n < 50 ? "shark" : "whale" }; };
 
 /* ---------- the class ---------- */
-/** How many waves, all together, light the whole harbor: about two for every 3 minutes a student plays. */
-export const goalFor = (players, mins) => Math.max(4, Math.round(Math.max(1, players) * Math.max(3, Math.min(30, +mins || 10)) * 1));
+/** How many waves, all together, light the whole harbor: about eight for every 10 minutes a student plays. A mixed class of made-up students gets there with a minute or so to go. */
+export const goalFor = (players, mins) => Math.max(4, Math.round(Math.max(1, players) * Math.max(3, Math.min(30, +mins || 10)) * 0.8));
 export const LAMPS = 10;
 export const litOf = (total, goal) => Math.max(0, Math.min(LAMPS, Math.floor((LAMPS * total) / Math.max(1, goal) + 1e-9)));

@@ -12,12 +12,12 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, ground, place, bag } from "./coastSkin.js?v=1";
-import { boulder } from "./coastTower.js?v=2";
-import { IRON, BRASS, WARM, CREAM, dice, lantern, lights as bulbs, timber } from "./coastWalk.js?v=2";
-import { HALF, HIGH } from "./hallDoors.js?v=4";
-import { landD, heightAt, ISLE, PLAZA, PIER, HALLBOX, WARDBOX, LONG } from "./coastMap.js?v=6";
-import { stop } from "./hallStops.js?v=6";
-import { RIB, HIGH_WINS, HIGH_WIN } from "./hallWins.js?v=2";
+import { boulder } from "./coastTower.js?v=3";
+import { IRON, BRASS, WARM, CREAM, dice, lantern, lights as bulbs, timber } from "./coastWalk.js?v=3";
+import { HALF, HIGH } from "./hallDoors.js?v=5";
+import { landD, heightAt, ISLE, PLAZA, PIER, HALLBOX, WARDBOX, LONG } from "./coastMap.js?v=7";
+import { stop } from "./hallStops.js?v=7";
+import { RIB, HIGH_WINS, HIGH_WIN } from "./hallWins.js?v=3";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, smooth, clamp, mixN, lerp } = G;
 const SAND = rgb("#D3B88C"), STONE = rgb("#A9A294"), COOL = rgb("#8D929C"), WHITE = rgb("#EDE8DE"), NAVY = rgb("#1E3E7E"), PLUM = rgb("#8D74D6");
 /** The hall's pillars outside, where its ribs are inside, and its high windows, where they are inside, on this map: x along the front. */

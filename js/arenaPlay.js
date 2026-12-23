@@ -8,10 +8,10 @@
    Moves show here at once (the Remote's board replaces the guess a moment later): rows drop, tiles slide.
    A miss shows the right answer to this student only. Nothing they do takes points away.
 ========================================== */
-import * as AC from "./arenaCore.js?v=6";
-import * as WC from "./wickCore.js?v=4";
-import * as MC from "./mastCore.js?v=3";
-import * as GC from "./glassCore.js?v=2";
+import * as AC from "./arenaCore.js?v=7";
+import * as WC from "./wickCore.js?v=5";
+import * as MC from "./mastCore.js?v=4";
+import * as GC from "./glassCore.js?v=3";
 import * as VC from "./coveCore.js?v=1";
 import * as CK from "./choiceKey.js?v=1";
 
@@ -20,10 +20,10 @@ export function mountArenaPlay(api) { U = api; }
 
 /* Dec 21: Wickwood; Dec 23: Crow's Nest, Harbor Glass, Cloudstead and Countdown Cove. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js, js/steadPlay.js), and is loaded only for its own game. */
 const OWN = {
-    wick: { load: () => import("./wickPlay.js?v=7"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
-    mast: { load: () => import("./mastPlay.js?v=5"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
-    glass: { load: () => import("./glassPlay.js?v=5"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
-    stead: { load: () => import("./steadPlay.js?v=4"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
+    wick: { load: () => import("./wickPlay.js?v=8"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
+    mast: { load: () => import("./mastPlay.js?v=6"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
+    glass: { load: () => import("./glassPlay.js?v=6"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
+    stead: { load: () => import("./steadPlay.js?v=5"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
     cove: { load: () => import("./covePlay.js?v=1"), mount: (x, m) => x.mountCove(U, m), wait: "Lighting the lamp…" },
 };
 let WK = null;
@@ -444,7 +444,7 @@ function doneCard(wrap, m) {
     if (m.wt && m.game === "mast") { tile(m.wt.ft + " ft", "climbed"); if (m.wt.lap) tile(m.wt.lap, m.wt.lap === 1 ? "bell rung" : "bells rung"); if (m.wt.np) tile(m.wt.np, m.wt.np === 1 ? "pearl" : "pearls"); if (m.wt.lit) tile("Higher than " + MC.MARKS[m.wt.lit - 1][0], "your class together"); }
     else if (m.wt && m.game === "glass") { tile(m.wt.wn, m.wt.wn === 1 ? "window lit" : "windows lit"); tile(m.wt.all, "lit by your class"); }
     else if (m.wt && m.game === "stead") tile(m.wt.pc + "%", "of the class tower");
-    else if (m.wt && m.game === "cove") { tile(m.wt.wv, m.wt.wv === 1 ? "wave held" : "waves held"); tile(m.wt.all, "held by your class"); }
+    else if (m.wt && m.game === "cove") { tile(m.wt.wv, m.wt.wv === 1 ? "wave held" : "waves held"); }
     else if (m.wt) tile(m.wt.lit + " of " + WC.LAMPS, "lamps your class lit");
     if (m.of) tile(Math.round(100 * m.r / m.of) + "%", "correct");
     card.append(tiles, el("p", "pnote", "Great work. Look at the board for the final scores."));

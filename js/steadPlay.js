@@ -20,13 +20,13 @@
    Dec 23, Blueprints (bp, js/steadDraft.js): math problems whose answer is the build. No crates and no question screen; the
    blocks never run out, digging is instant, and they start in the air in front of the sheet.
 ========================================== */
-import * as R from "./steadCore.js?v=4";
+import * as R from "./steadCore.js?v=5";
 import * as B from "./steadBlocks.js?v=2";
 import * as P from "./steadPlans.js?v=2";
 import * as Q from "./steadWalk.js?v=2";
 import * as Y from "./steadLife.js?v=2";
-import { soloGame, lineIcon } from "./soloGame.js?v=4";
-import { drafting } from "./steadDraft.js?v=3";
+import { soloGame, lineIcon } from "./soloGame.js?v=5";
+import { drafting } from "./steadDraft.js?v=4";
 
 const { W, H, ID, BLOCKS, OPAQUE, SOLID, at, inside, MID, GROUND } = B, LAB = typeof window !== "undefined" && (!!window.__wickLab || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 const SLOTS = 8, REACH = 7, SEND_GAP = 60000, SLOP = 6, WATER = ID.water, LAYER = W * W, CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

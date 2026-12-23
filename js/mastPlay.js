@@ -7,11 +7,11 @@
    and one when time is up. Nothing is sent while they run, jump, fall or answer.
    js/arenaPlay.js hands over the screen and lends U (js/play.js).
 ========================================== */
-import * as R from "./mastCore.js?v=3";
+import * as R from "./mastCore.js?v=4";
 import * as C from "./mastCourse.js?v=1";
 import { loadArt, makeWorld, makeClimbers, makeBits } from "./mastWorld.js?v=1";
 import { makeKids } from "./wickKids.js?v=3";
-import { soloGame, lineIcon } from "./soloGame.js?v=4";
+import { soloGame, lineIcon } from "./soloGame.js?v=5";
 
 const LAB = typeof window !== "undefined" && (!!window.__wickLab || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ICON = {

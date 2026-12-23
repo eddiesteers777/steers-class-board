@@ -25,14 +25,14 @@ import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=5";
 import * as PC from "./profileCore.js?v=3";
 import * as FSC from "./fsCount.js?v=1";
-import * as AC from "./arenaCore.js?v=6";
-import * as WC from "./wickCore.js?v=4";   // Dec 21: Wickwood
-import * as MC from "./mastCore.js?v=3";   // Dec 23: Crow's Nest
-import * as GC from "./glassCore.js?v=2";   // Dec 23: Harbor Glass
-import * as SC from "./steadCore.js?v=4";   // Dec 23: Cloudstead
+import * as AC from "./arenaCore.js?v=7";
+import * as WC from "./wickCore.js?v=5";   // Dec 21: Wickwood
+import * as MC from "./mastCore.js?v=4";   // Dec 23: Crow's Nest
+import * as GC from "./glassCore.js?v=3";   // Dec 23: Harbor Glass
+import * as SC from "./steadCore.js?v=5";   // Dec 23: Cloudstead
 import * as VC from "./coveCore.js?v=1";   // Dec 23: Countdown Cove
 import { makeDesk as makeIslands } from "./steadDesk.js?v=2";   // the islands waiting for the teacher's OK
-import { makeBuilds } from "./steadBuilds.js?v=3";   // Blueprints: what students built, for the teacher
+import { makeBuilds } from "./steadBuilds.js?v=4";   // Blueprints: what students built, for the teacher
 import { makeDesk } from "./glassDesk.js?v=1";   // the windows waiting for the teacher's OK
 import * as Buddy from "./buddy.js?v=2";
 import { rtdb } from "./roomsRt.js?v=4";   // Dec 22: only to hear whether this Remote is connected (Wickwood's last scores)
@@ -845,7 +845,7 @@ function glassPlayStage(body, d) {
 let MS = null, msLoading = null;
 /** The board's Crow's Nest picture, the same way. */
 function mastPlayStage(body, d) {
-    if (!MS) { if (!msLoading) msLoading = import("./mastStage.js?v=3").then((m) => { MS = m; A().redraw(); }, () => { msLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the sails…")); body.append(e); return; }
+    if (!MS) { if (!msLoading) msLoading = import("./mastStage.js?v=4").then((m) => { MS = m; A().redraw(); }, () => { msLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the sails…")); body.append(e); return; }
     body.append(MS.mastStage(d, { top: [clockBox()], foot: [feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }));
 }
 let DS = null, dsLoading = null;
