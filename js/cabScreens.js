@@ -132,7 +132,7 @@ function glass(c) {
         const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], ok = v - 1 - s.a.length * 0.2, was = N[j], now = N[j + 1], last = j === 3, k = c01((ok - 0.2) / 0.8), lit = last && ok > 0.5; g.drawImage(wall.canvas, 0, 0);
         const X0 = 114, Y0 = 60; if (lit) for (let i = 0; i < 3; i++) soft(g, X0, Y0, 50 + ((u * 12 + i * 9) % 27), 2, "#2F62B8"); porthole(g, X0, Y0, 40, lit); if (ok > 0.2 && k < 1) for (let i = 0; i < now; i++) petals(g, X0, Y0, 1, -PI / 2 + ((i * 2 * PI) / now) * ease(k), lit); else petals(g, X0, Y0, ok > 0 ? now : was, -PI / 2, lit);
         px(g, 4, 8, 62, 50, "#0B1C44"); big(g, s.q, 8, 13, s.q.length > 5 ? 1 : 2, WHITE); const x = big(g, s.pre, 8, 34, 2, CLOUD) + 2, typed = floor((v - 0.7) / 0.2); if (typed < 0) { if (v % 0.5 < 0.32) px(g, x, 48, 10, 2, AMBER); } else big(g, s.a.slice(0, typed + 1), x, 34, 2, ok > 0 ? MINT : LEMON);
-        if (ok > 0) { big(g, last ? "LIT!" : "*" + (now / was), 10, 70, 2, LEMON, 0, 2); if (last) sparks(g, X0, Y0, ok - 0.5, AMBER, 16, 44); }
+        if (ok > 0) { big(g, last ? "LIT!" : "*" + now, 10, 70, 2, LEMON, 0, 2); if (last) sparks(g, X0, Y0, ok - 0.5, AMBER, 16, 44); }
     }, LEN * 4, 2.6);
 }
 /* ---------- Cloudstead (Dec 23): a right answer is a crate, and the crate is blocks ---------- */
