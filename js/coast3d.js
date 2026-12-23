@@ -160,10 +160,10 @@ export async function openCoast(T, o) {
             hole.visible = !!at.here && !!at.open; for (const m of sides) m.visible = !!at.here; life.group.visible = !!at.here;   // the gulls, the fish, the buoys and the foam too: through the doorway they would hardly show
             if (crew) crew.step(dt, t, P, at.aspect, !at.here || !!at.inside || !!at.dock, { on: false, k: 0, len: 0, at: null }, null);
         }
-        A.bake(o.ren, scene, world, [sky.x, sea.x, shine.x, beam.x, star.x, life.group]);
+        A.lvl.value = rank; A.bake(o.ren, scene, world, [sky.x, sea.x, shine.x, beam.x, star.x, life.group]);
         const moves = new Set([boat, beam.x, life.group, sea.x, sky.x, shine.x, ...sails.map((q) => q.x)]), only = onlySeen(T, { line: [0, 1], grow: 6 }); only.all(world, (x) => moves.has(x) || moves.has(x.parent) || x === gg || x === hole); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
         return {
-            scene, only, sea, plants, /** How detailed: 0 High, 1 Medium, 2 Low (js/outLevel.js). Every part that can be drawn more simply is told here. It may be called at any moment. */ tier(k) { if (k === rank) return; rank = k; sea.tier(k); plants.setQuality(Q[k]); }, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
+            scene, only, sea, plants, /** How detailed: 0 High, 1 Medium, 2 Low (js/outLevel.js). Every part that can be drawn more simply is told here. It may be called at any moment. */ tier(k) { if (k === rank) return; rank = k; A.lvl.value = k; sea.tier(k); plants.setQuality(Q[k]); }, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
             /** Something of theirs changed while they were out here: only a pet can. */
             dress(you) { if (crew) crew.dress(Object.assign({}, you, { sign: "" })); },
             /** What is underfoot at hall x, z, for the sound of a step: "wood" on the boardwalk and the decks, "stone" on the square, "sand" on the beach. */
