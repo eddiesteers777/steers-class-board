@@ -13,7 +13,7 @@ import * as WC from "./wickCore.js?v=5";
 import * as MC from "./mastCore.js?v=4";
 import * as GC from "./glassCore.js?v=3";
 import * as VC from "./coveCore.js?v=1";
-import * as RD from "./steadRounds.js?v=1";
+import * as RD from "./steadRounds.js?v=2";
 import * as CK from "./choiceKey.js?v=1";
 
 let U = null;   // what js/play.js lends: { ST, classRoom (Dec 18: the class waiting room), $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
@@ -22,10 +22,10 @@ export function mountArenaPlay(api) { U = api; }
 /* Dec 21: Wickwood; Dec 23: Crow's Nest, Harbor Glass, Cloudstead and Countdown Cove. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js, js/steadPlay.js), and is loaded only for its own game. */
 const OWN = {
     wick: { load: () => import("./wickPlay.js?v=8"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
-    mast: { load: () => import("./mastPlay.js?v=7"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
-    glass: { load: () => import("./glassPlay.js?v=7"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
-    stead: { load: () => import("./steadPlay.js?v=6"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
-    cove: { load: () => import("./covePlay.js?v=1"), mount: (x, m) => x.mountCove(U, m), wait: "Lighting the lamp…" },
+    mast: { load: () => import("./mastPlay.js?v=8"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
+    glass: { load: () => import("./glassPlay.js?v=8"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
+    stead: { load: () => import("./steadPlay.js?v=7"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
+    cove: { load: () => import("./covePlay.js?v=2"), mount: (x, m) => x.mountCove(U, m), wait: "Lighting the lamp…" },
 };
 let WK = null;
 function stopWick() { if (WK) { WK.stop(); WK = null; } document.body.classList.remove("wkon"); }

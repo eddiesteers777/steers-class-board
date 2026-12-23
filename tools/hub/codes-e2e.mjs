@@ -126,30 +126,12 @@ await page.waitForSelector("#qrBig[open] svg[role=img]");
 await shot("10-qr-big", "#qrBig");
 ok("the period picker switches to 2nd period's own link and names; Show QR big for the board");
 
-// Dec 16: the Arcade switch for this period, on by default
+// Dec 23: the three door switches are on the Remote (js/hubRemote.js, tools/hub/hub-remote-e2e.mjs); this page says how each stands and points there
 await page.keyboard.press("Escape"); if (await page.locator("#qrBig[open]").count()) await page.locator("#qrBig .cdX").click();
-const sw = page.locator(".cdArc:not(.cdPath) > .cdSw");
-await page.waitForFunction(() => !document.querySelector(".cdArc:not(.cdPath) > .cdSw").disabled);
-assert.equal(await sw.getAttribute("aria-checked"), "true");
-assert.match(await page.locator(".cdArc:not(.cdPath) > .cdArcT .cdArcSt").textContent(), /On for 2nd period/);
-await sw.click();
-await page.waitForFunction(() => document.querySelector(".cdArc:not(.cdPath) > .cdSw").getAttribute("aria-checked") === "false");
-assert.match(await page.locator(".cdArc:not(.cdPath) > .cdArcT .cdArcSt").textContent(), /Off for 2nd period/);
-assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, { "2nd": true });
-assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
-await shot("9-arcade-off", ".cdArc:not(.cdPath)");
-await page.reload(); await page.waitForFunction(() => /Gia P\./.test(document.querySelector(".cdList") ? document.querySelector(".cdList").textContent : ""));
-await page.waitForFunction(() => document.querySelector(".cdArc:not(.cdPath) > .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArc:not(.cdPath) > .cdSw").disabled);
-await page.locator(".cdArc:not(.cdPath) > .cdSw").click();
-await page.waitForFunction(() => document.querySelector(".cdArc:not(.cdPath) > .cdSw").getAttribute("aria-checked") === "true");
-assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, {});
-ok("the Arcade switch turns the Arcade off and on for this period, stays after a reload, and keeps the link");
-// Dec 22: My Path has its own switch per period, on by default; the Arcade's stays as it was
-const pw = page.locator(".cdPath .cdSw"), pst = page.locator(".cdPath .cdArcSt"), off = (v) => page.waitForFunction((v) => { const b = document.querySelector(".cdPath .cdSw"); return b && !b.disabled && b.getAttribute("aria-checked") === v; }, v);
-await off("true"); assert.match(await pst.textContent(), /On for 2nd period/); assert.equal(await page.locator(".cdPath a").getAttribute("href"), "hub.html?demo&preview&view=path"); await pw.click(); await off("false");
-assert.match(await pst.textContent(), /Off for 2nd period/); assert.deepEqual(store.docs.get("hubTeach/" + UID).mpOff, { "2nd": true }); assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, {}); await shot("9-my-path-off", ".cdPath");
-await page.reload(); await off("false"); await pw.click(); await off("true"); assert.deepEqual(store.docs.get("hubTeach/" + UID).mpOff, {}); assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]); await shot("9-my-path-on", ".cdPath");
-ok("the My Path switch turns it off and on for this period, stays after a reload, and leaves the Arcade alone");
+assert.equal(await page.locator(".cdArc > .cdSw").count(), 0); assert.equal(await page.locator(".cdWard .cdSw").count(), 0); assert.equal(await page.locator(".cdWard a").getAttribute("href"), "remote.html");
+assert.match(await page.locator(".cdArc:not(.cdPath) > .cdArcT .cdArcSt").textContent(), /Open for 2nd period/); assert.match(await page.locator(".cdPath .cdArcSt").textContent(), /Open for 2nd period/); assert.equal(await page.locator(".cdPath a").getAttribute("href"), "hub.html?demo&preview&view=path");
+await hub({ op: "tDoors", per: "2nd", arc: false }, teacher); await page.reload(); await page.waitForFunction(() => /Closed for 2nd period/.test((document.querySelector(".cdArc:not(.cdPath) > .cdArcT .cdArcSt") || {}).textContent)); assert.match(await page.locator(".cdPath .cdArcSt").textContent(), /Open for 2nd period/);
+await hub({ op: "tDoors", per: "2nd", arc: true }, teacher); ok("the doors: how each stands for the period, and the way to their switches on the Remote");
 // Dec 16: the leaderboard for all classes, on by default, one switch for every period
 const sw2 = page.locator(".cdArcRow .cdSw");
 await page.waitForFunction(() => !document.querySelector(".cdArcRow .cdSw").disabled);
@@ -165,39 +147,6 @@ await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw").getAt
 assert.equal(store.docs.get("hubTeach/" + UID).arcAllOff, false);
 ok("the all-classes leaderboard switch turns off and on, stays after a reload, and keeps the links");
 
-/* ---------- the Wardrobe switch (Dec 22): the Store and Make it yours, open or closed for this period ---------- */
-{
-    const card = page.locator(".cdWard"), wsw = card.locator(".cdSw"), st = card.locator(".cdArcSt"), msg = card.locator(".cdWardMsg"), rec = () => store.docs.get("hubTeach/" + UID);
-    const is = (v) => page.waitForFunction((x) => { const b = document.querySelector(".cdWard .cdSw"); return b && !b.disabled && b.getAttribute("aria-checked") === x; }, String(v));
-    await is(true); assert.equal(await page.evaluate(() => document.querySelector(".cdWard").previousElementSibling.className), "cdArc", "right after the Arcade's card");
-    assert.deepEqual([await wsw.getAttribute("role"), await wsw.getAttribute("aria-label")], ["switch", "Wardrobe for 2nd period"]);
-    assert.match(await card.textContent(), /can't open the Store or Make it yours, but their games and their work stay open/); assert.equal(await st.textContent(), "Open for 2nd period"); assert.equal(await msg.isHidden(), true); assert.equal(rec().wardOff, undefined);
-    await shot("9-wardrobe-open", ".cdWard");
-    // the keyboard: Space closes it and the switch keeps the keyboard
-    await wsw.focus(); await page.keyboard.press("Space"); await is(false);
-    assert.match(await st.textContent(), /^Closed for 2nd period\. .*within about half a minute\.$/); assert.deepEqual(rec().wardOff, { "2nd": true }); assert.ok(rec().links["2nd"]); assert.equal(rec().arcAllOff, false);
-    assert.equal(await page.evaluate(() => document.activeElement === document.querySelector(".cdWard .cdSw")), true); assert.equal(await page.locator(".cdArc:not(.cdPath) > .cdSw").getAttribute("aria-checked"), "true", "the Arcade stays on");
-    await shot("9-wardrobe-closed", ".cdWard");
-    assert.deepEqual(await wsw.evaluate((b) => b.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id).className)), ["cdArcSt", "cdWardMsg"], "what it says is read with the switch");
-    // every switch on the page keeps the keyboard, after a save and when the page draws itself again; nothing takes it back from somewhere else
-    const arc = page.locator(".cdArc:not(.cdPath) > .cdSw"), on = () => page.evaluate(() => (document.activeElement.classList.contains("cdSw") ? document.activeElement.getAttribute("aria-label") : "")), arcIs = (v) => page.waitForFunction((x) => { const b = document.querySelector(".cdArc:not(.cdPath) > .cdSw"); return !b.disabled && b.getAttribute("aria-checked") === x; }, String(v));
-    await arc.focus(); await page.keyboard.press("Space"); await arcIs(false); assert.equal(await on(), "Arcade for 2nd period");
-    assert.match(await card.textContent(), /can't open the Store or Make it yours, but their work stays open\./, "with the Arcade off it doesn't say the games are open"); assert.equal(await wsw.getAttribute("aria-checked"), "false"); await page.keyboard.press("Space"); await arcIs(true); assert.equal(await on(), "Arcade for 2nd period"); assert.match(await card.textContent(), /but their games and their work stay open\./);
-    const again = async () => { const old = await arc.elementHandle(); await page.evaluate(() => window.__every()); await page.waitForFunction((b) => !b.isConnected, old); };
-    await wsw.focus(); await again(); assert.equal(await on(), "Wardrobe for 2nd period", "the 20-second refresh"); await page.evaluate(() => document.activeElement.blur()); await again(); assert.equal(await on(), "");
-    // from the server after a reload, and only this period
-    await page.reload(); await page.waitForSelector(".cdWard"); await is(false);
-    const per = async (p) => { await page.locator("#periodTabs button", { hasText: p }).evaluate((b) => b.click()); await page.waitForFunction((x) => document.querySelector(".cdWard .cdSw").getAttribute("aria-label") === "Wardrobe for " + x + " period", p); };
-    await per("1st"); await is(true); assert.equal(await st.textContent(), "Open for 1st period"); await per("2nd"); await is(false);
-    // a save that fails: the switch goes back and says so, on this period only; the next try works and the words go away
-    await page.route("**/__hub", (r) => (/"tWard"/.test(r.request().postData() || "") ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ error: { code: "unavailable", message: "no" } }) }) : r.fallback()));
-    await wsw.click(); await page.waitForFunction(() => /Didn't save/.test(document.querySelector(".cdWard .cdWardMsg").textContent)); await is(false);
-    assert.equal(await msg.textContent(), "Didn't save, so it's still closed. Couldn't reach the student codes server. Try again in a minute."); assert.equal(await msg.getAttribute("aria-live"), "polite"); assert.match(await st.textContent(), /^Closed for 2nd period/); assert.deepEqual(rec().wardOff, { "2nd": true }); assert.equal(await page.locator(".cdErr").count(), 0);
-    await shot("9-wardrobe-failed", ".cdWard"); await per("1st"); assert.equal(await msg.isHidden(), true); await per("2nd");
-    await page.unroute("**/__hub"); await wsw.click(); await is(true); assert.equal(await msg.isHidden(), true); assert.equal(await st.textContent(), "Open for 2nd period"); assert.deepEqual(rec().wardOff, {});
-    if (SHOTS) { await shot("9-wardrobe-page"); await page.setViewportSize({ width: 390, height: 844 }); await shot("9-wardrobe-phone", ".cdWard"); assert.ok(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), "no sideways scroll on a phone"); await page.setViewportSize({ width: 1280, height: 900 }); }
-}
-ok("the Wardrobe switch: open by default, closes and opens for this period only, by keyboard too, stays after a reload, and a save that fails puts it back and says so");
 /* ---------- Assign a dive (Dec 22): one standard for this period's Depth Finder ---------- */
 await page.waitForFunction(() => document.querySelectorAll(".cdDiveRow option").length > 5); const dvRow = page.locator(".cdDiveRow"), pick = dvRow.locator("select"), dvSt = dvRow.locator(".cdArcSt");
 assert.equal(await dvSt.textContent(), "None right now."); assert.equal(await page.locator(".cdDiveGo").isDisabled(), true);

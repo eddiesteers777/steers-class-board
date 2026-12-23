@@ -17,7 +17,7 @@ import { mapFor, groundOf, HOME_R } from "./pathMap.js?v=2";
 import { BACK, BY, GATE, LONG, LINE, PLAZA, FRONT, WARDBOX } from "./coastMap.js?v=8";
 import { SUN2 } from "./coastLight.js?v=2";
 import { makeLevel } from "./outLevel.js?v=1";
-import { openWorld } from "./pathWorld.js?v=1";
+import { openWorld } from "./pathWorld.js?v=2";
 import { makeRoom, K, LIFT } from "./pathRoom.js?v=5";
 const { rgb, clamp, mixN, smooth, TAU } = G;
 

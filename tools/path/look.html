@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>My Path, look</title><style>html,body{margin:0;height:100%;background:#0B2150;overflow:hidden}#b{position:fixed;inset:0}canvas{width:100%;height:100%;display:block}</style><div id="b"></div>
 <script type="module">
 // One view of My Path at a time, for looking at while building (tools/path). view("8th|world|home|0.4"): class, where, what, ready.
-import { openPath } from "../../js/path3d.js?v=5"; import { mapFor } from "../../js/pathMap.js?v=2";
+import { openPath } from "../../js/path3d.js?v=6"; import { mapFor } from "../../js/pathMap.js?v=2";
 let P = null, key = "";
 window.view = async (v) => {
     const [cls, where, what = "", rd = "0.42", yaw = "", pitch = "", dist = ""] = v.split("|"), k = cls + rd; const map = mapFor(cls), isles = {}; let n = 0;

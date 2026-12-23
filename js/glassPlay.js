@@ -12,7 +12,7 @@
 import * as R from "./glassCore.js?v=3";
 import * as A from "./glassArt.js?v=1";
 import * as D from "./glassDraw.js?v=1";
-import { soloGame, lineIcon } from "./soloGame.js?v=6";
+import { soloGame, lineIcon } from "./soloGame.js?v=7";
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ICON = {

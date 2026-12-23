@@ -54,18 +54,18 @@ import * as A from "./arcadeCore.js?v=4";
 import * as Buddy from "./buddy.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { meFacts } from "./hubMe.js?v=7";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=12";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=13";   // Dec 16: Fact Blitz as an Arcade game
 import { cabCard, dressCabs, CABS } from "./cabCard.js?v=10";
-import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=17";
+import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=18";
 import { makeClimb } from "./hubClimb.js?v=15";   // Dec 22: The Climb, fresh questions on the class's standards
 import { makeHunt } from "./hubHunt.js?v=12";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
 import { makeDepth } from "./hubDepth.js?v=14";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
-import { SOLO } from "./soloGames.js?v=8";   // Dec 23: class games played alone or raced (Crow's Nest)
-import { makeSolo } from "./hubSolo.js?v=10";
+import { SOLO } from "./soloGames.js?v=9";   // Dec 23: class games played alone or raced (Crow's Nest)
+import { makeSolo } from "./hubSolo.js?v=11";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
-import { makeRooms } from "./hubRooms.js?v=17";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeRooms } from "./hubRooms.js?v=19";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -313,7 +313,7 @@ export function makeArcade(ctx) {
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
             const css = Promise.all(["css/hall.css?v=3", "css/cabplay.css?v=1"].map((href) => new Promise((ok, no) => { if (document.querySelector('link[data-hall="' + href + '"]')) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.hall = href; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); })));   // the hall's looks, and the machine's round a game being played (js/cabPlay.js)
-            const [m] = await Promise.all([import("./hallPage.js?v=21"), css]); hallBusy = false;
+            const [m] = await Promise.all([import("./hallPage.js?v=22"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "" }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
@@ -353,7 +353,7 @@ export function makeArcade(ctx) {
             const w = boards.words(id); return { tag: "Board game", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
         },
         left(why) {
-            hall = null; earned = 0; hallMsg = HALL_LEFT[why] || ""; if (why === "slow") ls.set(HALL_REST, Date.now()); if (over) return;
+            hall = null; earned = 0; hallMsg = HALL_LEFT[why] || ""; if (why === "slow") ls.set(HALL_REST, Date.now()); if (over) return; if (!why && ctx.out && !api.inGame()) { ctx.out(); return; }   // Dec 23: out of the hall is back in the main lobby
             ctx.redraw(); if (api.inGame()) return; window.scrollTo(0, hallY); const b = document.querySelector(".ar-walk"); if (b) b.focus({ preventScroll: true }); if (ctx.news) setTimeout(() => { if (!over && !api.inGame()) ctx.news(); }, 0);   // not over a game that is opening right now (the 3D stopped on the way in)
         },
     };
@@ -757,6 +757,11 @@ export function makeArcade(ctx) {
         shut: closeHall,
         /** Back into the hall, at the place they left it from. */
         walk: (at) => walkAround(at), canWalk: hallOk,
+        /** Dec 23, from the main lobby: join the class game that is open now -> "" when they are in, else why not. together: in it, from the waiting page to the score. */
+        async joinClass() { for (let i = 0; T.busy && i < 40; i++) await new Promise((ok) => setTimeout(ok, 100)); await tgCheck(true); return T.joined || T.armed ? "" : T.msg || "That class game just closed."; },
+        /** Look now whether a class game is open. */
+        look: () => tgCheck(false),
+        together: () => T.joined || T.armed || blitz.tg(),
         /** Dec 22: this student is done here (signed out, or someone else signed in). Nothing more is sent from this one; what is kept waits for their next visit. */
         stop() { closeHall(); depth.stop(); stopSolo(); over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },
     };

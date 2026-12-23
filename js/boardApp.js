@@ -27,7 +27,7 @@ import { senseIdle } from "./roomSense.js?v=2";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=61";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=69";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=161";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=163";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=65";
 import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
@@ -35,6 +35,7 @@ import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink, slideCard } from "./planLink.js?v=4";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=7";
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=42";
+import { mountHubCard, syncHubCard } from "./hubRemote.js?v=1";   // Dec 23: the Student hub's lobby and its doors
 import { mountCodes, syncCodes } from "./codesRemote.js?v=3";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=11";
@@ -1203,7 +1204,7 @@ function skeleton() {
 }
 function render() {
     if (!synced) { const st = $("screenHost"); if (!st.querySelector(".skel")) { st.textContent = ""; st.appendChild(skeleton()); } return; }
-    slWatch(); syncGames(); syncLive(); syncNotes(); syncAttendance(); syncCodes(); buildControls(); soundSync(); applyLook(S.look); renderLookFold(); renderEditLink(); drawStickers(); deckNotes();
+    slWatch(); syncGames(); syncLive(); syncNotes(); syncAttendance(); syncCodes(); syncHubCard(); buildControls(); soundSync(); applyLook(S.look); renderLookFold(); renderEditLink(); drawStickers(); deckNotes();
     if (studio && studio.render) studio.render();
     if (rspotOn && rspot) rspot.renderSpot();   // Spotlight opened from the Remote, as studio.render does in the Board Builder
     if (mode === "board") queueMicrotask(boardBar);   // the projected board: Spotlight's toolbar over a whiteboard, once the screen is drawn
@@ -2829,6 +2830,7 @@ export async function startApp(opts) {
     document.addEventListener("pointerdown", () => yt.unlock()); document.addEventListener("keydown", () => yt.unlock());
     phoneHeadReady = true; phoneHeader();
     if (mode === "remote" && !guest && !studio && !tvView && $("screens")) mountAttendance({ el, S, push: () => push(), mode: () => mode, signedIn: () => signedIn, store: () => store, rosters: () => ROSTERS, periods: () => PERIODS, today: () => localIso() }, $("screens"));   // Who's out (Remote only, Phase 2)
+    if (mode === "remote" && !guest && !studio && !tvView && $("screens")) mountHubCard({ el, mode: () => mode, signedIn: () => signedIn, period: () => S.period, periods: () => PERIODS.filter((p) => W().classes[p[1]]), today: () => localIso() }, $("screens"));   // Student hub (Remote only)
     if (mode === "remote" && !guest && !studio && !tvView && $("screens")) mountCodes({ el, mode: () => mode, signedIn: () => signedIn, store: () => store }, $("screens"));   // Dec 11 (#1): codes to check (Remote only)
     if (!guest) planFold = mountPlanFold(planApi, $("planAnchor") || $("soundMenu") || $("toolsMenu"));
     $("flowNext").onclick = () => step(1); $("flowBack").onclick = () => step(-1);

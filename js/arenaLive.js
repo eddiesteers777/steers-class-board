@@ -29,13 +29,13 @@ import * as AC from "./arenaCore.js?v=7";
 import * as WC from "./wickCore.js?v=5";   // Dec 21: Wickwood
 import * as MC from "./mastCore.js?v=4";   // Dec 23: Crow's Nest
 import * as GC from "./glassCore.js?v=3";   // Dec 23: Harbor Glass
-import * as SC from "./steadCore.js?v=6";   // Dec 23: Cloudstead
+import * as SC from "./steadCore.js?v=7";   // Dec 23: Cloudstead
 import * as VC from "./coveCore.js?v=1";   // Dec 23: Countdown Cove
-import { makeDesk as makeIslands } from "./steadDesk.js?v=3";   // the islands waiting for the teacher's OK
+import { makeDesk as makeIslands } from "./steadDesk.js?v=4";   // the islands waiting for the teacher's OK
 import { makeBuilds } from "./steadBuilds.js?v=4";   // Blueprints: what students built, for the teacher
-import { makeJudge } from "./steadJudge.js?v=3";   // Build Battle: the math rules, the stars and the winners
-import * as RD from "./steadRounds.js?v=1";   // Rounds: up to four of Cloudstead's games in one room, each worth 100
-import { makeRounds } from "./steadRoundsDesk.js?v=1";
+import { makeJudge } from "./steadJudge.js?v=4";   // Build Battle: the math rules, the stars and the winners
+import * as RD from "./steadRounds.js?v=2";   // Rounds: up to four of Cloudstead's games in one room, each worth 100
+import { makeRounds } from "./steadRoundsDesk.js?v=2";
 import * as BTL from "./steadBattle.js?v=3";
 import { makeDesk } from "./glassDesk.js?v=1";   // the windows waiting for the teacher's OK
 import * as Buddy from "./buddy.js?v=2";
@@ -165,7 +165,7 @@ function listen() {
 }
 
 /* ---------- saving ---------- */
-function ptDoc() { return { v: 1, kind: "arena", code: G.code, status: resting() ? "play" : G.status, title: G.title, game: G.game, fmt: G.fmt, host: G.host, tk: +G.tk || 0, at: Date.now(), ...(war() ? { way: "battle" } : {}) }; }
+function ptDoc() { return { v: 1, kind: "arena", code: G.code, status: resting() ? "play" : G.status, title: G.title, game: G.game, fmt: G.fmt, per: G.per || "", host: G.host, tk: +G.tk || 0, at: Date.now(), ...(war() ? { way: "battle" } : {}) }; }
 async function savePtr() { PT = ptDoc(); return A().store().save("games/arena", PT).catch((e) => { note = "Could not save the game (" + why(e) + ")."; }); }
 function hostCopy() { const o = Object.assign({}, G); delete o.qs; o.hb = Date.now(); return o; }
 /** The referee's copy (rooms/{code}/s/_host): bundled, or at once. */
@@ -923,7 +923,7 @@ function mastPlayStage(body, d) {
 let DS = null, dsLoading = null;
 /** The board's Cloudstead picture, the same way. */
 function steadPlayStage(body, d) {
-    if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=5").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
+    if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=6").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
     body.append(DS.steadStage(Object.assign({}, d, { mathText: V.mathText }), { top: [d.status === "done" ? el("p", "gwinlab", "Game over") : d.status === "rest" ? totalBox(d) : clockBox()], foot: d.status === "done" ? [] : [...(d.status === "rest" ? [] : [feedBox(d)]), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (n) => L.RT().get("rooms/" + d.code + "/s/" + n)));
 }
 /** Rounds, between two of them: where the clock was, how many rounds the totals are after. */

@@ -41,7 +41,7 @@ export function makeHall(o) {
     const pkey = el("kbd", null, "E"), pw = el("span"), pname = el("b"), pverb = el("span"); pkey.setAttribute("aria-hidden", "true"); pw.append(pname, pverb); prompt.append(pkey, pw);
     const title = el("h1", null, "Arcade hall"), brand = el("div", "hl-brand"), logo = el("img"), bw = el("div"); logo.src = "brand/logo.svg"; logo.alt = ""; bw.append(title, el("span", null, [o.nm, o.per ? o.per + " period" : ""].filter(Boolean).join(", "))); brand.append(logo, bw);
     const sheetBtn = (cls, words, k) => { const b = btn(cls, words, () => sheet(k, b)); b.dataset.sheet = k; b.setAttribute("aria-expanded", "false"); return b; };
-    tools.append(btn("hl-tool", "Leave", () => leave("")), sheetBtn("hl-tool", "Comfort", "comfort"), sheetBtn("hl-tool first", "Game list", "list")); tools.firstChild.setAttribute("aria-label", "Leave the hall. Back to the Arcade page"); top.append(brand, tools);
+    tools.append(btn("hl-tool", "Leave", () => leave("")), sheetBtn("hl-tool", "Comfort", "comfort"), sheetBtn("hl-tool first", "Game list", "list")); tools.firstChild.setAttribute("aria-label", "Leave the hall"); top.append(brand, tools);
     load.setAttribute("role", "status"); ui.append(top, note, tip, pad, prompt, load, panel, sheetEl); root.append(stage, blinkEl, el("div", "hl-vig"), skip, ui, el("div", "hl-beam"), tag, wait, live);
 
     let hall = null, board = null, seenBoard = "", dead = false, away = false; const machine = makeCabPlay({ calm: () => root.classList.contains("calm") });
@@ -257,7 +257,7 @@ export function makeHall(o) {
     const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea through the lighthouse door: only with the site's sound on (js/hallSound.js)
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=18"), import("./hallBoard.js?v=7"), o.ready()]); if (dead) return; step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=19"), import("./hallBoard.js?v=7"), o.ready()]); if (dead) return; step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
         you = o.you ? o.you() : null; lit = o.tg().open; layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, ward: !!you, coast: !!(you && you.walk), solo: o.solo ? o.solo() : [] }); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));

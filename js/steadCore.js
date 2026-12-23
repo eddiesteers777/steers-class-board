@@ -29,7 +29,7 @@ import { rnd } from "./arenaCore.js?v=7";
 import { ID, BLOCKS } from "./steadBlocks.js?v=2";
 import * as BP from "./steadPrints.js?v=4";
 import * as BT from "./steadBattle.js?v=3";
-import * as RD from "./steadRounds.js?v=1";
+import * as RD from "./steadRounds.js?v=2";
 export { KINDS, KEYS, kindsFor, kindsOf, stdOf, task, inWords, asks } from "./steadPrints.js?v=4";
 export { hide, show, nowQ, pack, unpack, answersBy, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=5";
 

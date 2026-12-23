@@ -9,7 +9,7 @@
    Between rounds nothing moves until the teacher taps Start: the break shows what the class missed the first time, weakest first, so
    there is time to go over it. No name shows on the board beside a miss.
 ========================================== */
-import * as RD from "./steadRounds.js?v=1";
+import * as RD from "./steadRounds.js?v=2";
 
 /** kinds(way, ks, grade): the ones in this grade. set: { ready(), of(id), pick(p), use(id) }. pickers: { kinds(p, r, save), theme(p, r, save) }, js/arenaLive.js's own. */
 export function makeRounds({ el, btn, ui, mathEl, redraw, kinds, set, pickers }) {

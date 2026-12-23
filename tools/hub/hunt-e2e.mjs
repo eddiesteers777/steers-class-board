@@ -1,5 +1,6 @@
 // Signal Finder and Spot the Slip in the Student Hub (Dec 22 2026; js/hubHunt.js) on the sample page (hub.html?demo, no
 // server), played with the right answers and with wrong ones, on Chromebook and phone sizes. node tools/hub/hunt-e2e.mjs [shots-dir]
+import { door } from "./doors.mjs";
 import assert from "node:assert/strict";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 import { createRequire } from "node:module";
@@ -43,7 +44,7 @@ async function dive(viewport, tag, wrongAt) {
     ok("Signal Finder at " + viewport.width + " wide: right answers find the signal, the wrong sign shows where the drone went, levels go up (" + lv.join("") + ")"); return { ctx, page, right };
 }
 { const { ctx, page, right } = await dive({ width: 1366, height: 768 }, "signal", [3]);
-    await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await page.waitForTimeout(400); assert.equal(+(await page.textContent(".hb-pill.xp")).replace(/\D/g, ""), 260 + right * 5); ok("it saves: 5 XP a right answer"); await ctx.close(); }
+    await door(page, "My work"); await page.waitForSelector(".hb-pill.xp"); await page.waitForTimeout(400); assert.equal(+(await page.textContent(".hb-pill.xp")).replace(/\D/g, ""), 260 + right * 5); ok("it saves: 5 XP a right answer"); await ctx.close(); }
 { const { ctx } = await dive({ width: 390, height: 844 }, "signal-phone", [1]); await ctx.close(); }
 async function slip(viewport, tag) {
     const { ctx, page } = await open(viewport, true);
