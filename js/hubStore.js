@@ -10,8 +10,8 @@
 ========================================== */
 import * as SC from "./storeCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import * as Cel from "./hubCelebrate.js?v=3";
-import * as C3 from "./char3d.js?v=3";
+import * as Cel from "./hubCelebrate.js?v=4";
+import * as C3 from "./char3d.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn, title) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; if (title) { b.title = title; b.setAttribute("aria-label", title); } return b; };
@@ -48,6 +48,7 @@ export function dress(box, on) {
         if (id) { if (!x || x.dataset.id !== id) { if (x) x.remove(); x = el("div", "st-" + k + " " + id); x.dataset.id = id; x.innerHTML = SC.extraSvg(id); stage.append(x); } } else if (x) x.remove();
     });
 }
+export const titleOf = SC.titleOf;
 /** The title under their name, or null. */
 export function titleTag(on) { const t = SC.titleOf(on); if (!t) return null; const e = el("p", "st-title"); e.append(icon("star"), el("span", null, t)); return e; }
 /** The token button in the hero: how many they have; it opens the Store. */
@@ -68,7 +69,7 @@ export function toast(got, onOpen) {
     got.slice(0, 3).forEach((g) => t.append(el("span", null, SC.earnWords([0, g[0], g[1], g[2]]).what)));
     const go = btn("st-toastgo", "Store", () => { done(); onOpen && onOpen(); });
     const x = btn("st-toastx", null, () => done(), "Close"); x.append(icon("close"));
-    w.append(coin, t, go, x); document.body.append(w);
+    w.append(coin, t, ...(onOpen ? [go] : []), x); document.body.append(w);   // no onOpen: the Store is closed now
     requestAnimationFrame(() => w.classList.add("in"));
     Cel.play("in");
     let gone = false; const done = () => { if (gone) return; gone = true; w.classList.remove("in"); setTimeout(() => w.remove(), 300); };
@@ -123,7 +124,7 @@ export function openStore(ctx) {
     async function act(fn, id) {
         if (st.busy) return; st.busy = id; st.msg = ""; draw();
         try {
-            const r = await fn(); if (closed) return;
+            const r = await fn(); if (closed) { if (r && r.tk) ctx.changed(r.tk); return; }   // the panel shut while it saved: what they bought is theirs, so the page still hears about it
             if (r && r.bad) st.msg = r.bad === "short" ? "Not enough tokens yet." : r.bad === "owned" ? "You already have that one." : r.bad === "level" ? "Reach Level " + SC.levelOf(id) + " first." : "That couldn't be saved. Try again.";
             if (r && r.tk) ctx.changed(r.tk);
             if (r && r.ok && st.sure) { Cel.play("win"); const c = fig.querySelector(".st-char"); if (c) Buddy.animate(c, { move: "cheer" }); C3.roomPlay("cheer"); }
@@ -175,7 +176,7 @@ export function openStore(ctx) {
     }
 
     function draw() {
-        const sc = panel.querySelector(".hs-body"), keep = sc ? sc.scrollTop : 0, keepTab = panel.dataset.tab;
+        const sc = panel.querySelector(".hs-body"), keep = sc ? sc.scrollTop : 0, keepTab = panel.dataset.tab, f = document.activeElement, held = !keepTab || (panel.contains(f) && f.classList.contains("hs-tab"));   // opening it, or picking a tab: the keyboard stands on the tab that is open
         panel.replaceChildren(); panel.dataset.tab = st.tab;
         const tk = ctx.tk();
         const top = el("div", "hs-top st-top");
@@ -196,6 +197,7 @@ export function openStore(ctx) {
         if (st.msg) { const m = el("p", "hs-msg st-msg", st.msg); m.setAttribute("role", "alert"); panel.append(m); }
         drawStage();
         if (keepTab === st.tab) body.scrollTop = keep;
+        if (held) { const t = tabs.querySelector("[aria-selected=true]"); if (t) t.focus({ preventScroll: true }); }
     }
     draw();
     return { close, redraw: () => { if (!closed) draw(); } };

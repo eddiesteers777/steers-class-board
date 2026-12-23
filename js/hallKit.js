@@ -2,7 +2,7 @@
    (halos), and the floor as a map: where you can walk and a way round what you can't (ground). */
 import * as T from "./vendor/three.min.js?v=3";
 import * as G from "./shape3d.js?v=2";
-import { geo } from "./kid3d.js?v=4";
+import { geo } from "./kid3d.js?v=5";
 const { sub, cross, unit, dot } = G;
 
 /** A shape made of flat pieces: { p, n, c, t, i } like js/shape3d.js. */
@@ -65,14 +65,21 @@ export function sheet(S = 2048) {
     };
 }
 
+/** A smooth walk through a list of places [{ x, z }]: how long it is, and at(k, p) puts p that far along it (k 0 to 1). */
+export function stride(P) {
+    const n = P.length - 1; let len = 0; for (let i = 1; i <= n; i++) len += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
+    const mid = (a, b, c, d, f) => 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f);
+    return { len, at(k, p) { const u = G.clamp(k, 0, 1) * n, i = Math.min(n - 1, Math.floor(u)), a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n, i + 2)]; p.x = mid(a.x, b.x, c.x, d.x, u - i); p.z = mid(a.z, b.z, c.z, d.z, u - i); } };
+}
 /**
- * The floor as a map. solids: [x, z, how round] for everything you can't walk through. All of it stands along a wall, so the middle is
- * always open. x1, z0, z1: how far the floor goes (x from -x1). me: the room a student takes.
+ * The floor as a map. solids: [x, z, how round] for everything you can't walk through. It stands along a wall, so the middle is always
+ * open, unless a 4th value says it stands in the middle (then a path goes round its nearer side). x1, z0, z1: how far the floor goes (x from -x1).
+ * me: the room a student takes. safe: a place that is always open.
  * -> open(x, z): could you stand there? stand(x, z): the nearest place you could. slide(p, dx, dz): walk p that far, along the edge of
  * whatever is in the way. way(ax, az, bx, bz) -> { len, at(k, p) }: a smooth path round everything; at() puts p where you are at 0 to 1.
  */
-export function ground(solids, { x1, z0, z1, me }) {
-    const Q = solids.map(([x, z, r]) => { const s = x1 - Math.abs(x), n = z - z0, e = z1 - z; return { x, z, R: r + me, long: s <= Math.min(n, e), s: s <= Math.min(n, e) ? -Math.sign(x) : n < e ? 1 : -1 }; }), box = (p) => { p.x = G.clamp(p.x, -x1, x1); p.z = G.clamp(p.z, z0, z1); };   // long: it stands at one of the long walls. s: which way is away from its wall
+export function ground(solids, { x1, z0, z1, me, safe = [0, 0] }) {
+    const Q = solids.map(([x, z, r, mid]) => { if (mid) return { x, z, R: r + me, mid: true }; const s = x1 - Math.abs(x), n = z - z0, e = z1 - z; return { x, z, R: r + me, long: s <= Math.min(n, e), s: s <= Math.min(n, e) ? -Math.sign(x) : n < e ? 1 : -1 }; }), box = (p) => { p.x = G.clamp(p.x, -x1, x1); p.z = G.clamp(p.z, z0, z1); };   // long: it stands at one of the long walls. s: which way is away from its wall
     const open = (x, z, slack = 0.3) => { if (Math.abs(x) > x1 + slack || z < z0 - slack || z > z1 + slack) return false; for (let i = 0; i < Q.length; i++) if (Math.hypot(x - Q[i].x, z - Q[i].z) < Q[i].R - slack) return false; return true; };
     /** Push p straight out of what it is touching. False if there is no room there at all. */
     function out(p) {
@@ -80,16 +87,15 @@ export function ground(solids, { x1, z0, z1, me }) {
         return open(p.x, p.z);
     }
     /** Keep p on the open side of everything, room more units away from it. */
-    function inner(p, room) { for (let i = 0; i < Q.length; i++) { const q = Q[i], R = q.R + room, d = q.long ? p.z - q.z : p.x - q.x; if (Math.abs(d) >= R) continue; const h = Math.sqrt(R * R - d * d); if (q.long) p.x = q.s * Math.max(q.s * p.x, q.s * q.x + h); else p.z = q.s * Math.max(q.s * p.z, q.s * q.z + h); } box(p); }
+    function inner(p, room, n) { for (let i = 0; i < Q.length; i++) { const q = Q[i], R = q.R + room; if (q.mid) { const a = p.x - q.x, b = p.z - q.z, u = b * n.x - a * n.z, o = (a * n.x + b * n.z) * q.s; if (Math.abs(u) < R) { const h = Math.sqrt(R * R - u * u); if (o < h) { p.x += n.x * q.s * (h - o); p.z += n.z * q.s * (h - o); } } continue; } const d = q.long ? p.z - q.z : p.x - q.x; if (Math.abs(d) >= R) continue; const h = Math.sqrt(R * R - d * d); if (q.long) p.x = q.s * Math.max(q.s * p.x, q.s * q.x + h); else p.z = q.s * Math.max(q.s * p.z, q.s * q.z + h); } box(p); }
     return {
         open, slide(p, dx, dz) { const n = Math.min(600, Math.max(1, Math.ceil(Math.hypot(dx, dz) / 5))); for (let i = 0; i < n; i++) { const x = p.x, z = p.z; p.x += dx / n; p.z += dz / n; if (!out(p)) { p.x = x; p.z = z; return; } } },
-        stand(x, z) { for (let k = 0; k <= 1; k += 0.05) { const p = { x: x * (1 - k), z: z * (1 - k) }; box(p); if (out(p)) return p; } return { x: 0, z: 0 }; },
+        stand(x, z) { for (let k = 0; k <= 1; k += 0.05) { const p = { x: G.mixN(x, safe[0], k), z: G.mixN(z, safe[1], k) }; box(p); if (out(p)) return p; } return { x: safe[0], z: safe[1] }; },
         way(ax, az, bx, bz) {
             const n = G.clamp(Math.ceil(Math.hypot(bx - ax, bz - az) / 24), 2, 48), P = Array.from({ length: n + 1 }, (_, i) => ({ x: ax + ((bx - ax) * i) / n, z: az + ((bz - az) * i) / n }));   // a rubber band from here to there, pulled tight round the corners
-            for (let k = 0; k < 120; k++) { let moved = 0; for (let i = 1; i < n; i++) { const p = P[i], x = p.x, z = p.z; p.x = (x + (P[i - 1].x + P[i + 1].x) / 2) / 2; p.z = (z + (P[i - 1].z + P[i + 1].z) / 2) / 2; inner(p, 9); moved = Math.max(moved, Math.abs(p.x - x) + Math.abs(p.z - z)); } if (moved < 0.02) break; }
-            let len = 0; for (let i = 1; i <= n; i++) len += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
-            const mid = (a, b, c, d, f) => 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f);
-            return { len, at(k, p) { const u = G.clamp(k, 0, 1) * n, i = Math.min(n - 1, Math.floor(u)), a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n, i + 2)]; p.x = mid(a.x, b.x, c.x, d.x, u - i); p.z = mid(a.z, b.z, c.z, d.z, u - i); } };
+            const L0 = Math.hypot(bx - ax, bz - az) || 1, N = { x: (bz - az) / L0, z: -(bx - ax) / L0 }; for (const q of Q) if (q.mid) q.s = (ax - q.x) * N.x + (az - q.z) * N.z < 0 ? -1 : 1;   // round the side of it that is nearer
+            for (let k = 0; k < 120; k++) { let moved = 0; for (let i = 1; i < n; i++) { const p = P[i], x = p.x, z = p.z; p.x = (x + (P[i - 1].x + P[i + 1].x) / 2) / 2; p.z = (z + (P[i - 1].z + P[i + 1].z) / 2) / 2; inner(p, 9, N); moved = Math.max(moved, Math.abs(p.x - x) + Math.abs(p.z - z)); } if (moved < 0.02) break; }
+            return stride(P);
         },
     };
 }
@@ -102,4 +108,23 @@ export function halos(n) {
         fragmentShader: `varying vec2 p;varying vec3 q;void main(){float r=length(p);if(r>1.)discard;float a=pow(1.-r,2.4);gl_FragColor=vec4(q*a,1.);${FRAG_END}` }), x = new T.InstancedMesh(g, m, n), M = new T.Matrix4(), c = new T.Color(); x.frustumCulled = false; x.renderOrder = 7;
     for (let i = 0; i < n; i++) { M.makeScale(0, 0, 0); x.setMatrixAt(i, M); x.setColorAt(i, c.setRGB(0, 0, 0)); }
     return { x, put(i, a, b, d, s, v) { M.set(s, 0, 0, a, 0, s, 0, b, 0, 0, s, d, 0, 0, 0, 1); x.setMatrixAt(i, M); x.setColorAt(i, c.setRGB(v[0], v[1], v[2])); }, done() { x.instanceMatrix.needsUpdate = true; x.instanceColor.needsUpdate = true; }, end() { g.dispose(); m.dispose(); x.dispose(); } };
+}
+
+/** One stop's own tools. Everything for it is made at 0 facing +z, then stood in its place. to: { put(kind, shape), signs: [], lit: [] }. */
+export function stand(s, yaw, to) {
+    const F = G.turned(G.WORLD, [0, yaw, 0]), O = [s.x, s.y || 0, s.z], g = (q) => (q.done ? q.done() : q), rect = (uv, w, h, col) => { const f = flat(); f.quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0], col, { uv }); return f; }, me = {
+        F, O, put: (k, q, o = [0, 0, 0], F2 = G.WORLD) => to.put(k, G.place(G.place(g(q), o, F2), O, F)), sign: (q, o = [0, 0, 0], F2 = G.WORLD) => to.signs.push(G.place(G.place(g(q), o, F2), O, F)), lit: (q, o = [0, 0, 0], F2 = G.WORLD) => to.lit.push(G.place(G.place(g(q), o, F2), O, F)),
+        /** A flat picture facing you, its middle at o. */
+        pic(uv, o, w, h, col = [1, 1, 1], F2 = G.WORLD) { me.sign(rect(uv, w, h, col), o, F2); },
+        glow(uv, o, w, h, F2 = G.WORLD) { me.lit(rect(uv, w, h, [1, 1, 1]), o, F2); },
+    }; return me;
+}
+/** The same shape with only the triangles that can face somewhere a student's eyes can be ([x from, to], [y from, to], [z from, to]). */
+export function seen(T, g, eyes) {
+    const p = g.attributes.position.array, ix = g.index.array, out = [];
+    for (let t = 0; t < ix.length; t += 3) {
+        const i = ix[t] * 3, j = ix[t + 1] * 3, k = ix[t + 2] * 3, e = p[j] - p[i], f = p[j + 1] - p[i + 1], h = p[j + 2] - p[i + 2], u = p[k] - p[i], v = p[k + 1] - p[i + 1], w = p[k + 2] - p[i + 2], nx = f * w - h * v, ny = h * u - e * w, nz = e * v - f * u, l = Math.hypot(nx, ny, nz); if (!l) continue;
+        if (nx * (eyes[0][nx > 0 ? 1 : 0] - p[i]) + ny * (eyes[1][ny > 0 ? 1 : 0] - p[i + 1]) + nz * (eyes[2][nz > 0 ? 1 : 0] - p[i + 2]) > -l) out.push(ix[t], ix[t + 1], ix[t + 2]);
+    }
+    const q = new T.BufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(new T.BufferAttribute(new Uint32Array(out), 1)); return q;
 }

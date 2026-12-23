@@ -1104,4 +1104,82 @@ ok("a period, block or room number in a class name is never read as the grade");
 }
 ok("a teacher gives a period a dive on one standard and sees who has done a full one since; a mixed or half dive isn't one; the best on it only goes up");
 
+// ---- Dec 22: a teacher can close the Wardrobe (the Store and Make it yours) for one period ----
+{   // its own copy of the pretend database, so nothing above moves
+    let clock = T; const store = fakeStore(seed), hub = makeHub(store, { now: () => clock, approved: async (t) => t.email === "teacher@x.org" });
+    const pers = [["1st", "8th"], ["5th", "7th"]], links = async () => hub({ op: "tLinks", pers }, teacher), L = (await links()).links, rec = "hubTeach/" + UID, go = (p) => "teacher/" + UID + "/settings/go-" + K.perKey(p);
+    const sA = (await hub({ op: "enter", k: L["1st"], nm: "Ava R.", code: "2580", again: "2580" })).s, sD = (await hub({ op: "enter", k: L["5th"], nm: "Dan M.", code: "2580", again: "2580" })).s;
+    const guest = { uid: "guest123456", token: { firebase: { sign_in_provider: "anonymous" } } }, stranger = { uid: "stranger12345", token: { email: "x@y.org", email_verified: true, firebase: { sign_in_provider: "google.com" } } };
+    const ward = (per, on, who = teacher) => hub({ op: "tWard", per, on }, who), game = (per = "1st", more = {}) => hub({ op: "game", k: L[per], nm: "Ava R.", ...more });
+    const words = /^Your teacher closed the Wardrobe for now\. It opens again when they say\.$/, lk = "s2h3c4e1m1t1u2b2v0f0w3a1k1g0x1", kidA = "hubKids/" + K.kidDocId(UID, "1st", "Ava R.");
+    const each = (s) => [{ op: "style", s, style: null }, { op: "look", s, lk }, { op: "buy", s, id: "ti-ninja" }, { op: "wear", s, kind: "ti", id: null }];
+    await hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 25, why: "Helping others" }, teacher); await hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 25, why: "Helping others" }, teacher);
+
+    // the rule by itself, and nothing changes for anyone until a teacher closes it
+    assert.equal(K.wardOn(null, "1st"), true); assert.equal(K.wardOn({}, "1st"), true); assert.equal(K.wardOn({ wardOff: { "1st": 1 } }, "1st"), true); assert.equal(K.wardOn({ wardOff: { "1st": true } }, "1st"), false); assert.equal(K.wardOn({ wardOff: { "1st": true } }, "5th"), true);
+    assert.deepEqual(K.wardOffOf(null), {}); assert.deepEqual(K.wardOffOf({ wardOff: "x" }), {}); assert.deepEqual(K.wardOffOf({ wardOff: { "1st": true, "5th": false, "": true } }), { "1st": true });
+    assert.deepEqual((await links()).wardOff, {}); assert.equal("wd" in (await hub({ op: "work", s: sA })), false); assert.equal("wd" in (await game()), false); assert.equal(store.docs.has(go("1st")), false, "asking writes nothing");
+    for (const d of each(sA)) await hub(d);
+    assert.equal(store.docs.get(kidA).tk.own.includes("ti-ninja"), true);
+    ok("the Wardrobe is open for every class until a teacher closes it: work and game say nothing about it, and every save works");
+
+    // who may, and what is a proper request
+    for (const who of [null, guest, stranger]) await fails(ward("1st", false, who), "permission-denied");
+    for (const bad of [{ per: "", on: false }, { on: false }, { per: "1st" }, { per: "1st", on: "no" }, { per: "1st", on: null }, { per: "x".repeat(60), on: false }]) await fails(hub(Object.assign({ op: "tWard" }, bad), teacher), "invalid-argument");
+    assert.equal(store.docs.get(rec).wardOff, undefined); assert.equal(store.docs.has(go("1st")), false);
+    ok("only the signed-in teacher can close it (a student's guest sign-in or another account is refused), and a bad request writes nothing");
+
+    // closed for 1st period only
+    await hub({ op: "tArcade", per: "5th", on: false }, teacher); await hub({ op: "tDive", per: "1st", std: "8.11" }, teacher); const keep = JSON.parse(JSON.stringify(store.docs.get(rec)));
+    assert.deepEqual(await ward("1st", false), { wardOff: { "1st": true } });
+    const now = store.docs.get(rec); for (const k of ["links", "arcOff", "dive"]) assert.deepEqual(now[k], keep[k], k + " is kept");
+    const Lw = await links(); assert.deepEqual([Lw.wardOff, Lw.arcOff, Lw.links], [{ "1st": true }, { "5th": true }, L]);
+    const tkWas = JSON.stringify([store.docs.get(kidA), store.docs.get("teacher/" + UID + "/profiles/1st")]);
+    for (const d of each(sA)) await fails(hub(d), "failed-precondition", words);
+    assert.equal(JSON.stringify([store.docs.get(kidA), store.docs.get("teacher/" + UID + "/profiles/1st")]), tkWas, "a refused save changes nothing");
+    let w = await hub({ op: "work", s: sA }); assert.equal(w.wd, false); assert.deepEqual([w.arc, w.hrs.open, w.items.length > 0], [true, true, true]);
+    assert.equal((await game()).wd, false);
+    for (const d of [{ op: "style", s: sD, style: null }, { op: "look", s: sD, lk }, { op: "wear", s: sD, kind: "ti", id: null }]) assert.equal((await hub(d)).ok, true); assert.equal("wd" in (await hub({ op: "work", s: sD })), false); assert.equal("wd" in (await game("5th")), false);
+    ok("closed for one period: that class's work and game say wd: false, and style, look, buy and wear are refused in plain words and change nothing; the other period, the links, the Arcade switch and the dive are untouched");
+
+    // the games, the leaderboard, tokens and the class game go on
+    const xp = await hub({ op: "arcade", s: sA, id: "wardbatch1", runs: [{ g: "golf", n: 9, r: 9, st: 9, hi: 9 }] }); assert.ok(xp.xp > 0); assert.ok((await hub({ op: "board", s: sA })).mine);
+    await hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 2, why: "Helping others" }, teacher); assert.ok((await hub({ op: "work", s: sA })).tk.n > 0);
+    // the Arcade switch and school hours still decide what they decide
+    await ward("5th", false); assert.equal((await hub({ op: "work", s: sD })).arc, false); assert.equal((await hub({ op: "work", s: sD })).wd, false); assert.deepEqual(await hub({ op: "board", s: sD }), { off: true });
+    await ward("5th", true); assert.equal((await hub({ op: "work", s: sD })).arc, false); assert.equal((await hub({ op: "style", s: sD, style: null })).ok, true, "the Arcade switch by itself never closed the Store or Make it yours");
+    await hub({ op: "tHours", on: true, s: "00:00", e: "00:01", tz: "America/Chicago", yr: null }, teacher);
+    for (const s of [sA, sD]) for (const d of each(s)) { const e = await fails(hub(d), "failed-precondition"); assert.doesNotMatch(e.message, words, "outside school hours the hours are the reason, closed or not"); }
+    assert.equal((await hub({ op: "work", s: sA })).hrs.open, false); await hub({ op: "tHours", on: false, s: "08:00", e: "15:30", tz: "America/Chicago", yr: null }, teacher);
+    await fails(hub(each(sA)[0]), "failed-precondition", words);
+    ok("with it closed the games, the leaderboard and earning tokens go on; the Arcade switch and school hours win as before, with their own words");
+
+    // the teacher's own page is never closed (its looks were never saved)
+    await hub({ op: "tPin", pin: "258036", nm: "Mx. Park" }, teacher); const sT = (await hub({ op: "tEnter", k: L["1st"], pin: "258036" })).s;
+    w = await hub({ op: "work", s: sT }); assert.deepEqual([w.t, "wd" in w], [1, false]); for (const d of each(sT)) await fails(hub(d), "failed-precondition", /Teacher sign-in/);
+    ok("the teacher's own sign-in is never told it is closed");
+
+    // what open pages cost: 25 students asking every 20 seconds for a 50-minute period, before and after the switch is used
+    const period = async () => { clock += 61e3; store.reads.n = 0; for (let t = 0; t < 50 * 60; t += 20) for (let i = 0; i < 25; i++) { await game("1st", { nm: "Kid " + i }); clock += 800; } return store.reads.n; };
+    await ward("1st", true); const a = await period(); store.docs.delete(go("1st")); const b = await period(); assert.equal(a, b, "the switch adds no reads to the class-game check: " + a + " and " + b);
+    // the board writes the class game's document fresh: the switch is put back from the teacher's record, once
+    await ward("1st", false); store.docs.set(go("1st"), { o: clock, set: "mul", at: 0, in: [] }); clock += 3e3; store.reads.n = 0;
+    let g = await game(); assert.deepEqual([g.st, g.wd], ["lobby", false]); assert.deepEqual(store.docs.get(go("1st")), { o: clock - 3e3, set: "mul", at: 0, in: [], wd: false }); const first = store.reads.n;
+    clock += 3e3; g = await game(); assert.deepEqual([g.st, g.wd, store.reads.n - first], ["lobby", false, 1]);
+    await hub({ op: "join", s: sA }); assert.deepEqual([store.docs.get(go("1st")).in, store.docs.get(go("1st")).wd], [["Ava R."], false]);
+    store.docs.set(go("1st"), { o: 0 }); clock += 3e3; g = await game(); assert.deepEqual([g.st, g.wd], ["none", false]);
+    { const many = store.many; let puts = 0; store.many = (f) => (puts++, many.call(store, f)); store.docs.set(go("1st"), { o: clock, set: "div", at: 0, in: [] }); clock += 3e3; const all = await Promise.all([...Array(25)].map(() => game())); store.many = many; assert.ok(all.every((x) => x.st === "lobby" && x.wd === false)); assert.equal(puts, 1, "a whole class asking at that moment puts it back once"); store.docs.set(go("1st"), { o: 0 }); clock += 3e3; await game(); }
+    // asked only about the Wardrobe (Make it yours open outside the Arcade): one read serves everyone for 10 seconds
+    clock += 61e3; await game("1st", { w: 1 }); store.reads.n = 0; clock += 9e3; for (let i = 0; i < 25; i++) await game("1st", { w: 1 }); assert.equal(store.reads.n, 0); clock += 2e3; await game("1st", { w: 1 }); assert.equal(store.reads.n, 1);
+    // another copy of the server (Google runs several): open pages hear within its own 2 seconds; opened, a save works there at once; closed, one can still get through for up to 20
+    const hub2 = makeHub(store, { now: () => clock, approved: async () => true }); await hub2({ op: "work", s: sA }); await hub2({ op: "game", k: L["1st"] }); await fails(hub2(each(sA)[0]), "failed-precondition", words); assert.deepEqual(await ward("1st", true), { wardOff: {} });
+    assert.equal((await hub2(each(sA)[0])).ok, true, "never turned away after the teacher opened it"); clock += 2100; assert.equal((await hub2({ op: "game", k: L["1st"] })).wd, true);
+    await ward("1st", false); clock += 2100; assert.equal((await hub2({ op: "game", k: L["1st"] })).wd, false); clock += 18e3; await fails(hub2(each(sA)[0]), "failed-precondition", words); store.reads.n = 0; await fails(hub2(each(sA)[0]), "failed-precondition", words); const no1 = store.reads.n; await ward("1st", true); await hub2(each(sA)[0]); store.reads.n = 0; await hub2(each(sA)[0]); assert.ok(no1 <= store.reads.n + 1, "a save that is turned away costs one read more than one that isn't, at most: " + no1 + " and " + store.reads.n);
+    // a database hiccup while putting it back never stops the class game
+    store.docs.set(go("1st"), { o: clock, set: "mul", at: 0, in: [] }); clock += 3e3; const many = store.many, err = console.error; store.many = async () => { throw new Error("busy"); }; console.error = () => {};
+    try { g = await game(); } finally { store.many = many; console.error = err; } assert.deepEqual([g.st, "wd" in g], ["lobby", false]); clock += 3e3; assert.equal((await game()).wd, true);
+    assert.equal("wd" in (await hub({ op: "work", s: sA })), false); for (const d of each(sA)) if (d.op !== "buy") assert.equal((await hub(d)).ok, true);
+    ok("open pages hear about it from the class-game check with no extra reads (" + a + " for 25 students over a period, the same as without it); a class game opened on the board keeps the switch; opening it again unlocks everything");
+}
+
 console.log("1.." + n);

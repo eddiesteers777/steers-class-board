@@ -10,7 +10,7 @@
 ========================================== */
 import * as C from "./climbCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import * as Cel from "./hubCelebrate.js?v=3";
+import * as Cel from "./hubCelebrate.js?v=4";
 import { mathText } from "./vaultCore.js?v=80";
 import { withFigures } from "./figures.js?v=4";
 import { cabCard } from "./cabCard.js?v=2";

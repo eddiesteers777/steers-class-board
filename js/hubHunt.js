@@ -11,8 +11,8 @@
    ctx: { key, lk(), cl(), stds(), add(run), xpFor(rights), redraw() }
 ========================================== */
 import * as C from "./climbCore.js?v=2";
-import * as Cel from "./hubCelebrate.js?v=3";
-import { el, btn, ls, icon, math, listOf, today } from "./hubClimb.js?v=6";
+import * as Cel from "./hubCelebrate.js?v=4";
+import { el, btn, ls, icon, math, listOf, today } from "./hubClimb.js?v=7";
 import { cabCard } from "./cabCard.js?v=2";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 20, SKILL = "Signal Finder";

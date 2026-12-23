@@ -12,7 +12,7 @@
 import * as PC from "./profileCore.js?v=2";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
-import * as C3 from "./char3d.js?v=3";   // Dec 21: the character in real 3D, the drawing where a device can't
+import * as C3 from "./char3d.js?v=4";   // Dec 21: the character in real 3D, the drawing where a device can't
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };

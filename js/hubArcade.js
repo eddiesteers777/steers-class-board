@@ -52,18 +52,18 @@
 ========================================== */
 import * as A from "./arcadeCore.js?v=4";
 import * as Buddy from "./buddy.js?v=2";
-import * as Cel from "./hubCelebrate.js?v=3";
-import { meFacts } from "./hubMe.js?v=6";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=11";   // Dec 16: Fact Blitz as an Arcade game
+import * as Cel from "./hubCelebrate.js?v=4";
+import { meFacts } from "./hubMe.js?v=7";
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=12";   // Dec 16: Fact Blitz as an Arcade game
 import { cabCard, dressCabs, CABS } from "./cabCard.js?v=2";
-import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=14";
-import { makeClimb } from "./hubClimb.js?v=6";   // Dec 22: The Climb, fresh questions on the class's standards
-import { makeHunt } from "./hubHunt.js?v=3";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=5";   // Dec 22: Depth Finder, prompts with many right answers
+import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=15";
+import { makeClimb } from "./hubClimb.js?v=7";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=4";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
+import { makeDepth } from "./hubDepth.js?v=6";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
-import * as C3 from "./char3d.js?v=3";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
-import { makeRooms } from "./hubRooms.js?v=7";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
+import { makeRooms } from "./hubRooms.js?v=8";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -307,8 +307,8 @@ export function makeArcade(ctx) {
     async function walkAround(at) {   // at: the place to come back to (js/hub.js "Back to the hall")
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
-            const css = Promise.all(["css/hall.css?v=2", "css/cabplay.css?v=1"].map((href) => new Promise((ok, no) => { if (document.querySelector('link[data-hall="' + href + '"]')) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.hall = href; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); })));   // the hall's looks, and the machine's round a game being played (js/cabPlay.js)
-            const [m] = await Promise.all([import("./hallPage.js?v=5"), css]); hallBusy = false;
+            const css = Promise.all(["css/hall.css?v=3", "css/cabplay.css?v=1"].map((href) => new Promise((ok, no) => { if (document.querySelector('link[data-hall="' + href + '"]')) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.hall = href; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); })));   // the hall's looks, and the machine's round a game being played (js/cabPlay.js)
+            const [m] = await Promise.all([import("./hallPage.js?v=6"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "" }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
@@ -322,7 +322,7 @@ export function makeArcade(ctx) {
         /** Phase 2: what stands in the hall besides the seven games, and what is this student's own (null: the teacher, who only has the Arcade). */
         gate: tgOn(), duel: !!rooms, you: () => (ctx.mine ? ctx.mine.you() : null), roomNote: () => (rooms ? rooms.note() : ""),
         /** Open what a place is for (js/hallWords.js). "leaving": the page itself is on its way to something else. */
-        open(what) { if (what[0] === "room") { rooms.open(what[1]); return ""; } return ctx.mine ? ctx.mine.open(what) || "" : ""; },
+        open(what, fit) { if (what[0] === "room") { rooms.open(what[1]); return ""; } return ctx.mine ? ctx.mine.open(what, fit) || "" : ""; },
         /** The scores are here, or won't be soon: which machines stand in the hall depends on what the class is learning. */
         async ready() { if (!ctx.board) return; for (let i = 0; i < 40 && !over && (B.busy || !(B.data || B.err)); i++) await new Promise((r) => setTimeout(r, 100)); },
         board: () => ({ d: ctx.board ? B.data : { off: true }, err: B.err }),

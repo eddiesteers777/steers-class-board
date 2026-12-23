@@ -15,7 +15,7 @@
 import { LOOK_THEMES, LOOK_BGS, PHOTO_SECTIONS, LOOK_PHOTOS, DAILY_PHOTOS, dailyPhoto, LOOK_PRESETS, gradOf } from "./lookData.js?v=1";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
 import { STICKER_SETS } from "./stickers.js?v=1";
-import * as Hl from "./hubLook.js?v=3";   // the Character tab (their Vault Raid character)
+import * as Hl from "./hubLook.js?v=4";   // the Character tab (their Vault Raid character)
 
 /* Same list as functions-hub/core.js KID_WORDS (tools/hub/hub-style.test.mjs checks they match). */
 export const KID_WORDS = ["Let's go!", "Math is my thing", "Keep going", "I've got this", "Level up", "Mistakes help me learn", "Never give up",
@@ -121,6 +121,8 @@ const ICON = {
 };
 const svgI = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
 const TABS = [["char", "Character"], ["looks", "Quick looks"], ["colors", "Colors"], ["bg", "Background"], ["fx", "Effects"], ["stk", "Stickers"], ["cards", "Cards"]];
+/** The tabs that are about the page, not the character (the 3D Wardrobe's easel opens these). */
+export const PAGE_TABS = TABS.map((t) => t[0]).filter((k) => k !== "char");
 const PRESET_GROUPS = [...new Set(LOOK_PRESETS.map((p) => p[6]))];
 
 /**
@@ -132,8 +134,8 @@ const PRESET_GROUPS = [...new Set(LOOK_PRESETS.map((p) => p[6]))];
  */
 export function openStudio(ctx) {
     const saved = cleanLocal(ctx.style), cur = cleanLocal(ctx.style);
-    const ch = ctx.char ? { saved: ctx.char.lk, lk: ctx.char.lk, me: ctx.char.me, part: 0 } : null;
-    const tabs0 = ch ? TABS : TABS.filter((t) => t[0] !== "char");
+    const ch = ctx.char ? { saved: ctx.char.lk, lk: ctx.char.lk, me: ctx.char.me, part: ctx.part || 0 } : null;   // part: which tab of the character to open at
+    const tabs0 = ctx.only ? TABS.filter((t) => ctx.only.includes(t[0])) : ch ? TABS : TABS.filter((t) => t[0] !== "char");   // only: the Wardrobe's racks are about the character, and its easel about the page
     const st = { tab: ctx.tab && tabs0.some((t) => t[0] === ctx.tab) ? ctx.tab : tabs0[0][0], group: "", sel: -1, set: SETS[0][0], busy: false, msg: "" };
     const lookNow = () => ch && ctx.previewLook && ctx.previewLook(ch.lk, { back: st.tab === "char" && Hl.isBack(ch.part), char: st.tab === "char", part: Hl.PART_VIEW[ch.part] });
     const wrap = el("div", "hs-wrap"), panel = el("aside", "hs-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Make it yours");
@@ -185,8 +187,9 @@ export function openStudio(ctx) {
         const cancel = btn("hs-ghost", "Cancel", () => close(false));
         const save = btn("hs-save", st.busy ? "Saving…" : changed ? "Save my look" : "Saved", doSave); save.disabled = st.busy || !changed;
         foot.append(fresh, el("span", "hs-sp"), cancel, save);
-        panel.append(top, tabs, body, foot);
+        panel.append(top, ...(tabs0.length > 1 ? [tabs] : []), body, foot);
         if (keepTab === st.tab) body.scrollTop = keep;
+        const at = body.querySelector(".hl-parts [aria-selected=true]"); if (at) { const row = at.parentElement, r = row.getBoundingClientRect(), q = at.getBoundingClientRect(); row.scrollLeft += q.left - r.left - (r.width - q.width) / 2; }   // on a phone the row of parts slides: the picked one is always in sight
     }
 
     const h = (box, t, hint) => { box.append(el("h3", "hs-h", t)); if (hint) box.append(el("p", "hs-hint", hint)); };
@@ -298,6 +301,6 @@ export function openStudio(ctx) {
 
     draw(); preview();
     requestAnimationFrame(() => wrap.classList.add("in"));
-    const f = panel.querySelector(".hs-tab"); if (f) f.focus();
+    const f = panel.querySelector(".hs-tab, [role=tab][aria-selected=true]"); if (f) f.focus({ preventScroll: true });
     return { close, redraw: () => { if (!closed) { draw(); lookNow(); } } };
 }
