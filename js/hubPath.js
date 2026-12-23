@@ -60,12 +60,12 @@ export function pathCount(path) {
     return n === 0 ? "Your first step is ready." : n === 1 ? "1 step done. Keep it going." : n >= 4 ? "You're on a roll. Keep it going." : n + " steps done. Keep it going.";
 }
 
-/** The "My path" view. opts.open(step) opens the step's practice (step.c, its join code). opts.sample: the made-up page, every Now step has a button. */
+/** The "My path" view. opts.open(step) opens the step's practice (step.c, its join code). opts.sample: the made-up page, every Now step has a button. opts.under: it sits under the walk-around My Path's card. */
 export function pathView(path, opts = {}) {
     const wrap = el("section", "hp");
     const top = el("div", "hp-top"), ic = el("span", "hp-topic"); ic.append(icon("path"));
     const t = el("div", "hp-topt");
-    t.append(el("h2", null, "My path"), el("p", null, "One step at a time. When you finish a step, the next one opens on its own."));
+    t.append(el("h2", null, opts.under ? "Your next steps" : "My path"), el("p", null, "One step at a time. When you finish a step, the next one opens on its own."));
     top.append(ic, t);
     if (path && !path.paused && (path.steps || []).length) top.append(el("span", "hp-count", pathCount(path)));
     wrap.append(top);

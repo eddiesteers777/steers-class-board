@@ -33,6 +33,7 @@ export const COLLECTIONS = [
     ["asg", "Assignments"],
     ["gb", "Gradebook"],
     ["progress", "Student Progress"],
+    ["hubReady", "My Path numbers for the Student hub"],   // Dec 22, functions-hub/myPath.js
     ["seats", "Seating charts"],
     ["edtpa", "edTPA picks (lessons, test, focus students)"],   // 2026-12-21
     ["walk", "Walkthrough edits"],

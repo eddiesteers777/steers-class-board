@@ -21,3 +21,4 @@ shots/
 
 # Dec 17: the hub server's copy of the scoring code, made by tools/hub/share-scoring.mjs at deploy time
 functions-hub/shared/
+functions-hub/data/

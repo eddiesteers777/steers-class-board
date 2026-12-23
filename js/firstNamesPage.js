@@ -51,7 +51,7 @@ export function mountFirstNames(host, { store }) {
             if (!confirm("Change every saved name to first names only? A backup downloads first. This can't be undone from the site.")) return;
             S.busy = true; S.err = ""; draw();
             try {
-                const run = await import("./firstNamesRun.js?v=2");
+                const run = await import("./firstNamesRun.js?v=3");
                 const { app } = await import("./firebase.js");
                 const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js");
                 const fn = httpsCallable(getFunctions(app, "us-central1"), "hub", { timeout: 60000 });

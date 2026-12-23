@@ -127,22 +127,28 @@ ok("the period picker switches to 2nd period's own link and names; Show QR big f
 
 // Dec 16: the Arcade switch for this period, on by default
 await page.keyboard.press("Escape"); if (await page.locator("#qrBig[open]").count()) await page.locator("#qrBig .cdX").click();
-const sw = page.locator(".cdArc > .cdSw");
-await page.waitForFunction(() => !document.querySelector(".cdArc > .cdSw").disabled);
+const sw = page.locator(".cdArc:not(.cdPath) > .cdSw");
+await page.waitForFunction(() => !document.querySelector(".cdArc:not(.cdPath) > .cdSw").disabled);
 assert.equal(await sw.getAttribute("aria-checked"), "true");
-assert.match(await page.locator(".cdArc > .cdArcT .cdArcSt").textContent(), /On for 2nd period/);
+assert.match(await page.locator(".cdArc:not(.cdPath) > .cdArcT .cdArcSt").textContent(), /On for 2nd period/);
 await sw.click();
-await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "false");
-assert.match(await page.locator(".cdArc > .cdArcT .cdArcSt").textContent(), /Off for 2nd period/);
+await page.waitForFunction(() => document.querySelector(".cdArc:not(.cdPath) > .cdSw").getAttribute("aria-checked") === "false");
+assert.match(await page.locator(".cdArc:not(.cdPath) > .cdArcT .cdArcSt").textContent(), /Off for 2nd period/);
 assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, { "2nd": true });
 assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
-await shot("9-arcade-off", ".cdArc");
+await shot("9-arcade-off", ".cdArc:not(.cdPath)");
 await page.reload(); await page.waitForFunction(() => /Gia P\./.test(document.querySelector(".cdList") ? document.querySelector(".cdList").textContent : ""));
-await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArc > .cdSw").disabled);
-await page.locator(".cdArc > .cdSw").click();
-await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "true");
+await page.waitForFunction(() => document.querySelector(".cdArc:not(.cdPath) > .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArc:not(.cdPath) > .cdSw").disabled);
+await page.locator(".cdArc:not(.cdPath) > .cdSw").click();
+await page.waitForFunction(() => document.querySelector(".cdArc:not(.cdPath) > .cdSw").getAttribute("aria-checked") === "true");
 assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, {});
 ok("the Arcade switch turns the Arcade off and on for this period, stays after a reload, and keeps the link");
+// Dec 22: My Path has its own switch per period, on by default; the Arcade's stays as it was
+const pw = page.locator(".cdPath .cdSw"), pst = page.locator(".cdPath .cdArcSt"), off = (v) => page.waitForFunction((v) => { const b = document.querySelector(".cdPath .cdSw"); return b && !b.disabled && b.getAttribute("aria-checked") === v; }, v);
+await off("true"); assert.match(await pst.textContent(), /On for 2nd period/); assert.equal(await page.locator(".cdPath a").getAttribute("href"), "hub.html?demo&preview&view=path"); await pw.click(); await off("false");
+assert.match(await pst.textContent(), /Off for 2nd period/); assert.deepEqual(store.docs.get("hubTeach/" + UID).mpOff, { "2nd": true }); assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, {}); await shot("9-my-path-off", ".cdPath");
+await page.reload(); await off("false"); await pw.click(); await off("true"); assert.deepEqual(store.docs.get("hubTeach/" + UID).mpOff, {}); assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]); await shot("9-my-path-on", ".cdPath");
+ok("the My Path switch turns it off and on for this period, stays after a reload, and leaves the Arcade alone");
 // Dec 16: the leaderboard for all classes, on by default, one switch for every period
 const sw2 = page.locator(".cdArcRow .cdSw");
 await page.waitForFunction(() => !document.querySelector(".cdArcRow .cdSw").disabled);
@@ -166,9 +172,9 @@ await pick.selectOption(first); assert.equal(await page.locator(".cdDiveGo").isD
 await page.waitForFunction(() => /0 of 2 have done it/.test(document.querySelector(".cdDiveRow .cdArcSt").textContent)); assert.ok((await dvSt.textContent()).startsWith(first + " ")); assert.deepEqual(store.docs.get("hubTeach/" + UID).dive["2nd"].s, first);
 const giaS = (await hub({ op: "enter", k: (await hub({ op: "tLinks", pers: [["2nd", "7th"]] }, teacher)).links["2nd"], nm: "Gia P.", code: "2580", again: "2580" })).s; assert.equal((await hub({ op: "board", s: giaS })).dive.s, first, "Gia's page is told");
 await hub({ op: "arcade", s: giaS, id: "divebatch1", runs: [{ g: "depth", st: 3, std: first, ft: 21000, q: Array.from({ length: 7 }, () => ["Depth " + first, 2, 1]) }] });
-await page.reload(); await page.waitForFunction(() => /1 of 2 have done it/.test((document.querySelector(".cdDiveRow .cdArcSt") || {}).textContent)); assert.match(await dvRow.textContent(), /Not yet: Hal R\./); await shot("10-assign-a-dive", ".cdArc");
+await page.reload(); await page.waitForFunction(() => /1 of 2 have done it/.test((document.querySelector(".cdDiveRow .cdArcSt") || {}).textContent)); assert.match(await dvRow.textContent(), /Not yet: Hal R\./); await shot("10-assign-a-dive", ".cdArc:not(.cdPath)");
 await page.waitForFunction(() => document.querySelectorAll(".cdDiveRow option").length > 5); await pick.selectOption(second); await page.locator(".cdDiveGo").click(); await page.waitForFunction((s) => document.querySelector(".cdDiveRow .cdArcSt").textContent.startsWith(s + " ") && /0 of 2/.test(document.querySelector(".cdDiveRow .cdArcSt").textContent), second);
-if (SHOTS) { await page.setViewportSize({ width: 390, height: 844 }); await shot("10-assign-a-dive-phone", ".cdArc"); assert.ok(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), "no sideways scroll on a phone"); await page.setViewportSize({ width: 1280, height: 900 }); }
+if (SHOTS) { await page.setViewportSize({ width: 390, height: 844 }); await shot("10-assign-a-dive-phone", ".cdArc:not(.cdPath)"); assert.ok(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), "no sideways scroll on a phone"); await page.setViewportSize({ width: 1280, height: 900 }); }
 await dvRow.locator(".btn", { hasText: "Take it back" }).click(); await page.waitForFunction(() => document.querySelector(".cdDiveRow .cdArcSt").textContent === "None right now."); assert.equal((await hub({ op: "board", s: giaS })).dive, undefined);
 ok("Assign a dive: pick a standard for the period, their page is told, it says who has done it and who hasn't, change it or take it back");
 // Dec 17: School hours, off by default, one window for every period with the teacher's time zone
