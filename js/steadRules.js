@@ -6,8 +6,8 @@
    the counts come to, and a rule is checked only when they press its Check button. Something not built yet costs no try. Once a rule
    is met it stays on watch: if building on breaks it, the card says so, because it has to be true when time is up.
 ========================================== */
-import * as BT from "./steadBattle.js?v=1";
-import * as R from "./steadCore.js?v=4";
+import * as BT from "./steadBattle.js?v=2";
+import * as R from "./steadCore.js?v=5";
 import { ID, BLOCKS } from "./steadBlocks.js?v=2";
 
 const WAIT_S = 8;
@@ -20,7 +20,8 @@ export function ruling({ U, G, S, icon, host }) {
     box.setAttribute("aria-label", "The math rules"); const hold = [], note = [], last = () => G.extra.rl || (G.extra.rl = {});
     const fold = btn("sdplq", null, () => { setFold(!folded); U.sfx("tap"); }); fold.append(icon("up")); head.append(title, score); { const s = U.RA && U.RA.speakBtn(() => ({ q: S().ks.map((_, i) => (S().ok[i] ? "" : "Rule " + (i + 1) + ". " + R.nowRule(S(), i).say)).join(" "), choices: null })); if (s) head.append(s); } head.append(fold); box.append(head, body);
     function setFold(on) { folded = on; box.classList.toggle("folded", on); fold.setAttribute("aria-expanded", String(!on)); fold.setAttribute("aria-label", on ? "Show the math rules" : "Hide the math rules"); fold.title = (on ? "Show" : "Hide") + " the rules (E)"; }
-    const text = (cls, x) => U.mathEl("p", cls, x), swatch = (t) => { const s = el("span", "sdwc"); t.co.forEach((c) => { const p = host.pic(ID[c], 40); if (p) { p.setAttribute("role", "img"); p.setAttribute("aria-label", BLOCKS[ID[c]].n); s.append(p); } }); return s; };
+    const whole = (x) => String(x).replace(/(?:f\(x\)|x³|\d*y²)(?: [+−] \d+)? = [^ ,.]+(?: [+−] [^ ,.]+)?/g, (m) => m.replace(/ /g, "\u00A0")),   // an equation never breaks across two lines
+        text = (cls, x) => U.mathEl("p", cls, whole(x)), swatch = (t) => { const s = el("span", "sdwc"); t.co.forEach((c) => { const p = host.pic(ID[c], 40); if (p) { p.setAttribute("role", "img"); p.setAttribute("aria-label", BLOCKS[ID[c]].n); s.append(p); } }); return s; };
 
     /* ---------- one rule ---------- */
     function row(i) {
@@ -31,12 +32,13 @@ export function ruling({ U, G, S, icon, host }) {
         o.go = btn("pbtn go sdwgo", "Check", () => (hold[i] ? fresh(i) : check(i))); o.go.setAttribute("aria-label", "Check rule " + (i + 1) + ", " + BT.KINDS[t.k].n); if (t.tally && !h) act.append(cnt); act.append(o.go); main.append(act); return o;
     }
     const key = () => JSON.stringify([S().sn, S().ok, S().tr, hold.map((h) => !!h), note.map((n) => n && n.x)]);
-    function draw() { const y = box.scrollTop; shownFor = key(); rows = S().ks.map((_, i) => row(i)); body.replaceChildren(...rows.map((r) => r.c)); score.textContent = S().bd + " of " + S().ks.length; score.setAttribute("aria-label", S().bd + " of " + S().ks.length + " rules met"); buttons(); counted(true); box.scrollTop = y; }
+    function draw() { const y = box.scrollTop; shownFor = key(); rows = S().ks.map((_, i) => row(i)); body.replaceChildren(...rows.map((r) => r.c)); buttons(); counted(true); box.scrollTop = y; }
     function buttons() { clearTimeout(waitT); let more = false; rows.forEach((r) => { const h = hold[r.i]; if (!r.go) return; const n = h ? Math.ceil((h.until - Date.now()) / 1000) : 0; r.go.disabled = n > 0; r.go.textContent = !h ? "Check" : n > 0 ? "New numbers in " + n : "Get new numbers"; if (n > 0) more = true; }); if (more) waitT = setTimeout(buttons, 250); }
     /** The block counts, and whether the rules they met are still true. Only when the island has changed: reading it takes a moment. */
-    let sawAt = -1; function counted(force) {
+    let sawAt = -1, now = 0; function counted(force) {
         if (!host.a || (!force && sawAt === host.dirty)) return; sawAt = host.dirty;
-        rows.forEach((r) => { let x = "", bad = false; if (r.met) { const v = BT.see(r.t, host.a), j = v.r ? BT.judge(r.t, v.r) : null; bad = !(j && j.ok); x = bad ? "Not true any more. " + (j ? j.say : v.wait) : BT.inWords(r.t, v.r).replace(/^./, (q) => q.toUpperCase()); } else if (r.t.tally) x = BT.tallyOf(r.t, host.a).map(([c, n]) => c[0].toUpperCase() + c.slice(1) + " " + n).join(", "); if (r.was !== x) { r.was = x; r.cnt.replaceChildren(...text("", x).childNodes); } r.c.classList.toggle("lost", bad); if (r.met) r.c.querySelector(".sdwd").textContent = bad ? "!" : "✓"; });
+        now = 0; rows.forEach((r) => { let x = "", bad = false; if (r.met) { const v = BT.see(r.t, host.a), j = v.r ? BT.judge(r.t, v.r) : null; bad = !(j && j.ok); if (!bad) now++; x = bad ? "Not true any more. " + (j ? j.say : v.wait) : BT.inWords(r.t, v.r).replace(/^./, (q) => q.toUpperCase()); } else if (r.t.tally) x = BT.tallyOf(r.t, host.a).map(([c, n]) => c[0].toUpperCase() + c.slice(1) + " " + n).join(", "); if (r.was !== x) { r.was = x; r.cnt.replaceChildren(...text("", x).childNodes); } r.c.classList.toggle("lost", bad); if (r.met) r.c.querySelector(".sdwd").textContent = bad ? "!" : "✓"; });
+        const n = now + " of " + S().ks.length; if (score.textContent !== n) { score.textContent = n; score.setAttribute("aria-label", n + " rules true right now"); }   // what is true now, not what was true once: a rule they broke has to be fixed before time is up
     }
 
     /** What a check said, brought into view when the card is longer than the screen. */
@@ -53,5 +55,5 @@ export function ruling({ U, G, S, icon, host }) {
     /** How tall the tower they point at is, for the rules about towers. */
     function tag(hit) { if (!hit || !host.a) return ""; const id = host.at(hit.x, hit.y, hit.z), i = S().ks.findIndex((k, j) => (k === "rise" || k === "grow") && ID[R.nowRule(S(), j).co[0]] === id); if (i < 0) return ""; let n = 1, y = hit.y; while (host.at(hit.x, y - 1, hit.z) === id) { y--; n++; } y = hit.y; while (host.at(hit.x, y + 1, hit.z) === id) { y++; n++; } return n + " tall"; }
     setFold(false);
-    return { el: box, draw, tag, check, setFold, get folded() { return folded; }, counted() { if (shownFor !== key()) draw(); else counted(false); }, reset() { hold.length = note.length = 0; draw(); }, still: () => S().ks.filter((_, i) => S().ok[i] && host.a && BT.met(R.nowRule(S(), i), host.a)).length, stop() { clearTimeout(waitT); } };
+    return { el: box, draw, tag, check, setFold, get folded() { return folded; }, counted() { if (shownFor !== key()) draw(); else counted(false); }, reset() { hold.length = note.length = 0; draw(); }, now: () => now, still: () => S().ks.filter((_, i) => S().ok[i] && host.a && BT.met(R.nowRule(S(), i), host.a)).length, stop() { clearTimeout(waitT); } };
 }

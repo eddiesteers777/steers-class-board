@@ -23,14 +23,14 @@
    Dec 23, Build Battle (war, js/steadRules.js): the teacher's theme, built with every block there is, and math rules to make true on
    the way. Nothing runs out, one tap digs, nothing has to be picked up. Everyone's island is sent once when time is up.
 ========================================== */
-import * as R from "./steadCore.js?v=4";
+import * as R from "./steadCore.js?v=5";
 import * as B from "./steadBlocks.js?v=2";
 import * as P from "./steadPlans.js?v=2";
 import * as Q from "./steadWalk.js?v=2";
 import * as Y from "./steadLife.js?v=2";
-import { soloGame, lineIcon } from "./soloGame.js?v=4";
+import { soloGame, lineIcon } from "./soloGame.js?v=5";
 import { drafting } from "./steadDraft.js?v=3";
-import { ruling, colorsOf } from "./steadRules.js?v=1";
+import { ruling, colorsOf } from "./steadRules.js?v=2";
 
 const { W, H, ID, BLOCKS, OPAQUE, SOLID, at, inside, MID, GROUND } = B, LAB = typeof window !== "undefined" && (!!window.__wickLab || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 const SLOTS = 8, REACH = 7, SEND_GAP = 60000, SLOP = 6, WATER = ID.water, LAYER = W * W, CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -277,7 +277,7 @@ export function mountStead(U, m0) {
     /* ---------- words on screen ---------- */
     function sendIt() { if (!a || G.over) return; const wait = SEND_GAP - (Date.now() - sentAt); if (sentAt && wait > 0) { say("Sent! You can send it again in " + Math.ceil(wait / 1000) + " seconds."); return; } if (B.changed(a, S().sd, stage) < 12) { say("Build a little more first, then show it."); return; } const b = B.write(a, S().sd, stage); if (b.length > B.TEXT_MOST) { say("That's too many tiny details to send. Fill in some of the busiest parts, then try again."); return; } if (b === sentB) { say(war ? "Your teacher knows. Keep building if you like." : "Your teacher already has this one."); return; } if (war && rl.still() < S().ks.length && !told.fin) { told.fin = 1; const n = S().ks.length - rl.still(); say(n === 1 ? "One math rule isn't met yet. Tap again if you're finished anyway." : n + " math rules aren't met yet. Tap again if you're finished anyway."); return; } sentAt = Date.now(); sendNow = true; if (G.list.length) G.save(); else { sentB = b; sendNow = false; Promise.resolve(U.send({ img: b })).then((ok) => { if (ok === false) { sentB = ""; sentAt = 0; } }, () => { sentB = ""; sentAt = 0; }); } U.sfx("box"); say(war ? "Sent! You can still change things until time is up." : "Sent to your teacher, who can put it on the board.", "good"); }
     function paint() {
-        if (dead) return; if (bp) bp.counted(); if (rl) rl.counted(); const s = S(), pl = s.md === "plan", nc = bp || war ? s.bd : pl ? (a ? held(0) : 0) : s.cr.length; set(cratesChip.val, war ? nc + " of " + s.ks.length : String(nc)); { const n = cratesChip.named + ": " + nc; if (cratesChip.getAttribute("aria-label") !== n) cratesChip.setAttribute("aria-label", n); } cratesChip.classList.toggle("none", nc === 0);
+        if (dead) return; if (bp) bp.counted(); if (rl) rl.counted(); const s = S(), pl = s.md === "plan", nc = war && rl ? rl.now() : bp || war ? s.bd : pl ? (a ? held(0) : 0) : s.cr.length; set(cratesChip.val, war ? nc + " of " + s.ks.length : String(nc)); { const n = cratesChip.named + ": " + nc; if (cratesChip.getAttribute("aria-label") !== n) cratesChip.setAttribute("aria-label", n); } cratesChip.classList.toggle("none", nc === 0);
         const g = R.nextGift(s); set(giftT, bp || war ? (s.st > 1 ? s.st + " in a row" : "") : pl ? "" : g ? g.n + " in " + (g.r - s.r) + " right" : "Every gift is yours"); giftT.hidden = pl || ((!!bp || war) && s.st < 2);
         if (pl) { const n = a && lap === s.lap ? done() : 0; set(vt, P.PLANS[s.pn].n + " " + n + " of " + s.ps); fill.style.width = (100 * n) / Math.max(1, s.ps) + "%"; } else if (war) set(vt, m().build || "Build anything"); else { const p = Math.floor(100 * share()); set(vt, p >= 100 ? "The tower is lit!" : (alone ? "Your tower " : "Class tower ") + p + "%"); fill.style.width = p + "%"; }
         const team = m().tm && board && board.teams ? board.teams.find((x) => x.t === m().tm.t) : null, pos = team && team.sc > 0 ? 1 + board.teams.filter((x) => x.sc > team.sc).length : 0, sc = mySc(), key = sc + "|" + rank + "|" + (board ? board.np : 0) + "|" + pos; if (pts.dataset.k !== key) { pts.dataset.k = key; pts.textContent = ""; pts.append(icon("star"), el("b", null, String(sc))); if (m().tm) pts.append(el("small", null, m().tm.ic + " " + m().tm.nm + (pos ? ", " + U.ordinal(pos) : ""))); else if (rank && board.np > 1 && sc > 0) pts.append(el("small", null, U.ordinal(rank) + " of " + board.np)); }

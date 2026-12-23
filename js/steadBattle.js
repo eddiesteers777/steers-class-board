@@ -165,7 +165,7 @@ export const KINDS = {
         judge: (t, r) => { const [x, y] = r.split(",").map(Number), s = x * x + y * y, q = Math.sqrt(s); return { ok: s === t.S && x > 0 && (!t.leg || x === t.leg || y === t.leg), say: "They're " + x + " one way and " + y + " the other. That's " + (whole(q) ? q : "√" + s) + " blocks apart, straight across." }; } },
 };
 const pc = (x, y) => { const p = (100 * x) / y; return whole(p) ? Math.round(p) + "%" : "about " + (whole(p * 10) ? Math.round(p * 10) / 10 : Math.round(p)) + "%"; };
-const gaps = (r) => { const h = r.split(",").map(Number), d = h.slice(1).map((x, i) => x - h[i]); return d.every((x) => x === d[0]) ? " They change by " + Math.abs(d[0]) + " each time." : " They don't change by the same amount each time."; };
+const gaps = (r) => { const h = r.split(",").map(Number), d = h.slice(1).map((x, i) => x - h[i]); return d.every((x) => x === d[0]) ? (d[0] ? " They go " + (d[0] < 0 ? "down" : "up") + " by " + Math.abs(d[0]) + " each time." : " They're all the same height.") : " They don't change by the same amount each time."; };
 /** Other solid boxes with this volume but not this surface area. */
 const others = (V, S) => { const l = []; for (let a = 1; a * a * a <= V; a++) if (V % a === 0) for (let b = a; a * b * b <= V; b++) if ((V / a) % b === 0) { const s = [a, b, V / a / b]; if (skin(s) !== S && s[2] < 20) l.push(s.join("x")); } return l; };
 const trap2 = (...r) => r.filter((x) => x && !/NaN|\./.test(x));
