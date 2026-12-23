@@ -124,6 +124,7 @@ export function makeLobby(ctx) {
     /** The way out is loading: the room goes now (one 3D scene at a time), and a quiet card stays until the next page is up. -> a function that takes it away */
     function leaving(words) { cover.replaceChildren(el("i", "hb-spin"), el("p", null, words)); cover.hidden = false; root.classList.add("covered"); ui.inert = true; drop(); return () => { root.classList.add("bye"); setTimeout(close, less.matches ? 0 : 240); }; }
 
+    const born = Date.now(); on(root, "click", (e) => { if (e.isTrusted && Date.now() - born < 450) { e.stopPropagation(); e.preventDefault(); } }, true);   // the second half of a double click on the last page's Leave lands on nothing
     on(root, "pointerdown", () => { touched = Date.now(); }, true); on(root, "keydown", (e) => { touched = Date.now(); if (e.key === "Escape" && mode === "board") turn("room"); }); on(window, "resize", fit); on(tall, "change", () => { fit(); paint(); }); on(less, "change", () => paint());
     if (window.ResizeObserver) { ro = new ResizeObserver(() => fit()); ro.observe(stage); }
     body.append(root); body.classList.add("hl-on"); sync(); window.scrollTo(0, 0); requestAnimationFrame(() => root.classList.add("ready")); if (!plain) raise();

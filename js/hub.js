@@ -563,7 +563,7 @@ async function goDoor(id) {
     if (id === "work" || (id === "mypath" && S.path)) { flat(id === "work" ? "work" : "path"); return; }   // steps their teacher sent are on the page, with the way into the lighthouse over them
     S.lobGo = true; S.lob = null; const bye = L.leaving(id === "mypath" ? "Opening My Path" : id === "ward" ? "Opening the Wardrobe" : "Opening the Arcade");
     try {
-        if (id === "mypath") { flat("path"); if (canWalk()) await openMyPath(plain); }
+        if (id === "mypath") { flat("path"); if (canWalk()) await openMyPath(plain && C3.can()); }   // a device with no 3D is told so there
         else {
             const three = !plain && S.arc && (await ready3d(5e3)); if (S.step !== "home" || S.nm !== nm || S.view !== "lobby") return;
             if (id === "ward" && !(three && arcade().canWalk())) flat("ward"); else { flat("arcade"); if (three && S.view === "arcade" && arcade().canWalk()) await arcade().walk(id === "ward" ? "ward" : ""); }
