@@ -275,7 +275,7 @@ function wickHear(id, p, d) {
         else if ((r.k === "d" || r.k === "m") && !p.tc) G.tot = (+G.tot || 0) + r.gain;   // a teacher who joins in never adds to the class's own total
     });
     p.sc = p.b.sc; p.r = p.b.r; p.n = p.b.n; p.st = p.b.st; p.best = p.b.best;
-    if (nest) { if (p.b.lap * 10 + p.b.z > was) feed(p.b.lap > Math.floor(was / 10) ? { k: "bell", who: id, v: p.b.lap } : { k: "deck", who: id, v: p.b.z }); }
+    if (nest) { if (p.b.lap * 10 + p.b.z > was && (p.b.z !== 1 || p.b.lap > Math.floor(was / 10))) feed(p.b.lap > Math.floor(was / 10) ? { k: "bell", who: id, v: p.b.lap } : { k: "deck", who: id, v: p.b.z }); }
     else if (p.b.up.l > was) feed({ k: "lan", who: id, v: p.b.up.l });
     const lit = Math.max(+G.lit || 0, K.litOf(G.tot, G.goal || 1)); if (lit > (+G.lit || 0)) { G.lit = lit; feed({ k: "lamp", v: lit }); }
     if (!ok) { p.rz = (+p.rz || 0) + 1; return true; }   // the list didn't fit: their page starts again from this copy
@@ -496,7 +496,7 @@ function feedText(f) {
     if (f.k === "tile") return (f.t >= 0 ? team(f.t) : who) + " made a " + AC.tileOf(f.v) + "!";
     if (f.k === "clear") return (f.t >= 0 ? team(f.t) : who) + " cleared a grid! +" + AC.CLEAR_PTS;
     if (f.k === "lan") return who + " opened " + WC.AREAS[Math.max(0, f.v - 1)].n;
-    if (f.k === "deck") return f.v >= MC.LEVELS_N ? who + " made it to the Crow's Nest!" : f.v > 1 ? who + " reached " + MC.placeName(f.v * MC.LEVEL_FT, 0) : "";
+    if (f.k === "deck") return f.v >= MC.LEVELS_N ? who + " made it to the Crow's Nest!" : who + " reached " + MC.placeName(f.v * MC.LEVEL_FT, 0);
     if (f.k === "bell") return who + " rang the bell!";
     if (f.k === "lamp" && G.game === "mast") return "Together: higher than " + MC.MARKS[Math.min(MC.MARKS.length, f.v) - 1][0] + "!";
     if (f.k === "lamp") return f.v >= WC.LAMPS ? "The whole valley is lit!" : "Lamp " + f.v + " of " + WC.LAMPS + " is on";
@@ -772,7 +772,7 @@ function clockBox() { const box = el("div", "vrclockbox"), c = el("p", "vrclock"
 function feedBox(d) {
     const fd = el("div", "vrfeed"); fd.append(el("p", "vrlab", "Latest"));
     (d.feed || []).slice().reverse().forEach((f) => fd.append(el("p", "vrf " + (f.k === "ko" ? "crack" : f.k === "line" || f.k === "clear" ? "goal" : "event"), f.x)));
-    if (!(d.feed || []).length) fd.append(el("p", "vrf", "Rows, KOs and big moves show here."));
+    if (!(d.feed || []).length) fd.append(el("p", "vrf", OWN[d.game] ? "The big moments show here." : "Rows, KOs and big moves show here."));
     return fd;
 }
 let WS = null, wsLoading = null;

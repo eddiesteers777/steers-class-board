@@ -58,7 +58,7 @@ export function makeKids({ side = false } = {}) {
             const way = side ? Math.floor(e.n / V.n) : [0, 2, 1, 4, 3][Math.floor(e.n / V.n)], st = e.n % V.n, P = side ? sidePose(st, jog) : Buddy.poseAt("", 0, 1.2); if (st && !side) jog(P, (st - 1) / STEPS, 1);
             e.body.set(P, 1.2); const m = e.body.mesh; m.rotation.y = (V.ways[way] * Math.PI) / 180; S.scene.add(m); S.fit(e.w, e.h); S.renderer.setViewport(0, 0, e.w, e.h); S.renderer.setScissor(0, 0, e.w, e.h); S.renderer.setScissorTest(true); S.renderer.render(S.scene, cam); S.scene.remove(m);
             e.g.drawImage(cv, 0, cv.height - e.h, e.w, e.h, st * e.w, way * e.h, e.w, e.h); (e.has = e.has || {})[way] = Math.max(e.has[way] || 0, st + 1);
-            if (++e.n >= V.ways.length * V.n) { e.done = true; e.body.dispose(); e.body = null; todo.shift(); }
+            if (++e.n >= V.ways.length * V.n) { e.done = true; if (K.kept) e.body.dispose(); else { K.kept = e.body; } e.body = null; todo.shift(); }   // the first one is kept: with none left the graphics card forgets how to draw them and has to learn again for every student (a pause each time)
         } while (todo.length && performance.now() < end);
     }
     let swept = 0;

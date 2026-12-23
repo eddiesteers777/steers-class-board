@@ -24,8 +24,9 @@
 .mbtn.up{width:92px;height:92px;border-radius:50%;color:var(--amber,#F2B33D)}
 .mbtn.on{background:color-mix(in srgb,var(--blue,#10358A) 80%,transparent);transform:scale(.95)}
 .mastg.touch .wkact kbd{display:none}
-.mastg.touch.slim .wkfoot{bottom:122px}
-.mastg.touch.flat .wkfoot{bottom:10px;width:min(46vw,420px)}
+.mastg.touch.slim .wkfoot,.mastg.touch.flat .wkfoot{top:112px;bottom:118px;justify-content:space-between}/* a finger's screen: what to do at the top, the Answer button at the bottom, the climber between them */
+.mastg.touch.slim .wkhint,.mastg.touch.flat .wkhint{order:0;max-width:74vw}.mastg.touch.slim .wkact,.mastg.touch.flat .wkact{order:2;margin-top:auto}
+.mastg.touch.flat .wkfoot{top:60px;bottom:10px}
 .mastg.slim .mrail{top:104px;height:calc(100% - 330px);bottom:auto;width:22px;right:8px;margin:0}
 .mastg.slim .wkval{order:3;flex:1 1 100%;justify-content:center}
 .mastg.slim .msign{top:20%;padding:10px 20px 12px}.mastg.slim .msign b{font-size:1.5rem}.mastg.slim .msign span{font-size:.95rem}
