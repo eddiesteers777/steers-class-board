@@ -23,6 +23,9 @@
 .sdslot.on{border-color:var(--amber,#F2B33D);background:color-mix(in srgb,var(--amber,#F2B33D) 26%,transparent)}
 .sdslot.out canvas{opacity:.35;filter:grayscale(1)}.sdslot.out small{color:#FFB4A8}
 .sdslot.none{background:rgba(255,255,255,.05);border:2px dashed rgba(255,255,255,.16)}
+.sdslot.got canvas{animation:sdgot .32s ease-out}@keyframes sdgot{0%{transform:scale(1)}40%{transform:scale(1.28) translateY(-3px)}100%{transform:scale(1)}}
+/* a swimmer's view */
+.sddeep{display:none;position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,rgba(38,128,196,.32),rgba(9,52,120,.6))}.steadg.under .sddeep{display:block}
 /* tools down the side */
 .sdtools{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:18px}
 .sdtool{appearance:none;border:1.5px solid transparent;background:none;color:var(--on,#F4F7FB);width:58px;min-height:52px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:.76rem;font-weight:700;padding:4px 0;touch-action:manipulation}
@@ -80,7 +83,7 @@
 .steadg.flat .msign{top:52px;padding:6px 20px 8px}.steadg.flat .msign b{font-size:1.3rem}.steadg.flat .msign span{font-size:.9rem}
 .steadg.flat .wkhint{padding:4px 14px;font-size:.88rem}
 @media (min-width:1700px){.sdslot{width:84px;height:84px}.sdslot canvas{width:60px;height:60px}.sdslot small{font-size:1.05rem}.sdslot .wkic{font-size:1.8rem}.sdtool{width:82px;min-height:72px;font-size:1rem}.sdtool .wkic{font-size:1.5rem}.steadg .wkact{font-size:1.25rem;min-height:60px}.sdgift{font-size:1.15rem}.steadg .msign b{font-size:2.8rem}.steadg .msign span{font-size:1.4rem}.sdpane{width:1180px;max-height:86%}.sdkb canvas{width:84px;height:84px}.sdkit>b{font-size:1.5rem}.sdtag{font-size:1.5rem}.sdkb small,.sdph span{font-size:1.15rem}.sdph h2{font-size:2.1rem}}
-@media (prefers-reduced-motion:reduce){.sdopen,.steadg .msign.in{animation:none}}
+@media (prefers-reduced-motion:reduce){.sdslot.got canvas,.sdopen,.steadg .msign.in{animation:none}}
 .sdkeep{display:flex;flex-direction:column;align-items:center;gap:10px}.sdkeep canvas{width:100%;max-width:560px;height:auto;border-radius:16px;display:block}
 
 /* ---------- the board ---------- */

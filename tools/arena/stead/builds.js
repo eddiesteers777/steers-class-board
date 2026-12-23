@@ -1,5 +1,5 @@
 // Made-up students' islands for tests and the trial page: a plan or two stood on the land, in their own colors, partly built.
-import * as B from "../../../js/steadBlocks.js?v=1"; import * as P from "../../../js/steadPlans.js?v=1";
+import * as B from "../../../js/steadBlocks.js?v=2"; import * as P from "../../../js/steadPlans.js?v=2";
 const I = B.ID, SWAP = [[], [[I.white, I.sandst], [I.red, I.teal], [I.blue, I.purple]], [[I.white, I.pink], [I.red, I.blue], [I.sandst, I.brick]], [[I.white, I.brick], [I.field, I.marble], [I.red, I.yellow]], [[I.white, I.marble], [I.red, I.orange], [I.sandst, I.white]]];
 /** The build student n sends: share (0 to 1) of it done. */
 export function made(n, seed, stage, share = 1) {

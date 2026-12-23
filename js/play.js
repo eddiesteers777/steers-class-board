@@ -21,7 +21,7 @@ import { mountBuddyLobby } from "./buddyLobby.js?v=7";   // Dec 18: the class wa
 import { makeWallSend } from "./wallSend.js?v=3";   // Dec 22 (phase 4, step 3): the teacher's live wall of whiteboards
 import { createStudentPad } from "./studentPad.js?v=10";   // Dec 22: the same whiteboard as assignments and Live notes
 import { withFigures } from "./figures.js?v=4";
-import { makeSfx, answerBox, calm, confetti, toast, ordinal, fitQ } from "./playKit.js?v=2";   // Dec 23: shared with the Arcade's own-pace games (js/soloPage.js)
+import { makeSfx, answerBox, calm, confetti, toast, ordinal, fitQ } from "./playKit.js?v=3";   // Dec 23: shared with the Arcade's own-pace games (js/soloPage.js)
 import * as RA from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
@@ -190,7 +190,7 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=11").then((m) => {
+    import("./arenaPlay.js?v=12").then((m) => {
         m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard, clock: hearClock, pad, fitQ });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });

@@ -5,8 +5,9 @@
    the light is worked out once when a block changes and kept with the corners, so drawing a frame costs almost nothing.
    Light: the sun and the open sky are passed down layer by layer, slanted, which gives soft shadows; lanterns spread outward.
    makeLight(dims) -> { run(a), sun, sky, lamp }   mesh(a, dims, light, tiles, box, out) -> { solid, clear } arrays
+   waterMesh(a, flow, dims, light, tiles) -> the water by itself, so when only water moves only water is made again
 ========================================== */
-import { BLOCKS, OPAQUE, boxes, joins } from "./steadBlocks.js?v=1";
+import { BLOCKS, OPAQUE, SOLID, ID, boxes, joins } from "./steadBlocks.js?v=2";
 
 export const SLANT = [0.55, 0.36];                         // how far the sun leans over in x and z for each block up
 const FANS = [[0, 0, 0.32], [1.3, 0, 0.17], [-1.3, 0, 0.17], [0, 1.3, 0.17], [0, -1.3, 0.17]];
@@ -66,16 +67,16 @@ export function mesh(a, { w, h }, light, tiles, [x0, z0, x1, z1]) {
     let top = h; while (top > 0) { let any = false; for (let i = (top - 1) * layer; i < top * layer; i++) if (a[i]) { any = true; break; } if (any) break; top--; }
     const V = [[0, 0], [1, 0], [1, 1], [0, 1]], cs = [0, 0, 0, 0], ck = [0, 0, 0, 0], cl = [0, 0, 0, 0];
     for (let y = 0; y < top; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
-        const id = a[(y * w + z) * w + x]; if (!id) continue; const b = BLOCKS[id], out = b.c ? C : S, tone = 236 + ((Math.imul(x * 7 + 3, z * 13 + 5) ^ (y * 31)) & 15) + 4, X = x * 16, Y = y * 16, Z = z * 16;
+        const id = a[(y * w + z) * w + x]; if (!id || id === ID.water) continue; const b = BLOCKS[id], out = b.c ? C : S, tone = 236 + ((Math.imul(x * 7 + 3, z * 13 + 5) ^ (y * 31)) & 15) + 4, X = x * 16, Y = y * 16, Z = z * 16;
         if (b.s === "plant") {
             see(x, y, z); const [tu, tv] = tiles.at(b.t[1]), p = Math.imul(x + 5, 31) ^ Math.imul(z + 9, 17), ox = (p & 3) - 1.5, oz = ((p >> 2) & 3) - 1.5, su = B255(L4[0] * 0.8), sk = B255(L4[1]), la = B255(L4[2]);
             for (const [ax, az, bx, bz] of [[2, 2, 14, 14], [14, 2, 2, 14]]) { S.room(); S.put(X + ax + ox, Y, Z + az + oz, tu, tv + px, su * 0.7, sk * 0.75, la, tone); S.put(X + bx + ox, Y, Z + bz + oz, tu + px, tv + px, su * 0.7, sk * 0.75, la, tone); S.put(X + bx + ox, Y + 15, Z + bz + oz, tu + px, tv, su, sk, la, tone); S.put(X + ax + ox, Y + 15, Z + az + oz, tu, tv, su, sk, la, tone); S.quad(false); S.room(); S.put(X + bx + ox, Y, Z + bz + oz, tu + px, tv + px, su * 0.7, sk * 0.75, la, tone); S.put(X + ax + ox, Y, Z + az + oz, tu, tv + px, su * 0.7, sk * 0.75, la, tone); S.put(X + ax + ox, Y + 15, Z + az + oz, tu, tv, su, sk, la, tone); S.put(X + bx + ox, Y + 15, Z + bz + oz, tu + px, tv, su, sk, la, tone); S.quad(false); }
             continue;
         }
-        const wet = b.s === "water", list = b.s === "post" ? boxes(id, [joins(idAt(x - 1, y, z)), joins(idAt(x + 1, y, z)), joins(idAt(x, y, z - 1)), joins(idAt(x, y, z + 1))]) : wet && idAt(x, y + 1, z) === id ? [[0, 0, 0, 16, 16, 16]] : boxes(id), full = !b.s;
+        const list = b.s === "post" ? boxes(id, [joins(idAt(x - 1, y, z)), joins(idAt(x + 1, y, z)), joins(idAt(x, y, z - 1)), joins(idAt(x, y, z + 1))]) : boxes(id), full = !b.s;
         for (const q of list) for (let f = 0; f < 6; f++) {
             const F = FACES[f], ax = f >> 1, plus = !(f & 1), plane = plus ? q[ax + 3] : q[ax], rim = plane === (plus ? 16 : 0), nx = x + F.d[0], ny = y + F.d[1], nz = z + F.d[2], nid = idAt(nx, ny, nz);
-            if (rim && (OPAQUE[nid] || (nid === id && (b.c || wet)))) continue; if (wet && f === 3) continue;
+            if (rim && (OPAQUE[nid] || (nid === id && b.c))) continue;
             const t = tiles.at(b.t[f === 2 ? 0 : f === 3 ? 2 : 1]), u0 = q[F.u], u1 = q[F.u + 3], v0 = q[F.v], v1 = q[F.v + 3]; let sum = [0, 0, 0, 0];
             for (let c = 0; c < 4; c++) {
                 if (full && b.g < 14) {   // each corner takes the light of the four places around it: that also darkens inside corners
@@ -95,4 +96,27 @@ export function mesh(a, { w, h }, light, tiles, [x0, z0, x1, z1]) {
         }
     }
     return { solid: S.done(), clear: C.done() };
+}
+
+/* ---------- water ----------
+   Each corner of the top takes the height of the water round it, so it slopes the way it runs, steps down to its end and
+   stands full where more comes from above. run: which way it goes there (x, y, z) and how solid it looks (it thins out where
+   it falls into the sky). */
+const SIDES = [[1, 0, 1, 2], [-1, 0, 3, 0], [0, 1, 2, 3], [0, -1, 0, 1]], CORNER = [[0, 0], [1, 0], [1, 1], [0, 1]];   // each side: its way, then its two corners
+export function waterMesh(a, flow, { w, h }, light, tiles) {
+    const layer = w * w, size = layer * h, px = tiles.px, [tu, tv] = tiles.at("water"), { sun, sky, lamp } = light, pos = [], uv = [], lit = [], run = [], idx = []; let n = 0;
+    const deep = (x, y, z) => { if (x < 0 || y < 0 || z < 0 || x >= w || z >= w || y >= h) return 0; const i = (y * w + z) * w + x; return a[i] === ID.water ? 9 : flow ? flow[i] : 0; }, solid = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < w && z < w && y < h && SOLID[a[(y * w + z) * w + x]] === 1, high = (v) => (v >= 8 ? 0.875 : v / 9);
+    /** How high the water stands at a corner of its place. */
+    const corner = (x, y, z) => { let sum = 0, k = 0; for (const [i, j] of [[x - 1, z - 1], [x, z - 1], [x, z], [x - 1, z]]) { const v = deep(i, y, j); if (v) { if (deep(i, y + 1, j)) return 1; const t = high(v), m = t >= 0.8 ? 10 : 1; sum += t * m; k += m; } else if (!solid(i, y, j)) k++; } return k ? sum / k : 0; };
+    const put = (x, y, z, u, v, l, r, tone) => { pos.push(Math.round(x * 16), Math.round(y * 16), Math.round(z * 16)); uv.push(Math.round(tu + u * px), Math.round(tv + v * px)); lit.push(l[0], l[1], l[2], tone); run.push(r[0], r[1], r[2], r[3]); n++; }, quad = (flip) => { const q = n - 4; if (flip) idx.push(q, q + 2, q + 1, q, q + 3, q + 2); else idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+    for (let i = 0; i < size; i++) {
+        const own = a[i] === ID.water ? 9 : flow ? flow[i] : 0; if (!own) continue; const y = Math.floor(i / layer), q = i - y * layer, z = Math.floor(q / w), x = q - z * w, top = deep(x, y + 1, z) > 0, l = [B255(sun[i] * 0.86), B255(sky[i]), B255(lamp[i] / 15)], t = top ? [1, 1, 1, 1] : CORNER.map(([p, r]) => corner(x + p, y, z + r));
+        let gx = 0, gz = 0; if (own < 9) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = deep(x + dx, y, z + dz); if (v) { gx += dx * (Math.min(8, own) - Math.min(8, v)); gz += dz * (Math.min(8, own) - Math.min(8, v)); } else if (!solid(x + dx, y, z + dz)) { gx += dx * 0.6; gz += dz * 0.6; } } const g = Math.hypot(gx, gz) || 1, way = [Math.round((gx / g) * 127), 0, Math.round((gz / g) * 127), 127], air = (yy) => { if (y > 5 || flow === null || !flow || flow[q] !== 8) return 127; return Math.round(127 * Math.min(1, Math.max(0, yy / 6))); };
+        if (!top) for (const back of [0, 1]) { CORNER.forEach(([p, r], c) => put(x + p, y + t[c], z + r, p, r, l, way, 255)); quad(!back); }   // seen from above and, by a swimmer, from below
+        for (const [dx, dz, c0, c1] of SIDES) {
+            if (deep(x + dx, y, z + dz)) continue; const j = x + dx < 0 || z + dz < 0 || x + dx >= w || z + dz >= w ? -1 : i + dx + dz * w; if (j >= 0 && OPAQUE[a[j]]) continue; const A = CORNER[c0], C = CORNER[c1], e = 0.002, ax = x + A[0] - dx * e, az = z + A[1] - dz * e, bx = x + C[0] - dx * e, bz = z + C[1] - dz * e, down = own === 9 && !top && solid(x, y - 1, z) ? 0 : -127;
+            put(ax, y, az, 0, 1, l, [0, down, 0, air(y)], 226); put(bx, y, bz, 1, 1, l, [0, down, 0, air(y)], 226); put(bx, y + t[c1], bz, 1, 1 - t[c1], l, [0, down, 0, air(y + 1)], 240); put(ax, y + t[c0], az, 0, 1 - t[c0], l, [0, down, 0, air(y + 1)], 240); quad(true);
+        }
+    }
+    return { n, m: idx.length, pos: Uint16Array.from(pos), uv: Uint16Array.from(uv), lit: Uint8Array.from(lit), run: Int8Array.from(run), idx: n > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx) };
 }

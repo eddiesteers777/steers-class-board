@@ -4,8 +4,8 @@
    builder's name. js/arenaLive.js loads this only for a Cloudstead game and hands it the scoreboard. A build is fetched once,
    by its number, and only the ones the teacher put up are ever asked for (get).
 ========================================== */
-import * as B from "./steadBlocks.js?v=1";
-import * as P from "./steadPlans.js?v=1";
+import * as B from "./steadBlocks.js?v=2";
+import * as P from "./steadPlans.js?v=2";
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2, ease = (u) => u * u * (3 - 2 * u);
 const TOUR = 11, WIDE = 9, MOST = 32;
@@ -33,7 +33,7 @@ function scene(code, get) {
         view.cam.position.set(...cam.p); view.cam.up.set(0, 1, 0); view.cam.lookAt(...cam.l); const nm = o && u > 0.6 && o.nm ? o.nm + "'s island" : ""; if (who.textContent !== nm) who.textContent = nm; who.hidden = !nm;
         const l = d.ends ? Math.max(0, d.ends - (d.paused || Date.now())) : null; if (l != null && l > long) long = l; view.day(d.status === "done" ? 0.8 : l == null ? 0.3 : clamp(1 - l / Math.max(60000, long), 0.03, 1) * 0.86); view.render(d.paused ? 0 : dt);
     };
-    Promise.all([import("./vendor/three.min.js?v=3"), import("./steadView.js?v=1")]).then(async ([T, vw]) => { const art = await vw.loadTiles(""); if (dead) return; view = vw.makeView(T, cv, art, { sharp: 1.25 }); view.cam.fov = 42; view.cam.far = 420; view.cam.near = 0.5; view.cam.updateProjectionMatrix(); tower = view.world({ w: P.TW, h: P.TH }); tower.group.position.set(-P.TW / 2, -22, -P.TW / 2); fetchNew(); if (!raf) raf = requestAnimationFrame(frame); }).catch((e) => { console.warn("Cloudstead's board picture:", e); who.hidden = false; who.textContent = "This computer can't draw the islands. The scores still work."; });
+    Promise.all([import("./vendor/three.min.js?v=3"), import("./steadView.js?v=2")]).then(async ([T, vw]) => { const art = await vw.loadTiles(""); if (dead) return; view = vw.makeView(T, cv, art, { sharp: 1.25 }); view.cam.fov = 42; view.cam.far = 420; view.cam.near = 0.5; view.cam.updateProjectionMatrix(); tower = view.world({ w: P.TW, h: P.TH }); tower.group.position.set(-P.TW / 2, -22, -P.TW / 2); fetchNew(); if (!raf) raf = requestAnimationFrame(frame); }).catch((e) => { console.warn("Cloudstead's board picture:", e); who.hidden = false; who.textContent = "This computer can't draw the islands. The scores still work."; });
     return (V = { code, el: box, set(x) {
         d = x; const p = Math.min(100, Math.floor((100 * (x.tot || 0)) / Math.max(1, x.goal || 1))), n = (x.gi || []).length; share = clamp((x.tot || 0) / Math.max(1, x.goal || 1), 0, 1);
         txt.textContent = x.status === "done" ? (p >= 100 ? "You finished the class tower!" : "The class tower is " + p + "% built") + (n ? " · " + n + (n === 1 ? " island" : " islands") : "") : (p >= 100 ? "The class tower is lit!" : "Class tower " + p + "%") + (x.build ? " · Build: " + x.build : ""); fill.style.width = p + "%"; fetchNew(); if (view && !raf) raf = requestAnimationFrame(frame);

@@ -8,14 +8,14 @@
    v: which copy is on the board (0: none). The builds: the newest from each student is in their own entry in the room; the
    copies on the board are at rooms/{code}/s/_i{no}, which only the teacher's screens can read. Closing the room deletes them.
 ========================================== */
-import * as B from "./steadBlocks.js?v=1";
+import * as B from "./steadBlocks.js?v=2";
 
 export function makeDesk({ el, btn, name, changed, redraw }) {
     const now = new Map(), copy = new Map(), pics = new Map(), turns = new Map(); let unsaved = new Set(), sent = [], open = 0, P = null;
     const list = (G) => (G && G.ws) || [], short = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
     /** A picture of a build from one side, made once and moved into each redraw of the panel. */
     function pic(text, turn) {
-        const k = short(text) + "|" + turn; if (!pics.has(k)) { if (pics.size > 90) pics.clear(); const c = el("canvas", "sdpic"); c.width = 480; c.height = 320; pics.set(k, c); (P || (P = import("./steadPics.js?v=1"))).then((x) => x.picture(text, 480, 320, turn)).then((q) => { if (q) c.getContext("2d").drawImage(q, 0, 0); c.classList.add("in"); }, () => { P = null; pics.delete(k); }); }
+        const k = short(text) + "|" + turn; if (!pics.has(k)) { if (pics.size > 90) pics.clear(); const c = el("canvas", "sdpic"); c.width = 480; c.height = 320; pics.set(k, c); (P || (P = import("./steadPics.js?v=2"))).then((x) => x.picture(text, 480, 320, turn)).then((q) => { if (q) c.getContext("2d").drawImage(q, 0, 0); c.classList.add("in"); }, () => { P = null; pics.delete(k); }); }
         return pics.get(k);
     }
     const put = (G, w, st) => { open = 0; if (st === "up") { copy.set(w.no, now.get(w.id)); w.v = (+w.v || 0) + 1; w.st = "up"; unsaved.add(w.no); } else if (st === "down") { copy.delete(w.no); w.st = "new"; w.off = 1; if (G.gb === w.no) G.gb = 0; } else { w.st = st; if (st === "no") { w.h = short(now.get(w.id) || ""); copy.delete(w.no); w.off = 1; if (G.gb === w.no) G.gb = 0; } } if (st === "up") w.off = 0; };

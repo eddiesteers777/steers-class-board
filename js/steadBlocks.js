@@ -59,12 +59,10 @@ export function island(seed, stage) {
         const y1 = lift(x, z), k = 1 - d / (R + 1), deep = Math.round(1 + 9.2 * Math.pow(k, 0.75) * (0.72 + 0.5 * bumpy(seed + 5, x / 2.4, z / 2.4))), y0 = Math.max(0, GROUND - deep); hgt[z * W + x] = y1;
         for (let y = y0; y <= y1; y++) a[at(x, y, z)] = y === y1 ? top : y > y1 - 3 ? ID.soil : ID.stone;
     }
-    // a pond, and a stream that runs off the edge (the same place at every size: only its end moves out)
+    // a pond, and a stream to the edge (the same place at every size: only its end moves out). Where it falls from there is js/steadLife.js's work
     const turn = rnd() * Math.PI * 2, cx = MID + Math.cos(turn) * 5.4, cz = MID + Math.sin(turn) * 5.4;
     const wet = (x, z) => { const px = x + 0.5 - cx, pz = z + 0.5 - cz, along = px * Math.cos(turn) + pz * Math.sin(turn), across = Math.abs(-px * Math.sin(turn) + pz * Math.cos(turn)); return Math.hypot(px, pz) < 2.1 || (along > 0 && across < 0.72); };
     for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) { const g = hgt[z * W + x]; if (g < 0 || !wet(x, z)) continue; for (let y = GROUND; y <= g; y++) a[at(x, y, z)] = 0; a[at(x, GROUND, z)] = ID.water; if (!a[at(x, GROUND - 1, z)]) a[at(x, GROUND - 1, z)] = ID.soil; else a[at(x, GROUND - 1, z)] = ID.sand; hgt[z * W + x] = -2; }
-    let ex = MID, ez = MID, e = 0; while (e++ < 60) { const nx = ex + Math.cos(turn) * 0.5, nz = ez + Math.sin(turn) * 0.5, i = Math.floor(nx), j = Math.floor(nz); if (!inside(i, 0, j) || (hgt[j * W + i] === -1 && Math.hypot(nx - MID, nz - MID) > 6)) break; ex = nx; ez = nz; }
-    { const i = Math.floor(ex + Math.cos(turn) * 0.9), j = Math.floor(ez + Math.sin(turn) * 0.9); if (inside(i, 0, j) && hgt[j * W + i] === -1) for (let y = GROUND; y >= 1; y--) if (!a[at(i, y, j)]) a[at(i, y, j)] = ID.water; }
     // trees: each has its own place, and stands once the island is wide enough to hold it
     const tr = mulberry(seed + 77), log = ID.log, leaf = ID[land.leaf], tall = land.leaf === "leafp"; const put = [];
     for (let i = 0; i < 22; i++) {
