@@ -187,6 +187,9 @@ float s=1.;
 #ifdef USE_SHADOWMAP
 s=getShadowMask();
 #endif
+#ifdef CROWN
+s=mix(.5,1.,s);   // leaves in the shade of their own crown still glow: light comes through
+#endif
 gl_FragColor=vec4(mix(c.rgb*hue*(amb+sun*s),fogC,f),a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
