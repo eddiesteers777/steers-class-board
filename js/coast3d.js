@@ -52,7 +52,7 @@ export async function openCoast(T, o) {
     let dead = false; const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); };
     world.position.set(AT.x, 0, AT.z); world.rotation.y = -Math.PI / 2; scene.add(world);
     try {
-        const map = around(walk.cls) || { isles: [], walks: [], cats: [] }, solid = [], lights = [], shines = [], all = map.cats.flatMap((c) => c.codes), lit = all.reduce((n, c) => n + lampsOf(c), 0) / Math.max(1, all.length * 3), dawn = 0.3 + 0.6 * lit;   // a little more of the morning is up with every lamp that is lit
+        const map = around(walk.cls, [8, 5, 2][o.rank || 0]) || { isles: [], walks: [], cats: [] }, solid = [], lights = [], shines = [], all = map.cats.flatMap((c) => c.codes), lit = all.reduce((n, c) => n + lampsOf(c), 0) / Math.max(1, all.length * 3), dawn = 0.3 + 0.6 * lit;   // a little more of the morning is up with every lamp that is lit
         const A = await makeLight(T, M, dawn); A.lvl.value = o.rank || 0; ends.push(() => A.end()); await rest(); const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /** One shape on the lighthouse's own map. cull: leave it out when it isn't in view. */
         const add = (g, m, cull = true, at = null) => { if (m === S.solid) stood.push([g, at ? at.x : 0, at ? at.z : 0]); const x = S.mesh(g, m); x.frustumCulled = cull; if (at) x.position.set(at.x, 0, at.z); x.updateMatrix(); x.matrixAutoUpdate = false; world.add(x); return x; };
