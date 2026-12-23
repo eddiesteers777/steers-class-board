@@ -11,7 +11,7 @@ import * as BP from "./steadPrints.js?v=3";
 
 const NS = "http://www.w3.org/2000/svg";
 const S = (tag, at, text) => { const e = document.createElementNS(NS, tag); Object.entries(at || {}).forEach(([k, v]) => e.setAttribute(k, v)); if (text != null) e.textContent = text; return e; };
-const svg = (w, h, label) => { const s = S("svg", { viewBox: "0 0 " + w + " " + h, class: "sbpic", role: "img", "aria-label": label }); s.append(S("rect", { width: w, height: h, rx: 7, class: "bg" })); return s; };
+const svg = (w, h, label) => { const s = S("svg", { viewBox: "0 0 " + w + " " + h, class: "sbpic", role: "img", "aria-label": label.replace(/[{}]/g, "") }); s.append(S("rect", { width: w, height: h, rx: 7, class: "bg" })); return s; };
 const HUE = { red: "#E0574F", blue: "#4B8BE8", white: "#EDF2FA", gold: "#F2C14B" }, ORANGE = "#F08A3C";
 
 /** Towers from the front. Given ones are blue. */
