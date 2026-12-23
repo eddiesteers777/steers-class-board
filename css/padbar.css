@@ -1,0 +1,104 @@
+
+.padbar{position:absolute;z-index:4;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:5px 7px;border-radius:18px;
+  max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none;font-family:inherit;color:#F4F8FF;
+  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.82);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 14px 40px rgba(2,8,26,.35),0 2px 8px rgba(2,8,26,.2);animation:padbarUp .28s cubic-bezier(.2,.9,.25,1.15)}
+.padbar::-webkit-scrollbar{display:none}
+@keyframes padbarUp{from{opacity:0;transform:translate(-50%,10px)}}
+.padbar button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;flex:none}
+.padbar button:focus-visible{outline:2px solid #8CC8FF;outline-offset:2px}
+.pbt{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:13px;background:transparent;color:rgba(226,236,255,.78);padding:0;transition:background .18s,transform .12s,color .18s}
+.pbt svg{width:20px;height:20px}
+.pbt:hover{background:rgba(255,255,255,.12);color:#fff}
+.pbt:active{transform:scale(.94)}
+.pbt[aria-pressed="true"]{background:linear-gradient(180deg,rgba(140,200,255,.5),rgba(86,150,230,.32));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.pbt.amber{background:linear-gradient(180deg,#FFD271,#F2B33D);color:#2A1C00}
+.pbt.armed{background:rgba(229,72,77,.85);color:#fff}
+.padbar .pbt:disabled{opacity:.35;cursor:default;background:transparent}
+.pbt.prb-circle[aria-pressed="true"]{background:linear-gradient(180deg,#FFD271,#F2B33D);color:#2A1C00}
+
+.padtip{margin-left:.6em;padding-left:.7em;border-left:1.5px solid #CBD6E8;font-weight:600;white-space:nowrap}
+.padtip kbd{font:inherit;font-size:.92em;font-weight:700;padding:.05em .5em;border-radius:.4em;border:1px solid #B9C6DC;border-bottom-width:2px;background:#fff;color:#14213D}
+.pgspace .padcv{cursor:crosshair!important}
+.pbsep{display:block;flex:none;width:1px;align-self:stretch;margin:6px 4px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.28),transparent)}
+.pbink{width:28px;height:28px;margin:0 2px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:var(--ink);padding:0;box-shadow:inset 0 2px 3px rgba(255,255,255,.45),0 3px 8px rgba(0,0,0,.35);transition:transform .15s}
+.pbink:hover{transform:scale(1.1)}
+.pbink[aria-pressed="true"]{box-shadow:0 0 0 3px rgba(10,24,56,.9),0 0 0 5px #fff,0 3px 10px rgba(0,0,0,.4);transform:scale(1.08)}
+.pbsizes{display:flex;gap:1px}
+.pbsize{width:34px;height:40px;border:0;border-radius:11px;background:transparent;display:grid;place-items:center;padding:0}
+.pbsize i{display:block;border-radius:50%;background:#F4F8FF}
+.pbsize[data-s="0"] i{width:5px;height:5px}.pbsize[data-s="1"] i{width:9px;height:9px}.pbsize[data-s="2"] i{width:14px;height:14px}
+.pbsize:hover{background:rgba(255,255,255,.1)}
+.pbsize[aria-pressed="true"]{background:linear-gradient(180deg,rgba(140,200,255,.5),rgba(86,150,230,.32))}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.padbar{background-color:rgba(12,28,66,.94)}}
+@media (max-width:520px){.padbar{flex-wrap:wrap;justify-content:center;width:calc(100% - 16px);overflow:visible}.pbt{width:36px;height:36px}.pbink{width:24px;height:24px}.pbsize{width:28px}.pbsep{display:none}}
+@media (prefers-reduced-motion:reduce){.padbar{animation:none}}
+
+@media (max-width:699px){.pvstage>.ppaper,.pcard.qview>.ppaper{container-type:size}}
+@container (max-height:290px) and (max-width:699px){
+  .pvstage .ppaper .padbar,.pcard.qview .ppaper .padbar{flex-wrap:nowrap;justify-content:space-between;gap:0;padding:3px 5px;bottom:6px;border-radius:14px}
+  .pvstage .padbar .pbsizes,.pvstage .padbar .pbsep,.qview .padbar .pbsizes,.qview .padbar .pbsep{display:none}
+  .pvstage .padbar .pbt,.qview .padbar .pbt{flex:1 1 0;width:auto;min-width:0;max-width:40px;height:36px;padding:0}
+  .pvstage .padbar .pbink,.qview .padbar .pbink{flex:none;width:18px;height:18px;margin:0 3px}
+}
+
+
+@media (min-width:700px){
+  body.qmode .pcard.qview.lnfloat{position:relative}
+  .lnfloat>.ppaper{flex:1;min-height:0}
+  .lnfloat .ppaper>.pqcard{position:absolute;z-index:3;left:12px;top:12px;width:min(460px,46%);max-height:calc(100% - 90px);overflow:auto;
+    box-shadow:0 18px 50px rgba(8,27,69,.28),0 2px 8px rgba(8,27,69,.14);border:1px solid rgba(8,27,69,.08)}
+  .lnfloat .ppaper>.pqcard .pqleft,.lnfloat .ppaper>.pqcard .pqright{flex:1 1 100%}
+  .lnfloat .ppaper>.pqcard:has(.fig){max-height:calc(100% - 90px)}
+}
+.lnfold{margin-left:auto;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line,#D5DBE6);background:#fff;color:var(--navy,#081B45);font:inherit;font-weight:700;font-size:.85rem;cursor:pointer}
+.pqcard.folded>:not(.pqleft),.pqcard.folded .pqleft>:not(.pqtop){display:none}
+.pqcard.folded{width:auto!important}
+@media (max-width:699px){.lnfold{display:none}}
+
+
+.ppaper.pgrow{overflow:hidden;overflow:clip;background-image:none;isolation:isolate}
+.pgrow>.padstage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;background-color:#FBFCFE;
+  background-image:linear-gradient(#DCE7F5 1px,transparent 1px),linear-gradient(90deg,#DCE7F5 1px,transparent 1px)}
+.padstage>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.pgrow.moving .padstage>canvas,.pgrow.pghand .padstage>canvas{cursor:grab}
+.pgrow.pgdrag .padstage>canvas{cursor:grabbing}
+.pgbar{position:absolute;z-index:2;pointer-events:none;border-radius:3px;background:rgba(16,53,138,.4);opacity:0;transition:opacity .4s}
+.pgbar.x{bottom:3px;height:5px;left:calc(8px + (100% - 16px) * var(--at,0));width:calc((100% - 16px) * var(--len,1))}
+.pgbar.y{right:3px;width:5px;top:calc(8px + (100% - 16px) * var(--at,0));height:calc((100% - 16px) * var(--len,1))}
+.pgrow.pgmoving .pgbar{opacity:1;transition:opacity .1s}
+.pgbar[hidden]{display:none}
+.padzoom{position:absolute;z-index:4;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;border-radius:16px;color:#F4F8FF;
+  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.82);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 10px 30px rgba(2,8,26,.3)}
+.padzoom button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;flex:none}
+.padzoom button:focus-visible{outline:2px solid #8CC8FF;outline-offset:2px}
+.padzoom .pbt{width:38px;height:38px}
+.padzoom .pbt.pbpct{width:44px;height:30px;border-radius:9px;font-weight:700;font-size:.74rem;font-variant-numeric:tabular-nums;color:#fff}
+.padzoom .pbt:disabled{opacity:.35;cursor:default;background:transparent}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.padzoom{background-color:rgba(12,28,66,.94)}}
+@media (max-width:520px){.padzoom{right:6px}.padzoom .pbt{width:34px;height:34px}.padzoom .pbt.pbpct{width:40px;height:28px}}
+@media (prefers-reduced-motion:reduce){.pgbar{transition:none}}
+.padzoom.pzoff{display:none}
+
+
+.paperlayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none!important}
+.ppaper.ppk,.pgrow.ppk>.padstage{background-image:none}
+.padpaper{position:absolute;z-index:6;padding:10px 10px 8px;border-radius:18px;color:#F4F8FF;
+  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.9);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 18px 44px rgba(2,8,26,.38);animation:padpaperIn .2s cubic-bezier(.2,.9,.25,1.1)}
+@keyframes padpaperIn{from{opacity:0;transform:scale(.96)}}
+.padpaper .ppttl{display:block;margin:0 4px 8px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(226,236,255,.8)}
+.pplist{display:grid;grid-template-columns:repeat(3,auto);gap:6px}
+.ppopt{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 6px 5px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ppopt canvas{display:block;border-radius:7px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.ppopt:hover{background:rgba(255,255,255,.12)}
+.ppopt[aria-checked="true"]{background:linear-gradient(180deg,rgba(140,200,255,.5),rgba(86,150,230,.32))}
+.ppopt[aria-checked="true"] canvas{box-shadow:0 0 0 2px #F2B33D}
+.ppopt:focus-visible{outline:2px solid #8CC8FF;outline-offset:2px}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.padpaper{background-color:rgba(12,28,66,.97)}}
+@media (max-width:520px){.ppopt canvas{width:64px!important;height:44px!important}}
+@media (prefers-reduced-motion:reduce){.padpaper{animation:none}}
