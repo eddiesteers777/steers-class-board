@@ -103,3 +103,9 @@
 .sdspin{appearance:none;position:absolute;right:7px;bottom:7px;width:44px;height:44px;border-radius:12px;border:1px solid rgba(185,211,238,.45);background:rgba(8,27,69,.78);color:#F4F7FB;display:grid;place-items:center}.sdspin svg{width:22px;height:22px}
 .sdbtns{display:flex;gap:6px}.sdbtns .btn{flex:1;min-height:44px;padding:6px 8px;white-space:nowrap}
 .sdallup{align-self:flex-start}.sdno summary{cursor:pointer;font-weight:700;padding:8px 0}
+
+/* a race: where everyone is, by blocks in place */
+.sdrace{position:absolute;left:12px;top:76px;width:210px;padding:9px 12px;border-radius:16px;display:grid;gap:5px;pointer-events:none}.sdrace[hidden]{display:none}
+.sdracer{display:grid;grid-template-columns:minmax(0,1fr) 62px 34px;gap:8px;align-items:center;font-size:.95rem;font-weight:600;color:var(--k-sub,#C9D6EE)}.sdracer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sdracer b{text-align:right;font-variant-numeric:tabular-nums}.sdracer i{height:8px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}.sdracer u{display:block;height:100%;border-radius:5px;background:#8FC0F5}.sdracer.me{color:#fff}.sdracer.me u{background:var(--amber,#F2B33D)}
+.steadg.slim .sdrace{left:8px;top:108px;width:168px;padding:6px 9px;gap:3px}.steadg.slim .sdracer{font-size:.82rem;grid-template-columns:minmax(0,1fr) 40px 28px}.steadg.flat .sdrace{top:58px}
+@media (min-width:1700px){.sdrace{width:290px;top:96px}.sdracer{font-size:1.2rem;grid-template-columns:minmax(0,1fr) 90px 46px}}

@@ -10,7 +10,7 @@
    and that answer brings back everyone else's; with nothing to send, the room is asked every ASK_MS (a cached read, no save).
 
    makeSolo(ctx, id) -> { id, def, card(best), words(best), open(), view(), active(), busy(), stop(), warm(), race(at, net, done) }
-   ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask() } -> the room; done({ v, q, early } | null)
+   ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number) } -> the room; done({ v, q, early } | null)
 ========================================== */
 import { el, btn } from "./hubClimb.js?v=9";
 import { makeFull } from "./hubDepth.js?v=8";
@@ -45,7 +45,7 @@ export function makeSolo(ctx, id) {
     function heard(me, d) {
         if (d.t === "ready") {
             me.ready = true; me.frame.style.visibility = ""; try { me.frame.contentWindow.focus(); } catch (e) { /* ok */ }
-            const s = stds(); me.frame.contentWindow.postMessage({ t: "begin", g: id, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()) } : null }, location.origin);
+            const s = stds(); me.frame.contentWindow.postMessage({ t: "begin", g: id, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()), sd: me.race.net.sd || 0 } : null }, location.origin);
             if (me.race) follow(me);
         } else if (d.t === "round") { if (d.r && d.r.g === id && d.r.n > 0) ctx.add(d.r); }
         else if (d.t === "live") { if (me.race) { me.now = { v: d.v, h: d.h, l: d.l }; me.told = false; } }

@@ -43,15 +43,15 @@ export function mountStead(U, m0) {
     const { el, btn, ST } = U, root = el("div", "wickg steadg"), canvas = el("canvas", "wkmap"); root.append(canvas); root.setAttribute("aria-live", "off");
     canvas.tabIndex = 0; canvas.setAttribute("role", "application"); canvas.setAttribute("aria-label", "Cloudstead. W A S D to walk, the left and right arrows to turn, Space to jump. Click to build, 1 to dig. E to answer a question.");
     let V = null, view = null, land = null, ghost = null, mirrorLine = null, box = null, box2 = null, crate = null, tower = null, a = null, stage = 0, first = null, now = null, me = null, art = null, dead = false, no3d = false, raf = 0, last = 0, t = 0, left = 0;
-    let slot = 1, bar = [], tool = "", mirror = false, corner = null, foot2 = null, aim = null, yaw = 0, pitch = -0.12, third = false, locked = false, board = null, rank = 0, dirty = 0, sentAt = 0, sentB = "", pets = [], kid = null, kidMod = null, plan = null, left2 = 0, hop = 0, stride = 0, going = 0, swing = 0, towerAt = -1, undo = [], hot = "", told = {};
+    let slot = 1, bar = [], tool = "", mirror = false, corner = null, foot2 = null, aim = null, yaw = 0, pitch = -0.12, third = false, locked = false, board = null, rank = 0, dirty = 0, sentAt = 0, sentB = "", pets = [], kid = null, kidMod = null, plan = null, left2 = 0, hop = 0, stride = 0, going = 0, swing = 0, towerAt = -1, undo = [], hot = "", told = {}, lap = 0, turning = 0;
     const keys = new Set(), stick = { x: 0, y: 0 }, ptr = { x: 0, y: 0, on: false, touch: false, down: null }, press = { jump: false, up: false, down: false };
-    const plain = m0.wk && m0.wk.md !== "plan";
+    const plain = m0.wk && m0.wk.md !== "plan", alone = !!U.solo;
 
     const nBlocks = (n) => n + (n === 1 ? " block" : " blocks");
     const G = soloGame(U, m0, {
         key: "stead", rules: R, root,
-        words: { loading: "Finding your island…", back: (s) => (s.cr && s.cr.length ? "Open your crate" : "Keep building"), backTip: "Back to your island", right: (r) => (S().md === "plan" ? "Right! +" + nBlocks(r.add) : "Right! A crate of " + r.add + " blocks is on its way"), streak: (n) => n + " in a row: a bigger crate", lost: "Keep building. Your island is safe on this Chromebook.", over: "Time!", overSub: "Your island is on its way to your teacher." },
-        flush() { if (S().md === "plan" && plan) { const n = Math.min(done(), S().bl); if (n > S().pd) G.happen(["p", n]); } },
+        words: { loading: "Finding your island…", back: (s) => (s.cr && s.cr.length ? "Open your crate" : "Keep building"), backTip: "Back to your island", right: (r) => (S().md === "plan" ? "Right! +" + nBlocks(r.add) : "Right! A crate of " + r.add + " blocks is on its way"), streak: (n) => n + " in a row: a bigger crate", lost: "Keep building. Your island is safe on this Chromebook.", over: "Time!", overSub: alone ? "Adding up everyone's blocks…" : "Your island is on its way to your teacher." },
+        flush() { if (S().md === "plan" && plan && lap === S().lap) { const n = Math.min(done(), S().bl); if (n > S().pd) G.happen(["p", n]); } },
         reset() { G.extra.b = ""; begin(); }, opened() { quiet(); hud(); }, closed() { last = 0; focus(); hud(); if (S().cr.length && !told.crate) { told.crate = 1; } },
         answered(r) { if (r.ok) { if (r.gift) gift(r.gift); bump(cratesChip); } paint(); }, finish() { quiet(); closePane(); save3(); U.sfx("start"); if (document.pointerLockElement === canvas) document.exitPointerLock(); },
         more(out, over) { if (!a) return; const b = B.write(a, S().sd, stage); if ((over || sendNow) && b !== sentB && b.length <= B.TEXT_MOST) { out.img = b; sentB = b; } sendNow = false; },
@@ -63,7 +63,7 @@ export function mountStead(U, m0) {
     const chip = (k, name, cls) => { const c = el("span", "wkchip " + (cls || "")), b = el("b", null, "0"); c.append(icon(k), b); c.title = name; c.setAttribute("role", "img"); c.val = b; c.named = name; return c; };
     const top = el("div", "wkbar"), mine = el("div", "wkglass wkmine"), cratesChip = chip("crate", plain ? "Crates to open" : "Blocks to place", "sp"), giftT = el("span", "sdgift"); mine.append(cratesChip, giftT);
     const val = el("div", "wkglass wkval"), vt = el("span", "wkvt", ""), track = el("i", "wktrack"), fill = el("i", "wkfill"); track.append(fill); val.append(icon(plain ? "tower" : "fill"), vt, track);
-    const side = el("div", "wkglass wkside"), pts = el("span", "wkpts"), tm = el("span", "wktime"), tmb = el("b", null, ""); tm.append(icon("clock"), tmb); const snd = btn("wksnd", null, () => { U.store.set("mute", U.store.get("mute") === "1" ? "" : "1"); sound(); U.sfx("tap"); }); side.append(pts, tm, snd); top.append(mine, val, side);
+    const side = el("div", "wkglass wkside"), pts = el("span", "wkpts"), tm = el("span", "wktime"), tmb = el("b", null, ""); tm.append(icon("clock"), tmb); const snd = btn("wksnd", null, () => { U.store.set("mute", U.store.get("mute") === "1" ? "" : "1"); sound(); U.sfx("tap"); }); side.append(pts, tm, snd); if (U.leave) { const x = btn("wksnd", null, () => { save3(); U.leave(); }); x.append(icon("x")); x.title = "Back to the Arcade"; x.setAttribute("aria-label", "Back to the Arcade"); side.append(x); } top.append(mine, val, side);
     const foot = el("div", "wkfoot sdfoot"), hint = el("div", "wkhint"), acts = el("div", "sdacts"), ask = btn("pbtn go wkact", null, () => G.open()), openB = btn("pbtn go wkact sdopen", null, () => openCrate()), show = btn("pbtn ghost wkact sdshow", null, () => sendIt()); hint.setAttribute("role", "status");
     ask.append(icon("ask"), el("span", null, plain ? "Answer for a crate" : "Answer for blocks"), el("kbd", null, "E")); openB.append(icon("crate"), el("span", null, "Open crate"), el("kbd", null, "O")); show.append(icon("send"), el("span", null, "Show the class")); show.title = "Send your island to your teacher, who can put it on the board"; acts.append(openB, ask, show);
     const belt = el("div", "wkglass sdbelt"); belt.setAttribute("role", "toolbar"); belt.setAttribute("aria-label", "What's in your hand"); foot.append(hint, acts, belt);
@@ -75,14 +75,15 @@ export function mountStead(U, m0) {
     const pad = el("div", "sdpad"), nub = el("i"), ring = el("div", "sdstick"); ring.append(nub); ring.setAttribute("aria-hidden", "true"); const hold = (k, label, on, off) => { const b = el("button", "mbtn " + k); b.type = "button"; b.append(icon(k)); b.setAttribute("aria-label", label); b.addEventListener("pointerdown", (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } b.classList.add("on"); on(); }); ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => b.addEventListener(n, () => { b.classList.remove("on"); off(); })); return b; };
     const upB = hold("up", "Jump. Twice to fly", () => jumpKey(), () => { press.up = false; }), downB = hold("down", "Go down", () => { press.down = true; }, () => { press.down = false; }), pr = el("div", "sdpr"); pr.append(upB, downB); pad.append(ring, pr);
     { let id = null; const move = (e) => { const r = ring.getBoundingClientRect(), k = r.width / 2, x = (e.clientX - r.left - k) / k, y = (e.clientY - r.top - k) / k, d = Math.max(1, Math.hypot(x, y)); stick.x = x / d; stick.y = y / d; nub.style.transform = "translate(" + stick.x * k * 0.55 + "px," + stick.y * k * 0.55 + "px)"; }, end = () => { id = null; stick.x = stick.y = 0; nub.style.transform = ""; }; ring.addEventListener("pointerdown", (e) => { e.preventDefault(); id = e.pointerId; try { ring.setPointerCapture(id); } catch (x) { /* ok */ } move(e); }); ring.addEventListener("pointermove", (e) => { if (e.pointerId === id) move(e); }); ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => ring.addEventListener(n, end)); }
-    root.append(top, sign, cross, tag, tools, foot, pad, pane, G.cover);
+    const race = el("div", "wkglass sdrace"); race.hidden = true;
+    root.append(top, race, sign, cross, tag, tools, foot, pad, pane, G.cover);
     const fingers = () => { if (!root.classList.contains("touch")) { root.classList.add("touch"); size(); } }; if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) root.classList.add("touch");
     function sound() { snd.hidden = !!(ST.room && ST.room.snd === false); const on = U.store.get("mute") !== "1"; snd.textContent = ""; snd.append(icon(on ? "sound" : "mute")); snd.setAttribute("aria-label", on ? "Sound is on. Tap to mute." : "Sound is off. Tap to turn it on."); snd.setAttribute("aria-pressed", String(on)); }
     const say = (text, cls) => { document.querySelectorAll(".ptoast").forEach((x) => x.remove()); U.toast(text, cls); }, set = (e, x) => { if (e.textContent !== x) e.textContent = x; }, bump = (e) => { e.classList.remove("up"); void e.offsetWidth; e.classList.add("up"); };
     let signT = 0; function showSign(x, y) { sign.textContent = ""; sign.append(el("b", null, x), el("span", null, y)); sign.hidden = false; sign.classList.remove("in"); void sign.offsetWidth; sign.classList.add("in"); signT = 3.4; }
 
     /* ---------- blocks in hand ---------- */
-    const held = (id) => (S().md === "plan" ? Math.max(0, S().bl - done()) : R.held(S(), id, first, now));
+    const held = (id) => (S().md === "plan" ? (turning || lap !== S().lap ? 0 : Math.max(0, S().bl - done())) : R.held(S(), id, first, now));
     const kinds = () => { const l = []; for (let id = 1; id < B.COUNT; id++) if (BLOCKS[id].k === id && held(id) > 0) l.push(id); return l; };
     /** New kinds take empty places in the belt; one that has run out gives its place up. */
     function stock(want) { if (S().md === "plan") return; for (const id of want || kinds()) { if (bar.includes(id) || held(id) < 1) continue; let i = bar.findIndex((x) => !x); if (i < 0 && bar.length < SLOTS) i = bar.length; if (i < 0) i = bar.findIndex((x) => held(x) < 1); if (i >= 0) bar[i] = id; } while (bar.length < SLOTS) bar.push(0); }
@@ -98,7 +99,7 @@ export function mountStead(U, m0) {
     /* ---------- the island ---------- */
     function begin() {
         const s = S(); stage = R.stageOf(s); const was = typeof G.extra.b === "string" ? B.read(G.extra.b) : null; corner = foot2 = null; undo = []; bar = Array.isArray(G.extra.h) ? G.extra.h.slice(0, SLOTS) : [];
-        if (s.md === "plan") { plan = new Map(P.planPlaces(s.pn)); a = P.planIsland(s.sd); if (was) for (const [i, id] of plan) if (was.a[i] === id) a[i] = id; }
+        if (s.md === "plan") { lap = s.lap; turning = 0; plan = new Map(P.planPlaces(s.pn)); a = P.planIsland(s.sd); if (was && G.extra.lap === lap) for (const [i, id] of plan) if (was.a[i] === id) a[i] = id; }
         else { a = was && was.seed === s.sd ? (was.stage < stage ? B.grow(was.a, s.sd, was.stage, stage) : was.a) : B.island(s.sd, stage).slice(); if (was && was.seed === s.sd && was.stage > stage) stage = was.stage; }
         first = B.tally(B.island(s.sd, stage)); now = B.tally(a); home(); if (s.md !== "plan") { stock(); if (!bar[slot - 1]) slot = 1; } if (view) { relight(); friends(); }
     }
@@ -106,7 +107,7 @@ export function mountStead(U, m0) {
     const done = () => { let n = 0; if (plan) for (const [i, id] of plan) if (a[i] === id) n++; return n; };
     let late = 0; const relight = () => { land.set(a); if (ghost) { const g = new Uint8Array(B.N); for (const [i, id] of plan) if (a[i] !== id) g[i] = id; ghost.set(g); } aim = null; };
     function changedNow() { relight(); dirty = Date.now(); if (S().md !== "plan") stock([]); drawBelt(); paint(); }
-    const save3 = () => { if (!a || !dirty) return; dirty = 0; G.extra.b = B.write(a, S().sd, stage); G.extra.h = bar; G.keep(); };
+    const save3 = () => { if (!a || !dirty) return; dirty = 0; G.extra.lap = lap; G.extra.b = B.write(a, S().sd, stage); G.extra.h = bar; G.keep(); };
     /** Put blocks in places: [[place, block]]. Only what they have; the rest is left out. Returns how many went in. */
     function lay(list, sound0) {
         const did = []; for (const [i, id] of list) { const old = a[i]; if (old === id) continue; if (id) { if (S().md === "plan" ? held(id) < 1 : R.held(S(), BLOCKS[id].k, first, now) < 1) continue; if (SOLID[id]) { a[i] = id; const stuck = Q.hits(a, me.x, me.y, me.z); a[i] = old; if (stuck) { if (list.length === 1) { const y = Math.floor(i / (W * W)); if (y + 1 - me.y <= 1.05 && !me.fly && me.y - y < 0.6) { a[i] = id; const up = !Q.hits(a, me.x, y + 1, me.z); a[i] = old; if (up) me.y = y + 1.001; else continue; } else continue; } else continue; } } } if (old) now[BLOCKS[old].k]--; if (id) now[BLOCKS[id].k]++; a[i] = id; did.push([i, old, id]); }
@@ -144,7 +145,9 @@ export function mountStead(U, m0) {
         if (held(id0) < 1) { U.sfx("miss"); bump(belt); say("You're out of " + BLOCKS[id0].n.toLowerCase() + ". A right answer brings a new crate."); return; }
         putAll([[aim.p, id]]);
     }
-    function planned() { const n = done(); if (n >= plan.size && !told.done) { told.done = 1; G.happen(["p", Math.min(n, S().bl)]); U.sfx("win"); U.confetti(170, 0.5, 0.3); showSign("You finished the " + P.PLANS[S().pn % P.PLANS.length].n.toLowerCase() + "!", "Every block is in place."); G.save(); } }
+    /** The last block of a plan: a moment to look at it, then the next one. */
+    function planned() { const n = done(); if (n < plan.size || turning) { if (U.race) G.saveSoon(); return; } turning = 2.4; U.sfx("win"); U.confetti(170, 0.5, 0.3); showSign("You finished the " + P.PLANS[S().pn].n.toLowerCase() + "!", "Here comes the next plan."); for (const [i] of [...plan].filter((_, k) => k % 9 === 0)) { const y = Math.floor(i / (W * W)), r = i - y * W * W; view.burst((r % W) + 0.5, y + 1, Math.floor(r / W) + 0.5, 3, [[1, 0.85, 0.4], [1, 1, 0.9]], { up: 4, out: 1.5, life: 0.9 }); } paint(); }
+    function nextPlan() { if (lap === S().lap) G.happen(["p", S().ps]); G.save(); G.extra.b = ""; undo = []; begin(); view.world && relight(); dirty = Date.now(); showSign("Next plan: " + P.PLANS[S().pn].n, held(0) ? "You have " + nBlocks(held(0)) + " to start." : "Answer a question to get blocks."); paint(); }
     function nextTool() { if (S().md === "plan" || !R.has(S(), "fill")) return; tool = tool === "" ? "fill" : tool === "fill" ? "walls" : ""; corner = foot2 = null; tellTools(); hud(); }
     function setMirror(on) { if (!R.has(S(), "mirror")) return; mirror = on; tellTools(); hud(); }
     function tellTools() { const s = S(), f = R.has(s, "fill"), mi = R.has(s, "mirror"); fillB.hidden = !f || s.md === "plan"; mirB.hidden = !mi || s.md === "plan"; flyB.hidden = !R.has(s, "fly"); lookB.hidden = root.classList.contains("touch") || !canvas.requestPointerLock; const k = tool === "walls" ? "walls" : "fill"; if (fillB.dataset.k !== k) { fillB.dataset.k = k; fillB.replaceChildren(icon(k), el("span", null, k === "walls" ? "Walls" : "Fill")); } [[fillB, !!tool], [mirB, mirror], [flyB, !!(me && me.fly)], [camB, third], [lookB, locked]].forEach(([b, on]) => { b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }); if (mirrorLine) mirrorLine.visible = mirror; downB.hidden = !(me && me.fly); }
@@ -199,14 +202,14 @@ export function mountStead(U, m0) {
     function paint() {
         if (dead) return; const s = S(), pl = s.md === "plan", nc = pl ? (a ? held(0) : 0) : s.cr.length; set(cratesChip.val, String(nc)); { const n = cratesChip.named + ": " + nc; if (cratesChip.getAttribute("aria-label") !== n) cratesChip.setAttribute("aria-label", n); } cratesChip.classList.toggle("none", nc === 0);
         const g = R.nextGift(s); set(giftT, pl ? "" : g ? g.n + " in " + (g.r - s.r) + " right" : "Every gift is yours"); giftT.hidden = pl;
-        if (pl) { const n = a ? done() : 0; set(vt, P.PLANS[s.pn % P.PLANS.length].n + " " + n + " of " + s.ps); fill.style.width = (100 * n) / Math.max(1, s.ps) + "%"; } else { const p = board && board.goal ? clamp(Math.floor((100 * board.tot) / Math.max(1, board.goal)), 0, 100) : 0; set(vt, p >= 100 ? "The tower is lit!" : "Class tower " + p + "%"); fill.style.width = p + "%"; }
-        const team = m().tm && board && board.teams ? board.teams.find((x) => x.t === m().tm.t) : null, pos = team && team.sc > 0 ? 1 + board.teams.filter((x) => x.sc > team.sc).length : 0, sc = pl && a ? Math.max(s.sc, Math.min(done(), s.bl)) : s.sc, key = sc + "|" + rank + "|" + (board ? board.np : 0) + "|" + pos; if (pts.dataset.k !== key) { pts.dataset.k = key; pts.textContent = ""; pts.append(icon("star"), el("b", null, String(sc))); if (m().tm) pts.append(el("small", null, m().tm.ic + " " + m().tm.nm + (pos ? ", " + U.ordinal(pos) : ""))); else if (rank && board.np > 1 && sc > 0) pts.append(el("small", null, U.ordinal(rank) + " of " + board.np)); }
-        side.classList.toggle("notime", !(ST.room && ST.room.ends)); set(tmb, G.clockText()); const l = G.leftMs(); tm.classList.toggle("hot", l != null && l < 30000); hud(); drawBelt(); if (!G.asking) { drop(); if (waiting.length && signT <= 0 && view) unwrap(); }
+        if (pl) { const n = a && lap === s.lap ? done() : 0; set(vt, P.PLANS[s.pn].n + " " + n + " of " + s.ps); fill.style.width = (100 * n) / Math.max(1, s.ps) + "%"; } else { const p = Math.floor(100 * share()); set(vt, p >= 100 ? "The tower is lit!" : (alone ? "Your tower " : "Class tower ") + p + "%"); fill.style.width = p + "%"; }
+        const team = m().tm && board && board.teams ? board.teams.find((x) => x.t === m().tm.t) : null, pos = team && team.sc > 0 ? 1 + board.teams.filter((x) => x.sc > team.sc).length : 0, sc = mySc(), key = sc + "|" + rank + "|" + (board ? board.np : 0) + "|" + pos; if (pts.dataset.k !== key) { pts.dataset.k = key; pts.textContent = ""; pts.append(icon("star"), el("b", null, String(sc))); if (m().tm) pts.append(el("small", null, m().tm.ic + " " + m().tm.nm + (pos ? ", " + U.ordinal(pos) : ""))); else if (rank && board.np > 1 && sc > 0) pts.append(el("small", null, U.ordinal(rank) + " of " + board.np)); }
+        racers(); side.classList.toggle("notime", !(ST.room && ST.room.ends)); set(tmb, G.clockText()); const l = G.leftMs(); tm.classList.toggle("hot", l != null && l < 30000); hud(); drawBelt(); if (!G.asking) { drop(); if (waiting.length && signT <= 0 && view) unwrap(); }
     }
     function hud() {
-        const off = G.asking || G.over || (!no3d && (!me || !view)) || !pane.hidden; foot.hidden = off; tools.hidden = off || no3d; pad.hidden = off || no3d; if (off) return; const s = S(), pl = s.md === "plan", tch = root.classList.contains("touch"), nc = s.cr.length; openB.hidden = pl || !nc; if (nc) set(openB.children[1], nc > 1 ? "Open crate (" + nc + ")" : "Open crate"); show.hidden = pl || no3d || !!m().solo; ask.classList.toggle("ghosty", !pl && nc > 0); acts.hidden = false; belt.hidden = pl || no3d; root.classList.toggle("solo2", pl);
+        const off = G.asking || G.over || (!no3d && (!me || !view)) || !pane.hidden; foot.hidden = off; if (off) race.hidden = true; tools.hidden = off || no3d; pad.hidden = off || no3d; if (off) return; const s = S(), pl = s.md === "plan", tch = root.classList.contains("touch"), nc = s.cr.length; openB.hidden = pl || !nc; if (nc) set(openB.children[1], nc > 1 ? "Open crate (" + nc + ")" : "Open crate"); show.hidden = pl || no3d || alone; ask.classList.toggle("ghosty", !pl && nc > 0); acts.hidden = false; belt.hidden = pl || no3d; root.classList.toggle("solo2", pl);
         let x = ""; const id = inHand(), nm = id ? BLOCKS[id].n.toLowerCase() : "", tap = tch ? "Tap" : "Click";
-        if (no3d) x = "This device can't draw the island, but every right answer still raises the class tower."; else if (pl) x = held(0) < 1 ? "Out of blocks. A right answer brings " + R.worth(s) + " more." : s.n < 1 && done() < 6 ? tap + " the see-through blocks to fill them in. " + (tch ? "Drag to look around." : "W A S D to walk, drag to look.") : "";
+        if (no3d) x = "This device can't draw the island, but every right answer still raises the " + (alone ? "" : "class ") + "tower."; else if (pl) x = turning ? "" : held(0) < 1 ? "Out of blocks. A right answer brings " + R.worth(s) + " more." : s.n < 1 && done() < 6 ? tap + " the see-through blocks to fill them in. " + (tch ? "Drag to look around." : "W A S D to walk, drag to look.") : "";
         else if (tool) x = !corner ? tap + " one corner." : !foot2 ? tap + " the opposite corner." : (tch ? "Drag" : "Point") + " up for how tall, then " + tap.toLowerCase() + "."; else if (undo.length < 1 && s.n < 1) x = tch ? "Tap to place " + nm + ". Hold to dig. Drag to look around." : slot === 0 ? "Click a block to dig it. Drag to look around." : "Click to place " + nm + ". Drag to look around. W A S D to walk."; else if (nc && s.op < 1) x = "A crate is here. Open it and pick a set of blocks."; else if (undo.length && s.n < 1 && !nc) x = "Answer a question and a crate floats down."; else if (m().build && undo.length > 1 && s.op > 0 && !told.b) x = "Today's build: " + m().build;
         set(hint, x); hint.hidden = !x;
     }
@@ -221,7 +224,7 @@ export function mountStead(U, m0) {
             const said = Q.step(me, a, { wx, wz, up: (press.up ? 1 : 0) - (press.down ? 1 : 0), jump: press.jump }, dt); press.jump = false; if (said === "jump") U.sfx("jump"); else if (said === "land") U.sfx("land"); if (me.on && me.y > py + 0.2) hop = py - me.y; hop *= Math.exp(-14 * dt); going += (Math.min(1, Math.hypot(wx, wz)) - going) * Math.min(1, dt * 10); if (me.on) stride += Math.hypot(wx, wz) * dt * 1.55;
             if (me.y < -7) { home(); me.y += 9; U.sfx("boing"); say("A cloud caught you and carried you home."); }
             const d = ptr.down; if (d && !d.paint && d.still && performance.now() - d.at > 420 + d.n * 210) { aim = find(); d.n++; if (aim) use(d.dig || ptr.touch); }   // held still: again and again (a finger digs)
-            stepPets(dt); if (kidMod && kid) { /* drawn below */ }
+            stepPets(dt); if (turning > 0) { turning -= dt; if (turning <= 0) { turning = 0; nextPlan(); } }
         }
         swing = Math.max(0, swing - dt * 5);
         /* the camera */
@@ -239,7 +242,9 @@ export function mountStead(U, m0) {
         view.render(dt); if (ts - paintAt > 250) { paintAt = ts; paint(); }
     }
     let long = 0; const longest = (l) => { if (l != null && l > long) long = l; if (!G.extra.long || long > G.extra.long) G.extra.long = long; return Math.max(60000, G.extra.long || long); };
-    const want = () => (board && board.goal ? Math.floor((48 * clamp(board.tot / board.goal, 0, 1))) / 48 : 0);
+    /** How much of the tower is up: the class's, or their own in the Arcade. */
+    const share = () => (alone ? clamp(S().sc / R.OWN_GOAL, 0, 1) : board && board.goal ? clamp(board.tot / board.goal, 0, 1) : 0), want = () => Math.floor(48 * share()) / 48;
+    const mySc = () => { const s = S(); return s.md === "plan" && a && lap === s.lap ? s.sc - s.pd + Math.max(s.pd, Math.min(done(), s.bl)) : s.sc; };
     /** The box round the place a block would go (or the one they'd dig), and the whole box while filling. */
     function outline(stop) {
         const put = (o, b, col) => { o.visible = true; o.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); o.scale.set(b[3] - b[0], b[4] - b[1], b[5] - b[2]); o.material.color.set(col); }, b = stop ? null : corner ? boxOf() : null; tag.hidden = true; box.visible = box2.visible = false; if (stop || (!aim && !b)) return;
@@ -250,7 +255,12 @@ export function mountStead(U, m0) {
     }
     function size() { const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; root.classList.toggle("slim", w < 760); root.classList.toggle("flat", h < 520); document.body.style.setProperty("--wkt", Math.round(root.getBoundingClientRect().top) + "px"); if (view) { view.cam.fov = w < h ? 82 : 68; view.cam.updateProjectionMatrix(); } tellTools(); }
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(size) : null; if (ro) ro.observe(root);
-    function onBoard(d) { board = d; if (d.kd) rank = 1 + d.kd.filter((r) => r[0] !== m().no && r[3] > S().sc).length; paint(); }
+    function onBoard(d) { board = d; if (d.kd) rank = 1 + d.kd.filter((r) => r[0] !== m().no && r[3] > mySc()).length; paint(); }
+    /** A race: where everyone is, by blocks in place. */
+    let raceK = ""; function racers() {
+        if (!U.race || !board || !board.kd || board.kd.length < 2) return; const l = board.kd.map((r) => (r[0] === m().no ? { nm: "You", v: mySc(), me: 1 } : { nm: r[1], v: r[3] })).sort((p, q) => q.v - p.v), k = JSON.stringify(l); race.hidden = G.asking || G.over || !pane.hidden; if (k === raceK) return; raceK = k; const top = Math.max(40, l[0].v); race.textContent = "";
+        l.slice(0, 6).forEach((x) => { const r = el("div", "sdracer" + (x.me ? " me" : "")), bar = el("i"), f = el("u"); f.style.width = (100 * x.v) / top + "%"; bar.append(f); r.append(el("span", null, x.nm), bar, el("b", null, String(x.v))); race.append(r); });
+    }
 
     begin(); sound(); size(); paint();
     const flat = (why) => { no3d = true; canvas.hidden = true; root.classList.add("no3d"); G.ready(); paint(); if (why) console.warn("Cloudstead without 3D:", why); };
@@ -263,7 +273,7 @@ export function mountStead(U, m0) {
     }, () => G.shade("The island didn't load.", "Check the Wi-Fi, then reload. Your blocks are saved.", btn("pbtn go", "Reload", () => location.reload())));
     const dead2 = () => G.shade("The picture stopped.", "Reload to carry on. Your island is saved.", btn("pbtn go", "Reload", () => location.reload()));
     const api = {
-        el: root, view: (v) => { G.view(v); }, debug: { G, B, get a() { return a; }, get me() { return me; }, get view() { return view; }, get aim() { return aim; }, lay, putAll, use, take, find, pick, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("x" in o) { me.x = o.x; me.y = o.y; me.z = o.z; me.vy = 0; } if ("fly" in o) me.fly = o.fly; if ("third" in o) setThird(o.third); }, relight: changedNow, now: () => ({ slot, bar, tool, mirror, corner, foot2, stage, yaw, pitch, crate: crate && crate.position.toArray(), pets: pets.length, waiting: waiting.length }) },
+        el: root, view: (v) => { G.view(v); }, state: () => ({ S: S() }), debug: { G, B, get a() { return a; }, get me() { return me; }, get view() { return view; }, get aim() { return aim; }, lay, putAll, use, take, find, pick, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("x" in o) { me.x = o.x; me.y = o.y; me.z = o.z; me.vy = 0; } if ("fly" in o) me.fly = o.fly; if ("third" in o) setThird(o.third); }, relight: changedNow, now: () => ({ slot, bar, tool, mirror, corner, foot2, stage, yaw, pitch, crate: crate && crate.position.toArray(), pets: pets.length, waiting: waiting.length }) },
         stop() { if (dead) return; save3(); if (a && S().md !== "plan" && B.changed(a, S().sd, stage)) mineNow = B.write(a, S().sd, stage); dead = true; if (raf) cancelAnimationFrame(raf); if (ro) ro.disconnect(); if (document.pointerLockElement === canvas) document.exitPointerLock(); document.removeEventListener("keydown", onKey); document.removeEventListener("keyup", offKey); window.removeEventListener("blur", onBlur); document.removeEventListener("pointerlockchange", onLock); G.stop(); if (view) view.stop(); root.remove(); },
     };
     if (LAB) root.stead = api; return api;

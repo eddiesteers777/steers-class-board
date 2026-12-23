@@ -4,7 +4,7 @@
    buttons, and a front with the coin slots and their best. This file builds one as plain page parts, so it reads, tabs and
    plays with nothing else loaded. js/cabScreens.js then paints the signs and runs the screens, with the 3D hall's own art.
 
-   cabCard(o) -> the machine. o: { id (hall name: climb, depth, signal, slip, golf, bridge, blitz, drop, merge, grid, mast), cls,
+   cabCard(o) -> the machine. o: { id (hall name: climb, depth, signal, slip, golf, bridge, blitz, drop, merge, grid, mast, stead), cls,
      t (name), tag, d, note (one line to stand out, or ""), best, play, say (the button for a screen reader), art (an svg to
      show until the screen runs), hot, ribbon, open(), early() }
    dressCabs(lobby) -> once the lobby is on the page. Looks: css/cabs.css.
@@ -16,7 +16,7 @@ const STAR = '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.
 /** Each machine's color, and the marks on its small buttons. The seven in the 3D hall keep the colors they have there (js/hallStops.js). */
 export const CABS = {
     climb: ["#DCE9FF", "A", "B", "C"], depth: ["#4C94FF", "x", "=", "−"], signal: ["#3FD6E8", "+", "−"], slip: ["#FF86B4", "✓", "✗"], blitz: ["#F2B33D", "×", "÷", "√"],
-    golf: ["#46D08A", "−", "/"], bridge: ["#7FC4FF", "+", "−", "×"], drop: ["#FF6B5E", "◀", "▶", "▼"], merge: ["#A98BFF", "▲", "▼", "▶"], grid: ["#3FD6C8", "?", "⚑"], mast: ["#FF9F4A", "◀", "▶", "▲"],
+    golf: ["#46D08A", "−", "/"], bridge: ["#7FC4FF", "+", "−", "×"], drop: ["#FF6B5E", "◀", "▶", "▼"], merge: ["#A98BFF", "▲", "▼", "▶"], grid: ["#3FD6C8", "?", "⚑"], mast: ["#FF9F4A", "◀", "▶", "▲"], stead: ["#9BE26B", "■", "+", "▲"],
 };
 
 /** The stick and the small buttons: a picture, drawn from a little above. */

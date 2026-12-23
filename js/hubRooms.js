@@ -74,7 +74,7 @@ export function makeRooms(ctx) {
             if (r.st !== "lobby" && !r.in) { D.step = ""; D.code = ""; D.msg = "That game started without you."; return; }
             if ((r.st === "count" || r.st === "run") && r.at && !D.armed && r.at > Date.now() + D.off - 5e3) {
                 D.armed = true;
-                if (isSolo(r.set) && ctx.solos) ctx.solos[r.set].race(local(r.at), { live: (x) => ctx.call("rLive", Object.assign({ code: D.code }, x)), ask: () => ctx.call("room", { code: D.code }) }, done);
+                if (isSolo(r.set) && ctx.solos) ctx.solos[r.set].race(local(r.at), { sd: (Math.floor(r.at / 1000) % 2147483646) + 1, live: (x) => ctx.call("rLive", Object.assign({ code: D.code }, x)), ask: () => ctx.call("room", { code: D.code }) }, done);
                 else ctx.blitz.duel(r.set, local(r.at), done);
             }
         }

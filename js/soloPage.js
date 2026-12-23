@@ -4,7 +4,7 @@
    Remote (js/arenaLive.js). The game itself (js/soloGames.js) is the one from class and can't tell the difference.
 
    Nothing here saves or fetches: it tells the hub's page, and the Arcade's one save carries it.
-   From the hub:  { t: "begin", g, key, nm, lk, now, old, cl, sets, race: { at: ms until the start } | null }, { t: "rivals", list: [{ nm, v, h, l, lk }] }
+   From the hub:  { t: "begin", g, key, nm, lk, now, old, cl, sets, race: { at: ms until the start, sd: the race's own number, the same for everyone in it } | null }, { t: "rivals", list: [{ nm, v, h, l, lk }] }
    To the hub:    { t: "ready" }, { t: "round", r } ten answers (js/climbCore.js climbRound's shape, with bt: the best score), { t: "live", v, h, l } somewhere new,
                   { t: "done", v, q } a race is over (q: 1 or 0 for each answer), { t: "leave", v, q }
 ========================================== */
@@ -35,7 +35,7 @@ async function begin(o) {
     if (!Q) { card("No questions for this class yet", "Your teacher hasn't marked a standard this game can use.", btn("pbtn go", "Back to the Arcade", () => say({ t: "leave", v: 0, q: [] }))); return; }
     const form = (q) => (q.f != null && q.f !== "" ? q.f : q.ch ? "mc" : V.answerKind(q.a) || "");
     if (!(vis && Date.now() - vis.at < REST_MS && vis.stds === String([o.now, o.old]) && vis.n === Q.qs.length)) vis = { id: "v" + seed, at: Date.now(), stds: String([o.now, o.old]), n: Q.qs.length };
-    const wk = R.fresh(Q.qs.length, parseInt(vis.id.slice(1), 10)), ST = { code: vis.id, me: { status: "play" }, uid: "me", room: { snd: true, work: false, ends: race ? me.start + def.secs * 1000 : 0, paused: race && me.start > Date.now() ? me.start : 0 } };
+    const sd = race && race.sd ? race.sd : parseInt(vis.id.slice(1), 10), wk = def.fresh ? def.fresh(R, Q.qs.length, sd, !!race) : R.fresh(Q.qs.length, sd); if (!race && def.carry) def.carry(R, store, wk, vis.id); const ST = { code: vis.id, me: { status: "play" }, uid: "me", room: { snd: true, work: false, ends: race ? me.start + def.secs * 1000 : 0, paused: race && me.start > Date.now() ? me.start : 0 } };
     store.set("visit", JSON.stringify(Object.assign(vis, { at: Date.now() })));
     const m = { no: 0, nm: o.nm, lk: o.lk, game: o.g, status: "play", rz: 0, wk, qs: Q.qs.map((q, i) => R.hide(q, i, form(q))) };
     let hear = null, rivals = []; const S = () => me.game.state().S, row = (p) => def.row(p);
