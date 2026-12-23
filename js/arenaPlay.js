@@ -428,7 +428,7 @@ function doneCard(wrap, m) {
     if (m.tm) tile(m.tm.ic + " " + U.ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.sc + " points");
     tile(m.sc, m.game === "wick" ? "glow delivered" : m.game === "stead" ? "blocks earned" : "points"); tile(m.r + " of " + m.of, "right"); if (m.best) tile(m.best, "best streak");
     if (m.game === "drop") { tile(m.ln || 0, m.ln === 1 ? "row cleared" : "rows cleared"); if (m.ko) tile(m.ko, "KO"); }
-    if (m.wt && m.game === "stead") { tile(m.wt.op, m.wt.op === 1 ? "crate opened" : "crates opened"); tile(m.wt.pc + "%", "of the class tower"); }
+    if (m.wt && m.game === "stead") tile(m.wt.pc + "%", "of the class tower");
     else if (m.wt && m.game === "mast") { tile(m.wt.ft + " ft", "climbed"); if (m.wt.lap) tile(m.wt.lap, m.wt.lap === 1 ? "bell rung" : "bells rung"); if (m.wt.np) tile(m.wt.np, m.wt.np === 1 ? "pearl" : "pearls"); if (m.wt.lit) tile("Higher than " + MC.MARKS[m.wt.lit - 1][0], "your class together"); }
     else if (m.wt) tile(m.wt.lit + " of " + WC.LAMPS, "lamps your class lit");
     if (m.of) tile(Math.round(100 * m.r / m.of) + "%", "correct");
