@@ -15,7 +15,7 @@ import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { sheet, halos } from "./hallKit.js?v=4";
 import { makeLight, heaven3, AIR, SUNNY, SUN, LAMPS } from "./coastLight.js?v=1";
-import { skins, bag, guess, join, flat, tube, lathe, ell, place } from "./coastSkin.js?v=1";
+import { skins, bag, guess, join, flat, tube, lathe, ell, place, KINDS } from "./coastSkin.js?v=1";
 import { walkway, decks, lookout, arches, gateway, rowboat, lights as bulbs } from "./coastWalk.js?v=1";
 import { tower } from "./coastTower.js?v=1";
 import * as I from "./pathIsles.js?v=3";
@@ -92,7 +92,7 @@ export async function openCoast(T, o) {
         await rest();
 
         await o.ink(names); const matS = S.paint(names.tex(), 0.95); names.tex().anisotropy = 8; ends.push(() => names.end());
-        const put = (b, m = S.solid) => { const g = m === S.solid ? b.solid() : b.lamp(); return g ? add(g, m) : null; }; add(G.merge(faces), matS); put(front); put(front, S.lamp); await rest(); put(way0); put(way0, S.lamp); await rest(); add(G.merge(flags), S.flag);
+        const put = (b, m = S.solid) => { const g = m === S.solid ? b.solid() : b.lamp(); return g ? add(g, m) : null; }; add(G.merge(faces), matS); put(front); put(front, S.lamp); await rest(); { const fine = bag(), small = [KINDS.rope, KINDS.metal].map((q) => Object.values(KINDS).indexOf(q)); way0.by.solid = way0.by.solid.filter((q) => { const yes = q.k && small.includes(Math.round(q.k[2])); if (yes) fine.by.solid.push(q); return !yes; }); const x = put(fine); if (x) x.userData.reach = 1100; } put(way0); put(way0, S.lamp); await rest(); add(G.merge(flags), S.flag);
         const seen = await window3(T, M); if (seen) ends.push(() => seen.dispose()); const glass3 = seen ? S.rooms(seen, rooms) : null; if (glass3) { glass3.frustumCulled = false; world.add(glass3); }
         const sides = [glass3, add(G.merge(own), matS), put(house), put(house, S.lamp), put(isle.side), put(isle.side, S.lamp)].filter(Boolean); await rest();   // the buildings' fronts and the island's two ends: only drawn out here, since through the door from the hall they can't be seen
 
@@ -117,7 +117,7 @@ export async function openCoast(T, o) {
             blocks: [{ x: HALLBOX[0], z: HALLBOX[1], top: 336, wall: rgb("#2F5296"), glass: rgb("#FFC470"), panes: [214, 281], every: 170 }, { x: WARDBOX[0], z: WARDBOX[1], top: 300, wall: rgb("#5A3E9A"), glass: rgb("#E6A869"), panes: [30, 165], every: 248 }] }); world.add(sea.x); ends.push(sea.end); stood.length = 0;
         /* ---------- what grows: grass, trees, palms, bushes and flowers in the wind (js/outsidePlants.js), standing where js/coastLand.js, js/coastTower.js and js/coastIsles.js say ---------- */
         const KIND = { pine: "oval", bush: "shrub", flowers: "flower" }, part = (x, z) => (((x * 0.317 + z * 0.771) % 1) + 1) % 1, onHome = (x, z) => Math.hypot(x, z) < HOME_R, spots = [...isle.plants, ...home.plants].map(([k, x, z, h, y = 0, lean]) => ({ kind: KIND[k] || k, x, y: y || (onHome(x, z) ? 0 : heightAt(landD(x, z))), z, h: h * ({ palm: 1.25, tree: 1.2, pine: 1.15 }[k] || 1), turn: lean == null ? part(x, z) * TAU : lean, hue: part(z, x), door: onHome(x, z) || (Math.abs(x) < SIDE && z > -LONG) }));
-        const Q = ["high", "medium", "low"], plants = await createPlants(T, { spots, lawn: meadow(map.cats, [0.075, 0.12, 0.03]), air: A, look: { AIR, SUNNY }, quality: Q[o.rank || 0], calm }); world.add(plants.group); ends.push(() => plants.dispose()); await rest();
+        const REACH = [1, 0.7, 0.45], Q = ["high", "medium", "low"], plants = await createPlants(T, { spots, lawn: meadow(map.cats, [0.075, 0.12, 0.03]), air: A, look: { AIR, SUNNY }, quality: Q[o.rank || 0], calm }); world.add(plants.group); ends.push(() => plants.dispose()); await rest();
         const beam = ray(T); world.add(beam.x); ends.push(beam.end); beam.m.uniforms.k.value = 0.12;
         const star = (() => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([0, 0, 0, 620, 7, 0, 620, -7, 0], 3)); g.setAttribute("color", new T.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 1, 1], 3)); g.setIndex([0, 2, 1, 0, 1, 2]); const m = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }), x = new T.Mesh(g, m); x.visible = false; x.frustumCulled = false; x.renderOrder = -7; scene.add(x); ends.push(() => { g.dispose(); m.dispose(); }); return { x, m, at: 14, k: 9 }; })();
         const shine = halos(shines.length + ARCHES.length + 1); world.add(shine.x); ends.push(shine.end); const S0 = shines.length;
@@ -150,9 +150,9 @@ export async function openCoast(T, o) {
             if (crew) crew.step(dt, t, P, at.aspect, !at.here || !!at.inside || !!at.dock, { on: false, k: 0, len: 0, at: null }, null);
         }
         A.bake(o.ren, scene, world, [sky.x, sea.x, shine.x, beam.x, star.x, life.group]);
-        const moves = new Set([boat, beam.x, life.group, sea.x, sky.x, shine.x, ...sails.map((q) => q.x)]), only = onlySeen(T, { line: [0, 1], grow: 6 }); only.all(world, (x) => moves.has(x) || moves.has(x.parent) || x === gg || x === hole); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
+        const moves = new Set([boat, beam.x, life.group, sea.x, sky.x, shine.x, ...sails.map((q) => q.x)]), only = onlySeen(T, { line: [0, 1], grow: 6 }); only.all(world, (x) => moves.has(x) || moves.has(x.parent) || x === gg || x === hole); only.near(REACH[rank]); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
         return {
-            scene, only, sea, plants, /** How detailed: 0 High, 1 Medium, 2 Low (js/outLevel.js). Every part that can be drawn more simply is told here. It may be called at any moment. */ tier(k) { if (k === rank) return; rank = k; sea.tier(k); plants.setQuality(Q[k]); }, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
+            scene, only, sea, plants, /** How detailed: 0 High, 1 Medium, 2 Low (js/outLevel.js). Every part that can be drawn more simply is told here. It may be called at any moment. */ tier(k) { if (k === rank) return; rank = k; only.near(REACH[k]); sea.tier(k); plants.setQuality(Q[k]); }, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
             /** Something of theirs changed while they were out here: only a pet can. */
             dress(you) { if (crew) crew.dress(Object.assign({}, you, { sign: "" })); },
             /** What is underfoot at hall x, z, for the sound of a step: "wood" on the boardwalk and the decks, "stone" on the square, "sand" on the beach. */

@@ -31,7 +31,7 @@ export function lights(b, a, c, d, gap = 21, r = 0.32) { const L = Math.hypot(c[
 /** A squared post with a cap, from y0 to y1. */
 function post(b, f, x, z, y0, y1, yaw, r = 3.9) { const F = turned(WORLD, [0, yaw / D2R, 0]), c = mul(POST, 0.9 + 0.16 * Math.sin(x * 7 + z)); f.beam([x, (y0 + y1) / 2, z], F, [r, (y1 - y0) / 2, r], [dark(c, 0.8), c], 0.8, { low: false }); f.beam([x, y1 + 1.1, z], F, [r + 1.5, 1.2, r + 1.5], light(c, 0.05), 0.6); b.put("metal", lathe([x, y1 + 2.2, z], [[r * 0.8, 0], [r * 0.8, 0.7], [1.3, 1.3], [1.2, 2], [2.4, 3], [2.75, 4.4], [2.3, 5.8], [1, 6.7], [0, 6.9]], BRASS, { nu: 10 })); }
 /** A round piling down into the water: darker where the tide reaches it, with rope wound round its head. */
-function piling(b, x, z, top, r = 5.4, wound = true) { b.put("wood", tube([[x, SEA - 40, z], [x, SEA + 16, z], [x, top, z]], r, (u, v) => (v < 0.68 ? mul(tint(POST, rgb("#3F4A3C"), 0.5), 0.6) : mul(POST, 0.86)), { nu: 10, nv: 6, caps: false })); if (wound) for (let i = 0; i < 3; i++) b.put("rope", ring([x, top - 5 - i * 2.3, z], WORLD, r + 0.7, 1.15, ROPE, { nu: 5, nv: 12 })); }
+function piling(b, x, z, top, r = 5.4, wound = true) { b.put("wood", tube([[x, SEA - 40, z], [x, SEA + 16, z], [x, top, z]], r, (u, v) => (v < 0.68 ? mul(tint(POST, rgb("#3F4A3C"), 0.5), 0.6) : mul(POST, 0.86)), { nu: 10, nv: 6, caps: false })); if (wound) for (let i = 0; i < 3; i++) b.put("rope", ring([x, top - 5 - i * 2.3, z], WORLD, r + 0.7, 1.15, ROPE, { nu: 4, nv: 12 })); }
 
 /** The way along a boardwalk by length, not by its curve: at(0..1), dir(0..1), long. */
 function evenly(w) { const way = [[0, 0]]; let p = onWalk(w, 0), l = 0; for (let i = 1; i <= 160; i++) { const q = onWalk(w, i / 160); l += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; way.push([i / 160, l]); } const at = (k) => { const s = clamp(k, 0, 1) * l; let i = 1; while (i < 160 && way[i][1] < s) i++; const [t0, l0] = way[i - 1], [t1, l1] = way[i]; return onWalk(w, t0 + ((t1 - t0) * (s - l0)) / (l1 - l0)); }; return { long: l, at, dir(t) { const a = at(t + 0.004), c = at(t - 0.004), m = Math.hypot(a[0] - c[0], a[1] - c[1]) || 1; return [(a[0] - c[0]) / m, (a[1] - c[1]) / m]; } }; }
@@ -54,7 +54,7 @@ export function walkway(b) {
             if (i < m) {
                 const e = side((i + 1) / m, s); if (open(e[0], e[1])) continue; const h = side((i + 0.5) / m, s), c = mul(worn(rnd), 1.02);
                 const line = (y) => (k) => { const q = side((i + k) / m, s); return [q[0], y, q[1]]; }; void h; b.put("wood", ...bent(line(38.4), 4.2, 1.3, 4, c), ...bent(line(34.6), 1.2, 2.4, 4, mul(POST, 0.9)));
-                b.put("rope", tube(sag([x, 24, z], [e[0], 24, e[1]], 5.5), 1.35, ROPE, { nu: 7, nv: 10, caps: false }), tube(sag([x, 12, z], [e[0], 12, e[1]], 4.5), 1.35, dark(ROPE, 0.92), { nu: 7, nv: 10, caps: false })); lights(b, [x, 33, z], [e[0], 33, e[1]], 3.4, 24);
+                b.put("rope", tube(sag([x, 24, z], [e[0], 24, e[1]], 5.5), 1.35, ROPE, { nu: 6, nv: 8, caps: false }), tube(sag([x, 12, z], [e[0], 12, e[1]], 4.5), 1.35, dark(ROPE, 0.92), { nu: 6, nv: 8, caps: false })); lights(b, [x, 33, z], [e[0], 33, e[1]], 3.4, 24);
             }
         }
         b.put("wood", f); b.put("metal", nails);
