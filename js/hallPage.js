@@ -14,10 +14,12 @@
         depth() (does this class have a dive?), pick() (today's machine), board() -> { d, err }, waiting() -> words about XP still to save, or "",
         tg() -> { open, t, n, kids, msg, busy, joined, soon (counting down) }, join(), gate, duel (are those here at all), roomNote() (why a room ended),
         you() (js/hallWords.js; null for the teacher), open(what) (js/hallWords.js's [what, which]) -> "leaving" when the page is going somewhere else, left(why) } why: "" they left, "lost" or "slow" the 3D stopped, "load" it never started
+        game() -> { id, t, c }: the machine to be playing on, or null when what has the page isn't one of the machine's games (js/cabPlay.js, Dec 23).
    sync: hubArcade calls it each time the page draws. playing: a game (or the class game's waiting room) has the page. xp: earned since the hall was last up.
 ========================================== */
 import { layout, stop, STOPS, isCab, isGame } from "./hallStops.js?v=3";
 import { PLACES, place, brief, nextUp, paintOf, guide } from "./hallWords.js?v=3";
+import { makeCabPlay } from "./cabPlay.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
@@ -37,7 +39,7 @@ export function makeHall(o) {
     tools.append(btn("hl-tool", "Leave", () => leave("")), sheetBtn("hl-tool", "Comfort", "comfort"), sheetBtn("hl-tool first", "Game list", "list")); tools.firstChild.setAttribute("aria-label", "Leave the hall. Back to the Arcade page"); top.append(brand, tools);
     ui.append(top, note, tip, pad, prompt, panel, sheetEl); root.append(stage, blinkEl, el("div", "hl-vig"), skip, ui, el("div", "hl-beam"), wait, live);
 
-    let hall = null, board = null, seenBoard = "", dead = false, away = false;
+    let hall = null, board = null, seenBoard = "", dead = false, away = false; const machine = makeCabPlay({ calm: () => root.classList.contains("calm") });
     /** Read words out. keep: they still get said when something else is said straight after. */
     let saying = 0, kept = ""; const say = (t, keep) => { clearTimeout(saying); if (kept) t = kept + " " + t; kept = keep ? t : ""; live.textContent = ""; saying = setTimeout(() => { live.textContent = t; kept = ""; }, 40); }, tall = matchMedia("(max-aspect-ratio:1/1)"), less = matchMedia("(prefers-reduced-motion: reduce)"), touch = () => root.classList.contains("touch"), ends = [];
     const on = (t, name, fn, how) => { t.addEventListener(name, fn, how); ends.push(() => t.removeEventListener(name, fn, how)); };
@@ -131,14 +133,16 @@ export function makeHall(o) {
         if (backing()) { after(follow); return; } if (hall.dock === n.id) { walkTo(n.id); return; } won = null; stale(); rest(); const g = guide(you); say(g[0].toUpperCase() + g.slice(1) + " is leading you to " + stop(n.id).t + "."); hall.visit(n.id, { lead: true });
     }
     function landed(id) { if (dead || !hall) return; const go = later; later = null; if (go) { setTimeout(go, 0); return; } fresh(); hall.refit(); showPanel(id); }
+    /** Put the machine round the game that has the page (js/cabPlay.js), or take it away when that isn't one of the machine's games. */
+    const onMachine = () => { const m = o.game ? o.game() : null; if (m) machine.on(m.id, m); else machine.off(); return !!m; };
     /** A game has the page: out of its way, with the clock stopped. */
     function hide() {
-        away = true; later = null; closeSheet(); show(panel, false); show(prompt, false); body.classList.remove("hl-on"); root.classList.add("away"); root.inert = true; tv("hl-tvin"); if (!hall) return;
+        away = true; later = null; closeSheet(); show(panel, false); show(prompt, false); body.classList.remove("hl-on"); root.classList.add("away"); root.inert = true; if (!onMachine()) tv("hl-tvin"); if (!hall) return;
         if (hall.inside === "in") { const p = hall.P; hall.place(p.x, p.z, p.yaw, 0); root.classList.remove("docked", "diving"); going = null; } else hall.refit(); hall.sleep(true);
     }
     /** The game is over, or they left it: the hall comes back where it was. xp: paid out in tickets. */
     function back(xp) {
-        began = now(); away = passing = false; skipWords(); body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; tv("hl-tvout"); fresh(); if (!hall) return;
+        began = now(); away = passing = false; skipWords(); const framed = machine.up; machine.off(); body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; if (!framed) tv("hl-tvout"); fresh(); if (!hall) return;
         hall.sleep(false); const id = hall.dock, on = id && hall.inside === "on", cab = on && isCab(stop(id)); stale(); hall.frame(0, 0.001, true);   // the window may have changed while the hall slept: measure again before the view pulls out
         won = xp > 0 && cab ? { id, k: last && last.id === id ? last.k : 0, xp } : null; rest();
         if (xp > 0 && !cab) toast("+" + xp + " XP"); if (on) { hall.surface(won ? xp : 0, () => landed(id)); hall.frame(0, 0.001); return; }   // the machine's own screen shows before the page folds away
@@ -147,7 +151,7 @@ export function makeHall(o) {
     /** The page has drawn itself again. */
     function sync(playing, xp) {
         if (dead) return; playingNow = playing; const g = playing && !away && hall && !hall.busy && !hall.inside && hall.dock === "class" ? o.tg() : null;
-        if (g && g.joined && !g.soon) { pass(); return; } if (playing && !away) { if (!passing || o.tg().soon) hide(); } else if (!playing && away) back(xp); else if (!playing) fresh();   // counting down already: no time for a walk through the light
+        if (g && g.joined && !g.soon) { pass(); return; } if (playing && !away) { if (!passing || o.tg().soon) hide(); } else if (!playing && away) back(xp); else if (!playing) fresh(); else onMachine();   // counting down already: no time for a walk through the light
     }
     /** New scores, or a class game that opened or closed. */
     function fresh() {
@@ -246,7 +250,7 @@ export function makeHall(o) {
     /** The 3D stopped (taken away, or too slow here). Whatever was being opened still opens, on the normal page. */
     function fall(why) { const g = going, was = away; leave(why); if (g && !was) run(g.id, g.k); }
     function close() {
-        if (dead) return; dead = true; tvStop(); clearTimeout(toasting); ends.forEach((f) => f()); if (hall) { comfort.tier = hall.info().tier; hall.stop(); } hall = null; root.remove(); body.classList.remove("hl-on");
+        if (dead) return; dead = true; tvStop(); machine.end(); clearTimeout(toasting); ends.forEach((f) => f()); if (hall) { comfort.tier = hall.info().tier; hall.stop(); } hall = null; root.remove(); body.classList.remove("hl-on");
     }
     function leave(why) {
         if (dead) return; close(); if (!why) { const c = el("div"); c.style.cssText = "position:fixed;inset:0;z-index:55"; body.append(c); setTimeout(() => c.remove(), 420); }   // the second click of a double click on Leave lands on nothing
