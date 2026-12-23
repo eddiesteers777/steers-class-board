@@ -55,15 +55,17 @@ import * as Buddy from "./buddy.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { meFacts } from "./hubMe.js?v=7";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=12";   // Dec 16: Fact Blitz as an Arcade game
-import { cabCard, dressCabs, CABS } from "./cabCard.js?v=3";
-import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=16";
-import { makeClimb } from "./hubClimb.js?v=8";   // Dec 22: The Climb, fresh questions on the class's standards
-import { makeHunt } from "./hubHunt.js?v=5";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=7";   // Dec 22: Depth Finder, prompts with many right answers
+import { cabCard, dressCabs, CABS } from "./cabCard.js?v=5";
+import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=17";
+import { makeClimb } from "./hubClimb.js?v=10";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=7";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
+import { makeDepth } from "./hubDepth.js?v=9";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
+import { SOLO } from "./soloGames.js?v=1";   // Dec 23: class games played alone or raced (Crow's Nest)
+import { makeSolo } from "./hubSolo.js?v=2";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
-import { makeRooms } from "./hubRooms.js?v=8";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeRooms } from "./hubRooms.js?v=9";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -99,8 +101,8 @@ const today = () => new Date().toISOString().slice(0, 10);   // the server count
 const TG_POLL = 20e3, TG_WAIT = 3e3;
 /* The rounds the server takes (functions-hub/core.js ARCADE.games; Dec 18: the board games too). Anything else in the
    waiting list (an old or broken entry) is never sent. */
-const SENDS = ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path"];
-const LOGGED = ["climb", "signal", "slip", "depth", "path"];   // these keep a record by standard
+const SENDS = ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path", ...Object.keys(SOLO)];
+const LOGGED = ["climb", "signal", "slip", "depth", "path", ...Object.keys(SOLO)];   // these keep a record by standard
 const sendable = (r) => SENDS.includes(r.g);
 /** A board round practising facts earns at the Fact Blitz rate (1 a right answer); every other round at 5. */
 const factRound = (r) => !!r.p && !gameRate(r.p);
@@ -111,7 +113,7 @@ const GAMES = [
     { g: "golf", t: "Slope Golf", tag: "Slope", d: "Aim with rise over run and sink the ball.", unit: "Hole" },
     { g: "bridge", t: "Balance Bridge", tag: "Equations", d: "Find the x that keeps both sides even, plank by plank.", unit: "Plank" },
 ];
-const MACHINES = { climb: "The Climb", signal: "Signal Finder", slip: "Spot the Slip", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid", golf: "Slope Golf", bridge: "Balance Bridge", blitz: "Fact Blitz", duel: "Play a classmate" };   // the names on their signs
+const MACHINES = { climb: "The Climb", signal: "Signal Finder", slip: "Spot the Slip", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid", golf: "Slope Golf", bridge: "Balance Bridge", blitz: "Fact Blitz", duel: "Play a classmate", ...Object.fromEntries(Object.entries(SOLO).map(([k, x]) => [k, x.t])) };   // the names on their signs
 const ART = {
     blitz: '<svg viewBox="0 0 200 110" aria-hidden="true"><circle cx="150" cy="55" r="34" fill="none" stroke="rgba(185,211,238,.25)" stroke-width="8"/><path d="M150 21a34 34 0 0 1 32 45" fill="none" stroke="#F2B33D" stroke-width="8" stroke-linecap="round"/><path d="M150 55V33M150 55l12 8" stroke="#B9D3EE" stroke-width="4" stroke-linecap="round"/><rect x="14" y="22" width="88" height="32" rx="8" fill="#B9D3EE"/><text x="58" y="44" font-size="17" font-weight="800" text-anchor="middle" fill="#081B45" font-family="sans-serif">7 × 8</text><rect x="14" y="62" width="88" height="32" rx="8" fill="#F2B33D"/><text x="58" y="84" font-size="17" font-weight="800" text-anchor="middle" fill="#3A2A00" font-family="sans-serif">√81</text></svg>',
     golf: '<svg viewBox="0 0 200 110" aria-hidden="true"><defs><pattern id="arg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(185,211,238,.18)"/></pattern></defs><rect width="200" height="110" fill="url(#arg)"/><path d="M20 95 168 26" stroke="#F2B33D" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/><circle cx="20" cy="95" r="7" fill="#fff"/><path d="M168 30v-26l18 7-18 7" fill="#F2B33D" stroke="#F2B33D" stroke-width="2" stroke-linejoin="round"/><ellipse cx="168" cy="30" rx="10" ry="3.5" fill="#030a1c"/></svg>',
@@ -125,7 +127,7 @@ export function makeArcade(ctx) {
        classmates' boards never saw it while they kept playing. Now a finished round or Fact Blitz run saves within a
        minute (SAVE_GAP), waiting for a moment between holes so nothing jumps while they answer. */
     const SAVE_GAP = 60e3;
-    const midPlay = () => walking || (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || climb.busy() || signal.busy() || slip.busy() || depth.busy() || !!(rooms && rooms.busy());
+    const midPlay = () => walking || (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || climb.busy() || signal.busy() || slip.busy() || depth.busy() || !!soloOn() || !!(rooms && rooms.busy());
     function saveSoon() {
         if (saveT || ctx.demo || over) return;
         saveT = setTimeout(function go() {
@@ -133,6 +135,8 @@ export function makeArcade(ctx) {
             saveT = 0; if (waiting()) flush(false);
         }, Math.max(1500, lastSave + SAVE_GAP - Date.now()));
     }
+    /** The class game being played alone or raced, if one is. */
+    const soloOn = () => Object.values(solos).find((s) => s.active()) || null, stopSolo = () => Object.values(solos).forEach((s) => s.stop());
     function cleanPend(p) {
         const runsOf = (o) => (o && Array.isArray(o.runs) ? o.runs.filter((r) => r && typeof r === "object") : []).slice(-20);
         const fbOf = (o) => (o && Array.isArray(o.fb) ? o.fb : []).filter((x) => x && typeof x.set === "string" && Array.isArray(x.lg)).slice(-6);
@@ -219,8 +223,9 @@ export function makeArcade(ctx) {
         given: () => { const g = B.data && !B.data.off ? B.data.dive : null; if (!g || !g.s) return null; const b = (((ar().g || {}).depth || {}).by || {})[g.s]; return { std: g.s, done: !!(b && b.d && b.d >= new Date(+g.at || 0).toISOString().slice(0, 10)) || keptRuns().some((r) => r.g === "depth" && r.std === g.s && r.n >= 7) }; },
         xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g + r, b).xp - xpFor(g, b).xp; } };
     const climb = makeClimb(stdCtx), signal = makeHunt(stdCtx, "signal"), slip = makeHunt(stdCtx, "slip"), depth = makeDepth(stdCtx);
+    const solos = Object.fromEntries(Object.keys(SOLO).map((id) => [id, makeSolo(Object.assign({ nm: ctx.nm }, stdCtx), id)]));
     /* Dec 18: rooms students start themselves (js/hubRooms.js); only where the page can reach the server's room calls */
-    const rooms = typeof ctx.room === "function" ? makeRooms({ call: ctx.room, blitz, nm: ctx.nm, lk: ctx.lk, redraw: () => ctx.redraw(), el, btn, icon }) : null;
+    const rooms = typeof ctx.room === "function" ? makeRooms({ call: ctx.room, blitz, solos, nm: ctx.nm, lk: ctx.lk, redraw: () => ctx.redraw(), el, btn, icon }) : null;
     /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
     function daily() {
         const d = B.data && B.data.daily; if (!d || !d.set) return null;
@@ -268,7 +273,7 @@ export function makeArcade(ctx) {
     const tgLocal = (at) => performance.now() + (at - (Date.now() + T.off));
     function tgSchedule() {
         clearTimeout(T.timer); T.timer = 0;
-        const fast = T.joined || T.armed, inLobby = !G && !blitz.active() && !boards.active() && !climb.active() && !signal.active() && !slip.active() && !depth.active();
+        const fast = T.joined || T.armed, inLobby = !G && !blitz.active() && !boards.active() && !climb.active() && !signal.active() && !slip.active() && !depth.active() && !soloOn();
         if (over || !tgOn() || !(fast || inLobby)) return;
         T.timer = setTimeout(() => { if (document.visibilityState === "visible") tgCheck(false); else tgSchedule(); }, fast ? TG_WAIT : TG_POLL);
     }
@@ -308,7 +313,7 @@ export function makeArcade(ctx) {
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
             const css = Promise.all(["css/hall.css?v=3", "css/cabplay.css?v=1"].map((href) => new Promise((ok, no) => { if (document.querySelector('link[data-hall="' + href + '"]')) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.hall = href; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); })));   // the hall's looks, and the machine's round a game being played (js/cabPlay.js)
-            const [m] = await Promise.all([import("./hallPage.js?v=7"), css]); hallBusy = false;
+            const [m] = await Promise.all([import("./hallPage.js?v=9"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "" }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
@@ -329,11 +334,11 @@ export function makeArcade(ctx) {
         waiting: () => (state === "held" ? "It's kept on this Chromebook and saves next time the hub is open." : state === "fail" ? "Not saved yet. It tries again in a minute." : waiting() && pendingXp() ? "It saves by itself." : ""),
         tg: () => { const open = T.st === "lobby" || T.st === "count"; return { open: open && !T.joined, t: "Fact Blitz with your class: " + shortName(T.set), n: kids() + (kids() === 1 ? " student has" : " students have") + " joined. Everyone starts together.", kids: kids(), msg: T.msg, busy: !!(T.busy && T.join), joined: T.joined || T.armed, soon: T.armed || (T.st === "count" && !!T.at) }; },
         /** The games with no machine in the hall yet, for its Game list: the page's own cabinets, and their own Play. */
-        more: () => [climb.card(false, best("climb")), ...newCabs()].filter(Boolean).map((c) => ({ t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })),
-        /** The machine they are playing on (js/cabPlay.js), or null: Depth Finder is full screen, and the Store isn't a game. In the order pageNow looks. */
+        more: () => [climb.card(false, best("climb")), ...newCabs(), ...soloCabs()].filter(Boolean).map((c) => ({ t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })),
+        /** The machine they are playing on (js/cabPlay.js), or null: Depth Finder is full screen (and so are the class games played alone), and the Store isn't a game. In the order pageNow looks. */
         game() {
             if (ctx.mine && ctx.mine.over()) return null;
-            const id = climb.active() ? "climb" : signal.active() ? "signal" : slip.active() ? "slip" : depth.active() ? "" : boards.active() ? boards.now() : blitz.active() ? (rooms && rooms.active() ? "duel" : "blitz") : rooms && rooms.active() ? "duel" : T.joined ? "blitz" : G ? G.g : "";
+            const id = climb.active() ? "climb" : signal.active() ? "signal" : slip.active() ? "slip" : depth.active() || soloOn() ? "" : boards.active() ? boards.now() : blitz.active() ? (rooms && rooms.active() ? "duel" : "blitz") : rooms && rooms.active() ? "duel" : T.joined ? "blitz" : G ? G.g : "";
             return id ? { id, t: MACHINES[id], c: id === "duel" ? "#FF7FB0" : CABS[id][0] } : null;
         },
         /** What a machine says and opens. The words are the page's own. */
@@ -353,6 +358,8 @@ export function makeArcade(ctx) {
 
     /** Signal Finder and Spot the Slip: their cabinets, for a class they have something for. */
     const newCabs = () => [signal.card(best("signal")), slip.card(best("slip"))].filter(Boolean);
+    /** Dec 23: class games played alone (js/soloGames.js), for a class with standards marked. */
+    const soloCabs = () => Object.values(solos).map((s) => s.card(best(s.id))).filter(Boolean);
 
     /* ---------- the lobby ---------- */
     function lobby() {
@@ -380,7 +387,7 @@ export function makeArcade(ctx) {
 
         const pickG = dl || (B.data && B.data.climb) ? "" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge", cabs = el("div", "ar-cabs");
         const cc = climb.card(!dl, best("climb")); if (cc) cabs.append(cc);
-        const dc = depth.card(deepest()); if (dc) cabs.append(dc);
+        const dc = depth.card(deepest()); if (dc) cabs.append(dc); cabs.append(...soloCabs());
         cabs.append(...newCabs());
         GAMES.forEach((x) => {
             const b = best(x.g); cabs.append(cabCard({ id: x.g, t: x.t, tag: x.tag, d: x.d, best: b.n ? "Best: " + b.b + " in a row" : "", art: ART[x.g], hot: x.g === pickG, ribbon: x.g === pickG ? "Today's pick" : "", open: () => startGame(x.g) }));
@@ -719,10 +726,10 @@ export function makeArcade(ctx) {
         }
     });
 
-    const pageNow = () => (climb.active() ? climb.view() : signal.active() ? signal.view() : slip.active() ? slip.view() : depth.active() ? depth.view() : boards.active() ? boards.view() : blitz.active() ? blitz.view() : rooms && rooms.active() ? rooms.view() : T.joined ? tgWaitView() : G ? gameView() : lobby());
+    const pageNow = () => (climb.active() ? climb.view() : signal.active() ? signal.view() : slip.active() ? slip.view() : depth.active() ? depth.view() : soloOn() ? soloOn().view() : boards.active() ? boards.view() : blitz.active() ? blitz.view() : rooms && rooms.active() ? rooms.view() : T.joined ? tgWaitView() : G ? gameView() : lobby());
     const api = {
         view: () => { const v = pageNow(); if (hall) { const p = api.inGame() || !!(ctx.mine && ctx.mine.over()), xp = earned; if (!p) earned = 0; hall.sync(p, xp); } return v; },   // a game opened from the hall has the page (and so does the Store or Make it yours); when it is over the hall comes back with what it earned
-        inGame: () => !!G || blitz.active() || T.joined || boards.active() || climb.active() || signal.active() || slip.active() || depth.active() || !!(rooms && rooms.active()),
+        inGame: () => !!G || blitz.active() || T.joined || boards.active() || climb.active() || signal.active() || slip.active() || depth.active() || !!soloOn() || !!(rooms && rooms.active()),
         playing: () => !!midPlay() || !!(hall && !api.inGame()),   // walking the hall too: a level-up card waits until they are back on the page
         pendingXp,
         /** Leaving the Arcade (another tab, sign out), or keepalive when the page is hidden: send what is kept. */
@@ -730,7 +737,7 @@ export function makeArcade(ctx) {
             if (!keepalive) closeHall();
             if (!keepalive) { clearTimeout(T.timer); T.timer = 0; T.joined = false; T.armed = false; if (rooms) rooms.leave(); }
             if (!keepalive) blitz.stop();   // a Fact Blitz run cut short counts what was answered
-            if (!keepalive) { climb.stop(); signal.stop(); slip.stop(); depth.stop(); }   // The Climb: the questions done so far count
+            if (!keepalive) { climb.stop(); signal.stop(); slip.stop(); depth.stop(); stopSolo(); }   // The Climb: the questions done so far count
             if (!keepalive) boards.stop();   // a board game: the questions since its last round count; the board is kept
             if (!keepalive) { if (G && !G.over && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; } G = null; }   // a round half done counts when they leave it
             return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
@@ -748,7 +755,7 @@ export function makeArcade(ctx) {
         /** Back into the hall, at the place they left it from. */
         walk: (at) => walkAround(at), canWalk: hallOk,
         /** Dec 22: this student is done here (signed out, or someone else signed in). Nothing more is sent from this one; what is kept waits for their next visit. */
-        stop() { closeHall(); depth.stop(); over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },
+        stop() { closeHall(); depth.stop(); stopSolo(); over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },
     };
     return api;
 }

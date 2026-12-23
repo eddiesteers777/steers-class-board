@@ -5,7 +5,7 @@
 ========================================== */
 import * as M from "./wickMap.js?v=1";
 import { loadArt, makeWorld, makeWalkers, makeBits } from "./wickWorld.js?v=1";
-import { makeKids } from "./wickKids.js?v=2";
+import { makeKids } from "./wickKids.js?v=3";
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 let V = null;   // the picture, kept while the board redraws round it

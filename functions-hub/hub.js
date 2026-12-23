@@ -49,6 +49,8 @@
        rOpen {s, cap, set}         -> a room (Dec 18): { st, set, at, cap, code, host, nms, sc, in, me, now }   cap 2 (1v1) or 6 (group)
        rJoin {s, code}             -> the same, or { bad }   room {k, code, nm} the waiting check (by the link, cached)
        rStart {s}, rScore {s, code, lg}, rLeave {s, code}   the host's Start, their run's right answers once, leave or close
+       rLive {s, code, v, h, l, lk}   Dec 23, a race in an Arcade game: where this racer is (core.js roomLive) -> the room, with lv { name: [points, how far, lap, look] };
+                                     its rScore sends {v, q} (points, and 1 or 0 for each answer) in place of lg
        buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy; an extra also needs its level); wear {s, kind, id|null} the same
        work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
@@ -517,11 +519,11 @@ export function makeHub(store, opts = {}) {
         async rOpen(d) {
             const { x } = await sessionOf(d.s);
             await roomOk(x.uid, x.per, x);
-            if (!K.okCap(d.cap) || !K.BLITZ_SETS.includes(d.set)) no("invalid-argument", "Pick 1v1 or a group, and a Fact Blitz set.");
+            if (!K.okCap(d.cap) || !K.okRoomSet(d.set)) no("invalid-argument", "Pick 1v1 or a group, and what to play.");
             const path = "hubRooms/" + x.kid, t = now(), mine = K.roomState(await store.get(path), t);
             if (mine.st === "count" || mine.st === "run") no("failed-precondition", "Finish the game you're in first.");
             // Dec 21: classmates' scores land a second or two after the minute; a new room would wipe them
-            if (mine.st === "done" && t < mine.at + K.ROOM.run + 8e3 && mine.nms.some((n) => !Object.prototype.hasOwnProperty.call(mine.sc, n))) no("failed-precondition", "Your last game is still counting scores. Try again in a few seconds.");
+            if (mine.st === "done" && t < mine.at + K.roomRun(mine.set) + 8e3 && mine.nms.some((n) => !Object.prototype.hasOwnProperty.call(mine.sc, n))) no("failed-precondition", "Your last game is still counting scores. Try again in a few seconds.");
             let code = "";
             for (let i = 0; i < 6 && !code; i++) {
                 const c = String(randomBytes(2).readUInt16BE(0) % 9000 + 1000);
@@ -570,11 +572,22 @@ export function makeHub(store, opts = {}) {
             if (!K.okCode(d.code)) no("invalid-argument", "That room isn't right.");
             const r = await roomOf(x.uid, x.per, d.code, 0);
             if (!r) return { st: "none", now: now() };
+            if (K.isSolo(r.data.set)) {   // Dec 23: a race in an Arcade game. Its points are kept to what their right answers could earn.
+                const set = r.data.set, v = Math.min(K.soloCap(set, d.q), Math.max(0, Math.floor(+d.v || 0))), doc = await store.tx("hubRooms/" + r.id, (cur) => { const nx = K.roomScore(cur, x.nm, v, now(), d.early ? 0 : undefined); return { data: nx, out: nx || cur }; });
+                roomCache.delete(x.uid + "|" + x.per + "|" + d.code); return K.roomView(K.roomState(doc, now()), x.nm, now());
+            }
             const [run] = K.cleanBlitz([{ set: r.data.set, id: "room" + d.code, lg: d.lg }]), sc = run ? K.scoreBlitz(run) : { ok: false, r: 0, total: 0 };
             const right = sc.ok ? sc.r : 0, took = sc.ok ? sc.total : run ? K.ROOM.run : 0;
             const doc = await store.tx("hubRooms/" + r.id, (cur) => { const nx = K.roomScore(cur, x.nm, right, now(), took); return { data: nx, out: nx || cur }; });
             roomCache.delete(x.uid + "|" + x.per + "|" + d.code);
             return K.roomView(K.roomState(doc, now()), x.nm, now());
+        },
+        /* Dec 23: a racer reached somewhere new: save where they are, and hear where everyone else is (1 small write; the page sends one at most every 20 seconds). */
+        async rLive(d) {
+            const { x } = await sessionOf(d.s); if (!K.okCode(d.code)) return { st: "none", now: now() };
+            const r = await roomOf(x.uid, x.per, d.code, 2e3); if (!r) return { st: "none", now: now() };
+            const doc = await store.tx("hubRooms/" + r.id, (cur) => { const nx = K.roomLive(cur, x.nm, d, now()); return { data: nx, out: nx || cur }; });
+            roomCache.delete(x.uid + "|" + x.per + "|" + d.code); return K.roomView(K.roomState(doc, now()), x.nm, now());
         },
         async rLeave(d) {
             const { x } = await sessionOf(d.s);

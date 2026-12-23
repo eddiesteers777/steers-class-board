@@ -5,7 +5,7 @@
    Play a classmate has a wider glass, so its run() makes its own picture WIDE; everything here measures the picture it is given.
    MAKERS[stop id](color) -> run(g, t): draws the picture at t seconds. at(yes): someone is standing at the next one drawn.
    ready(g, k, title, color, t): the push into a screen, k 0..1. won(g, t, n, fed, color): after a game, n XP and the tickets out so far. */
-import * as B from "./arcadeBoards.js?v=6";
+import * as B from "./arcadeBoards.js?v=7";
 export const W = 160, H = 120, PX = '"Press Start 2P", ui-monospace, monospace';
 const WIDE = 296;   // the two-player machine's picture: as wide as its glass, or its letters would stretch
 const NAVY = "#0B2559", PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", AMBER = "#F2B33D", GREEN = "#46D08A", PINK = "#F28CB8";

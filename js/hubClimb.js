@@ -9,11 +9,11 @@
    ctx: { key, lk(), cl() (their record, waiting rounds included), ft(), stds(), add(run), xpFor(rights), redraw() }
 ========================================== */
 import * as C from "./climbCore.js?v=2";
-import * as Buddy from "./buddy.js?v=3";
+import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { mathText } from "./vaultCore.js?v=80";
 import { withFigures } from "./figures.js?v=4";
-import { cabCard } from "./cabCard.js?v=3";
+import { cabCard } from "./cabCard.js?v=5";
 
 /* Used by js/hubHunt.js too: el, btn, ls, icon, math, today, listOf. */
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

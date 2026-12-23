@@ -365,13 +365,21 @@ export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcO
     period with the Wardrobe (the Store and Make it yours) closed. Open unless the teacher closed it. */
 export const wardOn = (teach, per) => !(teach && teach.wardOff && typeof teach.wardOff === "object" && teach.wardOff[per] === true);
 export const wardOffOf = (teach) => { const o = {}; const a = teach && teach.wardOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
-export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
+export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path", "mast"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
 /** Dec 18: the board games and the most each board's best can be (rows on one 10 × 16 grid, kept to 99; a 4 × 4 merge
     board's biggest tile is 2^17; an 8 × 8 Safe Grid has 54 safe squares). GAME_PRACTICE earns the full 5 a right answer. */
 export const BOARDS = { drop: 99, merge: 17, grid: 54 };
 export const GAME_PRACTICE = ["golf", "bridge"];
 /** Dec 22: games that send a log of what each question was on (cleanClimbLog) and keep a record by standard (kids[key].cl). */
-export const LOGGED = ["climb", "signal", "slip", "depth", "path"];
+export const LOGGED = ["climb", "signal", "slip", "depth", "path", "mast"];
+/** Dec 23 (Eddie: "I want this game to also be in the arcade as well so players can play it individually or vs"): the class games
+    a student can also play on their own (js/soloGames.js has the same keys). Each needs its key in ARCADE.games and LOGGED, and a line here:
+    max: the best score one visit can have; run: how long a race lasts; per, free: the most points one right answer can be worth, and
+    what they start with (Crow's Nest: 9 jumps at up to 40 feet each, and the pearls and bells on the way). */
+export const SOLO = { mast: { max: 20000, run: 4 * 60e3, per: 450, free: 500 } };
+export const isSolo = (g) => typeof g === "string" && Object.prototype.hasOwnProperty.call(SOLO, g);
+/** The most a race score can be: what their right answers could buy. q: the log of what they answered. */
+export const soloCap = (g, q) => Math.min(SOLO[g].max, SOLO[g].free + SOLO[g].per * (Array.isArray(q) ? q : []).slice(0, 200).filter((x) => x === 1).length);
 /** Depth Finder (js/depthCore.js): the bottom of the ocean, and the most one prompt is worth (5,000 feet and a tenth more for a quick first try). */
 export const DIVE_MAX = 35876, DIVE_ONE = 5500;
 /** The dive a teacher gave a period (hubTeach/{uid}.dive): { s: the standard, at } or null. */
@@ -527,7 +535,7 @@ export function cleanAr(a) {
     ARCADE.games.forEach((g) => {
         const x = a.g && a.g[g]; if (!x || typeof x !== "object") return;
         out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) };
-        if (BOARDS[g]) out.g[g].bt = int(x.bt, BOARDS[g]);
+        if (BOARDS[g]) out.g[g].bt = int(x.bt, BOARDS[g]); if (isSolo(g)) out.g[g].bt = int(x.bt, SOLO[g].max);
         if (g === "climb" || g === "depth") out.g[g].ft = int(x.ft, 1e8);
         if (g === "depth" && x.by && typeof x.by === "object" && !Array.isArray(x.by)) { const by = {}; Object.keys(x.by).filter(okStd).slice(0, CLIMB.stds).forEach((s) => { const b = diveBest(a, s); if (b.ft || b.d) by[s] = b; }); if (Object.keys(by).length) out.g[g].by = by; }
     });
@@ -541,7 +549,7 @@ export const factRun = (x) => !!BOARDS[x.g] && !GAME_PRACTICE.includes(x.p);
     A board round also needs what it practised (p), and its board best (bt) is kept to what that board can hold. */
 export function cleanRuns(runs) {
     return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g) && (!BOARDS[x.g] || okPractice(x.p))).map((x) => {
-        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).filter((y) => x.g !== "path" || PATH_CODE.test(y[0])).slice(0, x.g === "depth" ? 7 : x.g === "path" ? 8 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * DIVE_ONE)), ...(okStd(x.std) && q.every((y) => y[0] === "Depth " + x.std) ? { std: x.std } : {}) } : {}) }; }
+        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).filter((y) => x.g !== "path" || PATH_CODE.test(y[0])).slice(0, x.g === "depth" ? 7 : x.g === "path" ? 8 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(isSolo(x.g) ? { bt: int(x.bt, SOLO[x.g].max) } : {}), ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * DIVE_ONE)), ...(okStd(x.std) && q.every((y) => y[0] === "Depth " + x.std) ? { std: x.std } : {}) } : {}) }; }
         const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
         return BOARDS[x.g] ? { g: x.g, p: x.p, n, r, st, hi, bt: int(x.bt, BOARDS[x.g]) } : { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);
@@ -715,7 +723,7 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
     runs.forEach((x) => {
         const g = ar.g[x.g] || (ar.g[x.g] = BOARDS[x.g] ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 });
         g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r;
-        if (BOARDS[x.g]) g.bt = Math.max(g.bt || 0, x.bt || 0);
+        if (BOARDS[x.g] || isSolo(x.g)) g.bt = Math.max(g.bt || 0, x.bt || 0);
         if (LOGGED.includes(x.g)) { const c = climbApply(kid.cl, x.q, day); kid.cl = c.cl; if (x.g === "path") kid.mp = lampsAfter(kid.mp, x.q); if (x.g === "climb") g.ft = (g.ft || 0) + c.ft; if (x.g === "depth") { g.ft = Math.max(g.ft || 0, x.ft || 0); if (x.std && ((g.by || {})[x.std] || Object.keys(g.by || {}).length < CLIMB.stds)) { const b = diveBest(ar, x.std); g.by = Object.assign({}, g.by, { [x.std]: { ft: Math.max(b.ft, x.ft || 0), d: x.n >= 7 ? day : b.d } }); } } }
         if (factRun(x)) factRight += factXp(x.r, cold(x.p)); else right += x.r;
     });
@@ -963,19 +971,23 @@ export function tgJoin(doc, nm, t, teach) {
    A room in the lobby closes itself after 10 minutes. ---------- */
 export const ROOM = { life: 10 * 60e3, run: 60e3, tail: 45e3, lead: 8e3, caps: [2, 6], scoreMax: 200 };
 export const okCap = (n) => ROOM.caps.includes(n);
-const NO_ROOM = { st: "none", set: "", at: 0, o: 0, cap: 0, host: "", code: "", nms: [], sc: {}, tch: "" };
+/** What a room can play: a Fact Blitz set, or (Dec 23) a game from the Arcade raced on the same clock. */
+export const okRoomSet = (s) => BLITZ_SETS.includes(s) || isSolo(s);
+export const roomRun = (set) => (isSolo(set) ? SOLO[set].run : ROOM.run);
+const NO_ROOM = { st: "none", set: "", at: 0, o: 0, cap: 0, host: "", code: "", nms: [], sc: {}, lv: {}, tch: "" };
 /** Where a room stands at time t: none | lobby | count | run | done. */
 export function roomState(doc, t) {
     const d = doc && typeof doc === "object" ? doc : {}, o = +d.o || 0, at = +d.at || 0, cap = okCap(d.cap) ? d.cap : 0;
-    const set = BLITZ_SETS.includes(d.set) ? d.set : "", host = okName(d.host) ? d.host : "", code = okCode(d.code) ? d.code : "";
-    if (!o || !set || !cap || !host || !code || t < o - 60e3 || t > o + ROOM.life + (at ? ROOM.run + ROOM.tail : 0)) return NO_ROOM;
-    const st = !at ? "lobby" : t < at ? "count" : t < at + ROOM.run ? "run" : t < at + ROOM.run + ROOM.tail ? "done" : "none";
+    const set = okRoomSet(d.set) ? d.set : "", RUN = roomRun(set), host = okName(d.host) ? d.host : "", code = okCode(d.code) ? d.code : "";
+    if (!o || !set || !cap || !host || !code || t < o - 60e3 || t > o + ROOM.life + (at ? RUN + ROOM.tail : 0)) return NO_ROOM;
+    const st = !at ? "lobby" : t < at ? "count" : t < at + RUN ? "run" : t < at + RUN + ROOM.tail ? "done" : "none";
     if (st === "none") return NO_ROOM;
     const nms = (Array.isArray(d.in) ? d.in : []).filter(okName).slice(0, cap), sc = {};
     const raw = d.sc && typeof d.sc === "object" ? d.sc : {};
-    nms.forEach((n) => { const v = Math.floor(+raw[n]); if (Object.prototype.hasOwnProperty.call(raw, n) && isFinite(v) && v >= 0) sc[n] = Math.min(ROOM.scoreMax, v); });
+    nms.forEach((n) => { const v = Math.floor(+raw[n]); if (Object.prototype.hasOwnProperty.call(raw, n) && isFinite(v) && v >= 0) sc[n] = Math.min(isSolo(set) ? SOLO[set].max : ROOM.scoreMax, v); });
+    const lv = {}, rl = isSolo(set) && d.lv && typeof d.lv === "object" ? d.lv : {}; nms.forEach((n) => { const x = Object.prototype.hasOwnProperty.call(rl, n) ? rl[n] : null; if (Array.isArray(x)) lv[n] = [int(x[0], SOLO[set].max), int(x[1], SOLO[set].max), int(x[2], 99), typeof x[3] === "string" ? x[3].slice(0, 90) : ""]; });
     const tch = okName(d.tch) && nms.includes(d.tch) ? d.tch : "";   // Dec 18: the teacher's name, when the teacher is in
-    return { st, set, at, o, cap, host, code, nms, sc, tch };
+    return { st, set, at, o, cap, host, code, nms, sc, lv, tch };
 }
 /** A new room. -> the document to write */
 export function roomNew(uid, per, host, code, cap, set, t, teach) {
@@ -1012,15 +1024,21 @@ export function roomStart(doc, nm, t) {
 /** A player's right answers, once, after the run has ended (5 seconds' slack for a slow clock). ms: the time their
  *  answers took, added up; a player who stopped early posts right away, as long as that much time has passed (Dec 21;
  *  before, their score was refused and everyone else waited). -> the new doc or null */
-export function roomScore(doc, nm, right, t, ms = ROOM.run) {
-    const s = roomState(doc, t);
-    if (!(s.st === "run" || s.st === "done") || t < s.at + Math.min(ROOM.run, Math.max(0, +ms || 0)) - 5e3 || !s.nms.includes(nm) || Object.prototype.hasOwnProperty.call(s.sc, nm)) return null;
-    const r = Math.max(0, Math.min(ROOM.scoreMax, Math.floor(+right || 0)));
+export function roomScore(doc, nm, right, t, ms) {
+    const s = roomState(doc, t), RUN = roomRun(s.set); if (ms == null) ms = RUN;
+    if (!(s.st === "run" || s.st === "done") || t < s.at + Math.min(RUN, Math.max(0, +ms || 0)) - 5e3 || !s.nms.includes(nm) || Object.prototype.hasOwnProperty.call(s.sc, nm)) return null;
+    const r = Math.max(0, Math.min(isSolo(s.set) ? SOLO[s.set].max : ROOM.scoreMax, Math.floor(+right || 0)));
     return Object.assign({}, doc, { sc: Object.assign({}, s.sc, { [nm]: r }) });
+}
+/** Dec 23: where a racer is now (a game from the Arcade): points, how far along, which lap, their look. Only while the race is on, and never backwards. -> the new doc or null */
+export function roomLive(doc, nm, x, t) {
+    const s = roomState(doc, t); if (s.st !== "run" || !isSolo(s.set) || !s.nms.includes(nm) || !x || typeof x !== "object") return null;
+    const m = SOLO[s.set].max, was = s.lv[nm] || [0, 0, 0, ""], v = [int(x.v, m), int(x.h, m), int(x.l, 99), typeof x.lk === "string" ? x.lk.slice(0, 90) : was[3]]; if (v[0] < was[0]) return null;
+    return Object.assign({}, doc, { lv: Object.assign({}, s.lv, { [nm]: v }) });
 }
 /** What a player's page sees: names in the room and, once the run ends, the right answers. */
 export function roomView(s, nm, t) {
-    return { st: s.st, set: s.set, at: s.at, cap: s.cap, code: s.code, host: s.host, nms: s.nms, sc: s.st === "done" || s.st === "run" ? s.sc : {}, in: s.nms.includes(nm), me: s.host === nm, tch: s.tch || "", now: t };
+    return { st: s.st, set: s.set, at: s.at, cap: s.cap, code: s.code, host: s.host, nms: s.nms, sc: s.st === "done" || s.st === "run" ? s.sc : {}, ...(isSolo(s.set) ? { lv: s.lv } : {}), in: s.nms.includes(nm), me: s.host === nm, tch: s.tch || "", now: t };
 }
 
 /* ---------- Dec 17: hub hours (Eddie: "a lock on all those features other than completing assignments ... at specific
