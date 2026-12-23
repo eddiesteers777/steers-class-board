@@ -13,7 +13,7 @@ import { AIR, SUNNY, LAMP, picture } from "./coastLight.js?v=1";
 const { cross, sub, unit, dot, mul, len, WORLD, TAU } = G;
 const N = 512;
 /** Each surface (land is sand with turf growing over it: for those shapes g.b says how much is sand, 0 to 1): where it is in the picture, how big one tile of it is, how rough (0 a mirror, 1 chalk), how deep its relief looks, how much it shines. */
-export const KINDS = { wood: [0, 74, 0.62, 0.62, 0.5], paint: [1, 96, 0.42, 0.34, 0.6], brick: [2, 150, 0.7, 0.8, 0.35], stone: [3, 90, 0.6, 0.55, 0.4], sand: [4, 130, 0.95, 0.62, 0.12], turf: [5, 84, 0.9, 1.4, 0.15], rock: [6, 120, 0.72, 1.15, 0.35], bark: [7, 60, 0.9, 1.7, 0.15], shingle: [8, 150, 0.66, 1.7, 0.4], metal: [9, 70, 0.3, 0.45, 1.6], rope: [10, 12, 0.85, 1.4, 0.2], cloth: [11, 60, 0.9, 0.5, 0.15], land: [4, 130, 0.95, 0.62, 0.12], smooth: [9, 260, 0.38, 0.15, 0.8], glass: [9, 400, 0.05, 0.02, 1.6] };
+export const KINDS = { wood: [0, 74, 0.62, 0.62, 0.5], paint: [1, 96, 0.42, 0.2, 0.55], brick: [2, 150, 0.7, 0.8, 0.35], stone: [3, 90, 0.6, 0.55, 0.4], sand: [4, 130, 0.95, 0.62, 0.12], turf: [5, 84, 0.9, 1.4, 0.15], rock: [6, 120, 0.72, 1.15, 0.35], bark: [7, 60, 0.9, 1.7, 0.15], shingle: [8, 150, 0.66, 1.7, 0.4], metal: [9, 70, 0.3, 0.45, 1.6], rope: [10, 12, 0.85, 1.4, 0.2], cloth: [11, 60, 0.9, 0.5, 0.15], land: [4, 130, 0.95, 0.62, 0.12], marble: [3, 130, 0.5, 0.12, 0.5], smooth: [9, 260, 0.38, 0.15, 0.8], glass: [9, 400, 0.05, 0.02, 1.6] };
 const NAMES = Object.keys(KINDS);
 
 /* ---------- shapes that know where they are on their material: g.q holds, for each point, how far along and up it is ---------- */
@@ -65,7 +65,7 @@ export function join(list) {
 /** Say what a shape is made of. size: how big a tile is, if not the usual. A round shape gets a whole number of tiles round it, so there is no seam. */
 export function made(kind, g, size) {
     const [, S0] = KINDS[kind], n = NAMES.indexOf(kind); if (!g.q) flatQ(g); const s = size || S0, V = g.p.length / 3, k = new Float32Array(V * 4), sx = g.round ? Math.max(1, Math.round(g.round / s)) / g.round : 1 / s;
-    for (let i = 0; i < V; i++) { k[i * 4] = g.q[i * 2] * sx; k[i * 4 + 1] = g.q[i * 2 + 1] / s; k[i * 4 + 2] = n; k[i * 4 + 3] = g.b ? g.b[i] : 1; } g.k = k; return g;
+    for (let i = 0; i < V; i++) { k[i * 4] = g.q[i * 2] * sx; k[i * 4 + 1] = g.q[i * 2 + 1] / s; k[i * 4 + 2] = n; k[i * 4 + 3] = g.b ? g.b[i] : 1; if (kind === "paint") { const a = k[i * 4]; k[i * 4] = k[i * 4 + 1]; k[i * 4 + 1] = a; } } g.k = k; return g;
 }
 /**
  * A shape that came in one piece and says nothing about what it is made of (js/pathIsles.js): what each point is made of is told by its color, and its picture is laid on
@@ -119,13 +119,22 @@ vec2 b=(t.ba-.502)*2.*H.z;vec3 N=normalize(g+(tu*b.x+tv*b.y)*im*1.35);float dep=
 vec3 a=cc*(t.r*2.);a*=vec3(1.)+vec3(.34,.02,-.4)*(t.g-.502);float rough=clamp(H.y+(.5-t.r)*.5,.04,1.);
 if(H.x==0.||H.x==4.||H.x==6.){float wet=smoothstep(-20.,-44.,w.y);a*=1.-.45*wet;rough=mix(rough,.16,wet);}
 gl_FragColor=done(lit(a,N,g,e,w,rough,H.w,ao*clamp(dep,.5,1.)),w);}` });
-    const lamp = mat({ uniforms: Object.assign({}, A), vertexShader: "attribute vec3 color;varying vec3 c,w,n;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;c=color;gl_Position=projectionMatrix*viewMatrix*p;}", fragmentShader: AIR + "varying vec3 c,w,n;void main(){vec3 e=normalize(cameraPosition-w);float f=max(0.,dot(normalize(n),e));gl_FragColor=done(c*c*(1.2+2.6*f*f),w);}" });
+    const lamp = mat({ uniforms: Object.assign({}, A), vertexShader: "attribute vec3 color;varying vec3 c,w,n;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;c=color;gl_Position=projectionMatrix*viewMatrix*p;}", fragmentShader: AIR + "varying vec3 c,w,n;void main(){vec3 e=normalize(cameraPosition-w);float f=max(0.,dot(normalize(n),e));float l=dot(c,vec3(.4));gl_FragColor=done(c*c*(1.05+1.1*f*f)+vec3(1.,.74,.46)*(.10+1.5*f*f*f*f)*l*l,w);}" });
     /** Painted pictures: signs, and windows with something behind them. glow: how much they shine by themselves. */
+    /** The rooms behind the windows: photographs of the real ones, standing a little way back, so they move behind the glass as you walk by. list: see js/coastLand.js building(). */
+    const rooms = (pic, list) => {
+        const P = [], Nn = [], R = [], B = [], D = [], Ix = []; list.forEach((q, i) => { q.at.forEach((v) => { P.push(...v); Nn.push(...q.n); R.push(...q.pic); B.push(...q.span); D.push(q.deep, q.lit); }); Ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+        const g = new T.BufferGeometry(); for (const [k, a, n] of [["position", P, 3], ["normal", Nn, 3], ["pr", R, 4], ["pb", B, 4], ["pd", D, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n)); g.setIndex(Ix); ends.push(() => g.dispose());
+        return new T.Mesh(g, mat({ side: T.DoubleSide, uniforms: Object.assign({ pic: { value: pic } }, A), vertexShader: "attribute vec4 pr,pb;attribute vec2 pd;varying vec4 r,b;varying vec2 k;varying vec3 w,n,p,o,g;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;p=position;o=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;g=normal;n=mat3(modelMatrix)*normal;r=pr;b=pb;k=pd;gl_Position=projectionMatrix*viewMatrix*q;}",
+            fragmentShader: AIR + `uniform sampler2D pic;varying vec4 r,b;varying vec2 k;varying vec3 w,n,p,o,g;void main(){vec3 d=normalize(p-o),h=p+d*(k.x/max(.18,-dot(d,g)));float s=abs(g.z)>.5?h.x:h.z;vec2 u=vec2((s-b.x)/(b.y-b.x),(h.y-b.z)/(b.w-b.z));u.x=abs(mod(u.x+1.,2.)-1.);u.y=clamp(u.y,.004,.996);u.x=clamp(u.x,.003,.997);
+vec3 c=texture2D(pic,mix(r.xy,r.zw,u)).rgb;vec3 e=normalize(cameraPosition-w),m=reflect(-e,normalize(n));float f=.05+.75*pow(1.-max(0.,dot(normalize(n),e)),4.);float t=fract((p.x+p.z+p.y*.55)*.0062);float glare=smoothstep(.0,.05,t)*smoothstep(.2,.15,t)+.6*smoothstep(.24,.27,t)*smoothstep(.33,.30,t);
+c=c*k.y+vec3(1.,.62,.28)*(k.y-1.)*(.10+.25*dot(c,vec3(.33)));gl_FragColor=done(c+airAt(normalize(vec3(m.x,abs(m.y)+.02,m.z)))*(f+glare*.10),w);}` }));
+    };
     const paint = (pic, glow = 1.15) => mat({ uniforms: Object.assign({ pic: { value: pic } }, A), vertexShader: "varying vec3 w,n;varying vec2 q;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;q=uv;gl_Position=projectionMatrix*viewMatrix*p;}", fragmentShader: AIR + `uniform sampler2D pic;varying vec3 w,n;varying vec2 q;void main(){vec3 e=normalize(cameraPosition-w),g=normalize(n);vec3 c=texture2D(pic,q).rgb;float f=.03+.5*pow(1.-max(0.,dot(g,e)),5.);vec3 m=reflect(-e,g);gl_FragColor=done(c*${glow.toFixed(2)}*(1.+c*.7)+airAt(normalize(vec3(m.x,abs(m.y)+.02,m.z)))*f,w);}` });
     /** Cloth in the wind: v of the picture place is how far from its rope a point is (js/coastLand.js, js/coastWalk.js), the sun comes through it. wt is the time. */
     const flag = mat({ side: T.DoubleSide, uniforms: Object.assign({ skin: { value: map }, wt: { value: 0 } }, A), vertexShader: "attribute vec3 color;uniform float wt;varying vec3 c,w,n;varying vec2 q;void main(){vec4 p=modelMatrix*vec4(position,1.);float h=uv.y,a=wt*5.1+dot(p.xz,vec2(.05,.04)),b=wt*8.3+p.x*.09+p.y*.05;vec2 d=vec2(.8,.6);p.xz+=d*(9.*h+(sin(a)*.6+sin(b)*.3)*9.*h);p.y+=sin(wt*6.+p.z*.08)*3.*h;w=p.xyz;n=normalize(mat3(modelMatrix)*normal+vec3(d.x,0.,d.y)*(cos(a)*.35+cos(b)*.25)*h);c=color;q=vec2(uv.x,position.y*.014)*1.3;gl_Position=projectionMatrix*viewMatrix*p;}",
         fragmentShader: AIR + SUNNY + LAMP + LOOK + LIT + "varying vec3 c,w,n;varying vec2 q;void main(){vec3 e=normalize(cameraPosition-w),g=normalize(n);if(dot(g,e)<0.)g=-g;vec3 a=c*(texture(skin,vec3(q,11.)).r*2.);float back=max(0.,-dot(g,sunD));gl_FragColor=done(lit(a,g,g,e,w,.9,.1,1.)+a*sunC*back*.55*sunAt(w,-g),w);}" });
     const mesh = (g, m) => { const b = new T.BufferGeometry(); b.setAttribute("position", new T.BufferAttribute(g.p, 3)); b.setAttribute("normal", new T.BufferAttribute(g.n, 3)); b.setAttribute("color", new T.BufferAttribute(g.c, 3)); if (g.k) b.setAttribute("k", new T.BufferAttribute(g.k, 4)); if (m.uniforms && (m.uniforms.pic || m.uniforms.wt)) b.setAttribute("uv", new T.BufferAttribute(g.t, 2)); b.setIndex(new T.BufferAttribute(g.i, 1)); b.computeBoundingSphere(); const x = new T.Mesh(b, m); ends.push(() => b.dispose()); return x; };
-    return { map, solid, lamp, flag, paint, mesh, end() { ends.forEach((f) => f()); } };
+    return { map, solid, lamp, flag, paint, rooms, mesh, end() { ends.forEach((f) => f()); } };
 }
 void TAU;
