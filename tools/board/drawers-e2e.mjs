@@ -38,7 +38,7 @@ await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(def
     body: JSON.stringify({ fields: { periods: { mapValue: { fields: { "1st": { arrayValue: { values: [{ stringValue: "Ava" }, { stringValue: "Ben" }] } } } } } } }) });
 let trackSaves = 0;
 R.p.on("request", (q) => { if (q.method() === "POST" && /Write\/channel/.test(q.url()) && /track%2F|track\//.test(q.postData() || "")) trackSaves++; });
-await R.ctx.route(/\/__vl\.html/, (r) => r.fulfill({ body: '<script type="module">import("./js/boardApp.js?v=1000")</script>', contentType: "text/html" }));
+await R.ctx.route(/\/__vl\.html/, (r) => r.fulfill({ body: '<script type="module">import("./js/boardApp.js?v=1004")</script>', contentType: "text/html" }));
 await R.p.goto(BASE + "/remote.html?emu&week=week5&class=8th&day=tue");
 await R.p.waitForFunction(() => (document.getElementById("status") || {}).textContent === "Connected", null, { timeout: 30000 });
 await R.p.waitForSelector("#liveStatusBtn", { timeout: 15000 }); await sleep(2500);
