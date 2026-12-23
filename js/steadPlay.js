@@ -103,7 +103,7 @@ export function mountStead(U, m0) {
         else { a = was && was.seed === s.sd ? (was.stage < stage ? B.grow(was.a, s.sd, was.stage, stage) : was.a) : B.island(s.sd, stage).slice(); if (was && was.seed === s.sd && was.stage > stage) stage = was.stage; }
         first = B.tally(B.island(s.sd, stage)); now = B.tally(a); home(); if (s.md !== "plan") { stock(); if (!bar[slot - 1]) slot = 1; } if (view) { relight(); friends(); }
     }
-    function home() { let x = MID + 0.5, z = MID + (S().md === "plan" ? 8.5 : 2.5), y = GROUND + 1; me = Q.body(x, y, z); Q.free(me, a); yaw = 0; pitch = -0.1; }
+    function home() { let x = MID + 0.5, z = MID + (S().md === "plan" ? 8.5 : 2.5), y = GROUND + 1; me = Q.body(x, y, z); Q.free(me, a); yaw = 0; pitch = S().md === "plan" ? 0.07 : -0.1; }
     const done = () => { let n = 0; if (plan) for (const [i, id] of plan) if (a[i] === id) n++; return n; };
     let late = 0; const relight = () => { land.set(a); if (ghost) { const g = new Uint8Array(B.N); for (const [i, id] of plan) if (a[i] !== id) g[i] = id; ghost.set(g); } aim = null; };
     function changedNow() { relight(); dirty = Date.now(); if (S().md !== "plan") stock([]); drawBelt(); paint(); }
@@ -121,7 +121,7 @@ export function mountStead(U, m0) {
     let camAt = [0, 0, 0]; const rayOf = (px, py) => { const w = canvas.clientWidth, h = canvas.clientHeight, f = Math.tan((view.cam.fov * Math.PI) / 360), x = ((px / w) * 2 - 1) * f * (w / h), y = (1 - (py / h) * 2) * f, c = Math.cos(pitch), s = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw), v = [x, y * c + s, -c + y * s], n = Math.hypot(...v); return [(v[0] * cy + v[2] * sy) / n, v[1] / n, (-v[0] * sy + v[2] * cy) / n]; };
     /** Where the pointer is on the island: { x, y, z the block, n its side, p the place a new one would go, on: a place in the plan }. */
     function find() {
-        const w = canvas.clientWidth, h = canvas.clientHeight, dir = locked || !ptr.on ? look() : rayOf(ptr.x, ptr.y), far = REACH + (third ? 5 : 0); const hit = Q.point(a, camAt, dir, far + (tool ? 9 : 0), plan ? (id, i) => id || (plan.has(i) ? plan.get(i) : 0) : null); if (!hit) return null;
+        const w = canvas.clientWidth, h = canvas.clientHeight, dir = locked || !ptr.on ? look() : rayOf(ptr.x, ptr.y), far = (plan ? 17 : REACH) + (third ? 5 : 0); const hit = Q.point(a, camAt, dir, far + (tool ? 9 : 0), plan ? (id, i) => id || (plan.has(i) ? plan.get(i) : 0) : null); if (!hit) return null;
         const b = BLOCKS[a[at(hit.x, hit.y, hit.z)]], over = b && (b.s === "plant" || b.s === "water"), p = over ? [hit.x, hit.y, hit.z] : [hit.x + hit.n[0], hit.y + hit.n[1], hit.z + hit.n[2]]; return Object.assign(hit, { p, on: !!plan && !a[at(hit.x, hit.y, hit.z)], dir });
     }
     const pair = (l) => { if (!mirror) return l; const s = new Map(l.map((q) => [q[0].join(), q])); l.forEach(([q, id]) => { const p = [W - 1 - q[0], q[1], q[2]]; if (!s.has(p.join())) s.set(p.join(), [p, flipped(id)]); }); return [...s.values()]; };
@@ -273,7 +273,7 @@ export function mountStead(U, m0) {
     }, () => G.shade("The island didn't load.", "Check the Wi-Fi, then reload. Your blocks are saved.", btn("pbtn go", "Reload", () => location.reload())));
     const dead2 = () => G.shade("The picture stopped.", "Reload to carry on. Your island is saved.", btn("pbtn go", "Reload", () => location.reload()));
     const api = {
-        el: root, view: (v) => { G.view(v); }, state: () => ({ S: S() }), debug: { G, B, get a() { return a; }, get me() { return me; }, get view() { return view; }, get aim() { return aim; }, lay, putAll, use, take, find, pick, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("x" in o) { me.x = o.x; me.y = o.y; me.z = o.z; me.vy = 0; } if ("fly" in o) me.fly = o.fly; if ("third" in o) setThird(o.third); }, relight: changedNow, now: () => ({ slot, bar, tool, mirror, corner, foot2, stage, yaw, pitch, crate: crate && crate.position.toArray(), pets: pets.length, waiting: waiting.length }) },
+        el: root, view: (v) => { G.view(v); }, state: () => ({ S: S() }), debug: { G, B, get a() { return a; }, get me() { return me; }, get view() { return view; }, get aim() { return aim; }, get plan() { return plan; }, planned, lay, putAll, use, take, find, pick, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("x" in o) { me.x = o.x; me.y = o.y; me.z = o.z; me.vy = 0; } if ("fly" in o) me.fly = o.fly; if ("third" in o) setThird(o.third); }, relight: changedNow, now: () => ({ slot, bar, tool, mirror, corner, foot2, stage, yaw, pitch, crate: crate && crate.position.toArray(), pets: pets.length, waiting: waiting.length }) },
         stop() { if (dead) return; save3(); if (a && S().md !== "plan" && B.changed(a, S().sd, stage)) mineNow = B.write(a, S().sd, stage); dead = true; if (raf) cancelAnimationFrame(raf); if (ro) ro.disconnect(); if (document.pointerLockElement === canvas) document.exitPointerLock(); document.removeEventListener("keydown", onKey); document.removeEventListener("keyup", offKey); window.removeEventListener("blur", onBlur); document.removeEventListener("pointerlockchange", onLock); G.stop(); if (view) view.stop(); root.remove(); },
     };
     if (LAB) root.stead = api; return api;

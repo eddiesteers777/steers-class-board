@@ -40,7 +40,7 @@ ok("blocks in hand always add up: placed ones leave, dug ones come back");
 }
 ok("walking never goes through blocks, and pointing finds the first one");
 {
-    const s = R.carry(R.fresh(20, 99), Object.assign(R.fresh(12, 7), { r: 9, sc: 300, st: 4 })); assert.equal(s.nq, 20); assert.equal(s.sc, 300); assert.equal(s.r, 9); assert.equal(s.st, 0); assert.equal(s.en, 0); assert.equal(s.sd, R.fresh(12, 7).sd); assert.ok(R.apply(s, right(s), qs).ok); assert.equal(R.carry(R.fresh(5, 1), null).sc, 0);
+    const s = R.carry(R.fresh(11, 99), Object.assign(R.fresh(12, 7), { r: 9, sc: 300, st: 4 })); assert.equal(s.nq, 11); assert.equal(s.sc, 300); assert.equal(s.r, 9); assert.equal(s.st, 0); assert.equal(s.en, 0); assert.equal(s.sd, R.fresh(12, 7).sd); assert.ok(R.apply(s, right(s), qs).ok); assert.equal(R.carry(R.fresh(5, 1), null).sc, 0);
 }
 ok("in the Arcade, alone, a new visit has new questions and the same island");
 for (const f of fs.readdirSync(new URL("../../js/", import.meta.url)).filter((x) => /^stead/.test(x)).map((x) => "js/" + x).concat("css/stead.css")) { const s = fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""); assert.doesNotMatch(s, /steers|calera|shelby|alabama|minecraft|gimkit|roblox|mojang/i, f); assert.doesNotMatch(s, /firestore|setDoc|updateDoc|firebase/i, f); } ok("no person, school or other product is named, and nothing here talks to the database by itself");
