@@ -67,5 +67,6 @@ $("t-student").onclick = () => show("student"); $("t-board").onclick = () => sho
 setInterval(() => { const mine = count.by.me || 0, all = count.saves; $("saves").textContent = all.toLocaleString(); $("mine").textContent = String(mine); }, 400);
 window.WK = { frames, answers: () => QS.map((q) => q.a), count, room, press, begin: () => begin(alive), local, code: () => CODE, names, kids: () => alive, state: () => ({ n: names(), started, over: over() }) };
 if (Q.has("drive") && __GAME__ === "cove") import("./drive.js").then((d) => d.drive(() => document.getElementById("student"), +Q.get("drive") || 99, +Q.get("miss") || 0)); if (Q.has("bare")) document.querySelector("header").style.display = "none";   // ?bare: the screen alone, for pictures
+if (Q.has("size")) { const [w, h] = Q.get("size").split("x"), st = document.createElement("style"); st.textContent = "main{overflow:auto}main>*{width:" + w + "px!important;height:" + h + "px!important;right:auto!important;bottom:auto!important}"; document.head.append(st); }   // ?size=390x844: a phone
 if (Q.has("drive")) setInterval(() => { document.title = JSON.stringify(window.__drive || {}).slice(0, 700); }, 1000);
 window.__uid = undefined; me.who = "teacher"; open();
