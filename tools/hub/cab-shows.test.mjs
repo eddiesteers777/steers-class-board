@@ -1,7 +1,7 @@
 // tools/hub/cab-shows.test.mjs : every fact, equation and slip on the Arcade machines' screens is true, and every card has its machine.
 //   node tools/hub/cab-shows.test.mjs
 import assert from "node:assert/strict"; import fs from "node:fs"; import test from "node:test";
-import { ASKED, SHOWS } from "../../js/cabScreens.js"; import { CABS } from "../../js/cabCard.js"; import { MAKERS } from "../../js/hallScreens.js";
+import { ASKED, SHOWS } from "../../js/cabScreens.js"; import { CABS } from "../../js/cabCard.js"; import { MAKERS, canSay } from "../../js/hallScreens.js"; import { STOPS, isCab, layout } from "../../js/hallStops.js";
 
 /** What a line comes to when x is n: "3(x+4)", "20% OF 45" and the rest, by arithmetic and nothing else. */
 const val = (t, n = NaN) => { const js = t.replace(/(\d+)% OF (\d+)/g, "($1/100*$2)").replace(/(\d)\(/g, "$1*(").replace(/(\d)x/g, "$1*x").replace(/x/g, "(" + n + ")"); assert.match(js, /^[\d+\-*/(). NaN]+$/, t); return Function("return (" + js.replace(/--/g, "- -") + ")")(); };
@@ -31,3 +31,4 @@ test("every machine has its colors and something to play on its screen", () => {
     for (const id of Object.keys(CABS)) assert.equal(typeof (SHOWS[id] || MAKERS[id]), "function", id);
 });
 test("no other product is named, and nothing here saves", () => { for (const f of ["js/cabCard.js", "js/cabScreens.js", "css/cabs.css"]) { const s = fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8"); assert.doesNotMatch(s, /krillion|tetris|minesweeper|2048|pac-?man/i, f); assert.doesNotMatch(s, /localStorage|setDoc|updateDoc|firestore/i, f); } });
+test("the block letters can write every machine's name (Dec 23: Crow's Nest said CROW?S NEST while it started)", () => { layout({ depth: true, duel: true, solo: ["mast", "glass", "stead"] }); const l = STOPS.filter(isCab); assert.equal(l.length, 11); for (const s of l) assert.ok(canSay(s.t.toUpperCase()), s.t); assert.ok(!canSay("\u00e9")); });

@@ -28,8 +28,8 @@ import { STOPS, stop, facing, isCab, inWard, ROOMS, X, Z, TOP, EYE, WALK, TURN }
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=3";
 import { cabinet, topper } from "./hallCabs.js?v=8";
 import { furnish } from "./hallThings.js?v=5";
-import { SHOWS } from "./cabScreens.js?v=8";   // every machine's show, and the signs of the ones the Arcade page had first
-import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=6";
+import { SHOWS } from "./cabScreens.js?v=9";   // every machine's show, and the signs of the ones the Arcade page had first
+import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=7";
 import { cabArts } from "./hallArt.js?v=8";
 import { posters } from "./hallSigns.js?v=5";
 import { makePlaces } from "./hallPlace.js?v=5";
