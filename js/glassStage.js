@@ -35,7 +35,7 @@ function scene(code, get) {
     const spotOf = (i) => { const l = up().filter((w) => shown.has(w[0])), n = l.findIndex((w) => w[0] === i); return n >= 0 ? spots[n] : null; };
     function start(i, fresh) { const w = (d.gw || []).find((x) => x[0] === i); if (!w || !arts.has(i)) return; big = { i, name: d.names ? w[1] : "", t: 0, fresh, S: 0, c: null, done: 0 }; idle = 0; }
     function stepBig(dt, W, H) {
-        const hold = d.gb === big.i, a = arts.get(big.i), n = a.strokes.length, F = Math.round(H * 0.86), S = Math.round(F * D.RING), T = COME + DRAW + STAY; big.t += dt; if (hold) big.t = Math.min(big.t, T - 0.01); if (calm() && big.t < COME + DRAW) big.t = COME + DRAW;
+        const hold = d.gb === big.i, a = arts.get(big.i), n = a.strokes.length, F = Math.round(Math.min(H * 0.86, W * 0.94)), S = Math.round(F * D.RING), T = COME + DRAW + STAY; big.t += dt; if (hold) big.t = Math.min(big.t, T - 0.01); if (calm() && big.t < COME + DRAW) big.t = COME + DRAW;
         if (!big.c || big.S !== S) { big.S = S; big.c = document.createElement("canvas"); big.c.width = big.c.height = S; big.done = 0; big.full = null; } const want = clamp(Math.ceil(((big.t - COME * 0.8) / DRAW) * n), 0, n), g = big.c.getContext("2d"); while (big.done < want) { g.save(); g.scale(S / 1000, S / 1000); D.stroke(g, a.strokes[big.done], a.moves); g.restore(); big.done++; }
         const lit = clamp((big.t - COME - DRAW) / 0.8, 0, 1); if (big.t >= T + GO) { shown.add(big.i); backK = ""; big = null; } return { F, S, lit, a, T };
     }

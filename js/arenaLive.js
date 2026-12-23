@@ -746,7 +746,7 @@ const RULES = {
     drop: "Answer right to get a piece. Place it to clear rows. In 1v1 and Teams, every row you clear sends a garbage line to an opponent.",
     merge: "Every right answer earns " + AC.PER_RIGHT.merge + " swipes. Slide the tiles: two the same make one bigger tile. Build the biggest tile you can.",
     wick: "Walk the dark valley. Right answers at spark stones earn sparks. Spend a spark to gather glow, carry it to the Beacon, and buy upgrades. Together you light the valley.",
-    glass: "Draw a stained glass window. Every right answer wins a power: a move that repeats the drawing, or a new color or brush. A few right answers fire the window. The teacher checks each one before it shows here.",
+    glass: "Draw a stained glass window. Every right answer wins a power: a move that repeats the drawing, or a new color or brush. A few right answers fire the window. The teacher checks each one before it goes up on the board.",
     grid: "Every right answer earns " + AC.PER_RIGHT.grid + " digs. Open the safe squares; the numbers tell how many mines touch a square. Flag the mines. Clear the grid for +" + AC.CLEAR_PTS + ".",
 };
 const FMT_LINE = { ffa: "Everyone races for the top of the leaderboard.", duel: "Head to head: you play one classmate.", teams: "Teams play together. Your team's score is everyone's." };
