@@ -12,7 +12,7 @@ const fitText = (g, t, w, size, font, wt = 800) => { let s = size; do { g.font =
 /* ---------- where the controls sit: x across, z toward the player ---------- */
 export const DECK = { z0: 10.2, y0: 75.6, z1: 31, y1: 70.3 };
 const SETS = {   // [x, z, size, mark on the button, its color: 0 cream, 1 the machine's own, 2 amber]
-    climb: [[-4.6, 25, 1, "A", 0], [1.9, 22.4, 1, "B", 0], [8.4, 19.8, 1, "C", 0], [14.9, 17.2, 1, "D", 0], [18.6, 24, 1.3, "check", 2]],   // the letters go up like camps
+    depth: [[-4.8, 16.6, 1, "x", 0], [2.2, 19, 1, "=", 0], [9.2, 21.4, 1, "\u2212", 0], [18.2, 23.2, 1.5, "down", 2]],   // a step deeper each time, then Dive
     blitz: [[17, 20.6, 1.75, "GO", 1], [3.5, 17.4, 1, "x\u00B2", 0], [3.5, 25, 1, "\u221A", 0], [-4.6, 17.4, 1, "\u00D7", 1], [-4.6, 25, 1, "\u00F7", 1]],
     golf: [[17.6, 20.6, 1.5, "GO", 1], [0, 19.6, 1, "\u2212", 0], [7.6, 21.8, 1, "/", 0]],
     bridge: [[1.6, 21, 1, "+", 1], [9, 17.4, 1, "\u2212", 1], [9, 25, 1, "\u00D7", 0], [16.6, 21, 1, "\u00F7", 0]],
@@ -20,7 +20,7 @@ const SETS = {   // [x, z, size, mark on the button, its color: 0 cream, 1 the m
     merge: [[9, 16.9, 1, "up", 1], [9, 25.5, 1, "down", 1], [1.4, 21.2, 1, "left", 0], [16.6, 21.2, 1, "right", 0]],
     grid: [[2, 19.6, 1.12, "dig", 0], [11.4, 21, 1.3, "flag", 1]],
 };
-const NOSTART = ["climb", "blitz", "golf"];   // their buttons fill the corner where the start button goes
+const NOSTART = ["depth", "blitz", "golf"];   // their buttons fill the corner where the start button goes
 export const controls = (s) => ({ stick: { x: -16.5, z: 21, c: s.c }, buttons: SETS[s.id].map(([x, z, r, m, k]) => ({ x, z, r, m, c: ["#F8F6F0", s.c, AMBER][k] })), start: NOSTART.includes(s.id) ? null : { x: 24.4, z: 13.4, m: "1P" } });
 
 /* ---------- small drawing helpers ---------- */
@@ -35,13 +35,18 @@ const block = (g, x, y, s, c, t) => { const b = s * 0.11; rr(g, x + b * 0.7, y +
 const flag = (g, x, y, h, c, pole = CREAM) => { seg(g, [[x, y], [x, y - h]], pole, h * 0.09); g.fillStyle = c; g.beginPath(); g.moveTo(x + h * 0.03, y - h); g.quadraticCurveTo(x + h * 0.3, y - h * 1.06, x + h * 0.62, y - h * 0.76); g.quadraticCurveTo(x + h * 0.3, y - h * 0.66, x + h * 0.03, y - h * 0.52); g.fill(); };
 const BOLT = [[60, 0], [16, 57], [45, 57], [33, 100], [86, 38], [56, 38]];
 const bolt = (g, x, y, k, c) => { const at = (dx, dy) => BOLT.map(([a, b]) => [x + a * k + dx, y + b * k + dy]); poly(g, at(5 * k, 6 * k), "rgba(3,7,22,.55)"); g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = 9 * k; g.stroke(); poly(g, at(0, 0), c); g.lineWidth = 9 * k; g.stroke(); poly(g, at(0, 0), c); poly(g, [[60, 0], [16, 57], [30, 52], [56, 13]].map(([a, b]) => [x + a * k, y + b * k]), mix(c, "#FFFFFF", 0.6)); poly(g, [[86, 38], [33, 100], [41, 80], [70, 43]].map(([a, b]) => [x + a * k, y + b * k]), mix(c, "#8A3A00", 0.4)); };
-/** A mountain with snow on top: its top at (x, y), a wide to each side, h tall. The left side catches the light. */
-const mount = (g, x, y, a, h, rock, line = 0) => {
-    const at = (p) => p.map(([u, v]) => [x + u * a, y + v * h]), L = [[0, 0], [-0.2, 0.24], [-0.33, 0.33], [-0.52, 0.6], [-0.7, 0.71], [-1, 1]], R = [[0, 0], [0.17, 0.2], [0.34, 0.29], [0.5, 0.52], [0.72, 0.66], [1, 1]], M = [[0.1, 1], [-0.06, 0.74], [0.09, 0.52], [-0.05, 0.31], [0.05, 0.14]], S = mix(rock, INK, 0.42);
-    if (line) { poly(g, at([...L, ...R.slice(1).reverse()]), INK); g.strokeStyle = INK; g.lineWidth = line; g.lineJoin = "round"; g.stroke(); }
-    poly(g, at([...L, ...M]), rock); poly(g, at([...R, ...M]), S); poly(g, at([[-0.33, 0.33], [-0.52, 0.6], [-0.7, 0.71], [-0.42, 0.7], [-0.3, 0.52]]), mix(rock, "#FFFFFF", 0.14)); poly(g, at([[-0.06, 0.74], [-0.3, 1], [0.1, 1]]), mix(rock, INK, 0.2)); poly(g, at([[0.34, 0.29], [0.5, 0.52], [0.36, 0.72], [0.28, 0.5]]), mix(S, rock, 0.45));
-    poly(g, at([[0, 0], [-0.2, 0.24], [-0.33, 0.33], [-0.27, 0.47], [-0.19, 0.37], [-0.12, 0.52], [-0.05, 0.31], [0.05, 0.14]]), "#FFFFFF"); poly(g, at([[0, 0], [0.17, 0.2], [0.34, 0.29], [0.29, 0.43], [0.2, 0.34], [0.13, 0.5], [0.06, 0.38], [0, 0.45], [-0.05, 0.31], [0.05, 0.14]]), "#B4C9EC");
+/** Water from the bright top to the dark, and the little yellow sub that goes down it: its middle at (x, y), k: 1 is 104 long. It looks to the right (way -1: to the left). */
+const SEA = ["#2B9FBE", "#12599A", "#071A44"];
+const diver = (g, x, y, k, way = 1) => {
+    const oval = (a, b, r, q, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(a, b, r, q, 0, 0, TAU); g.fill(); }; g.save(); g.translate(x, y); g.scale(k * way, k); g.rotate(0.1);
+    let a = g.createLinearGradient(40, 0, 130, 0); a.addColorStop(0, "rgba(255,240,196,.72)"); a.addColorStop(1, "rgba(255,240,196,0)"); poly(g, [[38, 2], [130, -20], [130, 62], [36, 14]], a);
+    const FIN = [[-34, -8], [-55, -24], [-51, 0], [-55, 24], [-34, 8]], TOWER = [[-30, -12], [-26, -29], [-6, -29], [-2, -12]]; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = 9; for (const p of [FIN, TOWER]) { poly(g, p, INK); g.stroke(); } seg(g, [[-16, -30], [-16, -42], [-7, -42]], INK, 9); seg(g, [[-24, 26], [18, 26]], INK, 10); oval(0, 0, 46, 26, INK); oval(22, -7, 22.5, 22.5, INK); oval(-57, 0, 4.4, 17, INK);   // the dark edge first
+    poly(g, FIN, "#2F66C4"); poly(g, TOWER, "#D9982C"); seg(g, [[-16, -30], [-16, -42], [-7, -42]], "#D9982C", 4.4); seg(g, [[-24, 26], [18, 26]], "#2F66C4", 5); oval(-57, 0, 2, 14, CREAM);
+    a = g.createLinearGradient(0, -21, 0, 21); a.addColorStop(0, "#FFDD94"); a.addColorStop(0.45, AMBER); a.addColorStop(1, "#A9660F"); oval(0, 0, 41.5, 21.5, a); g.strokeStyle = "rgba(255,246,223,.75)"; g.lineWidth = 2.6; g.beginPath(); g.ellipse(-2, 0, 35, 16.5, 0, Math.PI * 1.08, Math.PI * 1.5); g.stroke();
+    oval(22, -7, 18.6, 18.6, CREAM); a = g.createRadialGradient(16, -14, 1, 22, -7, 16); a.addColorStop(0, "#F2FCFF"); a.addColorStop(0.5, "#8FD6F0"); a.addColorStop(1, "#1B6296"); oval(22, -7, 15, 15, a); seg(g, [[12, -11], [15, -16], [20, -18.5]], "#FFFFFF", 3); for (const [q, r] of [[-7, 5.6], [-23, 4.6]]) { oval(q, 1, r + 2.4, r + 2.4, "#8A5310"); oval(q, 1, r, r, "#0B2559"); oval(q - r * 0.3, 1 - r * 0.35, r * 0.34, r * 0.34, "#FFFFFF"); } dot(g, 41, 8, 4.6, "#FFF3C9"); g.restore();
 };
+/** A fish with its own light, r across, looking to the left. */
+const angler = (g, x, y, r) => { g.save(); g.translate(x, y); g.scale(r / 100, r / 100); const a = g.createRadialGradient(-62, -34, 2, -62, -34, 46); a.addColorStop(0, "rgba(159,245,228,.85)"); a.addColorStop(1, "rgba(159,245,228,0)"); g.fillStyle = a; g.beginPath(); g.arc(-62, -34, 46, 0, TAU); g.fill(); g.fillStyle = "#030A1E"; g.beginPath(); g.ellipse(6, 4, 38, 29, 0, 0, TAU); g.fill(); poly(g, [[36, 0], [68, -22], [60, 4], [68, 30]], "#030A1E"); g.strokeStyle = "#5C86B8"; g.lineWidth = 4; g.beginPath(); g.moveTo(-8, -24); g.quadraticCurveTo(-30, -62, -60, -38); g.stroke(); dot(g, -62, -34, 7, "#D9FFF6"); dot(g, -14, -4, 5.4, "#9FF5E4"); poly(g, [[-32, 8], [-24, 20], [-18, 9], [-10, 21], [-3, 10], [4, 18], [2, 6]], "#C6E9F5"); g.restore(); };
 /** Lettering drawn a letter at a time, so each game can move its own: a thick edge, a dark outline, then a face lit from above. move(i, n) -> [dy, turn]. */
 function word(g, t, x, y, size, c, move = () => [0, 0], deep = 0.1) {
     g.font = "800 " + size + "px " + FT; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineJoin = "round"; const sp = size * 0.045, all = g.measureText(t).width + sp * (t.length - 1), cap = g.measureText("H").actualBoundingBoxAscent, L = [...t].map((ch, i) => { const [dy, r] = move(i, t.length); return { ch, x: x - all / 2 + g.measureText(t.slice(0, i)).width + sp * i + g.measureText(ch).width / 2, y: y + dy, r }; });
@@ -52,10 +57,10 @@ function word(g, t, x, y, size, c, move = () => [0, 0], deep = 0.1) {
 
 /* ---------- the big picture on each side, in a space 100 wide and 100 tall ---------- */
 const PIC = {
-    climb(g) {   // nine camps on the way up, and the flag is the tenth. The foot of the mountain is cut along the top stripe.
-        const C = [[-10, 111], [8, 101], [33, 95], [58, 91], [80, 83], [65, 73], [41, 75], [32, 63], [50, 56], [62, 46]], up = [...C, [52, 34], [50, 14]]; g.beginPath(); g.moveTo(-32, -40); g.lineTo(132, -40); g.lineTo(132, 80.5); g.lineTo(-32, 130.4); g.clip();
-        mount(g, -16, 50, 46, 84, "#2B53A0"); mount(g, 119, 40, 44, 84, "#2B53A0"); mount(g, 50, 9, 76, 122, "#2F5FB8", 5); seg(g, [[50, 10], [50, -20], [68, -12.6], [51, -5]], INK, 5.6); flag(g, 50, 10, 30, AMBER);
-        seg(g, up, INK, 5.6); seg(g, up, AMBER, 2.6, [0.1, 5]); C.slice(1).forEach(([x, y]) => { dot(g, x, y, 5, INK); dot(g, x, y, 3.7, AMBER); dot(g, x - 0.9, y - 1, 1.4, "#FFE9B8"); });
+    depth(g) {   // the sub on its way down, from the bright water to a fish with its own light. Each foot mark on the line is a step deeper.
+        for (const [x, w, a] of [[-22, 15, 0.2], [14, 9, 0.16], [40, 18, 0.2], [84, 11, 0.15]]) poly(g, [[x, -40], [x + w, -40], [x + w - 26, 70], [x - 34, 70]], `rgba(255,255,255,${a})`);
+        seg(g, [[-12, -6], [-12, 100]], CREAM, 2.4); for (let i = 0; i <= 5; i++) seg(g, [[-12, -6 + i * 21.2], [i % 2 ? -5 : 0, -6 + i * 21.2]], CREAM, 2.4); dot(g, -12, 30, 5.4, INK); dot(g, -12, 30, 4, AMBER); angler(g, 88, 78, 44); diver(g, 50, 30, 0.86);
+        for (const [x, y, r] of [[8, 4, 3.4], [2, -9, 2.4], [12, -16, 2.8], [6, -28, 1.9]]) { g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.3; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); }
     },
     blitz(g, c) { [["7 \u00D7 8", 10, 20, -0.16], ["56", 88, 14, 0.14], ["\u221A81", 12, 84, 0.12], ["9", 90, 82, -0.12]].forEach(([t, x, y, r]) => { g.save(); g.translate(x, y); g.rotate(r); put(g, t, 1.6, 2, 21, INK); put(g, t, 0, 0, 21, CREAM); g.restore(); }); bolt(g, -4, -8, 1.12, c); },
     golf(g, c) {   // 5 squares across and 3 up: a slope of 3/5
@@ -74,10 +79,10 @@ const PIC = {
     },
 };
 function side(g, w, h, s) {
-    const c = s.c, X = w / 2, Y = h * 0.63; const B = s.id === "climb" ? ["#A9BCDF", "#DCE6F6", "#7C96C8"] : [mix(c, NAVY, 0.52), mix(c, "#0A1638", 0.62), mix(c, INK, 0.86)];   // The Climb is the white one: snow all round
-     g.fillStyle = down(g, h, [0, B[0]], [0.5, B[1]], [1, B[2]]); g.fillRect(0, 0, w, h);
+    const c = s.c, X = w / 2, Y = h * 0.63; const B = s.id === "depth" ? SEA : [mix(c, NAVY, 0.52), mix(c, "#0A1638", 0.62), mix(c, INK, 0.86)];
+    g.fillStyle = down(g, h, [0, B[0]], [0.5, B[1]], [1, B[2]]); g.fillRect(0, 0, w, h);
     if (s.id === "blitz" || s.id === "drop") for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU + 0.08, b = a + TAU / 36, R = h; poly(g, [[X, Y], [X + R * Math.sin(a), Y - R * Math.cos(a)], [X + R * Math.sin(b), Y - R * Math.cos(b)]], fade(c, 0.3)); }
-    else [470, 390, 312, 236, 162].forEach((r, i) => { g.strokeStyle = s.id === "climb" ? fade("#8AA5D8", 0.42) : fade(i % 2 ? mix(c, "#FFFFFF", 0.15) : c, 0.36 - i * 0.02); g.lineWidth = 30; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.stroke(); });
+    else [470, 390, 312, 236, 162].forEach((r, i) => { g.strokeStyle = fade(i % 2 ? mix(c, "#FFFFFF", 0.15) : c, 0.36 - i * 0.02); g.lineWidth = 30; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.stroke(); });
     const a = g.createRadialGradient(X, Y - 10, 10, X, Y - 10, w * 0.62); a.addColorStop(0, fade(mix(c, "#FFFFFF", 0.35), 0.5)); a.addColorStop(1, fade(c, 0)); g.fillStyle = a; g.fillRect(0, 0, w, h);   // a glow behind the picture
     g.save(); g.globalAlpha = 1; for (let i = 0; i < 3; i++) poly(g, [[-5, h - 86 + i * 26], [w + 5, h - 176 + i * 26], [w + 5, h - 176 + i * 26 + 13 - i * 3], [-5, h - 86 + i * 26 + 13 - i * 3]], [fade(mix(c, INK, 0.72), 0.9), fade(c, 0.8), fade(c, 0.35)][i]); g.restore();
     g.save(); g.translate(X - w * 0.31, Y - w * 0.36); g.scale(w * 0.0062, w * 0.0062); PIC[s.id](g, c); g.restore();
@@ -87,7 +92,10 @@ function side(g, w, h, s) {
 
 /* ---------- the lit sign: each game has its own scene and its own way of standing its letters ---------- */
 const SCENE = {
-    climb(g, w, h) { [[24, 22], [66, 58], [178, 22], [236, 44], [292, 16], [352, 30], [w - 18, 26]].forEach(([x, y], i) => dot(g, x, y, i % 3 ? 1.6 : 2.4, "rgba(255,255,255,.8)")); poly(g, [[0, h], [w * 0.3, h * 0.66], [w * 0.5, h * 0.72], [w * 0.7, h * 0.6], [w, h]], "#27498F"); mount(g, 112, 24, 124, h * 0.95, "#2F5AAE"); mount(g, w - 62, 45, 132, h * 0.85, "#3566C0"); flag(g, w - 62, 46, 38, AMBER); },
+    depth(g, w, h) {   // under the waves, the light coming down from the left
+        for (const [x, q, a] of [[30, 40, 0.2], [150, 26, 0.15], [300, 44, 0.14], [430, 24, 0.12]]) poly(g, [[x, 0], [x + q, 0], [x + q - 70, h], [x - 90, h]], `rgba(255,255,255,${a})`); g.fillStyle = "#BFF1F5"; g.beginPath(); g.moveTo(0, -4); for (let x = 0; x <= w; x += 6) g.lineTo(x, 9 + 4.5 * Math.sin(x / 21)); g.lineTo(w, -4); g.fill();
+        diver(g, 66, 116, 0.84); angler(g, w - 56, 52, 74); for (const [x, y, r] of [[118, 34, 6], [136, 22, 4], [w - 150, 138, 5], [w - 132, 126, 3.4], [30, 60, 4.4]]) { g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 2.2; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); }
+    },
     blitz(g, w, h, c) { for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; poly(g, [[w / 2, h / 2], [w / 2 + w * Math.cos(a), h / 2 + w * Math.sin(a)], [w / 2 + w * Math.cos(a + 0.11), h / 2 + w * Math.sin(a + 0.11)]], fade(c, 0.36)); } bolt(g, 6, 16, 1.2, c); bolt(g, w - 118, 16, 1.2, c); },
     golf(g, w, h, c) { poly(g, [[0, h], [0, h * 0.78], [w * 0.3, h * 0.62], [w * 0.62, h * 0.74], [w, h * 0.46], [w, h]], fade(c, 0.5)); poly(g, [[0, h], [0, h * 0.92], [w * 0.45, h * 0.8], [w, h * 0.74], [w, h]], mix(c, NAVY, 0.25)); flag(g, w - 58, h * 0.58, 70, AMBER); const arc = (u) => [24 + (w - 82) * u, h * 0.64 - 104 * Math.sin(u * Math.PI)]; for (let i = 0; i < 13; i++) dot(g, ...arc(i / 20), 3.4, fade(CREAM, 0.35 + i * 0.05)); const [x, y] = arc(0.68); dot(g, x + 1.5, y + 2.5, 14, INK); dot(g, x, y, 12.5, "#FFFFFF"); [[-4, -3], [3, -5], [0, 1], [6, 2], [-6, 4], [1, 7]].forEach(([a, b]) => dot(g, x + a, y + b, 1.5, "#B9C6DA")); },
     bridge(g, w, h, c) { for (let i = 0; i < 12; i++) { const x = (i / 12) * w, d = w / 12; seg(g, [[x, h * 0.86], [x + d / 2, h * 0.12], [x + d, h * 0.86]], fade(c, 0.3), 5); } seg(g, [[0, h * 0.12], [w, h * 0.12]], fade(c, 0.42), 8); g.fillStyle = mix(c, NAVY, 0.15); g.fillRect(0, h * 0.84, w, 9); for (let x = 6; x < w; x += 40) rr(g, x, h * 0.84 + 12, 32, 11, 3, mix(c, NAVY, 0.45)); },
@@ -96,12 +104,12 @@ const SCENE = {
     grid(g, w, h, c) { for (let i = -10; i <= 10; i++) seg(g, [[w / 2 + i * 20, h * 0.3], [w / 2 + i * 72, h]], fade(c, 0.5), 3); for (const y of [0.3, 0.37, 0.47, 0.61, 0.8]) seg(g, [[0, h * y], [w, h * y]], fade(c, 0.5), 3); block(g, 14, h - 62, 44, c); flag(g, 32, h - 26, 32, AMBER, INK); block(g, w - 60, h - 62, 44, mix(c, INK, 0.62), ""); put(g, "1", w - 38, h - 41, 28, CREAM); },
 };
 const STAND = {   // how the letters stand: [how far down, how far turned]
-    climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], blitz: (i) => [i % 2 ? 4 : -4, i % 2 ? 0.03 : -0.03], golf: (i, n) => [10 - 22 * (i / (n - 1)), -0.045], bridge: (i, n) => [-11 * Math.sin((i / (n - 1)) * Math.PI) + 2, (i / (n - 1) - 0.5) * 0.1], drop: (i) => [i > 5 ? (i - 7.5) * 9 : -3, i > 5 ? (i % 2 ? 0.06 : -0.05) : 0], grid: () => [-4, 0], merge: (i, n) => [-3, 0],
+    depth: (i, n) => [-17 + 34 * (i / (n - 1)), 0.02], blitz: (i) => [i % 2 ? 4 : -4, i % 2 ? 0.03 : -0.03], golf: (i, n) => [10 - 22 * (i / (n - 1)), -0.045], bridge: (i, n) => [-11 * Math.sin((i / (n - 1)) * Math.PI) + 2, (i / (n - 1) - 0.5) * 0.1], drop: (i) => [i > 5 ? (i - 7.5) * 9 : -3, i > 5 ? (i % 2 ? 0.06 : -0.05) : 0], grid: () => [-4, 0], merge: (i, n) => [-3, 0],
 };
 function sign(g, w, h, s) {
-    const c = s.c, t = s.t.toUpperCase(); const B = s.id === "climb" ? ["#122B66", "#2F5CAC", "#0B1C48"] : [mix(c, NAVY, 0.3), mix(c, NAVY, 0.55), mix(c, INK, 0.78)]; g.fillStyle = down(g, h, [0, B[0]], [0.55, B[1]], [1, B[2]]); g.fillRect(0, 0, w, h); g.save(); SCENE[s.id](g, w, h, c); g.restore();
+    const c = s.c, t = s.t.toUpperCase(); const B = s.id === "depth" ? SEA : [mix(c, NAVY, 0.3), mix(c, NAVY, 0.55), mix(c, INK, 0.78)]; g.fillStyle = down(g, h, [0, B[0]], [0.55, B[1]], [1, B[2]]); g.fillRect(0, 0, w, h); g.save(); SCENE[s.id](g, w, h, c); g.restore();
     const a = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.55); a.addColorStop(0, fade(mix(c, "#FFFFFF", 0.4), 0.42)); a.addColorStop(0.6, fade(c, 0.1)); a.addColorStop(1, "rgba(3,7,22,.42)"); g.fillStyle = a; g.fillRect(0, 0, w, h);   // brighter in the middle, where the lamp is
-    const room = w - ({ climb: 132, drop: 96, merge: 92, blitz: 150, golf: 126, grid: 150 }[s.id] || 62), z = fitText(g, t, room / 1.075, 92, FT); word(g, t, w / 2, h / 2 + 1, z, mix(c, INK, 0.12), STAND[s.id], 0.12);
+    const room = w - ({ depth: 150, drop: 96, merge: 92, blitz: 150, golf: 126, grid: 150 }[s.id] || 62), z = fitText(g, t, room / 1.075, 92, FT); word(g, t, w / 2, h / 2 + 1, z, mix(c, INK, 0.12), STAND[s.id], 0.12);
 }
 
 /* ---------- the control deck: rings round the stick, soft shadows under the buttons, the screen's light along the back ---------- */
@@ -127,7 +135,7 @@ function front(g, w, h, s) {
 }
 
 /* ---------- the small print ---------- */
-const HOW = { climb: "Every right answer takes you up a camp.", blitz: "One minute. How many facts can you get right?", golf: "Type the slope that sends the ball to the flag.", bridge: "Find the x that keeps both sides even.", drop: "Right answers bring in pieces. Clear the rows.", merge: "Right answers earn slides. Join matching tiles.", grid: "Right answers open squares. Read the numbers." };
+const HOW = { depth: "Right answers take you down. Harder math goes deeper.", blitz: "One minute. How many facts can you get right?", golf: "Type the slope that sends the ball to the flag.", bridge: "Find the x that keeps both sides even.", drop: "Right answers bring in pieces. Clear the rows.", merge: "Right answers earn slides. Join matching tiles.", grid: "Right answers open squares. Read the numbers." };
 /** How to play, printed where the stick doesn't hide it. */
 function strip(g, w, h, s) {
     g.fillStyle = "#060C1E"; g.fillRect(0, 0, w, h); g.fillStyle = fade(s.c, 0.9); g.fillRect(0, h - 2.5, w, 2.5); const k = w / 52.4, t = HOW[s.id], z = fitText(g, t, 34 * k, h * 0.6, FB, 700), x = w / 2 - 12 * k + (34 * k - g.measureText(t).width) / 2 + 3 * k;

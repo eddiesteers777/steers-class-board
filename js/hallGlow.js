@@ -9,7 +9,7 @@
    hallRig.js leaves how far the lights are down in scene.userData.low. */
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=4";
-import { STOPS, DRESS, MATH, facing, isCab, midRow, X, Z } from "./hallStops.js?v=1";
+import { STOPS, DRESS, MATH, facing, isCab, midRow, X, Z } from "./hallStops.js?v=2";
 const { rgb, light, mixN, clamp } = G;
 
 /* What a light looks like, k = (shape, a, b, c), in hall units where it matters:

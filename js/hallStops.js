@@ -12,7 +12,7 @@ export const X = 308, Z = 476, TOP = 300, EYE = 94, WALK = 235, TURN = 1.9;
    Skill games stand on the left (x under 0), board games on the right. The Game list faces the door, just past the last machine, so
    you can read all of it from where you come in. */
 const ALL = [
-    { id: "climb", kind: "cab", t: "The Climb", c: "#DCE9FF", x: -246, z: 160, yaw: 66 },
+    { id: "depth", kind: "cab", t: "Depth Finder", c: "#4C94FF", x: -246, z: 160, yaw: 66 },   // Dec 22: Eddie wanted it here in place of The Climb, which stays on the Arcade page
     { id: "blitz", kind: "cab", t: "Fact Blitz", c: "#F2B33D", x: -246, z: 24, yaw: 66 },
     { id: "golf", kind: "cab", t: "Slope Golf", c: "#46D08A", x: -246, z: -112, yaw: 66 },
     { id: "bridge", kind: "cab", t: "Balance Bridge", c: "#7FC4FF", x: -246, z: -248, yaw: 66 },
@@ -28,11 +28,11 @@ export const STOPS = [];
 export const DRESS = [];
 /** The neon math signs by the doors: [sign, x, y, z, color]. Each wall has a pair that undo each other. */
 export const MATH = [["+", -X, 130, 395, "#F2B33D"], ["\u2212", -X, 130, 333, "#7FC4FF"], ["\u00D7", X, 130, 333, "#F2B33D"], ["\u00F7", X, 130, 395, "#7FC4FF"]];
-/** climb: false when the class has no standards marked, so The Climb has nothing to ask (the Arcade page leaves it out too). A bench and a plant take its place. */
-export function layout({ climb = true } = {}) {
-    STOPS.splice(0, STOPS.length, ...ALL.filter((s) => s.id !== "climb" || climb)); const both = (d) => [-1, 1].map((k) => ({ ...d, x: k * d.x, yaw: d.yaw || 0 }));
+/** depth: false when none of the class's standards have a dive (the Arcade page leaves it out too). A bench and a plant take its place. */
+export function layout({ depth = true } = {}) {
+    STOPS.splice(0, STOPS.length, ...ALL.filter((s) => s.id !== "depth" || depth)); const both = (d) => [-1, 1].map((k) => ({ ...d, x: k * d.x, yaw: d.yaw || 0 }));
     DRESS.splice(0, DRESS.length, ...both({ k: "bench", x: 162, z: Z - 21, yaw: 180, w: 108, back: 1 }), ...both({ k: "plant", x: 278, z: Z - 34, tall: 70 }), ...both({ k: "bench", x: 250, z: 24 - Z, w: 88 }), ...both({ k: "plant", x: 193, z: 28 - Z, tall: 62 }));
-    if (!climb) DRESS.push({ k: "bench", x: 21 - X, z: 228, yaw: 90, w: 108, back: 1 }, { k: "plant", x: 30 - X, z: 100, yaw: 0, tall: 74 }); return STOPS;
+    if (!depth) DRESS.push({ k: "bench", x: 21 - X, z: 228, yaw: 90, w: 108, back: 1 }, { k: "plant", x: 30 - X, z: 100, yaw: 0, tall: 74 }); return STOPS;
 }
 layout();
 export const stop = (id) => ALL.find((s) => s.id === id);

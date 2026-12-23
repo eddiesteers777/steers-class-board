@@ -56,7 +56,7 @@ import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=11";   // Dec 
 import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=12";
 import { makeClimb } from "./hubClimb.js?v=4";   // Dec 22: The Climb, fresh questions on the class's standards
 import { makeHunt } from "./hubHunt.js?v=1";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=2";   // Dec 22: Depth Finder, prompts with many right answers
+import { makeDepth } from "./hubDepth.js?v=3";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=3";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
@@ -304,15 +304,17 @@ export function makeArcade(ctx) {
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
             const css = new Promise((ok, no) => { if (document.querySelector("link[data-hall]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/hall.css?v=1"; l.dataset.hall = "1"; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); });
-            const [m] = await Promise.all([import("./hallPage.js?v=1"), css]); hallBusy = false;
+            const [m] = await Promise.all([import("./hallPage.js?v=2"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(hallCtx);
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
     }
     const HALL_LEFT = { "": "", lost: "The 3D stopped on this Chromebook, so here's the page. Every game is here.", slow: "The hall runs slowly on this Chromebook, so it's put away for now. Every game is on this page.", load: "The hall didn't open on this Chromebook. Every game is on this page." };
-    const pickNow = () => (daily() ? "blitz" : climb.words(best("climb")) ? "climb" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge");
+    const pickNow = () => (daily() ? "blitz" : depth.words(deepest()) ? "depth" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge");
+    /** Their deepest dive, one still waiting to save included. */
+    const deepest = () => Math.max(+((ar().g || {}).depth || {}).ft || 0, ...keptRuns().filter((r) => r.g === "depth").map((r) => +r.ft || 0));
     const hallCtx = {
-        nm: ctx.nm, get per() { return (B.data && B.data.per) || ctx.per || ""; }, pick: pickNow, climb: () => !!climb.words(best("climb")), join: () => tgCheck(true),
+        nm: ctx.nm, get per() { return (B.data && B.data.per) || ctx.per || ""; }, pick: pickNow, depth: () => !!depth.words(deepest()), join: () => tgCheck(true),
         /** The scores are here, or won't be soon: which machines stand in the hall depends on what the class is learning. */
         async ready() { if (!ctx.board) return; for (let i = 0; i < 40 && !over && (B.busy || !(B.data || B.err)); i++) await new Promise((r) => setTimeout(r, 100)); },
         board: () => ({ d: ctx.board ? B.data : { off: true }, err: B.err }),
@@ -322,7 +324,7 @@ export function makeArcade(ctx) {
         facts(id) {
             const g = GAMES.find((x) => x.g === id), b = best(id);
             if (g) return { tag: g.tag, d: g.d, facts: [["Your best", b.n ? b.b + " in a row" : "New"]], go: [["Play", () => startGame(id)]] };
-            if (id === "climb") { const w = climb.words(b) || { tag: "", d: "", best: "" }; return { tag: w.tag, d: w.d, facts: [["Your best", w.best || "New"]], go: [["Climb", () => climb.open()]] }; }
+            if (id === "depth") { const w = depth.words(deepest()) || { tag: "", d: "", best: "", due: "" }; return { tag: w.tag, d: w.d, facts: (w.due ? [["From your teacher", w.due]] : []).concat([["Your deepest", w.best || "New"]]), go: [["Dive", () => depth.open()]] }; }   // Dec 22: The Climb had this machine
             if (id === "blitz") { const dl = daily(), can = dl && dl.left > 0; return { tag: "Facts", d: "One minute. How many facts can you get right?", facts: (dl ? [["Today's pick", shortName(dl.set)], ["Today", dl.b ? Math.round(dl.b * 10) / 10 + " a min" + (dl.goal && dl.b >= dl.goal ? ", goal met" : "") : dailyWords(dl)]] : []).concat([["Your best", blitzBest() || "New"]]), go: dl ? [[can ? "Play today's set" : "Practice today's set", () => blitz.open(dl.set, can)], ["Pick another set", () => blitz.open()]] : [["Play", () => blitz.open()]] }; }
             const w = boards.words(id); return { tag: "Board game", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
         },
@@ -358,7 +360,7 @@ export function makeArcade(ctx) {
 
         const pickG = dl || (B.data && B.data.climb) ? "" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge", cabs = el("div", "ar-cabs");
         const cc = climb.card(!dl, best("climb")); if (cc) cabs.append(cc);
-        const dc = depth.card(Math.max(+((ar().g || {}).depth || {}).ft || 0, ...keptRuns().filter((r) => r.g === "depth").map((r) => +r.ft || 0))); if (dc) cabs.append(dc);
+        const dc = depth.card(deepest()); if (dc) cabs.append(dc);
         [signal, slip].forEach((x, i) => { const c = x.card(best(i ? "slip" : "signal")); if (c) cabs.append(c); });
         GAMES.forEach((x) => {
             const c = el("article", "ar-cab" + (x.g === pickG ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART[x.g];
