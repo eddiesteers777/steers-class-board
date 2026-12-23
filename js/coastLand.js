@@ -11,11 +11,11 @@
    await building(b, flags, o) -> the pictures' faces: the two buildings, into the bag b.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, ground, place, bag } from "./coastSkin.js?v=1";
-import { boulder } from "./coastTower.js?v=2";
-import { IRON, BRASS, WARM, CREAM, dice, lantern, lights as bulbs, timber } from "./coastWalk.js?v=2";
+import { flat, tube, lathe, ell, ring, surf, ground, place, bag } from "./coastSkin.js?v=2";
+import { boulder } from "./coastTower.js?v=3";
+import { IRON, BRASS, WARM, CREAM, dice, lantern, lights as bulbs, timber } from "./coastWalk.js?v=3";
 import { HALF, HIGH } from "./hallDoors.js?v=4";
-import { landD, heightAt, ISLE, PLAZA, PIER, HALLBOX, WARDBOX, LONG } from "./coastMap.js?v=6";
+import { landD, heightAt, ISLE, PLAZA, PIER, HALLBOX, WARDBOX, LONG } from "./coastMap.js?v=7";
 import { stop } from "./hallStops.js?v=6";
 import { RIB, HIGH_WINS, HIGH_WIN } from "./hallWins.js?v=2";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, smooth, clamp, mixN, lerp } = G;

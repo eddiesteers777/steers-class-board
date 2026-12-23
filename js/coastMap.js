@@ -10,7 +10,7 @@
    Two maps. The hall's: x, z as in js/hallStops.js, so walking through the door changes nothing about where you are. And the lighthouse's own, as in
    js/pathMap.js: it stands at 0, 0 with its door toward -z. sea() goes from the first to the second, hall() back.
 ========================================== */
-import { mapFor, onWalk, HOME_R } from "./pathMap.js?v=1";
+import { mapFor, onWalk, HOME_R } from "./pathMap.js?v=2";
 import { stop, X, Z, W } from "./hallStops.js?v=6";
 import { stride } from "./hallKit.js?v=5";
 
@@ -98,17 +98,21 @@ export function shore(solid, me = 18) {
     };
 }
 
-/** My Path's islands, turned so that the way out to the hall runs between two of them: each class's widest gap in front of the lighthouse. */
-const TURN = { 7: -24, 8: -34 };
+/** The same way out, for My Path's own ground (js/pathMap.js groundOf, more): from the lighthouse's island back to the square in front of the Arcade's doors. */
+export const BACK = (() => {
+    const w = WALKS[0], line = (from, to) => { const l = []; for (let i = 0; i <= 8; i++) l.push(onWalk(w, from + ((to - from) * i) / 8)); return l; }; let t = 0, bd = Infinity; for (let i = 0; i <= 60; i++) { const p = onWalk(w, i / 60), d = Math.hypot(p[0] - REST.x, p[1] - REST.z); if (d < bd) { bd = d; t = i / 60; } }
+    return { spots: [{ id: "@pier", ...PIER, up: "home", line: line(0, 1) }, { id: "@rest", ...REST, up: "home", line: line(0, t) }, { id: "@plaza", ...PLAZA, up: "@pier", line: [[PIER.x, PIER.z - 20], [PIER.x * 0.5, PIER.z - 60]] }], ways: [Object.assign({ half: WALK2 }, w)], edge: BY - LONG };
+})();
+
 /**
- * What lies round the lighthouse for a class: { key, cats: [{ id, tint, yaw, codes }], isles: [{ code, cat, kind, tint, x, z, r, walks: [directions its boardwalks leave in],
+ * What lies round the lighthouse for a class, just as My Path has it (js/pathMap.js keeps this side of the water free for the Arcade): { key, cats: [{ id, tint, yaw, codes }], isles: [{ code, cat, kind, tint, x, z, r, walks: [directions its boardwalks leave in],
  * near (true: worth all its detail) }], walks: [a boardwalk between two of them] }, or null when the class has no My Path. An island behind the hall's wall is left out.
  */
 export function around(cls, many = 8) {
-    const m = mapFor(cls); if (!m) return null; const t = (TURN[m.key] * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t), spin = ([x, z]) => [x * c - z * s, x * s + z * c];
-    const isles = m.isles.map((i) => { const [x, z] = spin([i.x, i.z]), k = m.cats.find((q) => q.id === i.cat); return { code: i.code, cat: i.cat, kind: i.kind, tint: k.tint, x, z, r: i.r, walks: [] }; }).filter((i) => i.z - i.r > 90 - LONG && landD(i.x, i.z) > i.r + 70), by = new Map(isles.map((i) => [i.code, i]));
+    const m = mapFor(cls); if (!m) return null;
+    const isles = m.isles.map((i) => { const { x, z } = i, k = m.cats.find((q) => q.id === i.cat); return { code: i.code, cat: i.cat, kind: i.kind, tint: k.tint, x, z, r: i.r, walks: [] }; }).filter((i) => i.z - i.r > 90 - LONG && landD(i.x, i.z) > i.r + 70), by = new Map(isles.map((i) => [i.code, i]));
     const at = (p) => isles.find((i) => Math.hypot(p[0] - i.x, p[1] - i.z) < i.r + 6), walks = [];
-    for (const w of m.walks) { const q = { a: spin(w.a), mid: spin(w.mid), b: spin(w.b), cat: w.cat }, A = at(q.a), B = at(q.b); if (B) B.walks.push(Math.atan2(q.b[0] - B.x, q.b[1] - B.z)); if (A) A.walks.push(Math.atan2(q.a[0] - A.x, q.a[1] - A.z)); if (A && B) walks.push(Object.assign(q, { from: A.code, to: B.code })); }
+    for (const w of m.walks) { const q = { a: w.a, mid: w.mid, b: w.b, cat: w.cat }, A = at(q.a), B = at(q.b); if (B) B.walks.push(Math.atan2(q.b[0] - B.x, q.b[1] - B.z)); if (A) A.walks.push(Math.atan2(q.a[0] - A.x, q.a[1] - A.z)); if (A && B) walks.push(Object.assign(q, { from: A.code, to: B.code })); }
     const far = (i) => Math.min(Math.hypot(i.x, i.z) - 420, ...LINE.map((q) => Math.hypot(q[0] - i.x, q[1] - i.z))); [...isles].sort((a, b) => far(a) - far(b)).forEach((i, k) => { i.near = k < many; }); walks.forEach((w) => { w.near = by.get(w.from).near && by.get(w.to).near; });
-    return { key: m.key, isles, walks, cats: m.cats.map((q) => ({ id: q.id, tint: q.tint, codes: q.codes, yaw: q.yaw + t })) };
+    return { key: m.key, isles, walks, cats: m.cats.map((q) => ({ id: q.id, tint: q.tint, codes: q.codes, yaw: q.yaw })) };
 }

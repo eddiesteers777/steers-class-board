@@ -9,7 +9,7 @@ import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat } from "./hallKit.js?v=5";
 import { SEA } from "./pathIsles.js?v=4";
-import { AIR } from "./coastLight.js?v=1";
+import { AIR } from "./coastLight.js?v=2";
 const { rgb, tint, light, dark, mul, lathe, ell, ring, tube, merge, place, turned, WORLD, TAU, clamp } = G;
 
 /** A gull: a body and two wings of two parts each, facing +z. The picture place's u says how far out along a wing a point is (0 on the body), for the beat. */

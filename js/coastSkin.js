@@ -9,7 +9,7 @@
    skins(T, M, A) -> { solid, lamp, paint(map), mesh(T, shape, material), end }.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { AIR, SUNNY, LAMP, picture } from "./coastLight.js?v=1";
+import { AIR, SUNNY, LAMP, picture } from "./coastLight.js?v=2";
 const { cross, sub, unit, dot, mul, len, WORLD, TAU } = G;
 const N = 512;
 /** Each surface (land is sand with turf growing over it: for those shapes g.b says how much is sand, 0 to 1): where it is in the picture, how big one tile of it is, how rough (0 a mirror, 1 chalk), how deep its relief looks, how much it shines. */
@@ -94,7 +94,7 @@ async function stack(T, M, rest, A) {
         for (let y = 0, i = 0; y < N; y++) { const up = ((y + N - 1) % N) * N, dn = ((y + 1) % N) * N, me = y * N; for (let x = 0; x < N; x++, i += 4) { const lf = (x + N - 1) % N, rt = (x + 1) % N, dx = hh[(me + lf) * 4] - hh[(me + rt) * 4] + 0.5 * (hh[(up + lf) * 4] - hh[(up + rt) * 4] + hh[(dn + lf) * 4] - hh[(dn + rt) * 4]), dy = hh[(up + x) * 4] - hh[(dn + x) * 4] + 0.5 * (hh[(up + lf) * 4] - hh[(dn + lf) * 4] + hh[(up + rt) * 4] - hh[(dn + rt) * 4]); out[o + i] = 0.3 * col[i] + 0.59 * col[i + 1] + 0.11 * col[i + 2]; out[o + i + 1] = Math.max(0, Math.min(255, 128 + (col[i] - col[i + 2]) * 1.0)); out[o + i + 2] = Math.max(0, Math.min(255, 128 + dx * 1.1)); out[o + i + 3] = Math.max(0, Math.min(255, 128 + dy * 1.1)); } }
         await rest();
     }
-    const t = new M.DataArrayTexture(out, N, N, L); Object.assign(t, { format: T.RGBAFormat, type: M.UnsignedByteType, wrapS: M.RepeatWrapping, wrapT: M.RepeatWrapping, magFilter: T.LinearFilter, minFilter: M.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: A.lvl.value ? 2 : 8, needsUpdate: true }); return t;
+    const t = new M.DataArrayTexture(out, N, N, L); Object.assign(t, { format: T.RGBAFormat, type: M.UnsignedByteType, wrapS: M.RepeatWrapping, wrapT: M.RepeatWrapping, magFilter: T.LinearFilter, minFilter: M.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: SMOOTH[A.lvl.value], needsUpdate: true }); return t;
 }
 
 const LOOK = `const int LAND=${NAMES.indexOf("land")},TURF=${NAMES.indexOf("turf")};uniform mediump sampler2DArray skin;const vec4 HOW[${NAMES.length}]=vec4[](${NAMES.map((k) => { const [l, , r, d, s] = KINDS[k]; return `vec4(${l}.,${r.toFixed(3)},${d.toFixed(3)},${s.toFixed(3)})`; }).join(",")});
@@ -102,6 +102,7 @@ const LOOK = `const int LAND=${NAMES.indexOf("land")},TURF=${NAMES.indexOf("turf
 /**
  * The light on a solid point. a: its own color, n: which way it faces, r: how rough, s: how much it shines, o: how open to the sky it is (0 to 1), e: toward the eye.
  */
+const SMOOTH = [8, 2, 1];
 export const LIT = `vec3 lit(vec3 a,vec3 n,vec3 g,vec3 e,vec3 w,float r,float s,float o){float sh=dot(g,sunD)>-.15?sunAt(w,g):0.,nl=max(0.,dot(n,sunD));if(n.y>.3&&w.y<40.)o*=mix(1.,skyOn(w),smoothstep(.3,.7,n.y)*smoothstep(40.,14.,w.y));
 vec3 f=normalize(vec3(sunD.x,.0,sunD.z));vec3 up=mix(lowC,skyC,n.y*.5+.5)+horC*.20*max(0.,dot(n,f))+antC*.08*max(0.,-dot(n,f));
 vec3 c=a*(sunC*nl*sh+(up+lampsAt(w,n))*o);vec3 h=normalize(e+sunD);float q=max(.03,r*r),nh=max(0.,dot(n,h)),d=nh*nh*(q*q-1.)+1.,nv=max(.001,dot(n,e));
@@ -137,6 +138,6 @@ c=c*k.y*vec3(1.12,1.,.86)+vec3(1.,.62,.28)*(k.y-1.)*(.015+.55*dot(c,vec3(.33)));
     const flag = mat({ side: T.DoubleSide, uniforms: Object.assign({ skin: { value: map }, wt: { value: 0 } }, A), vertexShader: "attribute vec3 color;uniform float wt;varying vec3 c,w,n;varying vec2 q;void main(){vec4 p=modelMatrix*vec4(position,1.);float h=uv.y,a=wt*5.1+dot(p.xz,vec2(.05,.04)),b=wt*8.3+p.x*.09+p.y*.05;vec2 d=vec2(.8,.6);p.xz+=d*(9.*h+(sin(a)*.6+sin(b)*.3)*9.*h);p.y+=sin(wt*6.+p.z*.08)*3.*h;w=p.xyz;n=normalize(mat3(modelMatrix)*normal+vec3(d.x,0.,d.y)*(cos(a)*.35+cos(b)*.25)*h);c=color;q=vec2(uv.x,position.y*.014)*1.3;gl_Position=projectionMatrix*viewMatrix*p;}",
         fragmentShader: AIR + SUNNY + LAMP + LOOK + LIT + "varying vec3 c,w,n;varying vec2 q;void main(){vec3 e=normalize(cameraPosition-w),g=normalize(n);if(dot(g,e)<0.)g=-g;vec3 a=c*(texture(skin,vec3(q,11.)).r*2.);float back=max(0.,-dot(g,sunD));gl_FragColor=done(lit(a,g,g,e,w,.9,.1,1.)+a*sunC*back*.55*sunAt(w,-g),w);}" });
     const mesh = (g, m) => { const b = new T.BufferGeometry(); b.setAttribute("position", new T.BufferAttribute(g.p, 3)); b.setAttribute("normal", new T.BufferAttribute(g.n, 3)); b.setAttribute("color", new T.BufferAttribute(g.c, 3)); if (g.k) b.setAttribute("k", new T.BufferAttribute(g.k, 4)); if (m.uniforms && (m.uniforms.pic || m.uniforms.wt)) b.setAttribute("uv", new T.BufferAttribute(g.t, 2)); b.setIndex(new T.BufferAttribute(g.i, 1)); b.computeBoundingSphere(); const x = new T.Mesh(b, m); ends.push(() => b.dispose()); return x; };
-    return { map, solid, lamp, flag, paint, rooms, mesh, end() { ends.forEach((f) => f()); } };
+    return { map, solid, lamp, flag, paint, rooms, mesh, /** A lower level looks the surfaces up less finely at a slant, which is most of what they cost on a slow device. */ tier(k) { if (SMOOTH[k] < map.anisotropy) { map.anisotropy = SMOOTH[k]; map.needsUpdate = true; } }, end() { ends.forEach((f) => f()); } };
 }
 void TAU;

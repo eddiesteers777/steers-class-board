@@ -4,7 +4,8 @@
 
    const plants = await createPlants(T, { spots, lawn, air, quality, calm })      T: js/vendor/three.min.js
      spots    [{ kind: "palm" | "tree" | "oval" | "shrub" | "flower", x, y, z, h (how tall; a shrub: how wide from its middle), turn (radians), hue (0..1), door }]
-              where today's plants stand: js/outsidePlantSpots.js. door: it can be seen from inside the hall through the open door.
+              where today's plants stand: js/outsidePlantSpots.js. door: it can be seen from inside the hall through the open door. on: { near }, shared by the plants of one
+              place: they are only drawn while near is true (js/pathWorld.js; call again() after it changes).
      lawn     { boxes: [[x0, z0, x1, z1]], thick(x, z) -> 0..1 (0: no grass here), floor(x, z) -> how high the ground is, soil: [r, g, b] (the ground's own color, linear) }
      air      the scene's own light, shared, never copied: { sunD, sunC, skyC, lowC, fogC, fogA, fogB, lampP, lampK } (js/path3d.js air()). Or leave it out and hand in
      look     { AIR, SUNNY } (js/coastLight.js's own two pieces, when air is its makeLight()): the plants then stand in that sky's light, lie in its shadows, and have its haze and
@@ -265,7 +266,7 @@ export async function createPlants(T, o = {}) {
     /** Trees, palms and shrubs: only the ones in view, nearest first, so what they hide is never painted twice. (With shadows, all of them: one behind you can still throw its shadow in front.) */
     function arrange(eye) {
         for (const q of live) {
-            if (!q.list) continue; const A = q.x.instanceMatrix.array, B = q.x.instanceColor.array, order = []; q.list.forEach((s, i) => { const d = eye ? inView(s.x - eye.x, s.z - eye.z, eye, o.shadows ? 1e9 : q.wide[i]) : i; if (d >= 0) order.push([d, i]); }); if (eye) order.sort((a, b) => a[0] - b[0]);
+            if (!q.list) continue; const A = q.x.instanceMatrix.array, B = q.x.instanceColor.array, order = []; q.list.forEach((s, i) => { if (s.on && !s.on.near) return; const d = eye ? inView(s.x - eye.x, s.z - eye.z, eye, o.shadows ? 1e9 : q.wide[i]) : i; if (d >= 0) order.push([d, i]); }); if (eye) order.sort((a, b) => a[0] - b[0]);
             order.forEach(([, i], n) => { for (let k = 0; k < 16; k++) A[n * 16 + k] = q.mat0[i * 16 + k]; for (let k = 0; k < 3; k++) B[n * 3 + k] = q.col0[i * 3 + k]; }); q.shown = order.length; q.x.instanceMatrix.needsUpdate = q.x.instanceColor.needsUpdate = true;
         }
         see();
@@ -278,6 +279,7 @@ export async function createPlants(T, o = {}) {
     const e3 = new T.Vector3(), t3 = new T.Vector3();
     const api = {
         group, setQuality, get quality() { return level; }, setCalm(on) { calm = !!on; }, through(on) { if (door !== !!on) { door = !!on; at0 = null; arrange(null); } },
+        again() { at0 = null; },
         update(t, eye) {
             if (dead || !L) return; U.wt.value = calm ? 0 : t % 3600;
             const s = o.lamps; if (!air && s) { if (s.sun) { e3.setFromMatrixPosition(s.sun.matrixWorld); t3.setFromMatrixPosition(s.sun.target.matrixWorld); base.sunD.value.subVectors(e3, t3).normalize(); base.sunC.value.copy(s.sun.color).multiplyScalar(s.sun.intensity * 0.32); } if (s.sky) { base.skyC.value.copy(s.sky.color).multiplyScalar(s.sky.intensity * 0.32); base.lowC.value.copy(s.sky.groundColor).multiplyScalar(s.sky.intensity * 0.32); } if (s.fog) { base.fogC.value.copy(s.fog.color); if (s.fog.density) { U.fogD.value = s.fog.density; base.fogA.value = 1e8; base.fogB.value = 2e8; } else { base.fogA.value = s.fog.near; base.fogB.value = s.fog.far; } } }   // 0.32: three's own lights are divided by pi when they reach a matte surface

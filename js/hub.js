@@ -39,7 +39,7 @@
    No Firebase on this page: it talks to one server function (functions-hub/, "hub") with plain fetch. The server
    checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
 ========================================== */
-import { firebaseConfig } from "./firebaseConfig.js?v=1";
+import { firebaseConfig } from "./firebaseConfig.js?v=3";
 import * as H from "./hubWords.js?v=3";
 import * as Me from "./hubMe.js?v=7";
 import * as Hs from "./hubStyle.js?v=5";
@@ -49,7 +49,7 @@ import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each stu
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
 import { SOLO } from "./soloGames.js?v=7";
-import { makeArcade } from "./hubArcade.js?v=46";
+import { makeArcade } from "./hubArcade.js?v=47";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
@@ -564,7 +564,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=3"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=14"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=15"), pathCss()]);
 async function openMyPath(flat) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) return;
     const nm = S.nm, a = arcade(); S.mpBusy = true; S.mpMsg = ""; draw(); let m = null;
@@ -574,6 +574,7 @@ async function openMyPath(flat) {
     const y = window.scrollY; a.path.walk(true);
     S.mypath = m.makeMyPath({
         nm, per: S.per, cls: S.cls, sample: DEMO, flat, lk: savedLk, lamps: () => a.path.lamps(), add: (r) => a.path.add(r), flush: () => a.path.flush(),
+        arcade: () => S.arc && !S.teach && extrasOpen() && a.canWalk(),   // Dec 23: the Arcade across the water from the lighthouse can be walked into
         async load() {
             if (DEMO) { const { samplePath } = await import("./pathSample.js?v=1"); return samplePath(S.cls, 0.55); }   // made-up page: nothing to fetch
             const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
@@ -582,6 +583,7 @@ async function openMyPath(flat) {
         },
         left(why) {
             S.mypath = null; a.path.walk(false); if (why === "off") { S.mp = false; S.mpMsg = ""; }
+            if (why === "arcade" && S.arc && !S.teach && extrasOpen() && arcade().canWalk()) { S.hallAt = ""; S.view = "arcade"; draw(); arcade().walk("in:coast"); return; }   // they walked across to the Arcade: in at its lighthouse door
             if (!why && S.hallAt === "light" && hallBack()) { S.hallAt = ""; S.view = "arcade"; draw(); arcade().walk("light"); return; }   // Dec 23: they came in from the boardwalk, so that is where they come out. A level-up card waits until they leave the hall
             draw(); window.scrollTo(0, y); const b = document.querySelector(".hb-walkgo"); if (b) b.focus({ preventScroll: true });
             celebrate("Nice work out there");
