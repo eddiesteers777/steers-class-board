@@ -14,7 +14,7 @@
    parts: { s: the scene, home: [[parent, [its parts in order]], ...], card: [...], line, cho, sym, pad, go, input, ft }
    The prompt's own parts are moved, not copied, so what they typed, a chosen answer and every button stay as they are.
 ========================================== */
-import { el } from "./hubClimb.js?v=5";
+import { el } from "./hubClimb.js?v=6";
 
 const NS = "http://www.w3.org/2000/svg", ICON = {
     pen: '<path d="M4 20l1-4.2L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z"/><path d="m14.5 6.5 3 3"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', big: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',

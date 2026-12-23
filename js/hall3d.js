@@ -25,16 +25,16 @@ import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=4";
 import { tv } from "./hallTube.js?v=1";
 import { STOPS, stop, facing, isCab, inWard, ROOMS, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=4";
-import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=1";
-import { cabinet, topper } from "./hallCabs.js?v=3";
+import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=2";
+import { cabinet, topper } from "./hallCabs.js?v=4";
 import { furnish } from "./hallThings.js?v=4";
-import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=3";
-import { cabArts } from "./hallArt.js?v=3";
+import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=4";
+import { cabArts } from "./hallArt.js?v=4";
 import { posters } from "./hallSigns.js?v=4";
 import { makePlaces } from "./hallPlace.js?v=4";
 import { makeRig } from "./hallRig.js?v=4";
 import { makeGlow } from "./hallGlow.js?v=4";
-import { makeTickets } from "./hallTickets.js?v=4";
+import { makeTickets } from "./hallTickets.js?v=5";
 import { makeParty } from "./hallParty.js?v=4";
 import { makeCrew } from "./hallCrew.js?v=4";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
@@ -175,7 +175,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { ward: async () => (await import("./ward3d.js?v=1")).openWard, coast: async () => (await import("./coast3d.js?v=1")).openCoast };
+    const OPEN = { ward: async () => (await import("./ward3d.js?v=2")).openWard, coast: async () => (await import("./coast3d.js?v=2")).openCoast };
     /** Make the room behind a door, once. Its first pictures are drawn a few at a time inside the hall's own (jobs), so nothing flickers. */
     function load(door) {
         return door.making || (door.making = (async () => {

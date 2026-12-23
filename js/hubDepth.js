@@ -14,7 +14,8 @@
    makeDepth(ctx) -> { card(best), words(best), open(), view(), active(), busy(), stop() }
    ctx: { key, lk(), cl(), stds(), dives() -> { <standard>: feet }, given() -> { std, done } or null, add(run), xpFor(rights), redraw() }
 ========================================== */
-import { el, btn, icon } from "./hubClimb.js?v=5";
+import { el, btn, icon } from "./hubClimb.js?v=6";
+import { cabCard } from "./cabCard.js?v=1";
 import { topicOf } from "./findCore.js?v=2";
 import { DEPTH_STDS, DIVE_STDS } from "./diveStds.js?v=1";
 export { DEPTH_STDS, DIVE_STDS };
@@ -54,7 +55,7 @@ export function makeFull() {
 /* ---------- loading: the game and its styles, once ---------- */
 let loading = null;
 function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=2", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
-function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=3"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
+function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=4"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
 
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
 /** Everything behind the dive is put away. Returns the undo. */
@@ -104,10 +105,7 @@ export function makeDepth(ctx) {
         /** The Arcade's cabinet, or null when none of the class's standards have a dive. */
         card(ft) {
             const w = this.words(ft); if (!w) return null;
-            const c = el("article", "ar-cab hn-cab hn-cab-depth"), art = el("div", "ar-art"), t = el("div", "ar-cabt"), foot = el("div", "ar-cabf"), bl = el("span", "ar-best"); art.innerHTML = ART; c.style.background = "linear-gradient(180deg,#081B45 45%,#040E28)"; art.style.cssText = "border:0;height:150px;background:none";
-            t.append(el("span", "ar-tag", w.tag), el("h3", null, "Depth Finder"), el("p", null, w.d)); if (w.due) { const n = el("p", "dv-due", "From your teacher: " + w.due); n.style.cssText = "display:inline-block;margin-top:8px;padding:5px 12px;border-radius:99px;background:#F2B33D;color:#2E2100;font-weight:700"; t.append(n); }
-            bl.append(icon("star"), el("span", null, w.best ? "Deepest: " + w.best : "New")); const play = btn("ar-play", null, open), early = () => { load().catch(() => {}); }; play.onpointerenter = early; play.onfocus = early;
-            play.append(icon("play"), el("span", null, "Play")); play.setAttribute("aria-label", "Play Depth Finder"); foot.append(bl, play); c.append(art, t, foot); return c;
+            return cabCard({ id: "depth", cls: "hn-cab hn-cab-depth", t: "Depth Finder", tag: w.tag, d: w.d, note: w.due ? "From your teacher: " + w.due : "", best: w.best ? "Deepest: " + w.best : "", art: ART, open, early: () => { load().catch(() => {}); } });
         },
     };
 }

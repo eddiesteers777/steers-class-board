@@ -17,8 +17,8 @@ import { makeCrowd, jog } from "./crowd3d.js?v=3";
 import { AURA, BIT } from "./buddy3d.js?v=4";
 import { has3d } from "./pets3d.js?v=4";
 import { gather, coat, apart, softs, holding, onThem, LIFT } from "./hallCrew.js?v=4";
-import { makeDoors } from "./hallDoors.js?v=1";
-import { makeStage, makePane, STEP } from "./wardStage.js?v=1";
+import { makeDoors } from "./hallDoors.js?v=2";
+import { makeStage, makePane, STEP } from "./wardStage.js?v=2";
 import { W, GLASS } from "./hallStops.js?v=4";
 const { D2R, TAU, WORLD, rgb, plate, turned, smooth, clamp } = G, ST = W.STAGE, S = W.S;
 

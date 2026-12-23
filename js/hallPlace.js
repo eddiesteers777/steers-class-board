@@ -7,7 +7,7 @@ import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat, halos, stand } from "./hallKit.js?v=4";
 import { STOPS, POSTERS, isCab, midRow, X, Z, TOP, EYE } from "./hallStops.js?v=4";
-import { porch } from "./hallDoors.js?v=1";
+import { porch } from "./hallDoors.js?v=2";
 const { rgb, tint, light, dark, tube, lathe, ring, place, turned, WORLD, mul, merge, D2R, TAU, mixN, clamp, smooth, sub, dot, cross } = G;
 
 /* ---------- small helpers ---------- */

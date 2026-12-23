@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what stands round the Wardrobe's walls (Dec 22 2026, QUEUE 344): seven racks with the real pieces of the character's wardrobe on them
+   Anchor Board — what stands round the Wardrobe's walls (Dec 22 2026, QUEUE 345): seven racks with the real pieces of the character's wardrobe on them
    (the names are js/buddy.js PARTS, the shapes js/kid3d.js: what is on a rack is what they can put on), and the tools js/wardStore.js uses too.
    makeRacks(T, x) -> { solid: [[x, z, how round]], dress(you), tick(t, dt, at) }. x: js/ward3d.js.
 
@@ -14,7 +14,7 @@ import { makeKid, makeCache, bones, headPt, hairShapes, hats, glasses, shoeShape
 import { flat } from "./hallKit.js?v=4";
 import { UP, OUT, sweep, slab, face, edge, along, block } from "./hallShapes.js?v=3";
 import { lamplit, pieces, fake, coarse, thin, front, squash } from "./wardShape.js?v=1";
-import { makeStore } from "./wardStore.js?v=1";
+import { makeStore } from "./wardStore.js?v=2";
 const { rgb, tint, light, dark, surf, ell, tube, lathe, ring, plate, place, turned, frameOf, WORLD, mul, unit, D2R, TAU, smooth, mixN, clamp } = G;
 
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', BRASS = rgb("#E0A548"), WOOD = rgb("#7A4A30"), WOOD2 = rgb("#4C2B22"), CREAM = rgb("#FFF3DC"), NIGHT = rgb("#10163A"), HIDE = rgb("#1B2462"), WHITE = [1, 1, 1];

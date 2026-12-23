@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the Wardrobe (Dec 22 2026, QUEUE 344): the second room of the Arcade hall, behind the double doors. Your character on a turning stage,
+   Anchor Board — the Wardrobe (Dec 22 2026, QUEUE 345): the second room of the Arcade hall, behind the double doors. Your character on a turning stage,
    a mirror with you in it, racks with the real pieces, and the Store. Trying on is the page's own Make it yours and Store (js/hubStyle.js,
    js/hubStore.js) beside this room instead of beside js/char3d.js's: nothing in here saves or fetches.
 
@@ -19,10 +19,10 @@ import { makeMats, geo } from "./kid3d.js?v=5";
 import { sheet, ground, stand, seen, halos } from "./hallKit.js?v=4";
 import { shade } from "./hallPlace.js?v=4";
 import { W, wardrobe } from "./hallStops.js?v=4";
-import { makeRoom } from "./wardRoom.js?v=1";
-import { makeRacks } from "./wardRacks.js?v=1";
-import { makeShow } from "./wardShow.js?v=1";
-import { around, through, look } from "./wardSee.js?v=1";
+import { makeRoom } from "./wardRoom.js?v=2";
+import { makeRacks } from "./wardRacks.js?v=2";
+import { makeShow } from "./wardShow.js?v=2";
+import { around, through, look } from "./wardSee.js?v=2";
 const { merge, D2R, clamp } = G, tanD = (a) => Math.tan((a * D2R) / 2);
 /** Everywhere a student's eyes can be in here, or looking in from the hall (x, y, z), and the same places as the mirror sees them. */
 const EYES = [[-W.X + 20, W.X - 20], [50, 190], [300, W.S - 20]], BACK = [EYES[0], EYES[1], [2 * W.S - EYES[2][1], 2 * W.S - EYES[2][0]]];

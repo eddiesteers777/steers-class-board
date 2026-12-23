@@ -20,7 +20,7 @@ import * as Q from "./pathStop.js?v=1";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { readNum } from "./climbCore.js?v=2";
 import { topicOf } from "./findCore.js?v=2";
-import { math } from "./hubClimb.js?v=5";
+import { math } from "./hubClimb.js?v=6";
 import { mapFor } from "./pathMap.js?v=1";
 import { catOf } from "./readiness.js?v=1";
 
@@ -243,13 +243,15 @@ export function makeMyPath(o) {
 
     /* ---------- the names over islands and archways ---------- */
     const made = new Map();
+    let hdW = 0, hdH = 60;   // under the top buttons, never behind them
     function label(l, over2) {
-        const seen = new Set(), put = [], wide = root.clientWidth; for (const x of l) {
+        const seen = new Set(), put = [], wide = root.clientWidth; if (wide !== hdW) { hdW = wide; hdH = top.offsetHeight + 4; }
+        for (const x of l) {
             const k = x.core ? "core" : x.cat ? "c" + x.cat : (over2 ? "m" : "i") + x.code; let e = made.get(k); if (!e) { e = el("div", "mp-tagb " + (x.core ? "core" : x.cat ? "arch" : over2 ? "dot" : "isle")); made.set(k, e); tags.append(e); }
             const q = x.core ? pct(v.ready) : x.cat ? v.cats.find((c) => c.id === x.cat) : v.isles[x.code], sig = x.core ? q : x.cat ? pct(q.share) + q.grew : q.lamps + q.st + (x.code === (v.next[0] || {}).code); if (e._s !== sig) {
                 e._s = sig; e.replaceChildren(); if (x.core) { e.classList.toggle("new", !v.any); e.append(el("span", null, v.any ? "Readiness" : "Your lighthouse"), el("b", null, v.any ? q : "Ready to light")); } else if (x.cat) { e.style.setProperty("--c", x.tint); const r = el("span", "r"); r.append(el("b", q.share >= 0.005 ? "" : "w", lit(q.share))); if (q.grew) r.append(grew(q.grew, true)); e.append(el("span", "n", q.short), r); } else { e.style.setProperty("--c", x.tint); const isNext = x.code === (v.next[0] || {}).code; e.classList.toggle("nx", isNext); e.dataset.st = q.st; e.append(el("b", null, x.code)); if (!over2) e.append(el("span", "n", topic(x.code))); e.append(pips(q.lamps)); } e._w = 0; }
             if (!e._w) { e._w = e.offsetWidth || 80; e._h = e.offsetHeight || 30; }
-            const hw = e._w / 2, cx = x.core || over2 ? x.x : Math.max(hw + 6, Math.min(wide - hw - 6, x.x)), y0 = over2 || x.core ? x.y - e._h / 2 : x.y - e._h, gap = over2 ? -4 : 2, hit = !x.core && Math.abs(cx - x.x) > hw + 20 || put.some((b) => cx - hw < b[2] + gap && cx + hw > b[0] - gap && y0 < b[3] + gap && y0 + e._h > b[1] - gap); seen.add(k);
+            const hw = e._w / 2, cx = x.core || over2 ? x.x : Math.max(hw + 6, Math.min(wide - hw - 6, x.x)), up = over2 || x.core ? x.y - e._h / 2 : x.y - e._h - (x.cat ? 0 : 14), y0 = over2 || x.core ? up : Math.max(hdH, up), gap = over2 ? -4 : 2, hit = !x.core && (Math.abs(cx - x.x) > hw + 20 || y0 - up > 70) || put.some((b) => cx - hw < b[2] + gap && cx + hw > b[0] - gap && y0 < b[3] + gap && y0 + e._h > b[1] - gap); seen.add(k);
             e.classList.toggle("no", hit); if (!hit) put.push([cx - hw, y0, cx + hw, y0 + e._h]); const tr = "translate(" + (cx - hw).toFixed(1) + "px," + y0.toFixed(1) + "px)"; if (e._t !== tr) { e._t = tr; e.style.transform = tr; }
         }
         made.forEach((e, k) => { if (!seen.has(k)) e.classList.add("no"); });

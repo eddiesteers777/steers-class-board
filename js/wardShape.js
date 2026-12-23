@@ -1,4 +1,4 @@
-/* Small tools for the Wardrobe's racks (js/wardRacks.js, js/wardStore.js): shapes made for the big character on the hub, made light enough for a room full of them. Dec 22 2026, QUEUE 344.
+/* Small tools for the Wardrobe's racks (js/wardRacks.js, js/wardStore.js): shapes made for the big character on the hub, made light enough for a room full of them. Dec 22 2026, QUEUE 345.
    A shape is js/shape3d.js's: { p, n, c, t, i }. Nothing here changes the shape it is given. */
 import * as G from "./shape3d.js?v=2";
 const { mul, add, unit } = G;

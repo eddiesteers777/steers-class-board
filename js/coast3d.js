@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the path to the lighthouse (Dec 23 2026, QUEUE 345): what is outside the door in the Arcade hall's left wall. A boardwalk over the water with a
+   Anchor Board — the path to the lighthouse (Dec 23 2026, QUEUE 346): what is outside the door in the Arcade hall's left wall. A boardwalk over the water with a
    lookout halfway, My Path's own lighthouse at the end of it, and the islands of the student's class round it. Going in at the lighthouse opens My Path.
 
    js/hall3d.js loads this file the first time a student comes near that door, and walks, looks and draws out here with the hall's own code. The sky, the sea, the light,
@@ -16,9 +16,9 @@ import { flat, sheet, stand, halos } from "./hallKit.js?v=4";
 import { air, lands, glowing, painted, heaven, water, LAMPS } from "./path3d.js?v=3";
 import * as I from "./pathIsles.js?v=3";
 import { onWalk, HOME_R, WALK_W } from "./pathMap.js?v=1";
-import { AT, LONG, PIER, REST, WALKS, LANTERNS, LINE, longOf, along, sea as toSea, hall as toHall, shore, around } from "./coastMap.js?v=1";
+import { AT, LONG, PIER, REST, WALKS, LANTERNS, LINE, longOf, along, sea as toSea, hall as toHall, shore, around } from "./coastMap.js?v=2";
 import { ROOMS } from "./hallStops.js?v=4";
-import { portal, HALF, HIGH } from "./hallDoors.js?v=1";
+import { portal, HALF, HIGH } from "./hallDoors.js?v=2";
 import { slab, bulb } from "./hallShapes.js?v=3";
 import { makeCrew } from "./hallCrew.js?v=4";
 const { rgb, tint, light, dark, mul, tube, lathe, ell, ring, surf, place, turned, merge, WORLD, TAU, D2R, smooth, clamp, mixN } = G;

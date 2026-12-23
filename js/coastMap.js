@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — where you can walk between the Arcade hall and the lighthouse, and what lies round it (Dec 23 2026, QUEUE 345). Eddie: "create a
+   Anchor Board — where you can walk between the Arcade hall and the lighthouse, and what lies round it (Dec 23 2026, QUEUE 346). Eddie: "create a
    door that you can go through into maybe a path that leads to the light house". The door is in the hall's left wall (js/hallStops.js "coast"); outside it are
    a landing, a boardwalk with a lookout halfway, and My Path's own lighthouse on its island, with the islands of the student's class round it.
    Numbers only: tools/hub/coast-map.test.mjs runs this in node. js/coast3d.js draws it.

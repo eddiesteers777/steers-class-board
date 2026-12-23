@@ -108,8 +108,7 @@ const ART = {
     grid: '<g font-family="Bricolage Grotesque,sans-serif" font-weight="800" text-anchor="middle" font-size="15"><rect x="64" y="14" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><text x="75" y="31" fill="#7FAEDD">1</text><rect x="89" y="14" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><text x="100" y="31" fill="#5fd39c">2</text><rect x="114" y="14" width="22" height="22" rx="4" fill="#2a5bb8"/><rect x="64" y="39" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><rect x="89" y="39" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><text x="100" y="56" fill="#7FAEDD">1</text><rect x="114" y="39" width="22" height="22" rx="4" fill="#2a5bb8"/><path d="M121 44v12m0-12 9 3-9 3" stroke="#F2B33D" stroke-width="2.4" fill="none"/><rect x="64" y="64" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><rect x="89" y="64" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><text x="100" y="81" fill="#7FAEDD">1</text><rect x="114" y="64" width="22" height="22" rx="4" fill="#2a5bb8"/></g>',
 };
 const artSvg = (k) => '<svg viewBox="0 0 200 96" aria-hidden="true">' + ART[k] + "</svg>";
-/** The lobby cabinet's picture: the three boards side by side. */
-export const cabArt = () => '<svg viewBox="0 0 330 110" aria-hidden="true">' + ["drop", "merge", "grid"].map((k, i) => '<svg x="' + (i * 110 - 45) + '" y="7" width="200" height="96" viewBox="0 0 200 96">' + ART[k] + "</svg>").join("") + "</svg>";
+export const boardArt = artSvg;   // a board's picture on its machine until the screen runs
 const STATS = {
     drop: (b) => [["Level", AB.dropLevel(b) + " of " + AB.DROP.falls.length], ["Points", b.pts], ["Rows cleared", b.rows], ["Most rows on one grid", b.best]],
     merge: (b) => [["Level", AB.mergeLevel(b) + " of " + AB.MERGE.ms.length], ["Points", b.pts], ["Best tile", b.best || "–"], ["Undos saved", b.u + " of " + AB.SAVE_MAX]],

@@ -55,10 +55,11 @@ import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { meFacts } from "./hubMe.js?v=7";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=12";   // Dec 16: Fact Blitz as an Arcade game
-import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=13";
-import { makeClimb } from "./hubClimb.js?v=5";   // Dec 22: The Climb, fresh questions on the class's standards
-import { makeHunt } from "./hubHunt.js?v=2";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=4";   // Dec 22: Depth Finder, prompts with many right answers
+import { cabCard, dressCabs } from "./cabCard.js?v=1";
+import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=14";
+import { makeClimb } from "./hubClimb.js?v=6";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=3";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
+import { makeDepth } from "./hubDepth.js?v=5";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
@@ -306,7 +307,7 @@ export function makeArcade(ctx) {
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
             const css = new Promise((ok, no) => { if (document.querySelector("link[data-hall]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/hall.css?v=3"; l.dataset.hall = "1"; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); });
-            const [m] = await Promise.all([import("./hallPage.js?v=4"), css]); hallBusy = false;
+            const [m] = await Promise.all([import("./hallPage.js?v=5"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "" }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
@@ -356,9 +357,10 @@ export function makeArcade(ctx) {
         if (hallOk()) { const w = btn("ar-walk", null, () => walkAround()); w.append(icon("walk"), el("span", null, hallBusy ? "Opening\u2026" : "Walk around")); w.disabled = hallBusy; w.setAttribute("aria-label", hallBusy ? "Opening the hall" : "Walk around the Arcade in 3D"); side.append(w); }   // Dec 22: the Arcade Hall
         if (hallMsg) { const p = el("p", "ar-hallmsg", hallMsg); p.setAttribute("role", "status"); box.append(p); }
         if (ctx.board) loadBoard();
-        if (tgOn()) { if (!T.chk) tgCheck(false); else if (!T.timer || Date.now() - T.chk > TG_POLL + 2e3) tgSchedule(); box.append(tgCard()); }
-        if (rooms) box.append(rooms.card());
-        const dl = daily(); if (dl) box.append(todayCard(dl));
+        const signs = el("div", "ar-signs");   // Dec 22: the three lit signs over the machines
+        if (tgOn()) { if (!T.chk) tgCheck(false); else if (!T.timer || Date.now() - T.chk > TG_POLL + 2e3) tgSchedule(); signs.append(tgCard()); }
+        if (rooms) signs.append(rooms.card());
+        const dl = daily(); if (dl) signs.append(todayCard(dl)); if (signs.children.length) box.append(signs);
 
         const u = usedToday(), got = u.full + u.slow + pendingXp(), fullGot = A.DAY_CAP - fullLeft(), f = meFacts(ctx.me()), nx = (f.unlocks || []).find((u) => u.need && u.need.xp);
         const meter = el("div", "ar-meter"), mt = el("div", "ar-mt");
@@ -374,16 +376,10 @@ export function makeArcade(ctx) {
         const dc = depth.card(deepest()); if (dc) cabs.append(dc);
         cabs.append(...newCabs());
         GAMES.forEach((x) => {
-            const c = el("article", "ar-cab" + (x.g === pickG ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART[x.g];
-            if (x.g === pickG) c.append(el("span", "ar-ribbon", "Today's pick"));
-            const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", x.tag), el("h3", null, x.t), el("p", null, x.d));
-            const b = best(x.g), foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
-            bl.append(icon("star"), el("span", null, b.n ? "Best: " + b.b + " in a row" : "New"));
-            const play = btn("ar-play", null, () => startGame(x.g)); play.append(icon("play"), el("span", null, "Play"));
-            foot.append(bl, play); c.append(art, t, foot); cabs.append(c);
+            const b = best(x.g); cabs.append(cabCard({ id: x.g, t: x.t, tag: x.tag, d: x.d, best: b.n ? "Best: " + b.b + " in a row" : "", art: ART[x.g], hot: x.g === pickG, ribbon: x.g === pickG ? "Today's pick" : "", open: () => startGame(x.g) }));
         });
-        cabs.append(blitzCab(), boardsCab());
-        box.append(cabs);
+        cabs.append(blitzCab(), ...boardCabs());
+        box.append(cabs); setTimeout(() => { if (box.isConnected) dressCabs(box); });
         if (ctx.board) box.append(boardBox());
         return box;
     }
@@ -406,23 +402,13 @@ export function makeArcade(ctx) {
     }
     /* Fact Blitz's cabinet: one-minute fact runs (js/hubBlitz.js) */
     function blitzCab() {
-        const c = el("article", "ar-cab ar-cabfb" + (daily() ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART.blitz;
-        if (daily()) c.append(el("span", "ar-ribbon", "Today's pick"));
-        const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Facts"), el("h3", null, "Fact Blitz"), el("p", null, "One minute. How many facts can you get right?"));
-        const foot = el("div", "ar-cabf"), bl = el("span", "ar-best"), top = blitzBest();
-        bl.append(icon("star"), el("span", null, top ? "Best: " + top : "New"));
-        const play = btn("ar-play", null, () => blitz.open()); play.append(icon("play"), el("span", null, "Play"));
-        foot.append(bl, play); c.append(art, t, foot); return c;
+        const top = blitzBest(), dl = daily(); return cabCard({ id: "blitz", cls: "ar-cabfb", t: "Fact Blitz", tag: "Facts", d: "One minute. How many facts can you get right?", best: top ? "Best: " + top : "", art: ART.blitz, hot: !!dl, ribbon: dl ? "Today's pick" : "", open: () => blitz.open() });
     }
 
-    /* The board games' cabinet: wide, under the other three (js/hubBoards.js) */
-    function boardsCab() {
-        const c = el("article", "ar-cab ar-cabbd"), art = el("div", "ar-art"); art.innerHTML = cabArt();
-        const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Board games · Earn your moves"), el("h3", null, "Block Drop, Number Merge, Safe Grid"), el("p", null, "Practise Slope Golf, Balance Bridge or any Fact Blitz set. Every right answer earns moves on the board."));
-        const n = boards.saved(), foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
-        bl.append(icon("star"), el("span", null, n ? n + (n === 1 ? " board waiting for you" : " boards waiting for you") : "New"));
-        const play = btn("ar-play", null, () => boards.open()); play.append(icon("play"), el("span", null, "Play")); play.setAttribute("aria-label", "Play the board games");
-        foot.append(bl, play); c.append(art, t, foot); return c;
+    /* The three board games (js/hubBoards.js), a machine each since Dec 22: it opens on that board, ready to pick what to practise */
+    const BOARDS = [["drop", "Block Drop", "Right answers bring in pieces. Clear the rows."], ["merge", "Number Merge", "Right answers earn slides. Join matching tiles."], ["grid", "Safe Grid", "Right answers open squares. Read the numbers."]];
+    function boardCabs() {
+        return BOARDS.map(([m, t, d]) => { const w = boards.words(m); return cabCard({ id: m, cls: "ar-cabbd ar-cab-" + m, t, tag: "Board game", d, best: w.yours ? "Your board: " + w.yours : w.best ? "Best: " + w.best : "", play: w.yours ? "Keep going" : "Play", say: (w.yours ? "Keep playing " : "Play ") + t, art: boardArt(m), open: () => boards.open(m) }); });
     }
 
     /* ---------- the leaderboards ---------- */
