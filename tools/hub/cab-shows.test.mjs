@@ -23,8 +23,9 @@ test("Spot the Slip marks the first line that is wrong, and its fix is right", (
         l.forEach((t, i) => { if (i < bad) assert.ok(ok(t), "still right: " + t); }); assert.ok(!ok(l[bad]), "the slip: " + l[bad]); assert.ok(ok(fix), "the fix: " + fix);
     }
 });
+test("Crow's Nest's answers are right", () => { const val = { "7*(-6)": -42, "-8+3": -5, "30% OF 50": 15, "4x=36": 9 }; ASKED.mast.forEach((s) => assert.equal(+s.a, val[s.q], s.q)); });
 test("every machine has its colors and something to play on its screen", () => {
-    assert.deepEqual(Object.keys(CABS).sort(), ["blitz", "bridge", "climb", "depth", "drop", "golf", "grid", "merge", "signal", "slip"]);
+    assert.deepEqual(Object.keys(CABS).sort(), ["blitz", "bridge", "climb", "depth", "drop", "golf", "grid", "mast", "merge", "signal", "slip"]);
     for (const id of Object.keys(CABS)) assert.equal(typeof (SHOWS[id] || MAKERS[id]), "function", id);
 });
 test("no other product is named, and nothing here saves", () => { for (const f of ["js/cabCard.js", "js/cabScreens.js", "css/cabs.css"]) { const s = fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8"); assert.doesNotMatch(s, /krillion|tetris|minesweeper|2048|pac-?man/i, f); assert.doesNotMatch(s, /localStorage|setDoc|updateDoc|firestore/i, f); } });

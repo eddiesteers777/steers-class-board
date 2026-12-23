@@ -48,7 +48,7 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { makeArcade } from "./hubArcade.js?v=32";
+import { makeArcade } from "./hubArcade.js?v=33";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
@@ -563,7 +563,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=3"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=7"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=8"), pathCss()]);
 async function openMyPath(flat) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) return;
     const nm = S.nm, a = arcade(); S.mpBusy = true; S.mpMsg = ""; draw(); let m = null;
@@ -653,17 +653,18 @@ function demoGame(join) {
 let demoR = null;
 function demoRoom(op, d) {
     const t = Date.now(), view = () => {
-        const r = demoR; if (!r) return { st: "none", now: t };
+        const r = demoR; if (!r) return { st: "none", now: t }; const RUN = r.set === "mast" ? 240e3 : 60e3;
         if (r.mine) { const add = r.cap === 2 ? ["Jordan T."] : ["Jordan T.", "Riley M."]; r.nms = [S.nm].concat(add.filter((n, i) => t > r.o + 3e3 + i * 2e3)); }
         else if (!r.at && t > r.o + 5e3) r.at = t + 8e3;
-        const st = !r.at ? "lobby" : t < r.at ? "count" : t < r.at + 60e3 ? "run" : t < r.at + 105e3 ? "done" : "none";
-        if (st === "done" || (st === "run" && t > r.at + 58e3)) r.nms.forEach((n, i) => { if (n !== S.nm && r.sc[n] == null) r.sc[n] = [18, 24][i % 2]; });
-        return { st, set: r.set, at: r.at, cap: r.cap, code: r.code, host: r.host, nms: r.nms.slice(), sc: st === "done" || st === "run" ? Object.assign({}, r.sc) : {}, in: true, me: !!r.mine, now: t };
+        const st = !r.at ? "lobby" : t < r.at ? "count" : t < r.at + RUN ? "run" : t < r.at + RUN + 45e3 ? "done" : "none", go = Math.max(0, t - r.at) / RUN, lv = {};
+        if (RUN > 60e3 && st === "run") r.nms.forEach((n, i) => { if (n !== S.nm) { const v = Math.floor(go * [430, 610][i % 2] / 6) * 6; lv[n] = [v, Math.min(600, v), 0, ""]; } });   // the pretend racers climb steadily
+        if (st === "done" || (st === "run" && t > r.at + RUN - 2e3)) r.nms.forEach((n, i) => { if (n !== S.nm && r.sc[n] == null) r.sc[n] = (RUN > 60e3 ? [430, 610] : [18, 24])[i % 2]; });
+        return { st, set: r.set, at: r.at, cap: r.cap, code: r.code, host: r.host, nms: r.nms.slice(), sc: st === "done" || st === "run" ? Object.assign({}, r.sc) : {}, in: true, me: !!r.mine, lv, now: t };
     };
     if (op === "rOpen") demoR = { mine: true, code: "4827", cap: d.cap, set: d.set, o: t, at: 0, host: S.nm, nms: [S.nm], sc: {} };
     else if (op === "rJoin") { if (d.code === "0000") return { bad: "That code isn't open in your class right now." }; demoR = { mine: false, code: d.code, cap: 6, set: "mul", o: t, at: 0, host: "Jordan T.", nms: ["Jordan T.", "Riley M.", S.nm], sc: {} }; }
     else if (op === "rStart" && demoR && demoR.mine && demoR.nms.length >= 2) demoR.at = t + 8e3;
-    else if (op === "rScore" && demoR) demoR.sc[S.nm] = Math.max(0, +d.r || 0);
+    else if (op === "rScore" && demoR) demoR.sc[S.nm] = Math.max(0, +d.r || +d.v || 0);
     else if (op === "rLeave") { demoR = null; return { st: "none", now: t }; }
     return view();
 }
@@ -680,7 +681,7 @@ function demoArcade(runs, fb) {
     let right = 0, factRight = 0; ar.g = Object.assign({}, ar.g);
     runs.forEach((x) => {
         const board = ["drop", "merge", "grid"].includes(x.g), g = Object.assign(board ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 }, ar.g[x.g]);
-        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; if (Array.isArray(x.q)) { const c = climbApply(me.cl, x.q, day); me.cl = c.cl; if (x.g === "climb") g.ft = (+g.ft || 0) + c.ft; if (x.g === "depth") g.ft = Math.max(+g.ft || 0, +x.ft || 0); } if (board) g.bt = Math.max(+g.bt || 0, +x.bt || 0); ar.g[x.g] = g; if (x.g === "path") me.mp = lampsAfter(cleanLamps(me.mp), x.q);
+        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; if (x.bt) g.bt = Math.max(g.bt || 0, x.bt); if (Array.isArray(x.q)) { const c = climbApply(me.cl, x.q, day); me.cl = c.cl; if (x.g === "climb") g.ft = (+g.ft || 0) + c.ft; if (x.g === "depth") g.ft = Math.max(+g.ft || 0, +x.ft || 0); } if (board) g.bt = Math.max(+g.bt || 0, +x.bt || 0); ar.g[x.g] = g; if (x.g === "path") me.mp = lampsAfter(cleanLamps(me.mp), x.q);
         if (board && !["golf", "bridge"].includes(x.p)) factRight += x.r; else right += x.r;   // Dec 18: a board practising facts earns 1 a right answer
     });
     const got = arcadeXp(right, fbRight + factRight, ar.dx, ar.ds || 0), xp = got.xp; ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow;

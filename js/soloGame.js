@@ -6,6 +6,7 @@
    copy. First used by Crow's Nest (js/mastPlay.js). css/wick.css holds the look (.wickg and .wk…).
 
    o: { key, rules, root, words: { back, backTip, close, right(r), streak(n), lost, over, overSub, moved } , flush(), reset(), opened(), closed(), answered(r), finish(), paint(), heard(d, mine) }
+   In the Student hub's Arcade (js/soloPage.js) U also has answered(i, ok), which may hand back a new question for place i, and leave().
    flush: put what the world has been counting on the list (called before an answer or a save). reset: the Remote sent a new copy.
 ========================================== */
 import * as CK from "./choiceKey.js?v=1";
@@ -64,7 +65,7 @@ export function soloGame(U, m0, o) {
     function ready() { cover.classList.add("gone"); setTimeout(() => { if (!over) cover.classList.remove("on"); }, 400); }
 
     /* ---------- the question: the whole screen, laid out like Vault Raid's, on the site's one whiteboard (nothing drawn is sent) ---------- */
-    let fb = null, waitT = 0, padFor = "", folded = "", seenAt = 0, seenK = "";
+    const fresh = new Map(); let fb = null, waitT = 0, padFor = "", folded = "", seenAt = 0, seenK = "";
     const lookS = () => Math.max(0, Math.min(FAST_S, Math.ceil((look.until - Date.now()) / 1000)));   // capped: a clock that jumped back never makes the wait longer
     function answerEl(q) {
         const L = (q.f === "ms" || q.f === "ord") && Array.isArray(q.ch) ? String(q.a).toUpperCase().split(/[\s,]+/).map((x) => "ABCDE".indexOf(x)).filter((i) => i >= 0 && q.ch[i] != null) : []; if (!L.length) return U.mathEl("b", null, String(q.a));
@@ -73,7 +74,7 @@ export function soloGame(U, m0, o) {
     function open() { if (over || paused() || !pane.hidden) return; o.flush(); fb = lookS() > 0 && qs[look.q] ? { ok: false, q: look.q } : null; pane.hidden = false; root.classList.add("open", "full"); o.opened(); question(); if (fb) pane.focus({ preventScroll: true }); }
     function close() { if (pane.hidden) return; clearTimeout(waitT); pane.hidden = true; pane.textContent = ""; root.classList.remove("open", "full"); ST.box = null; o.closed(); }
     function question() {
-        pane.textContent = ""; const missed = !!fb && !fb.ok, i = missed ? fb.q : R.nowQ(S), q = qs[i];
+        pane.textContent = ""; const missed = !!fb && !fb.ok, i = missed ? fb.q : R.nowQ(S); if (!missed && fresh.has(i)) { qs[i] = fresh.get(i); fresh.delete(i); } const q = qs[i];
         if (!q) { pane.append(el("p", "plead", "Getting your question…")); return; }
         if (!missed) { const k = S.n + "|" + i; if (padFor !== k) { padFor = k; if (U.pad) U.pad.clear(); } if (seenK !== k) { seenK = k; seenAt = Date.now(); } }   // after a miss their work stays, next to the right answer
         const need = !missed && !!(ST.room && ST.room.work), card = el("section", "pcard qview vrq wkq"), qc = el("div", "pqcard fit"), left = el("div", "pqleft"), top = el("div", "pqtop");
@@ -107,7 +108,7 @@ export function soloGame(U, m0, o) {
         stage.append(host, qc); card.append(stage, dock); pane.append(card); if (U.pad) U.pad.mount(host); if (U.fitQ) U.fitQ();
     }
     function answer(i, text) {
-        const quick = Date.now() - seenAt < FAST_MS, r = happen(["a", i, text]); if (!r) { question(); return; } fb = r;
+        const quick = Date.now() - seenAt < FAST_MS, r = happen(["a", i, text]); if (!r) { question(); return; } fb = r; if (U.answered) { const n = U.answered(i, r.ok); if (n) fresh.set(i, n); }   // the Arcade: this one comes back with new numbers
         if (r.ok) look = { until: 0, run: 0, q: -1 }; else { const run = look.run >= 2 ? 1 : look.run + 1; look = { until: Date.now() + Math.max(quick ? FAST_S : 0, run >= 2 ? R.COOL_S : R.LOOK_S) * 1000, run, q: r.q, fast: quick ? 1 : 0 }; } keep();
         U.sfx(r.ok ? (R.bonusOf(S.st) > 0 && !r.again ? "streak" : "right") : "miss"); o.answered(r); question(); pane.scrollTop = 0;
     }
