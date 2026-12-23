@@ -39,7 +39,11 @@
    stays underneath: the leaderboard reads, the class game and the one save are the same as without it. Tickets show the XP
    a game just earned (earned, from the same pendingXp).
 
-   makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp(), shut() }
+   My Path (Dec 22, js/pathPage.js, opened by js/hub.js): a finished stop is one more round in the same waiting list ({ g: "path",
+   q: [[standard, level, right], ...] }) and goes in the same one save. While a student is walking there nothing is sent
+   until they bring their lights home or leave (or ten stops are waiting), so a whole visit is about one save.
+
+   makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp(), shut(), path: { walk(on), add(round) -> XP, lamps(), flush() } }
    Dec 18: ctx.room(op, data) turns on rooms students start themselves (js/hubRooms.js).
    Dec 22: ctx.mine { you(), open(what), over() }: the student's own things for the 3D hall (js/hub.js), already on the page; over(): the Store or
    Make it yours is open.
@@ -54,8 +58,9 @@ import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=11";   // Dec 
 import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=12";
 import { makeClimb } from "./hubClimb.js?v=4";   // Dec 22: The Climb, fresh questions on the class's standards
 import { makeHunt } from "./hubHunt.js?v=1";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=2";   // Dec 22: Depth Finder, prompts with many right answers
+import { makeDepth } from "./hubDepth.js?v=3";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
+import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=3";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
 import { makeRooms } from "./hubRooms.js?v=7";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
@@ -93,8 +98,8 @@ const today = () => new Date().toISOString().slice(0, 10);   // the server count
 const TG_POLL = 20e3, TG_WAIT = 3e3;
 /* The rounds the server takes (functions-hub/core.js ARCADE.games; Dec 18: the board games too). Anything else in the
    waiting list (an old or broken entry) is never sent. */
-const SENDS = ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth"];
-const LOGGED = ["climb", "signal", "slip", "depth"];   // these keep a record by standard
+const SENDS = ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path"];
+const LOGGED = ["climb", "signal", "slip", "depth", "path"];   // these keep a record by standard
 const sendable = (r) => SENDS.includes(r.g);
 /** A board round practising facts earns at the Fact Blitz rate (1 a right answer); every other round at 5. */
 const factRound = (r) => !!r.p && !gameRate(r.p);
@@ -113,16 +118,16 @@ const ART = {
 
 export function makeArcade(ctx) {
     const PEND = ctx.key;
-    let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false, lastSave = 0, saveT = 0, over = false;
+    let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false, lastSave = 0, saveT = 0, over = false, walking = false;
     /* Dec 17 (Eddie: "why the leaderboard isn't updating fast"): XP used to save only when a student left the Arcade, so
        classmates' boards never saw it while they kept playing. Now a finished round or Fact Blitz run saves within a
        minute (SAVE_GAP), waiting for a moment between holes so nothing jumps while they answer. */
     const SAVE_GAP = 60e3;
-    const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || climb.busy() || signal.busy() || slip.busy() || depth.busy() || !!(rooms && rooms.busy());
+    const midPlay = () => walking || (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || climb.busy() || signal.busy() || slip.busy() || depth.busy() || !!(rooms && rooms.busy());
     function saveSoon() {
         if (saveT || ctx.demo || over) return;
         saveT = setTimeout(function go() {
-            if (midPlay() || busy) { saveT = setTimeout(go, 4e3); return; }
+            if ((midPlay() && !(walking && keptRuns().length >= 10)) || busy) { saveT = setTimeout(go, 4e3); return; }
             saveT = 0; if (waiting()) flush(false);
         }, Math.max(1500, lastSave + SAVE_GAP - Date.now()));
     }
@@ -301,15 +306,17 @@ export function makeArcade(ctx) {
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
             const css = new Promise((ok, no) => { if (document.querySelector("link[data-hall]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/hall.css?v=2"; l.dataset.hall = "1"; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); });
-            const [m] = await Promise.all([import("./hallPage.js?v=2"), css]); hallBusy = false;
+            const [m] = await Promise.all([import("./hallPage.js?v=3"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "" }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
     }
     const HALL_LEFT = { "": "", lost: "The 3D stopped on this Chromebook, so here's the page. Every game is here.", slow: "The hall runs slowly on this Chromebook, so it's put away for now. Every game is on this page.", load: "The hall didn't open on this Chromebook. Every game is on this page." };
-    const pickNow = () => (daily() ? "blitz" : climb.words(best("climb")) ? "climb" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge");
+    const pickNow = () => (daily() ? "blitz" : depth.words(deepest()) ? "depth" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge");
+    /** Their deepest dive, one still waiting to save included. */
+    const deepest = () => Math.max(+((ar().g || {}).depth || {}).ft || 0, ...keptRuns().filter((r) => r.g === "depth").map((r) => +r.ft || 0));
     const hallCtx = {
-        nm: ctx.nm, get per() { return (B.data && B.data.per) || ctx.per || ""; }, pick: pickNow, climb: () => !!climb.words(best("climb")), join: () => tgCheck(true),
+        nm: ctx.nm, get per() { return (B.data && B.data.per) || ctx.per || ""; }, pick: pickNow, depth: () => !!depth.words(deepest()), join: () => tgCheck(true),
         /** Phase 2: what stands in the hall besides the seven games, and what is this student's own (null: the teacher, who only has the Arcade). */
         gate: tgOn(), duel: !!rooms, you: () => (ctx.mine ? ctx.mine.you() : null), roomNote: () => (rooms ? rooms.note() : ""),
         /** Open what a place is for (js/hallWords.js). "leaving": the page itself is on its way to something else. */
@@ -320,12 +327,12 @@ export function makeArcade(ctx) {
         waiting: () => (state === "held" ? "It's kept on this Chromebook and saves next time the hub is open." : state === "fail" ? "Not saved yet. It tries again in a minute." : waiting() && pendingXp() ? "It saves by itself." : ""),
         tg: () => { const open = T.st === "lobby" || T.st === "count"; return { open: open && !T.joined, t: "Fact Blitz with your class: " + shortName(T.set), n: kids() + (kids() === 1 ? " student has" : " students have") + " joined. Everyone starts together.", kids: kids(), msg: T.msg, busy: !!(T.busy && T.join), joined: T.joined || T.armed, soon: T.armed || (T.st === "count" && !!T.at) }; },
         /** The games with no machine in the hall yet, for its Game list: the page's own cabinets, and their own Play. */
-        more: () => newCabs().map((c) => ({ t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })),
+        more: () => [climb.card(false, best("climb")), ...newCabs()].filter(Boolean).map((c) => ({ t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })),
         /** What a machine says and opens. The words are the page's own. */
         facts(id) {
             const g = GAMES.find((x) => x.g === id), b = best(id);
             if (g) return { tag: g.tag, d: g.d, facts: [["Your best", b.n ? b.b + " in a row" : "New"]], go: [["Play", () => startGame(id)]] };
-            if (id === "climb") { const w = climb.words(b) || { tag: "", d: "", best: "" }; return { tag: w.tag, d: w.d, facts: [["Your best", w.best || "New"]], go: [["Climb", () => climb.open()]] }; }
+            if (id === "depth") { const w = depth.words(deepest()) || { tag: "", d: "", best: "", due: "" }; return { tag: w.tag, d: w.d, facts: (w.due ? [["From your teacher", w.due]] : []).concat([["Your deepest", w.best || "New"]]), go: [["Dive", () => depth.open()]] }; }   // Dec 22: The Climb had this machine
             if (id === "blitz") { const dl = daily(), can = dl && dl.left > 0; return { tag: "Facts", d: "One minute. How many facts can you get right?", facts: (dl ? [["Today's pick", shortName(dl.set)], ["Today", dl.b ? Math.round(dl.b * 10) / 10 + " a min" + (dl.goal && dl.b >= dl.goal ? ", goal met" : "") : dailyWords(dl)]] : []).concat([["Your best", blitzBest() || "New"]]), go: dl ? [[can ? "Play today's set" : "Practice today's set", () => blitz.open(dl.set, can)], ["Pick another set", () => blitz.open()]] : [["Play", () => blitz.open()]] }; }
             const w = boards.words(id); return { tag: "Board game", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
         },
@@ -336,8 +343,8 @@ export function makeArcade(ctx) {
     };
     const closeHall = () => { if (!hall) return; const h = hall; hall = null; earned = 0; h.close(); };
 
-    /** Depth Finder, Signal Finder and Spot the Slip: their cabinets, for a class they have something for. */
-    const newCabs = () => [depth.card(Math.max(+((ar().g || {}).depth || {}).ft || 0, ...keptRuns().filter((r) => r.g === "depth").map((r) => +r.ft || 0))), signal.card(best("signal")), slip.card(best("slip"))].filter(Boolean);
+    /** Signal Finder and Spot the Slip: their cabinets, for a class they have something for. */
+    const newCabs = () => [signal.card(best("signal")), slip.card(best("slip"))].filter(Boolean);
 
     /* ---------- the lobby ---------- */
     function lobby() {
@@ -364,6 +371,7 @@ export function makeArcade(ctx) {
 
         const pickG = dl || (B.data && B.data.climb) ? "" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge", cabs = el("div", "ar-cabs");
         const cc = climb.card(!dl, best("climb")); if (cc) cabs.append(cc);
+        const dc = depth.card(deepest()); if (dc) cabs.append(dc);
         cabs.append(...newCabs());
         GAMES.forEach((x) => {
             const c = el("article", "ar-cab" + (x.g === pickG ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART[x.g];
@@ -734,6 +742,13 @@ export function makeArcade(ctx) {
             return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
         },
         retry: () => flush(false),
+        /** My Path (Dec 22): its stops wait here and go in the same save. walk: they are in it, so saves wait. */
+        path: {
+            walk(yes) { walking = !!yes; },
+            add(run) { const was = pendingXp(); addRun(run); return Math.max(0, pendingXp() - was); },
+            lamps: () => keptRuns().filter((r) => r.g === "path").reduce((l, r) => lampsAfter(l, r.q), cleanLamps((ctx.me() || {}).mp)),
+            flush: () => flush(false),
+        },
         /** The Arcade is off the page (school hours ended): the hall goes too. */
         shut: closeHall,
         /** Back into the hall, at the place they left it from. */

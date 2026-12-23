@@ -19,7 +19,7 @@ import * as F from "./firstNames.js?v=2";
 
 /** Every folder under teacher/{uid}/ the site writes (js/accountData.js plus the ones that list leaves out). */
 export const TEACHER_COLS = ["acap", "asg", "attendance", "bank", "board", "cards", "catchup", "catchvid", "closeout", "clock", "codes",
-    "data", "flu", "found", "games", "gb", "hubPaths", "keys", "modgroup", "paths", "planner", "plans", "profiles", "progress", "rosters",
+    "data", "flu", "found", "games", "gb", "hubPaths", "hubReady", "keys", "modgroup", "paths", "planner", "plans", "profiles", "progress", "rosters",
     "screens", "seats", "settings", "sheets", "slides", "standards", "tally", "track", "tv", "walk", "weekfiles", "work"];
 const SUBS = { asg: ["p", "s", "r", "f", "a"], flu: ["p", "s"], scan: ["p"] };
 

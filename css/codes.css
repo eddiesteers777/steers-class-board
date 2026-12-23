@@ -31,6 +31,7 @@
 .cdArc h2,.cdHrs h2{margin:0;font-family:var(--display,"Bricolage Grotesque",sans-serif);font-size:1.25rem;color:var(--c-ink)}
 .cdArcRow,.cdDiveRow{flex-basis:100%;display:flex;align-items:center;gap:18px;padding:14px 0 0 70px;border-top:1px solid var(--c-line)}
 .cdArcRow h3,.cdDiveRow h3{margin:0;font-size:1.02rem;color:var(--c-ink)}
+.cdSee{align-self:flex-start;font-weight:700;color:var(--s-acc2,#10358A);text-underline-offset:3px;padding:4px 0}
 .cdArcSt{margin:2px 0 0;font-weight:700;color:var(--c-mute)}
 .cdArcSt.on{color:var(--green,#1F7A45)}
 .cdSw{flex:none;position:relative;width:56px;height:32px;border-radius:999px;border:none;background:#C9D1DE;padding:0;cursor:pointer;transition:background .18s}

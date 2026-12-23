@@ -125,7 +125,7 @@ let medals = 0;   // Bronze / Silver / Gold is on by default in the modes
 async function answer(pg, ok) {
   await pg.waitForSelector(".pq, .pmedbtn", { timeout: 15000 }); if (await pg.$(".pmedbtn")) { medals++; if (medals === 1) await pg.screenshot({ path: OUT + "/kid-medals.png" }); await pg.click(".pmedbtn.m2"); }
   await pg.waitForSelector(".pq", { timeout: 15000 }); const m = /What is (\d+) \+ (\d+)/.exec(await pg.textContent(".pq"));
-  const box = await (await pg.$("#padhost canvas:last-of-type")).boundingBox(), x = box.x + box.width * 0.5, y = box.y + box.height * 0.7;
+  const box = await (await pg.$("#padhost")).boundingBox(), x = box.x + box.width * 0.5, y = box.y + box.height * 0.45;
   await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + 90, y + 40, { steps: 8 }); await pg.mouse.up();
   await pg.locator(".pafield input:visible").first().fill(String(+m[1] + +m[2] + (ok ? 0 : 1))); await pg.click("form.ans button.pbtn.go");
 }

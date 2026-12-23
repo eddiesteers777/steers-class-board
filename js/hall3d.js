@@ -22,20 +22,20 @@ import * as G from "./shape3d.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
 import { makeMats, geo } from "./kid3d.js?v=4";
 import { floor } from "./lobby3d.js?v=4";
-import { flat, sheet, ground } from "./hallKit.js?v=2";
+import { flat, sheet, ground } from "./hallKit.js?v=3";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, stop, facing, isCab, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=2";
-import { cabinet, topper } from "./hallCabs.js?v=2";
-import { furnish } from "./hallThings.js?v=2";
-import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=2";
-import { cabArts } from "./hallArt.js?v=2";
-import { posters } from "./hallSigns.js?v=2";
-import { makePlaces } from "./hallPlace.js?v=2";
-import { makeRig } from "./hallRig.js?v=2";
-import { makeGlow } from "./hallGlow.js?v=2";
-import { makeTickets } from "./hallTickets.js?v=2";
-import { makeParty } from "./hallParty.js?v=2";
-import { makeCrew } from "./hallCrew.js?v=2";
+import { STOPS, stop, facing, isCab, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=3";
+import { cabinet, topper } from "./hallCabs.js?v=3";
+import { furnish } from "./hallThings.js?v=3";
+import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=3";
+import { cabArts } from "./hallArt.js?v=3";
+import { posters } from "./hallSigns.js?v=3";
+import { makePlaces } from "./hallPlace.js?v=3";
+import { makeRig } from "./hallRig.js?v=3";
+import { makeGlow } from "./hallGlow.js?v=3";
+import { makeTickets } from "./hallTickets.js?v=3";
+import { makeParty } from "./hallParty.js?v=3";
+import { makeCrew } from "./hallCrew.js?v=3";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
 
 export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
@@ -150,7 +150,7 @@ async function build(box, o, way) {
     const full = (q) => ({ x: q.x, z: q.z, y: q.y || EYE, yaw: q.yaw, pitch: q.pitch || 0, fov: q.fov || 0, sx: q.sx || 0, sy: q.sy || 0 }), snap = (q) => Object.assign(P, full(q), { vx: 0, vz: 0 });
     /** Walk somewhere along the floor. pull: how fast. begun: runs once the walk is under way. */
     function travel(to, done, { pull = 330, jump = set.jump, begun } = {}) {
-        keys.clear(); P.vx = P.vz = 0; to = full(to); go = null; if (jump) { if (begun) begun(); if (o.blink) o.blink(); snap(to); if (done) done(); return; }
+        keys.clear(); left = ""; P.vx = P.vz = 0; to = full(to); go = null; if (jump) { if (begun) begun(); if (o.blink) o.blink(); snap(to); if (done) done(); return; }
         const way = land.way(P.x, P.z, to.x, to.z); go = { way, ex: to.x, ez: to.z, to, from: full(P), k: 0, dur: clamp(way.len / pull + 0.35, 0.5, pull < 300 ? 4.6 : 2.4), done, wait: 0, fast: 1, into: false }; if (begun) begun();
     }
     /** Move the view itself: into a screen, or back out of one. */
@@ -175,8 +175,8 @@ async function build(box, o, way) {
         },
         /** Step away from a stop, or give up walking to one. */
         back() {
-            if (dead || !dock || inside === "in" || inside === "on") return; landed(); if (!dock) return; const s = stop(dock), [a, b] = facing(s.yaw), on = !!go, p = isCab(s) ? { x: s.x + a * 140, z: s.z + b * 140 } : { x: P.x + a * 46, z: P.z + b * 46 }; go = null; left = on ? "" : s.id; undock();
-            if (!on) { const q = land.stand(p.x, p.z); travel({ x: q.x, z: q.z, yaw: P.yaw }); }
+            if (dead || !dock || inside === "in" || inside === "on") return; landed(); if (!dock) return; const s = stop(dock), [a, b] = facing(s.yaw), on = !!go, p = isCab(s) ? { x: s.x + a * 140, z: s.z + b * 140 } : { x: P.x + a * 46, z: P.z + b * 46 }; go = null; undock();
+            if (!on) { const q = land.stand(p.x, p.z); travel({ x: q.x, z: q.z, yaw: P.yaw }); left = s.id; }
         },
         /** The slow push into a machine's screen, or into whatever a stop shows, then cb. Walks there first if you are somewhere else. False when it isn't here, or there is nothing to go into. */
         dive(id, cb) {
@@ -258,7 +258,7 @@ async function build(box, o, way) {
         const p = land.stand(h.x, h.z), y = Math.atan2(-(p.x - P.x), -(p.z - P.z)); if (Math.hypot(p.x - P.x, p.z - P.z) < 14) return; if (go && !land.open(P.x, P.z)) return; travel({ x: p.x, z: p.z, yaw: turnTo(P.yaw, y), pitch: P.pitch * 0.4 }); mark = go && { x: p.x, z: p.z, a: 0 };
     };
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) cv.addEventListener(n, release); cv.addEventListener("pointerleave", () => { tap.on = false; });
-    cv.addEventListener("wheel", (e) => { if (e.ctrlKey) return; e.preventDefault(); if (dock || go || inside) return; const u = e.deltaMode ? 24 : 1, d = clamp(e.deltaY * u, -240, 240) * 0.55; P.yaw += e.deltaX * 0.0022 * u * set.look; land.slide(P, Math.sin(P.yaw) * d, Math.cos(P.yaw) * d); }, { passive: false });
+    cv.addEventListener("wheel", (e) => { if (e.ctrlKey) return; e.preventDefault(); if (dock || go || inside) return; const u = e.deltaMode ? 24 : 1, d = clamp(e.deltaY * u, -240, 240) * 0.55; P.yaw += e.deltaX * 0.0022 * u * set.look; if (d) left = ""; land.slide(P, Math.sin(P.yaw) * d, Math.cos(P.yaw) * d); }, { passive: false });
 
     /* ---------- one moment ---------- */
     /** How good a place this is to step up from: small is best, -1 is not close enough or not in front of you. */

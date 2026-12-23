@@ -19,7 +19,7 @@ import { sendToProgress } from "./asgSync.js?v=38";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import { cleanSetup, guessCat, spotsOf } from "./gradeCore.js?v=10";
+import { cleanSetup, guessCat, spotsOf } from "./gradeCore.js?v=12";
 import * as V from "./vaultCore.js?v=80";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=9";
 import { STANDARDS } from "../data/standards.js?v=68";
@@ -30,19 +30,20 @@ import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (f
 import * as St from "./asgStats.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import { workCanvas } from "./workPic.js?v=1";   // Dec 22: the same picture students see on their corrections
+import { openWall } from "./workWall.js?v=3";   // Dec 22 (phase 4): every student's work pad, live
 import * as Like from "./assignLike.js?v=1";
 import * as CY from "./carry.js?v=2";   // Dec 11: a student's corrections follow her to any Chromebook
 import * as E from "./extTest.js?v=5";   // Dec 10: a test given in another app (Magma Math and the like)
 import { mountPaper } from "./paperPanel.js?v=8";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
-import { matchRoster } from "./progress.js?v=6";
+import { matchRoster } from "./progress.js?v=7";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
-import { ico } from "./asgIcons.js?v=2";
+import { ico } from "./asgIcons.js?v=3";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
 import * as SH from "./shareAsg.js?v=5";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
 import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";
-import { rankOf as classRank, hasOrder } from "./classOrder.js?v=1";   // Dec 16: the PowerSchool file's order (Dec 17: its own Sort choice)
+import { rankOf as classRank, hasOrder } from "./classOrder.js?v=2";   // Dec 16: the PowerSchool file's order (Dec 17: its own Sort choice)
 import * as GF from "./guessFlags.js?v=1";
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher only, like the flags)   // Dec 14: "Check this kid" flags (teacher only, never in Classroom view)
 import { mountPanel } from "./asgPanel.js?v=8";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
@@ -51,7 +52,9 @@ import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's stand
 /** Dec 16 (Eddie picked "Yes, plus a teacher default"): the paper students' work pads start on (opts.pap; the grid
     when not set). Students can still change it. Added here so the shared assignCore.js stays as it is. */
 const padPaperOf = (o) => (o && W.PAPERS.includes(o.pap) ? o.pap : "grid");
-const pubDoc = (def, names, uid) => { const p = C.publicDoc(def, names, uid), k = padPaperOf(def && def.opts); if (p && p.opts && k !== "grid") p.opts.pap = k; return p; };
+/** Dec 22 (phase 4): code -> when the live wall was opened from this page. A save while it is open keeps the mark. */
+const wallAt = new Map();
+const pubDoc = (def, names, uid) => { const p = C.publicDoc(def, names, uid), k = padPaperOf(def && def.opts); if (p && p.opts && k !== "grid") p.opts.pap = k; if (p && def && wallAt.get(def.code)) p.wall = wallAt.get(def.code); return p; };
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -1453,6 +1456,7 @@ export async function mountAssign() {
             if (fixStep) { if (nextFix && !d.del && !d.arch) goBtn(fixStep[0], fixStep[1], "fix"); else menu.unshift(["fix", fixStep[0], fixStep[1], d.fixId ? "" : "Only the questions each student missed"]); }
             if (d.type === "fix" && d.fixOf) menu.push(["back", "Back to the test", () => { S.id = d.fixOf; S.period = ""; draw(); }]);
             if (live && !liveOn) { const lb = btn("btn ghost", null, () => liveStart(d)); lb.append(ico("live"), document.createTextNode("Run live")); lb.title = "Run this with " + S.period + " period: start, pause, freeze screens and pace them"; act.append(lb); }
+            if (live && !demo && !C.isPaper(d)) { const wb = btn("btn ghost asWallBtn", null, () => liveWall(d)); wb.append(ico("wall"), document.createTextNode("Live wall")); wb.title = "See every " + S.period + " period student's work pad as they write. Only you see it."; act.append(wb); }
             const eb = btn("btn ghost", null, () => { S.draft = JSON.parse(JSON.stringify(d)); S.view = "build"; draw(); window.scrollTo(0, 0); }); eb.append(ico("edit"), document.createTextNode("Edit")); act.append(eb);
             menu.push(["room", "Classroom view", rb.onclick, "Safe to project: no names"]);
             if (canAgain(d)) menu.push(["again", "Assign again", () => assignAgain(d), "A new draft with these questions, no dates"]);
@@ -1846,6 +1850,30 @@ export async function mountAssign() {
     /** Dec 5 (spec 3.6: Magma's START / PAUSE / END, Freeze student screens, Pace students). For one period at a time
         (S.period). Each tap saves the assignment once; students' pages follow on the listener they already have. */
     // Dec 11: Run live starts the live bar for this period (same as its own first button)
+    /** Dec 22 (phase 4 of the student screens audit): every student's work pad in this period, live, on one screen
+        (js/workWall.js). Students' pages send their pen lines only while it is open. */
+    function liveWall(d0) {
+        const id = d0.id, per = S.period, D0 = () => D.defs.get(id) || d0, test = C.isTest(d0.type);
+        const at = (key) => { const [k, i] = String(key || "").split("_").map(Number), d = D0(), sk = d.skills[k]; return sk ? { k, i, sk, it: C.itemAt(sk, i) } : null; };
+        openWall({
+            code: d0.code, uid: user.uid, period: per, title: d0.title,
+            hint(on) { if (on) wallAt.set(d0.code, Date.now()); else wallAt.delete(d0.code); return rooms.save("asg/" + d0.code, { wall: wallAt.get(d0.code) || 0 }, true); },
+            rows: () => { const d = D0(); return scored(d).filter((r) => r.per === per).sort((x, y) => rkRow(x) - rkRow(y) || (x.ni < 0) - (y.ni < 0) || x.ni - y.ni).map((r) => {
+                const n = test ? r.parts.filter((x) => x.y).length : 0;
+                return { key: r.key, nm: r.nm, ni: r.ni, ids: r.ids || [], done: test && !!r.done, sig: test ? n : (r.lg || []).length, few: test ? n + " of " + d.skills.length : Math.round((r.complete || 0) * 100) + "%", did: test ? n + " of " + d.skills.length + " answered" : Math.round((r.complete || 0) * 100) + "% complete", r }; }); },
+            names: () => (namesFor([per], D0())[per] || []),
+            spot: (key) => { const a = at(key); if (!a) return { k: -1, label: "" }; return { k: a.k, label: test ? "Q" + (a.k + 1) : (a.sk.std || "Skill " + (a.k + 1)) }; },
+            detail(key, r) {
+                const a = at(key), box = document.createDocumentFragment(); if (!a) return box;
+                if (!test) box.append(el("p", "wwSkill", skillName(D0(), a.sk)));
+                if (a.it) box.append(mathEl("p", "wwQ", a.it.q));
+                const part = test ? (r.parts || [])[a.k] : (() => { const l = (r.lg || []).filter((x) => +x.k === a.k && +x.i === a.i && +x.o !== 3).pop(); return l ? { y: l.y, ok: C.keyCheck(D0())(a.k, a.i, l.y) } : null; })();
+                const y = el("p", "wwA" + (part && part.y ? (part.ok ? " ok" : " no") : "")); y.append(part && part.y ? (part.ok ? "✓ Answered " : "✗ Answered ") : "No answer saved yet"); if (part && part.y) y.append(V.mathText(part.y)); box.append(y);
+                if (a.it) { const kq = el("p", "wwKey", "Key: "); kq.append(V.mathText(a.it.a)); box.append(kq); }
+                return box;
+            },
+        });
+    }
     function liveStart(d) { d.live = C.liveNext(d.live, S.period, { st: "wait", fz: false, pace: 0 }); draw(); saveDef(d); }
     /** Dec 11: the More menu on an assignment's results. items: [icon, label, fn, note, cls] or null for a line. */
     /* ---------- Dec 15: Share with a teacher (js/shareAsg.js) ----------

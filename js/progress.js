@@ -89,19 +89,21 @@ export function buildProgress(input) {
     // 1. Class Data sets: one trajectory point per set (the mean of that student's columns), and per-standard points.
     const sets = [];
     (input.imports || []).filter((imp) => imp && imp.period === period && Array.isArray(imp.rows) && !imp.removed).forEach((imp) => {
-        const d = day(imp.date) || (imp.at ? new Date(imp.at).toISOString().slice(0, 10) : ""), vr = imp.source === "Vault Raid" || imp.source === "Assignment" || imp.source === "Fact Blitz";   // these put the overall score first
+        const d = day(imp.date) || (imp.at ? new Date(imp.at).toISOString().slice(0, 10) : ""), bell = imp.kind === "bell", vr = imp.source === "Vault Raid" || imp.source === "Assignment" || imp.source === "Fact Blitz";   // these put the overall score first
         sets.push({ id: imp.id, title: imp.title, date: d });
         imp.rows.forEach((row) => {
             const r = recOf(row.s); if (!r) return;
             const vals = (row.v || []).map((v, k) => ({ v, k })).filter((x) => x.v != null && isFinite(x.v));
             if (!vals.length) return;
             const overall = vr ? (vals.find((x) => x.k === 0) || vals[0]).v : mean(vals.map((x) => x.v));
-            r.sets.push({ id: imp.id, d, v: overall, title: imp.title, src: imp.source || "" });
+            // Dec 22: a bellringer (js/bellScores.js) is two or three questions, not a set of its own: it counts on its standards
+            // below, one question a column, and never as a point in the student's scores, growth or target.
+            if (!bell) r.sets.push({ id: imp.id, d, v: overall, title: imp.title, src: imp.source || "" });
             seen(r, d, overall > 0);
             vals.forEach(({ v, k }) => {
                 if (vr && k === 0 && (imp.items || []).length > 1) return;   // "All questions" is the overall, the categories carry the standards
                 const code = (imp.istd && imp.istd[k]) || imp.std || stdIn((imp.items || [])[k], codes) || (vr ? stdIn(imp.title, codes) : "");
-                addStd(r, code, d, v, imp.title, imp.kind === "quiz" || imp.kind === "test" ? 1 : 3);   // a quiz column is one question, not a whole set
+                addStd(r, code, d, v, imp.title, bell || imp.kind === "quiz" || imp.kind === "test" ? 1 : 3);   // a quiz or bellringer column is one question, not a whole set
             });
         });
     });

@@ -4,7 +4,7 @@
    (js/observePage.js). No network of its own: each page says how a write is sent.
 ========================================== */
 import * as K from "./captureCore.js?v=3";
-import { namesIn } from "./evidenceCore.js?v=3";
+import { namesIn } from "./evidenceCore.js?v=4";
 import { STANDARDS } from "../data/standards.js?v=68";
 
 export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }

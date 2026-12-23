@@ -18,6 +18,7 @@ import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { mountBuddyLobby } from "./buddyLobby.js?v=6";   // Dec 18: the class waiting room (walk around before the game)
+import { makeWallSend } from "./wallSend.js?v=3";   // Dec 22 (phase 4, step 3): the teacher's live wall of whiteboards
 import { createStudentPad } from "./studentPad.js?v=10";   // Dec 22: the same whiteboard as assignments and Live notes
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=5";
@@ -188,7 +189,7 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=6").then((m) => {
+    import("./arenaPlay.js?v=7").then((m) => {
         m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard, clock: hearClock, pad, fitQ });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
@@ -266,7 +267,7 @@ async function join(code, same) {
     unsubRoom = listenTo("room", code, ST.uid, (s) => {
         ST.busy = false;
         if (!s.exists()) {
-            if (ST.room) { ST.roomGone = true; draw(); return; }
+            if (ST.room) { ST.roomGone = true; if (wall) wall.stop(); draw(); return; }
             // Not a game: it may be an assignment code (do.html), so one join page works for both.
             /* Dec 12 (Eddie: "All 7", one student address): /join takes every code. A game first, then an assignment,
                then a Fact Blitz check (fact.html), then a scan space (scan.html). Each page's own address still works. */
@@ -283,7 +284,7 @@ async function join(code, same) {
         }
         if (s.data().kind === "notes") { stopAll(); location.replace("follow.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); return; }   // a Live notes code (js/follow.js)
         if (s.data().kind === "tot") { stopAll(); location.replace("vote.html?code=" + code); return; }   // Dec 12: a This or That vote (js/votePage.js)
-        const was = ST.room; ST.room = s.data(); store.set("code", code);
+        const was = ST.room; ST.room = s.data(); store.set("code", code); if (wall && ST.be === "rt") wall.hint(code, ST.room.wall);
         const bn = +ST.room.bonus || 0;
         if (was && bn > Date.now() && bn !== ST.lastBonus) sfx("bonus");
         ST.lastBonus = bn;
@@ -337,7 +338,7 @@ async function join(code, same) {
         draw();
     }, () => {});
 }
-function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
+function stopAll() { if (wall) wall.stop(); if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
 function send(data) {
     if (data && data.a) { ST.sentN = +data.a.n; ST.nkMsg = null; }
     return writeMine(Object.assign({ at: Date.now() }, data)).catch((e) => {
@@ -398,6 +399,19 @@ function padMsg(t) {
     if (!m) { m = el("div", "pcirclemsg"); m.setAttribute("role", "status"); host.append(m); }
     m.textContent = t; clearTimeout(padMsg.t); padMsg.t = setTimeout(() => m.remove(), 4500);
 }
+/* ---------- the live wall (Dec 22, phase 4, step 3) ----------
+   While the teacher has the wall open (rooms/{code}.wall), this question's new pen lines go to it as the student writes
+   (js/wallSend.js), over the connection the game already has. It took the place of sending the whole pad as a picture
+   every 5 seconds (ST.room.live), which stays only for a game that can't have a wall. */
+const wall = PK.on ? null : makeWallSend({ link: async () => { const d = await rtdb(); if (!d) throw new Error("none"); return { R: RD, db: d }; },
+    owner: () => (ST.room && ST.room.owner) || "",
+    state() {
+        const q = curQ(ST.me), host = $("padhost"); if (!q || !host || +host.dataset.q !== +q.n || ST.view !== "q" || ST.roomGone || !ST.room || ST.room.status !== "play" || !ST.me.nm) return null;
+        let t = ""; try { t = String((ST.box && ST.box.read().t) || ""); } catch (e) { t = ""; }
+        return { u: ST.uid, n: -1, p: String(ST.room.per || ""), k: "q" + q.n, ops: pad.work(), x: pad.ink().texts.concat(t.trim() ? plainMath(t) : []).join(" \u00b7 ") };
+    } });
+/** An answer as the wall writes it: a plain line of text ({3/4} is 3/4). */
+const plainMath = (t) => String(t).replace(/\[\[[\s\S]*?\}\]\]/g, "(picture)").replace(/\{([^{}\/]*)\/([^{}]*)\}/g, "$1/$2").trim();
 // Live work: when the teacher turns it on, the pad is sent every few seconds while it changes.
 // A student the teacher called up to the board sends it about every second, so the class watches it live.
 const calledUp = () => !!(ST.room && ST.uid && ST.room.call === ST.uid && ST.room.status === "play");

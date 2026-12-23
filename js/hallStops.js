@@ -18,7 +18,7 @@ export const X = 308, Z = 476, TOP = 300, EYE = 94, WALK = 235, TURN = 1.9;
    Skill games stand on the left (x under 0), board games on the right. The Game list faces the door, just past the last machine, so
    you can read all of it from where you come in. */
 const ALL = [
-    { id: "climb", kind: "cab", t: "The Climb", c: "#DCE9FF", x: -246, z: 160, yaw: 66 },
+    { id: "depth", kind: "cab", t: "Depth Finder", c: "#4C94FF", x: -246, z: 160, yaw: 66 },   // Dec 22: Eddie wanted it here in place of The Climb, which stays on the Arcade page
     { id: "blitz", kind: "cab", t: "Fact Blitz", c: "#F2B33D", x: -246, z: 24, yaw: 66 },
     { id: "golf", kind: "cab", t: "Slope Golf", c: "#46D08A", x: -246, z: -112, yaw: 66 },
     { id: "bridge", kind: "cab", t: "Balance Bridge", c: "#7FC4FF", x: -246, z: -248, yaw: 66 },
@@ -32,7 +32,7 @@ const ALL = [
     { id: "work", kind: "show", t: "My work", c: "#7FC4FF", x: 290, z: 214, yaw: -90, at: 150, fit: [138, 120, 104] },
     { id: "path", kind: "show", t: "My path", c: "#46D08A", x: 290, z: 358, yaw: -90, at: 150, fit: [138, 120, 104] },
     { id: "stats", kind: "case", t: "My stats", c: "#F2B33D", x: 168, z: 452, yaw: 180, at: 160, fit: [160, 196, 110] },
-    { id: "me", kind: "podium", t: "Make it yours", c: "#A98BFF", x: -244, z: 272, yaw: 80, at: 170, fit: [110, 134, 66] },
+    { id: "me", kind: "podium", t: "Make it yours", c: "#A98BFF", x: -244, z: 272, yaw: 80, at: 170, fit: [110, 156, 77] },
     { id: "store", kind: "store", t: "Store", c: "#F2B33D", x: -168, z: 430, yaw: 180, at: 150, fit: [160, 160, 104] },
 ];
 /** What is standing in the hall right now. layout() fills it before the hall opens; every hall file reads this one list. */
@@ -44,17 +44,17 @@ export const MATH = [];
 /** Where a poster can hang: [yaw, x, z, the stops that would cover it]. They keep their order: each place has its own picture (js/hallSigns.js posters). */
 export const POSTERS = [[90, 3.4 - X, -44], [90, 3.4 - X, -180], [-90, X - 3.4, -44], [-90, X - 3.4, -180], [90, 3.4 - X, 92], [-90, X - 3.4, 228, "work"], [180, 162, Z - 3.4, "stats"], [180, -162, Z - 3.4, "store"], [90, 3.4 - X, 228, "me"]];
 /**
- * What stands in the hall for this student. has: { climb (false: the class has no standards marked, so The Climb has nothing to ask; a bench and a
+ * What stands in the hall for this student. has: { depth (false: none of the class's standards have a dive, and the Arcade page leaves it out too; a bench and a
  * plant take its place), class, duel, work, path, stats, me, store (each true when that student has it) }. What isn't there leaves the wall as it was.
  */
 export function layout(has = {}) {
-    const here = (id) => (id === "climb" ? has.climb !== false : ["class", "duel", "work", "path", "stats", "me", "store"].includes(id) ? !!has[id] : true), left = has.me || has.store, right = has.path;
+    const here = (id) => (id === "depth" ? has.depth !== false : ["class", "duel", "work", "path", "stats", "me", "store"].includes(id) ? !!has[id] : true), left = has.me || has.store, right = has.path;
     STOPS.splice(0, STOPS.length, ...ALL.filter((s) => here(s.id))); const add = (when, d) => { if (when) DRESS.push({ yaw: 0, ...d }); }; DRESS.length = 0;
     for (const k of [-1, 1]) {
         add(!has[k < 0 ? "store" : "stats"], { k: "bench", x: k * 162, z: Z - 21, yaw: 180, w: 108, back: 1 }); add(true, { k: "plant", x: k * 278, z: Z - 34, tall: 70 });
         add(!has[k < 0 ? "class" : "duel"], { k: "bench", x: k * 250, z: 24 - Z, w: 88 }); add(!has[k < 0 ? "class" : "duel"], { k: "plant", x: k * 193, z: 28 - Z, tall: 62 });
     }
-    add(!here("climb"), { k: "bench", x: 21 - X, z: has.me ? 160 : 228, yaw: 90, w: 108, back: 1 }); add(!here("climb"), { k: "plant", x: 30 - X, z: 86, tall: 74 });
+    add(!here("depth"), { k: "bench", x: 21 - X, z: has.me ? 160 : 228, yaw: 90, w: 108, back: 1 }); add(!here("depth"), { k: "plant", x: 30 - X, z: 86, tall: 74 });
     MATH.splice(0, MATH.length, ...(left ? [] : [["+", -X, 130, 395, "#F2B33D"], ["\u2212", -X, 130, 333, "#7FC4FF"]]), ...(right ? [] : [["\u00D7", X, 130, 333, "#F2B33D"], ["\u00F7", X, 130, 395, "#7FC4FF"]])); return STOPS;
 }
 layout();

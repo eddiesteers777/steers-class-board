@@ -7,12 +7,12 @@
    near the floor are darker. Bulbs' glow and lamp light are pieces of the neon sheet, added to what is behind them. */
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=4";
-import { flat } from "./hallKit.js?v=2";
-import { UP, sweep, slab, face, edge, pad, along, block, bulb } from "./hallShapes.js?v=2";
-import { paintBoard, makeFlip, BW, BH } from "./hallBoard.js?v=2";
-import { boards, neon, neonLogo, lights } from "./hallSigns.js?v=2";
-import { stop, DRESS, MATH, midRow, X, Z } from "./hallStops.js?v=2";
-import { furnishYours } from "./hallYours.js?v=2";
+import { flat } from "./hallKit.js?v=3";
+import { UP, sweep, slab, face, edge, pad, along, block, bulb } from "./hallShapes.js?v=3";
+import { paintBoard, makeFlip, BW, BH } from "./hallBoard.js?v=3";
+import { boards, neon, neonLogo, lights } from "./hallSigns.js?v=3";
+import { stop, DRESS, MATH, midRow, X, Z } from "./hallStops.js?v=3";
+import { furnishYours } from "./hallYours.js?v=3";
 const { rgb, tint, light, surf, ell, tube, lathe, place, turned, frameOf, WORLD, mul, cross, D2R, smooth, clamp } = G;
 
 export function furnish(T, x) {

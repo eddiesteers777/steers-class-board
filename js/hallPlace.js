@@ -5,8 +5,8 @@
    walls meet, and a warm wash round every lamp, sign and light strip. Nothing here is worked out again while you walk. */
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=4";
-import { flat, halos } from "./hallKit.js?v=2";
-import { STOPS, POSTERS, isCab, midRow, X, Z, TOP, EYE } from "./hallStops.js?v=2";
+import { flat, halos } from "./hallKit.js?v=3";
+import { STOPS, POSTERS, isCab, midRow, X, Z, TOP, EYE } from "./hallStops.js?v=3";
 const { rgb, tint, light, dark, tube, lathe, ring, place, turned, WORLD, mul, merge, D2R, TAU, mixN, clamp, smooth, sub, dot, cross } = G;
 
 /* ---------- small helpers ---------- */

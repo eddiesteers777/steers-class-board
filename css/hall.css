@@ -102,6 +102,7 @@ body.hl-on .st-toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px));t
 .hl-shead{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:1;margin:0 -20px;padding:12px 12px 2px 20px;background:inherit;border-radius:20px 20px 0 0}
 .hl-shead h2{font-size:1.5rem;font-weight:700}
 .hl .hl-x{background:none;border-radius:12px;padding:0 12px;font-weight:600;color:var(--sky);flex:none}
+.hl-games{display:grid;gap:12px}
 .hl-list{display:grid;gap:6px}
 .hl-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;background:rgba(5,15,42,.5);border-left:4px solid var(--c);border-radius:10px;padding:6px 6px 6px 12px;line-height:1.25}
 .hl-list li>b{flex:1 1 7rem}.hl-list small{display:block;font-weight:500;font-size:.875rem;color:var(--soft)}

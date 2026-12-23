@@ -1,6 +1,6 @@
 // Depth Finder (js/depthCore.js): reading what they type, judging, ideas, a dive, and the save. node tools/hub/depth.test.mjs [show]
 import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
-import * as D from "../../js/depthCore.js"; import * as K from "../../functions-hub/core.js"; import * as L from "../../js/diveStds.js"; import * as BANK from "../../js/freshAll.js"; import { figuresIn } from "../../js/figures.js"; import { okStd, climbApply, readNum } from "../../js/climbCore.js";
+import * as D from "../../js/depthCore.js"; import * as K from "../../functions-hub/core.js"; import * as L from "../../js/diveStds.js"; import { DIVE as SHOW } from "../../js/hallScreens.js"; import * as BANK from "../../js/freshAll.js"; import { figuresIn } from "../../js/figures.js"; import { okStd, climbApply, readNum } from "../../js/climbCore.js";
 const K1 = (id) => D.kinds().find((k) => k.id === id), mk = (id, s = 1, std) => D.makePrompt(K1(id), std || K1(id).stds[0], s);
 /* The prompt of this kind whose words match. */
 const find = (id, re, std) => { for (let s = 0; s < 6000; s++) { const p = mk(id, s, std); if (re.test(p.q)) return p; } throw new Error("no " + id + " prompt like " + re); };
@@ -16,6 +16,10 @@ assert.equal(D.val(D.parse("1/2x"), 8), 4); assert.equal(D.val(D.parse("3x^2"), 
 {   // what can be read two ways is asked about, and costs nothing
     const p = find("make", /equals −12\./); all(p, ["−3×4", "-3*4", "-3x4", "- 3 X 4", "-3·4", "(-3)(4)", "4(-3)", "-3 * 4 = -12", "x = -3*4", "-3×4.", "-1,200/100", "-24/2", "-24÷2", "-(3)(4)", "[-3]*4", "20-32", "-√144"]);
     cant(p, "6÷2(3)-21", /two ways/); cant(p, "2^3^2", /Two powers/); cant(p, "(-2)3-6", /before the 3/); cant(p, "(-2)^3-4)", /no \(/); cant(p, "((-2)^3-4", /no \)/); cant(p, "", /Type an answer/); cant(p, "idk"); cant(p, "x+3", /no x/); cant(p, "-12", /number itself/); no(p, "-3*5=-12", /comes to −15/); cant(p, "2^99", /30 or less/); cant(p, "-12+0".repeat(12), /under 40/);
+}
+{   // what the machine in the Arcade Hall shows itself doing (js/hallScreens.js DIVE) is what the game does
+    const { one, make, end } = SHOW, p = find("make", new RegExp("equals −" + -make.n + "\\.")); for (const [t, ft] of [make.first, make.deeper]) assert.equal(J(p, t).ft, ft, t); assert.ok(make.deeper[1] > make.first[1]);
+    const [l, r] = one.q.replace("(", "*(").split("=").map((e) => D.parse(e.replace("*(", "("))); assert.equal(D.val(l, +one.a), D.val(r, +one.a)); assert.equal(one.ft, D.ONE[1] * D.DEPTH.ft); assert.ok(L.DIVE_STDS.includes(one.std)); assert.ok(end <= one.ft + make.deeper[1] + 5 * 5000 && end % 50 === 0);
 }
 /* ---------- numbers ---------- */
 {   // what he was shown: 0 − 12 barely, −3 × 4 deeper, (−2)³ − 4 deepest

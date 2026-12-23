@@ -368,7 +368,7 @@ function hookMusic() {
 let toastT = 0;
 function flash(t) { const n = $("spToast"); if (!n) return; n.textContent = t; n.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove("on"), 1800); }
 function keys(e) {
-    if (!A || host.hidden) return;
+    if (!A || host.hidden || document.body.classList.contains("wwOn")) return;   // the live wall is up (js/workWall.js): its keys
     const tag = (e.target && e.target.tagName) || "";
     if (/INPUT|SELECT|TEXTAREA/.test(tag) || (e.target && e.target.isContentEditable) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); e.stopPropagation(); go(1); }

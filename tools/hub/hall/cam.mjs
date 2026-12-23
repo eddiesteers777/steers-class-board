@@ -2,7 +2,7 @@
 //   node tools/hub/hall/cam.mjs OUT_DIR WIDTH HEIGHT "name=script" "name=script" ...   -> OUT_DIR/name.png, and the hall's own numbers for each
 // In scripts: h (the hall: h.place(x, z, yaw, pitch), h.visit(id), h.dive(id, cb), h.surface(xp), h.back(), h.info()), board, run(n, dt = .05) moves time on
 // without drawing, visit(id) walks up and waits, settle() waits for whatever is moving. yaw to look from a to b: at(ax, az, bx, bz).
-// QUERY="climb=0&pick=golf" sets the bench's own switches. JPG=1 saves small .jpg files.
+// QUERY="depth=0&pick=golf" sets the bench's own switches. JPG=1 saves small .jpg files.
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../.."), [dir, w, h, ...steps] = process.argv.slice(2);
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml" };

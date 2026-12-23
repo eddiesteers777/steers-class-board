@@ -14,7 +14,8 @@
      rooms/{code}/s/{student}   what the Remote sends that student only: their seat, "got it", their result
      teacher/{uid}/games/notes  the whole session (names, answers, results). Private to the teacher.
    Each period keeps the same room code from day to day, so a class link posted once keeps working.
-   Closing live notes deletes the room and everything students sent. Nothing is saved to Class Data.
+   Closing live notes deletes the room and everything students sent. One thing is kept (Dec 22): who got each bellringer
+   problem right, as a Class Data set for the period and day (js/bellScores.js), unless the teacher turns that off.
 
    Send to students (Eddie, 2026-11-24; the shared logic is js/pushCore.js). A check-in can carry a tool: any of the ten
    math tools opens on every Chromebook beside the problem, or on its own to explore (ci.ex, nothing to submit).
@@ -35,6 +36,9 @@ import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (
 import * as CM from "./classMapCore.js?v=2";   // Dec 16: the class map (Plane explorer / Number line zoom point check-ins)
 import { classMapBox } from "./classMap.js?v=2";
 import { liveEntry } from "./captureCore.js?v=2";   // Dec 21: a closed session leaves its check-ins as counts (STEM Evidence)
+import * as BS from "./bellScores.js?v=1";   // Dec 22: bellringer scores go to Student Progress when live notes end
+
+import { ico } from "./asgIcons.js?v=3";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -55,12 +59,14 @@ const SCREENS_ON = { notes: 1, bell: 1, blank: 1, fix: 1, slide: 1 };   // where
 let A = null;      // lent by the board app: { S, store, rosters, redraw, mode, signedIn, frames, day }
 let H = null, CODES = {}, loaded = false, rev = 0, hosting = false, unsubH = null, unsubP = null, watchingCode = "";
 let PL = {};       // the latest entry from each student (rooms/{code}/p), Remote only
+let wallOn = 0, SNAP = null;   // Dec 22: the live wall (when it was opened from this page), and the picture of a pad it put on the board
 let note = "", busy = "", open = false, peek = "", panelSig = "", panelAt = 0, saveTimer = 0, lastSave = 0, nowSig = "", nowTimer = 0;
 let padWatch = null, padFor = "", PAD = null, PADS = {}, endArm = 0;   // padWatch: the board's listeners on the pads it shows (PADS, by student)
 const draft = { q: "", a: "", own: false, src: "", tool: "", al: [], id: "" };   // the check-in about to be sent (Remote only)
 let gOpen = null, cmp = [], stpCache = {}, lnsDone = (() => { try { return +sessionStorage.getItem("focal-notes-lns") || 0; } catch (e) { return 0; } })();
-const choice = { names: "roster", tell: "close", work: true, fs: true };
+const choice = { names: "roster", tell: "close", work: true, fs: true, bell: true };
 try { if (localStorage.getItem("anchorboard-notes-fs") === "0") choice.fs = false; } catch (e) { /* private window */ }   // Dec 15: remembered on this device
+try { if (localStorage.getItem("anchorboard-notes-bell") === "0") choice.bell = false; } catch (e) { /* private window */ }   // Dec 22: Save bellringer scores, the same way
 
 export function mountNotes(api) { A = api; }
 /** Redraw the Remote panel and the board's check-in layer in place (the whiteboard itself is not rebuilt, so ink is never interrupted). */
@@ -90,6 +96,7 @@ export function syncNotes() {
         }, () => { loaded = true; rev++; redraw(); });
     }
     watchPad();
+    if (isRemote() && !bellTried) { bellTried = true; saveBell(); }   // bellringer scores a failed save left on this device
     if (hosting) followBoard();
     fillLayer();   // the screen may have changed: the layer over other screens shows or hides
 }
@@ -107,7 +114,7 @@ function takeHost() {
         }, (e) => { note = "Can't hear the students' devices right now (" + ((e && e.code) || "connection") + "). Trying again…"; panelSig = ""; drawNotesPanel(true); });
     }
 }
-function stopPlayers() { if (unsubP) { unsubP(); unsubP = null; } watchingCode = ""; PL = {}; }
+function stopPlayers() { if (wallOn) shutWall(); if (unsubP) { unsubP(); unsubP = null; } watchingCode = ""; PL = {}; }
 function saveSoon(now) {
     if (!hosting || !H) return;
     clearTimeout(saveTimer);
@@ -303,7 +310,9 @@ function handle(id, d, sends) {
             const y = CK.readText(a.t, ci.ch);   // Dec 7: a long tapped choice comes as "@c<n>" (js/choiceKey.js)
             const prev = ci.res[id] || {};
             const ok = judge(ci, y);
+            const f = prev.f != null ? prev.f : ci.tell === "now" && !prev.none && prev.ok != null ? (prev.ok ? 1 : 0) : null;   // Dec 22: they saw right or not yet, then changed it: the first result is the one that counts (js/bellScores.js)
             ci.res[id] = { y, ok: prev.set ? prev.ok : ok, set: prev.set || 0, at: Date.now(), help: prev.help || 0, s: prev.s || 0 };
+            if (f != null) ci.res[id].f = f;
             if (ci.res[id].ok && ci.res[id].help) ci.res[id].help = 0;
         } else {
             /* Dec 22: an answer for a check-in that just closed. w "uf" is work the student hadn't submitted when the class
@@ -390,7 +399,7 @@ function roomDoc() {
     const stp = H.stp ? { n: H.stp.n, q: H.stp.q, w: H.stp.w || null, h: H.stp.h || [] } : null;
     // status "play" is what the room rules let students write to, as in Vault Raid.
     return { owner: A.store().rooms.uid(), kind: "notes", status: "play", title: H.title, per: H.per, mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
-        fs: H.fs !== false, sid: H.at || 0, now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
+        fs: H.fs !== false, sid: H.at || 0, wall: wallOn, now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
 }
 
 /* ---------- teacher moves ---------- */
@@ -431,11 +440,47 @@ function keepCounts() {
         R.save("teacher/" + R.uid() + "/evidence/" + e.day, clean({ day: e.day, v: 1, ev: { [e.id]: e.entry } }), true).catch(() => {});
     } catch (x) { /* the session still closes */ }
 }
+/* ---------- Bellringer scores (Dec 22, Eddie: yes to saving them, so My Path has some history) ----------
+   Before the room is deleted, who got each bellringer problem right is read out of the session (js/bellScores.js), kept on
+   this device, and saved to Class Data on its own time: closing never waits for the database. What a failed save leaves on
+   the device is tried again at the next close and the next time the Remote opens. Signing out clears it (js/auth.js). */
+let bellTried = false, bellMem = null, bellJob = Promise.resolve();   // bellMem: only while this device can't store them
+const bellKey = () => "anchor-bell:" + A.store().rooms.uid();
+function bellKept() { if (bellMem) return bellMem; try { return JSON.parse(localStorage.getItem(bellKey()) || "[]"); } catch (e) { return []; } }
+function keepBell(list) { try { if (list.length) localStorage.setItem(bellKey(), JSON.stringify(list)); else localStorage.removeItem(bellKey()); bellMem = null; } catch (e) { bellMem = list.length ? list : null; } return !bellMem; }
+const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+/** The period's class list, asked for when a session is closed before the Remote has it (one left open since another day). */
+async function classList(per) {
+    let l = A.rosters()[per]; const R = A.store().rooms;
+    if (!(l || []).length) try { const d = await within(R.get("teacher/" + R.uid() + "/rosters/all"), 4000); l = d && d.periods && d.periods[per]; } catch (e) { /* tapped names still stand */ }
+    return (l || []).filter(Boolean);
+}
+async function takeBell(h) {
+    try {
+        if (choice.bell === false || !(h.past || []).concat(h.ci || []).some((c) => c.bl)) return;
+        const list = await classList(h.per), out = BS.bellSets(h, list, V.shortNames(list)); if (!out.sets.length) return;
+        const safe = keepBell(BS.addKept(bellKept(), out.sets)), job = saveBell(out);
+        if (!safe) await within(job, 5000);   // nowhere to keep them on this device: give the save a moment first
+    } catch (x) { toast("Couldn't read the bellringer scores, so they weren't saved."); }
+}
+/** Save what is waiting on this device. out: what this close added, for the line that says how it went. */
+function saveBell(out) {
+    return bellJob = bellJob.then(async () => {
+        const sets = A.store().rooms ? bellKept() : []; if (!sets.length) return;
+        const R = A.store().rooms;
+        try {
+            await Promise.race([BS.putSets((path, fn) => R.tx("teacher/" + R.uid() + "/" + path, fn), sets), new Promise((r, no) => setTimeout(() => no({ code: "no answer" }), 20000))]);   // a late save is harmless: saving again gives the same set
+            keepBell(bellKept().filter((x) => !sets.some((s) => s.id === x.id && s.at === x.at)));
+            const s = out && out.sets[out.sets.length - 1], many = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+            if (s) toast("Bellringer scores saved: " + many(s.items.length, "problem") + ", " + many(s.rows.length, "student") + "." + (out.lost ? " " + many(out.lost, "name") + " didn't match your class list." : ""));
+        } catch (e) { if (out) toast(bellMem ? "Couldn't save the bellringer scores (" + ((e && e.code) || "connection") + ")." : "Bellringer scores didn't save yet. This device keeps them and tries again when the Remote opens."); }
+    });
+}
 async function closeRoom() {
     if (!H || busy) return; busy = "close"; panelSig = ""; drawNotesPanel(true);
-    const code = H.code; keepCounts();
+    const code = H.code; keepCounts(); await takeBell(H);   // read out before anything is deleted
     try {
-        stopPlayers();
+        stopPlayers(); if (H.snap) await A.store().rooms.del("teacher/" + A.store().rooms.uid() + "/games/notesShow");
         await A.store().rooms.clear("rooms/" + code + "/s"); await A.store().rooms.clear("rooms/" + code + "/p"); await A.store().rooms.del("rooms/" + code);
         await A.store().save("games/notes", { v: 1, status: "none", codes: CODES, at: Date.now() });
         H = null; hosting = false; note = ""; peek = ""; endArm = 0; tab = "";
@@ -476,6 +521,7 @@ function startCheck(o) {
     H.ci = { n, q: q.slice(0, 600), a, al, id: String(o.id != null ? o.id : fromDraft ? draft.id || "" : "").slice(0, 40), src: fromDraft ? draft.src : "", open: true, work: q && !ch && !cm ? H.work : false, tell: cm ? "close" : H.tell,
         t0: Date.now(), t1: 0, res: {}, tool, ts: ts || "", ex: q || wb ? 0 : 1, wb: wb ? 1 : 0, to: Array.isArray(o.to) ? o.to.slice(0, 60) : null, again: +o.again || 0, snt: o.snt ? 1 : 0 };
     if (ch) Object.assign(H.ci, { vote: 1, ch, ak: ch.indexOf(a) });
+    const bl = q && !ch ? o.bl || BS.bellOf(A.day && A.day(), q, H.ci.id) : null; if (bl) H.ci.bl = bl;   // Dec 22: one of today's bellringer problems, with its standard
     if (cm) { H.ci.cm = cm; if (cm === "nz" && o.nz && typeof o.nz === "object") H.ci.nz = { t: String(o.nz.t || "").slice(0, 12), m: Math.round(+o.nz.m) || 0 }; }
     // "What's the next line?" (Dec 3): a vote on a worked problem stopped partway. ws is the work so far (students see it),
     // mv and wy the move that comes next and why (the board shows the move once the right line is shown).
@@ -518,7 +564,7 @@ function setTool(k) {
 function closeCheck(quiet) {
     const ci = H && H.ci; if (!ci || !ci.open) return;
     ci.open = false; ci.t1 = Date.now(); endArm = 0;
-    if (!ci.ex) H.past = H.past.filter((x) => x.n !== ci.n).concat([ci]).slice(-30);
+    if (!ci.ex) H.past = H.past.filter((x) => x.n !== ci.n).concat([ci]).filter((x, i, l) => x.bl || i >= l.length - 30);   // the last 30, and every bellringer (scored when live notes end)
     if (!ci.ex && !ci.wb && !stpCache[ci.n]) stepsFor(ci);   // get Show Steps ready for the follow-up
     if (ci.ex) { H.ci = H.past.length ? H.past[H.past.length - 1] : null; if (H.board === "ring" && !H.ci) H.board = ""; }
     if (!quiet) flush(everyone()); saveSoon(true);
@@ -526,7 +572,7 @@ function closeCheck(quiet) {
 /** Try again: the same problem, sent only to the students who didn't get it. */
 function tryAgain(ci) {
     const ids = PC.notYet(ci, Object.keys(H.players)); if (!ids.length) return;
-    startCheck({ q: ci.q, a: ci.a, al: ci.al, id: ci.id, tool: ci.tool, ts: ci.ts, to: ids, again: ci.n, snt: ci.snt, wb: ci.wb, cm: ci.cm, nz: ci.nz });
+    startCheck({ q: ci.q, a: ci.a, al: ci.al, id: ci.id, tool: ci.tool, ts: ci.ts, to: ids, again: ci.n, snt: ci.snt, wb: ci.wb, cm: ci.cm, nz: ci.nz, bl: ci.bl });
 }
 /* ---------- Show Steps for the students who didn't get it ---------- */
 /** The worked example for a check-in (js/walk.js, as the board's Show Steps builds it), or the bank's hint lines. Cached by check-in. */
@@ -637,6 +683,57 @@ function removePlayer(id) {
     A.store().rooms.many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }, { path: room, data: roomDoc() }]).catch(() => {});
     changed(true);
 }
+/* ---------- the live wall (Eddie, 2026-12-22: step 2 of the live wall, Live notes and the bellringer) ----------
+   Every student's whiteboard on one screen while they write (js/workWall.js, the same wall as a test's), before they
+   submit. It opens on the Remote that runs live notes, over the whole page. rooms/{code}.wall tells the Chromebooks to send
+   their pen lines, and they stop when it closes. One pad can go on the board as it looked when it was tapped: a picture in
+   teacher/{uid}/games/notesShow, never a name, so what a student writes next doesn't show up there on its own. */
+async function liveWall() {
+    if (!H || !hosting) return;
+    const code = H.code, W = await import("./workWall.js?v=3").catch(() => null);
+    if (!W) { toast("The live wall didn't load. Check the Wi-Fi."); return; }
+    if (!H || !hosting || H.code !== code) return;
+    shutWall = () => W.closeWall();
+    const lad = () => (H && H.lad && H.lad.open ? H.lad : null);
+    W.openWall({
+        code, uid: A.store().rooms.uid(), period: H.per, doneWord: "sent", orders: { class: "Class order", quiet: "Stuck and quiet first" }, math: V.mathText,
+        title: () => { const L = lad(), ci = H && H.ci; return L ? "Ladder · " + L.std : ci ? ciName(ci) + (ci.open ? "" : " (closed)") + (ci.q ? ": " + V.mathText(ci.q).textContent : "") : "Live notes"; },
+        hint(on) { wallOn = on ? Date.now() : 0; return H && hosting && busy !== "close" ? A.store().rooms.save("rooms/" + code, roomDoc()) : Promise.resolve(); },
+        rows: () => (H ? roster() : []).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni).map((x) => wallRow(x, lad(), H.ci)),
+        names: () => (H && H.mode === "roster" ? H.names : []),
+        spot: () => ({ k: -1, label: "" }),
+        detail(k, r) {
+            const box = document.createDocumentFragment(); if (!r) return box;
+            if (r.q) box.append(mathEl("p", "wwQ", r.q));
+            const y = el("p", "wwA" + (r.ok === true ? " ok" : r.ok === false ? " no" : "")); if (r.y) { y.append((r.ok === true ? "✓ " : r.ok === false ? "✗ " : "") + "Answered "); y.append(V.mathText(r.y)); } else y.append(r.none); box.append(y);
+            if (r.a) { const kq = el("p", "wwKey", "Key: "); kq.append(V.mathText(r.a)); box.append(kq); }
+            return box;
+        },
+        board: {
+            on: (id) => (H && H.board === "work" && H.show && H.show.snap && H.show.id === id ? H.show.sig : ""),
+            async show(id, img, sig) { if (!H || !hosting || !P(id)) return; const at = Date.now(); await A.store().save("games/notesShow", { id, img, at }); if (!H || !P(id)) return; SNAP = { img, at }; H.snap = 1; H.board = "work"; H.show = { id, nm: false, snap: at, sig }; H.cmp = null; changed(true); },
+            off: () => setBoard("ring", null),
+        },
+    });
+}
+let shutWall = () => {};
+/** One student on the wall: what they should be working on, what they sent, and what their tile says. */
+function wallRow(x, L, ci) {
+    const id = x.id, base = { key: id, nm: x.nm, ni: x.ni, ids: [id], few: "", did: "", sig: "", k: "", wait: "Not open yet" };
+    if (L) {
+        const r = L.res[id], c = r && r.cur; if (!r) return Object.assign(base, { flag: ["none", "On the notes"] });
+        const lv = LEVEL_NAMES[r.lv] || "";
+        return Object.assign(base, { k: "L" + L.n + ":" + r.k, few: lv + " · " + r.right + " right", did: lv + " · " + r.right + " right", sig: [r.k, r.right, r.tries, r.lv].join(), flag: r.miss >= 2 && r.lv === 1 ? ["help", "Needs you"] : null,
+            r: { q: c ? c.q : "", a: c ? c.a : "", none: r.tries ? "One miss on this one" : "No answer yet" } });
+    }
+    if (!ci) return Object.assign(base, { flag: ["none", "On the notes"] });
+    const r = ci.res[id], has = !!r && !r.none, pd = padOf(id), img = pd && +pd.iq === ci.n ? pd.img : "", inn = inCi(ci, id), drawn = !ci.vote && !ci.cm && !ci.ex;
+    const flag = !inn || ci.ex ? ["none", inn && ci.open ? "Using the tool" : "On the notes"] : r && r.help && ci.open ? ["help", "Stuck"] : has ? ["done", ci.vote ? "Voted" : "Sent"]
+        : !ci.open ? ["none", r && r.uf ? "Not finished" : "Didn't send"] : drawn ? null : ["none", ci.vote ? "Voting" : "On the grid"];
+    return Object.assign(base, { k: drawn && inn ? "c" + ci.n : "", img, at: has ? +r.at || 0 : 0, flag, few: has ? (r.ok === true ? "✓ " : r.ok === false ? "✗ " : "") + (r.y || "Work only") : "", ok: has && r.ok === true ? "ok" : has && r.ok === false ? "no" : "", did: inn ? "" : "Not in this one",
+        sig: r ? [r.at, r.ok, r.y, r.help ? 1 : 0].join() : "", r: { q: inn && !ci.wb ? ci.q : "", a: ci.a, y: has ? r.y : "", ok: has ? r.ok : null, none: has ? "Sent work, no answer" : r && r.uy ? "Not finished: " + r.uy : ci.open ? "Not sent yet" : "Didn't send" } });
+}
+function wallBtn() { const b = btn("btn ghost lnwallb", null, liveWall); b.append(ico("wall"), el("span", null, "Live wall"), el("small", null, "See their work as they write")); b.title = "See every student's whiteboard as they write. Only you see it."; return b; }
 function setBoard(what, id, withName) { H.board = what; H.show = what === "work" ? { id, nm: !!withName } : null; if (what !== "compare") H.cmp = null; changed(true); }
 /** Two students' work side by side on the board, with no names: "Work A" and "Work B". */
 function compareOnBoard(ids) { H.board = "compare"; H.show = null; H.cmp = ids.slice(0, 2); changed(true); }
@@ -675,8 +772,18 @@ export function tickNotes() {
 
 /* ---------- the board: a check-in ring and the join chip, on the whiteboard screens ---------- */
 /** The work pads the board shows (one student's, or two to compare). The Remote that runs live notes already has every pad. */
-function padIds() { return !H ? [] : H.board === "work" && H.show ? [H.show.id] : H.board === "compare" && Array.isArray(H.cmp) ? H.cmp.slice(0, 2) : []; }
+function padIds() { return !H || (H.show && H.show.snap) ? [] : H.board === "work" && H.show ? [H.show.id] : H.board === "compare" && Array.isArray(H.cmp) ? H.cmp.slice(0, 2) : []; }
+/** The picture the live wall put on the board. The page that put it there has it already. */
+let snapWatch = null, snapFor = 0;
+function watchSnap() {
+    const want = H && H.board === "work" && H.show && +H.show.snap || 0; if (want === snapFor) return;
+    snapFor = want; if (snapWatch) { snapWatch(); snapWatch = null; }
+    if (!want) { SNAP = null; return; }
+    if (SNAP && SNAP.at === want) return;
+    SNAP = null; snapWatch = A.store().watch("games/notesShow", (s) => { const d = s.exists ? s.data : null; if (!d || +d.at !== snapFor) return; SNAP = { img: String(d.img || ""), at: +d.at }; rev++; redraw(); }, () => {});
+}
 function watchPad() {
+    watchSnap();
     const ids = isRemote() && hosting ? [] : padIds(), want = H ? ids.map((id) => "rooms/" + H.code + "/p/" + id).join("|") : "";
     if (want === padFor) return;
     if (padWatch) { padWatch.forEach((u) => u()); padWatch = null; } padFor = want; PAD = null; PADS = {};
@@ -819,8 +926,8 @@ function fillOne(layer) {
     // The stage layer stays off while a whiteboard's own layer is up (a plan-made slide plays as the whiteboard, Dec 2: the ring
     // and the join code showed twice).
     const wbUp = () => { const w = document.getElementById("lnlayer"); return !!(w && w.isConnected && w.dataset.kind && SCREENS_ON[w.dataset.kind]); };
-    const on = base && (kind === "stage" ? !SCREENS_ON[A.S.screen] && !!H.ci && !!H.ci.snt && !wbUp() : !!SCREENS_ON[kind]);
-    const ci = on ? H.ci : null, c = ci ? counts(ci) : null, pads = on ? padIds().map((id) => padOf(id)) : [];
+    const on = base && (kind === "stage" ? !SCREENS_ON[A.S.screen] && !!((!!H.ci && !!H.ci.snt) || (H.board === "work" && !!H.show && !!H.show.snap)) && !wbUp() : !!SCREENS_ON[kind]);
+    const ci = on ? H.ci : null, c = ci ? counts(ci) : null, pads = !on ? [] : H.board === "work" && H.show && H.show.snap ? [SNAP && SNAP.at === H.show.snap ? { img: SNAP.img, it: SNAP.at } : null] : padIds().map((id) => padOf(id));
     const vs = on && ci && ci.vote ? voteCounts(ci) : null;
     const gs = on && ci && H.board === "groups" && !ci.vote ? PC.answerGroups(ci.res, PC.forIds(ci, Object.keys(H.players)), (a, b) => V.sameAnswer(a, b) || V.sameAnswer(b, a)) : null;
     const sig = JSON.stringify(on ? [H.code, H.board, H.show, H.cmp, H.gk, ci && [ci.n, ci.open, ci.a, ci.ex, ci.tool], c, gs && gs.map((g) => [g.y, g.n, g.ok]), vs && vs.n, Object.keys(H.players).length, pads.map((x) => x && x.it)] : 0);
@@ -831,7 +938,7 @@ function fillOne(layer) {
         const p = P(H.show.id), box = el("section", "lnwork"), pad = pads[0];
         box.setAttribute("aria-label", "Student work");
         box.append(el("p", "lnlab", H.show.nm ? p.nm + "'s work" : "Student work"));
-        if (pad && pad.img) { const im = el("img"); im.src = pad.img; im.alt = "Student work"; box.append(im); } else box.append(el("p", "lnempty", "No work yet."));
+        if (pad && pad.img) { const im = el("img"); im.src = pad.img; im.alt = "Student work"; if (H.show.snap) im.style.cssText = "max-height:56vh;object-fit:contain"; box.append(im); } else box.append(el("p", "lnempty", "No work yet."));
         layer.append(box);
     } else if (H.board === "compare" && Array.isArray(H.cmp) && ci) {
         // Two students' work side by side, never with names: what is the same, what is different?
@@ -1012,7 +1119,7 @@ function nowTab(p, head, ci, n) {
     if (!ci) {
         p.append(el("p", "gpnote", n ? "Nothing sent yet." : "Waiting for students to join. Anything you send waits for them."));
         if (H.auto !== 0) p.append(el("p", "gpnote", "Press Next on the board: each Bellringer and Guided Notes problem goes to the Chromebooks as you reach it."));
-        p.append(btn("btn go", "Send a problem", () => goTab("send")));
+        p.append(btn("btn go", "Send a problem", () => goTab("send"))); if (n) p.append(wallBtn());
         return;
     }
     if (ci.open && ci.ex) { explorePanel(p, ci); return; }
@@ -1140,7 +1247,9 @@ function classTab(p, ci, n) {
     p.append(check("Students must show work before they can submit", H.work, (v) => { H.work = v; changed(true); }),
         check("Show students right or wrong as soon as they submit", H.tell === "now", (v) => { H.tell = v ? "now" : "close"; changed(true); }, "Off: each student sees their result when you close the check-in."));
     if (H.past.length) pastList(p);
-    p.append(el("p", "gpnote", "Ending live notes deletes the names, answers and work from today. Nothing is saved."));
+    p.append(check("Save bellringer scores", choice.bell !== false, (v) => { choice.bell = v; try { localStorage.setItem("anchorboard-notes-bell", v ? "1" : "0"); } catch (e) { /* ok */ } },
+        "When live notes end, right or not yet on each bellringer problem goes to Student Progress. It is not a grade."));
+    p.append(el("p", "gpnote", "Ending live notes deletes the names, answers and work from today. Nothing else is saved."));
     const end = btn("btn ghost gpend", busy === "close" ? "Ending…" : endArm ? "Tap again to end" : "End live notes", () => { if (endArm) closeRoom(); else { endArm = Date.now(); panelSig = ""; drawNotesPanel(true); } }); end.disabled = !!busy; p.append(end);
 }
 /* ---------- Pick from the problem bank (Eddie, 2026-12-01: "throw problems at my kids' screens" on any day) ----------
@@ -1488,6 +1597,7 @@ function ladderPanel(p, head) {
     [[ids.filter((id) => L.res[id].lv === 3).length, "On stretch", "ok"], [tot, "Right so far", "ok"], [stuck.length, "Need you", stuck.length ? "no" : "mid"]].forEach(([v, t, cls]) => { const s = el("span", cls); s.append(el("b", null, String(v)), el("small", null, t)); nums.append(s); });
     bar.append(nums); head.append(bar);
     if (!ids.length) { p.append(el("p", "gpnote", "Students who join get their own problem.")); return; }
+    p.append(wallBtn());
     if (stuck.length) p.append(el("p", "gpnote lnwarn", "Missed 2 in a row on the on-ramp: " + stuck.map((id) => P(id).nm).sort().join(", ")));
     const lad = el("div", "lnladder");
     [3, 2, 1].forEach((lv) => {
@@ -1617,6 +1727,7 @@ function voteBox(p, ci) {
 }
 function results(p, ci, live) {
     const gs = ci.vote ? voteBox(p, ci) : groupsBox(p, ci);
+    if (!ci.vote && !ci.cm && Object.keys(H.players).length) p.append(wallBtn());
     // What the board shows: the count, the answers with no names, or two students' work side by side
     const brow = el("div", "lnboardrow"); brow.append(el("span", "lnbl", "On the board"));
     const seg = el("div", "lnseg"); brow.append(seg);

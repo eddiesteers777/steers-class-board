@@ -35,6 +35,7 @@ RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kep
 import { answerBox } from "./answerBox.js?v=14";
 import { createStudentPad } from "./studentPad.js?v=10";
 import * as W from "./padWork.js?v=5";
+import { makeWallSend } from "./wallSend.js?v=3";   // Dec 22 (phase 4): the teacher's live wall of work pads
 import { workCanvas } from "./workPic.js?v=1";   // Dec 22: her own test work, shown on her corrections
 import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer for the teacher's "Check this kid" flags
 import { calcBox } from "./stuCalc.js?v=2";
@@ -110,6 +111,17 @@ function saveWork(keys) {
     if (!went.length) return;
     setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at, w }, { merge: true }).catch(() => { went.forEach(([key, n]) => { if (sentN.get(key) === n) sentN.delete(key); }); });
 }
+/* Dec 22 (phase 4): while the teacher has the live wall open, the open problem's new pen lines go to it as she writes
+   (js/wallSend.js, the Realtime Database, which counts no saves). Off, and nothing loaded, the rest of the time. */
+const wall = PK.on || !firebaseConfig.databaseURL ? null : makeWallSend({ app, url: firebaseConfig.databaseURL,
+    emulator: (() => { try { return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !!sessionStorage.getItem("anchorboard-emu"); } catch (e) { return false; } })(),
+    owner: () => (ST.A && ST.A.owner) || "",
+    state() {
+        const m = ST.me; if (!m || !ST.A || ST.A.status !== "open" || (m.done && C.isTest(ST.A.type)) || !padKey || !document.querySelector("#main .dfpad")) return null;
+        return { u: ST.uid, n: m.ni, p: String(m.per || ""), k: padKey, ops: pad.work(), x: pad.ink().texts.join(" · ") };
+    } });
+/** Only the wall's mark changed on the assignment: nothing on her page moves. */
+const onlyWall = (a, b) => { const t = (x) => JSON.stringify(Object.assign({}, x, { wall: 0 })); return !!a && a.wall !== b.wall && t(a) === t(b); };
 /* Dec 16 (Eddie: 6,800 saves by 8:41 AM on exam day 2): on a quiz or test her board work went up once per question
    (with the answer, or when she moved on), so a 26-question exam cost about 26 work saves per student on top of her 26
    answer saves. Her work is one document, so it now waits and goes up together: at most once every 3 minutes, and at
@@ -408,7 +420,9 @@ async function open(code, typed) {
         await ready; if (tok !== openTok) return;
         ST.busy = false;
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
-        ST.A = s.data(); local.set("code", code);
+        const wasA = ST.A; ST.A = s.data(); if (wall) wall.hint(code, ST.A.wall);
+        if (onlyWall(wasA, ST.A)) return;
+        local.set("code", code);
         if (ST.step === "code") ST.step = ST.me ? "home" : mustType() ? "type" : "name";
         if (PK.on && !ST.me) peekMe();   // Dec 16 (Eddie): Student view opens straight into the work, no code and no name
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; ST.ck = f.exists() ? f.data().ck || "" : ""; ST.cyRaw = f.exists() ? f.data().cy || null : null; ST.cy = cyOf(ST.cyRaw); carryWork(); draw(); }, () => {});
@@ -437,7 +451,7 @@ function mustType() { return !PK.on && !!ST.A && C.isTest(ST.A.type) && ST.A.sta
 /** Dec 11: the passcode counts as given only once the student has answered (or turned in). Picking a name saves the
     entry before the passcode, so a reload used to skip the passcode. */
 function startedHere(m) { return !!m && (!!m.done || Object.keys(m.ans || {}).length > 0 || (m.lg || []).length > 0); }
-function stop() { clearFixKeyWait(); [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc, unsubK].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = unsubAc = unsubK = null; ST.accKey = ""; ST.kKey = ""; }
+function stop() { clearFixKeyWait(); if (wall) wall.stop(); [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc, unsubK].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = unsubAc = unsubK = null; ST.accKey = ""; ST.kKey = ""; }
 
 /** Write this student's entry (small: who they are plus their attempts).
     Dec 10 (test audit #8): an answer that changed goes up with the server's own time on it (st), so late credit doesn't

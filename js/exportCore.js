@@ -6,7 +6,7 @@
    Pictures and whiteboard work are never in an export.
 ========================================== */
 import * as K from "./captureCore.js?v=3";
-import { toBrackets } from "./evidenceCore.js?v=3";
+import { toBrackets } from "./evidenceCore.js?v=4";
 
 /** The words in a text that match a first name on the rosters, as typed. "Will" and "will" are two words to clear. */
 export function nameWords(text, firsts) {

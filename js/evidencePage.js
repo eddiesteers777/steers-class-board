@@ -10,14 +10,14 @@
    ?demo: made-up names and scores in this tab only, nothing is saved.
 ========================================== */
 import * as K from "./captureCore.js?v=3";
-import { el, btn, kept, makeKit, makeQueue } from "./evidenceKit.js?v=1";
+import { el, btn, kept, makeKit, makeQueue } from "./evidenceKit.js?v=2";
 import { cleanChart } from "./seats.js?v=7";
-import { makeScores } from "./evidenceScores.js?v=2";
-import { makeResults } from "./evidenceResults.js?v=1";
+import { makeScores } from "./evidenceScores.js?v=3";
+import { makeResults } from "./evidenceResults.js?v=2";
 import { makeCapture } from "./evidenceCapture.js?v=3";
 import { makeAfter, makeLog } from "./evidenceLog.js?v=3";
 import { makeList } from "./evidenceList.js?v=1";
-import { makeShare } from "./evidenceShare.js?v=1";
+import { makeShare } from "./evidenceShare.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 const TABS = [["capture", "Capture"], ["after", "After class"], ["log", "Log"], ["results", "Results"], ["list", "Checklist"], ["share", "Share"]];

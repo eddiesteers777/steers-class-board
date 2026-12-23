@@ -6,11 +6,11 @@
    at 0 facing +z, then stood where it goes; shading is baked into the colors. The swirl of light in the gate is js/hallGlow.js. */
 import * as G from "./shape3d.js?v=2";
 import { makeThing } from "./pets3d.js?v=3";
-import { flat } from "./hallKit.js?v=2";
-import { UP, OUT, sweep, slab, face, edge, along, block, bulb } from "./hallShapes.js?v=2";
-import { neon } from "./hallSigns.js?v=2";
-import { yourSigns, yourLights, locks, SHELF } from "./hallYourSigns.js?v=2";
-import { STOPS } from "./hallStops.js?v=2";
+import { flat } from "./hallKit.js?v=3";
+import { UP, OUT, sweep, slab, face, edge, along, block, bulb } from "./hallShapes.js?v=3";
+import { neon } from "./hallSigns.js?v=3";
+import { yourSigns, yourLights, locks, SHELF } from "./hallYourSigns.js?v=3";
+import { STOPS } from "./hallStops.js?v=3";
 const { rgb, tint, light, surf, ell, tube, lathe, ring, plate, place, turned, WORLD, mul, cross, unit, D2R, TAU, smooth } = G;
 
 /** Light baked right into a shape, from high in front and to the left, with a soft shine: for bright things inside a lit case, whatever the room does. */

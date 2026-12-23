@@ -2,7 +2,7 @@
    boards(sh, D, off (no leaderboard for this class)) -> { list, name, back (the Game list's face, its name and its back), desk, crest, front (the leaderboard's desk top, its name, the desk's
    front), left, right, up, down (its button tops) }; D.games: [{ id, t, c }] in the order they stand. posters(sh) -> nine posters. neon, neonLogo and
    lights go on the sheet for light. Drawn once, on two picture sheets: sheet.put(w, h, draw) -> where it is; part() -> a piece of it. */
-import { STOPS, midRow, isCab, X, Z } from "./hallStops.js?v=2";
+import { STOPS, midRow, isCab, X, Z } from "./hallStops.js?v=3";
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2;
 const NV = "#081B45", LT = "#B9D3EE", AM = "#F2B33D", CR = "#FFF6DF", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DARK = "#050E28";
 const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
@@ -27,7 +27,7 @@ const line = (g, p, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g
 const PIC = {
     cup(g, c) { g.fillStyle = g.strokeStyle = c; g.lineWidth = 8; g.lineJoin = g.lineCap = "round"; g.beginPath(); g.moveTo(-26, -40); g.lineTo(26, -40); g.lineTo(23, -10); g.quadraticCurveTo(18, 12, 0, 14); g.quadraticCurveTo(-18, 12, -23, -10); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-28, -32); g.quadraticCurveTo(-46, -30, -42, -14); g.quadraticCurveTo(-38, -2, -22, -2); g.moveTo(28, -32); g.quadraticCurveTo(46, -30, 42, -14); g.quadraticCurveTo(38, -2, 22, -2); g.stroke(); g.fillRect(-5, 12, 10, 16); g.beginPath(); g.roundRect(-22, 27, 44, 14, 4); g.fill(); },
     // one for each game: dark on the machine's own color (b)
-    climb(g, c, b) { poly(g, [[-48, 40], [-4, -30], [10, -8], [19, -20], [50, 40]], c); poly(g, [[-4, -30], [-18, -8], [-8, -13], [-1, -5], [6, -14]], b); line(g, [[-4, -30], [-4, -48]], c, 6); poly(g, [[-2, -50], [20, -42], [-2, -33]], c); },
+    depth(g, c, b) { const o = (x, y, r, q, k) => { g.fillStyle = k; g.beginPath(); g.ellipse(x, y, r, q, 0, 0, TAU); g.fill(); }; o(2, 10, 36, 23, c); poly(g, [[-26, 10], [-48, -10], [-43, 10], [-48, 30]], c); poly(g, [[-20, -10], [-16, -28], [4, -28], [6, -10]], c); line(g, [[-8, -28], [-8, -42], [6, -42]], c, 7); o(20, 5, 11, 11, b); o(-4, 8, 6, 6, b); line(g, [[-18, 42], [22, 42]], c, 7); },   // the sub
     blitz(g, c) { poly(g, [[12, -48], [-30, 8], [-5, 8], [-14, 48], [30, -12], [5, -12]], c); },
     golf(g, c) { g.fillStyle = c; g.beginPath(); g.ellipse(14, 38, 32, 9, 0, 0, TAU); g.fill(); line(g, [[14, 36], [14, -42]], c, 8); poly(g, [[14, -46], [-30, -28], [14, -10]], c); g.beginPath(); g.arc(-34, 28, 12, 0, TAU); g.fill(); },
     bridge(g, c) { line(g, [[-42, -4], [42, -4]], c, 10); poly(g, [[0, 0], [-21, 42], [21, 42]], c); for (const x of [-42, 14]) box(g, x, -40, 28, 28, 6, c); },   // level: the same on both sides

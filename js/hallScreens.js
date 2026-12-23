@@ -114,51 +114,49 @@ function golf(c) {
     }, T * 2, 0.6);
 }
 
-/* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put. Ten questions a climb, so only a climb with no miss gets to the top:
-   the show has a miss in one climb, then the end of the next one, which makes it. ---------- */
-const COAT = "#FF6B5E", ROSE = flat("#FF8A8A");
-/** The climber: feet at (x, y), dir: which way they face, up: arms up. */
-const hiker = (g, x, y, dir, step = 0, up = false) => {
-    x = round(x); y = round(y); px(g, x - 3, y - 12, 7, 12, "#000"); px(g, x - (dir > 0 ? 5 : -3), y - 8, 3, 6, "#000"); px(g, x - 1, y - 13, 3, 1, "#000"); px(g, x - (dir > 0 ? 4 : -3), y - 7, 2, 4, SKY); px(g, x, y - 13, 1, 1, "#fff"); px(g, x - 2, y - 12, 5, 3, COAT); px(g, x - 2, y - 10, 5, 1, "#fff"); px(g, x - 2, y - 9, 5, 2, "#C98D62"); px(g, x + dir, y - 9, 1, 1, "#1A0F08"); px(g, x - 2, y - 7, 5, 4, AMBER);
-    if (up) { px(g, x - 5, y - 11, 3, 5, "#000"); px(g, x + 3, y - 11, 3, 5, "#000"); px(g, x - 4, y - 10, 2, 4, AMBER); px(g, x + 3, y - 10, 2, 4, AMBER); } const s = step % 2; px(g, x - 2, y - 3, 2, 3 - s, LIGHT); px(g, x + 1, y - 3, 2, 2 + s, LIGHT);
+/* ---------- Depth Finder: a right answer takes the sub down, and harder math goes deeper. One question with one answer, one they make up (a good answer, then a
+   deeper one, which is the one that counts), then the rest of the dive. ---------- */
+/** What the show types, and how deep the real game goes for it (js/depthCore.js; tools/hub/depth.test.mjs checks every one). end: a whole dive of seven. */
+export const DIVE = { one: { std: "7.9", q: "4(x-6)=-40", a: "-4", ft: 2500 }, make: { n: -12, first: ["-3*4", 2500], deeper: ["-2(3+3)", 4000] }, end: 21500 };
+const FLOOR = 35876, WATER = [[0, "#1B7C9E"], [700, "#115A8C"], [3300, "#0B2F68"], [13100, "#071A42"], [21000, "#030A1F"]], water = (ft) => { let i = 1; while (i < WATER.length - 1 && ft > WATER[i][0]) i++; const [a, p] = WATER[i - 1], [b, q] = WATER[i]; return mix(p, q, c01((ft - a) / (b - a))); };
+const feet = (n) => String(round(n / 50) * 50).replace(/(\d)(\d{3})$/, "$1,$2"), zone = (ft) => (ft < 660 ? "SUNLIGHT ZONE" : ft < 3300 ? "TWILIGHT ZONE" : ft < 13100 ? "MIDNIGHT ZONE" : ft < 19700 ? "THE ABYSS" : "THE TRENCHES");
+/** A filled oval in whole pixels. c: a color, or (how far down it, -1 to 1) -> color. */
+const oval = (g, x, y, a, b, c) => { for (let j = -b; j <= b; j++) { const w = round(a * sqrt(max(0, 1 - (j / (b + 0.5)) ** 2))); px(g, x - w, y + j, w * 2 + 1, 1, typeof c === "string" ? c : c(j / b)); } };
+/** The sub, looking left, its middle at (x, y). go: its propeller spins. lamp: how far its light reaches. */
+const boat = (g, x, y, u, go, lamp = 26) => {
+    x = round(x); y = round(y); for (let i = 0; i < lamp; i += 2) { const h = 2 + i * 0.42; g.fillStyle = "rgba(255,236,180," + (0.34 * (1 - i / lamp)).toFixed(3) + ")"; g.fillRect(x - 19 - i, round(y + 3 + i * 0.34 - h / 2), 2, round(h)); }
+    const f = go ? floor(u * 16) % 3 : 0; px(g, x + 18, y - [5, 2, 4][f], 2, [11, 5, 9][f], "#fff"); for (let i = 0; i < 6; i++) { px(g, x + 12 + i, y - 3 - i, 3, 2, "#3F7BE0"); px(g, x + 12 + i, y + 2 + i, 3, 2, "#2A57A8"); }
+    px(g, x + 1, y - 10, 7, 5, "#C98722"); px(g, x + 1, y - 10, 7, 1, "#FFD98A"); px(g, x + 3, y - 14, 1, 4, "#FFD98A"); px(g, x + 1, y - 14, 3, 1, "#FFD98A"); oval(g, x, y, 16, 7, (v) => (v < -0.5 ? "#FFDF9C" : v < 0.25 ? AMBER : v < 0.7 ? "#C98722" : "#2F66C4")); px(g, x - 8, y + 9, 17, 1, "#3F7BE0"); px(g, x - 5, y + 8, 1, 1, "#3F7BE0"); px(g, x + 5, y + 8, 1, 1, "#3F7BE0");
+    oval(g, x - 7, y - 3, 7, 6, "#fff"); oval(g, x - 7, y - 3, 6, 5, (v) => (v < 0 ? "#A9E4F6" : "#4FA3CC")); px(g, x - 10, y - 6, 3, 1, "#fff"); px(g, x - 11, y - 5, 1, 2, "#fff"); for (const a of [4, 10]) { oval(g, x + a, y, 2, 2, "#fff"); px(g, x + a - 1, y - 1, 3, 3, "#0B2559"); } px(g, x - 17, y + 2, 2, 3, "#FFF6DF");
 };
-/** One row of a mountain i dots under its top: the lit side, the shaded side, and snow that ends in points. */
-const ledge = (g, x, y, i, L, R, snow) => { const j = [0, 2, 3, 1, -1, 1, 4, 2][i % 8] * 0.6, a = round(i * L + j), b = round(i * R + j * 0.7), m = round(sin(i * 0.33) * min(3, i * 0.2)); px(g, x - a, y, a + m, 1, "#2F5DB4"); px(g, x + m, y, b - m, 1, "#17397E"); if (i < snow + 9) for (let k = -a; k < b; k++) if (i < snow + 4 * sin(k * 0.9 + 1) + 3 * sin(k * 0.37)) px(g, x + k, y, 1, 1, k < m ? "#fff" : "#A9C4EA"); };
-function climb(c) {
-    // q: the question. pre, a: what gets typed. how, fix: what a miss shows, then the right answer. ch, pick: four choices and the right one.
-    const SETS = [
-        [{ q: "3x+5=20", pre: "x=", a: "5" }, { q: "5-(-3)", pre: "=", a: "2", how: ["SAME AS", "5+3"], fix: "8" }, { q: "2(x+4)=?", ch: ["2x+4", "2x+8", "x+8", "8x"], pick: 1 }, { q: "(1,2) (3,8)", ask: "SLOPE", pre: "=", a: "3" }],
-        [{ q: "20% OF 45", pre: "=", a: "9" }, { q: "x+9=4", pre: "x=", a: "13", how: ["TAKE 9 FROM", "BOTH SIDES"], fix: "-5" }, { q: "3(x-2)=?", ch: ["3x-2", "x-6", "3x-6", "3x+6"], pick: 2 }, { q: "-6*(-7)", pre: "=", a: "42" }]];
-    const WAY = [[70, 108], [84, 105], [101, 104], [119, 102], [135, 96], [122, 88], [104, 86], [98, 76], [112, 70], [124, 61], [114, 44]], PX0 = 116, PY0 = 43, LEN = [2.8, 4.8, 2.3, 3, 4.8], T = LEN.reduce((a, b) => a + b), p = pal(c);
-    const bg = page(W, H); clear(bg); for (let i = 0; i < 26; i++) px(bg, (i * 61) % 157, 4 + ((i * 37) % 62), 1, 1, i % 4 ? "#24407E" : "#7FAEDD"); for (let i = 0; i < 46; i++) { px(bg, 66 - i * 0.9, 84 + i, i * 1.8, 1, "#0B1C44"); px(bg, 152 - i, 72 + i, i * 2, 1, "#0B1C44"); } for (let i = 0; i < 78; i++) ledge(bg, PX0, PY0 + i, i, 0.82, 0.74, 17);
-    const TRAIL = WAY.slice(1).flatMap(([x1, y1], i) => { const [x0, y0] = WAY[i], n = round(Math.hypot(x1 - x0, y1 - y0) / 4); return Array.from({ length: n - 1 }, (_, j) => ({ x: x0 + ((x1 - x0) * (j + 1)) / n, y: y0 + ((y1 - y0) * (j + 1)) / n - 1, k: i + (j + 1) / n })); });
-    const small = page(92, 25); for (let i = 0; i < 25; i++) ledge(small, 46, i, i, 1.5, 1.45, 8);
-    const spot = (k) => { const i = min(9, floor(k)), f = k - i, a = WAY[i], b = WAY[min(10, i + 1)]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, b[0] >= a[0] ? 1 : -1]; };
-    /** The mountain with the climber k camps up (a part of a camp while they walk). */
-    const hill = (g, u, k, top) => {
-        g.drawImage(bg.canvas, 0, 0); for (const d of TRAIL) px(g, d.x, d.y, 2, 1, d.k < k ? AMBER : "#8FB0E8");
-        for (let i = 1; i < 10; i++) { const [x, y] = WAY[i], on = k >= i - 0.02; px(g, x - 3, y - 3, 7, 5, "#040A1C"); px(g, x - 2, y - 2, 5, 3, on ? AMBER : "#8FB0E8"); px(g, x - 2, y - 2, 5, 1, on ? "#FFE3A6" : "#C6DAF8"); }
-        px(g, 121, 30, 1, 14, "#fff"); if (top >= 0) pin(g, 121, 43, 5 + 8 * back(top / 0.35), u); const [x, y, d] = spot(k), go = k % 1 > 0; hiker(g, x, y - (go ? abs(sin(k * PI * 3)) * 3 : top > 0.3 ? abs(sin(u * 7)) * 4 : 0), top >= 0 ? 1 : d, floor(u * 9) * (go ? 1 : 0), top > 0.3);
-        thin(g, k < 0.98 ? "START" : "CAMP " + floor(k + 0.02) + " OF 10", 10, 101, c);
+const bubble = (g, x, y, r, c = "#BFEFF5") => { if (r < 2) { px(g, x, y, 1, 1, c); return; } px(g, x - 1, y - 2, 3, 1, c); px(g, x - 1, y + 2, 3, 1, c); px(g, x - 2, y - 1, 1, 3, c); px(g, x + 2, y - 1, 1, 3, c); };
+const jelly = (g, x, y, u) => { x = round(x); y = round(y); oval(g, x, y, 7, 4, (v) => (v < -0.4 ? "#F7A9CB" : "#B8558F")); for (let i = -2; i <= 2; i++) for (let k = 0; k < 11; k += 1) px(g, x + i * 3 + sin(u * 3 + k * 0.6 + i) * 1.4, y + 5 + k, 1, 1, k % 3 ? "#B8558F" : "#F7A9CB"); };
+const glowfish = (g, x, y, u) => { x = round(x); y = round(y); oval(g, x, y, 11, 8, "#0E2247"); for (let i = 0; i < 6; i++) px(g, x + 10 + i, y - i, 1, 2 * i + 1, "#0E2247"); px(g, x - 5, y - 3, 2, 2, "#9FF5E4"); for (let i = 0; i < 4; i++) px(g, x - 10 + i * 3, y + 3 - (i > 2 ? 1 : 0), 1, 3, "#C6E9F5"); const a = 0.35 + 0.2 * sin(u * 4); soft(g, x - 15, y - 12, 7, 7, "rgba(159,245,228," + a.toFixed(2) + ")"); px(g, x - 16, y - 13, 3, 3, "#E6FFF9"); for (let i = 0; i < 5; i++) px(g, x - 12 + i * 2, y - 13 + round(i * i * 0.25), 2, 1, "#3A5F92"); };
+function depth(c) {
+    const p = pal(c), T1 = 5, T2 = 8.2, T3 = 4.8, X0 = 118, Y0 = 62, { one, make, end } = DIVE, SPECK = Array.from({ length: 26 }, (_, i) => [(i * 61) % 157, (i * 47) % 140, i % 5 ? 1 : 2]);
+    /** The sea with the sub ft down: 34 feet a dot, so a question's worth goes by in a rush. fast: 0 to 1, how hard it is dropping. */
+    const sea = (g, u, ft, fast) => {
+        for (let y = 0; y < H; y += 5) px(g, 0, y, W, 5, water(max(0, ft + (y - Y0) * 34))); const top = Y0 - ft / 34;
+        if (top > -8) { px(g, 0, 0, W, max(0, top), "#0A2A63"); for (let x = 0; x < W; x += 2) px(g, x, top + sin(x * 0.16 + u * 2.4) * 1.6, 2, 2, "#BFEFF5"); }
+        if (ft < 5200) { g.fillStyle = "rgba(191,239,245," + (0.13 * (1 - ft / 5200)).toFixed(3) + ")"; for (const [x, w] of [[30, 14], [70, 9], [108, 16]]) { g.beginPath(); g.moveTo(x, max(0, top)); g.lineTo(x + w, max(0, top)); g.lineTo(x + w - 40, H); g.lineTo(x - 50, H); g.fill(); } }
+        for (const [x, y, r] of SPECK) { const a = (((y - (ft / 34) * (0.5 + r * 0.2)) % 140) + 140) % 140 - 10; if (a > top + 3) px(g, x, a, 1, r === 2 || fast > 0.3 ? 1 + round(fast * 7) : 1, ft > 12000 ? (x % 3 ? "#2C4C86" : "#6FD8C8") : "#5FA6CB"); }
+        const at = (d, k = 1) => Y0 + ((d - ft) / 34) * k; if (at(7600) < 150 && at(7600) > -30) jelly(g, 104, at(7600), u); if (at(12000, 0.5) < 150 && at(12000, 0.5) > -30) jelly(g, 40, at(12000, 0.5), u + 2);
+        px(g, 149, 14, 1, 92, "#9FC4E6"); for (let i = 0; i <= 7; i++) px(g, 146, 14 + i * 12.8, 3, 1, "#9FC4E6"); const b = 14 + (92 * ft) / FLOOR; px(g, 149, 14, 1, b - 14, AMBER); px(g, 147, b - 2, 5, 5, "#fff"); px(g, 148, b - 1, 3, 3, AMBER);   // how far down the whole ocean
     };
-    const art = (g, x, y, u) => { g.drawImage(small.canvas, x - 46, y - 4); const q = c01((u - 0.45) / 0.8), k = 1 - q; if (q >= 1) { pin(g, x + 4, y - 3, 4 + 9 * back((u - 1.25) / 0.3), u); sparks(g, x + 4, y - 10, u - 1.3, AMBER, 10, 20); } hiker(g, x - 2 - 30 * k, y - 2 + 20 * k - (q < 1 ? abs(sin(q * PI * 4)) * 3 : 0), 1, q < 1 ? floor(u * 9) : 0, u > 1.4); };
-    return show(c, ["THE", "CLIMB"], art, (g, u, dt, n) => {
-        let i = 0, v = u; while (i < 4 && v >= LEN[i]) v -= LEN[i++]; const S = SETS[n % 2];
-        if (i === 2) {   // the next climb, played fast: eight questions, eight camps
-            const k = c01((v - 0.35) / 1.75) * 8; hill(g, u, k, -1); say(g, "QUESTION " + min(8, floor(k) + 1), 10, 13, PALE, 8, "left"); big(g, "NEXT", 10, 32, 2, WHITE); big(g, "CLIMB", 10, 51, 2, LEMON); return;
+    const ride = (g, u, dt, ft, fast) => { boat(g, X0, Y0 + 12 + (fast > 0.02 ? 5 * fast : sin(u * 2) * 1.6), u, true); if (fast > 0.05) for (let i = 0; i < 9; i++) { const q = (u * 1.9 + i * 0.37) % 1; bubble(g, X0 - 16 + ((i * 29) % 36), Y0 + 4 - q * 62, i % 3 ? 1 : 2); } }, read = (g, ft) => { thin(g, zone(ft), 10, 84, LIGHT); const x = big(g, feet(ft), 10, 94, 2, WHITE); big(g, "FT", x + 5, 101, 1, LEMON); };
+    const art = (g, x, y, u) => { const q = c01((u - 0.2) / 0.8), a = y + 3 - (1 - back(q)) * 34 + sin(u * 2.6) * 1.5; for (let i = 0; i < 7; i++) { const r = (u * 0.7 + i * 0.31) % 1; bubble(g, x + 22 + ((i * 17) % 26), y + 14 - r * 34, i % 2 ? 1 : 2, i % 3 ? c : "#BFEFF5"); } boat(g, x + 6, a, u, true, 34); };
+    const answer = (g, t, x, y, v, from, ok) => { const n = floor((v - from) / 0.2); if (n < 0) { if (v % 0.5 < 0.32) px(g, x, y + 14, 10, 2, AMBER); } else big(g, t.slice(0, n + 1), x, y, 2, ok > 0 ? MINT : LEMON); }, won = (g, t, y, k) => big(g, t, 10, y, 1, MINT, 0, 1, (j) => (1 - back((k - j * 0.04) / 0.3)) * 10);
+    return show(c, ["DEPTH", "FINDER"], art, (g, u, dt) => {
+        if (u < T1) {   // one right answer
+            const v = u, done = 0.9 + one.a.length * 0.2 + 0.35, k = v - done, d = c01((k - 0.3) / 1.5), ft = one.ft * d * d * (3 - 2 * d), fast = d > 0 && d < 1 ? sin(d * PI) : 0; sea(g, u, ft, fast); ride(g, u, dt, ft, fast); big(g, one.q, 10, 11, 2, WHITE); big(g, "x=", 10, 32, 2, CLOUD); answer(g, one.a, 38, 32, v, 0.9, k); if (k > 0.75) won(g, "+" + feet(one.ft) + " FT", 53, k - 0.75); read(g, ft); return;
         }
-        const s = S[i > 2 ? i - 1 : i], base = [3, 4, 0, 8, 9][i], done = s.ch ? 1.5 : 1.25 + s.a.length * 0.2, ok = v - done, up = s.how ? 0 : c01((ok - 0.25) / 0.6), top = i === 4 && up >= 1 ? ok - 0.85 : -1, y = 11 - (v < 0.16 ? (1 - v / 0.16) * 12 : 0);
-        hill(g, u, base + up, top); if (!s.how && up > 0 && ok < 1.4) sparks(g, WAY[base + 1][0], WAY[base + 1][1] - 6, ok - 0.85, top >= 0 ? AMBER : GREEN, top >= 0 ? 16 : 10, top >= 0 ? 34 : 14); big(g, s.q, 10, y, 2, WHITE);
-        if (top >= 0) { big(g, "THE", 10, 34, 2, MINT, 0, 2, (j) => -(1 - back((top - j * 0.06) / 0.3)) * 14); big(g, "TOP!", 10, 53, 2, LEMON, 0, 2, (j) => (1 - back((top - 0.2 - j * 0.06) / 0.3)) * 14); return; }
-        if (s.ch) {   // four choices: the box moves down to the right one, then Check
-            const at = min(s.pick, floor(max(0, v - 0.55) / 0.28)); s.ch.forEach((t, j) => { const y1 = 34 + j * 13, on = v > 0.5 && j === at; if (on) px(g, 10, y1 - 2, 53, 12, ok > 0 ? "#125C3A" : "#24407E"); big(g, "ABCD"[j], 13, y1, 1, on ? (ok > 0 ? MINT : LEMON) : STEP1); big(g, t, 25, y1, 1, on ? WHITE : CLOUD); });
-            if (ok > 0) big(g, "UP!", 10, 87, 1, MINT); return;
+        if (u < T1 + T2) {   // one they make up: a right answer, then a deeper one
+            const v = u - T1, [a, fa] = make.first, [b, fb] = make.deeper, t1 = 0.8 + a.length * 0.2 + 0.3, t2 = t1 + 2.3 + b.length * 0.2 + 0.3, d1 = c01((v - t1 - 0.25) / 1.1), d2 = c01((v - t2 - 0.25) / 1.1), e = (d) => d * d * (3 - 2 * d), ft = one.ft + fa * e(d1) + (fb - fa) * e(d2), fast = max(d1 < 1 ? sin(d1 * PI) : 0, d2 < 1 ? sin(d2 * PI) : 0), two = v > t1 + 1.7;
+            sea(g, u, ft, fast); ride(g, u, dt, ft, fast); big(g, "MAKE " + make.n, 10, 11, 2, WHITE); if (!two) { answer(g, a, 10, 32, v, 0.8, v - t1); if (v > t1 + 0.15) won(g, "+" + feet(fa) + " FT", 53, v - t1 - 0.15); } else { answer(g, b, 10, 32, v, t1 + 2.3, v - t2); if (v < t2) big(g, "GO DEEPER?", 10, 53, 1, LEMON); else if (v > t2 + 0.15) won(g, "+" + feet(fb - fa) + " MORE", 53, v - t2 - 0.15); } read(g, ft); return;
         }
-        let x = 10; if (s.ask) { say(g, s.ask, 10, 38, c, 8, "left"); x = 54; } x = big(g, s.pre, x, 32, 2, s.pre === "x=" ? LEMON : CLOUD) + 2; const typed = floor((v - 0.8) / 0.2);
-        if (typed < 0) { if (v % 0.5 < 0.32) px(g, x, 46, 10, 2, AMBER); } else big(g, s.a.slice(0, typed + 1), x, 32, 2, ok > 0 ? (s.how ? ROSE : MINT) : LEMON);
-        if (ok > 0 && !s.how) big(g, "UP!", 10, 54, 2, MINT, 0, 2, (j) => (1 - back((ok - j * 0.06) / 0.3)) * 12);
-        if (s.how && ok > 0) { thin(g, "NOT YET", 10, 53, "#FF8A8A"); s.how.forEach((t, j) => { if (ok > 0.7 + j * 0.35) thin(g, t, 10, 63 + j * 9, PALE); }); if (ok > 1.6) big(g, s.pre + s.fix, 10, 82 - 3 * sin(c01((ok - 1.6) / 0.25) * PI), 2, MINT); }
-    }, T, 18);
+        const v = u - T1 - T2, from = one.ft + make.deeper[1], d = c01((v - 0.5) / 2.3), ft = from + (end - from) * d * d * (3 - 2 * d), fast = d > 0 && d < 1 ? sin(d * PI) : 0; sea(g, u, ft, fast);
+        const q = c01((v - 2.1) / 0.9); if (q > 0) glowfish(g, 38 - (1 - ease(q)) * 60, 72, u); ride(g, u, dt, ft, fast); if (d < 1) { big(g, "5 MORE", 10, 11, 2, WHITE); big(g, "PROMPTS", 10, 30, 2, LEMON); } else { big(g, "NEW", 10, 11, 2, MINT, 0, 2, (j) => -(1 - back((v - 2.8 - j * 0.06) / 0.3)) * 14); big(g, "BEST!", 10, 30, 2, LEMON, 0, 2, (j) => (1 - back((v - 3 - j * 0.06) / 0.3)) * 14); sparks(g, X0, Y0 + 8, v - 2.9, AMBER, 14, 30); } read(g, ft);
+    }, T1 + T2 + T3, 18);
 }
 
 /* ---------- Balance Bridge: the same move on both sides keeps it level; every step lays a plank ---------- */
@@ -293,7 +291,7 @@ function duel(c) {
     return (g, t) => { if (g.canvas.width !== WIDE) g.canvas.width = WIDE; run(g, t); };
 }
 
-export const MAKERS = { climb, golf, bridge, blitz, drop, merge, grid, duel };
+export const MAKERS = { depth, golf, bridge, blitz, drop, merge, grid, duel };
 
 /* ---------- when a student picks a game: k runs 0..1 while the view moves in ---------- */
 /** How much of the picture the page will still show when the view has landed: [wide, tall] in picture dots. */

@@ -21,7 +21,7 @@ import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=80";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
-import { ico } from "./asgIcons.js?v=2";   // Dec 12: the same icons as the Assignments cards
+import { ico } from "./asgIcons.js?v=3";   // Dec 12: the same icons as the Assignments cards
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";   // Dec 6 (glitch audit #12): same period as the other Students tabs
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (js/fullGate.js)
 

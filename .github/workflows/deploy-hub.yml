@@ -17,10 +17,17 @@ on:
       - "js/carry.js"
       - "js/vaultCore.js"
       - "js/fresh*.js"
+      - "js/pathScores.js"
+      - "js/pathReady.js"
+      - "js/progress.js"
+      - "js/readiness.js"
+      - "js/profileCore.js"
+      - "data/acap.js"
       - "tools/hub/share-scoring.mjs"
       - "tools/hub/fix-server.test.mjs"
       - "tools/hub/carry-server.test.mjs"
       - "tools/hub/work-done.test.mjs"
+      - "tools/hub/path-server.test.mjs"
   workflow_dispatch:
 
 concurrency:
@@ -38,7 +45,7 @@ jobs:
       - name: The teacher page's scoring code, for test corrections
         run: node tools/hub/share-scoring.mjs && node tools/hub/share-scoring.mjs --check
       - name: Tests
-        run: node tools/hub/hub.test.mjs && node tools/hub/fix-server.test.mjs && node tools/hub/carry-server.test.mjs && node tools/hub/work-done.test.mjs
+        run: node tools/hub/hub.test.mjs && node tools/hub/fix-server.test.mjs && node tools/hub/carry-server.test.mjs && node tools/hub/work-done.test.mjs && node tools/hub/path-server.test.mjs
       - run: npm ci
         working-directory: functions-hub
       - run: npm install -g firebase-tools

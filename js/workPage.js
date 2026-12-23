@@ -596,7 +596,7 @@ const gbFind = (items, col, date) => (items || []).find((it) => it.from === col.
 let GC = null;
 function drawGb() {
     const box = $("cGb"); box.replaceChildren(); if (!codes) return;
-    loadGb(); if (!GC) { import("./gradeCore.js?v=10").then((m) => { GC = m; drawCodes(); }); return; }
+    loadGb(); if (!GC) { import("./gradeCore.js?v=12").then((m) => { GC = m; drawCodes(); }); return; }
     const cols = codes.S.gradePlan(codes.S.grid(codes.copies, codeRuns())); if (!cols.length) return;
     const setup = GC.cleanSetup(GB.setup || {}), date = $("iDate").value || todayIso();
     const head = el("label", "wk-gbon"), cb = el("input"); cb.type = "checkbox"; cb.checked = gbSend;
