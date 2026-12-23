@@ -27,8 +27,8 @@ export function ruling({ U, G, S, icon, host }) {
         const s = S(), h = hold[i], t = h ? h.t : R.nowRule(s, i), met = !!s.ok[i], c = el("div", "sdrule" + (met ? " met" : "")), dot = el("i", "sdwd", met ? "✓" : String(i + 1)), main = el("div", "sdwm"), top = el("div", "sdwt"), cnt = el("p", "sdplc"), fb = el("div", "sdplf"); top.append(el("b", null, BT.KINDS[t.k].n), swatch(t)); main.append(top); c.append(dot, main); fb.setAttribute("role", "status");
         const o = { c, cnt, fb, t, met, i, was: "" }; if (met) { main.append(cnt); return o; }
         main.append(text("sdplt", t.say)); { const x = U.RA && U.RA.esLine && U.RA.esLine(t.say, (q) => U.mathEl("p", null, q)); if (x) main.append(x); }
-        if (t.tally && !h) main.append(cnt); const n = note[i]; if (h) { fb.className = "sdplf miss"; fb.append(el("b", null, "Here's how"), text(null, t.how)); } else if (n) { fb.className = "sdplf " + n.cls; if (n.head) fb.append(el("b", null, n.head)); fb.append(text(null, n.x)); if (n.cls === "miss") fb.append(el("p", "sdplw", "One more try with these numbers.")); } main.append(fb);
-        o.go = btn("pbtn go sdwgo", "Check", () => (hold[i] ? fresh(i) : check(i))); o.go.setAttribute("aria-label", "Check rule " + (i + 1) + ", " + BT.KINDS[t.k].n); main.append(o.go); return o;
+        const n = note[i], act = el("div", "sdwb"); if (h) { fb.className = "sdplf miss"; fb.append(el("b", null, "Here's how"), text(null, t.how)); } else if (n) { fb.className = "sdplf " + n.cls; if (n.head) fb.append(el("b", null, n.head)); fb.append(text(null, n.x)); if (n.cls === "miss") fb.append(el("p", "sdplw", "One more try with these numbers.")); } main.append(fb);
+        o.go = btn("pbtn go sdwgo", "Check", () => (hold[i] ? fresh(i) : check(i))); o.go.setAttribute("aria-label", "Check rule " + (i + 1) + ", " + BT.KINDS[t.k].n); if (t.tally && !h) act.append(cnt); act.append(o.go); main.append(act); return o;
     }
     const key = () => JSON.stringify([S().sn, S().ok, S().tr, hold.map((h) => !!h), note.map((n) => n && n.x)]);
     function draw() { const y = box.scrollTop; shownFor = key(); rows = S().ks.map((_, i) => row(i)); body.replaceChildren(...rows.map((r) => r.c)); score.textContent = S().bd + " of " + S().ks.length; score.setAttribute("aria-label", S().bd + " of " + S().ks.length + " rules met"); buttons(); counted(true); box.scrollTop = y; }
@@ -39,14 +39,17 @@ export function ruling({ U, G, S, icon, host }) {
         rows.forEach((r) => { let x = "", bad = false; if (r.met) { const v = BT.see(r.t, host.a), j = v.r ? BT.judge(r.t, v.r) : null; bad = !(j && j.ok); x = bad ? "Not true any more. " + (j ? j.say : v.wait) : BT.inWords(r.t, v.r).replace(/^./, (q) => q.toUpperCase()); } else if (r.t.tally) x = BT.tallyOf(r.t, host.a).map(([c, n]) => c[0].toUpperCase() + c.slice(1) + " " + n).join(", "); if (r.was !== x) { r.was = x; r.cnt.replaceChildren(...text("", x).childNodes); } r.c.classList.toggle("lost", bad); if (r.met) r.c.querySelector(".sdwd").textContent = bad ? "!" : "✓"; });
     }
 
+    /** What a check said, brought into view when the card is longer than the screen. */
+    function seen(i) { const c = rows[i] && rows[i].c; if (!c) return; const b = box.getBoundingClientRect(), q = c.getBoundingClientRect(), low = q.bottom - b.bottom + 14, up = q.top - b.top - 10; if (low > 0) box.scrollTop += low; else if (up < 0) box.scrollTop += up; }
+
     /* ---------- Check ---------- */
     function check(i) {
-        if (hold[i] || S().ok[i] || G.over || G.paused()) return; const t = R.nowRule(S(), i), v = BT.see(t, host.a), soft = (x) => { note[i] = { x, cls: "soft" }; draw(); U.sfx("tap"); }; if (v.wait) { soft(v.wait); return; }
+        if (hold[i] || S().ok[i] || G.over || G.paused()) return; const t = R.nowRule(S(), i), v = BT.see(t, host.a), soft = (x) => { note[i] = { x, cls: "soft" }; draw(); seen(i); U.sfx("tap"); }; if (v.wait) { soft(v.wait); return; }
         const was = last(); if (was[i] === v.r) { soft("That's the same as your last check. Change something first."); return; } const r = G.happen(["b", i, v.r]); if (!r) return;
         if (r.ok) { note[i] = null; delete was[i]; U.sfx(S().st >= 3 ? "streak" : "right"); host.met(i, r, t); } else if (r.shown) { note[i] = null; delete was[i]; hold[i] = { t, until: Date.now() + WAIT_S * 1000 }; if (G.saveSoon) G.saveSoon(); U.sfx("miss"); }   // missed twice: how to do it, then the same rule with new numbers
-        else { was[i] = v.r; note[i] = { x: r.say, cls: "miss", head: "Not yet." }; U.sfx("miss"); } G.keep(); draw(); host.paint();
+        else { was[i] = v.r; note[i] = { x: r.say, cls: "miss", head: "Not yet." }; U.sfx("miss"); } G.keep(); draw(); seen(i); host.paint();
     }
-    function fresh(i) { if (!hold[i] || Date.now() < hold[i].until) return; hold[i] = null; note[i] = { x: "New numbers. Two fresh tries.", cls: "soft" }; draw(); U.sfx("tap"); }
+    function fresh(i) { if (!hold[i] || Date.now() < hold[i].until) return; hold[i] = null; note[i] = { x: "New numbers. Two fresh tries.", cls: "soft" }; draw(); seen(i); U.sfx("tap"); }
     /** How tall the tower they point at is, for the rules about towers. */
     function tag(hit) { if (!hit || !host.a) return ""; const id = host.at(hit.x, hit.y, hit.z), i = S().ks.findIndex((k, j) => (k === "rise" || k === "grow") && ID[R.nowRule(S(), j).co[0]] === id); if (i < 0) return ""; let n = 1, y = hit.y; while (host.at(hit.x, y - 1, hit.z) === id) { y--; n++; } y = hit.y; while (host.at(hit.x, y + 1, hit.z) === id) { y++; n++; } return n + " tall"; }
     setFold(false);

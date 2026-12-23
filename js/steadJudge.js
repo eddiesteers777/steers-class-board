@@ -31,12 +31,16 @@ export function makeJudge({ el, btn, mathEl, name, desk, changed }) {
     const flip = (label, on, fn, sub) => { const b = btn("sjflip" + (on ? " on" : ""), null, fn), t = el("span"); t.append(el("b", null, label)); if (sub) t.append(el("small", null, sub)); b.append(t, el("i")); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", String(!!on)); return b; };
     const order = (G) => { const h = (id) => { let x = 7; for (const c of id + G.code) x = (Math.imul(x, 31) + c.charCodeAt(0)) >>> 0; return x; }; return ws(G).filter((w) => !w.out).sort((a, b) => h(a.id) - h(b.id)).map((w) => w.id); };
 
+    /** An island nobody built on starts out left out, so a blank one never reaches the board by accident. */
+    const empty = new Map(), bare = (w) => { const t = textOf(w), k = w.id + "|" + t.length + "|" + t.slice(-60); if (!empty.has(k)) { const o = B.read(t); empty.set(k, !o || B.changed(o.a, o.seed, o.stage) < 12); } return empty.get(k); };
+    const sift = (G) => ws(G).forEach((w) => { const b = bare(w) ? 1 : 0; if (b !== (w.bk || 0)) { w.bk = b; w.out = b; } });
+
     /* ---------- step 1: look them over ---------- */
     function look(p, G, again) {
-        const l = ws(G), J = jd(G), n = Object.values(G.players).filter((x) => !x.tc).length, live = l.filter((w) => !w.out), g = el("div", "sdgrid");
+        sift(G); const l = ws(G), J = jd(G), n = Object.values(G.players).filter((x) => !x.tc).length, live = l.filter((w) => !w.out), g = el("div", "sdgrid");
         p.append(el("p", "gpnote", l.length ? l.length + " of " + n + " islands are in. Only you can see them. Leave out any you don't want on the board." : "The islands are coming in…"));
         l.slice().sort((a, b) => name(a.id).localeCompare(name(b.id))).forEach((w) => {
-            const c = el("div", "sdcard" + (w.out ? " sjout" : "")), v = el("div", "sdsee"), k = right(G, w), t = G.players[w.id].b.ks.length; v.append(desk.pic(textOf(w), 0)); const nm = el("b", null, name(w.id)); nm.append(el("small", null, k + " of " + t + (t === 1 ? " rule" : " rules"))); const b = btn("btn ghost", w.out ? "Put back" : "Leave out", () => { w.out = w.out ? 0 : 1; if (w.out) desk.lower(G, w); again(); }); b.setAttribute("aria-label", (w.out ? "Put back " : "Leave out ") + name(w.id) + "'s island"); c.append(v, nm, b); g.append(c);
+            const c = el("div", "sdcard" + (w.out ? " sjout" : "")), v = el("div", "sdsee"), k = right(G, w), t = G.players[w.id].b.ks.length; v.append(desk.pic(textOf(w), 0)); const nm = el("b", null, name(w.id)); nm.append(el("small", null, w.bk ? "Nothing built" : k + " of " + t + (t === 1 ? " rule" : " rules"))); const b = btn("btn ghost", w.out ? "Put back" : "Leave out", () => { w.out = w.out ? 0 : 1; if (w.out) desk.lower(G, w); again(); }); b.setAttribute("aria-label", (w.out ? "Put back " : "Leave out ") + name(w.id) + "'s island"); c.append(v, nm, b); g.append(c);
         }); p.append(g);
         const go = btn("btn go vrbig", J.l.length ? "Back to judging" : "Start judging", () => { const o = order(G); J.l = J.l.filter((id) => o.includes(id)).concat(o.filter((id) => !J.l.includes(id))); J.st = 1; J.at = Math.min(J.at, J.l.length - 1); desk.raise(G, going(G)); turn = 0; changed(); }); go.append(el("small", null, " · " + live.length + (live.length === 1 ? " island" : " islands"))); go.disabled = !live.length; p.append(go);
     }
@@ -44,9 +48,10 @@ export function makeJudge({ el, btn, mathEl, name, desk, changed }) {
     function judge(p, G, again) {
         const J = jd(G), l = going(G), i = at(G), w = l[i]; if (!w) { J.st = 0; look(p, G, again); return; } const move = (d) => { J.at = i + d; turn = 0; pick3 = false; changed(); }, c = el("div", "sjcard");
         const h = el("div", "sjhead"); h.append(el("b", null, "Island " + (i + 1) + " of " + l.length), el("span", null, name(w.id))); const see = el("div", "sdseew sjpic"), v = el("div", "sdsee"); v.append(desk.pic(textOf(w), turn)); const spin = btn("sdspin", null, () => { turn = (turn + 1) % 4; again(); }); spin.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>'; spin.title = "See the next side"; spin.setAttribute("aria-label", "See the next side"); see.append(v, spin);
-        const row = el("div", "sjpick"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Stars for the look"); for (let n = 1; n <= 5; n++) { const b = btn(n <= (+w.s || 0) ? "on" : "", "★", () => { w.s = w.s === n ? 0 : n; changed(); }); b.setAttribute("aria-label", n + (n === 1 ? " star" : " stars")); b.setAttribute("aria-pressed", String(w.s === n)); row.append(b); }
-        c.append(h, see, ruleRows(rules(G, w)), el("p", "sjq", "How does it look?"), row, el("p", "gpnote", "Only you give stars. They never change math points."), flip("Hide names on the board", J.hide, () => { J.hide = J.hide ? 0 : 1; changed(); }), flip("Show my stars on the board", J.stars, () => { J.stars = J.stars ? 0 : 1; changed(); }));
-        const nav = el("div", "sjnav"), bk = btn("btn ghost", i ? "Back" : "All islands", () => { if (i) move(-1); else { J.st = 0; changed(); } }), nx = btn("btn go", i < l.length - 1 ? "Next island" : "Pick the winners", () => { if (i < l.length - 1) move(1); else { pick3 = true; J.win = ranked(G).slice(0, 3).map((x) => x.id); again(); } }); nav.append(bk, nx); c.append(nav); const late = ws(G).filter((x) => !x.out && !J.l.includes(x.id)).length; if (late) c.append(btn("btn ghost", late + (late === 1 ? " more island" : " more islands") + " just came in. Look", () => { J.st = 0; changed(); })); p.append(c);
+        const row = el("div", "sjpick"); row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", "Stars for the look"); for (let n = 1; n <= 5; n++) { const b = btn(n <= (+w.s || 0) ? "on" : "", "★", () => { w.s = w.s === n ? 0 : n; changed(); }); b.setAttribute("aria-label", n + (n === 1 ? " star" : " stars")); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(w.s === n)); row.append(b); }
+        c.append(h, see, ruleRows(rules(G, w)), el("p", "sjq", "How does it look?"), row, el("p", "gpnote", "Only you give stars. They never change math points."));
+        const flips = [flip("Hide names on the board", J.hide, () => { J.hide = J.hide ? 0 : 1; changed(); }), flip("Show my stars on the board", J.stars, () => { J.stars = J.stars ? 0 : 1; changed(); })];
+        const nav = el("div", "sjnav"), bk = btn("btn ghost", i ? "Back" : "All islands", () => { if (i) move(-1); else { J.st = 0; changed(); } }), nx = btn("btn go", i < l.length - 1 ? "Next island" : "Pick the winners", () => { if (i < l.length - 1) move(1); else { pick3 = true; J.win = ranked(G).slice(0, 3).map((x) => x.id); again(); } }); nav.append(bk, nx); c.append(nav, ...flips); const late = ws(G).filter((x) => !x.out && !J.l.includes(x.id)).length; if (late) c.append(btn("btn ghost", late + (late === 1 ? " more island" : " more islands") + " just came in. Look", () => { J.st = 0; changed(); })); p.append(c);
     }
     /* ---------- step 3: the winners ---------- */
     function winners(p, G, again) {
@@ -65,7 +70,7 @@ export function makeJudge({ el, btn, mathEl, name, desk, changed }) {
         }); p.append(box);
     }
     return {
-        clear() { open = -1; turn = 0; pick3 = false; read.clear(); },
+        clear() { open = -1; turn = 0; pick3 = false; read.clear(); empty.clear(); },
         panel(p, G) { const box = el("div", "sjdesk"), again = () => { const q = el("div"); this.panel(q, G); box.replaceWith(q.firstChild); }; if (G.status === "play") live(box, G, again); else { const J = jd(G); box.append(el("p", "vrsec", J.st === 2 ? "The winners" : J.st === 1 ? (pick3 ? "Pick the winners" : "Judge the islands") : "Look them over first")); if (J.st === 2 || (J.st === 1 && pick3)) winners(box, G, again); else if (J.st === 1) judge(box, G, again); else look(box, G, again); } p.append(box); },
         /** For the board: the island being judged, or the winners. Only rules that are met are listed, and stars only when the teacher shows them. */
         stage(G, who) {
