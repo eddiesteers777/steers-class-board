@@ -7,9 +7,9 @@
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=4";
 import { flat } from "./hallKit.js?v=1";
-import { paintBoard, makeFlip, BW, BH } from "./hallBoard.js?v=1";
-import { boards, neon, neonLogo, lights } from "./hallSigns.js?v=1";
-import { stop, DRESS, MATH, midRow, X, Z } from "./hallStops.js?v=1";
+import { paintBoard, makeFlip, BW, BH } from "./hallBoard.js?v=2";
+import { boards, neon, neonLogo, lights } from "./hallSigns.js?v=2";
+import { stop, DRESS, MATH, midRow, X, Z } from "./hallStops.js?v=2";
 const { rgb, tint, light, surf, ell, tube, lathe, place, turned, frameOf, WORLD, mul, cross, D2R, TAU, smooth, clamp } = G;
 
 /* ---------- shapes the furniture is made of ---------- */

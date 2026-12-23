@@ -4,7 +4,7 @@
    Everything goes into solid(kind, shape) and out.sign(shape), so a machine costs no draws of its own. All the soft shading is baked: into
    the colors here for the solid parts, and into the paint (js/hallArt.js) for the painted ones. */
 import * as G from "./shape3d.js?v=2";
-import { controls, DECK } from "./hallArt.js?v=1";
+import { controls, DECK } from "./hallArt.js?v=2";
 const { rgb, tint, light, dark, ell, tube, lathe, ring, place, turned, WORLD, mul, unit, add, sub, cross, D2R, TAU, smooth, clamp, mixN } = G;
 export const SLOT = { y: 33, z: 25.4, w: 15 };
 
@@ -163,15 +163,13 @@ export function topper(id, col) {
     } else if (id === "grid") {
         chunk(0, 13, 0, 13.6, 13.6, 1.7, 0.8, ink); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const x = (i - 1) * 8.7, y = 13 + (j - 1) * 8.7, open = (i === 1 && j === 1) || (i === 0 && j === 1) || (i === 1 && j === 0); if (open) { for (const s of [1, -1]) b.face([[x - s * 3.8, y - 3.8, s * 1.8], [x + s * 3.8, y - 3.8, s * 1.8], [x + s * 3.8, y + 3.8, s * 1.8], [x - s * 3.8, y + 3.8, s * 1.8]], tint(ink, c, 0.16)); } else chunk(x, y, 0, 3.9, 3.9, 3.5, 0.8, c); }
         for (const [x, y, k] of [[0, 13, white], [0, 4.3, amber], [-8.7, 13, amber]]) digit(1, x, y, 1.9, 0.8, k); pole(0, 26.4, 41); pennant(0, 41.2, amber, 0, 12, 9);
-    } else {   // The Climb: a snowy peak cut in flat faces, a path winding up it, a flag on top
-        const n = 12, rock = [rgb("#2E55B4"), rgb("#4C78D4"), rgb("#3D68C8")], snow = [[1.75, 1.6, 1.5], [2.1, 1.95, 1.8], [2.1, 1.95, 1.8]];   // over 1, so the snow stays white in the blue light
-        // each ring: [height on a ridge, in a gully, how wide on a ridge, in a gully]. The third one is the edge of the snow, which runs down the gullies.
-        const R = [[-1, -1, 15.6, 14], [4.4, 3.4, 13.4, 11], [13.4, 8.4, 9, 7.8], [19.4, 18, 5.2, 3.9], [25.6, 25.6, 0, 0]].map(([a, d, r, q], j) => Array.from({ length: n }, (_, k) => { const g = k % 2, w = (g ? q : r) * (1 + 0.08 * Math.sin(k * 2.3 + j)), t = (k / n) * TAU + j * 0.05; return [w * Math.sin(t), (g ? d : a) + (j && j < 4 ? 0.8 * Math.sin(k * 1.7 + j * 2) : 0), w * Math.cos(t)]; }));
-        for (let j = 0; j < 4; j++) for (let k = 0; k < n; k++) { const q = (k + 1) % n, col = (j < 2 ? rock : snow)[k % 2 ? 1 : k % 4 ? 0 : 2], A = R[j][k], B = R[j][q], D = R[j + 1][q], E = R[j + 1][k]; b.face([A, B, D], col); if (j < 3) b.face([A, D, E], j < 2 ? light(col, 0.12) : col); }
-        // the path lies on the rock: where the mountain's side is at one turn and height
-        const gold = mul(amber, 1.45), on = (t, y) => { const q = ((t / TAU) * n) % n, k = Math.floor(q), at = (j) => { const a = R[j][k], d = R[j][(k + 1) % n]; return [0, 1, 2].map((e) => mixN(a[e], d[e], q - k)); }; let j = 1; while (j < 3 && at(j)[1] < y) j++; const lo = at(j - 1), hi = at(j), u = (y - lo[1]) / (hi[1] - lo[1]); return [mixN(lo[0], hi[0], u) * 1.02, y, mixN(lo[2], hi[2], u) * 1.02]; };
-        add(tube(Array.from({ length: 44 }, (_, k) => on(0.3 + k * 0.19, 0.8 + k * 0.4)), 0.72, gold, { nu: 5, nv: 64 }));
-        pole(0, 24, 37.5); pennant(0, 37.6, gold, 0, 15, 11.5);
+    } else {   // Depth Finder: the little yellow sub, on its way down through a ring of water
+        const gold = mul(amber, 1.35), deep = mul(rgb("#2F66C4"), 1.25), y = 19; for (const [r, h, k] of [[12.5, 0.6, 0.9], [8, 2.6, 1.5]]) add(ring([0, h, 0], WORLD, r, 0.9, light(c, 0.2 * k), { nu: 6, nv: 32 })); add(lathe([0, 0, 0], [[0, -1], [3.4, -1], [2.2, 3], [1.5, 7], [1.6, 12]], (u, v) => light(c, 0.15 + 0.4 * v), { nu: 10 }));
+        add(ell([1, y, 0], [15.5, 8.2, 7.8], (u, v) => (v < 0.24 ? deep : v < 0.3 ? white : gold), { nu: 24, nv: 16 })); add(ell([-7.6, y + 3.4, 0], [7.2, 7.2, 6.8], (u, v) => mul(light(sky, 0.35), 0.85 + 0.5 * v), { nu: 18, nv: 12 })); add(ring([-7.6, y + 1.8, 0], turned(WORLD, [0, 0, 14]), 7.1, 0.95, white, { nu: 6, nv: 26 }));   // the glass and its rim
+        add(lathe([5.5, y + 6, 0], [[4.6, 0], [4.2, 4.6], [3, 5.4], [0, 5.5]], gold, { nu: 12, rz: 0.75 })); add(tube([[6.4, y + 11, 0], [6.4, y + 17, 0], [2.6, y + 17, 0]], 0.95, deep, { nu: 7, nv: 10 }));
+        for (const s of [1, -1]) { board([[14, y + s * 3], [21.5, y + s * 10.5], [19.5, y + s * 1.5]].sort((a, d) => (s > 0 ? 1 : -1) * (a[0] - d[0])), [[0, 1, 2]], 1.6, 0.4, deep, dark(deep, 0.6)); for (const x of [1.6, 9]) { const F = turned(WORLD, [s * 90, 0, 0]), z = s * (x > 5 ? 6.7 : 7.4); add(lathe([x, y + 1.6, z], [[2.5, -0.6], [2.5, 0.7], [1.7, 0.9], [1.6, 0.4], [0, 0.4]], (u, v) => (v < 0.7 ? deep : light(sky, 0.45)), { nu: 12, F })); } add(tube([[-7, y - 9.6, s * 4], [9, y - 9.6, s * 4]], 0.9, deep, { nu: 6, nv: 2, caps: true })); for (const x of [-4, 6]) add(tube([[x, y - 9.6, s * 4], [x, y - 6.4, s * 3]], 0.55, deep, { nu: 5, nv: 1 })); }
+        add(ell([18.6, y, 0], [2, 1.7, 1.7], white, { nu: 10, nv: 6 })); for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.4, p = (r, d) => [19.6, y + r * Math.cos(a + d), r * Math.sin(a + d)]; for (const f of [1, -1]) { const v = [p(1, 0.3), p(7.2, 0.24), p(7.2, -0.24), p(1, -0.3)]; b.face(f > 0 ? v : v.slice().reverse(), white); } }   // the propeller
+        add(ell([-14.4, y - 2.8, 0], [1.9, 1.9, 1.9], [2.2, 2, 1.5], { nu: 10, nv: 7 }));   // its lamp
     }
     const g = b.done(); if (g.i.length) add(g); return G.merge(out);
 }

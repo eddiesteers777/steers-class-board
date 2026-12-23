@@ -1,7 +1,7 @@
 /* Confetti: one draw, asleep when there is none. makeParty(T, o) -> { burst([x, y, z], { n, colors, up, wide }), step(dt), busy, end() }. o: { scene, calm }.
    Little squares, strips and rings of paper. Each one tumbles, slips sideways on the air like real paper, lies down on the floor and fades. */
 import * as G from "./shape3d.js?v=2";
-import { STOPS, facing, isCab, X, Z } from "./hallStops.js?v=1";
+import { STOPS, facing, isCab, X, Z } from "./hallStops.js?v=2";
 const { clamp } = G, MOST = 90, N = 18, FALL = 400;   // N: numbers kept for each piece
 
 export function makeParty(T, o) {
