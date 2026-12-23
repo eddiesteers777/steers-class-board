@@ -20,9 +20,9 @@ export function mountArenaPlay(api) { U = api; }
 /* Dec 21: Wickwood; Dec 23: Crow's Nest, Harbor Glass and Cloudstead. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js, js/steadPlay.js), and is loaded only for its own game. */
 const OWN = {
     wick: { load: () => import("./wickPlay.js?v=7"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
-    mast: { load: () => import("./mastPlay.js?v=3"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
-    glass: { load: () => import("./glassPlay.js?v=3"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
-    stead: { load: () => import("./steadPlay.js?v=2"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
+    mast: { load: () => import("./mastPlay.js?v=4"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
+    glass: { load: () => import("./glassPlay.js?v=4"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
+    stead: { load: () => import("./steadPlay.js?v=3"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
 };
 let WK = null;
 function stopWick() { if (WK) { WK.stop(); WK = null; } document.body.classList.remove("wkon"); }
