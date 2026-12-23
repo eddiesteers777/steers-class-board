@@ -12,7 +12,7 @@
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { whirl } from "./lobby3d.js?v=5";
-import { STOPS, DRESS, MATH, facing, isCab, midRow, X, Z } from "./hallStops.js?v=4";
+import { STOPS, DRESS, MATH, facing, isCab, midRow, X, Z } from "./hallStops.js?v=5";
 const { rgb, light, mixN, clamp, smooth } = G;
 /** Half as wide as a machine is. */
 const halfOf = (s) => (s.wide || 64) / 2;
@@ -83,6 +83,7 @@ export function makeGlow(T, o) {
             floorFan(24, 224, 3.25 * h, [0.36, 0.1, 1.55], { s: i, up: [0.4, 0.74, 0.28] });                                                // what the screen and the sign throw on the floor
             lay({ m: at(0, 0.8, -4), a: ax, b: fw, w: 2 * (h + 24), h: 2 * (28 + 24), k: [0, h, 28, 0], c, s: i, up: [0.16, 0.34, 0.2] });     // the edge strips, low down
             if (s.duo) lay({ m: [k * (X - 9.7), 104, 61 - Z], a: [0, 0, k], b: up, w: 118, h: 208, k: [-1, 0.66, 0.3, 1.5], c, s: i, up: [0.26, 0.52, 0.2] });    // it stands in a corner by a window: the wall beside it, and nothing outside the glass
+            else if (s.south) lay({ m: [s.x, 108, Z - 9.7], a: [1, 0, 0], b: up, w: 150, h: 216, k: [-1, 0.62, 0.3, 1.5], c, s: i, up: [0.3, 0.6, 0.2] });
             else lay({ m: [k * (X - 9.7), 108, s.z - 20], a: [0, 0, k], b: up, w: 200, h: 216, k: [-1, 0.62, 0.3, 1.5], c, s: i, up: [0.3, 0.6, 0.2] });    // the wall behind it
             lay({ m: at(0, 76, -33.4), a: ax, b: up, w: 2 * (h + 40), h: 2 * (66 + 40), k: [0, h - 5, 61, 5], c, s: i, up: [0.2, 0.46, 0.3] });    // light spilling out from behind it
             lay({ m: at(0, 129.1, 15), a: ax, b: tilt, w: 2 * (h - 5.8 + 17), h: 2 * (7.5 + 17), k: [0.3, h - 5.8, 7.5, 0], c, s: i, up: [0.16, 0.36, 0.5], face: 1 });  // round the sign, never on it

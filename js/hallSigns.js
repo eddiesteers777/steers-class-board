@@ -2,7 +2,7 @@
    boards(sh, D, off (no leaderboard for this class)) -> { list, name, back (the Game list's face, its name and its back), desk, crest, front (the leaderboard's desk top, its name, the desk's
    front), left, right, up, down (its button tops) }; D.games: [{ id, t, c }] in the order they stand. posters(sh) -> nine posters. neon, neonLogo and
    lights go on the sheet for light. Drawn once, on two picture sheets: sheet.put(w, h, draw) -> where it is; part() -> a piece of it. */
-import { STOPS, midRow, isCab, X, Z } from "./hallStops.js?v=4";
+import { STOPS, midRow, isCab, X, Z } from "./hallStops.js?v=5";
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2;
 const NV = "#081B45", LT = "#B9D3EE", AM = "#F2B33D", CR = "#FFF6DF", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DARK = "#050E28";
 const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
@@ -31,6 +31,9 @@ const PIC = {
     blitz(g, c) { poly(g, [[12, -48], [-30, 8], [-5, 8], [-14, 48], [30, -12], [5, -12]], c); },
     golf(g, c) { g.fillStyle = c; g.beginPath(); g.ellipse(14, 38, 32, 9, 0, 0, TAU); g.fill(); line(g, [[14, 36], [14, -42]], c, 8); poly(g, [[14, -46], [-30, -28], [14, -10]], c); g.beginPath(); g.arc(-34, 28, 12, 0, TAU); g.fill(); },
     bridge(g, c) { line(g, [[-42, -4], [42, -4]], c, 10); poly(g, [[0, 0], [-21, 42], [21, 42]], c); for (const x of [-42, 14]) box(g, x, -40, 28, 28, 6, c); },   // level: the same on both sides
+    mast(g, c) { line(g, [[0, 46], [0, -44]], c, 9); poly(g, [[-22, -14], [22, -14], [16, 12], [-16, 12]], c); poly(g, [[4, -46], [36, -37], [4, -27]], c); line(g, [[-40, 26], [-18, 26]], c, 9); line(g, [[18, 38], [40, 38]], c, 9); },   // the nest, and planks to jump on
+    glass(g, c, b) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, 46, 0, TAU); g.fill(); for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6, P = (d, t) => [d * Math.sin(a + t), -d * Math.cos(a + t)]; poly(g, [P(6, 0), P(22, 0.4), P(38, 0), P(22, -0.4)], b); } },   // a round window
+    stead(g, c, b) { poly(g, [[-46, 14], [46, 14], [18, 46], [-10, 42]], c); box(g, -20, -16, 40, 28, 3, c); poly(g, [[-30, -14], [0, -46], [30, -14]], c); box(g, -6, -6, 12, 18, 2, b); },   // a house on its island
     drop(g, c) { for (const [x, y] of [[-45, 16], [-14, 16], [17, 16], [-45, -15], [17, -46]]) box(g, x, y, 28, 28, 6, c); line(g, [[20, -6], [31, 4], [42, -6]], c, 7); },
     merge(g, c, b) { for (const [x, y, w, t] of [[-44, -44, 40, "2"], [4, -44, 40, "2"], [-26, 6, 52, "4"]]) { box(g, x, y, w, 40, 9, c); font(g, 800, 32, FT); mid(g, t, x + w / 2, y + 20, b); } },   // 2 and 2 make 4
     grid(g, c, b) { for (let i = 0; i < 9; i++) { const x = -45 + (i % 3) * 31, y = -45 + Math.floor(i / 3) * 31; box(g, x, y, 28, 28, 6, c); if (i === 4) line(g, [[x + 7, y + 15], [x + 12, y + 20], [x + 21, y + 9]], b, 5); } },
@@ -50,7 +53,7 @@ function listFace(g, w, h, L, off) {
     g.fillStyle = down(g, h, [[0, "#1B4897"], [0.55, "#0E2C66"], [1, "#081B45"]]); g.fillRect(-8, -8, w + 16, h + 16); const left = new Set(STOPS.filter((s) => s.x < 0).map((s) => s.id)), rh = Math.min(98, 588 / Math.max(1, L.length)); let y = 22;
     for (const [t, c, some] of [["Skill games", AM, L.filter((q) => left.has(q.id))], ["Board games", SKY, L.filter((q) => !left.has(q.id))]]) {
         font(g, 800, 43, FT); mid(g, t, 28, y + 26, c, "left"); const x = 28 + g.measureText(t).width + 20; box(g, x, y + 25, w - 28 - x, 4, 2, c); y += 58;
-        for (const q of some) { box(g, 24, y, w - 48, rh - 9, 20, "rgba(4,14,40,.62)"); box(g, 24, y, rh - 9, rh - 9, 20, q.c); if (PIC[q.id]) pic(g, q.id, 24 + (rh - 9) / 2, y + (rh - 9) / 2, rh * 0.68, DARK, q.c); font(g, 700, 60); mid(g, fits(g, q.t, w - 76 - rh, 60, 700), 40 + rh, y + (rh - 9) / 2, "#FFFFFF", "left"); y += rh; }
+        for (const q of some) { box(g, 24, y, w - 48, rh - 9, 20, "rgba(4,14,40,.62)"); box(g, 24, y, rh - 9, rh - 9, 20, q.c); if (PIC[q.id]) pic(g, q.id, 24 + (rh - 9) / 2, y + (rh - 9) / 2, rh * 0.68, DARK, q.c); const fs = Math.min(60, rh * 0.74); font(g, 700, fs); mid(g, fits(g, q.t, w - 76 - rh, fs, 700), 40 + rh, y + (rh - 9) / 2, "#FFFFFF", "left"); y += rh; }
         y += 10;
     }
     // the map: north is up, the same way you are looking when you read it
