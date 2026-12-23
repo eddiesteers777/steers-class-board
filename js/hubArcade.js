@@ -759,6 +759,8 @@ export function makeArcade(ctx) {
         walk: (at) => walkAround(at), canWalk: hallOk,
         /** Dec 23, from the main lobby: join the class game that is open now -> "" when they are in, else why not. together: in it, from the waiting page to the score. */
         async joinClass() { for (let i = 0; T.busy && i < 40; i++) await new Promise((ok) => setTimeout(ok, 100)); await tgCheck(true); return T.joined || T.armed ? "" : T.msg || "That class game just closed."; },
+        /** Look now whether a class game is open. */
+        look: () => tgCheck(false),
         together: () => T.joined || T.armed || blitz.tg(),
         /** Dec 22: this student is done here (signed out, or someone else signed in). Nothing more is sent from this one; what is kept waits for their next visit. */
         stop() { closeHall(); depth.stop(); stopSolo(); over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },

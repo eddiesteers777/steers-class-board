@@ -171,6 +171,7 @@ function draw() {
         if (S.clsGame && !S.joining && !tg) { S.clsGame = false; toLobby(); return; }
         if (!S.arc && !S.clsGame && !tg) { toLobby("Your teacher closed the Arcade", "What you finished is saved."); return; }
     }
+    if (home && S.view === "path" && !S.teach && !S.mp && !S.mypath) { toLobby("My Path is closed for now", TEACHER); return; }   // in it when it closes: pathDoor lets them finish the question first
     if (S.lob && !(home && S.view === "lobby" && !S.teach)) { S.lob.close(); S.lob = null; }
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
     if (S.arcade && !(S.step === "home" && S.view === "arcade")) S.arcade.shut();   // Dec 22: the 3D hall never stays up over another page (their code was reset, for one)
@@ -598,7 +599,7 @@ async function askLobby() {
     clearTimeout(lobT); lobT = setTimeout(askLobby, (extrasOpen() ? 18e3 : 45e3) + Math.random() * 4e3);
 }
 function takeLobby(r) {
-    if (!r) return; S.lv = r.lv || null; const d = r.d;
+    if (!r) return; const had = S.lv && S.lv.k === "game"; S.lv = r.lv || null; const d = r.d; if (!had && S.lv && S.lv.k === "game" && S.view === "arcade" && S.arcade) S.arcade.look();   // a class game just opened: its Join button lights now
     if (d) {
         const arc = d.arc !== false, mp = d.mp !== false, a0 = S.arc, m0 = S.mp; S.arc = arc; S.mp = mp;
         if (a0 !== arc && S.view === "arcade") draw();   // closed: draw sends them back, unless they are in the class game
@@ -627,7 +628,7 @@ function hallYou() {
     const f = Me.meFacts(S.me), n = f.next, p = S.path, on = (S.tk && S.tk.on) || {};
     return {
         work: S.items.filter((x) => x.st !== "done").map((it) => { const w = H.statusWords(it), d = H.dueWords(it.due); return { id: it.code, t: it.t, ty: it.ty, due: d.text || w.text, dated: !!d.text, late: d.late, go: w.btn, code: H.needsBoardCode(it) }; }),
-        path: !p ? null : { hold: !!p.paused, steps: p.paused ? [] : (p.steps || []).slice(0, 3).map((s, i) => { const w = Hp.stepWords(s); const done = s.st === "done"; return { id: s.c || "", done, t: w.title, n: i ? (i === 1 ? "Next" : "After that") : (done ? "Done: " : "Now: ") + w.label.toLowerCase() + (s.k === "back" && s.for ? " for " + s.for : ""), why: w.why, go: s.st === "go" ? "Keep going" : "Start", ready: !done && !!(s.c || DEMO) }; }) },
+        path: !p || !S.mp ? null : { hold: !!p.paused, steps: p.paused ? [] : (p.steps || []).slice(0, 3).map((s, i) => { const w = Hp.stepWords(s); const done = s.st === "done"; return { id: s.c || "", done, t: w.title, n: i ? (i === 1 ? "Next" : "After that") : (done ? "Done: " : "Now: ") + w.label.toLowerCase() + (s.k === "back" && s.for ? " for " + s.for : ""), why: w.why, go: s.st === "go" ? "Keep going" : "Start", ready: !done && !!(s.c || DEMO) }; }) },
         stats: { lv: f.lv, xp: f.xp, coins: f.coins, games: f.games, next: n ? { t: n.l || n.k, pct: n.pct } : null },
         tokens: S.tk ? S.tk.n : null, look: savedLk(), pet: on.pe || "", hd: on.hd || "", hn: on.hn || "", au: on.au || "", title: St.titleOf(on), me: Hl.earnedOf(S.me), shut: S.wd === false,
         walk: canWalk() ? { cls: S.cls, lamps: arcade().path.lamps() } : null,   // Dec 23: the way to the lighthouse is open
@@ -720,6 +721,8 @@ function arcade() {
            server, so it reads almost nothing). join: put my name in its lobby (op join, one small write). */
         async game(join) {
             if (DEMO) return demoGame(join);   // made-up page: a pretend lobby that starts a few seconds after Join
+            // Dec 23: the lobby's own check (askLobby) already says whether a class game is open, so this one is only made once there is one
+            if (!join && !S.teach && lobAt && Date.now() - lobAt < 27e3 && !(S.lv && S.lv.k === "game") && !S.arcade.together()) return { st: "none", now: Date.now() + (S.skew || 0) };
             if (!join) { const r = await call({ op: "game", k: link, nm: S.nm }); takeWd(r && r.wd); return r; }
             const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
             return call({ op: "join", s: sv.s });
