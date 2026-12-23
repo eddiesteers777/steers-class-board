@@ -854,7 +854,7 @@ function myResults(res) {
     const box = el("div", "presults"), miss = res.filter((x) => !x.ok), got = res.filter((x) => x.ok);
     if (miss.length) {
         box.append(el("h2", "wrh", "Look at these again (" + miss.length + ")"));
-        miss.forEach((x) => { const r = el("div", "pres miss"); r.append(el("span", "presmark", "✗"), mathEl("p", "presq", x.t)); const d = el("p", "presa"); d.append(document.createTextNode("You wrote "), x.y ? V.mathText(x.y) : document.createTextNode("nothing"), document.createTextNode(" · Answer: "), V.mathText(x.a)); r.append(d); box.append(r); });
+        miss.forEach((x) => { const r = el("div", "pres miss"); r.append(el("span", "presmark", "✗"), mathEl("p", "presq", x.t)); const d = el("p", "presa"); d.append(document.createTextNode(x.b ? "You built " : "You wrote "), x.y ? V.mathText(x.y) : document.createTextNode("nothing"), document.createTextNode(x.b ? ". " : " · Answer: "), V.mathText(x.a)); r.append(d); box.append(r); });   // x.b: a Cloudstead blueprint, with how to get it right
     } else box.append(el("h2", "wrh", "You got every one right!"));
     if (got.length) {
         const det = el("details", "presgot"); det.append(el("summary", null, "You got these right (" + got.length + ")"));

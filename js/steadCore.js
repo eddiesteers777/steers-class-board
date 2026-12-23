@@ -21,7 +21,7 @@ import * as K from "./wickCore.js?v=4";
 import { rnd } from "./arenaCore.js?v=6";
 import { ID, BLOCKS } from "./steadBlocks.js?v=2";
 import * as BP from "./steadPrints.js?v=1";
-export { KINDS, KEYS, kindsFor, kindsOf, stdOf, task, inWords } from "./steadPrints.js?v=1";
+export { KINDS, KEYS, kindsFor, kindsOf, stdOf, task, inWords, asks } from "./steadPrints.js?v=1";
 export { hide, show, nowQ, pack, unpack, answersBy, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=4";
 
 export const SIZE = [24, 28, 34, 42], AGAIN = 12;          // blocks in a crate: a right answer; 3, 6 and 10 in a row; and a question they had missed before

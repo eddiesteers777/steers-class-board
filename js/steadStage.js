@@ -36,7 +36,7 @@ function scene(code, get) {
     Promise.all([import("./vendor/three.min.js?v=3"), import("./steadView.js?v=2")]).then(async ([T, vw]) => { const art = await vw.loadTiles(""); if (dead) return; view = vw.makeView(T, cv, art, { sharp: 1.25 }); view.cam.fov = 42; view.cam.far = 420; view.cam.near = 0.5; view.cam.updateProjectionMatrix(); tower = view.world({ w: P.TW, h: P.TH }); tower.group.position.set(-P.TW / 2, -22, -P.TW / 2); fetchNew(); if (!raf) raf = requestAnimationFrame(frame); }).catch((e) => { console.warn("Cloudstead's board picture:", e); who.hidden = false; who.textContent = "This computer can't draw the islands. The scores still work."; });
     return (V = { code, el: box, set(x) {
         d = x; const p = Math.min(100, Math.floor((100 * (x.tot || 0)) / Math.max(1, x.goal || 1))), n = (x.gi || []).length; share = clamp((x.tot || 0) / Math.max(1, x.goal || 1), 0, 1);
-        txt.textContent = x.status === "done" ? (p >= 100 ? "You finished the class tower!" : "The class tower is " + p + "% built") + (n ? " · " + n + (n === 1 ? " island" : " islands") : "") : (p >= 100 ? "The class tower is lit!" : "Class tower " + p + "%") + (x.build ? " · Build: " + x.build : ""); fill.style.width = p + "%"; fetchNew(); if (view && !raf) raf = requestAnimationFrame(frame);
+        txt.textContent = x.status === "done" ? (p >= 100 ? "You finished the class tower!" : "The class tower is " + p + "% built") + (x.way === "print" ? " · " + (+x.bd || 0) + (+x.bd === 1 ? " blueprint" : " blueprints") : n ? " · " + n + (n === 1 ? " island" : " islands") : "") : (p >= 100 ? "The class tower is lit!" : "Class tower " + p + "%") + (x.way === "print" ? " · " + (+x.bd || 0) + (+x.bd === 1 ? " blueprint built" : " blueprints built") : x.build ? " · Build: " + x.build : ""); fill.style.width = p + "%"; fetchNew(); if (view && !raf) raf = requestAnimationFrame(frame);
     }, stop() { dead = true; if (raf) cancelAnimationFrame(raf); if (view) view.stop(); box.remove(); V = null; }, info: () => ({ view: view && view.info(), lands: lands.size, shot, shown, faces: [...lands.values()].reduce((s, o) => s + o.w.faces, 0) + (tower ? tower.faces : 0) }), go(k, no) { from = null; shot = k === "wide" ? { k, t: 0 } : { k: "one", no, t: 0, q: Math.PI / 2 - spots.get(no).q - 0.5 }; } });
 }
 /** The play screen. side: the clock and the rest, from js/arenaLive.js. get: reads one copy by its name. */
@@ -44,7 +44,7 @@ export function steadStage(d, side, get) {
     const wrap = el("div", "wkst"), v = scene(d.code, get); v.set(d); const s = el("div", "wkside2"); s.append(...side.top);
     const lead = el("div", "wklead"), rows = d.fmt === "teams" ? (d.teams || []).slice(0, 8).map((x) => [x.ic + " " + x.nm, x.sc]) : (d.lead || []).slice(0, 10).map((x) => [x.nm, x.sc]);
     rows.forEach(([n, sc]) => { const r = el("div", "wkrow" + (sc > 0 && !rows.some((x) => x[1] > sc) ? " first" : "")); r.append(el("span", null, String(1 + rows.filter((x) => x[1] > sc).length)), el("b", null, n), el("em", null, String(sc))); lead.append(r); });
-    s.append(el("p", "vrsec sdlead", "Blocks earned"), lead, ...side.foot); wrap.append(v.el, s); return wrap;
+    s.append(el("p", "vrsec sdlead", d.way === "print" ? "Points" : "Blocks earned"), lead, ...side.foot); wrap.append(v.el, s); return wrap;
 }
 export function endStead() { if (V) V.stop(); }
 export const steadInfo = () => V;

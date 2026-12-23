@@ -241,10 +241,13 @@ export const READ_MOST = 700;
 const okRead = /^[-\d,;|x/ NS]*$/;
 /** Is this something readBuild could have written? (The Remote asks before it judges.) */
 export const isReading = (r) => typeof r === "string" && r.length > 0 && r.length <= READ_MOST && okRead.test(r);
+/** What a blueprint asks, all in words: with the problems and towers that are only on the sheet. */
+export const asks = (t) => { if (t.type !== "tow") return t.say; if (t.dig) return t.say.replace(/\.$/, "") + ": " + t.slots.map((s) => s.t).join(", ") + "."; const up = t.slots.filter((s) => s.h != null); return t.say + (up.length ? " (Already up: " + up.map((s) => s.t + " is " + s.h + " tall").join(", ") + ".)" : ""); };
 /** A reading in plain words, for the Remote and the end of the game. */
 export function inWords(t, r) { try { return words(t, r); } catch (e) { return ""; } }
+const xWords = (q) => (q.h.length ? q.h.length + (q.h.length === 1 ? " red tower " : " red towers ") + [...new Set(q.h)].join(" and ") + " tall" : "no red towers") + " and " + q.g + " gold";
 function words(t, r) {
     if (t.type === "tow") return "towers " + r.split(",").map((x) => num(+x)).join(", "); if (r === "N") return "never cross"; if (r === "S") return "same line"; if (t.type === "pts") { const l = ptsOf(r), q = t.line ? lineOf(l) : null; return q && !q.up ? lineText(q.n, q.d, whole(q.b) ? Math.round(q.b) : 0) + (whole(q.b) ? "" : " (moved)") : list(l.slice(0, 5).map(pt)) + (l.length > 5 ? " and more" : ""); }
-    if (t.read === "x") { const q = xRead(r); return q.h.length + " x's of " + (q.h.length ? [...new Set(q.h)].join("/") : 0) + ", " + q.g + " ones"; } if (t.read === "xx") return r.split("|").map((p) => { const q = xRead(p); return q.h.length + " x's of " + [...new Set(q.h)].join("/") + ", " + q.g + " ones"; }).join(" | ");
-    if (t.read === "colors") { const c = r.split(","); return t.blocks.map((id, i) => c[i] + " " + ({ [I.red]: "red", [I.blue]: "blue", [I.white]: "white" })[id]).join(", "); } if (t.read === "count") return r + " blocks"; if (t.read === "shape" || t.read === "shapes") return r.split("|").map((p) => sizeOf(p).join(" by ") + (/0/.test(p) ? " (not a full rectangle)" : "")).join(" and "); return r.split("|").map((b) => boxText(b)).join(" and ");
+    if (t.read === "x") { const q = xRead(r); return xWords(q); } if (t.read === "xx") return r.split("|").map((p) => { const q = xRead(p); return xWords(q); }).join(" on the left, ") + " on the right";
+    if (t.read === "colors") { const c = r.split(","); return t.blocks.map((id, i) => c[i] + " " + ({ [I.red]: "red", [I.blue]: "blue", [I.white]: "white" })[id]).join(", "); } if (t.read === "count") return r + " blocks"; if (t.read === "shape" || t.read === "shapes") return r.split("|").map((p, i, l) => (l.length > 1 ? "AB"[i] + " " : "") + sizeOf(p).join(" by ") + (/0/.test(p) ? " with gaps" : "")).join(", "); return t.read === "boxes" ? r.split("|").map((b, i) => (i ? boxText(b) : b.split("x").slice(0, 2).join(" by "))).join(" and ") : boxText(r);
 }
