@@ -32,6 +32,8 @@ t("what a tile says", () => {
     assert.deepEqual(s({ done: true }), ["done", "Turned in"]); assert.deepEqual(s({ pad: null }), ["none", "Not on a question"]); assert.deepEqual(s({ pad: { k: "0_0", off: 1 } }), ["off", "Left the page"]);
     assert.deepEqual(s({ seen: now - 2000 }), ["on", "Writing"]); assert.deepEqual(s({ seen: now - 60000 }), ["ok", ""]); assert.deepEqual(s({ seen: now - 250000 }), ["quiet", "Quiet 4 min"]);
     assert.deepEqual(s({ seen: 0 }), ["quiet", "Quiet 10 min"]); assert.deepEqual(L.status({ pad, seen: 0, opened: now - 5000, now }), ["ok", ""]);
+    // Live notes: the page's own words win, but "Left the page" beats everything except work that is in
+    assert.deepEqual(s({ flag: ["help", "Stuck"], seen: 0 }), ["help", "Stuck"]); assert.deepEqual(s({ flag: ["help", "Stuck"], pad: { k: "c1", off: 1 } }), ["off", "Left the page"]); assert.deepEqual(s({ flag: ["done", "Sent"], pad: { k: "c1", off: 1 } }), ["done", "Sent"]); assert.deepEqual(s({ pad: null, wait: "Not open yet" }), ["none", "Not open yet"]);
 });
 t("the order of the tiles", () => {
     const l = [{ key: "a", st: "ok", k: 3 }, { key: "b", st: "done", k: -1 }, { key: "c", st: "quiet", seen: 50, k: 1 }, { key: "d", st: "quiet", seen: 10, k: 3 }], k = (o) => L.sortTiles(l, o).map((x) => x.key).join("");

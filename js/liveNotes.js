@@ -36,6 +36,8 @@ import * as CM from "./classMapCore.js?v=2";   // Dec 16: the class map (Plane e
 import { classMapBox } from "./classMap.js?v=2";
 import { liveEntry } from "./captureCore.js?v=2";   // Dec 21: a closed session leaves its check-ins as counts (STEM Evidence)
 
+import { ico } from "./asgIcons.js?v=3";
+
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; };
@@ -55,6 +57,7 @@ const SCREENS_ON = { notes: 1, bell: 1, blank: 1, fix: 1, slide: 1 };   // where
 let A = null;      // lent by the board app: { S, store, rosters, redraw, mode, signedIn, frames, day }
 let H = null, CODES = {}, loaded = false, rev = 0, hosting = false, unsubH = null, unsubP = null, watchingCode = "";
 let PL = {};       // the latest entry from each student (rooms/{code}/p), Remote only
+let wallOn = 0, SNAP = null;   // Dec 22: the live wall (when it was opened from this page), and the picture of a pad it put on the board
 let note = "", busy = "", open = false, peek = "", panelSig = "", panelAt = 0, saveTimer = 0, lastSave = 0, nowSig = "", nowTimer = 0;
 let padWatch = null, padFor = "", PAD = null, PADS = {}, endArm = 0;   // padWatch: the board's listeners on the pads it shows (PADS, by student)
 const draft = { q: "", a: "", own: false, src: "", tool: "", al: [], id: "" };   // the check-in about to be sent (Remote only)
@@ -107,7 +110,7 @@ function takeHost() {
         }, (e) => { note = "Can't hear the students' devices right now (" + ((e && e.code) || "connection") + "). Trying again…"; panelSig = ""; drawNotesPanel(true); });
     }
 }
-function stopPlayers() { if (unsubP) { unsubP(); unsubP = null; } watchingCode = ""; PL = {}; }
+function stopPlayers() { if (wallOn) shutWall(); if (unsubP) { unsubP(); unsubP = null; } watchingCode = ""; PL = {}; }
 function saveSoon(now) {
     if (!hosting || !H) return;
     clearTimeout(saveTimer);
@@ -390,7 +393,7 @@ function roomDoc() {
     const stp = H.stp ? { n: H.stp.n, q: H.stp.q, w: H.stp.w || null, h: H.stp.h || [] } : null;
     // status "play" is what the room rules let students write to, as in Vault Raid.
     return { owner: A.store().rooms.uid(), kind: "notes", status: "play", title: H.title, per: H.per, mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
-        fs: H.fs !== false, sid: H.at || 0, now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
+        fs: H.fs !== false, sid: H.at || 0, wall: wallOn, now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
 }
 
 /* ---------- teacher moves ---------- */
@@ -435,7 +438,7 @@ async function closeRoom() {
     if (!H || busy) return; busy = "close"; panelSig = ""; drawNotesPanel(true);
     const code = H.code; keepCounts();
     try {
-        stopPlayers();
+        stopPlayers(); if (H.snap) await A.store().rooms.del("teacher/" + A.store().rooms.uid() + "/games/notesShow");
         await A.store().rooms.clear("rooms/" + code + "/s"); await A.store().rooms.clear("rooms/" + code + "/p"); await A.store().rooms.del("rooms/" + code);
         await A.store().save("games/notes", { v: 1, status: "none", codes: CODES, at: Date.now() });
         H = null; hosting = false; note = ""; peek = ""; endArm = 0; tab = "";
@@ -637,6 +640,57 @@ function removePlayer(id) {
     A.store().rooms.many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }, { path: room, data: roomDoc() }]).catch(() => {});
     changed(true);
 }
+/* ---------- the live wall (Eddie, 2026-12-22: step 2 of the live wall, Live notes and the bellringer) ----------
+   Every student's whiteboard on one screen while they write (js/workWall.js, the same wall as a test's), before they
+   submit. It opens on the Remote that runs live notes, over the whole page. rooms/{code}.wall tells the Chromebooks to send
+   their pen lines, and they stop when it closes. One pad can go on the board as it looked when it was tapped: a picture in
+   teacher/{uid}/games/notesShow, never a name, so what a student writes next doesn't show up there on its own. */
+async function liveWall() {
+    if (!H || !hosting) return;
+    const code = H.code, W = await import("./workWall.js?v=2").catch(() => null);
+    if (!W) { toast("The live wall didn't load. Check the Wi-Fi."); return; }
+    if (!H || !hosting || H.code !== code) return;
+    shutWall = () => W.closeWall();
+    const lad = () => (H && H.lad && H.lad.open ? H.lad : null);
+    W.openWall({
+        code, uid: A.store().rooms.uid(), period: H.per, doneWord: "sent", orders: { class: "Class order", quiet: "Stuck and quiet first" }, math: V.mathText,
+        title: () => { const L = lad(), ci = H && H.ci; return L ? "Ladder · " + L.std : ci ? ciName(ci) + (ci.open ? "" : " (closed)") + (ci.q ? ": " + V.mathText(ci.q).textContent : "") : "Live notes"; },
+        hint(on) { wallOn = on ? Date.now() : 0; return H && hosting && busy !== "close" ? A.store().rooms.save("rooms/" + code, roomDoc()) : Promise.resolve(); },
+        rows: () => (H ? roster() : []).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni).map((x) => wallRow(x, lad(), H.ci)),
+        names: () => (H && H.mode === "roster" ? H.names : []),
+        spot: () => ({ k: -1, label: "" }),
+        detail(k, r) {
+            const box = document.createDocumentFragment(); if (!r) return box;
+            if (r.q) box.append(mathEl("p", "wwQ", r.q));
+            const y = el("p", "wwA" + (r.ok === true ? " ok" : r.ok === false ? " no" : "")); if (r.y) { y.append((r.ok === true ? "✓ " : r.ok === false ? "✗ " : "") + "Answered "); y.append(V.mathText(r.y)); } else y.append(r.none); box.append(y);
+            if (r.a) { const kq = el("p", "wwKey", "Key: "); kq.append(V.mathText(r.a)); box.append(kq); }
+            return box;
+        },
+        board: {
+            on: (id) => (H && H.board === "work" && H.show && H.show.snap && H.show.id === id ? H.show.sig : ""),
+            async show(id, img, sig) { if (!H || !hosting || !P(id)) return; const at = Date.now(); await A.store().save("games/notesShow", { id, img, at }); if (!H || !P(id)) return; SNAP = { img, at }; H.snap = 1; H.board = "work"; H.show = { id, nm: false, snap: at, sig }; H.cmp = null; changed(true); },
+            off: () => setBoard("ring", null),
+        },
+    });
+}
+let shutWall = () => {};
+/** One student on the wall: what they should be working on, what they sent, and what their tile says. */
+function wallRow(x, L, ci) {
+    const id = x.id, base = { key: id, nm: x.nm, ni: x.ni, ids: [id], few: "", did: "", sig: "", k: "", wait: "Not open yet" };
+    if (L) {
+        const r = L.res[id], c = r && r.cur; if (!r) return Object.assign(base, { flag: ["none", "On the notes"] });
+        const lv = LEVEL_NAMES[r.lv] || "";
+        return Object.assign(base, { k: "L" + L.n + ":" + r.k, few: lv + " · " + r.right + " right", did: lv + " · " + r.right + " right", sig: [r.k, r.right, r.tries, r.lv].join(), flag: r.miss >= 2 && r.lv === 1 ? ["help", "Needs you"] : null,
+            r: { q: c ? c.q : "", a: c ? c.a : "", none: r.tries ? "One miss on this one" : "No answer yet" } });
+    }
+    if (!ci) return Object.assign(base, { flag: ["none", "On the notes"] });
+    const r = ci.res[id], has = !!r && !r.none, pd = padOf(id), img = pd && +pd.iq === ci.n ? pd.img : "", inn = inCi(ci, id), drawn = !ci.vote && !ci.cm && !ci.ex;
+    const flag = !inn || ci.ex ? ["none", inn && ci.open ? "Using the tool" : "On the notes"] : r && r.help && ci.open ? ["help", "Stuck"] : has ? ["done", ci.vote ? "Voted" : "Sent"]
+        : !ci.open ? ["none", r && r.uf ? "Not finished" : "Didn't send"] : drawn ? null : ["none", ci.vote ? "Voting" : "On the grid"];
+    return Object.assign(base, { k: drawn && inn ? "c" + ci.n : "", img, at: has ? +r.at || 0 : 0, flag, few: has ? (r.ok === true ? "✓ " : r.ok === false ? "✗ " : "") + (r.y || "Work only") : "", ok: has && r.ok === true ? "ok" : has && r.ok === false ? "no" : "", did: inn ? "" : "Not in this one",
+        sig: r ? [r.at, r.ok, r.y, r.help ? 1 : 0].join() : "", r: { q: inn && !ci.wb ? ci.q : "", a: ci.a, y: has ? r.y : "", ok: has ? r.ok : null, none: has ? "Sent work, no answer" : r && r.uy ? "Not finished: " + r.uy : ci.open ? "Not sent yet" : "Didn't send" } });
+}
+function wallBtn() { const b = btn("btn ghost lnwallb", null, liveWall); b.append(ico("wall"), el("span", null, "Live wall"), el("small", null, "See their work as they write")); b.title = "See every student's whiteboard as they write. Only you see it."; return b; }
 function setBoard(what, id, withName) { H.board = what; H.show = what === "work" ? { id, nm: !!withName } : null; if (what !== "compare") H.cmp = null; changed(true); }
 /** Two students' work side by side on the board, with no names: "Work A" and "Work B". */
 function compareOnBoard(ids) { H.board = "compare"; H.show = null; H.cmp = ids.slice(0, 2); changed(true); }
@@ -675,8 +729,18 @@ export function tickNotes() {
 
 /* ---------- the board: a check-in ring and the join chip, on the whiteboard screens ---------- */
 /** The work pads the board shows (one student's, or two to compare). The Remote that runs live notes already has every pad. */
-function padIds() { return !H ? [] : H.board === "work" && H.show ? [H.show.id] : H.board === "compare" && Array.isArray(H.cmp) ? H.cmp.slice(0, 2) : []; }
+function padIds() { return !H || (H.show && H.show.snap) ? [] : H.board === "work" && H.show ? [H.show.id] : H.board === "compare" && Array.isArray(H.cmp) ? H.cmp.slice(0, 2) : []; }
+/** The picture the live wall put on the board. The page that put it there has it already. */
+let snapWatch = null, snapFor = 0;
+function watchSnap() {
+    const want = H && H.board === "work" && H.show && +H.show.snap || 0; if (want === snapFor) return;
+    snapFor = want; if (snapWatch) { snapWatch(); snapWatch = null; }
+    if (!want) { SNAP = null; return; }
+    if (SNAP && SNAP.at === want) return;
+    SNAP = null; snapWatch = A.store().watch("games/notesShow", (s) => { const d = s.exists ? s.data : null; if (!d || +d.at !== snapFor) return; SNAP = { img: String(d.img || ""), at: +d.at }; rev++; redraw(); }, () => {});
+}
 function watchPad() {
+    watchSnap();
     const ids = isRemote() && hosting ? [] : padIds(), want = H ? ids.map((id) => "rooms/" + H.code + "/p/" + id).join("|") : "";
     if (want === padFor) return;
     if (padWatch) { padWatch.forEach((u) => u()); padWatch = null; } padFor = want; PAD = null; PADS = {};
@@ -819,8 +883,8 @@ function fillOne(layer) {
     // The stage layer stays off while a whiteboard's own layer is up (a plan-made slide plays as the whiteboard, Dec 2: the ring
     // and the join code showed twice).
     const wbUp = () => { const w = document.getElementById("lnlayer"); return !!(w && w.isConnected && w.dataset.kind && SCREENS_ON[w.dataset.kind]); };
-    const on = base && (kind === "stage" ? !SCREENS_ON[A.S.screen] && !!H.ci && !!H.ci.snt && !wbUp() : !!SCREENS_ON[kind]);
-    const ci = on ? H.ci : null, c = ci ? counts(ci) : null, pads = on ? padIds().map((id) => padOf(id)) : [];
+    const on = base && (kind === "stage" ? !SCREENS_ON[A.S.screen] && !!((!!H.ci && !!H.ci.snt) || (H.board === "work" && !!H.show && !!H.show.snap)) && !wbUp() : !!SCREENS_ON[kind]);
+    const ci = on ? H.ci : null, c = ci ? counts(ci) : null, pads = !on ? [] : H.board === "work" && H.show && H.show.snap ? [SNAP && SNAP.at === H.show.snap ? { img: SNAP.img, it: SNAP.at } : null] : padIds().map((id) => padOf(id));
     const vs = on && ci && ci.vote ? voteCounts(ci) : null;
     const gs = on && ci && H.board === "groups" && !ci.vote ? PC.answerGroups(ci.res, PC.forIds(ci, Object.keys(H.players)), (a, b) => V.sameAnswer(a, b) || V.sameAnswer(b, a)) : null;
     const sig = JSON.stringify(on ? [H.code, H.board, H.show, H.cmp, H.gk, ci && [ci.n, ci.open, ci.a, ci.ex, ci.tool], c, gs && gs.map((g) => [g.y, g.n, g.ok]), vs && vs.n, Object.keys(H.players).length, pads.map((x) => x && x.it)] : 0);
@@ -831,7 +895,7 @@ function fillOne(layer) {
         const p = P(H.show.id), box = el("section", "lnwork"), pad = pads[0];
         box.setAttribute("aria-label", "Student work");
         box.append(el("p", "lnlab", H.show.nm ? p.nm + "'s work" : "Student work"));
-        if (pad && pad.img) { const im = el("img"); im.src = pad.img; im.alt = "Student work"; box.append(im); } else box.append(el("p", "lnempty", "No work yet."));
+        if (pad && pad.img) { const im = el("img"); im.src = pad.img; im.alt = "Student work"; if (H.show.snap) im.style.cssText = "max-height:56vh;object-fit:contain"; box.append(im); } else box.append(el("p", "lnempty", "No work yet."));
         layer.append(box);
     } else if (H.board === "compare" && Array.isArray(H.cmp) && ci) {
         // Two students' work side by side, never with names: what is the same, what is different?
@@ -1012,7 +1076,7 @@ function nowTab(p, head, ci, n) {
     if (!ci) {
         p.append(el("p", "gpnote", n ? "Nothing sent yet." : "Waiting for students to join. Anything you send waits for them."));
         if (H.auto !== 0) p.append(el("p", "gpnote", "Press Next on the board: each Bellringer and Guided Notes problem goes to the Chromebooks as you reach it."));
-        p.append(btn("btn go", "Send a problem", () => goTab("send")));
+        p.append(btn("btn go", "Send a problem", () => goTab("send"))); if (n) p.append(wallBtn());
         return;
     }
     if (ci.open && ci.ex) { explorePanel(p, ci); return; }
@@ -1488,6 +1552,7 @@ function ladderPanel(p, head) {
     [[ids.filter((id) => L.res[id].lv === 3).length, "On stretch", "ok"], [tot, "Right so far", "ok"], [stuck.length, "Need you", stuck.length ? "no" : "mid"]].forEach(([v, t, cls]) => { const s = el("span", cls); s.append(el("b", null, String(v)), el("small", null, t)); nums.append(s); });
     bar.append(nums); head.append(bar);
     if (!ids.length) { p.append(el("p", "gpnote", "Students who join get their own problem.")); return; }
+    p.append(wallBtn());
     if (stuck.length) p.append(el("p", "gpnote lnwarn", "Missed 2 in a row on the on-ramp: " + stuck.map((id) => P(id).nm).sort().join(", ")));
     const lad = el("div", "lnladder");
     [3, 2, 1].forEach((lv) => {
@@ -1617,6 +1682,7 @@ function voteBox(p, ci) {
 }
 function results(p, ci, live) {
     const gs = ci.vote ? voteBox(p, ci) : groupsBox(p, ci);
+    if (!ci.vote && !ci.cm && Object.keys(H.players).length) p.append(wallBtn());
     // What the board shows: the count, the answers with no names, or two students' work side by side
     const brow = el("div", "lnboardrow"); brow.append(el("span", "lnbl", "On the board"));
     const seg = el("div", "lnseg"); brow.append(seg);

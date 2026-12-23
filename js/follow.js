@@ -22,7 +22,7 @@
    The Today list lives in this tab's sessionStorage only (problem text, their answer, the result; never the pictures).
 ========================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
-import { firebaseConfig } from "./firebaseConfig.js?v=1";
+import { firebaseConfig } from "./firebaseConfig.js?v=3";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=80";
@@ -35,6 +35,7 @@ import { toolDuo } from "./followDuo.js?v=1";
 import { mountReading, esLine, hdVoice } from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
+import { makeWallSend } from "./wallSend.js?v=2";   // Dec 22 (phase 4, step 2): the teacher's live wall of whiteboards
 PK.mark();
 mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
 
@@ -68,6 +69,19 @@ const ST = {
 };
 let unsubRoom = null, unsubMe = null, sig = "";
 const pad = createStudentPad({ grow: true, change: () => draftSoon() });
+
+/* ---------- the live wall (Dec 22, phase 4, step 2) ----------
+   While the teacher has the wall open (rooms/{code}.wall), the open problem's new pen lines go to it as the student writes,
+   with the answer typed so far (js/wallSend.js, the Realtime Database, which counts no saves). Off, and nothing loaded, the
+   rest of the time. The page never redraws for it. */
+const wall = PK.on || !firebaseConfig.databaseURL ? null : makeWallSend({ app, url: firebaseConfig.databaseURL,
+    emulator: (() => { try { return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !!sessionStorage.getItem("focal-emu"); } catch (e) { return false; } })(),
+    owner: () => (ST.room && ST.room.owner) || "",
+    state() {
+        const n = ST.padFor; if (!n || !ST.room || !ST.me || !ST.me.nm || !$("padhost")) return null;
+        const typed = pad.ink().texts.concat(String((typeof n === "string" ? ST.ladAns : ST.answer) || "").trim() || []);
+        return { u: ST.uid, n: -1, p: String(ST.room.per || ""), k: typeof n === "string" ? n : "c" + n, ops: pad.work(), x: typed.join(" · ") };
+    } });
 
 /* ---------- unsent work (Dec 22, student screens audit) ----------
    A reload cleared the typed answer and the drawing, and so did the teacher moving on (Send on Next), with nothing sent.
@@ -187,12 +201,12 @@ async function join(code) {
         if (!s.exists()) {
             // The class link works every day: with no live notes open yet, wait here and join when the teacher starts.
             if (ST.hadMe || (ST.room && ST.me)) ST.gone = true;
-            ST.room = null; ST.waiting = !ST.gone; draw(true); return;
+            if (wall) wall.stop(); ST.room = null; ST.waiting = !ST.gone; draw(true); return;
         }
         const r = s.data();
         if (r.kind !== "notes") { location.replace("play.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); return; }
         if (ST.gone) { ST.gone = false; ST.me = null; ST.hadMe = false; LOG = []; logSave(); }   // a new session on the same class link
-        ST.room = r; ST.waiting = false; draw();
+        ST.room = r; ST.waiting = false; if (wall) wall.hint(code, r.wall); draw();
     }, () => { ST.busy = false; ST.err = "Couldn't open that code. Check it and try again."; ST.code = ""; stopAll(); draw(true); });
     unsubMe = onSnapshot(doc(db, "rooms", code, "s", ST.uid), (s) => {
         if (!s.exists()) {
@@ -209,7 +223,7 @@ async function join(code) {
         draw();
     }, () => {});
 }
-function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
+function stopAll() { if (wall) wall.stop(); if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
 function send(data) {
     if (PK.on) return Promise.resolve(false);   // Student view writes nothing
     return setDoc(doc(db, "rooms", ST.code, "p", ST.uid), Object.assign({ at: Date.now() }, data), { merge: true }).then(() => true).catch((e) => {
