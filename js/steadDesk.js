@@ -18,7 +18,8 @@ export function makeDesk({ el, btn, name, changed, redraw }) {
         const k = short(text) + "|" + turn; if (!pics.has(k)) { if (pics.size > 90) pics.clear(); const c = el("canvas", "sdpic"); c.width = 480; c.height = 320; pics.set(k, c); (P || (P = import("./steadPics.js?v=2"))).then((x) => x.picture(text, 480, 320, turn)).then((q) => { if (q) c.getContext("2d").drawImage(q, 0, 0); c.classList.add("in"); }, () => { P = null; pics.delete(k); }); }
         return pics.get(k);
     }
-    const put = (G, w, st) => { open = 0; if (st === "up") { copy.set(w.no, now.get(w.id)); w.v = (+w.v || 0) + 1; w.st = "up"; unsaved.add(w.no); } else if (st === "down") { copy.delete(w.no); w.st = "new"; w.off = 1; if (G.gb === w.no) G.gb = 0; } else { w.st = st; if (st === "no") { w.h = short(now.get(w.id) || ""); copy.delete(w.no); w.off = 1; if (G.gb === w.no) G.gb = 0; } } if (st === "up") w.off = 0; };
+    /** Copies are numbered from round × 100 in a game of Rounds, so the board never takes an old round's island for a new one. */
+    const put = (G, w, st) => { open = 0; if (st === "up") { copy.set(w.no, now.get(w.id)); w.v = Math.max(+w.v || 0, (+G.rd || 0) * 100) + 1; w.st = "up"; unsaved.add(w.no); } else if (st === "down") { copy.delete(w.no); w.st = "new"; w.off = 1; if (G.gb === w.no) G.gb = 0; } else { w.st = st; if (st === "no") { w.h = short(now.get(w.id) || ""); copy.delete(w.no); w.off = 1; if (G.gb === w.no) G.gb = 0; } } if (st === "up") w.off = 0; };
     return {
         /** A student's newest build came in (or this Remote just took the game over and hears everyone's again). */
         hear(G, id, text) {

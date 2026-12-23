@@ -20,12 +20,16 @@
    "battle": Build Battle (Dec 23). Build the teacher's theme with every block there is, and make one to four math rules true along the
    way (js/steadBattle.js). Two tries at each rule, then new numbers. Points are for the math only. The teacher's stars for the look are
    kept apart from them, on the Remote (js/steadJudge.js).
+
+   Rounds (Dec 23, js/steadRounds.js): any of these three as one round of a longer game. The game plays the same; its score is out of
+   100 (s.of, s.ct), and what a right answer builds on the class tower (gain) stays as it was.
 ========================================== */
 import * as K from "./wickCore.js?v=5";
 import { rnd } from "./arenaCore.js?v=7";
 import { ID, BLOCKS } from "./steadBlocks.js?v=2";
 import * as BP from "./steadPrints.js?v=4";
 import * as BT from "./steadBattle.js?v=3";
+import * as RD from "./steadRounds.js?v=1";
 export { KINDS, KEYS, kindsFor, kindsOf, stdOf, task, inWords, asks } from "./steadPrints.js?v=4";
 export { hide, show, nowQ, pack, unpack, answersBy, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=5";
 
@@ -67,9 +71,11 @@ export const nextGift = (s) => (s.md !== "free" ? null : GIFTS.find((g) => g.r >
 
 /** sd: the island's number. cr: crates waiting [[size step, number]]. gv: blocks picked so far { block: how many }. The race: bl: blocks for this plan so far, pd: how many of its places are counted, pn, ps: which plan, and how many blocks it takes, lap: plans finished.
     Blueprints: ks: the kinds in this game, lv: the level each is at, tk: the one now [which kind, level, number], tn: how many so far, tr: tries used on it, pq: the kinds waiting, bd: built right.
+    Rounds: of, ct: how many problems count, and how each went (js/steadRounds.js).
     Build Battle: ks: its rules, l0: the level each began at, lv: the level each is at, sn: each one's number, tr: tries used on each, ok: 1 for each that is met, bd: how many are. */
 export function fresh(nq, seed, o) {
     const s = Object.assign(K.fresh(nq, seed), { sd: (seed ^ 0x5bd1e995) >>> 0, md: o && ["plan", "print", "battle"].includes(o.md) ? o.md : "free", cr: [], cn: 0, op: 0, gv: {}, bl: 0, pd: 0, pn: 0, ps: 0, lap: 0, gx: 0 });
+    if (o && o.of) RD.begin(s, o);
     if (s.md === "print") { s.ks = (o.ks || []).filter((k) => BP.KINDS[k]); if (!s.ks.length) s.ks = BP.KEYS.slice(); s.lv = s.ks.map((_, i) => Math.max(1, Math.min(3, +(o.lv || [])[i] || 1))); s.pq = []; s.tn = s.tr = s.bd = 0; nextPrint(s); return s; }
     if (s.md === "battle") { s.ks = (o.ks || []).filter((k) => BT.KINDS[k]).slice(0, BT.MOST); s.l0 = s.ks.map((_, i) => Math.max(1, Math.min(3, +(o.lv || [])[i] || 1))); s.lv = s.l0.slice(); s.sn = s.ks.map(() => num(s)); s.tr = s.ks.map(() => 0); s.ok = s.ks.map(() => 0); s.bd = 0; return s; }
     if (s.md === "plan") { s.bl = PLAN_START; s.pn = (o.pn != null ? +o.pn : seed >>> 0) % PLAN_SIZES.length; s.ps = PLAN_SIZES[s.pn]; } else START.forEach(([id, n]) => { s.gv[id] = n; }); return s;
@@ -85,10 +91,12 @@ export const nowPrint = (s) => BP.task(s.ks[s.tk[0]], s.tk[1], s.tk[2]);
 function check(s, x, y) {
     if (s.md !== "print" || x !== s.tn || !BP.isReading(y)) return null; const i = s.tk[0], first = !s.tr, t = nowPrint(s), v = BP.judge(t, y), r = { k: "b", q: i, ok: v.ok, say: v.say, first, shown: false, typed: y, t: [s.ks[i], s.tk[1], s.tk[2]], gain: 0 }; s.en++;
     if (first) { s.n++; if (v.ok) { s.r++; s.st++; s.best = Math.max(s.best, s.st); } else s.st = 0; }
-    if (!v.ok && first) { s.tr = 1; return r; }
-    if (v.ok) { r.gain = first ? PRINT + PRINT_STEP * K.bonusOf(s.st) : PRINT_AGAIN; s.sc += r.gain; s.bd++; if (first) s.lv[i] = Math.min(3, s.lv[i] + 1); } else { r.shown = true; s.lv[i] = Math.max(1, s.lv[i] - 1); }
-    nextPrint(s, !v.ok); return r;
+    if (!v.ok && first) { s.tr = 1; tally(s, r, x); return r; }
+    if (v.ok) { r.gain = first ? PRINT + PRINT_STEP * K.bonusOf(s.st) : PRINT_AGAIN; if (!s.of) s.sc += r.gain; s.bd++; if (first) s.lv[i] = Math.min(3, s.lv[i] + 1); } else { r.shown = true; s.lv[i] = Math.max(1, s.lv[i] - 1); }
+    tally(s, r, x); nextPrint(s, !v.ok); return r;
 }
+/** Rounds: this problem's share of the round's 100 (js/steadRounds.js). r.pts: what it added. */
+const tally = (s, r, x, open) => { if (s.of) r.pts = RD.count(s, x, r.ok, open); };
 /* ---------- build battle ---------- */
 const num = (s) => { const o = { r: s.r32 }, n = 1 + Math.floor(rnd(o) * 2e9); s.r32 = o.r; return n; };
 /** Rule i the way a record keeps it: [kind, level, number, colors]. The colors go by the level the game began at, so they never change. */
@@ -98,9 +106,9 @@ export const nowRule = (s, i) => BT.task(...ruleOf(s, i));
 export const taskOf = (t) => (t.length > 3 ? BT.task(...t) : BP.task(...t));
 export const wordsOf = (t, r) => (t.length > 3 ? BT : BP).inWords(taskOf(t), r);
 function meet(s, i, y) {
-    if (!Number.isInteger(i) || !s.ks[i] || s.ok[i] || !BT.isReading(y)) return null; const first = !s.tr[i], t = ruleOf(s, i), v = BT.judge(nowRule(s, i), y), r = { k: "b", q: i, ok: v.ok, say: v.say, first, shown: false, typed: y, t, gain: 0 }; s.en++;
+    if (!Number.isInteger(i) || !s.ks[i] || s.ok[i] || !BT.isReading(y)) return null; const first = !s.tr[i], t = ruleOf(s, i), v = BT.judge(nowRule(s, i), y), r = { k: "b", q: i, ok: v.ok, say: v.say, first, shown: false, typed: y, t, gain: 0 }; s.en++; tally(s, r, i, true);
     if (first) { s.n++; if (v.ok) { s.r++; s.st++; s.best = Math.max(s.best, s.st); } else s.st = 0; }
-    if (v.ok) { r.gain = first ? PRINT + PRINT_STEP * K.bonusOf(s.st) : PRINT_AGAIN; s.sc += r.gain; s.ok[i] = 1; s.bd++; return r; }
+    if (v.ok) { r.gain = first ? PRINT + PRINT_STEP * K.bonusOf(s.st) : PRINT_AGAIN; if (!s.of) s.sc += r.gain; s.ok[i] = 1; s.bd++; return r; }
     if (first) { s.tr[i] = 1; return r; }
     r.shown = true; s.tr[i] = 0; s.lv[i] = Math.max(1, s.lv[i] - 1); s.sn[i] = num(s); return r;
 }
@@ -117,9 +125,9 @@ export function apply(s, ev, qs) {
     if (k === "b") return s.md === "battle" ? meet(s, x, ev[2]) : check(s, x, ev[2]);
     if (s.md === "print" || s.md === "battle") return null;
     if (k === "a") {
-        const r = K.apply(s, ev, qs); if (!r) return null; s.sp = 0; if (!r.ok) return r;   // Wickwood's sparks aren't used here
+        const r = K.apply(s, ev, qs); if (!r) return null; s.sp = 0; tally(s, r, x); if (!r.ok) return r;   // Wickwood's sparks aren't used here
         if (s.md === "plan") { r.add = r.again ? PLAN_AGAIN : PLAN_ADD + 3 * K.bonusOf(s.st); s.bl += r.add; r.gain = 0; return r; }
-        const tier = r.again ? -1 : Math.min(3, K.bonusOf(s.st)); s.cr.push([tier, Math.imul((s.sd ^ (++s.cn * 2654435761)) >>> 0, 1597334677) >>> 0]); r.add = r.gain = sizeOf(tier); s.sc += r.add; s.gx += r.add; r.gift = GIFTS.find((g) => g.r === s.r) || null; return r;
+        const tier = r.again ? -1 : Math.min(3, K.bonusOf(s.st)); s.cr.push([tier, Math.imul((s.sd ^ (++s.cn * 2654435761)) >>> 0, 1597334677) >>> 0]); r.add = r.gain = sizeOf(tier); if (!s.of) s.sc += r.add; s.gx += r.add; r.gift = GIFTS.find((g) => g.r === s.r) || null; return r;
     }
     if (k === "c") {
         const c = s.cr[0], kit = c && Number.isInteger(x) ? offer(c)[x] : undefined; if (kit === undefined || s.md === "plan") return null;

@@ -20,7 +20,8 @@ const FOLD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 export function soloGame(U, m0, o) {
     const { el, btn, ST } = U, R = o.rules, root = o.root, W = o.words;
     let m = m0, qs = (m.qs || []).map(R.show), S = null, list = [], base = 0, first = true, saved = 0, due = 0, over = false, dead = false, sentN = -1, cut = false, away = false, tries = 0, pending = 0, rz = +m.rz || 0, look = { until: 0, run: 0, q: -1 }, extra = {};
-    const GAME = ST.code + "-" + m.no, copy = (x) => JSON.parse(JSON.stringify(x));
+    /* rn: which round, when a game has several (js/steadRounds.js). Each round is a new game on this Chromebook. */
+    const GAME = ST.code + "-" + m.no + (m.rn ? "-" + m.rn : ""), copy = (x) => JSON.parse(JSON.stringify(x));
 
     /* ---------- keeping the game safe on this Chromebook ---------- */
     const keep = () => { if (!away) U.store.set(o.key, JSON.stringify({ g: GAME, tab: TAB, s: S, base, list, rz, look, x: extra })); };
@@ -51,7 +52,7 @@ export function soloGame(U, m0, o) {
     const clockText = () => { const l = leftMs(); return l == null ? "" : Math.floor(l / 60000) + ":" + ("0" + Math.floor((l % 60000) / 1000)).slice(-2); };
     /** Twice a second, also in a tab that isn't showing. */
     function beat() {
-        if (dead) return; const q = ST.room || {}; if (!over && !+q.paused && (q.wrap || leftMs() === 0)) { finish(); return; } o.paint();
+        if (dead) return; const q = ST.room || {}; if (!over && !+q.paused && (q.wrap || leftMs() === 0 || (ST.me && ST.me.status === "rest"))) { finish(); return; } o.paint();
         if (due && Date.now() >= due && !over) save(); else if ((over && sentN < 0 && tries && Date.now() - saved > 3000) || list.length && ((over && sentN < 0) || (tries && Date.now() - saved > 8000) || (!over && Date.now() - Math.max(saved, began) > LATE_MS && list.some((x) => x[0] === "a" || x[0] === "b")))) { sentN = -1; save(); }
         const bad = stuck(); if (bad !== !lost.hidden) lost.hidden = !bad;
     }

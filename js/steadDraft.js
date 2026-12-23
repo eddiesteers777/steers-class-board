@@ -68,7 +68,7 @@ export function drafting({ U, G, S, icon, host }) {
         if (hold || G.over || G.paused()) return; const r = BP.readBuild(t, mine()); if (r.no) { tell(r.no, "soft"); U.sfx("tap"); return; } if (r.r === lastR) { tell("That's the same build you just checked. Change something first.", "soft"); U.sfx("tap"); return; }
         const was = t, v = G.happen(["b", S().tn, r.r]); if (!v) return; if (U.answered) U.answered(v.q, v.ok, { std: was.std, lv: was.lv, first: v.first });
         if (!v.ok && !v.shown) { lastR = r.r; keep(); G.keep(); tell(v.say, "miss", "Not yet."); draw(); U.sfx("miss"); host.paint(); return; }
-        hold = { t: was, ok: v.ok, gain: v.gain, until: v.ok ? 0 : Date.now() + WAIT_S * 1000 }; G.extra.bq = null; G.keep(); counted(); tell(was.how, v.ok ? "yes" : "miss", v.ok ? (v.first ? "Right!" : "You fixed it!") + " +" + v.gain : "Here's one that's right.");
+        hold = { t: was, ok: v.ok, gain: v.gain, until: v.ok ? 0 : Date.now() + WAIT_S * 1000 }; G.extra.bq = null; G.keep(); counted(); tell(was.how, v.ok ? "yes" : "miss", v.ok ? (v.first ? "Right!" : "You fixed it!") + (!S().of ? " +" + v.gain : v.pts ? " +" + v.pts : " This one was extra practice.") : "Here's one that's right.");
         if (v.ok) { U.sfx(S().st >= 3 ? "streak" : "right"); shine(); } else { if (G.saveSoon) G.saveSoon();   /* missed twice: the teacher can see it now, not in a minute and a half */ U.sfx("miss"); host.show((a) => { clear(a); fillIn(a, was.type === "tow" ? was.want.split(",").map(Number) : was.cells); }); } if (was.cut) host.show(cut); draw(); buttons(); host.done(v.ok); host.paint();
     }
     /** Take their blocks away (and fill their holes in). */

@@ -162,7 +162,7 @@ export function mountLive(api) {
     AL.mountArena({ A: () => A, RT: () => RTA(), rtOk: () => rtOk, page: PAGE, isRemote: () => isRemote(), vaultOn: () => !!H,
         redrawPanel: (force) => { panelSig = ""; drawLivePanel(force); },
         ui: { hero, sec, hd, seg, chips, check, ctlBtn, dock, qrSvg, joinUrl }, lengths: LENGTHS,
-        setPicker, setMeta: () => (allSets() || []).find((s) => s.id === choice.set) || null, setQuestions, keepSet, fbOff: () => { if (FB) fbOff(); } });
+        setPicker, setMeta: (id) => (allSets() || []).find((s) => s.id === (id || choice.set)) || null, useSet: (id) => { choice.set = id; }, setQuestions, keepSet, fbOff: () => { if (FB) fbOff(); } });
 }
 export const liveSig = () => stageKey() + "#" + loaded + "#" + hosting + "#" + (PAD ? PAD.it : "") + "#" + fbRev + "#" + AL.arenaStageSig();
 /** What the board's game screen shows right now. During play it changes only when something on screen does (coins,

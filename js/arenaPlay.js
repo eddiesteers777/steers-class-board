@@ -13,6 +13,7 @@ import * as WC from "./wickCore.js?v=5";
 import * as MC from "./mastCore.js?v=4";
 import * as GC from "./glassCore.js?v=3";
 import * as VC from "./coveCore.js?v=1";
+import * as RD from "./steadRounds.js?v=1";
 import * as CK from "./choiceKey.js?v=1";
 
 let U = null;   // what js/play.js lends: { ST, classRoom (Dec 18: the class waiting room), $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
@@ -55,11 +56,13 @@ const HOW = {
     cove: "Numbers swim toward your lighthouse. Build towers that do math to them: at exactly 0 a number swims home. Right answers are your coins, and one right answer opens each wave. Everything stops while you answer.",
     mast: "Answer questions to earn jumps. Run and jump from block to block up the ship: Space to jump, and again in the air to go higher. A fall never costs points. Grab pearls, and ring the bell at the very top.",
     battle: "Build your teacher's theme on your own island, any way you like, with every block there is. Along the way, make the math rules true. Each rule only counts its own colors. Press Check when you think a rule is met: you get two tries, then new numbers.",
+    rounds: "Every round is a different game on your own island in the sky. Every round is worth 100, and each problem counts once, so take your time and get it right.",
     print: "Solve the math by building it. Read your blueprint, build the answer on your island, then check it. You get two tries at each one. A right build brings a harder one.",
     grid: "Every right answer gives you " + AC.PER_RIGHT.grid + " digs. Tap a square to open it. A number tells how many mines touch it. Flags are free.",
 };
 const FMT = {
     ffa: "Everyone plays their own board. Climb the leaderboard!", glass: "Your score comes from right answers and lit windows, never from how a drawing looks. Your teacher sees every window first and picks what goes on the board.", mast: "Everyone climbs the same ship. A foot is a point, a pearl is " + MC.PEARL + ", and the bell is " + MC.BELL + ".", stead: "Your score is the blocks you earn with right answers, never how your build looks. Everyone's blocks raise the class tower. Your teacher sees every island first and picks what goes on the board.", cove: "Everyone defends their own cove. Points come from right answers and from waves you hold. If your lamp goes out, a right answer lights it again.", battle: "Points come from the math rules, more for the first try. Being fast never helps. When time is up, your teacher gives stars for how your build looks. Stars never change your points.", print: "Points come from right builds, more for the first try and for a streak. Being fast never helps. Every right build raises the class tower.", wick: "Your whole class lights the valley together. The more glow you bring, the more lamps come on.",
+    rounds: "Your score carries from round to round. A second try earns less than the first. You only join once.",
     duel: "Head to head: you play one classmate." ,
     teams: "You're on a team. Your team's score is everyone's.",
 };
@@ -72,10 +75,11 @@ export function drawArena() {
     document.body.classList.add("argame");
     const status = m ? m.status : "join";
     // The waiting room and Game over are redrawn when what they show changes (a new opponent or team, the profile saved).
-    const more = !m ? "" : m.status === "lobby" ? JSON.stringify([(m.opp || []).map((x) => x.nm), m.tm]) : m.status === "done" ? JSON.stringify([m.pf, (m.res || []).length, m.rank, m.tm, (m.opp || []).map((x) => x.sc), m.wt && m.wt.bt]) : "";
-    const screen = [ST.step, status, !!m, more].join("|");
+    const more = !m ? "" : m.status === "lobby" ? JSON.stringify([(m.opp || []).map((x) => x.nm), m.tm]) : m.status === "done" ? JSON.stringify([m.pf, (m.res || []).length, m.rank, m.tm, (m.opp || []).map((x) => x.sc), m.wt && m.wt.bt, m.rd && m.rd.fin]) : "";
+    const own = !!m && !!OWN[m.game] && ST.step === "play", rest = own && m.status === "rest", held = rest && !!WK;   // rest: between two rounds. Their island stays on the screen behind the card
+    const screen = [ST.step, held ? "play" : status, !!m, more, (m && m.rn) || 0].join("|");
     if (m) took(m);
-    if (WK && !(m && m.status === "play" && OWN[m.game] && ST.step === "play")) stopWick();
+    if (WK && !(own && (m.status === "play" || rest))) stopWick();
     stats(m);
     if (screen !== S.screen || !$("armain")) {
         S.screen = screen; S.qn = -1;
@@ -85,11 +89,29 @@ export function drawArena() {
         if (ST.step === "vault" || !m) joinCard(wrap, R);
         else if (m.status === "lobby") lobbyCard(wrap, m);
         else if (m.status === "done") doneCard(wrap, m);
+        else if (rest) restCard(wrap, m, false);
         else if (OWN[m.game]) ownLayout(wrap, m);
         else playLayout(wrap, m);
     }
     if (m && m.status === "play" && ST.step === "play") { if (OWN[m.game]) { if (WK) WK.view(m); } else update(m); }
+    if (held && WK) { if (WK.look) WK.look(); restCard(WK.el, m, true); }
     document.body.classList.toggle("vrgame", !!(m && m.status === "play"));
+}
+/* ---------- Rounds: between two of them ---------- */
+/** How this round went, the total so far, and what's next. over: laid on top of their island, which they can look at. */
+function restCard(host, m, over) {
+    const { el, btn } = U, d = m.rd || { i: 0, n: 1, of: 1, l: [], s: [] }, w = m.wt || {}, k = JSON.stringify([d, w]), old = host.querySelector(".rdcard"); if (old && old.dataset.k === k) return; if (old) old.remove();   // a list that came in late may still change the score
+    const box = el("div", "rdcard" + (over ? "" : " plain") + (old && old.classList.contains("off") ? " off" : "")), c = el("section", "rdin"), title = w.jr ? "You're in, " + m.nm + "!" : "Round " + (d.i + 1) + " is done"; box.dataset.k = k; c.setAttribute("aria-label", title); c.append(el("h2", null, title));
+    if (w.jr) c.append(el("p", null, "You'll play from the next round on. Every round is worth 100."));
+    else {
+        const hits = el("div", "rdhits"), num = (v, of, l) => { const x = el("div"), b = el("b", null, v + " "); b.append(el("small", null, "of " + of)); x.append(b, el("span", null, l)); return x; }, nums = el("div", "rdnums");
+        RD.tiles(w.ct, d.of).forEach((t, i) => { const e = el("i", !t ? "none" : t.how === 1 ? "" : t.how === 2 ? "h" : "no", t && t.v ? String(t.v) : ""); e.setAttribute("aria-label", RD.WAYS[w.way].one + " " + (i + 1) + ": " + (!t ? "not reached" : t.v ? t.v + " points" : "missed")); e.setAttribute("role", "img"); hits.append(e); }); hits.classList.toggle("many", d.of > 10);
+        nums.append(num(w.sc, RD.WORTH, "This round"), num(m.sc, RD.WORTH * (d.i + 1), "Your total")); c.append(hits, el("p", null, RD.inWords(w.ct, d.of, w.way)), nums);
+        if (w.sc === RD.WORTH && !old) U.once("rd" + U.ST.code + d.i, () => U.confetti(140, 0.5, 0.35));
+    }
+    const strip = el("div", "rdstrip"); d.l.forEach(([n], i) => { const x = el("div", i === d.i + 1 ? "nx" : ""); x.append(el("small", null, i === d.i + 1 ? "Next" : "Round " + (i + 1)), document.createTextNode(n)); strip.append(x); }); c.append(strip);
+    const wait = el("div", "rdwait"); wait.append(el("span", null, "Your teacher starts the next round.")); if (over) { const go = btn("pbtn ghost", "Look at my island", () => { box.classList.add("off"); back.focus(); }), back = btn("pbtn go rdback", "Back to my score", () => { box.classList.remove("off"); go.focus(); }); wait.append(go); box.append(back); }
+    c.append(wait); box.append(c); host.append(box);
 }
 /** A new view came from the Remote: forget moves it has now applied, and say what happened (once each). */
 function took(m) {
@@ -172,7 +194,8 @@ function lobbyCard(wrap, m) {
         card.append(el("p", "arvsline", o.length ? "Your match: " + m.nm + " vs " + o.join(" and ") : "Waiting for an opponent…"));
     }
     if (m.fmt === "teams" && m.tm) card.append(el("p", "arvsline", "Your team: " + m.tm.ic + " " + m.tm.nm + (m.tm.mates.length ? " with " + m.tm.mates.join(", ") : "")));
-    const how = el("div", "arhow"); how.append(el("b", null, "How to play"), el("p", null, HOW[m.way || m.game]), el("p", null, (OWN[m.game] && m.fmt === "ffa" ? FMT[m.way || m.game] : FMT[m.fmt]) + (m.fmt !== "ffa" && m.game === "drop" ? DUEL_DROP : "")));
+    const how = el("div", "arhow"); how.append(el("b", null, "How to play"), el("p", null, HOW[m.rd ? "rounds" : m.way || m.game])); if (m.rd) { const l = el("ol", "rdlob"); m.rd.l.forEach(([, mins, t]) => { const x = el("li"); x.append(el("b", null, t), el("small", null, mins + " minutes")); l.append(x); }); how.append(l); }
+    how.append(el("p", null, m.rd ? FMT.rounds + (m.fmt === "teams" ? " Your team's score is the average of everyone on it." : "") : (OWN[m.game] && m.fmt === "ffa" ? FMT[m.way || m.game] : FMT[m.fmt]) + (m.fmt !== "ffa" && m.game === "drop" ? DUEL_DROP : "")));
     if (m.game === "merge" && m.fmt === "teams") how.append(el("p", null, "Your team shares one board: every right answer on your team earns swipes for it."));
     if (m.game === "grid" && m.fmt === "teams") how.append(el("p", null, "Your team shares one grid: every right answer on your team earns digs for it."));
     how.append(el("p", "pnote", OWN[m.game] ? "A miss never costs points. Read the answer: you'll see that question again. Two misses in a row means a longer look." : "Two misses in a row means a short wait. A miss never costs points."));
@@ -431,28 +454,32 @@ function myGlass(card) {
 }
 function doneCard(wrap, m) {
     const { el } = U, card = el("section", "pcard done ardone"); wrap.append(card);
-    let head = "Game over!", win = m.rank <= 3;
+    const rd = m.rd || null, wait = !!rd && !rd.fin; let head = "Game over!", win = m.rank <= 3;   // rd: a game of Rounds. wait: its last round was a Build Battle, and the teacher is still judging
     if (m.fmt === "duel" && (m.opp || []).length) { const top = Math.max(...m.opp.map((x) => x.sc)); win = m.sc > top; head = m.sc > top ? "You won your match!" : m.sc === top ? "It's a tie!" : "Good match!"; }
-    if (m.wt && m.wt.bt && m.fmt === "ffa") { const b = m.wt.bt; win = b.w > 0; head = b.w ? "You won " + U.ordinal(b.w) + " place!" : b.up ? "Build Battle is over!" : "Time's up!"; }
-    if (m.fmt === "teams" && m.tm) { win = m.tm.rank === 1; head = m.tm.rank === 1 ? m.tm.ic + " " + m.tm.nm + " win!" : "Game over!"; }
+    if (rd && m.fmt === "ffa") { win = !wait && win && m.sc > 0; head = wait ? "That was the last round!" : m.rank === 1 && m.sc > 0 ? "You won the game!" : "Game over!"; }
+    else if (m.wt && m.wt.bt && m.fmt === "ffa") { const b = m.wt.bt; win = b.w > 0; head = b.w ? "You won " + U.ordinal(b.w) + " place!" : b.up ? "Build Battle is over!" : "Time's up!"; }
+    if (m.fmt === "teams" && m.tm) { win = m.tm.rank === 1 && !wait; head = wait ? "That was the last round!" : m.tm.rank === 1 ? m.tm.ic + " " + m.tm.nm + " win!" : "Game over!"; }
     const gd = el("div", "pdonefig"); gd.append(U.buddyEl(U.myLook(m), { size: 150, move: win ? "dance" : "cheer", loop: true }));
-    const bt = m.wt && m.wt.bt; if (m.fmt === "ffa" && (!bt || bt.w)) gd.append(U.medal(bt ? bt.w : m.rank));
+    const bt = m.wt && m.wt.bt; if (m.fmt === "ffa" && (rd ? !wait && m.sc > 0 : !bt || bt.w)) gd.append(U.medal(bt && !rd ? bt.w : m.rank));
     card.append(el("h1", null, head), gd);
-    if (m.fmt === "ffa") card.append(el("p", "pbig", bt ? (m.wt.build || "Build Battle") : U.ordinal(m.rank) + " place"));
+    if (bt && rd && bt.w === 1) card.append(el("p", "rdbest", "★ " + RD.bestOf(m.wt.build) + ": yours!"));
+    if (m.fmt === "ffa" && !wait) card.append(el("p", "pbig", bt && !rd ? (m.wt.build || "Build Battle") : U.ordinal(m.rank) + " place"));
     const tiles = el("div", "ptiles"), tile = (v, l) => { const t = el("div", "ptile"); t.append(el("b", null, String(v)), el("small", null, l)); tiles.append(t); return t; };
-    if (m.tm) tile(m.tm.ic + " " + U.ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.sc + " points");
-    tile(m.sc, m.game === "wick" ? "glow delivered" : m.game === "stead" && !m.way ? "blocks earned" : "points"); if (!bt) { tile(m.r + " of " + m.of, "right"); if (m.best) tile(m.best, "best streak"); }
+    if (m.tm && !wait) tile(m.tm.ic + " " + U.ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.sc + " points");
+    if (rd) { tile(m.sc + " of " + RD.WORTH * rd.n, "points"); rd.s.forEach((v, i) => tile(v == null ? "–" : v, "Round " + (i + 1) + ": " + rd.l[i][0])); if (m.of) tile(m.r + " of " + m.of, "right the first time"); if (bt) tile(bt.rm + " of " + bt.of, bt.of === 1 ? "math rule true at the end" : "math rules true at the end"); if (bt && bt.s) tile("★".repeat(bt.s), bt.s === 1 ? "star from your teacher" : "stars from your teacher").classList.add("ptstars"); }
+    else tile(m.sc, m.game === "wick" ? "glow delivered" : m.game === "stead" && !m.way ? "blocks earned" : "points"); if (!bt && !rd) { tile(m.r + " of " + m.of, "right"); if (m.best) tile(m.best, "best streak"); }
     if (m.game === "drop") { tile(m.ln || 0, m.ln === 1 ? "row cleared" : "rows cleared"); if (m.ko) tile(m.ko, "KO"); }
-    if (m.wt && m.game === "mast") { tile(m.wt.ft + " ft", "climbed"); if (m.wt.lap) tile(m.wt.lap, m.wt.lap === 1 ? "bell rung" : "bells rung"); if (m.wt.np) tile(m.wt.np, m.wt.np === 1 ? "pearl" : "pearls"); if (m.wt.lit) tile("Higher than " + MC.MARKS[m.wt.lit - 1][0], "your class together"); }
+    if (rd) { /* its tiles are up already */ }
+    else if (m.wt && m.game === "mast") { tile(m.wt.ft + " ft", "climbed"); if (m.wt.lap) tile(m.wt.lap, m.wt.lap === 1 ? "bell rung" : "bells rung"); if (m.wt.np) tile(m.wt.np, m.wt.np === 1 ? "pearl" : "pearls"); if (m.wt.lit) tile("Higher than " + MC.MARKS[m.wt.lit - 1][0], "your class together"); }
     else if (m.wt && m.game === "glass") { tile(m.wt.wn, m.wt.wn === 1 ? "window lit" : "windows lit"); tile(m.wt.all, "lit by your class"); }
     else if (bt) { tile(bt.rm + " of " + bt.of, bt.of === 1 ? "math rule true at the end" : "math rules true at the end"); if (m.r) tile(m.r, "met on the first try"); if (bt.s) tile("★".repeat(bt.s), bt.s === 1 ? "star from your teacher" : "stars from your teacher").classList.add("ptstars"); }
     else if (m.wt && m.game === "stead") tile(m.wt.pc + "%", "of the class tower");
     else if (m.wt && m.game === "cove") { tile(m.wt.wv, m.wt.wv === 1 ? "wave held" : "waves held"); }
     else if (m.wt) tile(m.wt.lit + " of " + WC.LAMPS, "lamps your class lit");
-    if (m.of && !bt) tile(Math.round(100 * m.r / m.of) + "%", "correct");
-    card.append(tiles, el("p", "pnote", bt ? (bt.up ? "Great work. The winners are on the board." : "Now watch the board. Your teacher looks at every island and gives stars.") : "Great work. Look at the board for the final scores."));
+    if (m.of && !bt && !rd) tile(Math.round(100 * m.r / m.of) + "%", "correct");
+    card.append(tiles, el("p", "pnote", rd ? (wait ? "Now watch the board. Your teacher looks at every island and gives stars. Stars never change your points." : "Great work. The final scores are on the board.") : bt ? (bt.up ? "Great work. The winners are on the board." : "Now watch the board. Your teacher looks at every island and gives stars.") : "Great work. Look at the board for the final scores."));
     if (m.game === "glass" && OWN.glass.mod) myGlass(card);
-    if (m.game === "stead" && m.way !== "print" && OWN.stead.mod) OWN.stead.mod.keepsake(U, card);   // a picture of their island, to save
+    if (m.game === "stead" && (rd || m.way !== "print") && OWN.stead.mod) OWN.stead.mod.keepsake(U, card);   // a picture of their island, to save
     if (m.pf && m.pf.gx != null) card.append(U.gameGain(m.pf));
     if (Array.isArray(m.res) && m.res.length) card.append(U.myResults(m.res));
     if (!S.endSnd) { S.endSnd = true; setTimeout(() => U.sfx(win ? "win" : "start"), 80); }
