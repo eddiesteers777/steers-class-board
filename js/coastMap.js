@@ -11,8 +11,8 @@
    js/pathMap.js: it stands at 0, 0 with its door toward -z. sea() goes from the first to the second, hall() back.
 ========================================== */
 import { mapFor, onWalk, HOME_R } from "./pathMap.js?v=1";
-import { stop, X, Z, W } from "./hallStops.js?v=5";
-import { stride } from "./hallKit.js?v=4";
+import { stop, X, Z, W } from "./hallStops.js?v=6";
+import { stride } from "./hallKit.js?v=5";
 
 /** How far the hall's wall is from the middle of the lighthouse, and how close to that wall you can stand. */
 export const LONG = 1500, BY = 30, WALL = -(X + 16);

@@ -7,8 +7,8 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
-import { flat } from "./hallKit.js?v=4";
-import { SEA } from "./pathIsles.js?v=3";
+import { flat } from "./hallKit.js?v=5";
+import { SEA } from "./pathIsles.js?v=4";
 import { AIR } from "./coastLight.js?v=1";
 const { rgb, tint, light, dark, mul, lathe, ell, ring, tube, merge, place, turned, WORLD, TAU, clamp } = G;
 

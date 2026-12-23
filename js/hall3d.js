@@ -22,22 +22,22 @@ import * as G from "./shape3d.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
 import { makeMats, geo } from "./kid3d.js?v=5";
 import { floor } from "./lobby3d.js?v=5";
-import { flat, sheet, ground, seen } from "./hallKit.js?v=4";
+import { flat, sheet, ground, seen } from "./hallKit.js?v=5";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, stop, facing, isCab, inWard, ROOMS, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=5";
-import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=3";
+import { STOPS, BAYS, stop, facing, isCab, inWard, bayAt, floors, wallAhead, ROOMS, X, Z, NZ, EAST, WALL, TOP, EYE, WALK, TURN } from "./hallStops.js?v=6";
+import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=4";
 import { cabinet, topper } from "./hallCabs.js?v=8";
-import { furnish } from "./hallThings.js?v=5";
+import { furnish } from "./hallThings.js?v=6";
 import { SHOWS } from "./cabScreens.js?v=9";   // every machine's show, and the signs of the ones the Arcade page had first
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=7";
 import { cabArts } from "./hallArt.js?v=8";
-import { posters } from "./hallSigns.js?v=5";
-import { makePlaces } from "./hallPlace.js?v=8";
-import { makeRig } from "./hallRig.js?v=5";
-import { makeGlow } from "./hallGlow.js?v=5";
-import { makeTickets } from "./hallTickets.js?v=9";
-import { makeParty } from "./hallParty.js?v=5";
-import { makeCrew } from "./hallCrew.js?v=4";
+import { posters } from "./hallSigns.js?v=6";
+import { makePlaces } from "./hallPlace.js?v=9";
+import { makeRig } from "./hallRig.js?v=6";
+import { makeGlow } from "./hallGlow.js?v=6";
+import { makeTickets } from "./hallTickets.js?v=10";
+import { makeParty } from "./hallParty.js?v=6";
+import { makeCrew } from "./hallCrew.js?v=5";
 import { onlySeen } from "./onlySeen.js?v=1";
 import { makeLevel } from "./outLevel.js?v=1";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
@@ -89,9 +89,9 @@ async function build(box, o, way) {
     const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), yPaint = new T.MeshBasicMaterial({ map: ys.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), morePaint = msh && bouncy(new T.MeshBasicMaterial({ map: msh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); ends.push(() => { paint.dispose(); yPaint.dispose(); cabPaint.dispose(); if (msh) { morePaint.dispose(); msh.end(); } lit.dispose(); sh.end(); csh.end(); ns.end(); ys.end(); });
 
     /* ---------- the floor and its shine ---------- */
-    const tiles = add(floor(C, { COLS: 11, ROWS: 17, FZ: 0 })), fm = tiles.x.material, was = fm.onBeforeCompile; fm.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.);diffuseColor.a=opacity<1.?mix(.93,.62,fz):1.;\n#include <opaque_fragment>"); }; fm.customProgramCacheKey = () => "hall-tile";
-    const ug = geo(T, G.surf(1, 1, (u, v) => [(u - 0.5) * X * 2, -TOP - 4, (0.5 - v) * Z * 2], mul(C.nv, 0.3), { round: false, flip: false })), under = new T.Mesh(ug, mats("glow")); under.frustumCulled = false; scene.add(under); ends.push(() => ug.dispose());
-    const EYES = [[24 - X, X - 24], [50, 190], [30 - Z, Z - 20]];   // everywhere the view can ever be, x, y and z (tools/hub/hall/core-e2e.mjs checks it)
+    const right = BAYS.length ? EAST : X, tiles = add(floor(C, { COLS: Math.round((right + X) / 56), ROWS: Math.round((NZ + Z) / 56), FZ: (Z - NZ) / 2 })), slid = (tiles.x.position.x = (right - X) / 2), fm = tiles.x.material, was = fm.onBeforeCompile; fm.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.);diffuseColor.a=opacity<1.?mix(.93,.62,fz):1.;\n#include <opaque_fragment>"); }; fm.customProgramCacheKey = () => "hall-tile";
+    const ug = geo(T, G.surf(1, 1, (u, v) => [-X + u * (right + X), -TOP - 4, -NZ + (1 - v) * (Z + NZ)], mul(C.nv, 0.3), { round: false, flip: false })), under = new T.Mesh(ug, mats("glow")); under.frustumCulled = false; scene.add(under); ends.push(() => ug.dispose());
+    const EYES = [[24 - X, right - 24], [50, 190], [30 - NZ, Z - 20]];   // everywhere the view can ever be, x, y and z (tools/hub/hall/core-e2e.mjs checks it)
     const facing3 = (g, below) => { const q = seen(T, g, below ? [EYES[0], [-EYES[1][1], -EYES[1][0]], EYES[2]] : EYES); ends.push(() => q.dispose()); return q; };   // below: the shape as the floor mirrors it
     const trims = (m) => /* 0: only its front is ever drawn */ m.material.side === 0 && !m.isInstancedMesh && !!m.geometry.index;
     const twins = []; function mirrorAll(list, own, trim) { list.forEach((m) => { const cut = trim && trims(m), q = new T.Mesh(cut ? facing3(m.geometry, true) : m.geometry, m.material); if (cut && !m.castShadow) m.geometry = facing3(m.geometry, false); q.scale.y = -1; q.frustumCulled = false; q.renderOrder = -1; q.visible = tier === 0; scene.add(q); twins.push(q); own.push(() => { scene.remove(q); twins.splice(twins.indexOf(q), 1); }); }); }
@@ -106,17 +106,17 @@ async function build(box, o, way) {
     await breathe(0.72); const glow = makeGlow(T, { scene, C, calm, pick: o.data.pick, bn: BN, open: !!o.data.open }); ends.push(() => glow.end());
     const party = makeParty(T, { scene, calm }), tickets = makeTickets(T, { scene, calm, floor: fm, done(s) { const [a, b] = facing(s.yaw); bump(s.id, 0.04); glow.flash(s.id, 1); party.burst([s.x + a * 10, 150, s.z + b * 10], { n: 60, colors: [rgb(s.c), C.am, [1, 1, 1]], up: 170, wide: 130 }); } }); ends.push(() => { tickets.end(); party.end(); });
     await breathe(0.75); ren.shadowMap.autoUpdate = false; const places = makePlaces(T, { scene, ren, C, mats, paint, posterRects, mirrorAll, calm }); ends.push(() => places.end()); await places.build(() => breathe(0.76)); await breathe(0.78); const rig = makeRig(T, { S, scene, ren, C }); rig.look();
-    const only = onlySeen(T, { round: [0, 0] }); only.all(scene, (x) => x.material.isShaderMaterial && !screens.some((q) => q.m === x.material)); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
+    const only = onlySeen(T, { round: BAYS.length ? [120, -110] : [0, -110] }); only.all(scene, (x) => x.material.isShaderMaterial && !screens.some((q) => q.m === x.material)); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
     // a ring on the floor where a tap sends you
     const rg = geo(T, merge([ring([0, 0, 0], WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), ring([0, 0, 0], WORLD, 8, 0.9, C.lt, { nu: 5, nv: 24 })])), rm = new T.Mesh(rg, mats("glow")); rm.visible = false; scene.add(rm); ends.push(() => rg.dispose());
 
-    /* ---------- what you can't walk through: the machines, the corner between one and the next, the leaderboard's desk, the furniture ---------- */
+    /* ---------- what you can't walk through: the machines, the leaderboard's desk, the furniture ---------- */
     const SOLID = [...F.solid]; for (const s of STOPS) {
         if (s.kind === "door") continue; if (s.kind === "board") for (const k of [-36, 0, 36]) SOLID.push([k, s.z + 38, 34]);
         else if (s.wide) { const [a, b] = facing(s.yaw), w = s.wide / 2 - 24; for (const k of [-w, 0, w]) SOLID.push([s.x + b * k, s.z - a * k, 44]); }
-        else if (isCab(s)) { SOLID.push([s.x, s.z, s.solo ? 50 : 46]); const q = !s.south && STOPS.find((w) => w.x * s.x > 0 && !w.south && w.z > s.z && w.z - s.z < 150); if (q) SOLID.push([Math.sign(s.x) * (X - 26), (s.z + q.z) / 2, 36]); }
+        else if (isCab(s)) { SOLID.push([s.x, s.z, s.solo ? 50 : 46]); }
     }
-    const land = ground(SOLID, { x1: X - 34, z0: 40 - Z, z1: Z - 30, me: 16 });
+    const land = ground(SOLID, { x1: X - 34, z0: 40 - NZ, z1: Z - 30, me: 16, rooms: floors() });
     // the pet (or the small light) that knows what is due. Their character is in the Wardrobe
     const you = o.data.you || null, crew = makeCrew(T, { scene, mats, calm, land, home: { x: -84, z: 200 }, C }); ends.push(() => crew.end()); if (you) crew.dress(you);
 
@@ -138,16 +138,18 @@ async function build(box, o, way) {
     /** Doors with a room to be seen through them right now. */
     const ajar = () => (tier < 2 ? ways.filter((w) => w.room && w.doors.k > 0.01 && (R === HALL || R === w.room)) : []), known = (id) => STOPS.some((s) => s.id === id) || !!wayOf(id);
     const aspect = () => (W && H ? W / H : 16 / 9), room = () => (o.free ? o.free() : { w: 1, h: 1, x: 0, y: 0 }), tanD = (a) => Math.tan((a * D2R) / 2), wideOf = () => (aspect() < 0.8 ? clamp(set.wide + 12, 60, 88) : set.wide);
+    /** How far back you can go from something in a room off the hall before its wall is behind you: d, or less, and never under least. */
+    const roomy = (s, yaw, d, least) => { const b = bayAt(s.x, s.z), f = facing(yaw)[1]; if (!b || R !== HALL) return d; while (d > least && (s.z + f * d < b.z0 + 14 || s.z + f * d > b.z1 - 14)) d -= 6; return d; };
     /** Where to stand for a stop, and how to look at it so it fills the space the page leaves free (stepping back if it has to). At a machine that is
         everything from the front of its buttons to the top of its name. */
     function spotOf(s) {
-        const [a, b] = facing(s.yaw + (s.view || 0)), q = room(), wide = q.w * aspect(), half = (s.wide || 64) / 2 + 2; let d, y, up = 0, k;   // k: how much there is to see, up and down
-        if (isCab(s)) { y = 106; d = 88; do { d += 4; const top = Math.atan((142 - y) / (d - 10)), low = Math.atan((y - 71) / (d - 31)); up = (top - low) / 2; k = Math.max(Math.tan((top + low) / 2) / q.h, half / (d - 31) / wide); } while (k > tanD(74) && d < 560); }
+        const [a, b] = facing(s.yaw + (s.view || 0)), q = room(), wide = q.w * aspect(), half = (s.wide || 64) / 2 + 2, most = roomy(s, s.yaw + (s.view || 0), 560, 120); let d, y, up = 0, k;   // k: how much there is to see, up and down
+        if (isCab(s)) { y = 106; d = 88; do { d += 4; const top = Math.atan((142 - y) / (d - 10)), low = Math.atan((y - 71) / (d - 31)); up = (top - low) / 2; k = Math.max(Math.tan((top + low) / 2) / q.h, half / (d - 31) / wide); } while (k > tanD(74) && d < most); }
         else { const out = s.kind === "board" ? 0 : 8, need = Math.max(s.fit[1] / q.h, (s.fit[0] + (sit ? 44 : 0)) / wide) / 2; y = s.fit[2]; d = clamp(need / tanD(74) + out, s.at, 560); k = need / (d - out); }
         return { x: s.x + a * d, z: s.z + b * d, y, yaw: Math.atan2(a, b), pitch: up, fov: clamp((2 * Math.atan(k)) / D2R, 20, 88), sx: q.x, sy: q.y };
     }
     /** Back far enough to see the whole machine and the floor in front of it. */
-    function winOf(s) { const [a, b] = facing(s.yaw + (s.win || 0)), q = room(), w = (s.wide || 64) + 40, h = 196, need = Math.max(h / q.h, w / q.w / aspect()), d = clamp(need / 2 / tanD(56), 222, 340); return { x: s.x + a * d, z: s.z + b * d, y: 112, yaw: Math.atan2(a, b), pitch: Math.atan2(56 - 112, d - 20), fov: clamp((2 * Math.atan(need / 2 / Math.hypot(d - 20, 56))) / D2R, 24, 74), sx: q.x, sy: q.y }; }
+    function winOf(s) { const [a, b] = facing(s.yaw + (s.win || 0)), q = room(), w = (s.wide || 64) + 40, h = 196, need = Math.max(h / q.h, w / q.w / aspect()), d = roomy(s, s.yaw + (s.win || 0), clamp(need / 2 / tanD(56), 222, 340), 200); return { x: s.x + a * d, z: s.z + b * d, y: 112, yaw: Math.atan2(a, b), pitch: Math.atan2(56 - 112, d - 20), fov: clamp((2 * Math.atan(need / 2 / Math.hypot(d - 20, 56))) / D2R, 24, 74), sx: q.x, sy: q.y }; }
     /** Right up against a machine's screen (or what a stop shows), square on, so its picture fills the whole view. */
     function intoOf(s) {
         if (inWard(s.id)) return ward.shot(view[0], view[1], room(), aspect());
@@ -163,7 +165,7 @@ async function build(box, o, way) {
     /** Walk somewhere along the floor. pull: how fast. begun: runs once the walk is under way. */
     function travel(to, done, { pull = 330, jump = set.jump, begun } = {}) {
         keys.clear(); left = ""; P.vx = P.vz = 0; to = full(to); go = null; if (jump) { if (begun) begun(); if (o.blink) o.blink(); snap(to); if (done) done(); return; }
-        const way = R.land.way(P.x, P.z, to.x, to.z); go = { way, ex: to.x, ez: to.z, to, from: full(P), k: 0, dur: clamp(way.len / pull + 0.35, 0.5, (pull < 300 ? 4.6 : 2.4) * (R.id === "coast" ? 1.25 : 1)), done, wait: 0, fast: 1, into: false }; if (begun) begun();
+        const way = R.land.way(P.x, P.z, to.x, to.z); go = { way, ex: to.x, ez: to.z, to, from: full(P), k: 0, dur: clamp(way.len / pull + 0.35, 0.5, (pull < 300 ? 4.6 : 2.4 + 0.7 * clamp((way.len - 760) / 500, 0, 1)) * (R.id === "coast" ? 1.25 : 1)), done, wait: 0, fast: 1, into: false }; if (begun) begun();
     }
     /** Move the view itself: into a screen, or back out of one. */
     function glide(to, dur, done, { wait = 0, into = false, mid } = {}) {   // mid: [is it time?, what to do then], once on the way
@@ -180,7 +182,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { ward: async () => (await import("./ward3d.js?v=6")).openWard, coast: async () => (await import("./coast3d.js?v=6")).openCoast };
+    const OPEN = { ward: async () => (await import("./ward3d.js?v=7")).openWard, coast: async () => (await import("./coast3d.js?v=7")).openCoast };
     /** Make the room behind a door, once. Its first pictures are drawn a few at a time inside the hall's own (jobs), so nothing flickers. */
     function load(door) {
         return door.making || (door.making = (async () => {
@@ -308,10 +310,10 @@ async function build(box, o, way) {
     const V = new T.Vector3(), HIT = { s: null, pet: false, x: 0, z: 0, k: 0, side: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
     /** What is under the pointer: their pet (pet), a stop (s), or a place on the floor (x, z). */
     function hit(cx, cy) {
-        const r = cv.getBoundingClientRect(), p = cam.position; if (!r.width || !r.height) return null; V.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); HIT.s = null; HIT.pet = false; HIT.k = Infinity;
-        for (const q of R.at) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.s.x + q.a * off - p.x) * q.a + (q.s.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.s.x) * q.b - (p.z + V.z * k - q.s.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; HIT.side = Math.abs(side); } } }
+        const r = cv.getBoundingClientRect(), p = cam.position; if (!r.width || !r.height) return null; V.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); HIT.s = null; HIT.pet = false; HIT.k = Infinity; const wk = R === HALL ? wallAhead(p.x, p.y, p.z, V.x, V.y, V.z) : Infinity;   // wk: the wall in the way, of the rooms off the hall
+        for (const q of R.at) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.s.x + q.a * off - p.x) * q.a + (q.s.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k || k > wk) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.s.x) * q.b - (p.z + V.z * k - q.s.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; HIT.side = Math.abs(side); } } }
         const pk = R === HALL ? crew.hit(p, V) : R.crew ? R.crew.hit(p, V) : Infinity; if (pk < HIT.k) { HIT.s = null; HIT.pet = true; HIT.k = pk; return HIT; }
-        const fk = V.y < -0.02 ? -p.y / V.y : Infinity; if (HIT.s && HIT.k < fk + 30) return HIT; if (fk >= 1400) return null; HIT.s = null; HIT.x = p.x + V.x * fk; HIT.z = p.z + V.z * fk; return HIT;
+        let fk = V.y < -0.02 ? -p.y / V.y : Infinity; if (fk < 1400 && fk > wk) fk = Math.max(0, wk - 20); if (HIT.s && HIT.k < fk + 30) return HIT; if (fk >= 1400) return null; HIT.s = null; HIT.x = p.x + V.x * fk; HIT.z = p.z + V.z * fk; return HIT;
     }
     /** At a stop: what a click there means. 0 for the machine itself, 0 to 3 for the desk's four buttons, -1 for nothing. */
     function press(cx, cy) {
@@ -378,7 +380,7 @@ async function build(box, o, way) {
         glow.at(dock || ""); glow.step(dt); if (tap.on && !drag) { if (dock) cv.style.cursor = press(tap.x, tap.y) >= 0 ? "pointer" : ""; else { const h = hit(tap.x, tap.y); cv.style.cursor = h && (h.s || h.pet) ? "pointer" : "grab"; } tap.on = false; }
         const two = ajar(); for (const w of ways) { if (w.room && (R === w.room || two.includes(w))) w.room.tick(dt, t, P, { aspect: aspect(), here: R === w.room, open: two.includes(w), low, dock: dock || "", near: near ? near.id : "", inside, trying: !!trying, calm: set.jump }); w.doors.step(dt); } if (R !== HALL && !two.length) { paintOut(dt, quiet, two); return; }
         // the tiles under you light up, like the waiting room
-        tiles.spot(tiles.at(P.x, P.z), C.am, 0.5); tiles.tick(dt, t, calm); places.tick(t);
+        tiles.spot(tiles.at(P.x - slid, P.z), C.am, 0.5); tiles.tick(dt, t, calm); places.tick(t);
         lead.on = !!(go && go.way && sit); if (lead.on) { lead.k = go.k; lead.len = go.way.len; lead.at = go.way.at; } crew.step(dt, t, P, aspect(), R !== HALL || !!inside || (!!dock && !sit), lead, sit);
         // squash, stretch, settle; and the little sculpture on top goes along with it
         BN.fill(0); let slot = 0; for (const q of screens) {

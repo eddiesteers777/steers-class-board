@@ -115,7 +115,7 @@ export function makeCrew(T, x) {
     function fine(P, half) { const a = wrap(Math.atan2(P.x - A.x, P.z - A.z) - P.yaw) / half, d = Math.hypot(P.x - A.x, P.z - A.z); return d > 172 && d < 300 && ((a > 0.2 && a < 0.84) || (a < -0.3 && a > -0.84)); }
     let met = false;   // false until it has first been seen
     /** The best open place near you, into A.gx, A.gz. */
-    function pick(P, half, spots = SPOTS) { for (let i = 0; i < spots.length; i++) { const u = spots[i][0], a = P.yaw + u * (Math.abs(u) > 1 ? 0.8 : half), d = spots[i][1], a1 = P.x + L.vx * 0.2 - Math.sin(a) * d, b = P.z + L.vz * 0.2 - Math.cos(a) * d; if (land.open(a1, b)) { A.gx = a1; A.gz = b; return true; } } return false; }
+    function pick(P, half, spots = SPOTS) { for (let i = 0; i < spots.length; i++) { const u = spots[i][0], a = P.yaw + u * (Math.abs(u) > 1 ? 0.8 : half), d = spots[i][1], a1 = P.x + L.vx * 0.2 - Math.sin(a) * d, b = P.z + L.vz * 0.2 - Math.cos(a) * d; if (land.open(a1, b) && (!land.clear || land.clear(P.x, P.z, a1, b))) { A.gx = a1; A.gz = b; return true; } } return false; }
     const settle = (P) => { A.run = false; A.late = A.stuck = 0; S.x = P.x; S.z = P.z; S.yaw = P.yaw; }, put = () => { A.x = A.gx; A.z = A.gz; A.vx = A.vz = 0; };
     /** Head for the goal: gain is how eagerly, fx and fz how fast the goal itself is moving. */
     function chase(dt, gain, fx, fz, free) {

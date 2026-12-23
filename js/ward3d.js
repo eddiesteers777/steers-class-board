@@ -16,13 +16,13 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { makeMats, geo } from "./kid3d.js?v=5";
-import { sheet, ground, stand, seen, halos } from "./hallKit.js?v=4";
-import { shade } from "./hallPlace.js?v=8";
-import { W, wardrobe } from "./hallStops.js?v=5";
-import { makeRoom } from "./wardRoom.js?v=6";
-import { makeRacks } from "./wardRacks.js?v=3";
-import { makeShow } from "./wardShow.js?v=6";
-import { around, through, look } from "./wardSee.js?v=3";
+import { sheet, ground, stand, seen, halos } from "./hallKit.js?v=5";
+import { shade } from "./hallPlace.js?v=9";
+import { W, wardrobe } from "./hallStops.js?v=6";
+import { makeRoom } from "./wardRoom.js?v=7";
+import { makeRacks } from "./wardRacks.js?v=4";
+import { makeShow } from "./wardShow.js?v=7";
+import { around, through, look } from "./wardSee.js?v=4";
 const { merge, D2R, clamp } = G, tanD = (a) => Math.tan((a * D2R) / 2);
 /** Everywhere a student's eyes can be in here, or looking in from the hall (x, y, z), and the same places as the mirror sees them. */
 const EYES = [[-W.X + 20, W.X - 20], [50, 190], [300, W.S - 20]], BACK = [EYES[0], EYES[1], [2 * W.S - EYES[2][1], 2 * W.S - EYES[2][0]]];

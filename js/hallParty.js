@@ -1,7 +1,7 @@
 /* Confetti: one draw, asleep when there is none. makeParty(T, o) -> { burst([x, y, z], { n, colors, up, wide }), step(dt), busy, end() }. o: { scene, calm }.
    Little squares, strips and rings of paper. Each one tumbles, slips sideways on the air like real paper, lies down on the floor and fades. */
 import * as G from "./shape3d.js?v=2";
-import { STOPS, facing, isCab, X, Z } from "./hallStops.js?v=5";
+import { STOPS, facing, isCab, bayAt, X, Z, NZ, EAST, WALL } from "./hallStops.js?v=6";
 const { clamp } = G, MOST = 90, N = 18, FALL = 400;   // N: numbers kept for each piece
 
 export function makeParty(T, o) {
@@ -12,7 +12,7 @@ export function makeParty(T, o) {
         vertexShader: "attribute vec4 tone;attribute float kind;varying vec4 q;varying vec2 p;varying float w;void main(){p=uv*2.-1.;w=kind;vec4 a=instanceMatrix*vec4(position,1.);vec3 n=normalize(mat3(instanceMatrix)*normal),e=normalize(cameraPosition-a.xyz),l=vec3(-.2,.76,.62);float d=dot(n,l)*sign(dot(n,e)),h=abs(dot(n,normalize(l+e)));q=vec4(tone.rgb*(.5+.5*max(d,0.)+.14*max(-d,0.))+vec3(1.,.96,.86)*.5*pow(h,26.),tone.a*smoothstep(12.,34.,distance(a.xyz,cameraPosition)));gl_Position=projectionMatrix*viewMatrix*a;}",
         fragmentShader: "varying vec4 q;varying vec2 p;varying float w;void main(){float a=q.a;if(w>.5){float r=length(p),e=fwidth(r)+.01;a*=(1.-smoothstep(1.-e,1.,r))*smoothstep(.46-e,.46,r);}if(a<.02)discard;gl_FragColor=vec4(q.rgb,a);\n#include <colorspace_fragment>\n}" }); m.forceSinglePass = true;
     const x = new T.InstancedMesh(g, m, MOST), M = x.instanceMatrix.array, D = new Float32Array(MOST * N); x.frustumCulled = false; x.renderOrder = 6; x.instanceMatrix.usage = 35048; x.count = 1; M.fill(0); scene.add(x);
-    let live = 0, next = 0, cab = null; x.onAfterRender = () => { if (!live) { x.visible = false; x.count = MOST; } };   // drawn once while empty, so the first burst never waits for the graphics card
+    let live = 0, next = 0, cab = null, B = [6 - X, X - 6, 6 - NZ, Z - 6]; x.onAfterRender = () => { if (!live) { x.visible = false; x.count = MOST; } };   // drawn once while empty, so the first burst never waits for the graphics card
 
     /** One piece, dt seconds later. Paper falls slowly flat and fast on its edge: that is what makes it slip from side to side. */
     function move(i, dt) {
@@ -23,7 +23,7 @@ export function makeParty(T, o) {
         const a = D[k + 6], ca = Math.cos(a), sa = Math.sin(a), px = -Math.sin(D[k + 7]) * sa, pz = Math.cos(D[k + 7]) * sa, thick = 0.1 + 0.9 * Math.min(1, D[k + 9] / 0.5); let vx = D[k + 3], vy = D[k + 4] - FALL * dt, vz = D[k + 5];
         const f = vx * px + vy * ca + vz * pz, kn = 1 / (1 + (thick * FALL * dt) / D[k + 13]), kt = 1 / (1 + (thick * FALL * dt) / 128); vx = (vx - f * px) * kt + f * kn * px; vy = (vy - f * ca) * kt + f * kn * ca; vz = (vz - f * pz) * kt + f * kn * pz;
         D[k + 6] += D[k + 12] * dt * (0.45 + 0.55 * Math.min(1.6, Math.hypot(vx, vy, vz) / 80)); D[k + 7] += D[k + 16] * dt; let nx = D[k] + vx * dt, nz = D[k + 2] + vz * dt; y += vy * dt;
-        if (Math.abs(nx) > X - 6) { nx = clamp(nx, 6 - X, X - 6); vx *= -0.4; } if (Math.abs(nz) > Z - 6) { nz = clamp(nz, 6 - Z, Z - 6); vz *= -0.4; }
+        if (nx < B[0] || nx > B[1]) { nx = clamp(nx, B[0], B[1]); vx *= -0.4; } if (nz < B[2] || nz > B[3]) { nz = clamp(nz, B[2], B[3]); vz *= -0.4; }
         let rest = 0.95 + i * 0.004; if (cab && y < 146) { const dx = nx - cab.x, dz = nz - cab.z, s = cab.b * dx - cab.a * dz, q = cab.a * dx + cab.b * dz; if (Math.abs(s) < cab.w + 3 && q > -36 && q < 38) { if (D[k + 1] >= 142.5 && q < 16) rest = 143; else if (q >= -4) { vx += cab.a * 900 * dt; vz += cab.b * 900 * dt; } else rest = y + 1; } }   // on top of the machine, or off its front
         if (y <= rest) { y = rest; D[k + 14] = 0.001; vx *= 0.35; vz *= 0.35; vy = 0; }
         D[k] = nx; D[k + 1] = y; D[k + 2] = nz; D[k + 3] = vx; D[k + 4] = vy; D[k + 5] = vz; return 1;
@@ -35,7 +35,8 @@ export function makeParty(T, o) {
     const done = () => { x.instanceMatrix.needsUpdate = tone.needsUpdate = true; };
     return {
         burst(at, { n, colors, up, wide }) {
-            if (calm) return; const R = Math.random; cab = null; let ax = 0, az = 0;
+            if (calm) return; const R = Math.random, bay = bayAt(at[0], at[2]); cab = null; B = bay ? [X + WALL + 6, EAST - 6, bay.z0 + 6, bay.z1 - 6] : [6 - X, X - 6, 6 - NZ, Z - 6];   // the walls of the room it is thrown in
+            let ax = 0, az = 0;
             for (const s of STOPS) if (isCab(s) && Math.hypot(s.x - at[0], s.z - at[2]) < 40) { const [a, b] = facing(s.yaw); cab = { x: s.x, z: s.z, a, b, w: 32 }; ax = a; az = b; }
             for (let c = Math.min(Math.round(n * 1.25), MOST); c > 0; c--) {
                 const i = next, k = i * N; next = (next + 1) % MOST; if (!(D[k + 9] >= 0 && D[k + 10])) live++;

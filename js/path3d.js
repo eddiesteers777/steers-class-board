@@ -12,10 +12,10 @@ import * as Buddy from "./buddy.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { makeStage } from "./stage3d.js?v=2";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { halos, sheet } from "./hallKit.js?v=4";
+import { halos, sheet } from "./hallKit.js?v=5";
 import { mapFor, groundOf, onWalk, HOME_R, WALK_W } from "./pathMap.js?v=1";
-import * as I from "./pathIsles.js?v=3";
-import { makeRoom } from "./pathRoom.js?v=3";
+import * as I from "./pathIsles.js?v=4";
+import { makeRoom } from "./pathRoom.js?v=4";
 const { rgb, tint, light, dark, clamp, mixN, smooth, TAU, merge } = G;
 
 const SPEED = 360, RUN = 560, EYE = 92, SHARP = [1.25, 1, 0.75, 0.6];
