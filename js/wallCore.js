@@ -11,6 +11,8 @@
                                o: { 0: line, 1: line, … }, x: words typed on the pad, off: 1 when the page closed }
                              only that student writes it, only the teacher reads it
    database.rules.json has the rules. asg/{code}.wall (a time, or 0) is what tells an open student page to look.
+   Live notes and the bellringer use it too (Dec 22, step 2): the code is the room's, k is "c<check-in>" or "L<ladder>:<problem>",
+   n is -1 (the Remote knows each student by their guest id), and the mark is rooms/{code}.wall.
 ========================================== */
 import * as W from "./padWork.js?v=5";
 
@@ -43,10 +45,12 @@ export function plan(sent, now) {
 export const linesOf = (v) => { const o = (v && v.o) || {}; return Object.keys(o).map(Number).sort((a, b) => a - b).map((i) => o[i]).filter((s) => typeof s === "string"); };
 export const opsOf = (v) => W.decode(linesOf(v));
 
-/** What a tile says about a student: [kind, words]. seen: when their work last changed here; opened: when the wall opened. */
-export function status({ done, pad, seen, opened, now }) {
+/** What a tile says about a student: [kind, words]. seen: when their work last changed here; opened: when the wall opened.
+    flag: what the page already knows instead (Live notes: ["help", "Stuck"], ["done", "Sent"], ["none", "Voting"]); wait: the words with no pad yet. */
+export function status({ done, pad, seen, opened, now, flag, wait }) {
+    if (flag && !(pad && pad.off && flag[0] !== "done")) return flag;
     if (done) return ["done", "Turned in"];
-    if (!pad) return ["none", "Not on a question"];
+    if (!pad) return ["none", wait || "Not on a question"];
     if (pad.off) return ["off", "Left the page"];
     const ms = now - Math.max(seen || 0, opened || 0);
     if (ms >= QUIET_MS) return ["quiet", "Quiet " + Math.floor(ms / 60000) + " min"];
@@ -59,9 +63,9 @@ export function colsFor(n, width, height) {
     for (let c = 1; c <= 8; c++) { const w = (width - (c - 1) * GAP) / c, rows = Math.ceil(n / c); if (w < 150) break; if (rows * (w / 2 + BARS) + (rows - 1) * GAP <= height) return c; }
     return Math.max(1, Math.min(8, Math.floor(width / 260)));
 }
-/** order: "class" (as given), "quiet" (quiet and left first), "q" (by question). */
+/** order: "class" (as given), "quiet" (stuck, quiet and left first), "q" (by question). */
 export function sortTiles(list, order) {
-    const rank = { quiet: 0, off: 1, none: 2, ok: 3, on: 3, done: 4 }, l = list.map((x, i) => ({ x, i }));
+    const rank = { help: -1, quiet: 0, off: 1, none: 2, ok: 3, on: 3, done: 4 }, l = list.map((x, i) => ({ x, i }));
     if (order === "quiet") l.sort((a, b) => rank[a.x.st] - rank[b.x.st] || (a.x.st === "quiet" ? a.x.seen - b.x.seen : 0) || a.i - b.i);
     if (order === "q") l.sort((a, b) => (a.x.k < 0) - (b.x.k < 0) || a.x.k - b.x.k || a.i - b.i);
     return l.map((y) => y.x);

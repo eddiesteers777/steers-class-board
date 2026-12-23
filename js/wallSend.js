@@ -1,12 +1,13 @@
 /* ==========================================
-   Anchor Board — a student's side of the live whiteboard wall (see js/wallCore.js). Used by js/do.js.
+   Anchor Board — a student's side of the live whiteboard wall (see js/wallCore.js). Used by js/do.js, and js/follow.js for
+   Live notes.
    Nothing here runs, and the Realtime Database code isn't even loaded, until the teacher opens the wall
-   (asg/{code}.wall changes). Then new pen lines go up about every second and a half while the student writes, and stop
+   (asg/{code}.wall changes, or rooms/{code}.wall in Live notes). Then new pen lines go up about every second and a half while the student writes, and stop
    when the teacher closes it. It is quiet on every failure: the student's own saved work never depends on it.
      state()  what is on the pad now: { n, p, k, ops, x }, or null (no question open, turned in, closed)
      owner()  the teacher this assignment belongs to; a wall opened by anyone else is ignored
 ========================================== */
-import { SDK, plan } from "./wallCore.js?v=1";
+import { SDK, plan } from "./wallCore.js?v=2";
 
 const EVERY = 1500, FIRST_WAIT = 20000, KEEP = 120000;   // KEEP: stay connected this long after the wall closes, in case it opens again
 export function makeWallSend({ app, url, emulator, state, owner }) {

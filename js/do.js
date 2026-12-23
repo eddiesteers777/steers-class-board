@@ -35,7 +35,7 @@ RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kep
 import { answerBox } from "./answerBox.js?v=14";
 import { createStudentPad } from "./studentPad.js?v=10";
 import * as W from "./padWork.js?v=5";
-import { makeWallSend } from "./wallSend.js?v=1";   // Dec 22 (phase 4): the teacher's live wall of work pads
+import { makeWallSend } from "./wallSend.js?v=2";   // Dec 22 (phase 4): the teacher's live wall of work pads
 import { workCanvas } from "./workPic.js?v=1";   // Dec 22: her own test work, shown on her corrections
 import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer for the teacher's "Check this kid" flags
 import { calcBox } from "./stuCalc.js?v=2";
