@@ -11,7 +11,7 @@
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
 import * as G from "./shape3d.js?v=2";
-import { makeKid, makeCache, bones, KINDS, eyeArt, mouthArt } from "./kid3d.js?v=4";
+import { makeKid, makeCache, bones, KINDS, eyeArt, mouthArt } from "./kid3d.js?v=5";
 const { D2R, TAU, smooth, clamp, add, sub, mul, dot, at, WORLD, turned, frameOf, blendF, rgb } = G;
 
 const JOINTS = 20;
@@ -26,8 +26,8 @@ const Z3 = [0, 0, 0], srgb = (c) => Math.round(255 * Math.pow(clamp(c, 0, 1), 1 
 /* ---------- one small picture per character: the shirt on top, then eyes and mouths ---------- */
 const PIC = 256, CELL = 64;                     // cells 0-3: left eye, right eye, eyes shut, happy eyes; 4-6: their mouth, a big smile, an "oh"
 const cellAt = (i) => [(i % 4) * CELL, PIC / 2 + Math.floor(i / 4) * CELL];
-function picture(o, shirt) {
-    const c = document.createElement("canvas"); c.width = c.height = PIC; const g = c.getContext("2d");
+function picture(o, shirt, px = PIC) {
+    const c = document.createElement("canvas"); c.width = c.height = px; const g = c.getContext("2d"); g.scale(px / PIC, px / PIC);
     if (shirt) g.drawImage(shirt, 0, 0, PIC, PIC / 2 - 4);   // a little gap, so the shirt never bleeds into the eyes below it
     const cell = (i, half, draw) => { const [x, y] = cellAt(i); g.save(); g.beginPath(); g.rect(x, y, CELL, CELL); g.clip(); g.translate(x + CELL / 2, y + CELL / 2); g.scale(CELL / 2 / half, CELL / 2 / half); draw(); g.restore(); };
     cell(0, 6.6, () => eyeArt(g, o.e, 1, 1)); cell(1, 6.6, () => eyeArt(g, o.e, 1, -1)); cell(2, 6.6, () => eyeArt(g, 0, 0, 1)); cell(3, 6.6, () => eyeArt(g, 1, 1, 1));
@@ -37,7 +37,7 @@ function picture(o, shirt) {
 
 /* ---------- a kid built the usual way (js/kid3d.js, coarser), gathered into one mesh ---------- */
 const fake = (kind, extra) => ({ userData: { kind, two: !!(extra && extra.two) }, dispose() {} });   // only the kind of surface is wanted, not a material
-function gather(T, look, cache, fine) {
+function gather(T, look, cache, fine, px) {
     const was = G.detail(fine), o = Buddy.parse(look); let kid;
     try { kid = makeKid(T, fake, look, { cache }); } finally { G.detail(was); }
     const b0 = kid.pose(STAND, 0, Z3); kid.root.updateMatrixWorld(true);
@@ -80,7 +80,7 @@ function gather(T, look, cache, fine) {
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.BufferAttribute(new Float32Array(P), 3)); geo.setAttribute("normal", new T.BufferAttribute(new Int8Array(N), 4, true)); geo.setAttribute("aCol", new T.BufferAttribute(new Uint8Array(C), 4)); geo.setAttribute("aMat", new T.BufferAttribute(new Uint8Array(M), 4, true));
     geo.setAttribute("aJ", new T.BufferAttribute(new Uint8Array(J), 4)); geo.setAttribute("aUv", new T.BufferAttribute(new Float32Array(U), 2)); geo.setIndex(new T.BufferAttribute(count < 65536 ? new Uint16Array(I) : new Uint32Array(I), 1));
-    const pic = picture(o, shirt); kid.dispose();
+    const pic = picture(o, shirt, px); kid.dispose();
     return { geo, pic, bind, extra: extra.map(({ hang, fire, wing }) => ({ hang, fire, wing })), tris: I.length / 3, look: o };
 }
 
@@ -113,9 +113,9 @@ function shadowOf(T, uni) {
 
 export function makeCrowd(T) {
     const cache = makeCache(), small = makeCache(), white = new T.Color(0, 0, 0);
-    /** One character. fine: how finely it's made (0.4 close up, 0.28 in a full room). Its joints are set by set(); where it stands is mesh.position / rotation, up to the page. */
-    function body(look, fine = 0.4) {
-        const g = gather(T, look, fine === 0.4 ? cache : small, fine), tex = new T.CanvasTexture(g.pic); tex.colorSpace = T.SRGBColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 2;
+    /** One character. fine: how finely it's made (0.4 close up, 0.28 in a full room). px: how big its small picture is (256; 512 for a face seen up close). Its joints are set by set(); where it stands is mesh.position / rotation, up to the page. */
+    function body(look, fine = 0.4, px = PIC) {
+        const g = gather(T, look, fine === 0.4 ? cache : small, fine, px), tex = new T.CanvasTexture(g.pic); tex.colorSpace = T.SRGBColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 2;
         const J = new Float32Array(JOINTS * 12); for (let i = 0; i < JOINTS; i++) J[i * 12] = J[i * 12 + 5] = J[i * 12 + 10] = 1;
         const uni = { uJ: { value: J }, uFace: { value: [0, 1, 4, 0] }, uPic: { value: tex }, uFade: { value: 1 }, uGlow: { value: white.clone() } };
         const mat = dress(T, new T.MeshStandardMaterial(), uni), sh = shadowOf(T, uni), mesh = new T.Mesh(g.geo, mat); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = sh;

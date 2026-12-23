@@ -1,32 +1,25 @@
 /* The furniture: the leaderboard and its desk, the Game list, the glowing words and signs on the walls, and the benches and plants.
    furnish(T, x) -> { lbX (the leaderboard's picture mesh), solid ([x, z, how round]: what you can't walk through, besides the machines and the
    leaderboard), paintLb() (new scores, painted in place), flipLb() (repaint it, turning its slats), busy (the slats are turning), tick(dt),
-   me (where the student's character stands, or null), mine(you) and gate(on) (js/hallYours.js: the student's own places and the class game's gate) }.
+   mine(you) and gate(on) (js/hallYours.js: the student's own places and the class game's gate) }.
    x: { scene, mats, C, sh (big picture sheet), ns (neon sheet), ys and yours: [] (the sheet and the signs of js/hallYours.js), put(kind, shape), signs: [], glowSigns: [], board, data, calm, ends: [] }.
    Everything goes into put / signs / glowSigns, so it costs no extra draws. Shading is baked into the colors: undersides, corners and anything
    near the floor are darker. Bulbs' glow and lamp light are pieces of the neon sheet, added to what is behind them. */
 import * as G from "./shape3d.js?v=2";
-import { geo } from "./kid3d.js?v=4";
-import { flat } from "./hallKit.js?v=3";
+import { geo } from "./kid3d.js?v=5";
+import { flat, stand } from "./hallKit.js?v=4";
 import { UP, sweep, slab, face, edge, pad, along, block, bulb } from "./hallShapes.js?v=3";
-import { paintBoard, makeFlip, BW, BH } from "./hallBoard.js?v=3";
-import { boards, neon, neonLogo, lights } from "./hallSigns.js?v=3";
-import { stop, DRESS, MATH, midRow, X, Z } from "./hallStops.js?v=3";
-import { furnishYours } from "./hallYours.js?v=3";
+import { paintBoard, makeFlip, BW, BH } from "./hallBoard.js?v=4";
+import { boards, neon, neonLogo, lights } from "./hallSigns.js?v=4";
+import { STOPS, stop, DRESS, MATH, midRow, X, Z } from "./hallStops.js?v=4";
+import { furnishYours } from "./hallYours.js?v=4";
 const { rgb, tint, light, surf, ell, tube, lathe, place, turned, frameOf, WORLD, mul, cross, D2R, smooth, clamp } = G;
 
 export function furnish(T, x) {
     const { scene, C, sh, ns, put, glowSigns, ends, data } = x, B = boards(sh, data, x.board.off), white = [1, 1, 1], solid = [], navy = tint(C.nv, C.bl, 0.4), steel = rgb("#9FB4CE"), cream = rgb("#FFF6DF"), warm = light(C.am, 0.42);
-    const N = { skill: neon(ns, "Skill games", "#F2B33D", 500, 110, 74), boardg: neon(ns, "Board games", "#7FC4FF", 500, 110, 74), logo: neonLogo(ns, 300) }, E = lights(ns);
+    const N = { skill: neon(ns, "Skill games", "#F2B33D", 500, 110, 74), boardg: neon(ns, "Board games", "#7FC4FF", 500, 110, 74), logo: !STOPS.some((s) => s.id === "ward") && neonLogo(ns, 300) }, E = lights(ns);
     /** Everything for one stop is made at 0 facing +z, then stood in its place. */
-    const kit = (s, yaw = s.yaw, signs = x.signs) => {
-        const F = turned(WORLD, [0, yaw, 0]), O = [s.x, 0, s.z], g = (q) => (q.done ? q.done() : q), me = {
-            F, O, put: (k, q, o = [0, 0, 0], F2 = WORLD) => put(k, place(place(g(q), o, F2), O, F)), sign: (q, o = [0, 0, 0], F2 = WORLD) => signs.push(place(place(g(q), o, F2), O, F)), lit: (q, o = [0, 0, 0], F2 = WORLD) => glowSigns.push(place(place(g(q), o, F2), O, F)),
-            /** A flat picture facing you, its middle at o. */
-            pic(uv, o, w, h, col = white, F2 = WORLD) { const f = flat(); f.quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0], col, { uv }); me.sign(f, o, F2); },
-            glow(uv, o, w, h, F2 = WORLD) { const f = flat(); f.quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0], white, { uv }); me.lit(f, o, F2); },
-        }; return me;
-    };
+    const kit = (s, yaw = s.yaw, signs = x.signs) => stand(s, yaw, { put, signs, lit: glowSigns });
     /** Neon words on their own dark panel with a thin rail behind, so they read against the wall. */
     const words = (K, uv, o, w, h) => { K.put("cloth", slab(w + 10, h + 4, 3, 9, (a, b, z) => mul(C.nv, z > 2 ? 0.34 : 0.6), 0.8, 3), [o[0], o[1], o[2] - 4]); K.glow(uv, [o[0], o[1], o[2]], w, h); };
 
@@ -85,11 +78,11 @@ export function furnish(T, x) {
     DRESS.forEach((d) => (d.k === "bench" ? seat : plant)(d));
 
     /* ---------- what glows on the walls: the words over each row, the ring anchor over the doors, and four math signs ---------- */
-    words(kit({ x: 12 - X, z: midRow(-1) }, 90), N.skill, [0, 234, 0], 200, 44); words(kit({ x: X - 12, z: midRow(1) }, -90), N.boardg, [0, 234, 0], 200, 44); kit({ x: 0, z: Z - 6 }, 180).glow(N.logo, [0, 224, 0], 84, 84);
+    words(kit({ x: 12 - X, z: midRow(-1) }, 90), N.skill, [0, 234, 0], 200, 44); words(kit({ x: X - 12, z: midRow(1) }, -90), N.boardg, [0, 234, 0], 200, 44); if (N.logo) kit({ x: 0, z: Z - 6 }, 180).glow(N.logo, [0, 224, 0], 84, 84);
     for (const [t, x2, y, z, c] of MATH) {   // glass tubes on little stand-offs, bent by hand
         const K = kit({ x: x2 - Math.sign(x2) * 7, z }, x2 < 0 ? 90 : -90), hot = light(rgb(c), 0.35), rod = (a, b) => { K.put("glow", tube([[a[0], y + a[1], 0], [b[0], y + b[1], 0]], 2.1, hot, { nu: 6, nv: 1 })); for (const q of [a, b]) K.put("metal", tube([[q[0] * 0.8, y + q[1] * 0.8, -1.4], [q[0] * 0.8, y + q[1] * 0.8, -4.4]], 0.8, steel, { nu: 5, nv: 1, caps: false })); };
         if (t === "\u00D7") { rod([-15.5, -15.5], [15.5, 15.5]); rod([-15.5, 15.5], [15.5, -15.5]); } else { rod([-21, 0], [21, 0]); if (t === "+") rod([0, -21], [0, 21]); if (t === "\u00F7") for (const q of [14.5, -14.5]) K.put("glow", ell([0, y + q, 0], [4.2, 4.2, 2.6], hot, { nu: 10, nv: 6 })); }
     }
     const Y = furnishYours(T, { ...x, kit: (s, yaw) => kit(s, yaw, x.yours), words, solid, lights: E });
-    return { lbX, solid, me: Y.me, mine: Y.mine, gate: Y.gate, paintLb() { flip.now(); lbK = 1; paintLb(); }, flipLb() { flip.now(); lbK = x.calm ? 1 : 0; paintLb(); }, get busy() { return lbK < 1; }, tick(dt) { if (lbK < 1) { lbK = Math.min(1, lbK + dt / 0.85); paintLb(); } } };
+    return { lbX, solid, mine: Y.mine, gate: Y.gate, paintLb() { flip.now(); lbK = 1; paintLb(); }, flipLb() { flip.now(); lbK = x.calm ? 1 : 0; paintLb(); }, get busy() { return lbK < 1; }, tick(dt) { if (lbK < 1) { lbK = Math.min(1, lbK + dt / 0.85); paintLb(); } } };
 }

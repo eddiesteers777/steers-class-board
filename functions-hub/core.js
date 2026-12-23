@@ -361,6 +361,10 @@ export function cleanPath(raw, items) {
     { <period>: true } for each period with the Arcade off. On unless the teacher turned it off. */
 export const arcOn = (teach, per) => !(teach && teach.arcOff && typeof teach.arcOff === "object" && teach.arcOff[per] === true);
 export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
+/** Dec 22 (Eddie: "close that room off so kids don't get distracted"): hubTeach/{uid}.wardOff holds { <period>: true } for each
+    period with the Wardrobe (the Store and Make it yours) closed. Open unless the teacher closed it. */
+export const wardOn = (teach, per) => !(teach && teach.wardOff && typeof teach.wardOff === "object" && teach.wardOff[per] === true);
+export const wardOffOf = (teach) => { const o = {}; const a = teach && teach.wardOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
 export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
 /** Dec 18: the board games and the most each board's best can be (rows on one 10 × 16 grid, kept to 99; a 4 × 4 merge
     board's biggest tile is 2^17; an 8 × 8 Safe Grid has 54 safe squares). GAME_PRACTICE earns the full 5 a right answer. */
@@ -930,7 +934,7 @@ export function tkWear(tkIn, kind, id) {
    Arcade; their names pop up on the board. The teacher taps Start: everyone who joined gets the same countdown and a
    one-minute run starts on every Chromebook at once. Each run saves as soon as it ends, so the hits land on the boss
    together. One small document: teacher/{uid}/settings/go-{period} = { o: opened ms, set, at: start ms or 0, in: [names] }.
-   The teacher writes o, set and at; the hub server adds names to in. js/togetherCore.js is the board's copy of tgState. */
+   The teacher writes o, set and at; the hub server adds names to in, and wd (Dec 22: false while the Wardrobe is closed, see hub.js goOf). js/togetherCore.js is the board's copy of tgState. */
 export const TG = { life: 20 * 60e3, max: 60, run: 60e3, tail: 30e3, lead: 10e3 };
 /** Where a class game stands at time t: none | lobby | count | run | done. */
 export function tgState(doc, t) {

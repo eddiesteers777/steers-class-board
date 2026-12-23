@@ -17,7 +17,7 @@ import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import { mountBuddyLobby } from "./buddyLobby.js?v=6";   // Dec 18: the class waiting room (walk around before the game)
+import { mountBuddyLobby } from "./buddyLobby.js?v=7";   // Dec 18: the class waiting room (walk around before the game)
 import { makeWallSend } from "./wallSend.js?v=3";   // Dec 22 (phase 4, step 3): the teacher's live wall of whiteboards
 import { createStudentPad } from "./studentPad.js?v=10";   // Dec 22: the same whiteboard as assignments and Live notes
 import { withFigures } from "./figures.js?v=4";
@@ -189,7 +189,7 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=8").then((m) => {
+    import("./arenaPlay.js?v=9").then((m) => {
         m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard, clock: hearClock, pad, fitQ });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });

@@ -9,13 +9,13 @@
 import * as T from "./vendor/three.min.js?v=3";
 import * as G from "./shape3d.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import { geo } from "./kid3d.js?v=4";
+import { geo } from "./kid3d.js?v=5";
 import { makeStage } from "./stage3d.js?v=2";
-import { makeCrowd, jog } from "./crowd3d.js?v=2";
-import { halos, sheet } from "./hallKit.js?v=3";
+import { makeCrowd, jog } from "./crowd3d.js?v=3";
+import { halos, sheet } from "./hallKit.js?v=4";
 import { mapFor, groundOf, onWalk, HOME_R, WALK_W } from "./pathMap.js?v=1";
-import * as I from "./pathIsles.js?v=2";
-import { makeRoom } from "./pathRoom.js?v=2";
+import * as I from "./pathIsles.js?v=3";
+import { makeRoom } from "./pathRoom.js?v=3";
 const { rgb, tint, light, dark, clamp, mixN, smooth, TAU, merge } = G;
 
 const SPEED = 360, RUN = 560, EYE = 92, SHARP = [1.25, 1, 0.75, 0.6];
@@ -25,23 +25,23 @@ const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const sheet2 = (lie) => { const g = new T.BufferGeometry(), P = lie ? [-1, 0, 1, 1, 0, 1, -1, 0, -1, 1, 0, -1] : [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]; g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); return g; };
 
 /* ---------- light, worked out once a corner instead of once a dot: what keeps a school Chromebook smooth ---------- */
-const LAMPS = 5;
+export const LAMPS = 5;
 /** What every surface out here shares: the sun, the sky, the haze far away, and the few lit lamps nearest the student. */
-const air = () => ({ sunD: { value: new T.Vector3(0, 1, 0) }, sunC: { value: new T.Color() }, skyC: { value: new T.Color() }, lowC: { value: new T.Color() }, fogC: { value: new T.Color() }, fogA: { value: 1500 }, fogB: { value: 6200 }, lampP: { value: Array.from({ length: LAMPS }, () => new T.Vector3(0, -9999, 0)) }, lampK: { value: new Array(LAMPS).fill(0) } });
+export const air = () => ({ sunD: { value: new T.Vector3(0, 1, 0) }, sunC: { value: new T.Color() }, skyC: { value: new T.Color() }, lowC: { value: new T.Color() }, fogC: { value: new T.Color() }, fogA: { value: 1500 }, fogB: { value: 6200 }, lampP: { value: Array.from({ length: LAMPS }, () => new T.Vector3(0, -9999, 0)) }, lampK: { value: new Array(LAMPS).fill(0) } });
 const PLACED = "vec4 P=vec4(position,1.);vec3 N=normal;\n#ifdef USE_INSTANCING\nP=instanceMatrix*P;N=mat3(instanceMatrix)*N;\n#endif\nvec4 w=modelMatrix*P;vec4 e=viewMatrix*w;gl_Position=projectionMatrix*e;", HAZE = "f=clamp((-e.z-fogA)/(fogB-fogA),0.,1.);f=f*f*(3.-2.*f);";
 /** Matte ground, wood, stone and leaves. */
-const lands = (A) => new T.ShaderMaterial({ uniforms: A, vertexShader: `attribute vec3 color;uniform vec3 sunD,sunC,skyC,lowC;uniform vec3 lampP[${LAMPS}];uniform float lampK[${LAMPS}];uniform float fogA,fogB;varying vec3 c;varying float f;
+export const lands = (A) => new T.ShaderMaterial({ uniforms: A, vertexShader: `attribute vec3 color;uniform vec3 sunD,sunC,skyC,lowC;uniform vec3 lampP[${LAMPS}];uniform float lampK[${LAMPS}];uniform float fogA,fogB;varying vec3 c;varying float f;
 void main(){${PLACED}vec3 n=normalize(mat3(modelMatrix)*N);vec3 l=mix(lowC,skyC,n.y*.5+.5)+sunC*max(0.,dot(n,sunD));
 for(int i=0;i<${LAMPS};i++){vec3 d=lampP[i]-w.xyz;float r=length(d);l+=vec3(1.,.62,.26)*lampK[i]*(.35+.65*max(0.,dot(n,d/r)))/(1.+r*r*.00009);}
 c=color*l;${HAZE}}`, fragmentShader: "varying vec3 c;varying float f;uniform vec3 fogC;void main(){gl_FragColor=vec4(mix(c,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
 /** Things that shine by themselves. */
-const glowing = (A) => new T.ShaderMaterial({ uniforms: A, vertexShader: `attribute vec3 color;uniform float fogA,fogB;varying vec3 c;varying float f;void main(){${PLACED.replace("N=mat3(instanceMatrix)*N;", "")}c=color;${HAZE}f*=.7;}`, fragmentShader: "varying vec3 c;varying float f;uniform vec3 fogC;void main(){gl_FragColor=vec4(mix(c,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
+export const glowing = (A) => new T.ShaderMaterial({ uniforms: A, vertexShader: `attribute vec3 color;uniform float fogA,fogB;varying vec3 c;varying float f;void main(){${PLACED.replace("N=mat3(instanceMatrix)*N;", "")}c=color;${HAZE}f*=.7;}`, fragmentShader: "varying vec3 c;varying float f;uniform vec3 fogC;void main(){gl_FragColor=vec4(mix(c,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
 /** Painted signs. */
-const painted = (A, map) => new T.ShaderMaterial({ uniforms: Object.assign({ pic: { value: map } }, A), vertexShader: `uniform float fogA,fogB;varying vec2 q;varying float f;void main(){${PLACED}q=uv;${HAZE}}`, fragmentShader: "varying vec2 q;varying float f;uniform vec3 fogC;uniform sampler2D pic;void main(){gl_FragColor=vec4(mix(texture2D(pic,q).rgb,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
+export const painted = (A, map) => new T.ShaderMaterial({ uniforms: Object.assign({ pic: { value: map } }, A), vertexShader: `uniform float fogA,fogB;varying vec2 q;varying float f;void main(){${PLACED}q=uv;${HAZE}}`, fragmentShader: "varying vec2 q;varying float f;uniform vec3 fogC;uniform sampler2D pic;void main(){gl_FragColor=vec4(mix(texture2D(pic,q).rgb,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
 
 /* ---------- the sky and the sea ---------- */
 /** The sky over the water: night at the start, the first light of morning as the student gets ready. dawn: 0 to 1. */
-function heaven(R = 9000) {
+export function heaven(R = 9000) {
     const n = 40, m = 18, P = [], C = [], Ix = [], els = Array.from({ length: m + 1 }, (_, j) => -0.06 + Math.pow(j / m, 1.5) * 1.06);
     for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (TAU * i) / n, y = els[j], r = Math.sqrt(Math.max(0, 1 - y * y)); P.push(Math.sin(a) * r * R, y * R, -Math.cos(a) * r * R); C.push(0, 0, 0); }
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; Ix.push(a, b, c, b, d, c); }
@@ -59,7 +59,7 @@ function heaven(R = 9000) {
     }, end() { g.dispose(); mat.dispose(); sg.dispose(); sm.dispose(); } };
 }
 /** The water: one big sheet with slow bright lines on it, the color of the sky far away. */
-function water(A) {
+export function water(A) {
     const g = sheet2(true);
     const u = { t: { value: 0 }, far: { value: new T.Color() }, near: { value: new T.Color(...rgb("#0E2A5E")) }, glint: { value: new T.Color(...rgb("#8FB9F2")) }, eye: { value: new T.Vector3() }, fogA: A.fogA, fogB: A.fogB };
     const m = new T.ShaderMaterial({ uniforms: u, vertexShader: "varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}",

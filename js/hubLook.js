@@ -8,7 +8,7 @@
    (functions-hub/core.js cleanLookFor) and keeps it with their game record, so Vault Raid starts in it too.
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
-import * as C3 from "./char3d.js?v=3";
+import * as C3 from "./char3d.js?v=4";
 
 /** The waiting room's tabs: [name, [part keys]]. */
 export const PART_TABS = [["Hair", ["h", "c"]], ["Face", ["e", "m", "s"]], ["Top", ["t", "u"]], ["Bottoms", ["b", "v"]], ["Shoes", ["f", "w"]], ["Hat", ["a", "k"]], ["Glasses", ["g"]], ["Back", ["x"]]];

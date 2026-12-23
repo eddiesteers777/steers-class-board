@@ -11,7 +11,7 @@
 ========================================== */
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import * as C3 from "./char3d.js?v=3";
+import * as C3 from "./char3d.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };

@@ -34,7 +34,7 @@ function boot() {
     if (st !== "idle") return; st = "loading";
     const go = async () => {
         if (!can()) { st = "off"; when.length = 0; return; }
-        try { const m = await import("./buddy3d.js?v=3"); m.start(gone); api = m; st = "on"; when.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); }
+        try { const m = await import("./buddy3d.js?v=4"); m.start(gone); api = m; st = "on"; when.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); }
         catch (e) { console.warn("3D character not loaded:", e); st = "off"; when.length = 0; }   // offline, or an old browser: the drawing stays
     };
     if (typeof requestIdleCallback === "function") requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 600);

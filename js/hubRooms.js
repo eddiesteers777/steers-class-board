@@ -16,7 +16,7 @@
    ctx: { call(op, data) (op rOpen | rJoin | room | rStart | rScore | rLeave), blitz (js/hubBlitz.js), nm, lk(), redraw(),
           el, btn, icon }
 ========================================== */
-import { GROUPS, shortName } from "./hubBlitz.js?v=11";
+import { GROUPS, shortName } from "./hubBlitz.js?v=12";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 

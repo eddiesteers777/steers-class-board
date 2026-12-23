@@ -10,7 +10,7 @@
 import * as R from "./mastCore.js?v=1";
 import * as C from "./mastCourse.js?v=1";
 import { loadArt, makeWorld, makeClimbers, makeBits } from "./mastWorld.js?v=1";
-import { makeKids } from "./wickKids.js?v=2";
+import { makeKids } from "./wickKids.js?v=3";
 import { soloGame, lineIcon } from "./soloGame.js?v=1";
 
 const LAB = typeof window !== "undefined" && (!!window.__wickLab || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));

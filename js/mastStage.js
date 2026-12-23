@@ -7,7 +7,7 @@
 import * as C from "./mastCourse.js?v=1";
 import * as R from "./mastCore.js?v=1";
 import { loadArt, makeWorld, makeClimbers, makeBits, LOOKS } from "./mastWorld.js?v=1";
-import { makeKids } from "./wickKids.js?v=2";
+import { makeKids } from "./wickKids.js?v=3";
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, SHOT_S = 8;
 let V = null;   // the picture, kept while the board redraws round it

@@ -18,7 +18,7 @@ export function mountArenaPlay(api) { U = api; }
 
 /* Dec 21: Wickwood; Dec 23: Crow's Nest. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js), and is loaded only for its own game. */
 const OWN = {
-    wick: { load: () => import("./wickPlay.js?v=4"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
+    wick: { load: () => import("./wickPlay.js?v=5"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
     mast: { load: () => import("./mastPlay.js?v=1"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
 };
 let WK = null;

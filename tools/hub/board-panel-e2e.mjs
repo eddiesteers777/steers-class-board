@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.
 let n = 0; const ok = (name) => { n++; console.log("ok " + n + " - " + name); };
 const server = http.createServer((req, res) => {
     const u = decodeURIComponent(new URL(req.url, "http://x").pathname);
-    if (u === "/__t.html") { res.writeHead(200, { "Content-Type": "text/html" }); res.end('<!doctype html><link rel="stylesheet" href="/css/board.css?v=60"><link rel="stylesheet" href="/css/panels.css"><body style="background:#0B2559;padding:20px"><div id="host" style="width:420px"></div>'); return; }
+    if (u === "/__t.html") { res.writeHead(200, { "Content-Type": "text/html" }); res.end('<!doctype html><link rel="stylesheet" href="/css/board.css?v=64"><link rel="stylesheet" href="/css/panels.css"><body style="background:#0B2559;padding:20px"><div id="host" style="width:420px"></div>'); return; }
     const f = path.join(ROOT, u); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { "Content-Type": f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "application/octet-stream" }); fs.createReadStream(f).pipe(res);
 });

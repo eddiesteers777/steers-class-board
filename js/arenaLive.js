@@ -778,7 +778,7 @@ function feedBox(d) {
 let WS = null, wsLoading = null;
 /** The board's Wickwood picture, loaded the first time it's needed. */
 function wickPlayStage(body, d) {
-    if (!WS) { if (!wsLoading) wsLoading = import("./wickStage.js?v=2").then((m) => { WS = m; A().redraw(); }, () => { wsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Lighting the lamps…")); body.append(e); return; }
+    if (!WS) { if (!wsLoading) wsLoading = import("./wickStage.js?v=3").then((m) => { WS = m; A().redraw(); }, () => { wsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Lighting the lamps…")); body.append(e); return; }
     body.append(WS.wickStage(d, { top: [clockBox()], foot: [feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }));
 }
 let MS = null, msLoading = null;

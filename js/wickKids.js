@@ -6,7 +6,7 @@
    The pictures are made a few at a time, between frames, so the game never waits for them.
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
-import { can as can3d } from "./char3d.js?v=3";
+import { can as can3d } from "./char3d.js?v=4";
 
 const EL = (42 * Math.PI) / 180, WIDE = 92, TALL = 112, FOOT = 92;   // a picture's size and where the feet are, in map steps
 const WAYS = [0, 45, 90, 135, 180];                                  // toward us, then turning to the right, to away
@@ -27,7 +27,7 @@ let T = null, K = null, loading = null;
 /** The 3D pieces, loaded once. Null when this device can't. */
 function engine() {
     if (loading) return loading;
-    loading = !can3d() ? Promise.resolve(null) : Promise.all([import("./vendor/three.min.js?v=3"), import("./stage3d.js?v=2"), import("./crowd3d.js?v=2")]).then(([t, s, c]) => {
+    loading = !can3d() ? Promise.resolve(null) : Promise.all([import("./vendor/three.min.js?v=3"), import("./stage3d.js?v=2"), import("./crowd3d.js?v=3")]).then(([t, s, c]) => {
         T = t; const cv = document.createElement("canvas"), S = s.makeStage(T, cv, { shadows: false }), cam = new T.PerspectiveCamera(20, 1, 1, 3000);
         const view = (v) => { if (cam.v === v) return; cam.v = v; cam.position.set(0, Math.sin(v.el) * 900, Math.cos(v.el) * 900); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); };
         cam.updateProjectionMatrix = () => { const v = cam.v; if (!v) return; cam.projectionMatrix.makeOrthographic(-WIDE / 2, WIDE / 2, v.foot, v.foot - v.tall, 1, 3000, 2000, false); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); };
