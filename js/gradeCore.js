@@ -22,7 +22,7 @@
             std, off (true = shown but not counted), xc (true = extra credit: points earned add, points possible don't),
             scl: { "<period>": { top: 0..1, at } } (scaled to the top score in that period, see scaleOf), at }
 ========================================== */
-import { matchRoster } from "./progress.js?v=6";
+import { matchRoster } from "./progress.js?v=7";
 
 /* Eddie's syllabus (2026-27) names these three categories and gives no percentages, so weights start blank.
    With no weights set, the grade is total points; once any weight is set, it is a weighted average. */
@@ -310,6 +310,7 @@ export const srcKey = (src) => (src.k === "asg" ? "asg:" + src.id : src.k === "d
  * asgIndex: the Assignments list (asg/index); dataIndex: Class Data's list (data/index imports).
  * Class Data sets with the same title and date in different periods become one candidate (one column in each period).
  * Assignment results already reach Class Data as source "Assignment": those are offered once, as the assignment.
+ * Bellringer scores from Live notes (kind "bell", js/bellScores.js, Dec 22) are for Student Progress only: never offered.
  */
 export function candidates(asgIndex, dataIndex, items, skip, setup) {
     const have = new Set(items.map((it) => srcKey(it.src || {})).concat(skip || []));
@@ -321,7 +322,7 @@ export function candidates(asgIndex, dataIndex, items, skip, setup) {
         out.push({ src, title: a.title || "Assignment", date, periods: a.periods || [], kind: a.xc ? "Extra credit" : a.type === "practice" ? "Practice" : a.type === "quiz" ? "Quiz" : "Test", from: "Assignments", cat: a.cat && setup.cats.some((c) => c.id === a.cat) ? a.cat : guessCat({ type: a.type, title: a.title }, setup), at: a.at || 0, xc: !!a.xc, pts: a.xc ? XC_PTS : 0 });
     });
     const groups = new Map();
-    (dataIndex || []).filter((m) => m && m.id && m.source !== "Assignment" && !linkedImp.has(m.id) && m.period).forEach((m) => {
+    (dataIndex || []).filter((m) => m && m.id && m.source !== "Assignment" && m.kind !== "bell" && !linkedImp.has(m.id) && m.period).forEach((m) => {
         const k = String(m.title || "").trim().toLowerCase() + "|" + day(m.date);
         if (!groups.has(k)) groups.set(k, { title: m.title || "Class Data set", date: day(m.date) || isoDay(m.at), ids: {}, source: m.source || "", at: m.at || 0 });
         const g = groups.get(k); if (!g.ids[m.period]) g.ids[m.period] = m.id;

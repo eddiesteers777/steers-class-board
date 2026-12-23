@@ -32,7 +32,7 @@ const UPIC = { l: "lamp", p: "pack", j: "jar", b: "boot" };
 
 /** One student's game. U: what js/arenaPlay.js lends, plus board(next) -> stop: hears the scoreboard. Returns { el, view(m), stop() }. */
 export function mountWick(U, m0) {
-    const { el, btn, ST } = U, root = el("div", "wk"), canvas = el("canvas", "wkmap"); root.append(canvas);
+    const { el, btn, ST } = U, root = el("div", "wickg"), canvas = el("canvas", "wkmap"); root.append(canvas);
     canvas.tabIndex = 0; canvas.setAttribute("role", "application"); canvas.setAttribute("aria-label", "Wickwood. Arrow keys or a tap on the ground to walk. E to answer, or to open the Workshop.");
     let m = m0, qs = (m.qs || []).map(W.show), dead = false, S = null, list = [], base = 0, first = true, saved = Date.now(), over = false, sentN = -1, cut = false, away = false, tries = 0, pending = 0, rz = +m.rz || 0, look = { until: 0, run: 0, q: -1 };   // look: after a miss, how long the answer stays up
     root.setAttribute("aria-live", "off");

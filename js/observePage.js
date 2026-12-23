@@ -12,7 +12,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as K from "./captureCore.js?v=3";
 import { okToken } from "./observeCore.js?v=1";
 import { cleanPeriod } from "./seats.js?v=7";
-import { el, btn, kept, fmtDay, makeKit, makeQueue } from "./evidenceKit.js?v=1";
+import { el, btn, kept, fmtDay, makeKit, makeQueue } from "./evidenceKit.js?v=2";
 import { makeCapture } from "./evidenceCapture.js?v=3";
 
 const $ = (id) => document.getElementById(id), status = (t, s) => { const n = $("status"); if (n.textContent !== t) n.textContent = t; n.dataset.state = s || "wait"; };

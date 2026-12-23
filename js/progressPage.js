@@ -11,7 +11,7 @@
    ?demo fills a this-tab store with made-up students (js/progressDemo.js) and saves nothing.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=6";
+import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=7";
 import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=68";
 import * as R from "./readiness.js?v=1";
@@ -22,7 +22,7 @@ import * as FB from "./foundBank.js?v=2";
 import * as FT from "./foundational.js?v=2";
 import * as AF from "./acapFormats.js?v=5";
 import { catchUp } from "./asgSync.js?v=38";
-import { matchRoster } from "./progress.js?v=6";
+import { matchRoster } from "./progress.js?v=7";
 import { perKey } from "./profileCore.js?v=2";
 import { shortNames, mathText } from "./vaultCore.js?v=80";
 import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a graph in a question or an answer is drawn, not shown as [[graph …]]
@@ -149,7 +149,7 @@ export async function mountProgress() {
         [...$("views").children].forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.v === S.view)); b.setAttribute("aria-selected", String(b.dataset.v === S.view)); });
         const out = $("out");
         if (D.index == null || D.pindex == null || [...D.imports.values()].some((x) => x === null)) { out.replaceChildren(skeleton()); return; }
-        const M = model(), withData = M.P.students.filter((r) => r.sets.length || r.effort.games || r.games.played);
+        const M = model(), withData = M.P.students.filter((r) => r.sets.length || r.stds.length || r.effort.games || r.games.played);   // stds: bellringers alone are data too (Dec 22)
         out.replaceChildren();
         const oldOrder = document.getElementById("pgOrderF"); if (oldOrder) oldOrder.remove();   // Dec 5 audit: Order lives in the settings row only on Students
         if (!(D.rosters[S.period] || []).length) out.appendChild(empty("No class list for " + S.period + " period yet.", "Progress joins every score to a roster name. Add the class on the Rosters page first.", "Open Rosters", "rosters.html"));
@@ -158,7 +158,8 @@ export async function mountProgress() {
     }
     function skeleton() { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; }   // hoisted: a period or view tap during sign-in draws before this line runs
     function empty(h, p, label, href) { const box = el("div", "pgEmpty"); box.append(el("h2", null, h), el("p", null, p)); const a = el("a", "btn go", label); a.href = href; box.appendChild(a); return box; }
-    const stdLine = (M, code) => { if (FB.isFoundational(code)) return "Foundational: " + FB.nameOf(code); const s = M.std(code); return s ? s.text : ""; };   // Dec 5: the full standard, not cut mid-phrase
+    const stdLine = (M, code) => { if (FB.isFoundational(code)) return "Foundational: " + FB.nameOf(code); const s = M.std(code) || anyStd(code); return s ? s.text : ""; };   // Dec 5: the full standard, not cut mid-phrase
+    const anyStd = (code) => Object.values(STANDARDS).flatMap((c) => c.standards || []).find((s) => s.code === code);   // Dec 22: bellringers often go back a grade ("7.9" in an 8th grade class)
     const chip = (text, cls) => el("span", "pgChip " + (cls || ""), text);
     const nameBtn = (M, s) => { const b = el("button", "pgName", s); b.type = "button"; b.onclick = () => openKid(M, s); return b; };
 
