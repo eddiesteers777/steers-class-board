@@ -38,6 +38,7 @@ import { makeGlow } from "./hallGlow.js?v=5";
 import { makeTickets } from "./hallTickets.js?v=9";
 import { makeParty } from "./hallParty.js?v=5";
 import { makeCrew } from "./hallCrew.js?v=4";
+import { onlySeen } from "./onlySeen.js?v=1";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
 
 export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
@@ -104,6 +105,7 @@ async function build(box, o, way) {
     await breathe(0.72); const glow = makeGlow(T, { scene, C, calm, pick: o.data.pick, bn: BN, open: !!o.data.open }); ends.push(() => glow.end());
     const party = makeParty(T, { scene, calm }), tickets = makeTickets(T, { scene, calm, floor: fm, done(s) { const [a, b] = facing(s.yaw); bump(s.id, 0.04); glow.flash(s.id, 1); party.burst([s.x + a * 10, 150, s.z + b * 10], { n: 60, colors: [rgb(s.c), C.am, [1, 1, 1]], up: 170, wide: 130 }); } }); ends.push(() => { tickets.end(); party.end(); });
     await breathe(0.75); ren.shadowMap.autoUpdate = false; const places = makePlaces(T, { scene, ren, C, mats, paint, posterRects, mirrorAll, calm }); ends.push(() => places.end()); await places.build(() => breathe(0.76)); await breathe(0.78); const rig = makeRig(T, { S, scene, ren, C }); rig.look();
+    const only = onlySeen(T, { round: [0, 0] }); only.all(scene, (x) => x.material.isShaderMaterial && !screens.some((q) => q.m === x.material)); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
     // a ring on the floor where a tap sends you
     const rg = geo(T, merge([ring([0, 0, 0], WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), ring([0, 0, 0], WORLD, 8, 0.9, C.lt, { nu: 5, nv: 24 })])), rm = new T.Mesh(rg, mats("glow")); rm.visible = false; scene.add(rm); ends.push(() => rg.dispose());
 
@@ -433,6 +435,6 @@ async function build(box, o, way) {
         ren.shadowMap.needsUpdate = false; ren.setViewport(0, 0, 1, 1); for (const q of all) q[0].visible = false; i = 0; for (const x of things.values()) { await breathe(0.9 + (0.06 * i++) / things.size); x.visible = true; ren.render(scene, cam); x.visible = false; } for (const [x, v] of all) x.visible = v;
         await done(0.96); ren.shadowMap.needsUpdate = true; draw(0.016); await done(0.98);
     } else draw(0.016);
-    if (o.progress) o.progress(1); opened = true; if (!o.manual) raf = requestAnimationFrame(tick);
+    if (o.progress) o.progress(1); opened = true; only.on(true); if (!o.manual) raf = requestAnimationFrame(tick);
     return api;
 }
