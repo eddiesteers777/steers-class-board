@@ -56,7 +56,8 @@ const ACCOUNT_LOCAL_STORAGE_PREFIXES = [
 // Which lessons an account sees, and a new teacher's setup (js/contentPack.js). Cleared on sign-out and account switch
 // so a stale "starter" can never carry into another session (Nov 23). Kept out of hasLegacyAccountState(): their
 // presence alone must not trigger the clear-and-reload that an account switch does.
-const ACCOUNT_CACHE_PREFIXES = ["focal-pack:", "focal-setup:", "anchor-cal:", "anchor-access:", "anchor-plan:"];
+// anchor-bell: bellringer scores waiting to be saved (js/liveNotes.js, Dec 22). They hold first names, so they leave with the account.
+const ACCOUNT_CACHE_PREFIXES = ["focal-pack:", "focal-setup:", "anchor-cal:", "anchor-access:", "anchor-plan:", "anchor-bell:"];
 
 const ACCOUNT_SESSION_STORAGE_KEYS = [
     "school-role-reloaded",

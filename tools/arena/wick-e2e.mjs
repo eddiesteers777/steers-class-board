@@ -84,7 +84,7 @@ const host = async () => rtj("rooms/" + code + "/s/_host");
 await until(async () => { const g = await host(); return g && Object.keys(g.players).length === KIDS; }, 15000, "all students in");
 await R.screenshot({ path: OUT + "/" + tag + "-remote-lobby.png" });
 await R.click("#livePanel button:has-text('Start the game')");
-const started = (pg) => pg.waitForFunction(() => { const w = document.querySelector(".wk"); return w && w.wick && w.wick.state().S; }, null, { timeout: 30000 });
+const started = (pg) => pg.waitForFunction(() => { const w = document.querySelector(".wickg"); return w && w.wick && w.wick.state().S; }, null, { timeout: 30000 });
 await Promise.all(kids.map(started));
 const g0 = await host(), idOf = async (i) => { const g = await host(); return Object.keys(g.players).find((x) => g.players[x].nm === names[i]); }, me = await idOf(0), other = await idOf(1);
 
@@ -106,16 +106,16 @@ assert.deepEqual(tries, { otherList: "denied", tooLong: "denied", notText: "deni
 
 // play: right answers, finds, a drop-off, one save each time
 const play = (pg, rounds, miss) => pg.evaluate(({ rounds, miss }) => {
-  const w = document.querySelector(".wk").wick, d = w.debug, solve = (t) => { const m = /What is (\d+) \+ (\d+)/.exec(t); return String(+m[1] + +m[2]); };
+  const w = document.querySelector(".wickg").wick, d = w.debug, solve = (t) => { const m = /What is (\d+) \+ (\d+)/.exec(t); return String(+m[1] + +m[2]); };
   for (let k = 0; k < rounds; k++) { for (let i = 0; i < 3; i++) d.happen(["a", w.state().S.dk[0], miss && !i ? "0" : solve(w.debug.qs()[w.state().S.dk[0]].q)]); for (let i = 0; i < 8; i++) d.happen(["g", 0, 1]); d.happen(["d"]); w.save(); }
   const S = w.state().S; return { sc: S.sc, en: S.en, r: S.r, n: S.n };
 }, { rounds, miss });
-const agrees = async (i, s) => { const id = await until(() => idOf(i), 24000, names[i] + " is in the Remote's copy"); await until(async () => { const p = (await host()).players[id]; return p && p.b.en === s.en; }, 24000, names[i] + "'s list reached the Remote").catch(async (e) => { console.log("sent", JSON.stringify(await rt("rooms/" + code + "/p/" + id)), "\nRemote has", JSON.stringify(((await host()).players[id] || {}).b), "\npage has", JSON.stringify(await kids[i].evaluate(() => { const w = document.querySelector(".wk"), x = w && w.wick.state(); return x ? [x.S.en, x.list.length, x.base] : document.body.innerText.slice(0, 200); })), "\nRemote panel", (await R.textContent("#livePanel")).slice(0, 300), logs.slice(-6)); throw e; }); const p = (await host()).players[id]; assert.equal(p.sc, s.sc, "same points"); assert.equal(p.r, s.r); assert.equal(p.n, s.n); };
+const agrees = async (i, s) => { const id = await until(() => idOf(i), 24000, names[i] + " is in the Remote's copy"); await until(async () => { const p = (await host()).players[id]; return p && p.b.en === s.en; }, 24000, names[i] + "'s list reached the Remote").catch(async (e) => { console.log("sent", JSON.stringify(await rt("rooms/" + code + "/p/" + id)), "\nRemote has", JSON.stringify(((await host()).players[id] || {}).b), "\npage has", JSON.stringify(await kids[i].evaluate(() => { const w = document.querySelector(".wickg"), x = w && w.wick.state(); return x ? [x.S.en, x.list.length, x.base] : document.body.innerText.slice(0, 200); })), "\nRemote panel", (await R.textContent("#livePanel")).slice(0, 300), logs.slice(-6)); throw e; }); const p = (await host()).players[id]; assert.equal(p.sc, s.sc, "same points"); assert.equal(p.r, s.r); assert.equal(p.n, s.n); };
 const s0 = await play(kids[0], 3, false), s1 = await play(kids[1], 1, true); assert.ok(s0.sc >= 24 && s1.r === 2 && s1.n === 3); await agrees(0, s0); await agrees(1, s1); console.log(tag, "the Remote agrees", JSON.stringify([s0, s1]));
 { const v = await rtj("rooms/" + code + "/v"); assert.equal(v.kd.length, KIDS); assert.ok(!/"lg"|"y":/.test(JSON.stringify(v)), "no mistakes on the board's scoreboard"); }
 
 // reload in the middle: the same game comes back, and the next drop-off counts
-await kids[0].reload(); await started(kids[0]); const back = await kids[0].evaluate(() => { const S = document.querySelector(".wk").wick.state().S; return { sc: S.sc, en: S.en }; }); assert.deepEqual(back, { sc: s0.sc, en: s0.en }, "the game is still there after a reload"); await agrees(0, await play(kids[0], 1, false));
+await kids[0].reload(); await started(kids[0]); const back = await kids[0].evaluate(() => { const S = document.querySelector(".wickg").wick.state().S; return { sc: S.sc, en: S.en }; }); assert.deepEqual(back, { sc: s0.sc, en: s0.en }, "the game is still there after a reload"); await agrees(0, await play(kids[0], 1, false));
 
 // someone joins late
 await enter(KIDS); await started(kids[KIDS]); await agrees(KIDS, await play(kids[KIDS], 1, false)); console.log(tag, "a late student plays too");
@@ -127,7 +127,7 @@ await R.click("#livePanel button:has-text('Pause')"); await kids[0].waitForSelec
 await R.click("#livePanel button:has-text('Resume')"); await kids[0].waitForSelector("#ppause", { state: "detached", timeout: 10000 });
 await R.screenshot({ path: OUT + "/" + tag + "-remote-play.png" });
 // a find still in the pack when time runs out counts
-const last = await kids[0].evaluate(() => { const w = document.querySelector(".wk").wick; w.debug.happen(["g", 0, 1]); const S = w.state().S; return { sc: S.sc, load: S.load }; }); assert.ok(last.load > 0);
+const last = await kids[0].evaluate(() => { const w = document.querySelector(".wickg").wick; w.debug.happen(["g", 0, 1]); const S = w.state().S; return { sc: S.sc, load: S.load }; }); assert.ok(last.load > 0);
 await R.click("#livePanel button:has-text('End the game')"); await R.click("#livePanel button:has-text('Tap again to end')");
 await kids[0].waitForSelector(".ardone", { timeout: 20000 }); { const p = (await host()).players[me]; assert.equal(p.sc, last.sc + last.load, "the last find counted"); }
 await until(async () => (await host()).pfSaved, 15000, "profiles saved"); await sleep(800);

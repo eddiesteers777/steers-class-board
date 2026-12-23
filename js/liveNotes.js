@@ -14,7 +14,8 @@
      rooms/{code}/s/{student}   what the Remote sends that student only: their seat, "got it", their result
      teacher/{uid}/games/notes  the whole session (names, answers, results). Private to the teacher.
    Each period keeps the same room code from day to day, so a class link posted once keeps working.
-   Closing live notes deletes the room and everything students sent. Nothing is saved to Class Data.
+   Closing live notes deletes the room and everything students sent. One thing is kept (Dec 22): who got each bellringer
+   problem right, as a Class Data set for the period and day (js/bellScores.js), unless the teacher turns that off.
 
    Send to students (Eddie, 2026-11-24; the shared logic is js/pushCore.js). A check-in can carry a tool: any of the ten
    math tools opens on every Chromebook beside the problem, or on its own to explore (ci.ex, nothing to submit).
@@ -35,6 +36,7 @@ import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (
 import * as CM from "./classMapCore.js?v=2";   // Dec 16: the class map (Plane explorer / Number line zoom point check-ins)
 import { classMapBox } from "./classMap.js?v=2";
 import { liveEntry } from "./captureCore.js?v=2";   // Dec 21: a closed session leaves its check-ins as counts (STEM Evidence)
+import * as BS from "./bellScores.js?v=1";   // Dec 22: bellringer scores go to Student Progress when live notes end
 
 import { ico } from "./asgIcons.js?v=3";
 
@@ -62,8 +64,9 @@ let note = "", busy = "", open = false, peek = "", panelSig = "", panelAt = 0, s
 let padWatch = null, padFor = "", PAD = null, PADS = {}, endArm = 0;   // padWatch: the board's listeners on the pads it shows (PADS, by student)
 const draft = { q: "", a: "", own: false, src: "", tool: "", al: [], id: "" };   // the check-in about to be sent (Remote only)
 let gOpen = null, cmp = [], stpCache = {}, lnsDone = (() => { try { return +sessionStorage.getItem("focal-notes-lns") || 0; } catch (e) { return 0; } })();
-const choice = { names: "roster", tell: "close", work: true, fs: true };
+const choice = { names: "roster", tell: "close", work: true, fs: true, bell: true };
 try { if (localStorage.getItem("anchorboard-notes-fs") === "0") choice.fs = false; } catch (e) { /* private window */ }   // Dec 15: remembered on this device
+try { if (localStorage.getItem("anchorboard-notes-bell") === "0") choice.bell = false; } catch (e) { /* private window */ }   // Dec 22: Save bellringer scores, the same way
 
 export function mountNotes(api) { A = api; }
 /** Redraw the Remote panel and the board's check-in layer in place (the whiteboard itself is not rebuilt, so ink is never interrupted). */
@@ -93,6 +96,7 @@ export function syncNotes() {
         }, () => { loaded = true; rev++; redraw(); });
     }
     watchPad();
+    if (isRemote() && !bellTried) { bellTried = true; saveBell(); }   // bellringer scores a failed save left on this device
     if (hosting) followBoard();
     fillLayer();   // the screen may have changed: the layer over other screens shows or hides
 }
@@ -306,7 +310,9 @@ function handle(id, d, sends) {
             const y = CK.readText(a.t, ci.ch);   // Dec 7: a long tapped choice comes as "@c<n>" (js/choiceKey.js)
             const prev = ci.res[id] || {};
             const ok = judge(ci, y);
+            const f = prev.f != null ? prev.f : ci.tell === "now" && !prev.none && prev.ok != null ? (prev.ok ? 1 : 0) : null;   // Dec 22: they saw right or not yet, then changed it: the first result is the one that counts (js/bellScores.js)
             ci.res[id] = { y, ok: prev.set ? prev.ok : ok, set: prev.set || 0, at: Date.now(), help: prev.help || 0, s: prev.s || 0 };
+            if (f != null) ci.res[id].f = f;
             if (ci.res[id].ok && ci.res[id].help) ci.res[id].help = 0;
         } else {
             /* Dec 22: an answer for a check-in that just closed. w "uf" is work the student hadn't submitted when the class
@@ -434,9 +440,45 @@ function keepCounts() {
         R.save("teacher/" + R.uid() + "/evidence/" + e.day, clean({ day: e.day, v: 1, ev: { [e.id]: e.entry } }), true).catch(() => {});
     } catch (x) { /* the session still closes */ }
 }
+/* ---------- Bellringer scores (Dec 22, Eddie: yes to saving them, so My Path has some history) ----------
+   Before the room is deleted, who got each bellringer problem right is read out of the session (js/bellScores.js), kept on
+   this device, and saved to Class Data on its own time: closing never waits for the database. What a failed save leaves on
+   the device is tried again at the next close and the next time the Remote opens. Signing out clears it (js/auth.js). */
+let bellTried = false, bellMem = null, bellJob = Promise.resolve();   // bellMem: only while this device can't store them
+const bellKey = () => "anchor-bell:" + A.store().rooms.uid();
+function bellKept() { if (bellMem) return bellMem; try { return JSON.parse(localStorage.getItem(bellKey()) || "[]"); } catch (e) { return []; } }
+function keepBell(list) { try { if (list.length) localStorage.setItem(bellKey(), JSON.stringify(list)); else localStorage.removeItem(bellKey()); bellMem = null; } catch (e) { bellMem = list.length ? list : null; } return !bellMem; }
+const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+/** The period's class list, asked for when a session is closed before the Remote has it (one left open since another day). */
+async function classList(per) {
+    let l = A.rosters()[per]; const R = A.store().rooms;
+    if (!(l || []).length) try { const d = await within(R.get("teacher/" + R.uid() + "/rosters/all"), 4000); l = d && d.periods && d.periods[per]; } catch (e) { /* tapped names still stand */ }
+    return (l || []).filter(Boolean);
+}
+async function takeBell(h) {
+    try {
+        if (choice.bell === false || !(h.past || []).concat(h.ci || []).some((c) => c.bl)) return;
+        const list = await classList(h.per), out = BS.bellSets(h, list, V.shortNames(list)); if (!out.sets.length) return;
+        const safe = keepBell(BS.addKept(bellKept(), out.sets)), job = saveBell(out);
+        if (!safe) await within(job, 5000);   // nowhere to keep them on this device: give the save a moment first
+    } catch (x) { toast("Couldn't read the bellringer scores, so they weren't saved."); }
+}
+/** Save what is waiting on this device. out: what this close added, for the line that says how it went. */
+function saveBell(out) {
+    return bellJob = bellJob.then(async () => {
+        const sets = A.store().rooms ? bellKept() : []; if (!sets.length) return;
+        const R = A.store().rooms;
+        try {
+            await Promise.race([BS.putSets((path, fn) => R.tx("teacher/" + R.uid() + "/" + path, fn), sets), new Promise((r, no) => setTimeout(() => no({ code: "no answer" }), 20000))]);   // a late save is harmless: saving again gives the same set
+            keepBell(bellKept().filter((x) => !sets.some((s) => s.id === x.id && s.at === x.at)));
+            const s = out && out.sets[out.sets.length - 1], many = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+            if (s) toast("Bellringer scores saved: " + many(s.items.length, "problem") + ", " + many(s.rows.length, "student") + "." + (out.lost ? " " + many(out.lost, "name") + " didn't match your class list." : ""));
+        } catch (e) { if (out) toast(bellMem ? "Couldn't save the bellringer scores (" + ((e && e.code) || "connection") + ")." : "Bellringer scores didn't save yet. This device keeps them and tries again when the Remote opens."); }
+    });
+}
 async function closeRoom() {
     if (!H || busy) return; busy = "close"; panelSig = ""; drawNotesPanel(true);
-    const code = H.code; keepCounts();
+    const code = H.code; keepCounts(); await takeBell(H);   // read out before anything is deleted
     try {
         stopPlayers(); if (H.snap) await A.store().rooms.del("teacher/" + A.store().rooms.uid() + "/games/notesShow");
         await A.store().rooms.clear("rooms/" + code + "/s"); await A.store().rooms.clear("rooms/" + code + "/p"); await A.store().rooms.del("rooms/" + code);
@@ -479,6 +521,7 @@ function startCheck(o) {
     H.ci = { n, q: q.slice(0, 600), a, al, id: String(o.id != null ? o.id : fromDraft ? draft.id || "" : "").slice(0, 40), src: fromDraft ? draft.src : "", open: true, work: q && !ch && !cm ? H.work : false, tell: cm ? "close" : H.tell,
         t0: Date.now(), t1: 0, res: {}, tool, ts: ts || "", ex: q || wb ? 0 : 1, wb: wb ? 1 : 0, to: Array.isArray(o.to) ? o.to.slice(0, 60) : null, again: +o.again || 0, snt: o.snt ? 1 : 0 };
     if (ch) Object.assign(H.ci, { vote: 1, ch, ak: ch.indexOf(a) });
+    const bl = q && !ch ? o.bl || BS.bellOf(A.day && A.day(), q, H.ci.id) : null; if (bl) H.ci.bl = bl;   // Dec 22: one of today's bellringer problems, with its standard
     if (cm) { H.ci.cm = cm; if (cm === "nz" && o.nz && typeof o.nz === "object") H.ci.nz = { t: String(o.nz.t || "").slice(0, 12), m: Math.round(+o.nz.m) || 0 }; }
     // "What's the next line?" (Dec 3): a vote on a worked problem stopped partway. ws is the work so far (students see it),
     // mv and wy the move that comes next and why (the board shows the move once the right line is shown).
@@ -521,7 +564,7 @@ function setTool(k) {
 function closeCheck(quiet) {
     const ci = H && H.ci; if (!ci || !ci.open) return;
     ci.open = false; ci.t1 = Date.now(); endArm = 0;
-    if (!ci.ex) H.past = H.past.filter((x) => x.n !== ci.n).concat([ci]).slice(-30);
+    if (!ci.ex) H.past = H.past.filter((x) => x.n !== ci.n).concat([ci]).filter((x, i, l) => x.bl || i >= l.length - 30);   // the last 30, and every bellringer (scored when live notes end)
     if (!ci.ex && !ci.wb && !stpCache[ci.n]) stepsFor(ci);   // get Show Steps ready for the follow-up
     if (ci.ex) { H.ci = H.past.length ? H.past[H.past.length - 1] : null; if (H.board === "ring" && !H.ci) H.board = ""; }
     if (!quiet) flush(everyone()); saveSoon(true);
@@ -529,7 +572,7 @@ function closeCheck(quiet) {
 /** Try again: the same problem, sent only to the students who didn't get it. */
 function tryAgain(ci) {
     const ids = PC.notYet(ci, Object.keys(H.players)); if (!ids.length) return;
-    startCheck({ q: ci.q, a: ci.a, al: ci.al, id: ci.id, tool: ci.tool, ts: ci.ts, to: ids, again: ci.n, snt: ci.snt, wb: ci.wb, cm: ci.cm, nz: ci.nz });
+    startCheck({ q: ci.q, a: ci.a, al: ci.al, id: ci.id, tool: ci.tool, ts: ci.ts, to: ids, again: ci.n, snt: ci.snt, wb: ci.wb, cm: ci.cm, nz: ci.nz, bl: ci.bl });
 }
 /* ---------- Show Steps for the students who didn't get it ---------- */
 /** The worked example for a check-in (js/walk.js, as the board's Show Steps builds it), or the bank's hint lines. Cached by check-in. */
@@ -1204,7 +1247,9 @@ function classTab(p, ci, n) {
     p.append(check("Students must show work before they can submit", H.work, (v) => { H.work = v; changed(true); }),
         check("Show students right or wrong as soon as they submit", H.tell === "now", (v) => { H.tell = v ? "now" : "close"; changed(true); }, "Off: each student sees their result when you close the check-in."));
     if (H.past.length) pastList(p);
-    p.append(el("p", "gpnote", "Ending live notes deletes the names, answers and work from today. Nothing is saved."));
+    p.append(check("Save bellringer scores", choice.bell !== false, (v) => { choice.bell = v; try { localStorage.setItem("anchorboard-notes-bell", v ? "1" : "0"); } catch (e) { /* ok */ } },
+        "When live notes end, right or not yet on each bellringer problem goes to Student Progress. It is not a grade."));
+    p.append(el("p", "gpnote", "Ending live notes deletes the names, answers and work from today. Nothing else is saved."));
     const end = btn("btn ghost gpend", busy === "close" ? "Ending…" : endArm ? "Tap again to end" : "End live notes", () => { if (endArm) closeRoom(); else { endArm = Date.now(); panelSig = ""; drawNotesPanel(true); } }); end.disabled = !!busy; p.append(end);
 }
 /* ---------- Pick from the problem bank (Eddie, 2026-12-01: "throw problems at my kids' screens" on any day) ----------

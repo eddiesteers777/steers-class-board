@@ -4,7 +4,7 @@
    Observer: a link a colleague opens with no sign-in. Rules: js/exportCore.js, js/observeCore.js.
 ========================================== */
 import * as K from "./captureCore.js?v=3";
-import * as P from "./exportCore.js?v=1";
+import * as P from "./exportCore.js?v=2";
 import * as O from "./observeCore.js?v=1";
 import { refsOf } from "./evidenceList.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";

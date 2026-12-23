@@ -9,16 +9,16 @@
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as G from "./gradeCore.js?v=11";
+import * as G from "./gradeCore.js?v=12";
 import { shortNames } from "./vaultCore.js?v=80";
-import { buildProgress, BAND_WORD } from "./progress.js?v=6";
+import { buildProgress, BAND_WORD } from "./progress.js?v=7";
 import { lineChart } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=68";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import * as GI from "./gradeImport.js?v=1";
+import * as GI from "./gradeImport.js?v=2";
 import { icon } from "./icons.js";
 import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";   // Dec 16: the same Sort as Assignments, one choice for both pages
-import * as O from "./classOrder.js?v=1";   // Dec 16: the class order from the PowerSchool file
+import * as O from "./classOrder.js?v=2";   // Dec 16: the class order from the PowerSchool file
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
