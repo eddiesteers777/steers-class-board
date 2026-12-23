@@ -567,7 +567,7 @@ async function goDoor(id) {
         if (id === "mypath") { flat("path"); if (canWalk()) await openMyPath(plain && C3.can()); }   // a device with no 3D is told so there
         else {
             const three = !plain && S.arc && (await ready3d(5e3)); if (S.step !== "home" || S.nm !== nm || S.view !== "lobby") return;
-            if (id === "ward" && !(three && arcade().canWalk())) flat("ward"); else { flat("arcade"); if (three && S.view === "arcade" && arcade().canWalk()) await arcade().walk(id === "ward" ? "ward" : ""); }
+            if (id === "ward" && !(three && arcade().canWalk())) flat("ward"); else { flat("arcade"); if (three && S.view === "arcade" && arcade().canWalk()) await arcade().walk(id === "ward" ? "me" : ""); }
         }
     } finally { S.lobGo = false; bye(); if (S.step === "home" && S.view === "lobby" && !S.lob) draw(); }
 }
