@@ -16,11 +16,16 @@
    "print": Blueprints (Dec 23). No questions: the build itself is the answer (js/steadPrints.js). Two tries at each. Points are for
    being right, more for the first time, and never for being fast. A right build brings a harder one of its kind; two misses bring an
    easier one of the same kind back soon, with new numbers.
+
+   "battle": Build Battle (Dec 23). Build the teacher's theme with every block there is, and make one to four math rules true along the
+   way (js/steadBattle.js). Two tries at each rule, then new numbers. Points are for the math only. The teacher's stars for the look are
+   kept apart from them, on the Remote (js/steadJudge.js).
 ========================================== */
 import * as K from "./wickCore.js?v=4";
 import { rnd } from "./arenaCore.js?v=6";
 import { ID, BLOCKS } from "./steadBlocks.js?v=2";
 import * as BP from "./steadPrints.js?v=3";
+import * as BT from "./steadBattle.js?v=2";
 export { KINDS, KEYS, kindsFor, kindsOf, stdOf, task, inWords, asks } from "./steadPrints.js?v=3";
 export { hide, show, nowQ, pack, unpack, answersBy, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=4";
 
@@ -56,15 +61,17 @@ export const GIFTS = [
     { r: 8, k: "pet", n: "Another friend", say: "Someone else has moved in." }, { r: 9, k: "mirror", n: "The Mirror tool", say: "Build one side and get both." }, { r: 12, k: "grow", n: "Even more land", say: "Your island is as big as they come." }, { r: 15, k: "pet", n: "A third friend", say: "Your island is getting popular." },
 ];
 export const gifts = (s, k) => GIFTS.filter((g) => g.k === k && s.r >= g.r).length;
-export const has = (s, k) => (s.md === "plan" ? k === "fly" : s.md === "print" ? k === "fly" || k === "fill" : gifts(s, k) > 0);   // no mirror for blueprints: it would do the reflections
-export const stageOf = (s) => (s.md === "free" ? gifts(s, "grow") : 0);
+export const has = (s, k) => (s.md === "battle" ? k !== "pet" && k !== "grow" : s.md === "plan" ? k === "fly" : s.md === "print" ? k === "fly" || k === "fill" : gifts(s, k) > 0);   // no mirror for blueprints: it would do the reflections
+export const stageOf = (s) => (s.md === "free" ? gifts(s, "grow") : s.md === "battle" ? 2 : 0);   // a battle has all the land from the start
 export const nextGift = (s) => (s.md !== "free" ? null : GIFTS.find((g) => g.r > s.r) || null);
 
 /** sd: the island's number. cr: crates waiting [[size step, number]]. gv: blocks picked so far { block: how many }. The race: bl: blocks for this plan so far, pd: how many of its places are counted, pn, ps: which plan, and how many blocks it takes, lap: plans finished.
-    Blueprints: ks: the kinds in this game, lv: the level each is at, tk: the one now [which kind, level, number], tn: how many so far, tr: tries used on it, pq: the kinds waiting, bd: built right. */
+    Blueprints: ks: the kinds in this game, lv: the level each is at, tk: the one now [which kind, level, number], tn: how many so far, tr: tries used on it, pq: the kinds waiting, bd: built right.
+    Build Battle: ks: its rules, l0: the level each began at, lv: the level each is at, sn: each one's number, tr: tries used on each, ok: 1 for each that is met, bd: how many are. */
 export function fresh(nq, seed, o) {
-    const s = Object.assign(K.fresh(nq, seed), { sd: (seed ^ 0x5bd1e995) >>> 0, md: o && o.md === "plan" ? "plan" : o && o.md === "print" ? "print" : "free", cr: [], cn: 0, op: 0, gv: {}, bl: 0, pd: 0, pn: 0, ps: 0, lap: 0, gx: 0 });
+    const s = Object.assign(K.fresh(nq, seed), { sd: (seed ^ 0x5bd1e995) >>> 0, md: o && ["plan", "print", "battle"].includes(o.md) ? o.md : "free", cr: [], cn: 0, op: 0, gv: {}, bl: 0, pd: 0, pn: 0, ps: 0, lap: 0, gx: 0 });
     if (s.md === "print") { s.ks = (o.ks || []).filter((k) => BP.KINDS[k]); if (!s.ks.length) s.ks = BP.KEYS.slice(); s.lv = s.ks.map((_, i) => Math.max(1, Math.min(3, +(o.lv || [])[i] || 1))); s.pq = []; s.tn = s.tr = s.bd = 0; nextPrint(s); return s; }
+    if (s.md === "battle") { s.ks = (o.ks || []).filter((k) => BT.KINDS[k]).slice(0, BT.MOST); s.l0 = s.ks.map((_, i) => Math.max(1, Math.min(3, +(o.lv || [])[i] || 1))); s.lv = s.l0.slice(); s.sn = s.ks.map(() => num(s)); s.tr = s.ks.map(() => 0); s.ok = s.ks.map(() => 0); s.bd = 0; return s; }
     if (s.md === "plan") { s.bl = PLAN_START; s.pn = (o.pn != null ? +o.pn : seed >>> 0) % PLAN_SIZES.length; s.ps = PLAN_SIZES[s.pn]; } else START.forEach(([id, n]) => { s.gv[id] = n; }); return s;
 }
 /* ---------- blueprints ---------- */
@@ -82,17 +89,33 @@ function check(s, x, y) {
     if (v.ok) { r.gain = first ? PRINT + PRINT_STEP * K.bonusOf(s.st) : PRINT_AGAIN; s.sc += r.gain; s.bd++; if (first) s.lv[i] = Math.min(3, s.lv[i] + 1); } else { r.shown = true; s.lv[i] = Math.max(1, s.lv[i] - 1); }
     nextPrint(s, !v.ok); return r;
 }
+/* ---------- build battle ---------- */
+const num = (s) => { const o = { r: s.r32 }, n = 1 + Math.floor(rnd(o) * 2e9); s.r32 = o.r; return n; };
+/** Rule i the way a record keeps it: [kind, level, number, colors]. The colors go by the level the game began at, so they never change. */
+export const ruleOf = (s, i) => [s.ks[i], s.lv[i], s.sn[i], BT.share(s.ks, s.l0)[i]];
+export const nowRule = (s, i) => BT.task(...ruleOf(s, i));
+/** Any record's task: a blueprint has three parts, a battle's rule four. */
+export const taskOf = (t) => (t.length > 3 ? BT.task(...t) : BP.task(...t));
+export const wordsOf = (t, r) => (t.length > 3 ? BT : BP).inWords(taskOf(t), r);
+function meet(s, i, y) {
+    if (!Number.isInteger(i) || !s.ks[i] || s.ok[i] || !BT.isReading(y)) return null; const first = !s.tr[i], t = ruleOf(s, i), v = BT.judge(nowRule(s, i), y), r = { k: "b", q: i, ok: v.ok, say: v.say, first, shown: false, typed: y, t, gain: 0 }; s.en++;
+    if (first) { s.n++; if (v.ok) { s.r++; s.st++; s.best = Math.max(s.best, s.st); } else s.st = 0; }
+    if (v.ok) { r.gain = first ? PRINT + PRINT_STEP * K.bonusOf(s.st) : PRINT_AGAIN; s.sc += r.gain; s.ok[i] = 1; s.bd++; return r; }
+    if (first) { s.tr[i] = 1; return r; }
+    r.shown = true; s.tr[i] = 0; s.lv[i] = Math.max(1, s.lv[i] - 1); s.sn[i] = num(s); return r;
+}
 /**
  * One thing that happened, applied to s (changed in place). Null when it can't happen, else what came of it:
  *   ["a", q, text]   an answer                                      { k: "a", ok, q, add (blocks), gift }
  *   ["c", i]         one of the three sets in the oldest crate      { k: "c", kit, got: [[block, n]] }
  *   ["b", n, text]   blueprint n, checked: what they built (js/steadPrints.js)   { k: "b", q (which kind), ok, say, first, shown (the second miss), t: [kind, level, number], gain }
+ *                    Build Battle: rule n (0 is the first), checked.   The same, with t: [kind, level, number, colors]
  *   ["p", n]         n blocks of the plan are in place (the race)   { k: "p", gain, full }; the last one brings the next plan
  */
 export function apply(s, ev, qs) {
     if (!Array.isArray(ev)) return null; const [k, x] = ev;
-    if (k === "b") return check(s, x, ev[2]);
-    if (s.md === "print") return null;
+    if (k === "b") return s.md === "battle" ? meet(s, x, ev[2]) : check(s, x, ev[2]);
+    if (s.md === "print" || s.md === "battle") return null;
     if (k === "a") {
         const r = K.apply(s, ev, qs); if (!r) return null; s.sp = 0; if (!r.ok) return r;   // Wickwood's sparks aren't used here
         if (s.md === "plan") { r.add = r.again ? PLAN_AGAIN : PLAN_ADD + 3 * K.bonusOf(s.st); s.bl += r.add; r.gain = 0; return r; }
@@ -127,6 +150,7 @@ export const nameOf = (id) => BLOCKS[id].n;
    Every block anyone earns raises the class's tower on the board. About what a mixed class earns in four fifths of the game
    (tools/arena/stead-sim.mjs). */
 export const PER_MIN = 17, PRINT_MIN = 12;   // blueprints take longer than questions
-export const goalFor = (players, mins, o) => Math.max(60, Math.round((Math.max(1, players) * Math.max(3, Math.min(30, +mins || 10)) * (o && o.way === "print" ? PRINT_MIN : PER_MIN)) / 10) * 10);
+/** way "battle": n rules each, so what a class can earn depends on them and not on the time. */
+export const goalFor = (players, mins, o) => o && o.way === "battle" ? Math.max(40, Math.round((Math.max(1, players) * Math.max(1, +o.n || 1) * PRINT * 0.8) / 10) * 10) : Math.max(60, Math.round((Math.max(1, players) * Math.max(3, Math.min(30, +mins || 10)) * (o && o.way === "print" ? PRINT_MIN : PER_MIN)) / 10) * 10);
 export const LAMPS = 10;
 export const litOf = (total, goal) => Math.max(0, Math.min(LAMPS, Math.floor((LAMPS * total) / Math.max(1, goal) + 1e-9)));
