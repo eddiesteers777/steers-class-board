@@ -44,7 +44,7 @@ export function makeLife(T, A, o) {
         const tt = o.calm ? 0 : t;
         FLOCK.forEach(([cx, cz, r, h, w, ph], i) => { const a = ph + tt * w, x = cx + r * Math.sin(a), z = cz + r * Math.cos(a), yaw = a + (w > 0 ? Math.PI / 2 : -Math.PI / 2); put(gulls, i, x, h + 24 * Math.sin(tt * 0.4 + ph), z, yaw, 0, (w > 0 ? -1 : 1) * 0.32, 1.15); });
         gulls.instanceMatrix.needsUpdate = true; gulls.material.uniforms.t.value = tt;
-        BUOYS.forEach(([x, z, ph], i) => put(buoys, i, x, SEA + 2 + 3 * Math.sin(tt * 1.1 + ph), z, ph, 0.08 * Math.sin(tt * 0.9 + ph), 0.1 * Math.sin(tt * 1.3 + ph * 2), 1.3)); buoys.instanceMatrix.needsUpdate = true;
+        BUOYS.forEach(([x, z, ph], i) => put(buoys, i, x, SEA - 1 + 3 * Math.sin(tt * 1.1 + ph), z, ph, 0.08 * Math.sin(tt * 0.9 + ph), 0.1 * Math.sin(tt * 1.3 + ph * 2), 1.3)); buoys.instanceMatrix.needsUpdate = true;
         // the fish: now and then, out in front of the student, where there is open water
         landed = [];
         if (!o.calm) {

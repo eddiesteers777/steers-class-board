@@ -14,6 +14,13 @@ export const CEDAR = rgb("#A8845E"), GREY = rgb("#A59C90"), POST = rgb("#7E6048"
 export const dice = (s) => { let r = s; return () => (r = (r * 16807) % 2147483647) / 2147483647; };
 /** A squared timber from a to b, hw half as wide, hh half as high. */
 export const timber = (f, a, b, hw, hh, col, e = 0.7, o = {}, up = [0, 1, 0]) => { const d = sub(b, a), L = len(d), Z = G.unit(d), X = G.unit(G.cross(up, Z)), Y = G.cross(Z, X); f.beam([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [X, Y, Z], [hw, hh, L / 2], col, e, o); };
+/** One long timber bent along P(0..1), with no joints: side is the way its width goes (left out: level, across the way), hw half as wide, hh half as high. */
+export function bent(P, hw, hh, n, col, side = null) {
+    const out = [], at = [], run = [0]; for (let i = 0; i <= n; i++) { const t = i / n, p = P(t), d = G.unit(sub(P(Math.min(1, t + 0.01)), P(Math.max(0, t - 0.01)))), x = side || G.unit(G.cross([0, 1, 0], d)), y = G.unit(G.cross(d, x)); at.push([p, x, y]); if (i) run.push(run[i - 1] + len(sub(p, at[i - 1][0]))); }
+    const e = Math.min(hw, hh) * 0.28, ring = [[-hw + e, hh], [hw - e, hh], [hw, hh - e], [hw, -hh + e], [hw - e, -hh], [-hw + e, -hh], [-hw, -hh + e], [-hw, hh - e]], off = (hw * 37 + run[n]) % 60;
+    for (let k = 0; k < 8; k++) { const a = ring[k], b = ring[(k + 1) % 8], w = Math.hypot(b[0] - a[0], b[1] - a[1]), shade = k === 0 ? 1.04 : k > 2 && k < 6 ? 0.8 : 0.94, g = surf(1, n, (u, v) => { const [p, x, y] = at[Math.round(v * n)], s = a[0] + (b[0] - a[0]) * u, h = a[1] + (b[1] - a[1]) * u; return [p[0] + x[0] * s + y[0] * h, p[1] + x[1] * s + y[1] * h, p[2] + x[2] * s + y[2] * h]; }, mul(col, shade), { round: false, keep: "all", flip: true }); for (let i = 0; i < g.p.length / 3; i++) { g.q[i * 2] = off + k * 9 + (i % 2) * w; g.q[i * 2 + 1] = run[Math.floor(i / 2)] + off; } g.round = 0; out.push(g); }
+    return out;
+}
 const sag = (a, b, d) => (t) => [mixN(a[0], b[0], t), mixN(a[1], b[1], t) - d * 4 * t * (1 - t), mixN(a[2], b[2], t)];
 /** What a board looks like after some years out here: most brown, some gone silver, one now and then new. */
 const worn = (rnd) => { const k = rnd(); return mul(k > 0.93 ? light(CEDAR, 0.12) : tint(CEDAR, GREY, clamp(k * 0.9, 0.1, 0.75)), 0.72 + 0.42 * rnd()); };
@@ -22,7 +29,7 @@ const bulb = (b, p) => { b.put("lamp", ell([p[0], p[1] - 2.9, p[2]], [1.5, 2, 1.
 /** Bulbs on a wire between two places, every gap or so. */
 export function lights(b, a, c, d, gap = 21, r = 0.32) { const L = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), n = Math.max(1, Math.round(L / gap)), f = sag(a, c, d); b.put("metal", tube(f, r, IRON, { nu: 3, nv: Math.max(6, n), caps: false })); for (let i = 0; i < n; i++) bulb(b, f((i + 0.5) / n)); }
 /** A squared post with a cap, from y0 to y1. */
-function post(b, f, x, z, y0, y1, yaw, r = 3.9) { const F = turned(WORLD, [0, yaw / D2R, 0]), c = mul(POST, 0.9 + 0.16 * Math.sin(x * 7 + z)); f.beam([x, (y0 + y1) / 2, z], F, [r, (y1 - y0) / 2, r], [dark(c, 0.8), c], 0.8, { low: false }); f.beam([x, y1 + 1.1, z], F, [r + 1.5, 1.2, r + 1.5], light(c, 0.05), 0.6); b.put("metal", lathe([x, y1 + 2.2, z], [[r * 0.95, 0], [r * 0.7, 1.6], [1.2, 3.1], [0, 3.4]], BRASS, { nu: 4, F: turned(WORLD, [0, yaw / D2R + 45, 0]) })); }
+function post(b, f, x, z, y0, y1, yaw, r = 3.9) { const F = turned(WORLD, [0, yaw / D2R, 0]), c = mul(POST, 0.9 + 0.16 * Math.sin(x * 7 + z)); f.beam([x, (y0 + y1) / 2, z], F, [r, (y1 - y0) / 2, r], [dark(c, 0.8), c], 0.8, { low: false }); f.beam([x, y1 + 1.1, z], F, [r + 1.5, 1.2, r + 1.5], light(c, 0.05), 0.6); b.put("metal", lathe([x, y1 + 2.2, z], [[r * 0.8, 0], [r * 0.8, 0.7], [1.3, 1.3], [1.2, 2], [2.4, 3], [2.75, 4.4], [2.3, 5.8], [1, 6.7], [0, 6.9]], BRASS, { nu: 10 })); }
 /** A round piling down into the water: darker where the tide reaches it, with rope wound round its head. */
 function piling(b, x, z, top, r = 5.4, wound = true) { b.put("wood", tube([[x, SEA - 40, z], [x, SEA + 16, z], [x, top, z]], r, (u, v) => (v < 0.68 ? mul(tint(POST, rgb("#3F4A3C"), 0.5), 0.6) : mul(POST, 0.86)), { nu: 10, nv: 6, caps: false })); if (wound) for (let i = 0; i < 3; i++) b.put("rope", ring([x, top - 5 - i * 2.3, z], WORLD, r + 0.7, 1.15, ROPE, { nu: 5, nv: 12 })); }
 
@@ -46,7 +53,7 @@ export function walkway(b) {
             if (open(x, z)) continue; post(b, f, x, z, -12, 41, yaw);
             if (i < m) {
                 const e = side((i + 1) / m, s); if (open(e[0], e[1])) continue; const h = side((i + 0.5) / m, s), c = mul(worn(rnd), 1.02);
-                for (const [p, q] of [[[x, z], h], [h, e]]) { timber(f, [p[0], 38.4, p[1]], [q[0], 38.4, q[1]], 4.2, 1.3, c, 0.6, { ends: false }); timber(f, [p[0], 34.6, p[1]], [q[0], 34.6, q[1]], 1.2, 2.4, mul(POST, 0.9), 0.4, { ends: false }); }
+                const line = (y) => (k) => { const q = side((i + k) / m, s); return [q[0], y, q[1]]; }; void h; b.put("wood", ...bent(line(38.4), 4.2, 1.3, 4, c), ...bent(line(34.6), 1.2, 2.4, 4, mul(POST, 0.9)));
                 b.put("rope", tube(sag([x, 24, z], [e[0], 24, e[1]], 5.5), 1.35, ROPE, { nu: 7, nv: 10, caps: false }), tube(sag([x, 12, z], [e[0], 12, e[1]], 4.5), 1.35, dark(ROPE, 0.92), { nu: 7, nv: 10, caps: false })); lights(b, [x, 33, z], [e[0], 33, e[1]], 3.4, 24);
             }
         }
@@ -67,7 +74,7 @@ export function decks(b, solid) {
         const g2 = flat(), G2 = gaps[q.cat].slice().sort((p, r) => p[0] - r[0]);
         G2.forEach(([k0, w], i) => {
             const [k1, v] = G2[(i + 1) % G2.length], from = k0 + w; let to = k1 - v + (G2.length === 1 ? TAU : 0); while (to < from) to += TAU; const m = Math.max(1, Math.round(((to - from) * q.r) / 56)), st = (to - from) / m;
-            for (let j = 0; j <= m; j++) { const k = from + st * j; if (!over(k)) continue; const [x, z] = at(q.r - 6, k); post(b, g2, x, z, -12, 38, -k); if (j < m && over(k + st)) { const [c, d] = at(q.r - 6, k + st); for (let s = 0; s < 3; s++) { const [x0, z0] = at(q.r - 6, k + (st * s) / 3), [x1, z1] = at(q.r - 6, k + (st * (s + 1)) / 3); timber(g2, [x0, 35.4, z0], [x1, 35.4, z1], 4, 1.3, mul(CEDAR, 0.95), 0.6, { ends: false }); } b.put("rope", tube(sag([x, 23, z], [c, 23, d], 5), 1.35, ROPE, { nu: 7, nv: 9, caps: false }), tube(sag([x, 11, z], [c, 11, d], 4), 1.35, dark(ROPE, 0.92), { nu: 7, nv: 9, caps: false })); lights(b, [x, 31, z], [c, 31, d], 3.2, 22); } }
+            for (let j = 0; j <= m; j++) { const k = from + st * j; if (!over(k)) continue; const [x, z] = at(q.r - 6, k); post(b, g2, x, z, -12, 38, -k); if (j < m && over(k + st)) { const [c, d] = at(q.r - 6, k + st); b.put("wood", ...bent((u) => { const [a, e] = at(q.r - 6, k + st * u); return [a, 35.4, e]; }, 4, 1.3, 6, mul(CEDAR, 0.95))); b.put("rope", tube(sag([x, 23, z], [c, 23, d], 5), 1.35, ROPE, { nu: 7, nv: 9, caps: false }), tube(sag([x, 11, z], [c, 11, d], 4), 1.35, dark(ROPE, 0.92), { nu: 7, nv: 9, caps: false })); lights(b, [x, 31, z], [c, 31, d], 3.2, 22); } }
         }); b.put("wood", g2);
     }
     // the landing: a coil of rope, two barrels and a crate, a mooring post for the boat
@@ -105,7 +112,7 @@ export function arches(b, flags, solid) {
             b.put("metal", tube([P(5, 132), P(13, 140), P(20, 139), P(19, 133), P(16, 134)], 1.1, IRON, { nu: 6, nv: 16 }), tube([P(5, 120), P(8, 129), P(14, 137.6)], 0.9, IRON, { nu: 5, nv: 8 }), tube([P(19.4, 138), P(19.4, 131)], 0.5, IRON, { nu: 4, nv: 1 })); const l = P(19.4, 131); glass.push([ai, lantern(b, l, 0.95)]); solid.push([x, z, 10]);
         }
         // the beam: two curved timbers with a gap, blocks between, and a cap
-        for (const [d, y, hw, hh, m] of [[4.2, 0, 1.9, 5, 0.94], [-4.2, 0, 1.9, 5, 0.88], [0, 6.6, 7.4, 1.3, 1.06]]) { const n = 14; for (let i = 0; i < n; i++) { const a = at(i / n, y), e = at((i + 1) / n, y); timber(f, [a[0] + thru[0] * d, a[1], a[2] + thru[2] * d], [e[0] + thru[0] * d, e[1], e[2] + thru[2] * d], hw, hh, mul(c, m), 0.5, { ends: i === 0 || i === n - 1 }); } }
+        for (const [d, y, hw, hh, m] of [[4.2, 0, 1.9, 5, 0.94], [-4.2, 0, 1.9, 5, 0.88], [0, 6.6, 7.4, 1.3, 1.06]]) b.put("wood", ...bent((t) => { const a = at(t, y); return [a[0] + thru[0] * d, a[1], a[2] + thru[2] * d]; }, hw, hh, 24, mul(c, m), thru));
         for (let i = 1; i < 8; i++) { const p = at(i / 8); f.beam(p, F, [2.4, 3.4, 2.6], mul(c, 0.7), 0); }
         b.put("wood", f); b.put("metal", tube([[apex[0], apex[1] - 4, apex[2]], [apex[0], apex[1] - 14, apex[2]]], 0.6, IRON, { nu: 5, nv: 1 })); glass.push([ai, lantern(b, [apex[0], apex[1] - 13, apex[2]], 1.25)]); tips.push([apex[0], apex[1] - 40, apex[2]]);
         lights(b, at(0.03, 12), at(0.5, 14), -14, 18); lights(b, at(0.5, 14), at(0.97, 12), -14, 18);

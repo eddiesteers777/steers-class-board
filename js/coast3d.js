@@ -21,6 +21,7 @@ import { tower } from "./coastTower.js?v=1";
 import * as I from "./pathIsles.js?v=3";
 import { onWalk, HOME_R, WALK_W } from "./pathMap.js?v=1";
 import { AT, LONG, PIER, REST, PLAZA, WALKS, ARCHES, GATE, WALK2, HALLBOX, WARDBOX, longOf, along, landD, heightAt, sea as toSea, hall as toHall, shore, around } from "./coastMap.js?v=5";
+import { farIsle } from "./coastIsles.js?v=1";
 import { island, building, SIDE } from "./coastLand.js?v=3";
 import { makeSea } from "./seaWater.js?v=1";
 import { createPlants } from "./outsidePlants.js?v=1";
@@ -37,6 +38,8 @@ const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', GO
 /** The picture of the lighthouse's room, or null when it doesn't come soon: nobody waits at the door for it. */
 const photo = () => new Promise((done) => { const m = new Image(), late = setTimeout(() => done(null), 2500); m.onload = () => { clearTimeout(late); done(m); }; m.onerror = () => { clearTimeout(late); done(null); }; m.src = new URL("../art/hall/lighthouse.webp?v=1", import.meta.url).href; });
 
+/** The sheet of photographs for the windows, or null when it doesn't come soon. */
+const window3 = (T, M) => new Promise((done) => { const m = new Image(), late = setTimeout(() => done(null), 4000); m.onload = () => { clearTimeout(late); const t = new M.Texture(m); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = M.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; done(t); }; m.onerror = () => { clearTimeout(late); done(null); }; m.src = new URL("../art/hall/windows.webp?v=1", import.meta.url).href; });
 /** The lighthouse's beam: two long soft wedges from its light room. Turn x round; m.uniforms.k is how bright. */
 function ray(T) {
     const g = new T.BufferGeometry(), L = 2600, P = [], U = [], w = 330; for (const s of [1, -1]) for (const up of [0, 1]) { const a = up ? [0, 1] : [1, 0]; P.push(0, 0, 0, s * L, a[1] * w, a[0] * w, s * L, -a[1] * w, -a[0] * w); U.push(0, 0.5, 1, 0, 1, 1); } g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2));
@@ -56,27 +59,17 @@ export async function openCoast(T, o) {
 
         /* ---------- pictures: the hall's name, the Wardrobe's, the shop window, the gateways' names, and the room My Path opens in ---------- */
         const names = sheet(1536), sign = names.put(1000, 250, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#14387E"); q.addColorStop(1, "#081B45"); g.fillStyle = q; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 176px " + FT; g.shadowColor = "#F2B33D"; for (const b of [54, 22]) { g.shadowBlur = b; g.fillStyle = "#F2B33D"; g.fillText("ARCADE", w / 2, h / 2 + 8); } g.shadowBlur = 0; g.fillStyle = "#FFF3D6"; g.fillText("ARCADE", w / 2, h / 2 + 8); }),
-            arcade = names.put(1240, 132, (g, w, h) => {   // the hall through its high windows: warm light, the tops of the machines, posters, a string of bulbs
-                const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#5A3A2A"); q.addColorStop(0.35, "#B9793F"); q.addColorStop(1, "#E9B469"); g.fillStyle = q; g.fillRect(0, 0, w, h); const c = ["#FF6B5E", "#7FC4FF", "#46D08A", "#F2B33D", "#A98BFF", "#FF8FB8"]; for (let i = 0; i < 26; i++) { const x = (i + 0.2) * (w / 26), k = 0.42 + 0.18 * Math.abs(Math.sin(i * 7.1)); g.fillStyle = "rgba(20,16,44,.88)"; g.fillRect(x, h * k, w / 34, h); g.fillStyle = c[i % 6]; g.shadowColor = c[i % 6]; g.shadowBlur = 16; g.fillRect(x + 3, h * k + 5, w / 34 - 6, 14); g.fillStyle = "rgba(190,225,255,.8)"; g.fillRect(x + 5, h * k + 28, w / 34 - 10, 24); g.shadowBlur = 0; } for (let i = 0; i < 60; i++) { g.fillStyle = "#FFF3CF"; g.shadowColor = "#FFC766"; g.shadowBlur = 10; g.beginPath(); g.arc((i + 0.5) * (w / 60), 16 + 5 * Math.sin(i * 0.9), 2.4, 0, 7); g.fill(); } g.shadowBlur = 0;
-            }),
             way = names.put(500, 154, (g, w, h) => { g.fillStyle = "#0B2150"; g.fillRect(0, 0, w, h); g.fillStyle = "#F2B33D"; g.fillRect(0, 0, 14, h); g.fillRect(w - 14, 0, 14, h); g.fillStyle = "#F4F7FB"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 84px " + FT; g.fillText("My Path", w / 2, h / 2 + 4); }),
             room = await photo(), inside = names.put(420, 610, (g, w, h) => {   // the room My Path opens in, as it really is (tools/hub/hall/roompic.mjs takes the picture); warm light until it can be had
                 const q = g.createRadialGradient(w * 0.5, h * 0.36, 10, w * 0.5, h * 0.42, h * 0.62); [[0, "#FFF6D8"], [0.25, "#C99A62"], [0.6, "#2A3566"], [1, "#0B1A47"]].forEach(([o, c]) => q.addColorStop(o, c)); g.fillStyle = q; g.fillRect(0, 0, w, h); if (room) g.drawImage(room, 0, 0, w, h);
             }),
             ward = names.put(600, 126, (g, w, h) => { g.fillStyle = "#2C1C52"; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 92px " + FT; g.shadowColor = "#A98BFF"; for (const b of [34, 14]) { g.shadowBlur = b; g.fillStyle = "#C9B6FF"; g.fillText("WARDROBE", w / 2, h / 2 + 6); } g.shadowBlur = 0; g.fillStyle = "#F6F0FF"; g.fillText("WARDROBE", w / 2, h / 2 + 6); }),
-            shop = names.put(344, 292, (g, w, h) => {   // the Wardrobe's window: warm light, a rail of clothes, a stand with a hat and a jacket, a mirror. Nobody in particular
-                const q = g.createRadialGradient(w * 0.5, h * 0.3, 8, w * 0.5, h * 0.5, w * 0.75); q.addColorStop(0, "#FFE7B8"); q.addColorStop(0.45, "#E6A869"); q.addColorStop(1, "#5B3A7A"); g.fillStyle = q; g.fillRect(0, 0, w, h);
-                g.fillStyle = "rgba(60,30,90,.35)"; g.fillRect(0, h * 0.82, w, h * 0.18); g.strokeStyle = "#7A5530"; g.lineWidth = 5; g.beginPath(); g.moveTo(w * 0.04, h * 0.2); g.lineTo(w * 0.5, h * 0.2); g.stroke();
-                ["#FF8FB8", "#7FC4FF", "#46D08A", "#F2B33D", "#A98BFF", "#FF6B5E"].forEach((c, i) => { const x = w * 0.07 + i * w * 0.07; g.fillStyle = c; g.beginPath(); g.moveTo(x - 14, h * 0.27); g.lineTo(x + 14, h * 0.27); g.lineTo(x + 17, h * 0.62); g.lineTo(x - 17, h * 0.62); g.closePath(); g.fill(); g.strokeStyle = "#5A3A20"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, h * 0.2); g.lineTo(x, h * 0.27); g.stroke(); });
-                const mx = w * 0.72; g.fillStyle = "#3A2560"; g.fillRect(mx - 3, h * 0.55, 6, h * 0.28); g.fillRect(mx - 26, h * 0.82, 52, 6); g.fillStyle = "#4C94FF"; g.beginPath(); g.moveTo(mx - 30, h * 0.3); g.lineTo(mx + 30, h * 0.3); g.lineTo(mx + 24, h * 0.58); g.lineTo(mx - 24, h * 0.58); g.closePath(); g.fill(); g.fillStyle = "#F2B33D"; g.fillRect(mx - 30, h * 0.3, 60, 8); g.beginPath(); g.ellipse(mx, h * 0.2, 18, 14, 0, 0, Math.PI * 2); g.fillStyle = "#E8D6C0"; g.fill(); g.fillStyle = "#081B45"; g.fillRect(mx - 26, h * 0.12, 52, 7); g.fillRect(mx - 16, h * 0.02, 32, h * 0.11);
-                g.fillStyle = "rgba(255,255,255,.18)"; g.beginPath(); g.moveTo(w * 0.1, 0); g.lineTo(w * 0.3, 0); g.lineTo(w * 0.05, h); g.lineTo(0, h); g.closePath(); g.fill();
-            }),
             path = names.put(640, 140, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#14387E"); q.addColorStop(1, "#081B45"); g.fillStyle = q; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 70px " + FT; g.shadowColor = "#F2B33D"; g.shadowBlur = 18; g.fillStyle = "#FFE2A0"; g.fillText("To the Lighthouse", w / 2, h / 2 + 4); g.shadowBlur = 0; g.fillStyle = "#FFF6E0"; g.fillText("To the Lighthouse", w / 2, h / 2 + 4); }),
             back = names.put(640, 140, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#14387E"); q.addColorStop(1, "#081B45"); g.fillStyle = q; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 70px " + FT; g.shadowColor = "#F2B33D"; g.shadowBlur = 18; g.fillStyle = "#FFE2A0"; g.fillText("Back to the Arcade", w / 2, h / 2 + 4); g.shadowBlur = 0; g.fillStyle = "#FFF6E0"; g.fillText("Back to the Arcade", w / 2, h / 2 + 4); }),
             faces = [];
         /* ---------- the Arcade's island: the ground, the square, rocks, trees, the two buildings (js/coastLand.js) ---------- */
         const isle = island(), flags = [...isle.flags], front = isle.front, way0 = bag(), house = bag(); solid.push(...isle.solid); lights.push(...isle.lights); shines.push(...isle.shines); await rest();
-        const own = building(house, flags, { uv: { sign, ward, shop, inside: arcade }, shines, lights, solid }); await rest();   // the two buildings, kept apart, since from inside the hall they can never be seen
+        const rooms = [], own = building(house, flags, { uv: { sign, ward }, rooms, shines, lights, solid }); await rest();   // the two buildings, kept apart, since from inside the hall they can never be seen
         // lights strung from the hall over the door out to two tall posts at the front of the square, either side of the way to the landing
         { const toPier = Math.atan2(PIER.x - PLAZA.x, PIER.z - PLAZA.z), at = [1, -1].map((s) => { const a = toPier + s * 0.5, r = PLAZA.r + 22; return [PLAZA.x + r * Math.sin(a), PLAZA.z + r * Math.cos(a)]; }), up = (a, b, d, m) => bulbs(front, a, b, d, Math.hypot(a[0] - b[0], a[2] - b[2]) / m, 0.5);
             at.forEach(([x, z], i) => { front.put("wood", tube([[x, 0, z], [x, 190, z]], (t) => 5.4 - 1.8 * t, dark(WOOD, 0.7), { nu: 12, nv: 3 })); front.put("metal", ell([x, 192, z], [5, 5, 5], rgb("#C9973F"), { nu: 12, nv: 8 }), lathe([x, 10, z], [[9, 0], [9, 5], [6, 9]], rgb("#3A3F4C"), { nu: 14 })); solid.push([x, z, 9]); up([i ? -120 : 120, 232, 8 - LONG], [x, 186, z], 34, 15); up([0, 300, 8 - LONG], [x, 186, z], 40, 17); }); up([at[0][0], 186, at[0][1]], [at[1][0], 186, at[1][1]], 18, 15); }
@@ -100,23 +93,19 @@ export async function openCoast(T, o) {
 
         await o.ink(names); const matS = S.paint(names.tex(), 0.95); names.tex().anisotropy = 8; ends.push(() => names.end());
         const put = (b, m = S.solid) => { const g = m === S.solid ? b.solid() : b.lamp(); return g ? add(g, m) : null; }; add(G.merge(faces), matS); put(front); put(front, S.lamp); await rest(); put(way0); put(way0, S.lamp); await rest(); add(G.merge(flags), S.flag);
-        const sides = [add(G.merge(own), matS), put(house), put(house, S.lamp), put(isle.side), put(isle.side, S.lamp)].filter(Boolean); await rest();   // the buildings' fronts and the island's two ends: only drawn out here, since through the door from the hall they can't be seen
+        const seen = await window3(T, M); if (seen) ends.push(() => seen.dispose()); const glass3 = seen ? S.rooms(seen, rooms) : null; if (glass3) { glass3.frustumCulled = false; world.add(glass3); }
+        const sides = [glass3, add(G.merge(own), matS), put(house), put(house, S.lamp), put(isle.side), put(isle.side, S.lamp)].filter(Boolean); await rest();   // the buildings' fronts and the island's two ends: only drawn out here, since through the door from the hall they can't be seen
 
         /* ---------- the islands: the near ones in full, the rest as low shapes far off ---------- */
         const far = [], farG = [], mills = [], merge = G.merge, matL = S.solid, matG = S.lamp;
         for (const i of map.isles) {
             const n = lampsOf(i.code);
-            if (i.near) { const q = I.isle({ r: i.r, kind: i.kind, st: n ? "developing" : "notyet", lamps: n, tint: i.tint, seed: map.key + i.code, walks: i.walks.length ? i.walks : [Math.atan2(-i.x, -i.z)] }); add(guess(q.land), matL, true, i); if (q.glow) add(q.glow, matG, true, i); if (q.mill) mills.push([i, q.mill]); q.lamps.forEach(([x, y, z, on]) => { if (on) shines.push([i.x + x, y, i.z + z, 130, mul(WARM, 0.6)]); }); await rest(); }
-            else {
-                const top = n ? rgb("#4A9A5A") : rgb("#B9A67F"), c = rgb(i.tint), a0 = i.x * 0.013; far.push(lathe([i.x, 0, i.z], [[i.r * 1.1, -60], [i.r * 1.03, -10], [i.r * 0.95, -1], [i.r * 0.6, 3], [0, 5]], (u, v) => (v < 0.3 ? rgb("#4D5B85") : top), { nu: 18 }), lathe([i.x, 0, i.z - 60], [[52, 0], [44, 60], [22, 118], [0, 132]], (u, v) => tint(dark(c, 0.45), c, v), { nu: 9 }));
-                for (let k = 0; k < 4; k++) { const a = a0 + k * 1.7, x = i.x + Math.sin(a) * i.r * 0.66, z = i.z + Math.cos(a) * i.r * 0.66; far.push(lathe([x, 0, z], [[26, 22], [16, 60], [0, 92]], (u, v) => tint(rgb("#1F5F47"), rgb("#4DB36E"), v), { nu: 7 })); }
-                for (let k = 0; k < n; k++) { farG.push(ell([i.x + (k - 1) * 26, 96, i.z], [10, 12, 10], light(GOLD, 0.45), { nu: 7, nv: 5 })); shines.push([i.x + (k - 1) * 26, 96, i.z, 150, mul(WARM, 0.55)]); }
-            }
+            const q = farIsle({ x: i.x, z: i.z, r: i.r, kind: i.kind, tint: i.tint, lit: n, seed: map.key + i.code, walks: i.walks.length ? i.walks : [Math.atan2(-i.x, -i.z)], near: i.near }); far.push(...q.solid); farG.push(...q.lamp); isle.plants.push(...q.plants); if (q.mill) mills.push([i, q.mill]); q.lamps.forEach(([x, y, z, on]) => { if (on) shines.push([x, y, z, 130, mul(WARM, 0.6)]); }); await rest();
             if (n) lights.push([i.x, 104, i.z, 0.45 + 0.3 * n]);
         }
         for (const w of map.walks) { const long = longOf(w); if (w.near) { const q = I.boardwalk((k) => onWalk(w, k), long, WALK_W, false, "#FFFFFF"); far.push(...q.land); } else { const f = flat(); for (let k = 0; k < 6; k++) { const p = onWalk(w, k / 6), q = onWalk(w, (k + 1) / 6), l = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (-(q[1] - p[1]) / l) * WALK_W, z = ((q[0] - p[0]) / l) * WALK_W; f.quad([p[0] - x, 0, p[1] - z], [p[0] + x, 0, p[1] + z], [q[0] + x, 0, q[1] + z], [q[0] - x, 0, q[1] - z], dark(WOOD, 0.8), { out: [0, 1, 0] }); } far.push(f.done()); } }
-        if (far.length) add(guess(merge(far)), matL); if (farG.length) add(merge(farG), matG); await rest();
-        const sg = mills.length ? S.mesh(guess(I.sails("#7FC4FF")), matL).geometry : null; const sails = mills.map(([i, m]) => { const x = new T.Mesh(sg, matL); x.position.set(i.x + m[0], m[1], i.z + m[2]); x.rotation.set(0, m[3], 0, "YXZ"); world.add(x); return { x, k: lampsOf(i.code) }; });
+        if (far.length) add(join(far.map((q) => (q.k ? q : guess(q)))), matL); if (farG.length) add(merge(farG), matG); await rest();
+        const sg = mills.length ? S.mesh(guess(I.sails("#7FC4FF")), matL).geometry : null; const sails = mills.map(([i, m]) => { const x = new T.Mesh(sg, matL); x.position.set(m[0], m[1], m[2]); void i; x.rotation.set(0, m[3], 0, "YXZ"); world.add(x); return { x, k: lampsOf(i.code) }; });
 
         /* ---------- a rowboat tied up by the landing ---------- */
         const boat = (() => { const x = S.mesh(rowboat().solid(), S.solid); x.frustumCulled = false; world.add(x); return x; })(), berth = BERTH;
