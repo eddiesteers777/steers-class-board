@@ -38,6 +38,7 @@ import { makeGlow } from "./hallGlow.js?v=5";
 import { makeTickets } from "./hallTickets.js?v=9";
 import { makeParty } from "./hallParty.js?v=5";
 import { makeCrew } from "./hallCrew.js?v=4";
+import { onlySeen } from "./onlySeen.js?v=1";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
 
 export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
@@ -104,6 +105,7 @@ async function build(box, o, way) {
     await breathe(0.72); const glow = makeGlow(T, { scene, C, calm, pick: o.data.pick, bn: BN, open: !!o.data.open }); ends.push(() => glow.end());
     const party = makeParty(T, { scene, calm }), tickets = makeTickets(T, { scene, calm, floor: fm, done(s) { const [a, b] = facing(s.yaw); bump(s.id, 0.04); glow.flash(s.id, 1); party.burst([s.x + a * 10, 150, s.z + b * 10], { n: 60, colors: [rgb(s.c), C.am, [1, 1, 1]], up: 170, wide: 130 }); } }); ends.push(() => { tickets.end(); party.end(); });
     await breathe(0.75); ren.shadowMap.autoUpdate = false; const places = makePlaces(T, { scene, ren, C, mats, paint, posterRects, mirrorAll, calm }); ends.push(() => places.end()); await places.build(() => breathe(0.76)); await breathe(0.78); const rig = makeRig(T, { S, scene, ren, C }); rig.look();
+    const only = onlySeen(T, { round: [0, 0] }); only.all(scene, (x) => x.material.isShaderMaterial && !screens.some((q) => q.m === x.material)); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
     // a ring on the floor where a tap sends you
     const rg = geo(T, merge([ring([0, 0, 0], WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), ring([0, 0, 0], WORLD, 8, 0.9, C.lt, { nu: 5, nv: 24 })])), rm = new T.Mesh(rg, mats("glow")); rm.visible = false; scene.add(rm); ends.push(() => rg.dispose());
 
@@ -188,7 +190,7 @@ async function build(box, o, way) {
                 if (many) for (let i = 0; i < 300 && [...kinds.values()].some((m) => { const p = ren.properties.get(m.material).currentProgram; return p && !p.isReady(); }); i++) { await new Promise((r) => setTimeout(r, 12)); if (dead) { w.end(); throw new Error("left"); } }
                 await Promise.all(all.map((m) => new Promise((done) => jobs.push(() => { if (dead) { done(); return; } const vis = []; w.scene.traverse((q) => { if (q.isMesh) { vis.push([q, q.visible]); q.visible = q === m; } }); const g = w.scene.children.find((q) => q.isGroup && q.scale.z < 0), gv = g && g.visible; if (g) g.visible = true; ren.setViewport(0, 0, 1, 1); ren.render(w.scene, cam); if (g) g.visible = gv; vis.forEach(([q, v]) => { q.visible = v; }); done(); })))); if (dead) throw new Error("left");
             }
-            door.room = w; if (door.id === "ward") ward = w; if (you) w.dress(you); return w;
+            if (w.only) w.only.on(true); door.room = w; if (door.id === "ward") ward = w; if (you) w.dress(you); return w;
         })().catch((e) => { door.making = null; throw e; }));
     }
     /** Be in the other room. Your place doesn't change: they are all on one map. The door goes with you: it is drawn with the room you are in. */
@@ -283,7 +285,7 @@ async function build(box, o, way) {
         /** What a tap at this place on the page would mean (tests): "pet", a stop's id, or "floor". */
         under(x, y) { const h = hit(x, y); return !h ? "" : h.pet ? "pet" : h.s ? h.s.id : "floor"; },
         /** One moment by hand (tests). quiet: move everything on, draw nothing. */
-        frame(ts = 1000, dt = 0.033, quiet = false) { if (dead) return; size(); step(dt); if (!dead) draw(dt, quiet); }, tierTo(k) { tier = k; settle(); }, stop: stopAll,
+        frame(ts = 1000, dt = 0.033, quiet = false) { if (dead) return; size(); step(dt); if (!dead) draw(dt, quiet); }, /** Draw every joined shape whole, seen or not (tests: the picture must be the same). */ whole(on) { only.on(!on); ways.forEach((w) => { if (w.room && w.room.only) w.room.only.on(!on); }); }, tierTo(k) { tier = k; settle(); }, stop: stopAll,
     };
 
     /* ---------- hands: keys, drag to look, tap to go, trackpad ---------- */
@@ -386,6 +388,11 @@ async function build(box, o, way) {
         F.tick(dt); rm.visible = !!mark; if (mark) { mark.a += dt; rm.position.set(mark.x, 1.6, mark.z); rm.scale.setScalar(calm ? 1 : 1 + 0.12 * Math.sin(mark.a * 7)); }
         paintOut(dt, quiet, two);
     }
+    /** Look only through a doorway: the same picture there, but what the wall hides is out of view, so it isn't drawn. No numbers: the whole view again. */
+    const whole = new T.Matrix4(), part = new T.Matrix4(); function crop(x, y, a, b, w, h) {
+        if (!a) { cam.projectionMatrix.copy(whole); cam.projectionMatrixInverse.copy(whole).invert(); ren.setViewport(0, 0, canvas.width, canvas.height); return; }
+        whole.copy(cam.projectionMatrix); part.set(w / a, 0, 0, (w - 2 * x) / a - 1, 0, h / b, 0, (h - 2 * y) / b - 1, 0, 0, 1, 0, 0, 0, 0, 1); cam.projectionMatrix.premultiply(part); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); ren.setViewport(x, y, a, b);
+    }
     const V2 = new T.Vector3(); scene.children.filter((q) => q.renderOrder <= -3).forEach((q) => q.layers.set(1)); cam.layers.enable(1);   // the hall's night sky, for its windows: it can be drawn by itself
     /** Put the picture on the screen. two: the doors that are open. What is beyond them is drawn first, only as big as each doorway, and the room you are in over it. */
     function paintOut(dt, quiet, two) {
@@ -395,7 +402,7 @@ async function build(box, o, way) {
         for (const q of two) {
             let a = 1, b = 1, c = -1, d = -1, back = 0; for (const [x, y, z] of q.box) { V2.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); if (V2.z > -cam.near) { back++; continue; } V2.applyMatrix4(cam.projectionMatrix); a = Math.min(a, V2.x); b = Math.min(b, V2.y); c = Math.max(c, V2.x); d = Math.max(d, V2.y); }
             if (back && back < 8) { a = b = -1; c = d = 1; }   // standing in the doorway: it could be anywhere
-            a = clamp(a, -1, 1); b = clamp(b, -1, 1); c = clamp(c, -1, 1); d = clamp(d, -1, 1); if (back < 8 && c > a && d > b) { const X0 = Math.floor(((a + 1) / 2) * w), Y0 = Math.floor(((b + 1) / 2) * h); ren.setScissor(X0, Y0, Math.ceil(((c + 1) / 2) * w) - X0, Math.ceil(((d + 1) / 2) * h) - Y0); ren.setScissorTest(true); ren.render(R === HALL ? q.room.scene : scene, cam); ren.clearDepth(); ren.setScissorTest(false); }
+            a = clamp(a, -1, 1); b = clamp(b, -1, 1); c = clamp(c, -1, 1); d = clamp(d, -1, 1); if (back < 8 && c > a && d > b) { const X0 = Math.floor(((a + 1) / 2) * w), Y0 = Math.floor(((b + 1) / 2) * h); ren.setScissor(X0, Y0, Math.ceil(((c + 1) / 2) * w) - X0, Math.ceil(((d + 1) / 2) * h) - Y0); ren.setScissorTest(true); crop(X0, Y0, Math.ceil(((c + 1) / 2) * w) - X0, Math.ceil(((d + 1) / 2) * h) - Y0, w, h); ren.render(R === HALL ? q.room.scene : scene, cam); crop(); ren.clearDepth(); ren.setScissorTest(false); }
         }
         ren.render(R.scene, cam); cam.layers.enable(1);
     }
@@ -433,6 +440,6 @@ async function build(box, o, way) {
         ren.shadowMap.needsUpdate = false; ren.setViewport(0, 0, 1, 1); for (const q of all) q[0].visible = false; i = 0; for (const x of things.values()) { await breathe(0.9 + (0.06 * i++) / things.size); x.visible = true; ren.render(scene, cam); x.visible = false; } for (const [x, v] of all) x.visible = v;
         await done(0.96); ren.shadowMap.needsUpdate = true; draw(0.016); await done(0.98);
     } else draw(0.016);
-    if (o.progress) o.progress(1); opened = true; if (!o.manual) raf = requestAnimationFrame(tick);
+    if (o.progress) o.progress(1); opened = true; only.on(true); if (!o.manual) raf = requestAnimationFrame(tick);
     return api;
 }
