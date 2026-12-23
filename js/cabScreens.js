@@ -11,7 +11,7 @@
 ========================================== */
 import { paint as A } from "./hallArt.js?v=6";
 import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=5";
-import { CABS } from "./cabCard.js?v=3";
+import { CABS } from "./cabCard.js?v=4";
 
 const { mix, fade, rr, poly, dot, seg, flag, INK, NAVY, CREAM, AMBER } = A, { px, big, say, thin, soft, sparks, pin, flat, pal, page, clear, c01, ease, back } = K, { floor, round, min, max, sin, cos, abs, PI } = Math;
 const PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
@@ -35,12 +35,18 @@ Object.assign(A.SCENE, {
         for (let i = 0; i < 4; i++) rr(g, w - 74 + i * 8, 26 + i * 30, 60, 10, 5, fade("#FFFFFF", 0.28)); g.translate(8, 24); g.scale(0.72, 0.72); rr(g, 14, 12, 118, h - 24, 10, CREAM); for (let i = 0; i < 4; i++) rr(g, 28, 30 + i * 30, [84, 60, 84, 48][i], 9, 4, i === 1 ? "#E0457F" : "#8FA5C8"); dot(g, 102, 66, 36, INK); dot(g, 102, 66, 29, "#DDF1FF"); rr(g, 78, 60, 42, 11, 5, "#E0457F"); seg(g, [[128, 92], [150, 116]], INK, 20); seg(g, [[128, 92], [150, 116]], AMBER, 11);
     },
 });
-Object.assign(A.STAND, { climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
-const ROOM = { climb: 132, signal: 176, slip: 236 }, NAMES = { climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
+A.SCENE.mast = (g, w, h, c) => {   // a tall ship's sails against the evening, and planks to jump on
+    waves(g, w, h, h - 22, "#0B2A60", 0); seg(g, [[w - 42, h], [w - 42, 6]], INK, 14); seg(g, [[w - 42, h], [w - 42, 6]], "#8A5A2B", 7);
+    for (const [y, a, b] of [[14, 24, 32], [62, 32, 38]]) { poly(g, [[w - 42 - a, y], [w - 42 + a, y], [w - 42 + b, y + 40], [w - 42 - b, y + 40]], INK); poly(g, [[w - 42 - a + 4, y + 4], [w - 42 + a - 4, y + 4], [w - 42 + b - 6, y + 36], [w - 42 - b + 6, y + 36]], CREAM); }
+    for (const [x, y] of [[16, 120], [26, 80], [14, 40]]) { rr(g, x - 3, y - 3, 52, 18, 6, INK); rr(g, x, y, 46, 12, 4, "#C98A4B"); rr(g, x, y, 46, 4, 2, "#FFE3C0"); }
+};
+Object.assign(A.STAND, { mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
+const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160 }, NAMES = { mast: "Crow's Nest", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
 
 /* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put ---------- */
 /** What the shows ask, so the test can check every one. */
 export const ASKED = {
+    mast: [{ q: "7*(-6)", pre: "=", a: "-42" }, { q: "4x=36", pre: "x=", a: "9" }, { q: "30% OF 50", pre: "=", a: "15" }, { q: "-8+3", pre: "=", a: "-5" }],
     climb: [{ q: "3x+5=20", pre: "x=", a: "5" }, { q: "5-(-3)", pre: "=", a: "2", how: ["SAME AS", "5+3"], fix: "8" }, { q: "20% OF 45", pre: "=", a: "9" }, { q: "-6*(-7)", pre: "=", a: "42" }],
     signal: [["-6-7", -6, -13], ["5-(-9)", 5, 14], ["-12+8", -12, -4], ["9-14", 9, -5]],   // the question, where the drone waits, where the signal is
     slip: [{ l: ["3(x+4)=21", "3x+4=21", "3x=17"], bad: 1, fix: "3x+12=21" }, { l: ["10-2*3", "8*3", "24"], bad: 1, fix: "10-6" }, { l: ["2x+3x=20", "5x=20", "x=15"], bad: 2, fix: "x=4" }],
@@ -89,7 +95,19 @@ function slip(c) {
         if (hit > 0 && fix < 0.6) sparks(g, 80, Y(s.bad) + 6, hit, PINK, 12, 30); if (fix > 0) sparks(g, 80, Y(s.bad) + 6, fix, GREEN, 14, 36);
     }, LEN * 3, 4.4);
 }
-export const SHOWS = { ...MAKERS, climb, signal, slip };
+/* ---------- Crow's Nest (Dec 23): a right answer is jumps, and the jumps go up the ship ---------- */
+function mast(c) {
+    const LEN = 3.6, HOPS = 3, S = ASKED.mast, UP = 17, X = (i) => [116, 141, 122, 97][((i % 4) + 4) % 4], sky = [["#4A2B6B", 0], ["#A8456F", 34], ["#E8834F", 70]];
+    const plank = (g, x, y) => { px(g, x - 12, y - 1, 24, 6, "#12060A"); px(g, x - 11, y, 22, 4, "#A8622F"); px(g, x - 11, y, 22, 1, "#FFD9A8"); px(g, x - 4, y + 1, 1, 3, "#6B3A1A"); px(g, x + 4, y + 1, 1, 3, "#6B3A1A"); };
+    return K.show(c, ["TO THE", "NEST"], (g, x, y, u) => { const f = (u * 1.4) % 1, n = floor(u * 1.4) % 2; plank(g, x - 18, y + 8); plank(g, x + 18, y + 2); const a = n ? 18 : -18, b = -a, e = n ? 2 : 8, d = n ? 8 : 2; hiker(g, x + a + (b - a) * f, y + e + (d - e) * f - sin(f * PI) * 16, b > a ? 1 : -1, 0, true); }, (g, u, dt, n) => {
+        const j = floor(u / LEN), v = u % LEN, s = S[j % S.length], ok = v - 1 - s.a.length * 0.2, go = c01((ok - 0.25) / 1.4) * HOPS, at = j * HOPS + go, i = floor(at), f = at - i, cam = at * UP;
+        sky.forEach(([k, y0], z) => px(g, 0, y0, W, (sky[z + 1] ? sky[z + 1][1] : H) - y0, k)); px(g, 84, 0, W - 84, H, "#3B1B12"); for (let y = floor(cam % 12) - 12; y < H; y += 12) { px(g, 84, y, W - 84, 1, "#241008"); px(g, 84 + ((floor((cam - y) / 12) & 1) ? 22 : 52), y, 1, 12, "#241008"); } px(g, 82, 0, 2, H, "#C98A4B");
+        for (let k = i - 3; k < i + 7; k++) { const y = round(86 - (k * UP - cam)); if (y > -6 && y < H + 6) plank(g, X(k), y); } const hop = f > 0 ? sin(f * PI) * 13 : 0; hiker(g, X(i) + (X(i + 1) - X(i)) * f, 86 - (at * UP - cam) - hop, X(i + 1) >= X(i) ? 1 : -1, 0, f > 0);
+        px(g, 6, 6, 74, 52, "#0B1C44"); big(g, s.q, 10, 11, s.q.length > 6 ? 1 : 2, WHITE); const x = big(g, s.pre, 10, 34, 2, CLOUD) + 2, typed = floor((v - 0.7) / 0.2); if (typed < 0) { if (v % 0.5 < 0.32) px(g, x, 48, 10, 2, AMBER); } else big(g, s.a.slice(0, typed + 1), x, 34, 2, ok > 0 ? MINT : LEMON);
+        if (ok > 0) { big(g, "+6", 10, 68, 2, LEMON, 0, 2); thin(g, "JUMPS", 11, 88, "#FFE3A6"); sparks(g, 30, 74, ok, AMBER, 10, 18); }
+    }, LEN * 4, 2.6);
+}
+export const SHOWS = { ...MAKERS, climb, signal, slip, mast };
 
 /* ---------- on the page ---------- */
 const CALM = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false }, kept = new Map(), PXFONT = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";

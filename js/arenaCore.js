@@ -17,12 +17,13 @@
 ========================================== */
 
 // Dec 18: "Number Merge" was "2048 Merge"; now the same name as the Student Hub Arcade (js/arcadeBoards.js).
+// Dec 23: Crow's Nest, a climb up a ship (js/mastCore.js has its rules; js/mastPlay.js and js/mastStage.js draw it).
 // Dec 23: Cloudstead, a 3D island for each student to build on (js/steadCore.js has its rules; js/steadPlay.js and js/steadStage.js show it).
 // Dec 21: Wickwood, a valley to walk round (js/wickCore.js has its rules; js/wickPlay.js and js/wickStage.js draw it).
-export const GAMES = [["drop", "Block Drop", "🧱"], ["merge", "Number Merge", "🔢"], ["grid", "Safe Grid", "💣"], ["wick", "Wickwood", "✦"], ["stead", "Cloudstead", "◆"]];
+export const GAMES = [["drop", "Block Drop", "🧱"], ["merge", "Number Merge", "🔢"], ["grid", "Safe Grid", "💣"], ["wick", "Wickwood", "✦"], ["mast", "Crow's Nest", "▲"], ["stead", "Cloudstead", "◆"]];
 export const FORMATS = [["ffa", "Free-for-All"], ["duel", "1v1"], ["teams", "Teams"]];
-/** The formats a game has: Wickwood and Cloudstead are everyone together (each student's own score, or teams), never head to head. */
-export const formatsOf = (g) => (g === "wick" || g === "stead" ? FORMATS.filter((f) => f[0] !== "duel") : FORMATS);
+/** The formats a game has: Wickwood, Crow's Nest and Cloudstead are everyone together (each student's own score, or teams), never head to head. */
+export const formatsOf = (g) => (g === "wick" || g === "mast" || g === "stead" ? FORMATS.filter((f) => f[0] !== "duel") : FORMATS);
 export const gameName = (g) => (GAMES.find((x) => x[0] === g) || GAMES[0])[1];
 export const gameIcon = (g) => (GAMES.find((x) => x[0] === g) || GAMES[0])[2];
 export const fmtName = (f) => (FORMATS.find((x) => x[0] === f) || FORMATS[0])[1];
@@ -30,7 +31,7 @@ export const fmtName = (f) => (FORMATS.find((x) => x[0] === f) || FORMATS[0])[1]
 export const shared = (game, fmt) => fmt === "teams" && (game === "merge" || game === "grid");
 
 /** Moves a right answer earns. */
-export const PER_RIGHT = { drop: 1, merge: 3, grid: 2, wick: 4, stead: 24 };
+export const PER_RIGHT = { drop: 1, merge: 3, grid: 2, wick: 4, mast: 6, stead: 24 };
 export const LINE_PTS = [0, 10, 25, 40, 60];   // Block Drop: points for clearing 1, 2, 3 or 4 rows at once
 export const SENT = [0, 1, 1, 2, 4];           // garbage lines a clear sends (1v1 and Teams)
 export const PIECE_PTS = 1, KO_PTS = 30, CLEAR_PTS = 20;

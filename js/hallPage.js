@@ -23,7 +23,7 @@
 ========================================== */
 import { layout, stop, STOPS, RACKS, ROOMS, isCab, isGame, inWard, onCoast } from "./hallStops.js?v=4";
 import { PLACES, SHUT, NOWALK, place, brief, nextUp, paintOf, guide } from "./hallWords.js?v=4";
-import { makeCabPlay } from "./cabPlay.js?v=1";
+import { makeCabPlay } from "./cabPlay.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
