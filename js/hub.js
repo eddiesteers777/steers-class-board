@@ -48,7 +48,8 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { makeArcade } from "./hubArcade.js?v=33";
+import { SOLO } from "./soloGames.js?v=2";
+import { makeArcade } from "./hubArcade.js?v=35";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
@@ -563,7 +564,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=3"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=8"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=10"), pathCss()]);
 async function openMyPath(flat) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) return;
     const nm = S.nm, a = arcade(); S.mpBusy = true; S.mpMsg = ""; draw(); let m = null;
@@ -653,7 +654,7 @@ function demoGame(join) {
 let demoR = null;
 function demoRoom(op, d) {
     const t = Date.now(), view = () => {
-        const r = demoR; if (!r) return { st: "none", now: t }; const RUN = r.set === "mast" ? 240e3 : 60e3;
+        const r = demoR; if (!r) return { st: "none", now: t }; const RUN = SOLO[r.set] ? SOLO[r.set].secs * 1000 : 60e3;
         if (r.mine) { const add = r.cap === 2 ? ["Jordan T."] : ["Jordan T.", "Riley M."]; r.nms = [S.nm].concat(add.filter((n, i) => t > r.o + 3e3 + i * 2e3)); }
         else if (!r.at && t > r.o + 5e3) r.at = t + 8e3;
         const st = !r.at ? "lobby" : t < r.at ? "count" : t < r.at + RUN ? "run" : t < r.at + RUN + 45e3 ? "done" : "none", go = Math.max(0, t - r.at) / RUN, lv = {};

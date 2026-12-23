@@ -6,7 +6,7 @@ import { SOLO, isSolo } from "../../js/soloGames.js"; import { makeQs, asLive } 
 let n = 0; const ok = (name) => { n++; console.log("ok " + n + " - " + name); }, read = (f) => fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8");
 
 for (const [id, g] of Object.entries(SOLO)) {
-    assert.ok(K.isSolo(id) && K.ARCADE.games.includes(id) && K.LOGGED.includes(id), id + " is on the server's lists"); assert.equal(K.SOLO[id].run, g.secs * 1000, id + ": the race is as long on the server"); assert.ok(CABS[id], id + " has a machine"); assert.ok(read("solo.html").includes("css/" + id + ".css"), id + "'s styles are on the page");
+    assert.ok(K.isSolo(id) && K.ARCADE.games.includes(id) && K.LOGGED.includes(id), id + " is on the server's lists"); assert.equal(K.SOLO[id].run, g.secs * 1000, id + ": the race is as long on the server"); assert.ok(CABS[id], id + " has a machine"); assert.ok(new RegExp("css/" + id + "(-game)?\\.css").test(read("solo.html")), id + "'s styles are on the page");
     const { R } = await g.load(); assert.deepEqual(g.now(R.fresh(12, 3)), { v: 0, h: 0, l: 0 }); (g.art || []).forEach((a) => assert.ok(fs.existsSync(new URL("../../" + a.split("?")[0], import.meta.url)), a));
 }
 assert.deepEqual(Object.keys(K.SOLO).sort(), Object.keys(SOLO).sort()); assert.ok(!isSolo("constructor") && !K.isSolo("__proto__") && !K.isSolo("mul")); ok("the page's games and the server's are the same ones");
@@ -35,4 +35,4 @@ ok("ten answers are one round: XP for the right ones, the record by standard, an
     r = await hub({ op: "rOpen", s: B, cap: 2, set: "mul" }); assert.equal(r.lv, undefined, "a Fact Blitz room is as it was");
 }
 ok("a race: both see where the other is, scores post once at the end, and points nobody could have earned are cut down");
-for (const f of ["js/soloGames.js", "js/soloPage.js", "js/hubSolo.js", "js/soloQs.js", "solo.html", "js/mastPlay.js", "js/mastStage.js", "js/mastCore.js", "js/mastCourse.js", "js/mastWorld.js"]) assert.doesNotMatch(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""), /steers|calera|shelby|alabama|gimkit/i, f); ok("nothing a new teacher would see names a person, a school or another product");
+for (const f of ["js/soloGames.js", "js/soloPage.js", "js/hubSolo.js", "js/soloQs.js", "solo.html", "js/mastPlay.js", "js/mastStage.js", "js/mastCore.js", "js/mastCourse.js", "js/mastWorld.js", "js/glassPlay.js", "js/glassCore.js", "js/glassDraw.js", "js/glassArt.js"]) assert.doesNotMatch(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""), /steers|calera|shelby|alabama|gimkit/i, f); ok("nothing a new teacher would see names a person, a school or another product");
