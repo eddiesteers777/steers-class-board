@@ -177,8 +177,8 @@ vec3 R=reflect(-V,N);R.y=abs(R.y)+.02+rough*1.6;R=normalize(R);vec3 m=skyIn(R,ro
 /* solid things are seen in a calmer mirror than the sky: only the bigger waves bend them */
 vec3 K=reflect(-V,normalize(mix(N,vec3(0.,1.,0.),.45)));K.y=abs(K.y)+.012;K=normalize(K);
 #endif
-/* light in the water: deep far down, clear over sand, green where the sun comes through a crest */
-float dn=max(d,0.)*.62,clear=exp(-dn*.03);vec3 amb=skyC*.62+lowC*.2+sunC*max(sunL.y,0.)*.55,body=mix(deep,shal,exp(-dn*.021))*amb;
+/* light in the water: deep far down, clear over sand (never past 80 out, where the ground's own shape may end), green where the sun comes through a crest */
+float dn=max(d,0.)*.62,clear=exp(-dn*.03)*smoothstep(80.,40.,d);vec3 amb=skyC*.62+lowC*.2+sunC*max(sunL.y,0.)*.55,body=mix(deep,shal,exp(-dn*.021))*amb;
 float thru=sat(wv.z*.09+.34+(r2.b-.5)*.8)*pow(sat(dot(V,vec3(-sunL.x,0.,-sunL.z))),3.);body+=shal*sunC*thru*.32+shal*amb*sat(wv.z*.05+(r1.b-.5)*.5)*.22;
 /* what stands in it, upside down */
 #ifdef HI
