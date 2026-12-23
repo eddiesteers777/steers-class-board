@@ -20,11 +20,9 @@
    (Eddie's picks, Dec 17): Number Merge, an Undo, saved up to 3; Safe Grid, a Safe Probe, saved up to 3. Block Drop
    has no perk since Dec 19 (the pick of 2 pieces is gone; dropPick only finishes a pick kept from before). Scores only go up (CLAUDE.md): a full grid or a stuck board starts a fresh
    board, and points, rows and bests are kept.
-   Dec 23 (the last part of the games audit, so both boards need math and thinking, not just tapping): Number Merge's tiles
-   wear equal names, 1/2, 0.5, 50% (js/sameValue.js), and Safe Grid's boards can always be solved from the numbers, with a mine
-   costing that turn and not the board.
+   Dec 23 (the last part of the games audit): Safe Grid's boards can always be solved from the numbers, with a mine costing that
+   turn and not the board. Number Merge's tiles wore equal names (1/2, 0.5, 50%) for one night; Eddie wanted the plain numbers back.
 ========================================== */
-import { FAMILIES, namesOf } from "./sameValue.js?v=1";
 export const KINDS = ["drop", "merge", "grid"];
 export const SAVE_MAX = 3;   // Undos and Safe Probes saved up
 /** Moves one right answer earns. Dec 21 (Eddie: "slide 3 times and then answer rather than only getting one slide per
@@ -37,10 +35,10 @@ const seedOf = (seed) => { let s = Math.floor(Math.abs(+seed) || 1) % MOD; if (s
 /** One random number in [0, 1) from seed s: [number, next seed]. */
 const roll = (s) => { const n = (s * 16807) % MOD; return [(n - 1) / (MOD - 1), n]; };
 
-/** A new board of one kind ("drop", "merge" or "grid"). Number Merge: y = its number family, up = 8th grade or more (square roots too). */
-export function newBoard(kind, seed, { y = 0, up = false } = {}) {
+/** A new board of one kind ("drop", "merge" or "grid"). */
+export function newBoard(kind, seed) {
     if (kind === "drop") return dropNew(seed);
-    if (kind === "merge") return mergeNew(seed, y, up);
+    if (kind === "merge") return mergeNew(seed);
     if (kind === "grid") return gridNew(seed);
     throw new Error("unknown board " + kind);
 }
@@ -184,14 +182,9 @@ export function dropView(b) {
    appears. A swipe that moves nothing is not used up. 1st-try perk: an Undo (saved up to 3) takes the last swipe back
    and gives the move back. A board with no swipe left can be taken back with an Undo or started fresh; points and
    the best tile are kept.
-   Dec 23: a tile shows a name of its number, not its points: 2 is 1/8 in the first family, so it can say 1/8, 0.125, 12.5% or
-   2/16, and it joins any other tile worth 1/8. A new tile takes the name its value wears least on the board, so a pair mostly
-   looks different. On level 1 the page gives equal values the same color; from level 2 it does not (mergeColors). Each fresh
-   board starts from the next family. A board kept from before gets its names the first time it is touched (named).
-   b.t: 16 tiles as points, row by row, 0 = empty. b.f: their names, "" = empty. b.y: the family. b.u: Undos saved. b.prev: the
-   tiles before the last swipe. last.eq: the joins just made, [name, name, the new tile's name].
+   b.t: 16 tiles, row by row, 0 = empty. b.u: Undos saved. b.prev: the tiles before the last swipe.
 ========================================== */
-export const MERGE = { n: 4, four: 0.1, ms: [8000, 7000, 6000, 5000, 4200, 3500], first: 2000 };   // Dec 23: 1 to 2 s longer than before, now there is something to read
+export const MERGE = { n: 4, four: 0.1, ms: [6000, 5000, 4200, 3500, 3000, 2500], first: 1500 };
 // ms: the countdown for one slide at each level; first: extra on the first slide of a set, to look over from the question
 const LINES = (() => {   // for each way, the 4 lines of tiles, the first one in each line at the edge they move to
     const rows = [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => r * 4 + c)), cols = [0, 1, 2, 3].map((c) => [0, 1, 2, 3].map((r) => r * 4 + c));
@@ -216,73 +209,55 @@ export function canSlide(t) {
     }
     return false;
 }
-/** A name for a tile worth v: one its value wears least in f, picked by the board's seed. */
-function nameFor(b, v, f, i) {
-    const all = namesOf(b.y || 0, v, b.up), used = all.map((x) => f.filter((q) => q === x).length), few = Math.min(...used), pool = all.filter((x, k) => used[k] === few);
-    return pool[Math.floor(roll(seedOf(b.s + i * 977 + v * 31))[0] * pool.length)];
-}
-/** The board with a name on every tile (a board kept from before Dec 23 has none). */
-export function named(b) {
-    const old = Array.isArray(b.f) ? b.f : [], fits = (v, i) => (v ? namesOf(b.y || 0, v, true).includes(old[i]) : old[i] === "");
-    if (old.length === 16 && b.t.every(fits)) return b;
-    const f = b.t.map((v, i) => (v && fits(v, i) ? old[i] : "")); b.t.forEach((v, i) => { if (v && !f[i]) f[i] = nameFor(b, v, f, i); });
-    return { ...b, y: b.y || 0, f };
-}
 function addTile(b) {
     const open = []; b.t.forEach((v, i) => { if (!v) open.push(i); });
     if (!open.length) return { b, at: -1 };
     let [r, s] = roll(b.s); const at = open[Math.floor(r * open.length)];
     let r2; [r2, s] = roll(s);
-    const t = b.t.slice(), f = b.f.slice(); t[at] = r2 < MERGE.four ? 4 : 2; f[at] = nameFor(b, t[at], f, at);
-    return { b: { ...b, t, f, s }, at };
+    const t = b.t.slice(); t[at] = r2 < MERGE.four ? 4 : 2;
+    return { b: { ...b, t, s }, at };
 }
 function mergeBoard(b) {   // two starting tiles
-    let f = { ...b, t: new Array(16).fill(0), f: new Array(16).fill(""), prev: null };
+    let f = { ...b, t: new Array(16).fill(0), prev: null };
     f = addTile(f).b; f = addTile(f).b;
     return { ...f, top: topOf(f.t), best: Math.max(b.best || 0, topOf(f.t)), stuck: false };
 }
-function mergeNew(seed, y, up) {
-    return mergeBoard({ k: "merge", n: MERGE.n, y: (Math.floor(+y) || 0) % FAMILIES.length, up: !!up, t: [], f: [], s: seedOf(seed), mv: 0, u: 0, prev: null, pts: 0, top: 0, best: 0, slides: 0, boards: 1, stuck: false, last: null });
+function mergeNew(seed) {
+    return mergeBoard({ k: "merge", n: MERGE.n, t: [], s: seedOf(seed), mv: 0, u: 0, prev: null, pts: 0, top: 0, best: 0, slides: 0, boards: 1, stuck: false, last: null });
 }
 /** Swipe "L", "R", "U" or "D". Uses the move only when a tile moves. */
 export function mergeSlide(b, dir) {
     if (!(b.mv > 0) || !LINES[dir]) return b;
-    const was = named(b), t = b.t.slice(), f = was.f.slice(), pairs = []; let gain = 0;
+    const t = b.t.slice(), joined = []; let gain = 0;
     LINES[dir].forEach((line) => {
-        const r = slideLine(line.map((i) => b.t[i])), from = line.filter((i) => b.t[i]); let k = 0;
-        line.forEach((i, at) => {
-            t[i] = r.out[at]; f[i] = "";
-            if (!t[i]) return;
-            if (r.joined.includes(at)) { pairs.push({ i, a: was.f[from[k]], b: was.f[from[k + 1]] }); k += 2; } else f[i] = was.f[from[k++]];
-        });
-        gain += r.gain;
+        const r = slideLine(line.map((i) => b.t[i]));
+        line.forEach((i, k) => { t[i] = r.out[k]; });
+        r.joined.forEach((k) => joined.push(line[k])); gain += r.gain;
     });
     if (t.every((v, i) => v === b.t[i])) return b;   // nothing moved: the move is kept
-    pairs.sort((x, z) => x.i - z.i).forEach((q) => { f[q.i] = nameFor(was, t[q.i], f, q.i); });
-    const added = addTile({ ...was, t, f }), g = added.b, top = topOf(g.t);
-    return { ...g, prev: { t: b.t, f: was.f }, mv: b.mv - 1, pts: b.pts + gain, top, best: Math.max(b.best, top), slides: b.slides + 1,
-        stuck: !canSlide(g.t), last: { dir, gain, joined: pairs.map((q) => q.i), eq: pairs.map((q) => [q.a, q.b, f[q.i]]), spawn: added.at } };
+    const added = addTile({ ...b, t });
+    const f = added.b, top = topOf(f.t);
+    return { ...f, prev: { t: b.t }, mv: b.mv - 1, pts: b.pts + gain, top, best: Math.max(b.best, top), slides: b.slides + 1,
+        stuck: !canSlide(f.t), last: { dir, gain, joined: joined.sort((x, y) => x - y), spawn: added.at } };
 }
 /** The level: 1 until this board has a 32, then one more for each doubling (64, 128, ...), up to 6. */
 export const mergeLevel = (b) => Math.min(MERGE.ms.length, Math.max(1, tilePower(b.top) - 3));
-/** Level 1: tiles worth the same wear the same color, so the names can be learned. After that, the names are all there is to go by. */
-export const mergeColors = (b) => mergeLevel(b) === 1;
 /** How long the next slide's countdown is, in ms. */
 export const mergeMs = (b) => MERGE.ms[mergeLevel(b) - 1] + (b.mv === PER_RIGHT.merge ? MERGE.first : 0);
 /** The countdown ran out: the slide is used up and a new tile drops in, with nothing slid. An Undo takes it back. */
 export function mergeLate(b) {
     if (!(b.mv > 0) || b.stuck) return b;
-    const was = named(b), added = addTile(was), f = added.b, top = topOf(f.t);
-    return { ...f, prev: { t: b.t, f: was.f }, mv: b.mv - 1, top, best: Math.max(b.best, top), stuck: !canSlide(f.t), last: { late: true, spawn: added.at } };
+    const added = addTile(b), f = added.b, top = topOf(f.t);
+    return { ...f, prev: { t: b.t }, mv: b.mv - 1, top, best: Math.max(b.best, top), stuck: !canSlide(f.t), last: { late: true, spawn: added.at } };
 }
 /** 1st-try perk: take back the last swipe (the board goes back, the move comes back). Points stay: scores only go up. */
 export function mergeUndo(b) {
     if (!(b.u > 0) || !b.prev) return b;
-    return named({ ...b, t: b.prev.t.slice(), f: b.prev.f, prev: null, u: b.u - 1, mv: b.mv + 1, top: topOf(b.prev.t), stuck: !canSlide(b.prev.t), last: { undo: true } });
+    return { ...b, t: b.prev.t.slice(), prev: null, u: b.u - 1, mv: b.mv + 1, top: topOf(b.prev.t), stuck: !canSlide(b.prev.t), last: { undo: true } };
 }
-/** A fresh board after a stuck one, in the next family. Points, the best tile, Undos and any move waiting are kept. */
+/** A fresh board after a stuck one. Points, the best tile, Undos and any move waiting are kept. */
 export function mergeFresh(b) {
-    return { ...mergeBoard({ ...b, y: ((b.y || 0) + 1) % FAMILIES.length }), boards: b.boards + 1, last: { fresh: true } };
+    return { ...mergeBoard(b), boards: b.boards + 1, last: { fresh: true } };
 }
 /** The biggest tile as a power of 2 (2048 → 11), small enough for the server's 0–99 best. */
 export const tilePower = (v) => (v > 1 ? Math.round(Math.log2(v)) : 0);

@@ -34,7 +34,7 @@ const golf = async (page, right) => {   // one hole, the page's own rule: rise o
 
 /* ---------- every machine, its real game, and back ---------- */
 async function games() {
-    const { ctx, page } = await student(); await page.waitForSelector(".ar-walk"); assert.equal(await page.locator(".ar-cab").count(), 11); await shot(page, "1-arcade"); ok("the Arcade page is all there, with Walk around at the top");
+    const { ctx, page } = await student(); await page.waitForSelector(".ar-walk"); assert.equal(await page.locator(".ar-cab").count(), 12); await shot(page, "1-arcade"); ok("the Arcade page is all there, with Walk around at the top");
     await enter(page); let s = await st(page); assert.ok(s.up && !s.main && !s.away); await shot(page, "2-hall");
     assert.equal(await page.locator(".hl-note:not(.off)").count(), 1); ok("the hall opens over it, and the page underneath is out of the way");
     const REAL = { golf: [/Slope Golf/, ".ar-golf"], bridge: [/Balance Bridge/, ".ar-bridge"], drop: [/Board games/, ".bd-mode[aria-pressed=true]:has-text('Block Drop')"], merge: [/Board games/, ".bd-mode[aria-pressed=true]:has-text('Number Merge')"], grid: [/Board games/, ".bd-mode[aria-pressed=true]:has-text('Safe Grid')"], blitz: [/Fact Blitz/, ".fbz"] };

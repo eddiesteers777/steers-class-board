@@ -237,7 +237,7 @@ let nm = "";
     const xpAfter = await xpPill(page), want = K.arcadeXp(7 + 2, 6, 15, 0).xp;   // golf 7 and Balance Bridge practice 2 at 5 XP, one-step equations 6 at 1 XP
     assert.equal(xpAfter, 260 + want, "XP " + xpAfter);
     await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cab-drop"); await page.click(".ar-cab-drop .ar-play"); await page.waitForSelector(".bd-pick");
-    assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: 64 points");
+    assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: 64");
     assert.equal(await page.textContent(".bd-mode:has-text('Safe Grid') .bd-bestline"), "Best: 23 safe squares in a row");
     assert.equal(await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").count(), 0, "no best before a first Block Drop round");
     await shot(page, "2b-picker-bests");
@@ -254,7 +254,7 @@ let nm = "";
     const { ctx, page } = await open({ width: 1366, height: 768 });
     await page.click(".ar-cab-drop .ar-play"); await pick(page, "Balance Bridge", "Number Merge"); await page.click(".bd-playbtn");
     await page.waitForSelector(".bd-mgrid");
-    const tiles = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => i.textContent));   // Dec 23: a tile shows a name of its number
+    const tiles = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => +i.textContent || 0));
     assert.equal((await tiles()).filter(Boolean).length, 2, "a new board starts with 2 tiles");
     let x = await answerNow(page, "merge", "bridge");
     assert.equal(await page.textContent(".bd-prompt.eq"), x.eq);
@@ -285,10 +285,10 @@ let nm = "";
         const was = (await tiles()).filter(Boolean).length, t = Date.now();
         assert.equal(await page.locator(".bd-clock:not(.off)").count(), 1);
         await sleep(3000); await shot(page, "7b-merge-countdown");
-        await page.waitForFunction(() => /2 slides left/.test(document.querySelector(".bd-state").textContent), null, { timeout: 12000 });
-        const took = Date.now() - t; assert.ok(took > 9500 && took < 11500, "the first slide's countdown: " + took + " ms");
+        await page.waitForFunction(() => /2 slides left/.test(document.querySelector(".bd-state").textContent), null, { timeout: 9000 });
+        const took = Date.now() - t; assert.ok(took > 7000 && took < 8800, "the first slide's countdown: " + took + " ms");
         assert.equal((await tiles()).filter(Boolean).length, was + 1, "a new tile dropped in"); assert.match(await page.textContent(".bd-bubble"), /Time! A new tile dropped in/);
-        await page.waitForFunction(() => /Answer to earn/.test(document.querySelector(".bd-state").textContent), null, { timeout: 20000 });
+        await page.waitForFunction(() => /Answer to earn/.test(document.querySelector(".bd-state").textContent), null, { timeout: 15000 });
         assert.equal(await qNum(page), 3, "then the next question"); assert.equal((await tiles()).filter(Boolean).length, was + 3);
         ok("Number Merge's countdown: the question has no clock; a slide not made in time is used up and a new tile drops in (" + took + " ms for the first)");
     }
@@ -389,30 +389,24 @@ let nm = "";
     await ctx.close();
 }
 
-// ---- Dec 23: Number Merge joins by value; Safe Grid proves itself, and a mine costs the turn, not the board ----
+// ---- Dec 23: Number Merge has its plain numbers back; Safe Grid proves itself, and a mine costs the turn, not the board ----
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
     const put = async (m, patch) => { const s = await store(page, ":board:" + m); await page.evaluate(({ k, v }) => localStorage.setItem(k, JSON.stringify(v)), { k: s.k, v: { ...s.v, b: { ...s.v.b, ...patch } } }); };
-    const play = async (m) => { await page.goto("about:blank"); await page.goto(BASE + "/hub.html?demo&view=arcade"); await page.click(".ar-cab-" + m + " .ar-play"); await page.click(".bd-pill:has-text('Division')"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-why"); };
+    const play = async (m) => { await page.goto("about:blank"); await page.goto(BASE + "/hub.html?demo&view=arcade"); await page.click(".ar-cab-" + m + " .ar-play"); await page.click(".bd-pill:has-text('Division')"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-board"); };
     const b = async (m) => (await store(page, ":board:" + m)).v.b, line = () => page.textContent(".bd-why"), bg = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => getComputedStyle(i).backgroundImage + getComputedStyle(i).backgroundColor));
-    await play("merge"); assert.match(await line(), /Tiles worth the same join.*same color/);
-    // a board kept from before (no names, no family): the same tiles and points, now with names
-    const four = [2, 4, 8, 16, 2, 4, 8, 16, 0, 0, 0, 0, 0, 0, 0, 0];
-    await put("merge", { t: four, f: undefined, y: undefined, up: undefined, top: 16, best: 64, pts: 300, mv: 0, prev: null }); await play("merge");
-    let x = await b("merge"); assert.deepEqual([x.t, x.pts, x.best, x.f.filter(Boolean).length], [four, 300, 64, 8]);
-    let c = await bg(); assert.equal(c[0], c[4], "level 1: the same number, the same color"); assert.equal(new Set(c.slice(0, 4)).size, 4, "and four numbers, four colors");
+    // Number Merge: a board kept from the night its tiles wore names (1/2, 0.5, 50%) comes back as plain numbers, with everything on it
+    const four = [2, 4, 8, 16, 2, 4, 8, 16, 0, 0, 0, 0, 0, 0, 0, 0], says = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => +i.textContent || 0));
+    await play("merge"); await put("merge", { t: four, f: four.map((v) => (v ? "1/" + v : "")), y: 1, up: true, top: 16, best: 64, pts: 300, mv: 0, prev: null }); await play("merge");
+    let x = await b("merge"); assert.deepEqual([x.t, x.pts, x.best], [four, 300, 64]); assert.deepEqual(await says(), four); assert.equal(await page.locator(".bd-why").count(), 0, "no line under it");
+    let c = await bg(); assert.equal(c[0], c[4], "the same number, the same color"); assert.equal(new Set(c.slice(0, 4)).size, 4, "and four numbers, four colors");
     await factRight(page, "merge", "div"); await page.keyboard.press("ArrowUp"); x = await b("merge");
-    assert.deepEqual(x.t.slice(0, 4), [4, 8, 16, 32], "all four pairs joined, whatever they were called"); assert.equal(x.last.eq.length, 4); assert.equal(await page.locator(".bd-why.good .bd-eqn").count(), 3, "the joins are written out (three at most)");
-    assert.match(await page.textContent(".bd-bubble"), /Level 2! No color help now/);
-    c = await bg(); assert.equal(new Set(c.slice(0, 4)).size, 1, "level 2: every tile is the same blue");
-    // a tap shows a tile's other names and uses no slide
-    await page.locator(".bd-mgrid i").nth(1).click(); const eq = await page.getAttribute(".bd-why .bd-eqn", "aria-label");
-    assert.match(eq, /equals/); assert.ok(eq.includes("percent") && /0\.5/.test(eq) && /over/.test(eq), eq); assert.equal(await page.textContent(".bd-state"), "2 slides left");
-    // tiles stay inside their squares, at a Chromebook's and a phone's size
-    const spill = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].filter((i) => { const n = i.querySelector(".bd-nm"); if (!n) return false; const a = n.getBoundingClientRect(), z = i.getBoundingClientRect(); return a.width > z.width - 4 || a.height > z.height - 4; }).map((i) => i.textContent));
-    for (const y of [0, 1, 2, 3, 4]) { await put("merge", { t: [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 2, 4, 8, 16, 32], f: [], y, up: true, top: 2048, mv: 0 }); for (const size of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) { await page.setViewportSize(size); await play("merge"); assert.deepEqual(await spill(), [], "family " + y + " at " + size.width); } }
+    assert.deepEqual(x.t.slice(0, 4), [4, 8, 16, 32], "all four pairs joined"); assert.deepEqual(await says(), x.t); assert.match(await page.textContent(".bd-bubble"), /Level 2! Less time to slide/);
+    c = await bg(); assert.equal(new Set(c.slice(0, 4)).size, 4, "every number keeps its color at level 2");
+    // big numbers stay inside their squares, at a Chromebook's and a phone's size
+    for (const size of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) { await put("merge", { t: [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 2, 4], top: 16384, mv: 0 }); await page.setViewportSize(size); await play("merge"); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].filter((i) => i.scrollWidth > i.clientWidth + 1).map((i) => i.textContent)), [], "at " + size.width); }
     await page.setViewportSize({ width: 1366, height: 768 });
-    ok("Number Merge joins tiles by value (a kept board gets its names), writes the join out, drops the color help at level 2, and a tap shows a tile's other names; every name fits its tile");
+    ok("Number Merge shows plain numbers, each its own color; a board kept from the names comes back with its tiles and points");
 
     await play("grid"); assert.match(await line(), /first square is always safe/);
     const pickSq = (want) => page.evaluate(async (want) => { const B = await import("/js/arcadeBoards.js"), k = Object.keys(localStorage).find((q) => q.endsWith(":board:grid")), b = JSON.parse(localStorage.getItem(k)).b, p = B.proves(b), hit = want === "guess" ? b.mines.filter((i) => !p.has(i) && b.c[i] === ".") : [...p].filter(([i, q]) => b.c[i] === "." && q.mine === (want === "mine")).map(([i]) => i); return hit.length ? hit[0] : -1; }, want);
@@ -529,7 +523,7 @@ let nm = "";
     const waitingNow = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), "anchorboard-hub-arcade:" + link + ":Ava R.");
     assert.deepEqual(waitingNow.runs, [], "nothing left waiting");
     await page.click(".hb-view:has-text('Arcade')"); await page.click(".ar-cab-drop .ar-play"); await page.waitForSelector(".bd-pick");
-    assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: " + 2 ** sent[0].runs[0].bt + " points");
+    assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: " + 2 ** sent[0].runs[0].bt);
     ok("the real page and the real server: a Number Merge round with Division goes out in one save, earns 3 XP, keeps its best tile, and changes nothing else on her record");
     await ctx.close();
 }
