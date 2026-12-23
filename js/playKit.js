@@ -24,18 +24,29 @@ export const SOUNDS = {   // [frequency, start s, length s, wave, volume, slide 
     win: [[523, 0, .14], [659, .14, .14], [784, .28, .14], [1047, .42, .5]],
     tap: [[880, 0, .06, "sine", .06]],
     jump: [[330, 0, .1, "sine", .07, 560]], jump2: [[470, 0, .12, "sine", .07, 840]], boing: [[190, 0, .28, "sine", .11, 720]], land: [[150, 0, .09, "sine", .1, 80]], place: [[250, 0, .05, "triangle", .13, 150], [620, 0, .02, "square", .02]], dig: [[170, 0, .05, "triangle", .12, 90], [95, .03, .06, "sine", .1, 60]],   // Dec 23: Crow's Nest
+    // Dec 23: Cloudstead. hit: while digging; crack: it comes loose; step: walking on it. "noise" is a puff of air through a filter
+    hitsoft: [[270, 0, .07, "noise", .2, 180]], outsoft: [[320, 0, .17, "noise", .32, 130], [120, 0, .1, "sine", .08, 60]], stepsoft: [[250, 0, .07, "noise", .07, 170]],
+    hitsand: [[900, 0, .08, "noise", .14, 560]], outsand: [[1000, 0, .22, "noise", .22, 420]], stepsand: [[820, 0, .09, "noise", .05, 520]],
+    hitleaf: [[2500, 0, .07, "noise", .1, 1700]], outleaf: [[2700, 0, .16, "noise", .16, 1500]], stepleaf: [[2200, 0, .06, "noise", .04, 1600]],
+    hitwood: [[330, 0, .05, "triangle", .1, 240], [900, 0, .04, "noise", .1, 600]], outwood: [[300, 0, .1, "triangle", .15, 170], [800, 0, .13, "noise", .2, 380]], stepwood: [[260, 0, .05, "triangle", .045, 190], [700, 0, .04, "noise", .03, 500]],
+    hitstone: [[1700, 0, .05, "noise", .15, 1200], [210, 0, .03, "triangle", .06, 150]], outstone: [[1500, 0, .19, "noise", .26, 500], [140, 0, .1, "triangle", .1, 80]], stepstone: [[1500, 0, .05, "noise", .05, 1000]],
+    hitglass: [[2100, 0, .05, "triangle", .06, 2300]], outglass: [[2300, 0, .12, "triangle", .08, 1700], [3100, .03, .16, "triangle", .06, 2300], [4200, 0, .12, "noise", .1, 3000]], stepglass: [[1900, 0, .04, "triangle", .025, 1800]],
+    hitwool: [[430, 0, .07, "noise", .15, 300]], outwool: [[460, 0, .16, "noise", .24, 220]], stepwool: [[400, 0, .06, "noise", .05, 280]],
+    pickup: [[520, 0, .07, "sine", .09, 1040]], toss: [[500, 0, .1, "noise", .12, 1300]], splash: [[1000, 0, .38, "noise", .24, 320], [240, 0, .16, "sine", .07, 110]], pour: [[560, 0, .48, "noise", .2, 1150], [300, .05, .28, "sine", .05, 170]], scoop: [[380, 0, .28, "noise", .2, 1250], [200, .1, .14, "sine", .05, 330]],
 };
-/** The sound player. on(): whether sound is on right now. */
-export const makeSfx = (on) => function sfx(k) {
+let puff = null; const airOf = () => { if (!puff) { puff = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = puff.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const b = AC.createBufferSource(); b.buffer = puff; b.loop = true; return b; };
+/** The sound player. on(): whether sound is on right now. rate: a little higher or lower, so the same sound twice isn't the same. */
+export const makeSfx = (on) => function sfx(k, rate = 1) {
+    if (typeof rate !== "number" || !(rate > 0)) rate = 1;
     if (!on() || !SOUNDS[k]) return;
     try {
         AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume();
         const t = AC.currentTime + 0.01;
         SOUNDS[k].forEach(([f, at, len, wave, vol, to]) => {
-            const o = AC.createOscillator(), g = AC.createGain(); o.type = wave || "sine"; o.frequency.setValueAtTime(f, t + at);
-            if (to) o.frequency.exponentialRampToValueAtTime(to, t + at + len);
+            const air = wave === "noise", o = air ? airOf() : AC.createOscillator(), g = AC.createGain(), z = air ? AC.createBiquadFilter() : o; if (air) { z.type = "bandpass"; z.Q.value = 0.8; o.connect(z); } else o.type = wave || "sine"; z.frequency.setValueAtTime(f * rate, t + at);
+            if (to) z.frequency.exponentialRampToValueAtTime(to * rate, t + at + len);
             g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
-            o.connect(g).connect(AC.destination); o.start(t + at); o.stop(t + at + len + 0.03);
+            z.connect(g).connect(AC.destination); if (air) o.start(t + at, Math.random() * 0.4); else o.start(t + at); o.stop(t + at + len + 0.03);
         });
     } catch (e) { /* no sound on this device */ }
 };

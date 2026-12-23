@@ -2,7 +2,7 @@
    Anchor Board — Cloudstead: the class's tower, and the plans for a race. Dec 23 2026. All designs are the site's own.
    A plan is a list of [x, y, z, block] round the middle of the island, lowest first, so it can be built from the ground up.
 ========================================== */
-import { ID as I, W, MID, GROUND, at, island } from "./steadBlocks.js?v=1";
+import { ID as I, W, MID, GROUND, at, island } from "./steadBlocks.js?v=2";
 
 /* ---------- the class's tower: a harbor light in the sky, built from the bottom up as the class earns blocks ---------- */
 export const TW = 27, TB = 7, TH = 46 + TB;   // TB: the rock it stands on

@@ -6,9 +6,10 @@
    makeView(T, canvas, atlas) -> { scene, cam, world(dims), day(t), ... , render(dt) }
 ========================================== */
 import { PX, PER, TILES } from "./steadTiles.js?v=1";
-import { makeLight, mesh } from "./steadMesh.js?v=1";
+import { makeLight, mesh, waterMesh } from "./steadMesh.js?v=2";
 import { ell, tube, lathe, merge, rgb, light as paler, TAU } from "./shape3d.js?v=2";
-import { ID } from "./steadBlocks.js?v=1";
+import { ID, W as WIDE, H as TALL } from "./steadBlocks.js?v=2";
+import { settle } from "./steadLife.js?v=2";
 
 /* ---------- the pictures, with room round each one so far-off blocks never pick up their neighbor's color ---------- */
 const PADN = 16, CELL = PX + PADN * 2, COLS = 8, AW = COLS * CELL, AH = Math.ceil(TILES.length / COLS) * CELL, SPOT = Object.fromEntries(TILES.map((n, i) => [n, [(i % COLS) * CELL + PADN, Math.floor(i / COLS) * CELL + PADN]]));
@@ -51,7 +52,8 @@ const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255
 const DAYS = DAY.map(([t, d]) => [t, Object.assign({}, d, { top: hex(d.top), mid: hex(d.mid), low: hex(d.low), cl: hex(d.cl), cs: hex(d.cs) })]);
 function dayAt(t) { let i = 0; while (i < DAYS.length - 2 && t > DAYS[i + 1][0]) i++; const [a, A] = DAYS[i], [b, B] = DAYS[i + 1], k = Math.max(0, Math.min(1, (t - a) / (b - a))), o = {}; for (const q in A) o[q] = Array.isArray(A[q]) ? blend(A[q], B[q], k) : A[q] + (B[q] - A[q]) * k; return o; }
 
-const V3 = (T, a) => new T.Vector3(a[0], a[1], a[2]);
+/** What is in their hand is always in front: its depth is squeezed into the nearest sliver. */
+export const CLOSE = "gl_Position.z=(gl_Position.z+gl_Position.w)*.02-gl_Position.w;";
 export function makeView(T, canvas, im, { sharp = 1.5, small = false, clouds = true } = {}) {
     const ren = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" }); ren.toneMapping = T.NoToneMapping; ren.outputColorSpace = T.LinearSRGBColorSpace; ren.shadowMap.enabled = false; ren.setPixelRatio(1);
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(68, 1, 0.08, 420), map = atlas(T, im), zero = () => ({ value: new T.Vector3() });
@@ -63,6 +65,14 @@ export function makeView(T, canvas, im, { sharp = 1.5, small = false, clouds = t
             "vec3 d=uSun*vL.x+uSky*vL.y+uFloor;float g=vL.z*vL.z;d+=vec3(1.18,.86,.52)*g*(1.-.62*clamp(dot(d,vec3(.34)),0.,1.));d*=vL.w;vec3 c=t.rgb*d;" + (clear ? "c+=.05*max(0.,sin(vP.x*3.+uT*1.3)*sin(vP.z*3.4-uT)*sin(vP.y*2.6+uT*5.))*uSky;" : "") + "float f=1.-exp(-vD*vD*uFar*uFar);gl_FragColor=vec4(mix(c,uFog,f),t.a*uGone);}",
     });
     const solidM = block(false), clearM = block(true);
+    /** Water: the same light, with streaks that run the way it runs. */
+    const waterM = new T.ShaderMaterial({
+        uniforms: U, transparent: true, depthWrite: false,
+        vertexShader: "attribute vec2 tuv;attribute vec4 lit;attribute vec4 run;varying vec2 vUv;varying vec4 vL;varying vec4 vR;varying float vD;varying vec3 vP;uniform vec2 uSize;void main(){vUv=tuv/uSize;vL=lit;vR=run;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vec4 m=viewMatrix*w;vD=-m.z;gl_Position=projectionMatrix*m;}",
+        fragmentShader: "uniform sampler2D uMap;uniform vec3 uSun,uSky,uFloor,uFog;uniform float uFar,uT;varying vec2 vUv;varying vec4 vL;varying vec4 vR;varying float vD;varying vec3 vP;void main(){vec4 t=texture2D(uMap,vUv);t.rgb/=max(t.a,.004);vec3 d=uSun*vL.x+uSky*vL.y+uFloor;float g=vL.z*vL.z;d+=vec3(1.18,.86,.52)*g*(1.-.62*clamp(dot(d,vec3(.34)),0.,1.));d*=vL.w;vec3 c=t.rgb*vec3(.6,.8,1.)*d;" +
+            "float k=clamp(length(vR.xyz),0.,1.),fall=step(.5,-vR.y);vec2 e=fall>.5?vec2(0.,-1.):normalize(vR.xz+vec2(1e-4));vec2 p=fall>.5?vec2(vP.x+vP.z,vP.y):vP.xz;float q=dot(p,e),r=dot(p,vec2(-e.y,e.x)),s=q*(fall>.5?1.7:2.6)-uT*(fall>.5?7.:3.6);float m=sin(r*9.+sin(s*.7)*.9)*sin(s+sin(r*5.)*1.7),still=max(0.,sin(vP.x*3.+uT*1.3)*sin(vP.z*3.4-uT));float w=mix(still*.35,smoothstep(.25,.9,m)*(fall>.5?1.:.75),k);c+=w*mix(.1,.24,k)*(uSky+uSun*vL.x*.6);" +
+            "float f=1.-exp(-vD*vD*uFar*uFar);gl_FragColor=vec4(mix(c,uFog,f),min(1.,t.a*(1.06+w*.4))*clamp(vR.w,0.,1.));}",
+    });
     /** A see-through world: the blocks of a plan that still have to be built. */
     const ghostly = (o) => { const g = new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: solidM.vertexShader, fragmentShader: "uniform sampler2D uMap;uniform float uT;varying vec2 vUv;varying vec4 vL;varying vec3 vP;void main(){vec4 t=texture2D(uMap,vUv);if(t.a<.1)discard;t.rgb/=t.a;vec3 e=abs(fract(vP)-.5);float m=max(max(min(e.x,e.y),min(e.y,e.z)),min(e.x,e.z));float k=smoothstep(.44,.49,m);gl_FragColor=vec4(mix(t.rgb*.75+vec3(.16,.24,.32),vec3(.86,.95,1.),k),.36+.34*k+.05*sin(uT*2.6));}" }); o.group.children.forEach((c) => { c.material = g; c.renderOrder = 6; }); };
     /* ---------- sky ---------- */
@@ -72,23 +82,25 @@ export function makeView(T, canvas, im, { sharp = 1.5, small = false, clouds = t
         fragmentShader: "varying vec3 vR;uniform vec3 uTop,uMid,uLow,uDir;uniform float uNight,uT;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}void main(){vec3 r=normalize(vR);float y=r.y;vec3 c=y>0.?mix(uMid,uTop,pow(min(1.,y*1.5),.65)):mix(uMid,uTop*.82+vec3(.02,.06,.07),smoothstep(0.,.9,-y*1.5));c=mix(c,uLow,exp(-abs(y)*8.)*.8);float s=max(0.,dot(r,uDir));c+=(1.-uNight*.8)*(vec3(1.,.82,.5)*pow(s,14.)*.32)+mix(vec3(1.,.95,.8),vec3(.86,.9,1.),uNight)*smoothstep(.9982,.9989,s);if(uNight>.2&&y>0.){vec3 q=r*70.,i=floor(q);float k=h(i);vec3 o=fract(q)-.5;c+=step(.965,k)*smoothstep(.3,.0,length(o))*(uNight-.2)*(.6+.4*sin(uT*2.+k*90.));}gl_FragColor=vec4(c,1.);}",
     })); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
     /* ---------- soft round things: clouds, the balloon, the animals ---------- */
-    const toy = (cloud) => new T.ShaderMaterial({
-        uniforms: Object.assign({ uK: { value: 1 } }, U), vertexShader: "attribute vec3 color;varying vec3 vC,vN;varying float vD;void main(){vC=pow(color,vec3(.4545));vN=normalize(mat3(modelMatrix)*normal);vec4 m=modelViewMatrix*vec4(position,1.);vD=-m.z;gl_Position=projectionMatrix*m;}",
+    const toy = (cloud, close) => new T.ShaderMaterial({
+        uniforms: Object.assign({ uK: { value: 1 } }, U), vertexShader: "attribute vec3 color;varying vec3 vC,vN;varying float vD;void main(){vC=pow(color,vec3(.4545));vN=normalize(mat3(modelMatrix)*normal);vec4 m=modelViewMatrix*vec4(position,1.);vD=-m.z;gl_Position=projectionMatrix*m;" + (close ? CLOSE : "") + "}",
         fragmentShader: "varying vec3 vC,vN;varying float vD;uniform vec3 uSun,uSky,uFloor,uFog,uCl,uCs,uDir;uniform float uFar,uK;void main(){vec3 n=normalize(vN);float s=max(0.,dot(n,uDir)*.6+.4);" + (cloud ? "vec3 c=mix(uCs,uCl,smoothstep(-.7,.75,n.y*.8+s*.35));" : "vec3 c=vC*(uSun*s*.95+uSky*(.78+.22*n.y)+uFloor)*uK;") + "float f=1.-exp(-vD*vD*uFar*uFar" + (cloud ? "*.7" : "") + ");gl_FragColor=vec4(mix(c,uFog,f),1.);}",
     });
-    const toyM = toy(false), cloudM = toy(true), geoOf = (g) => { const b = new T.BufferGeometry(); b.setAttribute("position", new T.BufferAttribute(g.p, 3)); b.setAttribute("normal", new T.BufferAttribute(g.n, 3)); b.setAttribute("color", new T.BufferAttribute(g.c, 3)); b.setIndex(new T.BufferAttribute(g.i, 1)); return b; };
-    const toyOf = (g) => new T.Mesh(geoOf(g), toyM), puffs = [];
+    const toyM = toy(false), cloudM = toy(true), handM = toy(false, true), geoOf = (g) => { const b = new T.BufferGeometry(); b.setAttribute("position", new T.BufferAttribute(g.p, 3)); b.setAttribute("normal", new T.BufferAttribute(g.n, 3)); b.setAttribute("color", new T.BufferAttribute(g.c, 3)); b.setIndex(new T.BufferAttribute(g.i, 1)); return b; };
+    const toyOf = (g, close) => new T.Mesh(geoOf(g), close ? handM : toyM), puffs = [];
     if (clouds) {
         let r = 77; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, ring = (n, near, far, lo, hi, big) => { const l = []; for (let i = 0; i < n; i++) { const q = (TAU * (i + rnd() * 0.7)) / n, d = near + rnd() * (far - near), y = lo + rnd() * (hi - lo), x = Math.cos(q) * d, z = Math.sin(q) * d, k = big * (0.7 + rnd() * 0.7), m = 4 + Math.floor(rnd() * 3); for (let j = 0; j < m; j++) { const u = (j - (m - 1) / 2) / m, s = k * (1 - Math.abs(u) * 1.1) * (0.8 + rnd() * 0.35); l.push(ell([x - Math.sin(q) * u * k * 4.2, y + s * 0.22 + rnd() * k * 0.15, z + Math.cos(q) * u * k * 4.2], [s, s * 0.72, s], [1, 1, 1], { nu: 9, nv: 5, warp: (dd, p) => [p[0], Math.max(p[1], -s * 0.2), p[2]] })); } } return merge(l); };
         for (const [n, a, b, c, d, e, sp] of small ? [[12, 60, 120, -34, -20, 11, 0.004]] : [[13, 74, 150, 6, 46, 6.5, 0.0035], [17, 44, 130, -36, -20, 13, -0.002]]) { const m = new T.Mesh(geoOf(ring(n, a, b, c, d, e)), cloudM); m.frustumCulled = false; m.userData.sp = sp; scene.add(m); puffs.push(m); }
     }
     /* ---------- a block world in the scene ---------- */
-    /** dims: { w, h }. Its corner is at group.position. set(a) works out the light and the faces (2 to 6 milliseconds). */
+    /** dims: { w, h }. Its corner is at group.position. set(a, flow) works out the light and the faces (2 to 6 milliseconds); wet(a, flow) only the water's.
+        flow: running water, from js/steadLife.js. Left out, an island finds its own. */
     function world(dims) {
-        const L = makeLight(dims), group = new T.Group(), parts = [solidM, clearM].map((m, i) => { const g = new T.BufferGeometry(), o = new T.Mesh(g, m); o.scale.set(1 / 16, 1 / 16, 1 / 16); o.frustumCulled = false; o.renderOrder = i ? 5 : 0; o.visible = false; group.add(o); return o; }); let made = null;
-        const lay = (o, d) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(d.pos, 3)); g.setAttribute("tuv", new T.BufferAttribute(d.uv, 2)); g.setAttribute("lit", new T.BufferAttribute(d.lit, 4, true)); g.setIndex(new T.BufferAttribute(d.idx, 1)); o.geometry.dispose(); o.geometry = g; o.visible = d.m > 0; };
+        const L = makeLight(dims), group = new T.Group(), parts = [solidM, clearM, waterM].map((m, i) => { const g = new T.BufferGeometry(), o = new T.Mesh(g, m); o.scale.set(1 / 16, 1 / 16, 1 / 16); o.frustumCulled = false; o.renderOrder = [0, 5.2, 5][i]; o.visible = false; group.add(o); return o; }); let made = null, water = null;
+        const lay = (o, d) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(d.pos, 3)); g.setAttribute("tuv", new T.BufferAttribute(d.uv, 2)); g.setAttribute("lit", new T.BufferAttribute(d.lit, 4, true)); if (d.run) g.setAttribute("run", new T.BufferAttribute(d.run, 4, true)); g.setIndex(new T.BufferAttribute(d.idx, 1)); o.geometry.dispose(); o.geometry = g; o.visible = d.m > 0; };
+        const wet = (a, flow) => { water = waterMesh(a, flow, dims, L, tiles); lay(parts[2], water); };
         scene.add(group);
-        return { group, light: L, get faces() { return made ? (made.solid.m + made.clear.m) / 6 : 0; }, set(a) { L.run(a); made = mesh(a, dims, L, tiles, [0, 0, dims.w, dims.w]); lay(parts[0], made.solid); lay(parts[1], made.clear); }, show(on) { group.visible = on; }, stop() { parts.forEach((o) => o.geometry.dispose()); scene.remove(group); } };
+        return { group, light: L, wet, get faces() { return made ? (made.solid.m + made.clear.m + water.m) / 6 : 0; }, set(a, flow) { L.run(a); made = mesh(a, dims, L, tiles, [0, 0, dims.w, dims.w]); lay(parts[0], made.solid); lay(parts[1], made.clear); wet(a, flow || (dims.w === WIDE && dims.h === TALL ? settle(a) : null)); }, show(on) { group.visible = on; }, stop() { parts.forEach((o) => o.geometry.dispose()); scene.remove(group); } };
     }
     /* ---------- bits that fly off blocks ---------- */
     const MOST = 140, cube = new T.BufferGeometry(); { const p = [], n = [], c = [], q = [], k = 0.5; [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].forEach((d) => { const u = [d[1], d[2], d[0]], v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], b = p.length / 3; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j]) => { for (let e = 0; e < 3; e++) { p.push((d[e] + u[e] * i + v[e] * j) * k); n.push(d[e]); c.push(1); } }); q.push(b, b + 1, b + 2, b, b + 2, b + 3); }); cube.setAttribute("position", new T.Float32BufferAttribute(p, 3)); cube.setAttribute("normal", new T.Float32BufferAttribute(n, 3)); cube.setIndex(q); }
@@ -113,7 +125,7 @@ export function makeView(T, canvas, im, { sharp = 1.5, small = false, clouds = t
         cam.updateMatrixWorld(); sky.material.uniforms.uInv.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse); ren.render(scene, cam);
     }
     day(0.2);
-    return { T, ren, scene, cam, world, ghostly, day, burst, shade, render, fit, pace, toyOf, toyM, im, puffs, get tier() { return tier; }, setTier(n) { tier = n; }, get t() { return t; }, get now() { return d0; }, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, w, h, tier }), stop() { ren.dispose(); map.dispose(); const x = ren.getContext().getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } };
+    return { T, ren, scene, cam, U, world, ghostly, day, burst, shade, render, fit, pace, toyOf, toyM, handM, im, puffs, get tier() { return tier; }, setTier(n) { tier = n; }, get t() { return t; }, get now() { return d0; }, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, w, h, tier }), stop() { ren.dispose(); map.dispose(); const x = ren.getContext().getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } };
 }
 
 /* ---------- a crate of blocks under a balloon ---------- */

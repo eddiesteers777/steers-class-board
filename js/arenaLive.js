@@ -29,8 +29,8 @@ import * as AC from "./arenaCore.js?v=6";
 import * as WC from "./wickCore.js?v=4";   // Dec 21: Wickwood
 import * as MC from "./mastCore.js?v=3";   // Dec 23: Crow's Nest
 import * as GC from "./glassCore.js?v=2";   // Dec 23: Harbor Glass
-import * as SC from "./steadCore.js?v=1";   // Dec 23: Cloudstead
-import { makeDesk as makeIslands } from "./steadDesk.js?v=1";   // the islands waiting for the teacher's OK
+import * as SC from "./steadCore.js?v=2";   // Dec 23: Cloudstead
+import { makeDesk as makeIslands } from "./steadDesk.js?v=2";   // the islands waiting for the teacher's OK
 import { makeDesk } from "./glassDesk.js?v=1";   // the windows waiting for the teacher's OK
 import * as Buddy from "./buddy.js?v=2";
 import { rtdb } from "./roomsRt.js?v=4";   // Dec 22: only to hear whether this Remote is connected (Wickwood's last scores)
@@ -823,7 +823,7 @@ function mastPlayStage(body, d) {
 let DS = null, dsLoading = null;
 /** The board's Cloudstead picture, the same way. */
 function steadPlayStage(body, d) {
-    if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=1").then((m) => { DS = m; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
+    if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=2").then((m) => { DS = m; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
     body.append(DS.steadStage(d, { top: [d.status === "done" ? el("p", "gwinlab", "Game over") : clockBox()], foot: d.status === "done" ? [] : [feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (n) => L.RT().get("rooms/" + d.code + "/s/" + n)));
 }
 function playStage(body, d) {
