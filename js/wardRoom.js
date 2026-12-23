@@ -9,7 +9,7 @@ import { geo } from "./kid3d.js?v=5";
 import { flat, stand, seen } from "./hallKit.js?v=4";
 import { UP, OUT, sweep, slab, face, pad, edge, bulb } from "./hallShapes.js?v=3";
 import { neon } from "./hallSigns.js?v=5";
-import { shade, dice } from "./hallPlace.js?v=5";
+import { shade, dice } from "./hallPlace.js?v=6";
 import { portal, round, pairOf, gilt, lean, HALF, HIGH } from "./hallDoors.js?v=3";
 import { W, GLASS } from "./hallStops.js?v=5";
 const { rgb, tint, mul, light, lerp, surf, tube, lathe, ring, ell, place, turned, WORLD, smooth, clamp, D2R, TAU } = G, { X, N, S, TOP, STAGE: ST } = W;
