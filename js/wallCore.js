@@ -12,7 +12,7 @@
                              only that student writes it, only the teacher reads it
    database.rules.json has the rules. asg/{code}.wall (a time, or 0) is what tells an open student page to look.
    Live notes and the bellringer use it too (Dec 22, step 2): the code is the room's, k is "c<check-in>" or "L<ladder>:<problem>",
-   n is -1 (the Remote knows each student by their guest id), and the mark is rooms/{code}.wall.
+   n is -1 (the Remote knows each student by their guest id), and the mark is rooms/{code}.wall. Vault Raid (step 3) is the same, with k "q<question number>".
 ========================================== */
 import * as W from "./padWork.js?v=5";
 

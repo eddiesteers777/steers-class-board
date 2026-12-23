@@ -1,6 +1,6 @@
 /* ==========================================
-   Anchor Board — the live whiteboard wall, the teacher's side: a test or assignment (js/assignPage.js liveWall), or
-   Live notes and the bellringer (js/liveNotes.js liveWall).
+   Anchor Board — the live whiteboard wall, the teacher's side: a test or assignment (js/assignPage.js liveWall),
+   Live notes and the bellringer (js/liveNotes.js liveWall), or Vault Raid (js/liveRoom.js liveWall).
    Dec 22 (phase 4 of the student screens audit): one screen with every student's work pad as they write, the question
    they are on, and who has gone quiet. Tap one to see it big, with the question, their saved answer and the key.
    It only reads: nothing here changes a student's page, work or score. In Live notes one pad can go up on the board, as
@@ -11,7 +11,7 @@
 ========================================== */
 import { rtdb } from "./roomsRt.js?v=4";
 import { workCanvas } from "./workPic.js?v=1";
-import { SDK, opsOf, linesOf, status, colsFor, sortTiles } from "./wallCore.js?v=2";
+import { SDK, opsOf, linesOf, status, colsFor, sortTiles } from "./wallCore.js?v=3";
 import { ico } from "./asgIcons.js?v=3";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -28,11 +28,13 @@ function styles() {
 /** Close the wall if it is open (Live notes ended, or moved to another Remote). */
 export const closeWall = () => { if (W) W.close(); };
 
-/** o: { code, uid, period, title, hint(on), rows(), names(), spot(key), detail(key, row) } (js/assignPage.js liveWall).
+/** o: { code, uid, period, title, hint(on), rows(), names(), spot(key, row), detail(key, row) } (js/assignPage.js liveWall).
     A row: { key, nm, ni, ids, sig, few, did, done, r }, and in Live notes also flag (what its tile says), k (the problem
-    they should be on: a pad left from an earlier one isn't shown), wait (the words with no pad yet), img and at (the work they sent, and when).
+    they should be on: a pad left from an earlier one isn't shown), wait (the words with no pad yet), img and at (the work they sent, and when),
+    imgK (Vault Raid: the problem that work is for; it shows only while the pad has no lines for that problem).
     title can be a function; orders names the ones to offer; math(text) writes math; doneWord for the count on top;
-    board: { on(key) -> what is up, show(key, img, sig), off() } adds Show on the board. */
+    board: { on(key) -> what is up, show(key, img, sig), off() } adds Show on the board. live: true when the board follows the
+    student's pad by itself (Vault Raid), so there is nothing to update; can() false when the board can't show work now. */
 export async function openWall(o) {
     if (W) W.close(); await styles(); if (W) return;
     const ORDS = ORDERS.filter((x) => !o.orders || o.orders[x[0]]).map(([v, l]) => [v, (o.orders && o.orders[v]) || l]), title = () => (typeof o.title === "function" ? o.title() : o.title);
@@ -94,7 +96,7 @@ export async function openWall(o) {
         const now = Date.now(), rows = o.rows();
         S.list = rows.filter((r) => r.ids.length).map((r, j) => {
             const p = padOf(r), was = lastDid.get(r.key); if (was && was.s !== r.sig) was.at = now; lastDid.set(r.key, { s: r.sig, at: was ? was.at : 0 });   // saving an answer counts as working
-            const seen = Math.max(p ? S.seen.get(p.id) || 0 : 0, lastDid.get(r.key).at), [st, words] = status({ done: r.done, pad: p && p.v, seen, opened: S.opened, now, flag: r.flag && !(p && r.flag[0] === "done" && since(r, p)) ? r.flag : null, wait: r.wait }), sp = p ? o.spot(p.v.k) : { k: -1, label: "" };
+            const seen = Math.max(p ? S.seen.get(p.id) || 0 : 0, lastDid.get(r.key).at), [st, words] = status({ done: r.done, pad: p && p.v, seen, opened: S.opened, now, flag: r.flag && !(p && r.flag[0] === "done" && since(r, p)) ? r.flag : null, wait: r.wait }), sp = p ? o.spot(p.v.k, r.r) : { k: -1, label: "" };
             return { r, key: r.key, nm: S.hide ? "Student " + (j + 1) : r.nm, p, st, words, seen, k: sp.k, label: sp.label };
         });
         // Answers are coming in but no pad is: the assignment was saved from another tab, which took the mark off. Put it back.
@@ -105,7 +107,7 @@ export async function openWall(o) {
     const padNow = (x) => (x.p && (x.r.k === undefined || x.p.v.k === x.r.k) ? x.p.v : null);
     const picSig = (x) => x.p.id + "|" + S.sig.get(x.p.id);
     /** What they sent, math tools and all, until they write more. */
-    const sentImg = (x) => (x.r.img && !(padNow(x) && since(x.r, x.p)) ? x.r.img : "");
+    const sentImg = (x) => (x.r.img && !(x.r.imgK && padNow(x) && (padNow(x).k !== x.r.imgK || linesOf(padNow(x)).length)) && !(padNow(x) && since(x.r, x.p)) ? x.r.img : "");
     /** This student's work as one picture for the board, and what it was made from. Null with nothing drawn. */
     function shot(x) {
         const img = sentImg(x); if (img) return { img, sig: "img|" + x.r.at };
@@ -156,11 +158,11 @@ export async function openWall(o) {
     }
     /** Show on the board: the work as it is now, with no name. What goes up stays as it was until Update the board. */
     function boardBtns(x) {
-        const bd = big.querySelector(".wwBoard"), up = o.board.on(x.key), v = padNow(x), now = sentImg(x) ? "img|" + x.r.at : v ? picSig(x) : "", has = !!sentImg(x) || !!(v && linesOf(v).length), g = [up, up && up !== now, has, S.busy].join("|"); if (bd.dataset.g === g) return; bd.dataset.g = g;
+        const bd = big.querySelector(".wwBoard"), up = o.board.on(x.key), v = padNow(x), now = o.board.live ? up : sentImg(x) ? "img|" + x.r.at : v ? picSig(x) : "", has = (!!sentImg(x) || !!(v && linesOf(v).length)) && (!o.board.can || o.board.can()), g = [up, up && up !== now, has, S.busy].join("|"); if (bd.dataset.g === g) return; bd.dataset.g = g;
         const f = document.activeElement && bd.contains(document.activeElement), put = async () => { const s = shot(x); if (!s || S.busy) return; S.busy = true; draw(); try { await o.board.show(x.key, s.img, s.sig); say(""); } catch (e) { say("Couldn't put it on the board. Check the connection."); } S.busy = false; draw(); };
         bd.replaceChildren(); const add = (cls, t, fn) => { const b = btn(cls, t, fn); b.disabled = !!S.busy; bd.append(b); return b; };
         if (up) { if (has && up !== now) add("btn go sm", "Update the board", put); add("btn ghost sm", "Take it off the board", () => { o.board.off(); draw(); }); }
-        else { const b = add("btn go sm", "Show on the board", put); b.disabled = b.disabled || !has; b.title = "The board shows this work with no name."; }
+        else { const b = add("btn go sm", "Show on the board", put); b.disabled = b.disabled || !has; b.title = o.board.live ? "The board shows this work as they write, with no name." : "The board shows this work with no name."; }
         if (f) { const b = bd.querySelector("button:not(:disabled)"); if (b) b.focus(); }
     }
     const key = (e) => {

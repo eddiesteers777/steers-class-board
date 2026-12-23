@@ -196,6 +196,6 @@ body.phone.lnpanelopen{overflow:hidden}
 .lnladchip.retry{border-color:#F2B33D}
 .lnladchip.stuck{border-color:#E06363;background:color-mix(in srgb,#E06363 16%,transparent)}
 /* Dec 22: opens the live wall (js/workWall.js) */
-.lnpanel .lnwallb{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:0 0 10px;text-align:left}
-.lnpanel .lnwallb .asI{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.lnpanel .lnwallb small{margin-left:auto;font-weight:600;opacity:.8}
+:is(.lnpanel,.vrpanel) .lnwallb{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:0 0 10px;text-align:left}
+:is(.lnpanel,.vrpanel) .lnwallb .asI{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:is(.lnpanel,.vrpanel) .lnwallb small{margin-left:auto;font-weight:600;opacity:.8}

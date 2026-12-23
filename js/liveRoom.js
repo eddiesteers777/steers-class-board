@@ -45,6 +45,7 @@ import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 import { answerGroups } from "./pushCore.js?v=23";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
+import { ico } from "./asgIcons.js?v=3";
 import * as GF from "./guessFlags.js?v=1";
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher screens only, like the flags)   // Dec 14: "Check this kid" flags (teacher screens only)
 const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
@@ -71,6 +72,7 @@ const JOIN_PATH = "join";   // Dec 12: one student address for every code (play.
 
 let A = null;                // lent by the board app: { S, header, store, writer, now, redraw, mode, signedIn, rosters }
 let H = null, loaded = false, rev = 0, hosting = false, unsubH = null, unsubP = null, watchingCode = "";
+let wallOn = 0, shutWall = () => {};   // Dec 22: the live wall of whiteboards (when it was opened from this Remote), and closing it
 let PL = {};                 // the latest entry from each student (rooms/{code}/p), Remote only
 /* ---------- student profiles (js/profileCore.js) ----------
    The period's profiles are read once when the room opens (or when this Remote takes the game over) and kept here,
@@ -326,7 +328,7 @@ async function ensureRoom(code) {
     catch (e) { note = "This game's room is gone (" + ((e && e.code) || "connection") + "). Close the room and open a new one."; }
     rev++; panelSig = ""; drawLivePanel(true); A.redraw();
 }
-function stopPlayers() { if (unsubP) { unsubP(); unsubP = null; } watchingCode = ""; PL = {}; }
+function stopPlayers() { if (wallOn) shutWall(); if (unsubP) { unsubP(); unsubP = null; } watchingCode = ""; PL = {}; }
 /** A teacher move on a Remote that isn't running the game (another tab, the phone, or this Remote after it reloaded)
     takes the game over first. Then the change sticks (the other Remote's check-ins used to undo it) and this Remote
     hears the students' answers (an exit ticket started here used to stop after the first question). Dec 1. */
@@ -1156,7 +1158,7 @@ function exitPanel(p, live) {
         row.append(el("span", "gpname", V.avatar(r.av)[0] + " " + r.nm), el("small", "vrla", r.n < r.of ? (live ? "working… " : "didn't finish · ") + r.n + " of " + r.of : r.ok + " of " + r.of + " right"));
         box.append(row);
     });
-    if (live) p.append(btn("btn go", "Finish the exit ticket", finishExit));
+    if (live) { if (canWall()) p.append(wallBtn()); p.append(btn("btn go", "Finish the exit ticket", finishExit)); }
     p.append(box);
     if (!live) { const low = rows.filter((r) => r.n >= r.of && r.ok <= Math.floor(r.of / 2)); if (low.length) p.append(el("p", "gpnote", "Pull for help: " + low.map((r) => r.nm).join(", "))); }
 }
@@ -1391,7 +1393,7 @@ function flush(sends) {
 const everyone = () => { const s = new Set(Object.keys(H.players)); s.add("room"); return s; };
 function roomDoc() {
     return { ...(mk() ? { gk: mk(), g: MC.shared(mk(), H.gm) } : {}), owner: A.store().rooms.uid(), status: H.status, title: H.title, per: H.per || "", mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
-        live: !!H.opts.live, work: H.opts.work !== false, ends: H.ends || 0, bonus: +H.bonus || 0, lock: +H.lock || 0, sab: H.opts.sab !== false, fs: H.opts.fs !== false, paused: +H.paused || 0, snd: H.opts.snd !== false, call: H.status === "play" && H.show ? H.show.id : "",
+        live: !!H.opts.live, wall: wallOn, work: H.opts.work !== false, ends: H.ends || 0, bonus: +H.bonus || 0, lock: +H.lock || 0, sab: H.opts.sab !== false, fs: H.opts.fs !== false, paused: +H.paused || 0, snd: H.opts.snd !== false, call: H.status === "play" && H.show ? H.show.id : "",
         rw: H.status === "play" && H.redo && !H.redo.done && redoWork && redoWork.k === H.redo.k ? { k: redoWork.k, img: redoWork.img, w: redoWork.w, h: redoWork.h, fw: redoWork.fw } : null, at: Date.now() };
 }
 
@@ -1427,7 +1429,7 @@ async function openRoom() {
         keepSet(A.S.period, meta.id);   // the set a game was played with is this period's pick next time
         const gmk = choice.gm && choice.gm !== "vault" && MC.modeOf(choice.gm).k === choice.gm ? choice.gm : "";
         H = { v: 1, ...(gmk ? { gmk, gm: null } : {}), code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, qset: inSet, mode: typed ? "typed" : choice.names, names, taken: [],
-            opts: { mins: choice.mins, board: choice.board, save: choice.save && can("results"), live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: SOLO ? false : choice.prof, med: medUse, teams: !!choice.teams, fs: choice.fs !== false, ...(gmk ? { sab: false, dj: false, teams: gmk === "grab", goal: 0 } : {}) }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
+            opts: { mins: choice.mins, board: choice.board, save: choice.save && can("results"), live: choice.live && !(be === "rt" && wallable()), work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: SOLO ? false : choice.prof, med: medUse, teams: !!choice.teams, fs: choice.fs !== false, ...(gmk ? { sab: false, dj: false, teams: gmk === "grab", goal: 0 } : {}) }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
             host: PAGE, hb: Date.now(), at: Date.now(), be };
         await RM().save("rooms/" + code, roomDoc());
         if (H.opts.prof !== false) { try { PF = await loadKids(A.store().rooms, H.per); } catch (e) { PF = {}; } pfFor = code; }
@@ -1629,6 +1631,56 @@ function openAnswers(qi, id) {
     if (H.status === "play") tab = "answers"; else dtab = "answers";
     panelSig = ""; drawLivePanel(true);
 }
+/* ---------- the live wall (Eddie, 2026-12-22: step 3 of the live wall, Vault Raid) ----------
+   Every student's whiteboard on one screen as they write (js/workWall.js, the same wall as a test's and Live notes').
+   Before this, "See work live" had each student send a picture of the whole pad every 5 seconds; now only new pen lines go up,
+   and only while the wall is open. rooms/{code}.wall tells the students' devices. A pad put on the board from here is the
+   usual "Show it without their name": the board follows that student's pad.
+   The pictures stay for a game that can't have a wall: a games-only account, or a room that had to run on Firestore. */
+const wallable = () => !SOLO && !!A && !A.rtOnly;
+const canWall = () => !!H && H.be === "rt" && wallable();
+async function liveWall() {
+    if (!H || !hosting || !canWall()) return;
+    const code = H.code, W = await import("./workWall.js?v=3").catch(() => null);
+    if (!W) { note = "The live wall didn't load. Check the Wi-Fi."; panelSig = ""; drawLivePanel(true); return; }
+    if (!H || !hosting || H.code !== code) return;
+    shutWall = () => W.closeWall();
+    W.openWall({
+        code, uid: A.store().rooms.uid(), period: H.per || "", math: V.mathText, orders: { class: "Class order", quiet: "Stuck and quiet first", q: "By question" },
+        title: () => (!H ? gameNm() : H.status !== "play" ? "Game over" : H.exit && !H.exit.done ? "Exit ticket" : H.redo && !H.redo.done ? "Trying it again" : H.title || gameNm()) + (H && H.paused ? " (paused)" : ""),
+        hint(on) { wallOn = on ? Date.now() : 0; return H && hosting && busy !== "close" ? RM().save("rooms/" + code, roomDoc()) : Promise.resolve(); },
+        rows: () => { if (!H) return []; const need = new Map(needsYou().map((n) => [n.x.id, n])); return Object.keys(H.players).map((id) => Object.assign({ id }, H.players[id])).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)).map((x) => wallRow(x, need.get(x.id))); },
+        names: () => (H && H.mode === "roster" ? H.names : []),
+        spot(k, r) { const w = wallQ(k, r.id); return w ? { k: w.i, label: w.lb } : { k: -1, label: "" }; },
+        detail(k, r) {
+            const box = document.createDocumentFragment(), w = r && wallQ(k, r.id); if (!w) return box;
+            box.append(mathEl("p", "wwQ", w.q.q));
+            const a = w.lb === "Again" ? r.rr : r.la && "q" + r.la.q === k ? r.la : null, y = el("p", "wwA" + (a ? (a.ok ? " ok" : " no") : "")); if (a) { y.append((a.ok ? "✓ " : "✗ ") + "Answered "); y.append(a.y ? V.mathText(a.y) : "(blank)"); } else y.append("No answer yet"); box.append(y);
+            const kq = el("p", "wwKey", "Key: "); kq.append(V.mathText(String(w.q.a))); box.append(kq);
+            return box;
+        },
+        board: { live: true, can: () => !!H && H.status === "play", on: (id) => (H && H.status === "play" && H.show && H.show.id === id ? "live" : ""), async show(id) { if (H && P(id)) showWork(id, false); }, off: () => showWork("", false) },
+    });
+}
+/** The question a student's pad on the wall is for: its spot (to sort by), the label on the tile and the question. */
+function wallQ(k, id) {
+    const n = /^q\d+$/.test(String(k)) ? +String(k).slice(1) : -1, p = H ? P(id) : null; if (!p || n < 0) return null;
+    if (H.redo && n === redoN()) { const qi = H.redo.qi; return { i: qi, lb: "Again", q: H.qs[qi] }; }
+    if (n >= 200000) { const i = H.exit ? n - exitN(0) : -1; return H.exit && i >= 0 && i < H.exit.qis.length ? { i, lb: "Exit " + (i + 1), q: exitQ(H.exit, i) } : null; }
+    const q = n < 100000 ? qOf(p, n) : null, qi = q ? H.qs.indexOf(q) : -1; return q ? { i: qi, lb: "Q" + (qi + 1), q } : null;
+}
+/** One student on the wall. need: why they need the teacher (needsYou), if they do. */
+const sentWas = new Map();   // student -> what they had sent when the wall last looked, and when that changed
+function wallRow(x, need) {
+    const pd = padOf(x.id), ex = H.exit && !H.exit.done ? H.exit : null, rd = H.redo && !H.redo.done ? H.redo : null, mine = ex ? (ex.res[x.id] || []).length : 0, rr = rd ? rd.res[x.id] : null, la = ex || rd ? null : x.la;
+    const sig = [x.n, x.r, la ? la.q + "|" + la.y + "|" + la.ok : "", mine, rr ? 1 : 0].join(), was = sentWas.get(x.id); if (!was || was.s !== sig) sentWas.set(x.id, { s: sig, at: was ? Date.now() : 0 });
+    const flag = H.status !== "play" ? ["none", "Game over"] : ex ? (mine >= ex.qis.length ? ["done", "Finished"] : null) : rd ? (rr ? ["done", "Sent"] : null)
+        : !x.code ? ["none", "Making a code"] : medNeed(x) ? ["none", "Picking a level"] : H.paused ? ["none", "Paused"] : need && need.stuck ? ["help", "Stuck"] : null;
+    const few = ex ? mine + " of " + ex.qis.length + " sent" : rd ? (rr ? (rr.ok ? "✓ " : "✗ ") + (rr.y || "(blank)") : "") : x.n ? (la ? (la.ok ? "✓ " : "✗ ") : "") + x.r + " of " + x.n + " right" : "", a = rd ? rr : la;
+    return { key: x.id, nm: x.nm, ni: x.ni, ids: [x.id], sig, few, did: ex || rd ? few : x.n ? x.r + " of " + x.n + " right" + (need ? " · " + need.why : "") : "No answers yet", ok: a ? (a.ok ? "ok" : "no") : "", flag, done: false,
+        img: pd ? pd.img : "", imgK: pd ? "q" + pd.iq : "", at: sentWas.get(x.id).at, r: { id: x.id, la: x.la, rr } };
+}
+function wallBtn() { const b = btn("btn ghost lnwallb", null, liveWall); b.append(ico("wall"), el("span", null, "Live wall"), el("small", null, "See their work as they write")); b.title = "See every student's whiteboard as they write. Only you see it."; return b; }
 function setLive(on) { H.opts.live = on; flush(new Set(["room"])); saveSoon(true); }
 function showWork(id, withName) {
     H.show = id ? { id, nm: !!withName } : null; if (id && H.heat) H.heat.on = false;
@@ -2189,6 +2241,7 @@ function buildPanel(p) {
         const q = H.qs[H.redo.qi], rc = redoCount();
         hero(p, "redo", "Trying it again", { right: "Code " + H.code, main: mathEl("p", "vrhq", q.q), stats: [[rc.of + "/" + rc.n, "answered"], [rc.ok, "right"], ["+" + REDO_COINS, unitNm() + " if right"]] });
         if (H.redo.mine) p.append(el("p", "gpnote vrmine", redoWork && redoWork.k === H.redo.k ? "Your board work is on their pads. They pick up where you left off." : "Sending your board work to their pads…"));
+        if (canWall()) p.append(wallBtn());
         const box = el("div", "gprows");
         Object.keys(H.players).map((id) => Object.assign({ id }, H.players[id])).sort((a, b) => a.nm.localeCompare(b.nm)).forEach((x) => {
             const r = H.redo.res[x.id], row = el("div", "gprow vrprow");
@@ -2446,7 +2499,7 @@ function setupRest(p) {
         gm ? null : check("DJ Tickets", choice.dj, (v) => { choice.dj = v; }, "On: a student with a DJ Ticket (from a mystery box or your 🎧 button) or " + V.DJ_COST + " coins picks the game's song from 7 original tracks. Each song plays at least 2 minutes, and you can lock the music."),
         gm ? null : goalRow(choice.goal, (v) => { choice.goal = v; panelSig = ""; drawLivePanel(true); }, true),
         gm ? null : check("Sabotages", choice.sab, (v) => { choice.sab = v; }, "On: students spend coins to Fog, Jam, Tax or Spy on a classmate with at least as many coins (never someone behind them). Each one costs coins and recharges, a player who was just hit is safe for a minute, and none of them touch anyone's questions or work. You can turn it off during the game."),
-        check("See their work live as they draw", choice.live, (v) => { choice.live = v; }, "Off: you see each student's work when they answer. On: it updates every few seconds, which uses more of the free daily allowance."),
+        wallable() ? null : check("See their work live as they draw", choice.live, (v) => { choice.live = v; }, "Off: you see each student's work when they answer. On: it updates every few seconds, which uses more of the free daily allowance."),
         sec("After the game"),
         SOLO ? null : check("Add to student profiles", choice.prof, (v) => { choice.prof = v; }, "On: at Game over each roster student's XP, banked coins and topic locks are added to their profile (Students > Profiles). First name and last initial only, in your private account. Students never write to it."),
         !can("results") ? null : SOLO ? check("Save this game's report", choice.save, (v) => { choice.save = v; }, "Off by default. On: the names students typed, their scores and the missed questions are kept in your private account when the game ends. Ask for first names only.") :
@@ -2570,7 +2623,8 @@ function toolsPanel(p) {
 }
 function workGrid(p) {
     const order = ranked();
-    if (!H.opts.live) p.append(el("p", "gpnote", "You see each student's work from their last answer."), btn("btn ghost", "See work live as they draw", () => setLive(true)));
+    if (canWall() && !H.opts.live) p.append(wallBtn(), el("p", "gpnote", "Below is each student's work from their last answer."));
+    else if (!H.opts.live) p.append(el("p", "gpnote", "You see each student's work from their last answer."), btn("btn ghost", "See work live as they draw", () => setLive(true)));
     else p.append(el("p", "gpnote", "Work updates every few seconds while students draw."), btn("btn ghost", "Only update when they answer", () => setLive(false)));
     if (peek && P(peek)) {
         const x = P(peek), pad = padOf(peek), big = el("div", "vrpeek");

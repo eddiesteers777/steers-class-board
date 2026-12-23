@@ -690,7 +690,7 @@ function removePlayer(id) {
    teacher/{uid}/games/notesShow, never a name, so what a student writes next doesn't show up there on its own. */
 async function liveWall() {
     if (!H || !hosting) return;
-    const code = H.code, W = await import("./workWall.js?v=2").catch(() => null);
+    const code = H.code, W = await import("./workWall.js?v=3").catch(() => null);
     if (!W) { toast("The live wall didn't load. Check the Wi-Fi."); return; }
     if (!H || !hosting || H.code !== code) return;
     shutWall = () => W.closeWall();
