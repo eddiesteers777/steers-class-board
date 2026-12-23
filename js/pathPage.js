@@ -73,7 +73,7 @@ export function makeMyPath(o) {
     /** The picture moves over so the student stays in sight beside an open panel. */
     /* the whiteboard sits right above the question, however tall the question is */
     if (window.ResizeObserver) new ResizeObserver(() => root.style.setProperty("--ph", panel.offsetHeight + "px")).observe(panel);
-    function room() { if (!P) return; if (!shown || mapped) { P.room(0, 0); return; } if (tall.matches) P.room(0, 0.24); else P.room(Math.min(0.24, (panel.offsetWidth + 24) / 2 / Math.max(1, root.clientWidth)), 0); }
+    function room() { if (!P) return; if (!shown || mapped) { P.room(0, 0); return; } if (tall.matches) P.room(0, 0.24); else { const slate = root.classList.contains("slated") ? paper.offsetWidth + 14 : 0; P.room(Math.min(slate ? 0.38 : 0.24, (panel.offsetWidth + 24 + slate) / 2 / Math.max(1, root.clientWidth)), 0); } }
     on(tall, "change", room);
     /** What floats over the picture, for where they are and what is open. */
     function tidy() {
@@ -152,7 +152,7 @@ export function makeMyPath(o) {
             bank = bank || await import("./freshAll.js?v=4"); if (!Q.freshOn(bank, c, lvl).length && !list) { list = (await (key === "7" ? import("../data/stdbank/g7.js?v=6") : import("../data/stdbank/g8.js?v=6"))).default.items; }
         } catch (e) { if (!dead && shown === "stop" && mine === turn) openPanel("oops", (p) => p.append(el("h2", null, "The questions didn't load"), el("p", "mp-d", "Check the wifi and try again."), actions(["mp-main", "Try again", () => startStop(c, lvl)], ["mp-ghost", "Close", close]))); return; }
         if (dead || shown !== "stop" || mine !== turn) return; const s = Q.newStop({ code: c, lvl, seed: Math.floor(Math.random() * 4e9), bank, list }); if (!s) { islePanel(c); return; }
-        stop = s; typed = pick = ""; sent = false; xp = 0; if (P) P.face(c); draw();
+        stop = s; typed = pick = ""; sent = false; xp = 0; if (P) P.face(c); draw(); if (choice && choice !== "off") paperOnNow(true);
     }
     /** The questions done go in the waiting list, once. */
     function endStop() { if (!stop || sent || !stop.log.length) { stop = null; return; } sent = true; xp = o.add(Q.stopRound(stop)) || 0; look(); if (stop.over !== "lit") stop = null; }
@@ -179,7 +179,7 @@ export function makeMyPath(o) {
             if (it.how.typed) { const a = el("div", "mp-ans" + (L ? (L.ok ? " ok" : " no") : "")); if (it.how.pre) a.append(el("span", null, it.how.pre)); a.append(el("b", null, typed === "" ? "?" : shownNum())); if (it.how.unit) a.append(el("span", null, it.how.unit.trim())); body.append(a); }
             else { const g = el("div", "mp-ch"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Choices"); it.ch.forEach((x, k) => { const b = btn("mp-chb" + (L && x === it.a ? " ok" : L && x === pick ? " no" : ""), null, () => { if (stop.last) return; pick = x; [...g.children].forEach((q) => q.setAttribute("aria-pressed", String(q === b))); panel.querySelector(".mp-check").disabled = false; }); b.append(el("i", null, "ABCDE"[k]), math("span", null, x)); b.setAttribute("aria-pressed", String(pick === x)); b.disabled = !!L; g.append(b); }); const len = it.ch.some((x) => /\[\[/.test(x)) ? 99 : Math.max(...it.ch.map((x) => String(x).length)); if (len < 19) g.classList.add("two"); if (len < 14) g.classList.add("short"); body.append(g); }
             p.append(body);
-            if (!L) { if (it.how.typed) p.append(keys()); const go2 = btn("mp-main mp-check", "Check", check); go2.disabled = !can(); const wb = btn("mp-ghost mp-wb", null, () => (padOn ? paperOff() : paperOnNow())); wb.append(icon("pen"), el("span", null, padOn ? "Put it away" : "Work it out")); wb.setAttribute("aria-pressed", String(padOn)); const f = el("div", "mp-row"); f.append(go2, wb, btn("mp-ghost", "Stop here", close)); p.append(f); return; }
+            if (!L) { if (it.how.typed) p.append(keys()); const go2 = btn("mp-main mp-check", "Check", check); go2.disabled = !can(); const wb = btn("mp-ghost mp-wb", null, () => (padOn ? putAway() : paperOnNow())); wb.append(icon("pen"), el("span", null, padOn ? "Put it away" : "Work it out")); wb.setAttribute("aria-pressed", String(padOn)); const f = el("div", "mp-row"); f.append(go2, wb, btn("mp-ghost", "Stop here", close)); p.append(f); return; }
             const m = el("div", "mp-msg " + (L.ok ? "good" : "how")); m.setAttribute("role", "status");
             if (L.ok) m.append(el("b", null, stop.over === "lit" ? "Right! That lights the lamp." : "Right! " + plural(Q.NEED - stop.sparks, "more spark") + " to light it."));
             else { m.append(el("b", null, "Not yet. Here's how:")); if ((it.st || []).length) { const ol = el("ol"); it.st.forEach((s) => ol.append(math("li", null, s))); m.append(ol); } const an = el("p"); an.append("The answer is ", math("b", null, it.a), "."); m.append(an); }
@@ -205,13 +205,27 @@ export function makeMyPath(o) {
             }
         }); nextCard();
     }
-    /* the site's own whiteboard, over the water beside the question. Nothing on it is saved */
-    let padLoad = null; const sheet = (path) => new Promise((done) => { const href = new URL(path, import.meta.url).href; if (document.querySelector('link[href="' + href + '"]')) { done(); return; } const l = el("link"); l.rel = "stylesheet"; l.onload = l.onerror = () => done(); l.href = href; document.head.append(l); });
-    async function paperOnNow() {
-        padOn = true; const mine = stop; try { padLoad = padLoad || Promise.all([import("./studentPad.js?v=10"), sheet("../css/wb.css?v=13"), sheet("../css/padbar.css?v=5")]); const [m] = await padLoad; if (dead || !padOn || shown !== "stop") return; pad = thePad = thePad || m.createStudentPad({ grow: true, zoom: false }); if (!paper.firstChild) { const h = el("div", "wbpaper ppaper mp-sheet"); paper.append(h); pad.mount(h); pad.clear(); } paper.classList.remove("off"); } catch (e) { padLoad = null; padOn = false; if (mine === stop) flash("The whiteboard didn't load. Check the wifi and try again."); }
-        const b = panel.querySelector(".mp-wb"); if (b) { b.setAttribute("aria-pressed", String(padOn)); b.lastChild.textContent = padOn ? "Put it away" : "Work it out"; } root.classList.toggle("papered", padOn);
+    /* The site's own whiteboard beside the question, the way Depth Finder has it (Dec 22, Eddie: "I want the white board to
+       appear to show their work if wanted", "use the same concept depth finder uses"): Work it out brings a small slate with
+       the place still in sight, and Bigger gives it most of the screen. A tablet or a phone goes straight to the big one.
+       Once it is out it comes with every question until they put it away. Nothing on it is saved. */
+    let padLoad = null, size = "", choice = "";   // choice: what they last picked this visit: small, big or off
+    const roomy = () => !flat && !tall.matches && root.clientWidth >= 1180 && root.clientHeight >= 540;
+    const sheet = (path) => new Promise((done) => { const href = new URL(path, import.meta.url).href; if (document.querySelector('link[href="' + href + '"]')) { done(); return; } const l = el("link"); l.rel = "stylesheet"; l.onload = l.onerror = () => done(); l.href = href; document.head.append(l); });
+    const pbar = el("div", "mp-pbar"), bSize = btn("mp-pb", "", () => { choice = size === "small" ? "big" : "small"; paperSize(); }), bShut = btn("mp-pb x", null, () => putAway()); bShut.append(icon("x")); bShut.setAttribute("aria-label", "Put the whiteboard away"); pbar.append(el("b", null, "Slate"), bSize, bShut);
+    function paperSize() {
+        size = !padOn ? "" : roomy() && choice !== "big" ? "small" : "big"; root.classList.toggle("slated", size === "small"); root.classList.toggle("papered", size === "big"); pbar.hidden = !roomy(); bSize.textContent = size === "small" ? "Bigger" : "Smaller"; bSize.setAttribute("aria-label", size === "small" ? "Make the whiteboard bigger" : "Make the whiteboard smaller");
+        const b = panel.querySelector(".mp-wb"); if (b) { b.setAttribute("aria-pressed", String(padOn)); b.lastChild.textContent = padOn ? "Put it away" : "Work it out"; } room();
     }
-    function paperOff() { padOn = false; paper.classList.add("off"); root.classList.remove("papered"); if (!stop && pad) pad.clear(); const b = panel.querySelector(".mp-wb"); if (b) { b.setAttribute("aria-pressed", "false"); b.lastChild.textContent = "Work it out"; } }
+    on(window, "resize", () => { if (padOn) paperSize(); });
+    /** auto: it came along with the next question, so one that doesn't load says nothing. */
+    async function paperOnNow(auto) {
+        padOn = true; const mine = stop; if (!auto) choice = roomy() ? "small" : "big";
+        try { padLoad = padLoad || Promise.all([import("./studentPad.js?v=10"), sheet("../css/wb.css?v=13"), sheet("../css/padbar.css?v=5")]); const [m] = await padLoad; if (dead || !padOn || shown !== "stop") return; pad = thePad = thePad || m.createStudentPad({ grow: true, zoom: false }); paper.classList.remove("off"); paperSize(); if (!paper.firstChild) { const h = el("div", "wbpaper ppaper mp-sheet"); paper.append(pbar, h); pad.mount(h); pad.clear(); } }
+        catch (e) { padLoad = null; padOn = false; paper.classList.add("off"); paperSize(); if (mine === stop && !auto) flash("The whiteboard didn't load. Check the wifi and try again."); }
+    }
+    function paperOff() { padOn = false; paper.classList.add("off"); paperSize(); if (!stop && pad) pad.clear(); }
+    function putAway() { choice = "off"; paperOff(); const b = panel.querySelector(".mp-wb"); if (b) b.focus({ preventScroll: true }); }
 
     /* ---------- getting around ---------- */
     function nextCard() {
