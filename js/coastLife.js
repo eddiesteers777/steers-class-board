@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what is alive out on the path to the lighthouse (Dec 23 2026, QUEUE 354). Eddie: "make it more fun. Make it more immersive". Gulls that circle
+   Anchor Board — what is alive out on the path to the lighthouse (Dec 23 2026, QUEUE 355). Eddie: "make it more fun. Make it more immersive". Gulls that circle
    the lighthouse and glide over the boardwalk, a fish that jumps now and then where a student can see it, and two buoys that rock on the swell with a light and a bell.
    Cheap on purpose: the gulls are one draw (their wings beat in the shader), the fish one, the buoys one; nothing here saves, fetches or reads the page.
    makeLife(T, A, o) -> { group, tick(dt, t, P, look) (P on the lighthouse's map; look: the way the view faces), splashes() (for the sound: how many fish came down

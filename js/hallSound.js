@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the Arcade hall's sound (Dec 23 2026, QUEUE 354). Eddie: "Make it more immersive ... the sounds".
+   Anchor Board — the Arcade hall's sound (Dec 23 2026, QUEUE 355). Eddie: "Make it more immersive ... the sounds".
    Footsteps that sound like what is underfoot (tile in the hall, wood on the boardwalk, stone on the square, sand on the beach), and outside the door: waves that swell
    and fall back, wind that comes in gusts, a gull now and then, a far buoy bell, a fish's splash, and a soft chime as each arch lantern lights. Heard through the
    lighthouse door when it is open, all of it outside when you are.

@@ -115,7 +115,7 @@ export async function openCoast(T, o) {
                 const p = side(i / m, s); if (landD(p[0], p[1]) > -20) out.land.push(tube([[p[0], I.SEA - 14, p[1]], [p[0], -6, p[1]]], 5, dark(WOOD, 0.55), { nu: 6, nv: 1, caps: false }));   // pilings only where there is water under it
                 if (open(p[0], p[1])) continue;
                 out.land.push(tube([[p[0], -2, p[1]], [p[0], 40, p[1]]], (u) => 4.2 - u, dark(WOOD, 0.8), { nu: 6, nv: 1 }), ell([p[0], 41, p[1]], [5.4, 3.4, 5.4], GOLD, { nu: 5, nv: 3 }));
-                if (i < m) { const d = side((i + 1) / m, s), e = side((i + 0.5) / m, s); if (open(d[0], d[1])) continue; out.land.push(tube([[p[0], 39, p[1]], [e[0], 39, e[1]], [d[0], 39, d[1]]], 2.2, dark(WOOD, 1.05), { nu: 5, nv: 3, caps: false })); out.glow.push(tube([[p[0], 30, p[1]], [e[0], 21, e[1]], [d[0], 30, d[1]]], 1.4, tint(GOLD, CREAM, 0.3), { nu: 4, nv: 5, caps: false })); }
+                if (i < m) { const d = side((i + 1) / m, s), e = side((i + 0.5) / m, s); if (open(d[0], d[1])) continue; out.land.push(tube([[p[0], 39, p[1]], [e[0], 39, e[1]], [d[0], 39, d[1]]], 2.2, dark(WOOD, 1.05), { nu: 4, nv: 2, caps: false })); out.glow.push(tube([[p[0], 30, p[1]], [e[0], 21, e[1]], [d[0], 30, d[1]]], 1.4, tint(GOLD, CREAM, 0.3), { nu: 3, nv: 4, caps: false })); }
             }
             return out;
         };
@@ -128,7 +128,7 @@ export async function openCoast(T, o) {
             const at = (a, r = q.r - 7) => [q.x + r * Math.sin(a), q.z - r * Math.cos(a)], water = (a) => { const [x, z] = at(a); return landD(x, z) > 4; }, G2 = gaps[q.cat].slice().sort((p, r) => p[0] - r[0]);
             G2.forEach(([a, w], i) => { const [b, v] = G2[(i + 1) % G2.length], from = a + w; let to = b - v + (G2.length === 1 ? TAU : 0); while (to < from) to += TAU; const n = Math.max(1, Math.round(((to - from) * q.r) / 62)), step = (to - from) / n; for (let k = 0; k <= n; k++) {
                 const u = from + step * k; if (!water(u)) continue; const [x, z] = at(u); put("land", tube([[x, I.SEA - 14, z], [x, 34, z]], 4, dark(WOOD, 0.75), { nu: 6, nv: 1 }), ell([x, 35, z], [5, 3, 5], GOLD, { nu: 7, nv: 4 }));
-                if (k < n && water(u + step)) { const [c, d2] = at(u + step), [e, f] = at(u + step / 2); put("glow", tube([[x, 30, z], [e, 20, f], [c, 30, d2]], 1.5, tint(GOLD, CREAM, 0.3), { nu: 4, nv: 6, caps: false })); } } });
+                if (k < n && water(u + step)) { const [c, d2] = at(u + step), [e, f] = at(u + step / 2); put("glow", tube([[x, 30, z], [e, 20, f], [c, 30, d2]], 1.5, tint(GOLD, CREAM, 0.3), { nu: 3, nv: 4, caps: false })); } } });
         }
         // the lookout: a bench, and a telescope pointed at the islands
         { const f = flat(), F = turned(WORLD, [0, 118, 0]), s = [REST.x + 40, 0, REST.z + 30], c = [dark(WOOD, 0.55), dark(WOOD, 1.05)]; f.box(-34, 17, -10, 34, 21, 10, c); f.box(-34, 25, -12, 34, 46, -9, c); for (const x of [-27, 27]) f.box(x - 2.5, 0, -10, x + 2.5, 44, 9, dark(WOOD, 0.6)); put("land", place(f.done(), s, F)); solid.push([s[0], s[2], 26]); }
@@ -137,8 +137,8 @@ export async function openCoast(T, o) {
         const glass = [], tips = [], FLAG = ["#F2B33D", "#7FC4FF", "#FF6B5E", "#46D08A", "#A98BFF", "#FFFFFF"].map(rgb);
         ARCHES.forEach((A0, ai) => {
             const px = Math.cos(A0.yaw), pz = -Math.sin(A0.yaw), w = A0.w, top = 168, rise = 40, at = (t, y = 0) => [A0.x + px * w * Math.cos(Math.PI * t), top + rise * Math.sin(Math.PI * t) + y, A0.z + pz * w * Math.cos(Math.PI * t)], apex = at(0.5);
-            for (const k of [1, -1]) { const x = A0.x + px * w * k, z = A0.z + pz * w * k; put("land", tube([[x, I.SEA - 14, z], [x, top + 6, z]], (t) => 7 - 2 * t, dark(WOOD, 0.82), { nu: 8, nv: 2 }), lathe([x, -2, z], [[12, 0], [12, 12], [8, 16]], dark(WOOD, 0.6), { nu: 10 }), lathe([x, 92, z], [[0, 0], [9, 2], [10, 5], [8, 6]], GOLD, { nu: 10 }), lathe([x, 114, z], [[11, 0], [9, 4], [2, 10], [0, 14]], GOLD, { nu: 10 })); glass.push([ai, ell([x, 104, z], [7, 9.4, 7], [1, 1, 1], { nu: 12, nv: 8 })]); solid.push([x, z, 10]); }
-            put("land", tube((t) => at(t), 5.4, dark(WOOD, 0.9), { nu: 8, nv: 18 }), tube((t) => at(t, 8.4), 2, GOLD, { nu: 5, nv: 18 }), tube([apex, [apex[0], apex[1] - 22, apex[2]]], 0.9, GOLD, { nu: 4, nv: 1 }), lathe([apex[0], apex[1] - 26, apex[2]], [[0, 0], [11, -3], [12, -1], [9, 0]].map(([r, y]) => [r, -y]), GOLD, { nu: 12 }), lathe([apex[0], apex[1] - 60, apex[2]], [[0, 0], [10, 2], [11, 5], [8, 6]], GOLD, { nu: 12 }));
+            for (const k of [1, -1]) { const x = A0.x + px * w * k, z = A0.z + pz * w * k; put("land", tube([[x, I.SEA - 14, z], [x, top + 6, z]], (t) => 7 - 2 * t, dark(WOOD, 0.82), { nu: 8, nv: 2 }), lathe([x, -2, z], [[12, 0], [12, 12], [8, 16]], dark(WOOD, 0.6), { nu: 8 }), lathe([x, 92, z], [[0, 0], [9, 2], [10, 5], [8, 6]], GOLD, { nu: 8 }), lathe([x, 114, z], [[11, 0], [9, 4], [2, 10], [0, 14]], GOLD, { nu: 8 })); glass.push([ai, ell([x, 104, z], [7, 9.4, 7], [1, 1, 1], { nu: 9, nv: 6 })]); solid.push([x, z, 10]); }
+            put("land", tube((t) => at(t), 5.4, dark(WOOD, 0.9), { nu: 7, nv: 12 }), tube((t) => at(t, 8.4), 2, GOLD, { nu: 4, nv: 12 }), tube([apex, [apex[0], apex[1] - 22, apex[2]]], 0.9, GOLD, { nu: 4, nv: 1 }), lathe([apex[0], apex[1] - 26, apex[2]], [[0, 0], [11, -3], [12, -1], [9, 0]].map(([r, y]) => [r, -y]), GOLD, { nu: 12 }), lathe([apex[0], apex[1] - 60, apex[2]], [[0, 0], [10, 2], [11, 5], [8, 6]], GOLD, { nu: 12 }));
             glass.push([ai, ell([apex[0], apex[1] - 44, apex[2]], [9.5, 13, 9.5], [1, 1, 1], { nu: 10, nv: 7 })]); tips.push([apex[0], apex[1] - 44, apex[2]]);
             const f = flat(); for (let i = 1; i < 12; i++) { if (i === 6) continue; const a = at((i - 0.36) / 12, -3), b = at((i + 0.36) / 12, -3), m = at(i / 12, -3), tip = [m[0], m[1] - 19, m[2]]; f.quad(a, b, tip, tip, FLAG[(i + ai) % FLAG.length], { out: [Math.sin(A0.yaw), 0, Math.cos(A0.yaw)] }); } flags.push(f.done());
         });
@@ -206,7 +206,7 @@ export async function openCoast(T, o) {
             if (!calm) { star.at -= dt; if (star.at <= 0) { star.at = 22 + 26 * Math.random(); star.k = 0; const a = Math.PI / 2 + (Math.random() - 0.5) * 1.3; star.d = [-Math.sin(a) * 7600, 3300 + 1500 * Math.random(), -Math.cos(a) * 7600]; star.x.rotation.set(0, Math.PI / 2 - 0.2, -0.5 - 0.3 * Math.random()); } star.k += dt / 0.9; star.x.visible = star.k < 1; if (star.x.visible) { const u = star.k * 1700; star.x.position.set(P.x + star.d[0], star.d[1] - u * 0.45, P.z + star.d[2] + u); star.m.opacity = 0.9 * Math.sin(Math.PI * star.k); } }
             matT.uniforms.wt.value = matF.uniforms.wt.value = y; surfX.tick(y); life.tick(dt, t, { x, z }, Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0)));   // which way they look, on this map
             if (o.hear) for (const [sx, sz] of life.splashes()) o.hear("splash", clamp(1 - Math.hypot(sx - x, sz - z) / 700, 0.15, 1));
-            for (const m of sides) m.visible = !!at.here;
+            for (const m of sides) m.visible = !!at.here; life.group.visible = surfX.x.visible = !!at.here;   // the gulls, the fish, the buoys and the foam too: through the doorway they would hardly show
             if (crew) crew.step(dt, t, P, at.aspect, !at.here || !!at.inside || !!at.dock, { on: false, k: 0, len: 0, at: null }, null);
         }
         world.updateMatrixWorld(true);

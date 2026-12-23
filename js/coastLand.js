@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the Arcade's own island (Dec 23 2026, QUEUE 354). Eddie: "when you look back at the arcade, it's not floating above water ... maybe when you're
+   Anchor Board — the Arcade's own island (Dec 23 2026, QUEUE 355). Eddie: "when you look back at the arcade, it's not floating above water ... maybe when you're
    looking back at the arcade, you can almost maybe see an extra building that would be the wardrobe. Like, make it make sense". So the hall stands on land, as the
    building it is inside: as long and as tall, its high windows where the hall's are (the lighthouse is seen through them from inside, js/hallView.js), its two tall
    windows at the far end where the leaderboard's are, and the Wardrobe beside it, lower and set back, behind the hall's double doors, where it really is.
@@ -94,7 +94,7 @@ const onSquare = (x, z, pad) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r +
 
 /* ---------- the island ---------- */
 /** How far either side of the door the island can be seen through it from inside the hall. Beyond that, island() hands the shapes back on their own (side). */
-export const SIDE = 300;
+export const SIDE = 240;
 export function island(seed = 11) {
     const rnd = dice(seed), land = [], trees = [], glow = [], flags = [], solid = [], lights = [], shines = [], x0 = ISLE.x - ISLE.hx - 150, x1 = ISLE.x + ISLE.hx + 150, z0 = ISLE.z - ISLE.hz - 150, z1 = -1120;
     // the ground: grass on top, a beach round it, wet sand at the water, rock under it

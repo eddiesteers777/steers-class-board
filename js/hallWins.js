@@ -1,4 +1,4 @@
-/* Where the hall's pillars stand along its long walls (z), and its high windows in the left wall between them (Dec 23 2026, QUEUE 354). Eddie: "When you look
+/* Where the hall's pillars stand along its long walls (z), and its high windows in the left wall between them (Dec 23 2026, QUEUE 355). Eddie: "When you look
    outside ... outside a window inside the arcade, you can see the lighthouse". Inside, js/hallPlace.js puts the windows here and hangs a picture of the
    way to the lighthouse beyond them; outside, js/coastLand.js lights the same windows on the hall's front. Numbers only. */
 import { Z, stop } from "./hallStops.js?v=5";

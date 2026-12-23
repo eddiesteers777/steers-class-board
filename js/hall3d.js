@@ -28,7 +28,8 @@ import { STOPS, stop, facing, isCab, inWard, ROOMS, X, Z, TOP, EYE, WALK, TURN }
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=3";
 import { cabinet, topper } from "./hallCabs.js?v=8";
 import { furnish } from "./hallThings.js?v=5";
-import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=6";
+import { SHOWS } from "./cabScreens.js?v=8";   // every machine's show, and the signs of the ones the Arcade page had first
+import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=6";
 import { cabArts } from "./hallArt.js?v=8";
 import { posters } from "./hallSigns.js?v=5";
 import { makePlaces } from "./hallPlace.js?v=6";
@@ -358,7 +359,7 @@ async function build(box, o, way) {
         const want = inside === "in" || inside === "on" ? 1 : 0; if (low !== want) setLow(want > low ? Math.min(want, low + dt / 1.6) : Math.max(want, low - dt / 0.9));
     }
     cam.near = 5; cam.far = ways.some((w) => w.id === "coast") ? 12000 : 3400; cam.rotation.order = "YXZ";
-    /** The body under the eyes (QUEUE 354, Eddie: "how the body moves"): walking, the view dips a little with each step and sways a little side to side, a figure 8,
+    /** The body under the eyes (QUEUE 355, Eddie: "how the body moves"): walking, the view dips a little with each step and sways a little side to side, a figure 8,
         the way first person games do it (the side sway goes half as fast as the dip, and both grow with the walking speed). Only the camera moves: never where the student
         is. Never while gliding, at a machine, with jumping on, or with Walk sway off in Comfort. Each footfall is a step sound, if sound is on (js/hallSound.js). */
     const bob = { ph: 0, k: 0, y: 0, x: 0, foot: 0 };

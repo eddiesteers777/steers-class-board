@@ -106,7 +106,7 @@ export function makePlaces(T, o) {
         const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const m = new Image(); m.onload = () => { g.drawImage(m, 0, 0, c.width, c.height); t.needsUpdate = true; }; m.src = new URL("../art/hall/seaview.webp?v=1", import.meta.url).href;
         const { x, y, z, pitch, fov, aspect, d } = VIEW, hh = d * Math.tan((fov * Math.PI) / 360), hw = hh * aspect, f = [-Math.cos(pitch), Math.sin(pitch)], up = [Math.sin(pitch), Math.cos(pitch)], at = (s, k) => [x + f[0] * d + up[0] * hh * k, y + f[1] * d + up[1] * hh * k, z - s * hw];   // looking down -x, so its right is -z
         const b = new T.BufferGeometry(); b.setAttribute("position", new T.Float32BufferAttribute([...at(-1, -1), ...at(1, -1), ...at(-1, 1), ...at(1, 1)], 3)); b.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); b.setIndex([0, 2, 1, 2, 3, 1]);
-        const mat = new T.MeshBasicMaterial({ map: t, depthWrite: false, toneMapped: false, side: T.DoubleSide }), mesh = new T.Mesh(b, mat); mesh.frustumCulled = false; mesh.renderOrder = -3; return { x: mesh, end() { b.dispose(); mat.dispose(); t.dispose(); } };
+        const mat = new T.MeshBasicMaterial({ map: t, depthWrite: false, toneMapped: false, side: T.DoubleSide }), mesh = new T.Mesh(b, mat); mesh.frustumCulled = false; mesh.renderOrder = -3; return { x: mesh, end() { m.onload = null; m.removeAttribute("src"); c.width = c.height = 0; b.dispose(); mat.dispose(); t.dispose(); } };   // a picture still on its way holds nothing once the hall is gone
     }
     /** Put it all together, once: a few big shapes, and the light painted onto them. */
     async function build(rest = () => {}) {   // rest: let the page breathe between the heavy steps
