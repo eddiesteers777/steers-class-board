@@ -7,7 +7,7 @@
 ========================================== */
 export const SIZE = 1000, MID = 500;
 export const ART_MAX = 4600;      // characters: with its answers a window still fits one save (js/wickCore.js LIST_MAX)
-export const STROKES_MAX = 90, PTS_MAX = 260, COPIES_MAX = 48, MOVES_MAX = 6;
+export const STROKES_MAX = 140, PTS_MAX = 260, COPIES_MAX = 48, MOVES_MAX = 6;
 
 const TAU = Math.PI * 2, turns = (n) => Array.from({ length: n }, (_, i) => ({ r: (TAU * i) / n })), both = (l) => l.concat(l.map((x) => ({ r: x.r, fx: 1 })));
 /** The moves. to: every copy a move makes, the drawing itself first. r: turn, fx / fy: flip across the up-down / left-right line, k: size, x / y: slide. */
