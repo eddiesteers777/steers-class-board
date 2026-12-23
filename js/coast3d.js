@@ -93,10 +93,10 @@ export async function openCoast(T, o) {
         /* ---------- the Arcade's island: the ground, the square, rocks, trees, the two buildings (js/coastLand.js) ---------- */
         const isle = island(), trees = [], flags = [];
         land.push(...isle.land); glow.push(...isle.glow); trees.push(...isle.trees); flags.push(...isle.flags); solid.push(...isle.solid); lights.push(...isle.lights); shines.push(...isle.shines); await rest();
-        const K = stand({ x: 0, z: -LONG }, 0, { put: (k, q) => put(k === "glow" ? "glow" : "land", q), signs: faces, lit: faces }); building(K, { C, uv: { sign, ward, shop }, shines, lights, solid }); await rest();
+        const own = { land: [], glow: [], faces: [] }, K = stand({ x: 0, z: -LONG }, 0, { put: (k, q) => own[k === "glow" ? "glow" : "land"].push(q), signs: own.faces, lit: own.faces }); building(K, { C, uv: { sign, ward, shop }, shines, lights, solid }); await rest();   // own: the two buildings, kept apart, since from inside the hall they can never be seen
         // lights strung from the hall over the door out to two tall posts at the front of the square, either side of the way to the landing
         { const toPier = Math.atan2(PIER.x - PLAZA.x, PIER.z - PLAZA.z), ends = [1, -1].map((s) => { const a = toPier + s * 0.5, r = PLAZA.r + 22; return [PLAZA.x + r * Math.sin(a), PLAZA.z + r * Math.cos(a)]; });
-            const up = (a, b, sag, m) => { const Lf = (t) => [mixN(a[0], b[0], t), mixN(a[1], b[1], t) - sag * 4 * t * (1 - t), mixN(a[2], b[2], t)]; put("land", tube(Lf, 0.7, dark(WOOD, 0.4), { nu: 3, nv: 14, caps: false })); for (let i = 1; i < m; i++) { const p = Lf(i / m); put("glow", ell([p[0], p[1] - 4, p[2]], [3, 4, 3], i % 2 ? WARM : CREAM, { nu: 6, nv: 5 })); } };
+            const up = (a, b, sag, m) => { const Lf = (t) => [mixN(a[0], b[0], t), mixN(a[1], b[1], t) - sag * 4 * t * (1 - t), mixN(a[2], b[2], t)]; put("land", tube(Lf, 0.7, dark(WOOD, 0.4), { nu: 3, nv: 14, caps: false })); for (let i = 1; i < m; i++) { const p = Lf(i / m); put("glow", ell([p[0], p[1] - 4, p[2]], [3, 4, 3], i % 2 ? WARM : CREAM, { nu: 4, nv: 3 })); } };
             ends.forEach(([x, z], i) => { put("land", tube([[x, 0, z], [x, 190, z]], (t) => 5.4 - 1.8 * t, dark(WOOD, 0.8), { nu: 8, nv: 2 }), ell([x, 192, z], [6, 6, 6], GOLD, { nu: 9, nv: 7 }), lathe([x, 0, z], [[13, 0], [13, 8], [7, 12]], rgb("#8D9CC0"), { nu: 10 })); solid.push([x, z, 9]); up([i ? -120 : 120, 232, 8 - LONG], [x, 186, z], 34, 11); up([0, 300, 8 - LONG], [x, 186, z], 40, 13); });
             up([ends[0][0], 186, ends[0][1]], [ends[1][0], 186, ends[1][1]], 18, 11); }
 
@@ -112,9 +112,9 @@ export async function openCoast(T, o) {
             out.land.push(f.done());
             const m = Math.max(2, Math.round(long / 74)), open = (x, z) => Math.hypot(x - REST.x, z - REST.z) < REST.r + 10 || Math.hypot(x - PIER.x, z - PIER.z) < PIER.r + 6 || Math.hypot(x, z) < HOME_R + 30, side = (t, s) => { const p = at(t), [ux, uz] = dir(t); return [p[0] - uz * s * (hw + 4), p[1] + ux * s * (hw + 4)]; };
             for (const s of [1, -1]) for (let i = 0; i <= m; i++) {
-                const p = side(i / m, s); out.land.push(tube([[p[0], I.SEA - 14, p[1]], [p[0], -6, p[1]]], 5, dark(WOOD, 0.55), { nu: 6, nv: 1, caps: false }));
+                const p = side(i / m, s); if (landD(p[0], p[1]) > -20) out.land.push(tube([[p[0], I.SEA - 14, p[1]], [p[0], -6, p[1]]], 5, dark(WOOD, 0.55), { nu: 6, nv: 1, caps: false }));   // pilings only where there is water under it
                 if (open(p[0], p[1])) continue;
-                out.land.push(tube([[p[0], -2, p[1]], [p[0], 40, p[1]]], (u) => 4.2 - u, dark(WOOD, 0.8), { nu: 6, nv: 1 }), ell([p[0], 41, p[1]], [5.4, 3.4, 5.4], GOLD, { nu: 7, nv: 4 }));
+                out.land.push(tube([[p[0], -2, p[1]], [p[0], 40, p[1]]], (u) => 4.2 - u, dark(WOOD, 0.8), { nu: 6, nv: 1 }), ell([p[0], 41, p[1]], [5.4, 3.4, 5.4], GOLD, { nu: 5, nv: 3 }));
                 if (i < m) { const d = side((i + 1) / m, s), e = side((i + 0.5) / m, s); if (open(d[0], d[1])) continue; out.land.push(tube([[p[0], 39, p[1]], [e[0], 39, e[1]], [d[0], 39, d[1]]], 2.2, dark(WOOD, 1.05), { nu: 5, nv: 3, caps: false })); out.glow.push(tube([[p[0], 30, p[1]], [e[0], 21, e[1]], [d[0], 30, d[1]]], 1.4, tint(GOLD, CREAM, 0.3), { nu: 4, nv: 5, caps: false })); }
             }
             return out;
@@ -139,7 +139,7 @@ export async function openCoast(T, o) {
             const px = Math.cos(A0.yaw), pz = -Math.sin(A0.yaw), w = A0.w, top = 168, rise = 40, at = (t, y = 0) => [A0.x + px * w * Math.cos(Math.PI * t), top + rise * Math.sin(Math.PI * t) + y, A0.z + pz * w * Math.cos(Math.PI * t)], apex = at(0.5);
             for (const k of [1, -1]) { const x = A0.x + px * w * k, z = A0.z + pz * w * k; put("land", tube([[x, I.SEA - 14, z], [x, top + 6, z]], (t) => 7 - 2 * t, dark(WOOD, 0.82), { nu: 8, nv: 2 }), lathe([x, -2, z], [[12, 0], [12, 12], [8, 16]], dark(WOOD, 0.6), { nu: 10 }), lathe([x, 92, z], [[0, 0], [9, 2], [10, 5], [8, 6]], GOLD, { nu: 10 }), lathe([x, 114, z], [[11, 0], [9, 4], [2, 10], [0, 14]], GOLD, { nu: 10 })); glass.push([ai, ell([x, 104, z], [7, 9.4, 7], [1, 1, 1], { nu: 12, nv: 8 })]); solid.push([x, z, 10]); }
             put("land", tube((t) => at(t), 5.4, dark(WOOD, 0.9), { nu: 8, nv: 18 }), tube((t) => at(t, 8.4), 2, GOLD, { nu: 5, nv: 18 }), tube([apex, [apex[0], apex[1] - 22, apex[2]]], 0.9, GOLD, { nu: 4, nv: 1 }), lathe([apex[0], apex[1] - 26, apex[2]], [[0, 0], [11, -3], [12, -1], [9, 0]].map(([r, y]) => [r, -y]), GOLD, { nu: 12 }), lathe([apex[0], apex[1] - 60, apex[2]], [[0, 0], [10, 2], [11, 5], [8, 6]], GOLD, { nu: 12 }));
-            glass.push([ai, ell([apex[0], apex[1] - 44, apex[2]], [9.5, 13, 9.5], [1, 1, 1], { nu: 14, nv: 9 })]); tips.push([apex[0], apex[1] - 44, apex[2]]);
+            glass.push([ai, ell([apex[0], apex[1] - 44, apex[2]], [9.5, 13, 9.5], [1, 1, 1], { nu: 10, nv: 7 })]); tips.push([apex[0], apex[1] - 44, apex[2]]);
             const f = flat(); for (let i = 1; i < 12; i++) { if (i === 6) continue; const a = at((i - 0.36) / 12, -3), b = at((i + 0.36) / 12, -3), m = at(i / 12, -3), tip = [m[0], m[1] - 19, m[2]]; f.quad(a, b, tip, tip, FLAG[(i + ai) % FLAG.length], { out: [Math.sin(A0.yaw), 0, Math.cos(A0.yaw)] }); } flags.push(f.done());
         });
         // the gateway from the square onto the boardwalk: a big arch with the lighthouse's name
@@ -151,8 +151,8 @@ export async function openCoast(T, o) {
 
         // the gateway onto the lighthouse's island, with its name: the one My Path hangs over each of its own boardwalks
         { const w = WALKS[0], at = 96 / longOf(w), p = onWalk(w, at), q = onWalk(w, at + 0.01), F = turned(WORLD, [0, Math.atan2(q[0] - p[0], q[1] - p[1]) / D2R, 0]), g = I.gate(way, WALK2 + 4, "#F2B33D"); land.push(...g.land.map((x) => place(x, [p[0], 0, p[1]], F))); glow.push(...g.glow.map((x) => place(x, [p[0], 0, p[1]], F))); faces.push(place(g.face, [p[0], 0, p[1]], F)); g.lamps.forEach(([x, y, z]) => { const v = G.at([p[0], 0, p[1]], F, x, y, z); shines.push([v[0], v[1], v[2], 60, mul(GOLD, 0.4), 12]); }); }
-        await o.ink(names); const matS = painted(A, names.tex()); ends.push(() => { names.end(); matS.dispose(); }); add(merge(faces), matS); add(merge(land), matL); add(merge(glow), matG);
-        const matT = windy(T, A, "tree"), matF = windy(T, A, "flag"), wind = [matT, matF]; ends.push(() => wind.forEach((m) => m.dispose())); add(merge(trees), matT); add(merge(flags), matF); await rest();
+        await o.ink(names); const matS = painted(A, names.tex()); ends.push(() => { names.end(); matS.dispose(); }); add(merge(faces), matS); add(merge(land), matL); add(merge(glow), matG); const fronts = [add(merge(own.faces), matS), add(merge(own.land), matL), add(merge(own.glow), matG)];
+        const matT = windy(T, A, "tree"), matF = windy(T, A, "flag"), wind = [matT, matF]; ends.push(() => wind.forEach((m) => m.dispose())); add(merge(trees), matT); add(merge(flags), matF); const sides = [...fronts, isle.side.land.length && add(merge(isle.side.land), matL), isle.side.trees.length && add(merge(isle.side.trees), matT)].filter(Boolean); await rest();   // the buildings' fronts and the island's two ends: only drawn out here, since through the door from the hall they can't be seen
 
         /* ---------- the islands: the near ones in full, the rest as low shapes far off ---------- */
         const far = [], farG = [], mills = [];
@@ -198,13 +198,15 @@ export async function openCoast(T, o) {
         const near2 = (x, y, z) => { const one = (i, a, b, c, s, v, off = 0) => { const d = Math.hypot(a - x, b - y, c - z) || 1, k = clamp((d - 30) / (s * 1.5), 0.1, 1), o = Math.min(off, d * 0.5) / d; shine.put(i, a + (x - a) * o, b + (y - b) * o, c + (z - c) * o, s * (0.35 + 0.65 * k), k < 1 ? mul(v, k) : v); }; shines.forEach(([a, b, c, s, v, o], i) => one(i, a, b, c, s, v, o || 0)); tips.forEach((q, i) => { const b = bulbs[i], e = b * (1 + 0.5 * Math.sin(Math.min(1, b) * Math.PI)); one(S0 + i, q[0], q[1], q[2], 84 * e + 0.01, mul(WARM, 0.3 * e), 15); }); one(S0 + ARCHES.length, 0, 676, 0, 760, mul(WARM, 0.62)); };
         function tick(dt, t, P, at) {
             const [x, z] = toSea(P.x, P.z), s = at.here ? along(x, z) : 0; was = Math.max(was, s); next -= dt;
-            ARCHES.forEach((q, i) => { const to = calm || was > q.s - 205 ? 1 : 0; if (bulbs[i] !== to) bulbs[i] = calm ? 1 : Math.min(1, bulbs[i] + dt / 0.55); }); const k = bulbs.map((b) => b.toFixed(2)).join();
+            ARCHES.forEach((q, i) => { const to = calm || was > q.s - 300 ? 1 : 0; if (to && !bulbs[i] && !calm && o.hear) o.hear("ting", 1); if (bulbs[i] !== to) bulbs[i] = calm ? 1 : Math.min(1, bulbs[i] + dt / 0.55); }); const k = bulbs.map((b) => b.toFixed(2)).join();
             if (k !== seenK) { seenK = k; const col = bulbs.map((b) => { const e = b * (1 + 0.5 * Math.sin(Math.min(1, b) * Math.PI)); return [e, G.lerp(OFF, ON, Math.min(1, e))]; }); for (const q of parts) { const [e, c] = col[q.ai]; q.k.forEach((l, a) => gc.array.set(mul(tint(c, CREAM, 0.7 * e * l * l), 0.72 + 0.3 * l), q.o + a * 3)); } tips.forEach(([x, , z], i) => pool.set(pool0 + i, x, z, 230 * bulbs[i] + 0.01, mul(WARM, 0.24 * bulbs[i]))); gc.needsUpdate = true; pool.done(); next = 0; }
             if (next <= 0) { next = 0.12; near(x, z); }
             const y = calm ? 0 : t; near2(x, P.y, z); shine.done(); beam.x.rotation.y = calm ? 0.5 : t * 0.22; sails.forEach((q, i) => { q.x.rotation.z = calm ? 0.4 : t * (0.35 + 0.25 * q.k) + i; });
             boat.position.set(berth[0], I.SEA + 3 + 2.4 * Math.sin(y * 0.9), berth[1]); boat.rotation.set(0.03 * Math.sin(y * 0.7), 0.5 + 0.05 * Math.sin(y * 0.31), 0.05 * Math.sin(y * 1.1)); sea.u.t.value = y; sea.u.eye.value.set(P.x, P.y, P.z); sky.x.position.set(P.x, 0, P.z);
             if (!calm) { star.at -= dt; if (star.at <= 0) { star.at = 22 + 26 * Math.random(); star.k = 0; const a = Math.PI / 2 + (Math.random() - 0.5) * 1.3; star.d = [-Math.sin(a) * 7600, 3300 + 1500 * Math.random(), -Math.cos(a) * 7600]; star.x.rotation.set(0, Math.PI / 2 - 0.2, -0.5 - 0.3 * Math.random()); } star.k += dt / 0.9; star.x.visible = star.k < 1; if (star.x.visible) { const u = star.k * 1700; star.x.position.set(P.x + star.d[0], star.d[1] - u * 0.45, P.z + star.d[2] + u); star.m.opacity = 0.9 * Math.sin(Math.PI * star.k); } }
             matT.uniforms.wt.value = matF.uniforms.wt.value = y; surfX.tick(y); life.tick(dt, t, { x, z }, Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0)));   // which way they look, on this map
+            if (o.hear) for (const [sx, sz] of life.splashes()) o.hear("splash", clamp(1 - Math.hypot(sx - x, sz - z) / 700, 0.15, 1));
+            for (const m of sides) m.visible = !!at.here;
             if (crew) crew.step(dt, t, P, at.aspect, !at.here || !!at.inside || !!at.dock, { on: false, k: 0, len: 0, at: null }, null);
         }
         world.updateMatrixWorld(true);
@@ -212,6 +214,8 @@ export async function openCoast(T, o) {
             scene, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
             /** Something of theirs changed while they were out here: only a pet can. */
             dress(you) { if (crew) crew.dress(Object.assign({}, you, { sign: "" })); },
+            /** What is underfoot at hall x, z, for the sound of a step: "wood" on the boardwalk and the decks, "stone" on the square, "sand" on the beach. */
+            under(hx, hz) { const [x, z] = toSea(hx, hz); if ([PIER, REST].some((q) => Math.hypot(x - q.x, z - q.z) < q.r) ) return "wood"; if (Math.hypot(x, z) < HOME_R) return "stone"; for (const w of WALKS) for (let k = 0; k <= 40; k++) { const p = onWalk(w, k / 40); if (Math.hypot(x - p[0], z - p[1]) < WALK2 + 6) return "wood"; } return Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 10 ? "stone" : "sand"; },
             info: () => ({ lanterns: bulbs.filter((b) => b >= 1).length, of: ARCHES.length, lit, isles: map.isles.length, pet: crew ? crew.info() : null }),
         };
     } catch (e) { end(); throw e; }

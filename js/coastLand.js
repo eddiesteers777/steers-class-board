@@ -46,9 +46,9 @@ c=color*l;${HAZE}}`.replace("n*=gl_FrontFacing?1.:1.;", ""), fragmentShader: "va
 /* ---------- the surf ---------- */
 /** Foam on the water round the island: a line where it meets the beach, and lines that roll in to it. One sheet just over the water, which the beach hides. */
 export function surfOf(T, A) {
-    const x0 = ISLE.x - ISLE.hx - 260, x1 = ISLE.x + ISLE.hx + 260, z0 = ISLE.z - ISLE.hz - 260, z1 = -1050, nu = 96, nv = 64, P = [], D = [], Ix = [];
+    const x0 = ISLE.x - ISLE.hx - 260, x1 = ISLE.x + ISLE.hx + 260, z0 = ISLE.z - ISLE.hz - 260, z1 = -1050, nu = 52, nv = 34, P = [], D = [], Ix = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const x = mixN(x0, x1, i / nu), z = mixN(z0, z1, j / nv); P.push(x, SEA + 0.8, z); D.push(landD(x, z)); }
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; if ([a, b, c, d].every((k) => D[k] > 190 || D[k] < -40)) continue; Ix.push(a, c, b, b, c, d); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; if ([a, b, c, d].every((k) => D[k] > 170 || D[k] < -30)) continue; Ix.push(a, c, b, b, c, d); }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("d", new T.Float32BufferAttribute(D, 1)); g.setIndex(Ix);
     const m = new T.ShaderMaterial({ uniforms: { t: { value: 0 }, fogA: A.fogA, fogB: A.fogB, fogC: A.fogC }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
         vertexShader: "attribute float d;varying float q;varying vec2 p;varying float f;uniform float fogA,fogB;void main(){q=d;p=position.xz;vec4 e=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*e;f=clamp((-e.z-fogA)/(fogB-fogA),0.,1.);}",
@@ -65,12 +65,12 @@ float a=(edge*.75+roll*.45)*(1.-f);if(a<.01)discard;gl_FragColor=vec4(vec3(.86,.
 /** A palm: a leaning ringed trunk and drooping fronds. */
 function palm(x, z, h, lean, rnd) {
     const out = [], top = [x + Math.sin(lean) * h * 0.22, h, z + Math.cos(lean) * h * 0.22], path = [[x, -4, z], [x + (top[0] - x) * 0.25, h * 0.4, z + (top[2] - z) * 0.25], [x + (top[0] - x) * 0.7, h * 0.78, z + (top[2] - z) * 0.7], top];
-    out.push(tube(path, (t) => h * (0.06 - 0.025 * t), (u, v) => dark(tint(WOOD, SAND, 0.35), 0.7 + 0.3 * Math.abs(Math.sin(v * 22))), { nu: 7, nv: 8, caps: false }));
+    out.push(tube(path, (t) => h * (0.06 - 0.025 * t), (u, v) => dark(tint(WOOD, SAND, 0.35), 0.7 + 0.3 * Math.abs(Math.sin(v * 22))), { nu: 6, nv: 6, caps: false }));
     const n = 7, a0 = rnd() * TAU;
     for (let i = 0; i < n; i++) {
         const a = a0 + (i * TAU) / n + rnd() * 0.3, L = h * (0.5 + rnd() * 0.12), droop = 0.55 + rnd() * 0.25, c = tint(PALM, LEAF2, rnd() * 0.5), dx = Math.sin(a), dz = Math.cos(a);
         const at = (u, v) => { const s = u * L, y = top[1] + 6 + s * 0.42 - (s * s * droop) / L, w = (v - 0.5) * L * 0.36 * Math.sin(Math.PI * Math.min(1, u * 1.15)); return [top[0] + dx * s + dz * w, y - Math.abs(v - 0.5) * 6, top[2] + dz * s - dx * w]; }, col = (u, v) => tint(dark(c, 0.6), light(c, 0.12), u * 0.6 + 0.4 * (1 - Math.abs(v - 0.5) * 2));
-        out.push(surf(6, 2, at, col, { round: false, flip: false, keep: "all" }), surf(6, 2, at, col, { round: false, flip: true, keep: "all" }));
+        out.push(surf(4, 1, at, col, { round: false, flip: false, keep: "all" }), surf(4, 1, at, col, { round: false, flip: true, keep: "all" }));
     }
     out.push(ell([top[0], top[1] + 2, top[2]], [7, 6, 7], dark(WOOD, 0.6), { nu: 8, nv: 5 }));
     for (let i = 0; i < 3; i++) { const a = a0 + i * 2.1; out.push(ell([top[0] + 6 * Math.sin(a), top[1] - 6, top[2] + 6 * Math.cos(a)], [4.4, 4.4, 4.4], dark(rgb("#7A5530"), 0.8), { nu: 7, nv: 5 })); }
@@ -78,14 +78,14 @@ function palm(x, z, h, lean, rnd) {
 }
 /** A round toy tree, its leaves shaded from below (js/pathIsles.js's own kind). */
 function round(x, z, h, c) {
-    const r = h * 0.33, ball = (y, k, q, ox = 0, oz = 0) => ell([x + ox, y, z + oz], [r * k, r * k * 0.92, r * k], (u, v) => tint(dark(q, 0.5), light(q, 0.1), smooth(v)), { nu: 11, nv: 7 });
+    const r = h * 0.33, ball = (y, k, q, ox = 0, oz = 0) => ell([x + ox, y, z + oz], [r * k, r * k * 0.92, r * k], (u, v) => tint(dark(q, 0.5), light(q, 0.1), smooth(v)), { nu: 8, nv: 5 });
     return [tube([[x, -2, z], [x + 1, h * 0.3, z], [x, h * 0.55, z]], (t) => h * (0.05 - 0.02 * t), dark(WOOD, 0.8), { nu: 6, nv: 3, caps: false }), ball(h * 0.62, 1, c), ball(h * 0.9, 0.68, light(c, 0.05)), ball(h * 0.66, 0.6, dark(c, 0.92), r * 0.7, -r * 0.2)];
 }
 const pine = (x, z, h, c = LEAF2) => [tube([[x, -2, z], [x, h * 0.3, z]], h * 0.045, dark(WOOD, 0.75), { nu: 6, nv: 1, caps: false }), ...[0, 1, 2].map((i) => lathe([x, h * (0.18 + 0.24 * i), z], [[h * (0.27 - 0.06 * i), 0], [h * (0.2 - 0.05 * i), h * 0.06], [0, h * 0.36]], (u, v) => tint(dark(c, 0.5), light(c, 0.12 + 0.05 * i), v), { nu: 10 }))];
-const rock = (x, y, z, r, rnd) => ell([x, y + r * 0.3, z], [r, r * 0.7, r * (0.7 + 0.4 * rnd())], (u, v) => dark(STONE, 0.45 + 0.55 * v), { nu: 9, nv: 6, F: turned(WORLD, [8, rnd() * 360, 6]) });
+const rock = (x, y, z, r, rnd) => ell([x, y + r * 0.3, z], [r, r * 0.7, r * (0.7 + 0.4 * rnd())], (u, v) => dark(STONE, 0.45 + 0.55 * v), { nu: 7, nv: 5, F: turned(WORLD, [8, rnd() * 360, 6]) });
 const tuft = (x, y, z, rnd, c) => [0, 1, 2].map((i) => { const a = rnd() * TAU, h = 12 + rnd() * 9; return tube([[x + 3 * Math.sin(i * 2.1), y - 1, z + 3 * Math.cos(i * 2.1)], [x + 6 * Math.sin(a), y + h, z + 6 * Math.cos(a)]], (t) => 1.8 * (1 - t) + 0.3, dark(c, 0.9), { nu: 4, nv: 1, caps: false }); });
 const FLOWERS = ["#FF8FB8", "#FFD166", "#B79BFF", "#FF9B6A", "#FFFFFF"].map(rgb);
-const bloom = (x, z, c, rnd) => { const h = 12 + rnd() * 8; return [tube([[x, -1, z], [x + 1.5, h, z]], 0.8, LEAF2, { nu: 4, nv: 1, caps: false }), ell([x + 1.5, h + 1.5, z], [4.6, 2.6, 4.6], c, { nu: 8, nv: 5 }), ell([x + 1.5, h + 3.4, z], [1.8, 1.5, 1.8], GOLD, { nu: 6, nv: 4 })]; };
+const bloom = (x, z, c, rnd) => { const h = 12 + rnd() * 8; return [tube([[x, -1, z], [x + 1.5, h, z]], 0.8, LEAF2, { nu: 4, nv: 1, caps: false }), ell([x + 1.5, h + 1.5, z], [4.6, 2.6, 4.6], c, { nu: 6, nv: 4 }), ell([x + 1.5, h + 3.4, z], [1.8, 1.5, 1.8], GOLD, { nu: 4, nv: 3 })]; };
 
 /** Inside one of the buildings, or too close to it (pad). */
 const under = (x, z, pad) => [HALLBOX, WARDBOX].some(([X, Z]) => x > X[0] - pad && x < X[1] + pad && z > Z[0] - pad && z < Z[1] + pad);
@@ -93,23 +93,25 @@ const under = (x, z, pad) => [HALLBOX, WARDBOX].some(([X, Z]) => x > X[0] - pad 
 const onSquare = (x, z, pad) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 30 + pad || Math.hypot(x - PIER.x, z - PIER.z) < PIER.r + pad;
 
 /* ---------- the island ---------- */
+/** How far either side of the door the island can be seen through it from inside the hall. Beyond that, island() hands the shapes back on their own (side). */
+export const SIDE = 300;
 export function island(seed = 11) {
     const rnd = dice(seed), land = [], trees = [], glow = [], flags = [], solid = [], lights = [], shines = [], x0 = ISLE.x - ISLE.hx - 150, x1 = ISLE.x + ISLE.hx + 150, z0 = ISLE.z - ISLE.hz - 150, z1 = -1120;
     // the ground: grass on top, a beach round it, wet sand at the water, rock under it
-    const ground = surf(112, 72, (u, v) => { const x = mixN(x0, x1, u), z = mixN(z0, z1, v), d = landD(x, z); return [x, Math.max(-150, heightAt(d)) + (d < -120 ? 1.6 * Math.sin(x * 0.03) * Math.sin(z * 0.027) : 0), z]; },
+    const piece = (a, b, nu) => surf(nu, 46, (u, v) => { const x = mixN(a, b, u), z = mixN(z0, z1, v), d = landD(x, z); return [x, Math.max(-150, heightAt(d)) + (d < -120 ? 1.6 * Math.sin(x * 0.03) * Math.sin(z * 0.027) : 0), z]; },
         (u, v, p) => { const d = landD(p[0], p[2]), n = 0.92 + 0.1 * Math.sin(p[0] * 0.071 + p[2] * 0.05) * Math.sin(p[2] * 0.09 - p[0] * 0.02); const top = tint(GRASS, LUSH, 0.5 + 0.5 * Math.sin(p[0] * 0.013 + p[2] * 0.011)); return mul(d < -130 ? top : d < -96 ? lerp(top, SAND, smooth((d + 130) / 34)) : d < 2 ? SAND : d < 22 ? lerp(SAND, WET, smooth((d - 2) / 20)) : d < 60 ? lerp(WET, dark(ROCK, 0.6), smooth((d - 22) / 38)) : dark(ROCK, 0.5), n); }, { round: false, flip: true });
-    land.push(ground);
+    land.push(piece(x0, -SIDE, 26), piece(-SIDE, SIDE, 18), piece(SIDE, x1, 24));   // in three, so the two ends can rest while the hall looks out through the door
     // the square in front of the door: rings of paving stones, a compass of gold in the middle, and a low wall of planters round it with a way out to the landing
     {
         const P = PLAZA, R = P.r + 6, stone = tint(STONE, CREAM, 0.42), dk = dark(stone, 0.78), rows = [];
         for (let k = 0; k <= 12; k++) rows.push([R * (k / 12), 0.6]);
-        land.push(lathe([P.x, 0, P.z], [[0, 0.6], ...Array.from({ length: 14 }, (_, k) => [R * ((k + 1) / 14), 0.6]), [R, -3]], (u, v) => { const k = Math.round(v * 15); return mul(k % 2 ? stone : dk, 0.92 + 0.12 * Math.abs(Math.sin(u * 90 + k))); }, { nu: 72 }));
+        land.push(lathe([P.x, 0, P.z], [[0, 0.6], ...Array.from({ length: 14 }, (_, k) => [R * ((k + 1) / 14), 0.6]), [R, -3]], (u, v) => { const k = Math.round(v * 15); return mul(k % 2 ? stone : dk, 0.92 + 0.12 * Math.abs(Math.sin(u * 90 + k))); }, { nu: 48 }));
         const star = flat(); for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8, l = i % 2 ? 44 : 82, p = (b, d) => [P.x + d * Math.sin(b), 1.1, P.z + 210 - d * Math.cos(b)], tip = p(a, l), mid = [P.x, 1.1, P.z + 210]; for (const q of [1, -1]) star.quad(mid, p(a + (q * TAU) / 16, 14), tip, tip, q > 0 ? GOLD : dark(GOLD, 0.62), { out: [0, 1, 0] }); } land.push(star.done(), ring([P.x, 1.1, P.z + 210], WORLD, 96, 2.4, dark(GOLD, 0.8), { nu: 5, nv: 48 }));
         const toPier = Math.atan2(PIER.x - P.x, PIER.z - P.z), gap = 0.36, wallR = P.r + 22, low = tint(STONE, NAVY, 0.25);
-        for (let i = 0; i < 64; i++) {
-            const a0 = toPier + gap + ((TAU - 2 * gap) * i) / 64, a1 = toPier + gap + ((TAU - 2 * gap) * (i + 1)) / 64, at = (a, r) => [P.x + r * Math.sin(a), P.z + r * Math.cos(a)], [ax, az] = at((a0 + a1) / 2, wallR); if (az < -LONG + 8) continue;
+        for (let i = 0; i < 40; i++) {
+            const a0 = toPier + gap + ((TAU - 2 * gap) * i) / 40, a1 = toPier + gap + ((TAU - 2 * gap) * (i + 1)) / 40, at = (a, r) => [P.x + r * Math.sin(a), P.z + r * Math.cos(a)], [ax, az] = at((a0 + a1) / 2, wallR); if (az < -LONG + 8) continue;
             const f = flat(), q = (a, r, y) => { const [x, z] = at(a, r); return [x, y, z]; }; f.quad(q(a0, wallR - 12, 0), q(a1, wallR - 12, 0), q(a1, wallR - 12, 18), q(a0, wallR - 12, 18), low, { out: [-Math.sin((a0 + a1) / 2), 0, -Math.cos((a0 + a1) / 2)] }); f.quad(q(a0, wallR + 12, 0), q(a1, wallR + 12, 0), q(a1, wallR + 12, 18), q(a0, wallR + 12, 18), dark(low, 0.8), { out: [Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)] }); f.quad(q(a0, wallR - 13, 18), q(a1, wallR - 13, 18), q(a1, wallR + 13, 18), q(a0, wallR + 13, 18), light(low, 0.12), { out: [0, 1, 0] }); f.quad(q(a0, wallR - 10, 18.5), q(a1, wallR - 10, 18.5), q(a1, wallR + 10, 18.5), q(a0, wallR + 10, 18.5), dark(LUSH, 0.75), { out: [0, 1, 0] }); land.push(f.done());
-            if (i % 3 === 0) land.push(ell([ax, 26, az], [15, 11, 15], (u, v) => tint(dark(LEAF2, 0.6), LEAF, v), { nu: 9, nv: 6 })); else if (i % 3 === 1) land.push(...bloom(ax, az, FLOWERS[i % 5], rnd).map((g) => place(g, [0, 18, 0])));
+            if (i % 3 === 0) land.push(ell([ax, 26, az], [15, 11, 15], (u, v) => tint(dark(LEAF2, 0.6), LEAF, v), { nu: 7, nv: 5 })); else if (i % 3 === 1) land.push(...bloom(ax, az, FLOWERS[i % 5], rnd).map((g) => place(g, [0, 18, 0])));
         }
         // lamp posts on the square, two on each side of the way out
         for (const a of [-1.2, -0.55, 0.55, 1.2].map((k) => toPier + k)) { const x = P.x + (P.r - 26) * Math.sin(a), z = P.z + (P.r - 26) * Math.cos(a); if (z < -LONG + 40) continue; land.push(tube([[x, 0, z], [x, 128, z]], (t) => 4.6 - 1.6 * t, rgb("#243A6E"), { nu: 8, nv: 2 }), lathe([x, 0, z], [[12, 0], [12, 6], [7, 12], [5, 20]], rgb("#243A6E"), { nu: 10 }), lathe([x, 126, z], [[0, 0], [10, 2], [11, 5], [9, 6]], GOLD, { nu: 10 }), lathe([x, 148, z], [[12, 0], [10, 4], [2, 11], [0, 15]], GOLD, { nu: 10 })); glow.push(ell([x, 139, z], [8, 11, 8], light(GOLD, 0.5), { nu: 10, nv: 7 })); shines.push([x, 139, z, 90, mul(WARM, 0.5), 10]); lights.push([x, 139, z, 0.55]); solid.push([x, z, 9]); }
@@ -121,11 +123,13 @@ export function island(seed = 11) {
     const plant = (n, lo, hi, pad, make) => { for (let i = 0, k = 0; i < n && k < 1500; k++) { const x = mixN(x0, x1, rnd()), z = mixN(z0, z1, rnd()), d = landD(x, z); if (d < lo || d > hi || under(x, z, pad) || onSquare(x, z, pad) || !free(x, z, pad)) continue; make(x, z, d); i++; } };
     plant(20, -190, -88, 36, (x, z) => { const h = 150 + rnd() * 60; trees.push(...palm(x, z, h, Math.atan2(x - ISLE.x, z - ISLE.z) + (rnd() - 0.5), rnd)); planted.push([x, z, 34]); solid.push([x, z, 10]); });
     plant(26, -600, -150, 40, (x, z) => { const h = 90 + rnd() * 60; trees.push(...(rnd() > 0.62 ? pine(x, z, h * 1.2) : round(x, z, h, rnd() > 0.5 ? LEAF : LEAF2))); planted.push([x, z, 40]); solid.push([x, z, 14]); });
-    plant(90, -600, -100, 6, (x, z) => land.push(...tuft(x, 0, z, rnd, LEAF)));
+    plant(40, -600, -100, 6, (x, z) => land.push(...tuft(x, 0, z, rnd, LEAF)));
     plant(60, -600, -110, 8, (x, z) => land.push(...bloom(x, z, FLOWERS[Math.floor(rnd() * FLOWERS.length)], rnd)));
     // a flagpole on each side of the square, flying the hall's colors
     for (const s of [1, -1]) { const x = PLAZA.x + s * (PLAZA.r + 60), z = -LONG + 70; land.push(tube([[x, 0, z], [x, 260, z]], (t) => 3.6 - 1.4 * t, rgb("#F4F7FB"), { nu: 7, nv: 1 }), ell([x, 263, z], [5, 5, 5], GOLD, { nu: 8, nv: 6 }), lathe([x, 0, z], [[16, 0], [16, 8], [8, 12]], STONE, { nu: 10 })); solid.push([x, z, 10]); const f = flat(), NV = rgb("#0E2A66"), BAND = [[250, 232, s > 0 ? NV : GOLD], [232, 214, s > 0 ? GOLD : NV], [214, 196, s > 0 ? NV : GOLD]]; for (let i = 0; i < 6; i++) for (const [y0, y1, c] of BAND) { const u0 = i / 6, u1 = (i + 1) / 6, at = (u, y) => [x + 4 + u * 92, y, z]; f.quad(at(u0, y1), at(u1, y1), at(u1, y0), at(u0, y0), tint(c, CREAM, 0.06), { out: [0, 0, 1], uv: { u0: 0, u1: 0, v0: u0, v1: u1 } }); } const g = f.done(); for (let i = 0; i < g.t.length; i += 2) { g.t[i + 1] = (g.p[(i / 2) * 3] - x - 4) / 92; } flags.push(g); }   // three stripes, navy and gold
-    return { land, trees, flags, glow, solid, lights, shines };
+    const mid = (g) => { let t = 0; for (let i = 0; i < g.p.length; i += 3) t += g.p[i]; return Math.abs((t * 3) / g.p.length) > SIDE; }, split = (a) => [a.filter((g) => !mid(g)), a.filter(mid)];
+    const [l0, l1] = split(land), [t0, t1] = split(trees);
+    return { land: l0, trees: t0, side: { land: l1, trees: t1 }, flags, glow, solid, lights, shines };
 }
 
 /* ---------- the buildings ---------- */

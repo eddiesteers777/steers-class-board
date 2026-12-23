@@ -24,11 +24,13 @@
 import { layout, stop, STOPS, RACKS, ROOMS, isCab, isGame, inWard, onCoast } from "./hallStops.js?v=4";
 import { PLACES, SHUT, NOWALK, place, brief, nextUp, paintOf, guide } from "./hallWords.js?v=4";
 import { makeCabPlay } from "./cabPlay.js?v=5";
+import { makeSound } from "./hallSound.js?v=1";
+import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
 const FONTS = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap", OPENING = 440;
-const comfort = { look: 1, wide: 66, jump: null, tier: 0 };   // kept only while this page is open. tier: how plain this Chromebook needed the picture, so the next visit starts there
+const comfort = { look: 1, wide: 66, jump: null, bob: null, tier: 0 };   // kept only while this page is open. tier: how plain this Chromebook needed the picture, so the next visit starts there
 const WHERE = { depth: "Skill games", blitz: "Skill games", golf: "Skill games", bridge: "Skill games", drop: "Board games", merge: "Board games", grid: "Board games" };
 
 export function makeHall(o) {
@@ -199,8 +201,11 @@ export function makeHall(o) {
         const range = (name, lo, hi, st, key, words) => { const w = el("label", "hl-rng"), i = el("input"), v = el("output"), put = () => { v.textContent = words(+i.value); i.setAttribute("aria-valuetext", words(+i.value)); i.style.setProperty("--p", ((i.value - lo) / (hi - lo)) * 100 + "%"); }; w.htmlFor = i.id = "hl-c-" + key; i.type = "range"; i.min = lo; i.max = hi; i.step = st; i.value = hall.set[key]; put(); i.oninput = () => { hall.set[key] = comfort[key] = +i.value; put(); }; w.append(el("span", null, name), v, i); sheetEl.append(w); };
         range("Look speed", 0.4, 1.8, 0.2, "look", (v) => Math.round(v * 100) + "%"); range("How wide you see", 54, 82, 2, "wide", (v) => v + "\u00B0");
         const c = el("label", "hl-chk"), i = el("input"); i.type = "checkbox"; i.id = "hl-c-jump"; i.setAttribute("role", "switch"); i.checked = hall.set.jump; i.onchange = () => { hall.set.jump = comfort.jump = i.checked; calm(); }; c.append(el("span", null, "Jump straight to things instead of gliding"), i); sheetEl.append(c);
+        const sw = (id, words, now, set) => { const c2 = el("label", "hl-chk"), i2 = el("input"); i2.type = "checkbox"; i2.id = id; i2.setAttribute("role", "switch"); i2.checked = now; i2.onchange = () => set(i2.checked); c2.append(el("span", null, words), i2); sheetEl.append(c2); };
+        sw("hl-c-bob", "Walk sway: the view moves a little with each step", hall.set.bob, (v) => { hall.set.bob = comfort.bob = v; });
+        sw("hl-c-snd", "Sound: footsteps, waves, wind and gulls", soundOn(), (v) => { setSound(v); sound.sync(); });   // the site's one sound switch, the same as on the Arcade page
         if (!touch()) { const k = el("dl", "hl-keys"); [[["Arrow keys"], "walk and turn"], [["A", "D"], "step to the side"], [["E"], "step up to something"], [["Esc"], "step back"]].forEach(([a, b]) => { const dt = el("dt"); a.forEach((x) => dt.append(el("kbd", null, x))); k.append(dt, el("dd", null, b)); }); sheetEl.append(el("h3", null, "Keys"), k); }
-        sheetEl.append(el("p", "hl-hint", "The view never bobs or shakes. If this Chromebook is set to reduce motion, jumping starts on."));
+        sheetEl.append(el("p", "hl-hint", "The view never shakes. If this Chromebook is set to reduce motion, jumping starts on and walk sway starts off."));
     }
     function walkTo(id) { if (!hall || !here(id)) return; if (backing()) { after(() => walkTo(id)); return; } if (hall.dock === id && !hall.busy) { show(panel, true); aim(); return; } won = null; stale(); rest(); say("Walking to " + stop(id).t + "."); hall.visit(id); }
 
@@ -250,13 +255,14 @@ export function makeHall(o) {
     const bar = el("i"), words = el("p", null, "Opening the hall"); words.setAttribute("role", "status"); { const pic = el("img"), t = el("div", "hl-bar"); pic.src = "brand/logo.svg"; pic.alt = ""; t.append(bar); wait.append(pic, words, t, btn("hl-ghost", "Never mind", () => leave(""))); }
     const step = (k) => { bar.style.width = Math.round(k * 100) + "%"; };
     const VERB = { board: "Change the board", list: "See every game" };
+    const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea through the lighthouse door: only with the site's sound on (js/hallSound.js)
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=8"), import("./hallBoard.js?v=4"), o.ready()]); if (dead) return; step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=9"), import("./hallBoard.js?v=4"), o.ready()]); if (dead) return; step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
         you = o.you ? o.you() : null; lit = o.tg().open; layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, ward: !!you, coast: !!(you && you.walk) }); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));
-        const h = await openHall(stage, { data: { pick: o.pick(), games, open: lit, you: mine, shut: shutWas = closed() }, board, free, tier: comfort.tier, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL,
+        const h = await openHall(stage, { data: { pick: o.pick(), games, open: lit, you: mine, shut: shutWas = closed() }, board, free, tier: comfort.tier, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL, footstep: (k, v) => sound.step(k, v), listen: (w, k) => sound.set(w, k), hear: (w, k) => sound.hear(w, k),
             near(s) { root.classList.toggle("near", !!s); if (!s) { if (prompt.contains(document.activeElement)) rest(); show(prompt, false); return; } prompt.style.setProperty("--c", s.c); pname.textContent = s.id === "board" ? board.name() : s.t; pverb.textContent = s.id === "board" && !board.open ? "Take a look" : VERB[s.id] || brief(s.id, you, o.tg()) || "Step up and play"; show(prompt, true); say((s.kind === "door" ? "The doors to the " + pname.textContent + " are" : pname.textContent + " is") + " in front of you. " + (touch() ? "Tap" : "Press E") + " to step up."); },
             /** Through the doors: which room they are in now. */
             entered(r) {
@@ -273,7 +279,7 @@ export function makeHall(o) {
                 if (panel.inert || open || won) return; if (id === "board") { if (board.open) { [() => board.turn(-1), () => board.turn(1), () => board.people(-1), () => board.people(1)][k](); changed(); } return; } const b = panel.querySelector(".hl-main"); if (b) b.click(); },
             soon, blink() { blinkEl.classList.remove("go"); void blinkEl.offsetWidth; blinkEl.classList.add("go"); }, gone: (why) => fall(why) });
         if (dead) { h.stop(); return; } if (o.at && here(o.at) && !STOPS.some((s) => s.id === o.at)) { try { await h.ready(o.at); } catch { /* they start in the hall */ } if (dead) { h.stop(); return; } }   // coming back to somewhere behind a door: it is ready before they see the hall
-        hall = h; if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; h.set.look = comfort.look; h.set.wide = comfort.wide;
+        hall = h; if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; if (comfort.bob !== null) h.set.bob = comfort.bob; h.set.look = comfort.look; h.set.wide = comfort.wide;
         youWas = JSON.stringify(mine); calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); return; } fresh(); if (o.at && here(o.at)) { hall.visit(o.at, { fast: true }); return; } if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
     }
     /** The 3D stopped (taken away, or too slow here). Whatever was being opened still opens, on the normal page. */
