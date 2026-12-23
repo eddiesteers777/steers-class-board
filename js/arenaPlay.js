@@ -8,21 +8,23 @@
    Moves show here at once (the Remote's board replaces the guess a moment later): rows drop, tiles slide.
    A miss shows the right answer to this student only. Nothing they do takes points away.
 ========================================== */
-import * as AC from "./arenaCore.js?v=6";
-import * as WC from "./wickCore.js?v=4";
-import * as MC from "./mastCore.js?v=3";
-import * as GC from "./glassCore.js?v=2";
+import * as AC from "./arenaCore.js?v=7";
+import * as WC from "./wickCore.js?v=5";
+import * as MC from "./mastCore.js?v=4";
+import * as GC from "./glassCore.js?v=3";
+import * as VC from "./coveCore.js?v=1";
 import * as CK from "./choiceKey.js?v=1";
 
 let U = null;   // what js/play.js lends: { ST, classRoom (Dec 18: the class waiting room), $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
 export function mountArenaPlay(api) { U = api; }
 
-/* Dec 21: Wickwood; Dec 23: Crow's Nest, Harbor Glass and Cloudstead. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js, js/steadPlay.js), and is loaded only for its own game. */
+/* Dec 21: Wickwood; Dec 23: Crow's Nest, Harbor Glass, Cloudstead and Countdown Cove. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js, js/steadPlay.js), and is loaded only for its own game. */
 const OWN = {
-    wick: { load: () => import("./wickPlay.js?v=7"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
-    mast: { load: () => import("./mastPlay.js?v=6"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
-    glass: { load: () => import("./glassPlay.js?v=6"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
-    stead: { load: () => import("./steadPlay.js?v=5"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
+    wick: { load: () => import("./wickPlay.js?v=8"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
+    mast: { load: () => import("./mastPlay.js?v=7"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
+    glass: { load: () => import("./glassPlay.js?v=7"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
+    stead: { load: () => import("./steadPlay.js?v=6"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
+    cove: { load: () => import("./covePlay.js?v=1"), mount: (x, m) => x.mountCove(U, m), wait: "Lighting the lamp…" },
 };
 let WK = null;
 function stopWick() { if (WK) { WK.stop(); WK = null; } document.body.classList.remove("wkon"); }
@@ -50,13 +52,14 @@ const HOW = {
     wick: "Answer at a spark stone to earn sparks. Walk into the dark and gather glow, one spark each. Carry it to the Beacon to score, then buy upgrades at the Workshop.",
     glass: "Draw a stained glass window, any way you like. Every right answer lets you pick a power: a move that repeats your drawing, or a new color or brush. A few right answers heat the kiln, and then you fire your window and it lights up.",
     stead: "You have your own island in the sky. Walk around it, dig, and build whatever you like, for free. Every right answer floats down a crate: pick one of three sets of blocks. Keep going and you can fly, fill, mirror, and get more land.",
+    cove: "Numbers swim toward your lighthouse. Build towers that do math to them: at exactly 0 a number swims home. Right answers are your coins, and one right answer opens each wave. Everything stops while you answer.",
     mast: "Answer questions to earn jumps. Run and jump from block to block up the ship: Space to jump, and again in the air to go higher. A fall never costs points. Grab pearls, and ring the bell at the very top.",
     battle: "Build your teacher's theme on your own island, any way you like, with every block there is. Along the way, make the math rules true. Each rule only counts its own colors. Press Check when you think a rule is met: you get two tries, then new numbers.",
     print: "Solve the math by building it. Read your blueprint, build the answer on your island, then check it. You get two tries at each one. A right build brings a harder one.",
     grid: "Every right answer gives you " + AC.PER_RIGHT.grid + " digs. Tap a square to open it. A number tells how many mines touch it. Flags are free.",
 };
 const FMT = {
-    ffa: "Everyone plays their own board. Climb the leaderboard!", glass: "Your score comes from right answers and lit windows, never from how a drawing looks. Your teacher sees every window first and picks what goes on the board.", mast: "Everyone climbs the same ship. A foot is a point, a pearl is " + MC.PEARL + ", and the bell is " + MC.BELL + ".", stead: "Your score is the blocks you earn with right answers, never how your build looks. Everyone's blocks raise the class tower. Your teacher sees every island first and picks what goes on the board.", battle: "Points come from the math rules, more for the first try. Being fast never helps. When time is up, your teacher gives stars for how your build looks. Stars never change your points.", print: "Points come from right builds, more for the first try and for a streak. Being fast never helps. Every right build raises the class tower.", wick: "Your whole class lights the valley together. The more glow you bring, the more lamps come on.",
+    ffa: "Everyone plays their own board. Climb the leaderboard!", glass: "Your score comes from right answers and lit windows, never from how a drawing looks. Your teacher sees every window first and picks what goes on the board.", mast: "Everyone climbs the same ship. A foot is a point, a pearl is " + MC.PEARL + ", and the bell is " + MC.BELL + ".", stead: "Your score is the blocks you earn with right answers, never how your build looks. Everyone's blocks raise the class tower. Your teacher sees every island first and picks what goes on the board.", cove: "Everyone defends their own cove. Points come from right answers and from waves you hold. If your lamp goes out, a right answer lights it again.", battle: "Points come from the math rules, more for the first try. Being fast never helps. When time is up, your teacher gives stars for how your build looks. Stars never change your points.", print: "Points come from right builds, more for the first try and for a streak. Being fast never helps. Every right build raises the class tower.", wick: "Your whole class lights the valley together. The more glow you bring, the more lamps come on.",
     duel: "Head to head: you play one classmate." ,
     teams: "You're on a team. Your team's score is everyone's.",
 };
@@ -444,6 +447,7 @@ function doneCard(wrap, m) {
     else if (m.wt && m.game === "glass") { tile(m.wt.wn, m.wt.wn === 1 ? "window lit" : "windows lit"); tile(m.wt.all, "lit by your class"); }
     else if (bt) { tile(bt.rm + " of " + bt.of, bt.of === 1 ? "math rule true at the end" : "math rules true at the end"); if (m.r) tile(m.r, "met on the first try"); if (bt.s) tile("★".repeat(bt.s), bt.s === 1 ? "star from your teacher" : "stars from your teacher").classList.add("ptstars"); }
     else if (m.wt && m.game === "stead") tile(m.wt.pc + "%", "of the class tower");
+    else if (m.wt && m.game === "cove") { tile(m.wt.wv, m.wt.wv === 1 ? "wave held" : "waves held"); }
     else if (m.wt) tile(m.wt.lit + " of " + WC.LAMPS, "lamps your class lit");
     if (m.of && !bt) tile(Math.round(100 * m.r / m.of) + "%", "correct");
     card.append(tiles, el("p", "pnote", bt ? (bt.up ? "Great work. The winners are on the board." : "Now watch the board. Your teacher looks at every island and gives stars.") : "Great work. Look at the board for the final scores."));

@@ -9,9 +9,9 @@
    points at. A Chromebook that falls behind plays one machine at a time, and "reduce motion" gets a still picture.
    Nothing here saves or fetches (only the arcade font, once).
 ========================================== */
-import { paint as A } from "./hallArt.js?v=8";
+import { paint as A } from "./hallArt.js?v=9";
 import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=7";
-import { CABS } from "./cabCard.js?v=9";
+import { CABS } from "./cabCard.js?v=10";
 
 const { mix, fade, rr, poly, dot, seg, flag, INK, NAVY, CREAM, AMBER } = A, { px, big, say, thin, soft, sparks, pin, flat, pal, page, clear, c01, ease, back } = K, { floor, round, min, max, sin, cos, abs, PI } = Math;
 const PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
@@ -46,18 +46,23 @@ A.SCENE.stead = (g, w, h, c) => {   // an island in the sky with a little house 
     poly(g, [[X - 60, 104], [X + 60, 104], [X + 20, 158], [X - 12, 164]], INK); poly(g, [[X - 52, 104], [X, 130], [X, 158], [X - 14, 156]], "#8A6A4A"); poly(g, [[X + 52, 104], [X, 130], [X, 158], [X + 16, 150]], "#6B4F38"); poly(g, [[X, 76], [X + 56, 104], [X, 132], [X - 56, 104]], INK); poly(g, [[X, 80], [X + 50, 104], [X, 128], [X - 50, 104]], "#6CC05A");
     cube(X, 78, 23, "#F4E7C8", "#D8BE8A", "#B48F58"); cube(X, 53, 23, "#F4E7C8", "#D8BE8A", "#B48F58"); poly(g, [[X, 18], [X + 30, 50], [X, 66], [X - 30, 50]], "#3E63B8"); poly(g, [[X, 18], [X, 66], [X - 30, 50]], "#6E92E6"); poly(g, [[X - 15, 88], [X - 6, 92.5], [X - 6, 110], [X - 15, 105.5]], "#5A3A20"); poly(g, [[X + 7, 78], [X + 16, 73.5], [X + 16, 84], [X + 7, 88.5]], "#FFE08A");
 };
+A.SCENE.cove = (g, w, h, c) => {   // a lighthouse on its rock, and numbers swimming in
+    waves(g, w, h, h - 54, "#0E4A78", 0); waves(g, w, h, h - 24, "#0B2A60", 1); const X = w - 52; poly(g, [[X, 34], [4, 4], [4, 62]], "rgba(255,236,170,.4)"); poly(g, [[X - 24, h], [X + 24, h], [X + 15, 46], [X - 15, 46]], INK); for (let i = 0; i < 5; i++) { const a = 14 + i * 1.7, b = a + 1.7, y = 50 + i * 21; poly(g, [[X - a, y], [X + a, y], [X + b, y + 21], [X - b, y + 21]], i % 2 ? CREAM : "#F0573E"); }
+    rr(g, X - 17, 24, 34, 24, 4, INK); rr(g, X - 12, 27, 24, 18, 3, "#FFE9A8"); poly(g, [[X - 21, 25], [X + 21, 25], [X, 5]], "#173F9A"); for (const [x, y, k] of [[34, h - 40, c], [92, h - 22, "#5B9BFF"]]) { dot(g, x, y, 19, INK); dot(g, x, y, 15, k); rr(g, x - 7, y - 2, 14, 5, 2, "#FFFFFF"); if (k !== c) rr(g, x - 2, y - 7, 5, 14, 2, "#FFFFFF"); }
+};
 A.SCENE.glass = (g, w, h, c) => {   // a lit round window at each end, and the light it throws
     for (const [x, y, r, k] of [[56, h - 40, 62, 0], [w - 54, 44, 58, 1]]) {
         const q = g.createRadialGradient(x, y, 8, x, y, r * 2.1); q.addColorStop(0, fade("#BFEFFF", 0.7)); q.addColorStop(1, fade(c, 0)); g.fillStyle = q; g.fillRect(0, 0, w, h); dot(g, x, y, r + 9, INK); dot(g, x, y, r + 5, "#C98A3E"); dot(g, x, y, r - 3, INK); dot(g, x, y, r - 6, "#123A8C");
         for (let i = 0; i < 6; i++) { const a = (i * PI) / 3 + k * 0.5, P = (d, t) => [x + cos(a + t) * d * (r - 6), y + sin(a + t) * d * (r - 6)]; poly(g, [P(0.1, 0), P(0.55, 0.32), P(0.95, 0), P(0.55, -0.32)], ["#FF6B8A", "#FFC94D", "#5BE0A5"][(i + k) % 3]); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); } dot(g, x, y, 9, "#FFF3C9");
     }
 };
-Object.assign(A.STAND, { stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
-const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172 }, NAMES = { stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
+Object.assign(A.STAND, { cove: (i) => [4 * sin(i * 0.9), 0], stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
+const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172, cove: 176 }, NAMES = { cove: "Countdown Cove", stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
 
 /* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put ---------- */
 /** What the shows ask, so the test can check every one. */
 export const ASKED = {
+    cove: [{ q: "9-3", pre: "=", a: "6" }, { q: "6/2", pre: "=", a: "3" }, { q: "3-3", pre: "=", a: "0" }, { q: "-4+4", pre: "=", a: "0" }],
     glass: [{ q: "6*7", pre: "=", a: "42" }, { q: "x+9=4", pre: "x=", a: "-5" }, { q: "3/4 OF 20", pre: "=", a: "15" }, { q: "-9-(-2)", pre: "=", a: "-7" }],
     stead: [{ q: "3x=27", pre: "x=", a: "9" }, { q: "-4*6", pre: "=", a: "-24" }, { q: "25% OF 80", pre: "=", a: "20" }, { q: "x-7=5", pre: "x=", a: "12" }],
     mast: [{ q: "7*(-6)", pre: "=", a: "-42" }, { q: "4x=36", pre: "x=", a: "9" }, { q: "30% OF 50", pre: "=", a: "15" }, { q: "-8+3", pre: "=", a: "-5" }],
@@ -148,7 +153,17 @@ function glass(c) {
         if (ok > 0) { big(g, last ? "LIT!" : "*" + now, 10, 70, 2, LEMON, 0, 2); if (last) sparks(g, X0, Y0, ok - 0.5, AMBER, 16, 44); }
     }, LEN * 4, 2.6);
 }
-export const SHOWS = { ...MAKERS, climb, signal, slip, mast, glass, stead };
+/* ---------- Countdown Cove (Dec 23): a number swims in, each shot is a little math, and at zero it swims home ---------- */
+function cove(c) {
+    const LEN = 3.2, S = ASKED.cove, fish = (g, x, y, k, d) => { px(g, x - 9, y - 6, 18, 12, "#12060A"); px(g, x - 8, y - 5, 16, 10, k); px(g, x + (d > 0 ? -13 : 9), y - 4, 4, 8, k); px(g, x + (d > 0 ? 4 : -6), y - 3, 2, 2, "#12060A"); }, tower = (g, x, y) => { px(g, x - 9, y, 18, 6, "#6E4522"); px(g, x - 7, y - 5, 12, 6, "#F0573E"); px(g, x + 3, y - 7, 9, 4, "#39435A"); }, light = (g, x, y, on) => { for (let i = 0; i < 4; i++) px(g, x - 5 - i, y + i * 8, 10 + i * 2, 8, i % 2 ? "#FFF4DF" : "#F0573E"); px(g, x - 5, y - 8, 10, 8, on ? "#FFE98A" : "#8C93A8"); px(g, x - 7, y - 11, 14, 3, "#173F9A"); };
+    return K.show(c, ["COUNT", "TO ZERO"], (g, x, y, u) => { px(g, x - 30, y + 14, 60, 5, "#2C9FD0"); const n = 3 - floor((u * 1.6) % 4), X = x - 20 + ((u * 14) % 40); if (n > 0) { fish(g, X, y + 8, c, 1); big(g, String(n), X - 4, y - 14, 2, WHITE); } else sparks(g, x, y + 4, (u * 1.6) % 1, AMBER, 12, 20); }, (g, u) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], ok = v - 1.1, home = s.a === "0", cold = j === 3, from = s.q.match(/^-?\d+/)[0], X = 74 + ((v + (j % 3) * LEN) / (LEN * 3)) * 62;
+        px(g, 0, 0, W, H, "#62A94A"); px(g, 0, 60, W, 34, "#EFD6A2"); px(g, 0, 64, W, 26, "#2C9FD0"); for (let i = 0; i < 7; i++) px(g, floor((i * 27 + u * 9) % (W + 10)) - 6, 69 + (i % 3) * 7, 7, 1, "#A9E6F2"); tower(g, 104, 48); light(g, W - 13, 28, true);
+        if (!(home && ok > 0.7)) { fish(g, X, 77, cold ? "#4C6BFF" : c, 1); big(g, ok > 0 ? s.a : from, X - (ok > 0 ? 1 : from.length) * 4, 71, 1, WHITE, 0, 1); } else sparks(g, X, 74, ok - 0.7, AMBER, 14, 26); if (ok > -0.35 && ok < 0) { const f = (ok + 0.35) / 0.35; px(g, round(110 + (X - 110) * f), round(42 + 32 * f), 4, 4, "#FFE98A"); }
+        px(g, 6, 6, 78, 46, "#0B1C44"); big(g, s.q, 10, 11, 2, WHITE); if (ok > -0.1) big(g, s.pre + s.a, 10, 31, 2, home ? LEMON : MINT);
+    }, LEN * 4, 2.4);
+}
+export const SHOWS = { ...MAKERS, climb, signal, slip, mast, glass, stead, cove };
 
 /* ---------- on the page ---------- */
 const CALM = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false }, kept = new Map(), PXFONT = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";

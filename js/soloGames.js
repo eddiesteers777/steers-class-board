@@ -12,26 +12,28 @@
    ways(R, o) -> null or [{ k, t, d, ... }]: more than one way to play it alone; the student picks first (Cloudstead: an island, or Blueprints).
    art: its pictures, to fetch while a room waits. now(S) -> { v: points, h: how far, l: lap } from the student's own copy, row(p) -> the line js/arenaLive.js would send the game for a player
    { no, nm, lk, v, h, l, en }.
+   big: how many Big Questions a race has: the same ones for everyone in it, and news that must cross quickly (js/hubSolo.js). now may then also give b: a short text the others may see.
    U and m are what js/arenaPlay.js hands the same game in class. Extra here: U.leave() (the way out: show a button for it), U.solo true,
    U.race true in a race. Nothing in this file touches the page or the network.
 ========================================== */
 const n0 = (n) => Math.round(+n || 0).toLocaleString("en-US");
+let CV = null;   // Countdown Cove's rules, once they are loaded
 export const SOLO = {
     mast: {
         t: "Crow's Nest", tag: "What you're learning", c: "#FF9F4A", d: "Jump block to block up a tall ship. Right answers earn your jumps.", race: "Four minutes. The most points wins.", secs: 240, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./mastCore.js?v=3"), import("./mastPlay.js?v=6")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
+        load: () => Promise.all([import("./mastCore.js?v=4"), import("./mastPlay.js?v=7")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
         art: ["art/mast/things.webp?v=1", "art/mast/walls.webp?v=1", "art/modes/storm.webp", "art/modes/arm.webp"],
         now: (S) => ({ v: S.sc, h: S.hi, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     glass: {
         t: "Harbor Glass", tag: "Draw", c: "#54C8FF", d: "Draw a stained glass window. Right answers win powers, colors and brushes.", race: "Five minutes. Right answers and lit windows score.", secs: 300, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./glassCore.js?v=2"), import("./glassPlay.js?v=6")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
+        load: () => Promise.all([import("./glassCore.js?v=3"), import("./glassPlay.js?v=7")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
         art: ["art/glass/ring.webp?v=1", "art/glass/wall.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.wn, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     stead: {
         t: "Cloudstead", tag: "What you're learning", c: "#9BE26B", d: "Build anything on your own island in the sky. Right answers bring crates of blocks.", race: "Four minutes, one plan. The most blocks in place wins.", secs: 240, unit: (n) => n0(n) + " blocks",
-        load: () => Promise.all([import("./steadCore.js?v=5"), import("./steadPlay.js?v=5")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
+        load: () => Promise.all([import("./steadCore.js?v=6"), import("./steadPlay.js?v=6")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
         art: ["art/stead/tiles.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.pd, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
         fresh: (R, nq, seed, race, way) => R.fresh(nq, seed, race ? { md: "plan" } : way && way.k === "print" ? { md: "print", ks: way.ks, lv: way.lv } : null),   // a race: the same plan for everyone
@@ -43,5 +45,14 @@ export const SOLO = {
         /** Alone: a new visit asks new questions, but the island is the one they left (js/soloGame.js keeps it under this key). */
         carry(R, store, wk, code) { let k = null; try { k = JSON.parse(store.get("stead") || "null"); } catch (e) { /* none */ } if (!k || !k.s || k.g === code + "-0") return; R.carry(wk, k.s); store.set("stead", JSON.stringify({ g: code + "-0", tab: "", s: wk, base: 0, list: [], rz: 0, look: { until: 0, run: 0, q: -1 }, x: k.x || {} })); },
     },
+    cove: {
+        t: "Countdown Cove", tag: "What you're learning", c: "#FF7A62", d: "Numbers swim in. Your towers add, subtract and divide them down to zero.", race: "Five minutes, side by side, with two Big Questions. The most points wins.", secs: 300, unit: (n) => n0(n) + " points", big: 2,
+        load: () => Promise.all([import("./coveCore.js?v=1"), import("./covePlay.js?v=1")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
+        art: ["art/cove/things.webp?v=1", "art/cove/animals.webp?v=1", "art/cove/map1.webp?v=1"],
+        now: (S) => ({ v: S.sc, h: S.lb, l: Math.min(99, S.wv), b: CV ? CV.writeCove(S) : "" }), row: (p) => [p.no, p.nm, p.lk, p.v, p.l, p.h, p.en, p.b || ""],
+        fresh: (R, nq, seed, race, way, o) => R.fresh(nq, seed, { neg: !youngOnly(o), big: race ? 2 : 0, own: true, secs: race ? 300 : 0 }),   // a class still in grade 5 or below gets no numbers below zero
+    },
 };
+/** Are all of this class's standards from grade 5 or below? */
+const youngOnly = (o) => { const l = [...((o && o.now) || []), ...((o && o.old) || [])].map((s) => /^(K|\d+)\./.exec(String(s))); return l.length > 0 && l.every((m) => m && (m[1] === "K" || +m[1] < 6)); };
 export const isSolo = (g) => typeof g === "string" && Object.prototype.hasOwnProperty.call(SOLO, g);

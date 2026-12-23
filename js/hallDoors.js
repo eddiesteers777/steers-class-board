@@ -12,7 +12,7 @@ import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat } from "./hallKit.js?v=5";
 import { sweep, slab, edge, along, bulb } from "./hallShapes.js?v=3";
-import { Z, W, stop } from "./hallStops.js?v=6";
+import { Z, W, stop } from "./hallStops.js?v=7";
 const { rgb, tint, mul, merge, place, turned, tube, smooth, clamp, lerp, D2R, TAU, WORLD } = G;
 export const HALF = 53, HIGH = 155, MID = (Z + W.N) / 2;   // half the doorway, its height, and where the doors hang
 /** A leaf: how far its hinge is from the middle, how wide, how tall, half as thick. How far the doors swing, in radians. */

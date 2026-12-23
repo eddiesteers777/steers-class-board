@@ -21,9 +21,9 @@
         game() -> { id, t, c }: the machine to be playing on, or null when what has the page isn't one of the machine's games (js/cabPlay.js, Dec 23).
    sync: hubArcade calls it each time the page draws. playing: a game (or the class game's waiting room) has the page. xp: earned since the hall was last up.
 ========================================== */
-import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, isCab, isGame, inWard, onCoast } from "./hallStops.js?v=6";
+import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, isCab, isGame, inWard, onCoast } from "./hallStops.js?v=7";
 import { PLACES, SHUT, NOWALK, place, brief, nextUp, paintOf, guide } from "./hallWords.js?v=4";
-import { makeCabPlay } from "./cabPlay.js?v=7";
+import { makeCabPlay } from "./cabPlay.js?v=8";
 import { makeSound } from "./hallSound.js?v=2";
 import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
@@ -257,7 +257,7 @@ export function makeHall(o) {
     const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea through the lighthouse door: only with the site's sound on (js/hallSound.js)
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=16"), import("./hallBoard.js?v=6"), o.ready()]); if (dead) return; step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=17"), import("./hallBoard.js?v=7"), o.ready()]); if (dead) return; step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
         you = o.you ? o.you() : null; lit = o.tg().open; layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, ward: !!you, coast: !!(you && you.walk), solo: o.solo ? o.solo() : [] }); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));

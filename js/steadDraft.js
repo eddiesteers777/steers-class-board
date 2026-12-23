@@ -7,7 +7,7 @@
    Nothing here tells a student they are getting closer. The card, the drawing and the blocks look the same for a right build and a
    wrong one until they press Check my build. The lines, corners and cuts a problem is about are drawn only once it is finished.
 ========================================== */
-import * as BP from "./steadPrints.js?v=3";
+import * as BP from "./steadPrints.js?v=4";
 import * as B from "./steadBlocks.js?v=2";
 
 const { W, ID, BLOCKS, SOLID, at, inside, MID, GROUND } = B, X0 = MID - 6, Z0 = MID + 6, Y0 = GROUND + 1, SIDE = 17, U0 = X0 - 2, V0 = Z0 + 2, HARD = 1e6;

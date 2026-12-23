@@ -12,12 +12,12 @@
    makeSolo(ctx, id) -> { id, def, card(best), words(best), open(), view(), active(), busy(), stop(), warm(), race(at, net, done) }
    ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number) } -> the room; done({ v, q, early } | null)
 ========================================== */
-import { el, btn } from "./hubClimb.js?v=14";
-import { makeFull } from "./hubDepth.js?v=13";
-import { cabCard } from "./cabCard.js?v=9";
-import { SOLO } from "./soloGames.js?v=7";
+import { el, btn } from "./hubClimb.js?v=15";
+import { makeFull } from "./hubDepth.js?v=14";
+import { cabCard } from "./cabCard.js?v=10";
+import { SOLO } from "./soloGames.js?v=8";
 
-export const LIVE_MS = 20e3, ASK_MS = 10e3;
+export const LIVE_MS = 20e3, ASK_MS = 10e3, HOT_MS = 25e3, HOT_ASK = 2500;   // hot: a Big Question was just answered, so for a little while the room hears and is asked sooner
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;background:#081B45;display:grid;place-items:center;color:#F4F7FB";
 /** Everything behind the game is put away. Returns the undo. */
 function putAway(root) {
@@ -48,7 +48,7 @@ export function makeSolo(ctx, id) {
             const s = stds(); me.frame.contentWindow.postMessage({ t: "begin", g: id, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()), sd: me.race.net.sd || 0 } : null }, location.origin);
             if (me.race) follow(me);
         } else if (d.t === "round") { if (d.r && d.r.g === id && d.r.n > 0) ctx.add(d.r); }
-        else if (d.t === "live") { if (me.race) { me.now = { v: d.v, h: d.h, l: d.l }; me.told = false; } }
+        else if (d.t === "live") { if (me.race) { if (def.big && me.now && d.h !== me.now.h) me.hot = Date.now(); me.now = { v: d.v, h: d.h, l: d.l, ...(d.b ? { b: d.b } : {}) }; me.told = false; } }
         else if (d.t === "done") score(me, { v: d.v, q: d.q });
         else if (d.t === "leave") { if (me.race) score(me, d.q && d.q.length ? { v: d.v, q: d.q, early: 1 } : null); else leave(); }
     }
@@ -56,9 +56,9 @@ export function makeSolo(ctx, id) {
     function follow(me) {
         let sent = 0, asked = 0, busy = false;
         me.beat = setInterval(async () => {
-            const t = Date.now(); if (G !== me || busy || me.scored || document.hidden || performance.now() < me.race.at) return; const send = me.now && !me.told && t - sent >= LIVE_MS; if (!send && t - Math.max(asked, sent) < ASK_MS) return;
-            busy = true; let r = null; try { if (send) { me.told = true; sent = t; r = await me.race.net.live(Object.assign({ lk: ctx.lk() }, me.now)); } else { asked = t; r = await me.race.net.ask(); } } catch (e) { if (send) me.told = false; } busy = false;
-            if (G !== me || !r || !r.lv) return; const list = (r.nms || []).filter((n) => n !== ctx.nm).map((n) => { const x = r.lv[n] || [0, 0, 0, ""]; return { nm: n, v: x[0], h: x[1], l: x[2], lk: x[3] }; });
+            const t = Date.now(); if (G !== me || busy || me.scored || document.hidden || performance.now() < me.race.at) return; const hot = me.hot && t - me.hot < HOT_MS, send = me.now && !me.told && (t - sent >= LIVE_MS || (hot && me.sentH !== me.now.h)); if (!send && t - Math.max(asked, sent) < (hot ? HOT_ASK : ASK_MS)) return;
+            busy = true; let r = null; try { if (send) { me.told = true; me.sentH = me.now.h; sent = t; r = await me.race.net.live(Object.assign({ lk: ctx.lk() }, me.now)); } else { asked = t; r = await me.race.net.ask(); } } catch (e) { if (send) me.told = false; } busy = false;
+            if (G !== me || !r || !r.lv) return; const list = (r.nms || []).filter((n) => n !== ctx.nm).map((n) => { const x = r.lv[n] || [0, 0, 0, ""]; return { nm: n, v: x[0], h: x[1], l: x[2], lk: x[3], b: x[4] || "" }; });
             me.frame.contentWindow.postMessage({ t: "rivals", list }, location.origin);
         }, 1000);
     }
