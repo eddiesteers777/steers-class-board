@@ -139,7 +139,7 @@ export function deck(r, c) { return { land: [lathe([0, 0, 0], [[r, -8], [r, -0.5
 /* ---------- the lighthouse and its island ---------- */
 export const TOWER = { door: 0, top: 760 };
 /** cats: [{ yaw, tint, lit }]: a bowl of light by each path out. */
-export function lighthouse(r, cats) {
+export function lighthouse(r, cats, bare = false) {   // bare: without its trees and flowers (js/coast3d.js, where js/outsidePlants.js grows real ones on the same spots)
     const b = bag(), put = (k, ...g) => b.put(k, ...g), rnd = seeded("home"), at = (a, d) => [Math.sin(a) * d, -Math.cos(a) * d];
     put("land", ground(r, "secure", rnd, true));
     put("land", lathe([0, 0, 0], [[232, 0], [232, 1.2], [0, 1.4]], (u, v) => tint(STONE, SAND, 0.4 + 0.25 * Math.sin(u * TAU * 12)), { nu: 48 }));
@@ -157,8 +157,8 @@ export function lighthouse(r, cats) {
     // a bowl of light by each path out: brighter the more of that path is ready
     const bowls = cats.map((c) => { const [x, z] = at(c.yaw + 0.27, r - 62), col = rgb(c.tint); put("land", lathe([x, 0, z], [[20, 0], [16, 6], [8, 12], [7, 40], [16, 48], [30, 58], [31, 62], [26, 61], [0, 54]], (u, v) => (v > 0.45 ? GOLD : light(NAVY, 0.12)), { nu: 18 })); put("glow", ell([x, 58, z], [24, 3 + 12 * c.lit, 24], tint(col, [1, 1, 1], 0.1 + 0.3 * c.lit), { nu: 14, nv: 6 })); return [x, 64, z, c.lit]; });
     const clear = (x, z) => cats.every((c) => { const w = c.yaw, t = x * Math.sin(w) - z * Math.cos(w), s = Math.abs(x * Math.cos(w) + z * Math.sin(w)); return t < 0 || s > 92; });
-    for (let i = 0, k = 0; i < 11 && k < 90; k++) { const [x, z] = at(rnd() * TAU, r * (0.68 + 0.22 * rnd())); if (!clear(x, z) || bowls.some((q) => Math.hypot(q[0] - x, q[2] - z) < 60)) continue; put("land", ...tree(x, z, 74 + rnd() * 46, i % 3 ? LEAF : LEAF2)); bowls.solid = (bowls.solid || []).concat([[x, z, 14]]); i++; }
-    for (let i = 0; i < 40; i++) { const [x, z] = at(rnd() * TAU, r * (0.6 + 0.34 * rnd())); if (clear(x, z)) put("land", ...flower(x, z, FLOWERS[i % FLOWERS.length], rnd)); }
+    for (let i = 0, k = 0; i < 11 && k < 90; k++) { const [x, z] = at(rnd() * TAU, r * (0.68 + 0.22 * rnd())); if (!clear(x, z) || bowls.some((q) => Math.hypot(q[0] - x, q[2] - z) < 60)) continue; { const g = tree(x, z, 74 + rnd() * 46, i % 3 ? LEAF : LEAF2); if (!bare) put("land", ...g); } bowls.solid = (bowls.solid || []).concat([[x, z, 14]]); i++; }
+    for (let i = 0; i < 40; i++) { const [x, z] = at(rnd() * TAU, r * (0.6 + 0.34 * rnd())); if (clear(x, z)) { const g = flower(x, z, FLOWERS[i % FLOWERS.length], rnd); if (!bare) put("land", ...g); } }
     return { land: merge(b.by.land), glow: merge(b.by.glow), bowls, solid: [[0, 0, 170], ...bowls.map((q) => [q[0], q[2], 26]), ...(bowls.solid || [])] };
 }
 /** The board with a section's name: a sign on two posts. uv: its place on the picture sheet. */

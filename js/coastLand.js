@@ -103,8 +103,9 @@ const onSquare = (x, z, pad) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r +
 /* ---------- the island ---------- */
 /** How far either side of the door the island can be seen through it from inside the hall. Beyond that, and behind the hall's front, island() hands the shapes back on their own (side). */
 export const SIDE = 240;
-export function island(seed = 11) {
-    const rnd = dice(seed), land = [], trees = [], glow = [], flags = [], solid = [], lights = [], shines = [], x0 = ISLE.x - ISLE.hx - 150, x1 = ISLE.x + ISLE.hx + 150, z0 = ISLE.z - ISLE.hz - 150, z1 = -1120;
+/** bare: the ground without its plants, for when js/outsidePlants.js grows real ones on the same spots. Everything else falls just where it did. */
+export function island(seed = 11, bare = false) {
+    const keep = (g) => (bare ? [] : g), rnd = dice(seed), land = [], trees = [], glow = [], flags = [], solid = [], lights = [], shines = [], x0 = ISLE.x - ISLE.hx - 150, x1 = ISLE.x + ISLE.hx + 150, z0 = ISLE.z - ISLE.hz - 150, z1 = -1120;
     // the ground: grass on top, a beach round it, wet sand at the water, rock under it
     const piece = (a, b, nu, za = z0, zb = z1, nv = 46) => surf(nu, nv, (u, v) => { const x = mixN(a, b, u), z = mixN(za, zb, v), d = landD(x, z), y = Math.max(-150, heightAt(d)) + (d < -120 ? 1.6 * Math.sin(x * 0.03) * Math.sin(z * 0.027) : 0); return [x, Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 10 ? Math.min(y, -5) : y, z]; },
         (u, v, p) => { const d = landD(p[0], p[2]), n = 0.92 + 0.1 * Math.sin(p[0] * 0.071 + p[2] * 0.05) * Math.sin(p[2] * 0.09 - p[0] * 0.02); const top = tint(GRASS, LUSH, 0.5 + 0.5 * Math.sin(p[0] * 0.013 + p[2] * 0.011)); return mul(d < -130 ? top : d < -96 ? lerp(top, SAND, smooth((d + 130) / 34)) : d < 2 ? SAND : d < 22 ? lerp(SAND, WET, smooth((d - 2) / 20)) : d < 60 ? lerp(WET, dark(ROCK, 0.6), smooth((d - 22) / 38)) : dark(ROCK, 0.5), n); }, { round: false, flip: true });
@@ -127,7 +128,7 @@ export function island(seed = 11) {
             const face = (r, y0, y1, c0, c1, k) => wall.quad(polar(a0, r, y0), polar(a1, r, y0), polar(a1, r, y1), polar(a0, r, y1), [c0, c0, c1, c1], { out: [k * Math.sin(m), 0, k * Math.cos(m)] }), flatOn = (r0, r1, y, c) => wall.quad(polar(a0, r0, y), polar(a1, r0, y), polar(a1, r1, y), polar(a0, r1, y), c, { out: [0, 1, 0] });
             face(wallR - 12, -6, 15, dark(low, 0.55), low, -1); face(wallR + 12, -26, 15, dark(low, 0.45), dark(low, 0.85), 1);
             for (const s of [1, -1]) { const e = wallR + s * 13.5, q = wallR + s * 7; face(e, 14.5, 19, dark(top, 0.8), top, s); flatOn(Math.min(e, q), Math.max(e, q), 19, top); } flatOn(wallR - 7, wallR + 7, 18, soil);
-            if (i % 3 === 0) land.push(...bush(ax, 17, az, 12.5, rnd)); else land.push(...[-0.3, 0.3].flatMap((q) => { const [bx, , bz] = polar(m + q * (a1 - a0), wallR + 4 * (rnd() - 0.5), 0); return bloom(bx, bz, FLOWERS[Math.floor(rnd() * 5)], rnd).map((g) => place(g, [0, 17, 0])); }).slice(0, i % 3 === 1 ? 6 : 3));
+            if (i % 3 === 0) land.push(...keep(bush(ax, 17, az, 12.5, rnd))); else land.push(...keep([-0.3, 0.3].flatMap((q) => { const [bx, , bz] = polar(m + q * (a1 - a0), wallR + 4 * (rnd() - 0.5), 0); return bloom(bx, bz, FLOWERS[Math.floor(rnd() * 5)], rnd).map((g) => place(g, [0, 17, 0])); }).slice(0, i % 3 === 1 ? 6 : 3)));
         }
         for (const s of [1, -1]) { const [x, , z] = polar(toPier + s * (gap - 0.02), wallR, 0); wall.box(x - 16, -30, z - 16, x + 16, 30, z + 16, [dark(low, 0.55), low]); wall.box(x - 19, 30, z - 19, x + 19, 35, z + 19, [dark(top, 0.8), top]); land.push(lathe([x, 35, z], [[8, 0], [8, 2], [4, 4], [4, 6]], dark(low, 0.75), { nu: 12 }), ell([x, 49, z], [9, 9, 9], (u, v) => tint(dark(low, 0.6), top, smooth(v)), { nu: 14, nv: 9 })); solid.push([x, z, 20]); }
         land.push(wall.done());
@@ -139,10 +140,10 @@ export function island(seed = 11) {
     // trees: palms near the beach, round trees and pines further in; never on the square, the way to the landing or a building
     const planted = [], free = (x, z, r) => planted.every(([a, b, q]) => Math.hypot(x - a, z - b) > q + r);
     const plant = (n, lo, hi, pad, make) => { for (let i = 0, k = 0; i < n && k < 1500; k++) { const x = mixN(x0, x1, rnd()), z = mixN(z0, z1, rnd()), d = landD(x, z); if (d < lo || d > hi || under(x, z, pad) || onSquare(x, z, pad) || !free(x, z, pad) || (pad > 20 && x > 150 && x < 640 && z > -LONG - 90)) continue; make(x, z, d); i++; } };
-    plant(20, -190, -88, 36, (x, z) => { const h = 150 + rnd() * 60; trees.push(...palm(x, z, h, Math.atan2(x - ISLE.x, z - ISLE.z) + (rnd() - 0.5), rnd)); planted.push([x, z, 34]); solid.push([x, z, 10]); });
-    plant(26, -600, -150, 40, (x, z) => { const h = 90 + rnd() * 60; trees.push(...(rnd() > 0.62 ? pine(x, z, h * 1.2) : round(x, z, h, rnd() > 0.5 ? LEAF : LEAF2))); planted.push([x, z, 40]); solid.push([x, z, 14]); });
-    plant(40, -600, -100, 6, (x, z) => land.push(...tuft(x, 0, z, rnd, LEAF)));
-    plant(60, -600, -110, 8, (x, z) => land.push(...bloom(x, z, FLOWERS[Math.floor(rnd() * FLOWERS.length)], rnd)));
+    plant(20, -190, -88, 36, (x, z) => { const h = 150 + rnd() * 60; trees.push(...keep(palm(x, z, h, Math.atan2(x - ISLE.x, z - ISLE.z) + (rnd() - 0.5), rnd))); planted.push([x, z, 34]); solid.push([x, z, 10]); });
+    plant(26, -600, -150, 40, (x, z) => { const h = 90 + rnd() * 60; trees.push(...keep(rnd() > 0.62 ? pine(x, z, h * 1.2) : round(x, z, h, rnd() > 0.5 ? LEAF : LEAF2))); planted.push([x, z, 40]); solid.push([x, z, 14]); });
+    plant(40, -600, -100, 6, (x, z) => land.push(...keep(tuft(x, 0, z, rnd, LEAF))));
+    plant(60, -600, -110, 8, (x, z) => land.push(...keep(bloom(x, z, FLOWERS[Math.floor(rnd() * FLOWERS.length)], rnd))));
     // a flagpole on each side of the door, flying the hall's colors, clear of the Wardrobe's sign and of the picture in the hall's windows (js/hallWins.js VIEW)
     for (const s of [1, -1]) { const x = s > 0 ? 146 : -352, z = -LONG + 34; land.push(tube([[x, 0, z], [x, 260, z]], (t) => 3.6 - 1.4 * t, rgb("#F4F7FB"), { nu: 7, nv: 1 }), ell([x, 263, z], [5, 5, 5], GOLD, { nu: 8, nv: 6 }), lathe([x, 0, z], [[16, 0], [16, 8], [8, 12]], STONE, { nu: 10 })); solid.push([x, z, 10]); const f = flat(), NV = rgb("#0E2A66"), BAND = [[250, 232, s > 0 ? NV : GOLD], [232, 214, s > 0 ? GOLD : NV], [214, 196, s > 0 ? NV : GOLD]]; for (let i = 0; i < 6; i++) for (const [y0, y1, c] of BAND) { const u0 = i / 6, u1 = (i + 1) / 6, at = (u, y) => [x + 4 + u * 92, y, z]; f.quad(at(u0, y1), at(u1, y1), at(u1, y0), at(u0, y0), tint(c, CREAM, 0.06), { out: [0, 0, 1], uv: { u0: 0, u1: 0, v0: u0, v1: u1 } }); } const g = f.done(); for (let i = 0; i < g.t.length; i += 2) { g.t[i + 1] = (g.p[(i / 2) * 3] - x - 4) / 92; } flags.push(g); }   // three stripes, navy and gold
     const mid = (g) => { let t = 0, d = 0; for (let i = 0; i < g.p.length; i += 3) { t += g.p[i]; d += g.p[i + 2]; } const n = g.p.length / 3; return Math.abs(t / n) > SIDE || d / n < -LONG; }, split = (a) => [a.filter((g) => !mid(g)), a.filter(mid)];
@@ -210,7 +211,7 @@ export function building(K0, o) {
         }
         o.lights.push([mid, 100, wz0 + 60 - LONG, 0.7]);
         // between them a tall mirror in a gold frame, a lamp each side of it and a bush at its foot
-        { const z = wz0 + 3; g.box(mid - 23, 20, wz0 - 2, mid + 23, 150, z, [dark(GOLD, 0.6), GOLD]); g.quad([mid - 18, 25, z + 0.6], [mid + 18, 25, z + 0.6], [mid + 18, 145, z + 0.6], [mid - 18, 145, z + 0.6], [rgb("#5A6FB0"), rgb("#7E8FD0"), rgb("#E9C4DA"), rgb("#B7A6E6")], { out: [0, 0, 1] }); K.put("land", ...bush(mid, 0, wz0 + 24, 13, rnd)); }
+        { const z = wz0 + 3; g.box(mid - 23, 20, wz0 - 2, mid + 23, 150, z, [dark(GOLD, 0.6), GOLD]); g.quad([mid - 18, 25, z + 0.6], [mid + 18, 25, z + 0.6], [mid + 18, 145, z + 0.6], [mid - 18, 145, z + 0.6], [rgb("#5A6FB0"), rgb("#7E8FD0"), rgb("#E9C4DA"), rgb("#B7A6E6")], { out: [0, 0, 1] }); { const g = bush(mid, 0, wz0 + 24, 13, rnd); if (!o.bare) K.put("land", ...g); } }
         // its name, on a board with bulbs round it
         { const y = 232, w = 250; g.box(mid - w / 2 - 6, y - 28, wz0 - 4, mid + w / 2 + 6, y + 28, wz0 + 5, [dark(plum, 0.7), plum]); K.pic(o.uv.ward, [mid, y, wz0 + 6], w, 52); for (let i = 0; i < 18; i++) for (const s of [1, -1]) K.put("glow", bulb([mid - w / 2 + (w * i) / 17, y + s * 30, wz0 + 6], 2.6, i % 2 ? light(PLUM, 0.55) : CREAM)); o.shines.push([mid, y, wz0 + 24 - LONG, 260, mul(PLUM, 0.2)]); }
         // two round windows at its far end
