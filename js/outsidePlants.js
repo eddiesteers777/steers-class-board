@@ -158,7 +158,7 @@ hue=mix(soil,instanceColor,smoothstep(0.,.75,aux.w))*(1.+.35*g*aux.w);
 #ifdef TURF
 hue=mix(soil/vec3(.05,.12,.03)*.55,hue,smoothstep(-.2,.8,aux.w))*(1.+.25*g*aux.w);
 #endif
-q=uv+cell;float z=-mvPosition.z;near=mix(1.,clamp((z-12.)/34.,0.,1.),leaf);f=clamp((z-fogA)/(fogB-fogA),0.,1.);f=f*f*(3.-2.*f);f=max(f,1.-exp(-z*z*fogD*fogD));
+q=uv+cell;float z=-mvPosition.z;near=projectionMatrix[3][3]>.5?2.:mix(1.,clamp((z-12.)/34.,0.,1.),leaf);f=clamp((z-fogA)/(fogB-fogA),0.,1.);f=f*f*(3.-2.*f);f=max(f,1.-exp(-z*z*fogD*fogD));
 #ifdef USE_SHADOWMAP
 vec3 transformedNormal=normalize(mat3(viewMatrix)*n);
 #include <shadowmap_vertex>
@@ -174,9 +174,9 @@ uniform vec3 fogC;varying vec3 amb,sun,hue;varying float f,near;varying vec3 eye
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
-void main(){vec4 c=texture2D(pic,q);float a=cutOut(c.a)*near;   // leaves right in front of the eyes thin out, so nobody is lost inside a crown
+void main(){vec4 c=texture2D(pic,q);float a=cutOut(c.a)*min(near,1.);   // leaves right in front of the eyes thin out, so nobody is lost inside a crown. near 2: a flat camera, drawing a shadow map, where every leaf counts
 #ifdef CROWN
-vec3 e=cross(dFdx(eyed),dFdy(eyed));a*=smoothstep(.04,.26,abs(dot(normalize(e),normalize(eyed))));   // a card seen from its edge would be a streak: leave it out
+vec3 e=cross(dFdx(eyed),dFdy(eyed));if(near<1.5)a*=smoothstep(.04,.26,abs(dot(normalize(e),normalize(eyed))));   // a card seen from its edge would be a streak: leave it out
 #endif
 #ifdef SOFT
 a=(a-.5)/max(fwidth(a),.0001)+.5;if(a<.02)discard;a=min(a,1.);
@@ -186,6 +186,9 @@ if(a<.5)discard;a=1.;
 float s=1.;
 #ifdef USE_SHADOWMAP
 s=getShadowMask();
+#endif
+#ifdef CROWN
+s=mix(.5,1.,s);   // leaves in the shade of their own crown still glow: light comes through
 #endif
 gl_FragColor=vec4(mix(c.rgb*hue*(amb+sun*s),fogC,f),a);
 #include <tonemapping_fragment>
