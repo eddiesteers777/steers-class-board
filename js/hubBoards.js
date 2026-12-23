@@ -713,7 +713,7 @@ export function makeBoards(ctx) {
     function controls() {
         const c = el("div", "bd-ctrls");
         if (B.m === "grid") {   // Dec 23: only on the machine in the hall, where the stick moves the frame and this button opens that square (css/cabplay.css)
-            const x = btn("pbtn go bd-dropbtn bd-openbtn", B.flag ? "Flag" : "Open", () => openSq(B.cursor)); x.disabled = !waiting() || !!B.over; x.setAttribute("aria-label", (B.flag ? "Flag" : "Open") + " the square in the frame (Space)"); c.append(x); return c;
+            c.classList.add("bd-openrow"); const x = btn("pbtn go bd-dropbtn bd-openbtn", B.flag ? "Flag" : "Open", () => openSq(B.cursor)); x.disabled = !waiting() || !!B.over; x.setAttribute("aria-label", (B.flag ? "Flag" : "Open") + " the square in the frame (Space)"); c.append(x); return c;
         }
         const b = (ic, fn, label, cls) => { const x = btn("bd-cbtn" + (cls ? " " + cls : ""), null, fn); if (ic) x.append(icon(ic)); x.setAttribute("aria-label", label); c.append(x); return x; };
         if (B.m === "drop") {

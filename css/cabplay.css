@@ -96,7 +96,7 @@ body.cp-on .bd-q:has(.ar-msg) .ar-rule{display:none}body.cp-on .bd-q .ar-msg{pad
 .cp-has-deck .ar-game:has(.ar-keys) .bd-tool{height:auto;min-height:36px;padding:3px 11px;border-radius:8px;border:1px solid color-mix(in srgb,var(--cp-c) 60%,#fff);background:rgba(3,7,22,.6);box-shadow:none;color:#fff;font:700 .85rem/1 var(--ui,inherit)}
 .cp-has-deck .ar-game:has(.ar-keys) .bd-tool svg{width:17px;height:17px}.cp-has-deck .ar-game:has(.ar-keys) .bd-tool:disabled{opacity:.45;color:#fff}.cp-has-deck .ar-game:has(.ar-keys) .bd-tool[aria-pressed=true]{background:#F2B33D;color:#0A1024}
 .cp-has-deck .bd-keys-hint{display:none}
-body.cp-on .bd-openbtn{display:inline-flex;align-items:center}
+.cp-has-deck .bd-ctrls.bd-openrow{display:flex}.bd-openbtn{align-items:center}
 
 /* ---------- picking what to practise: only what goes with this machine, and Play is the big button ---------- */
 body.cp-on .bd-pick{display:block}body.cp-on .bd-sec:has(.bd-modes),body.cp-on .bd-num{display:none}
@@ -164,7 +164,7 @@ body.cp-on .cl-q:not(.cl-wait) .cl-text{font-size:calc(1.5rem*var(--cp-r))}body.
 .cp-more:empty{display:none}.cp-has-deck .cp-more button{flex:none;padding:0;width:calc(var(--k)*1.1);height:calc(var(--k)*1.1);cursor:pointer}.cp-has-deck .cp-more button.on{--bc:#F2B33D}
 
 /* ---------- a right answer lights the whole machine ---------- */
-.cp-glow{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 calc(90px*var(--cp-u)) calc(12px*var(--cp-u)) color-mix(in srgb,var(--cp-c) 65%,#FFE9B0);mix-blend-mode:screen}
+.cp-glow{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 calc(90px*var(--cp-u)) calc(12px*var(--cp-u)) color-mix(in srgb,var(--cp-c) 65%,#FFE9B0)}
 .cp-yes .cp-glow{animation:cp-yes .7s ease-out}
 @keyframes cp-yes{0%{opacity:0}12%{opacity:1}30%{opacity:.35}42%{opacity:.9}100%{opacity:0}}
 

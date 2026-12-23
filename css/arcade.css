@@ -441,7 +441,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 .bd-cbtn svg{width:22px;height:22px;stroke-width:2.6}
 .bd-cbtn:disabled{opacity:.35;cursor:default}
 .bd-cbtn:active:not(:disabled),.bd-offbtn:active{transform:scale(.96)}
-.bd-dropbtn{min-height:48px;padding:4px 26px}.bd-openbtn{display:none}
+.bd-dropbtn{min-height:48px;padding:4px 26px}.bd-ctrls.bd-openrow{display:none}
 .bd-pad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,48px);gap:6px}
 .bd-pad .u{grid-column:2}.bd-pad .l{grid-column:1;grid-row:2}.bd-pad .d{grid-column:2;grid-row:2}.bd-pad .r{grid-column:3;grid-row:2}
 /* Block Drop */
