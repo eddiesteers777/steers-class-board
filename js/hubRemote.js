@@ -1,0 +1,86 @@
+/* ==========================================
+   Anchor Board — the Student hub card on the Remote (Dec 23 2026), Class tab. Eddie: "I could close off the arcade that day and I could close off
+   the path that day and I could close off the wardrobe that day ... it's intentional and it's not out of control. It's controlled by the teacher".
+   For the period the Remote is on: a switch for each door of the lobby, everyone to the lobby in one tap, what is open right now with Bring the class in,
+   and who has answered this week's question. It follows the Remote's period until another one is tapped here.
+   Reads and saves through the hub server (functions-hub ops tHub, tDoors, tBring) and only while the card is open and in view.
+   mountHubCard(a, anchor), syncHubCard(). a: { el, mode, signedIn, period(), periods() [[per, cls]], today(), call? (tests) }
+========================================== */
+import { blueprintFor } from "./readiness.js?v=1";
+
+const ICON = { arc: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>', mp: '<path d="M9 21h6M10 21l.8-11h2.4l.8 11M10.5 10V6.5L12 4l1.5 2.5V10M4 7.5l3.4.9M20 7.5l-3.4.9"/>', wd: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>' };
+const DOORS = [["arc", "Arcade", "#F2B33D"], ["mp", "My Path", "#3FD6C8"], ["wd", "Wardrobe", "#A98BFF"]];
+const LIVE = { notes: "Live notes are open", room: "A review game is open", arena: "A Live Arena game is open", game: "The class game is open" };
+const FOLD = "anchor-hub-card", EVERY = 30e3, WHO = 120e3;
+let api = null, box = null, body = null, count = null, call = null, picked = "", under = "", timer = 0, tries = 0, told = "", drawn = "", armed = "";
+const D = new Map();   // per -> { r, kids, at, who, err, busy, brought }
+
+const per = () => picked || under;
+const clsOf = (p) => (api.periods().find((x) => x[0] === p) || [])[1] || "";
+const doorsFor = (p) => DOORS.filter(([k]) => k !== "mp" || blueprintFor(clsOf(p)));
+const words = (e) => { const c = String((e && e.code) || "").replace(/^functions\//, ""); return c === "not-found" || c === "internal" || c === "unavailable" || c === "deadline-exceeded" ? "Couldn't reach the student hub. Try again in a minute." : (e && e.message) || "Something went wrong."; };
+async function hub(data) {
+    if (!call) { if (api.call) call = api.call; else { const { app } = await import("./firebase.js"), { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js"), fn = httpsCallable(getFunctions(app, "us-central1"), "hub", { timeout: 30000 }); call = async (d) => (await fn(d)).data; } }
+    return call(data);
+}
+
+export function mountHubCard(a, anchor) {
+    api = a; const { el } = a; box = el("details", "menu fold hubmenu"); box.id = "hubMenu"; box.hidden = true; let open = true; try { open = localStorage.getItem(FOLD) !== "0"; } catch (e) { /* open */ } box.open = open;
+    const sum = el("summary", null, "Student hub "); count = el("span", "count"); sum.appendChild(count); box.appendChild(sum); body = el("div", "shbody"); box.appendChild(body);
+    box.addEventListener("toggle", () => { try { localStorage.setItem(FOLD, box.open ? "1" : "0"); } catch (e) { /* ok */ } if (box.open) tick(true); });
+    if (anchor && anchor.after) anchor.after(box); else document.querySelector(".rail").prepend(box);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tick(); });
+    if (window.IntersectionObserver) new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) tick(); }).observe(box);   // the Class tab was opened
+    return box;
+}
+/** Called with the board's redraw. */
+export function syncHubCard() {
+    if (!api || !box) return; const on = api.mode() === "remote" && api.signedIn(); box.hidden = !on; if (!on) return;
+    const p = api.period(); if (p !== under) { under = p; picked = ""; armed = ""; draw(); tick(); } else if (!drawn) draw();
+}
+const seen = () => box && !box.hidden && box.open && box.offsetParent !== null && document.visibilityState === "visible";
+async function tick(now) {
+    clearTimeout(timer); if (!seen() || !per()) return; const p = per(), d = D.get(p) || {}, age = Date.now() - (d.at || 0); if (now || age > 8e3) await load(p); clearTimeout(timer); if (seen()) timer = setTimeout(tick, EVERY);
+}
+async function load(p) {
+    const d = D.get(p) || {}; D.set(p, d); if (d.busy || d.loading) return; d.loading = true; const who = !(Date.now() - (d.who || 0) < WHO), my = ++tries;
+    try { const r = await hub({ op: "tHub", per: p, cls: clsOf(p), date: api.today(), who }); if (!d.busy) { d.r = r; d.err = ""; d.at = Date.now(); if (who) { d.kids = r.kids || null; d.who = Date.now(); } } } catch (e) { d.at = Date.now(); if (!d.r) d.err = words(e); if (my) console.warn("Student hub card:", e && e.code); }
+    d.loading = false; draw();
+}
+/** Save, and show it straight away; put it back if it didn't go through. */
+async function save(p, data, guess) {
+    const d = D.get(p); if (!d || !d.r || d.busy) return; const was = d.r; d.busy = true; d.err = ""; d.r = Object.assign({}, was, guess); draw();
+    try { const r = await hub(Object.assign({ per: p }, data)); if (r.d) d.r = Object.assign({}, d.r, { d: r.d, all: r.all }); if (data.op === "tBring") d.brought = Date.now(); } catch (e) { d.r = was; d.err = "That didn't save. " + words(e); }
+    d.busy = false; d.at = Date.now(); draw();
+}
+
+function draw() {
+    if (!body) return; const { el } = api, p = per(), d = D.get(p) || {}, r = d.r, ds = doorsFor(p), brought = d.brought && Date.now() - d.brought < 20e3, open = r ? ds.filter(([k]) => r.d[k]).length : 0;
+    const key = JSON.stringify([p, r, d.kids, d.err, d.busy, brought, api.periods().map((x) => x[0])]); if (key === drawn) return; drawn = key;
+    const held = document.activeElement && body.contains(document.activeElement) ? document.activeElement.dataset.k : ""; const B = (cls, t, k, fn) => { const b = el("button", cls, t); b.type = "button"; b.dataset.k = k; b.onclick = fn; return b; };
+    count.textContent = !r ? "" : open === ds.length ? "Doors open" : open ? open + " of " + ds.length + " open" : "Doors closed"; count.classList.toggle("off", !!r && open < ds.length); body.replaceChildren();
+    const tabs = el("div", "outper"); api.periods().forEach(([x]) => { const b = B(null, x, "p" + x, () => { picked = x; draw(); tick(true); }); b.setAttribute("aria-pressed", String(x === p)); b.setAttribute("aria-label", x + " period"); tabs.appendChild(b); }); body.appendChild(tabs);
+    const err = el("p", "outbad", d.err || ""); err.setAttribute("role", "status"); if (d.err) body.appendChild(err);
+    if (!r) { if (!d.err) body.appendChild(el("p", "shp", "Loading\u2026")); else body.appendChild(B("shbtn", "Try again", "again", () => { d.err = ""; tick(true); })); return; }
+    if (r.link === false) { const n = el("p", "shp", "This period doesn't have its student link yet. Make it on "); const l = el("a", null, "Students, Codes"); l.href = "codes.html"; n.appendChild(l); n.appendChild(document.createTextNode(" and post it for the class.")); body.appendChild(n); return; }
+    const head = (t, s) => { const h = el("h3", "shh", t); if (s) h.appendChild(el("em", null, s)); body.appendChild(h); };
+    head("Doors", "My work is always open");
+    for (const [k, t, c] of ds) {
+        const on = !!r.d[k], row = el("div", "shrow"), ic = document.createElementNS("http://www.w3.org/2000/svg", "svg"), w = el("span"), sw = B("cdSw", null, "d" + k, () => save(p, { op: "tDoors", [k]: !on }, { d: Object.assign({}, r.d, { [k]: !on }), all: false }));
+        ic.setAttribute("viewBox", "0 0 24 24"); ic.setAttribute("aria-hidden", "true"); ic.innerHTML = ICON[k]; row.style.setProperty("--c", c); w.appendChild(el("b", null, t)); w.appendChild(el("small", null, on ? "Open" : "Closed")); sw.appendChild(el("i")); sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(on)); sw.setAttribute("aria-label", t + " for " + p + " period"); sw.disabled = !!d.busy; row.append(ic, w, sw); body.appendChild(row);
+    }
+    const all = B("shbtn", !open ? "Open the doors again" : "Everyone to the lobby", "all", () => save(p, { op: "tDoors", all: !open }, open ? { d: { arc: false, mp: false, wd: false }, all: true } : {})); all.disabled = !!d.busy; body.appendChild(all);
+    body.appendChild(el("p", "shp", open ? "Closing a door sends anyone behind it back to the lobby within about half a minute. What they finished is kept." : "Students are in the lobby with the week's board, My work and the Join button."));
+    head("Happening now");
+    if (r.lv) {
+        const l = el("p", "shlive", (LIVE[r.lv.k] || LIVE.game) + " for " + p + " period"); l.prepend(el("i")); body.appendChild(l);
+        const g = B("shbtn go", brought ? "On their way" : "Bring the class in", "bring", () => save(p, { op: "tBring", k: r.lv.k }, {})); g.disabled = !!d.busy || brought; body.appendChild(g); if (brought) setTimeout(() => { drawn = ""; draw(); }, 20.5e3);
+        body.appendChild(el("p", "shp", "Every hub page that's open for this class goes there after a 3 second count. A student in the middle of an assignment stays put."));
+    } else body.appendChild(el("p", "shp", "Nothing yet. Start live notes, a class game or a review game the way you do now, and a Join button lights up in the lobby."));
+    if (r.ag && d.kids && d.kids.length) {
+        const yes = d.kids.filter((x) => x.seen).length, not = d.kids.filter((x) => !x.seen).map((x) => x.nm); head("Seen this week's agenda", yes + " of " + d.kids.length);
+        const bar = el("div", "shbar"), i = el("i"); i.style.width = Math.round((yes / d.kids.length) * 100) + "%"; bar.appendChild(i); body.appendChild(bar);
+        body.appendChild(el("p", "shp", !not.length ? "Everyone has answered this week's question." : "Not yet: " + not.join(", ")));
+    } else { head("Seen this week's agenda"); body.appendChild(el("p", "shp", r.ag ? "No class list for this period yet." : "This week isn't on your class page yet, so the board in the lobby is empty. It fills in once the class page has this week.")); }
+    if (held) { const b = [...body.querySelectorAll("button")].find((x) => x.dataset.k === held); if (b && !b.disabled) b.focus({ preventScroll: true }); }
+}

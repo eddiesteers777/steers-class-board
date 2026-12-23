@@ -1,0 +1,18 @@
+/* Anchor Board — the Student hub card on the Remote (js/hubRemote.js), Dec 23 2026. It uses the rail's own colors, so it follows the teacher's scheme. The switch is css/codes.css's. */
+.shbody{padding:8px 2px 4px}
+.shh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:16px 2px 8px;font:800 1rem/1.2 var(--display,"Bricolage Grotesque"),"Instrument Sans",sans-serif;color:var(--c-ink,#0E1B3A)}
+.shh em{font:600 .82rem/1.2 "Instrument Sans",sans-serif;color:var(--c-mute,#55627F)}
+.shrow{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px 10px;margin-bottom:6px;border-radius:14px;border:1px solid var(--c-line,#D5DCE9);background:color-mix(in srgb,var(--c-ink,#0E1B3A) 5%,transparent)}
+.shrow svg{flex:none;width:22px;height:22px;fill:none;stroke:color-mix(in srgb,var(--c) 78%,var(--c-ink,#0E1B3A));stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.shrow span{flex:1;min-width:0}.shrow b{display:block;font-size:1rem;color:var(--c-ink,#0E1B3A)}.shrow small{color:var(--c-mute,#55627F);font-size:.82rem}
+.shrow .cdSw{flex:none;position:relative;width:56px;height:32px;border-radius:999px;border:none;background:#8A97AE;padding:0;cursor:pointer;transition:background .18s}
+.shrow .cdSw::after{content:"";position:absolute;inset:-8px -6px}
+.shrow .cdSw i{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(4,12,34,.3);transition:transform .18s}
+.shrow .cdSw[aria-checked="true"]{background:#1F9D55}.shrow .cdSw[aria-checked="true"] i{transform:translateX(24px)}
+.shrow .cdSw:focus-visible,.shbtn:focus-visible{outline:3px solid #7FAEDD;outline-offset:3px}.shrow .cdSw:disabled{opacity:.6;cursor:default}
+.shbtn{display:block;width:100%;min-height:50px;margin:2px 0 8px;padding:6px 14px;border-radius:14px;border:1px solid var(--c-line,#D5DCE9);background:color-mix(in srgb,var(--c-ink,#0E1B3A) 8%,transparent);color:var(--c-ink,#0E1B3A);font:700 1rem/1.15 "Instrument Sans",sans-serif;cursor:pointer}
+.shbtn.go{background:#F2B33D;border-color:#F2B33D;color:#1B1300}.shbtn:disabled{opacity:.6;cursor:default}
+.shp{margin:0 2px 8px;font-size:.86rem;line-height:1.4;color:var(--c-mute,#55627F)}.shp a{color:inherit;font-weight:700}
+.shlive{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font-weight:700;color:var(--c-ink,#0E1B3A)}.shlive i{flex:none;width:11px;height:11px;border-radius:50%;background:#2FBF71}
+.shbar{height:10px;margin:0 2px 8px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--c-ink,#0E1B3A) 14%,transparent)}.shbar i{display:block;height:100%;border-radius:9px;background:#2FBF71}
+.hubmenu .count.off:not(:empty){background:color-mix(in srgb,var(--c-ink,#0E1B3A) 14%,transparent);color:var(--c-ink,#0E1B3A)}

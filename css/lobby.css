@@ -96,3 +96,5 @@ body:has(>.lb) .hb-pv{position:fixed;left:0;right:0;top:0;z-index:56;margin:0}bo
 .lb-bring p{margin:0 0 4px;font:800 1.45rem/1.15 "Bricolage Grotesque","Instrument Sans",sans-serif;text-wrap:balance}.lb-bring span{color:#C6D6EC}
 /* a big board across the room: the words over the 3D grow with it */
 @media(min-width:1700px) and (min-height:820px){.lb.over .hl-top,.lb.over .lb-ask,.lb.over .lb-go,.lb.over .lb-back,.lb .hl-note{zoom:1.3}.lb.over .lb-ask{width:min(24rem,28%)}}
+/* on the plain page the word from the teacher sits above the week, never on it */
+.lb.flat .hl-note{position:static;transform:none;align-self:center;flex:none;margin-top:14px;order:0}.lb.flat .hl-note.off{display:none}.lb.flat .hl-note:not(.off)+.lb-in{padding-top:14px}
