@@ -86,7 +86,7 @@ export function bag() { const by = { solid: [], lamp: [] }; return { by, put(kin
 
 /* ---------- the pictures: color and slopes for each surface, in one stack ---------- */
 /** r: how light, g: how warm, b and a: which way the surface leans there. */
-async function stack(T, M, rest) {
+async function stack(T, M, rest, A) {
     const [a, b] = await Promise.all([picture("../art/coast/skin.webp?v=1"), picture("../art/coast/relief.webp?v=1")]), L = Math.round(a.height / N), out = new Uint8Array(N * N * 4 * L), c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d", { willReadFrequently: true }); g.setTransform(1, 0, 0, -1, 0, N);
     for (let l = 0; l < L; l++) {
         g.drawImage(a, 0, l * N, N, N, 0, 0, N, N); const col = g.getImageData(0, 0, N, N).data; g.drawImage(b, 0, l * N, N, N, 0, 0, N, N);   // the first row of a texture is its bottom, so the pictures go in upside down
@@ -94,7 +94,7 @@ async function stack(T, M, rest) {
         for (let y = 0, i = 0; y < N; y++) { const up = ((y + N - 1) % N) * N, dn = ((y + 1) % N) * N, me = y * N; for (let x = 0; x < N; x++, i += 4) { const lf = (x + N - 1) % N, rt = (x + 1) % N, dx = hh[(me + lf) * 4] - hh[(me + rt) * 4] + 0.5 * (hh[(up + lf) * 4] - hh[(up + rt) * 4] + hh[(dn + lf) * 4] - hh[(dn + rt) * 4]), dy = hh[(up + x) * 4] - hh[(dn + x) * 4] + 0.5 * (hh[(up + lf) * 4] - hh[(dn + lf) * 4] + hh[(up + rt) * 4] - hh[(dn + rt) * 4]); out[o + i] = 0.3 * col[i] + 0.59 * col[i + 1] + 0.11 * col[i + 2]; out[o + i + 1] = Math.max(0, Math.min(255, 128 + (col[i] - col[i + 2]) * 1.0)); out[o + i + 2] = Math.max(0, Math.min(255, 128 + dx * 1.1)); out[o + i + 3] = Math.max(0, Math.min(255, 128 + dy * 1.1)); } }
         if (l % 3 === 2) await rest();
     }
-    const t = new M.DataArrayTexture(out, N, N, L); Object.assign(t, { format: T.RGBAFormat, type: M.UnsignedByteType, wrapS: M.RepeatWrapping, wrapT: M.RepeatWrapping, magFilter: T.LinearFilter, minFilter: M.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); return t;
+    const t = new M.DataArrayTexture(out, N, N, L); Object.assign(t, { format: T.RGBAFormat, type: M.UnsignedByteType, wrapS: M.RepeatWrapping, wrapT: M.RepeatWrapping, magFilter: T.LinearFilter, minFilter: M.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: A.lvl.value ? 2 : 8, needsUpdate: true }); return t;
 }
 
 const LOOK = `const int LAND=${NAMES.indexOf("land")},TURF=${NAMES.indexOf("turf")};uniform mediump sampler2DArray skin;const vec4 HOW[${NAMES.length}]=vec4[](${NAMES.map((k) => { const [l, , r, d, s] = KINDS[k]; return `vec4(${l}.,${r.toFixed(3)},${d.toFixed(3)},${s.toFixed(3)})`; }).join(",")});
@@ -106,16 +106,17 @@ export const LIT = `vec3 lit(vec3 a,vec3 n,vec3 g,vec3 e,vec3 w,float r,float s,
 vec3 f=normalize(vec3(sunD.x,.0,sunD.z));vec3 up=mix(lowC,skyC,n.y*.5+.5)+horC*.20*max(0.,dot(n,f))+antC*.08*max(0.,-dot(n,f));
 vec3 c=a*(sunC*nl*sh+(up+lampsAt(w,n))*o);vec3 h=normalize(e+sunD);float q=max(.03,r*r),nh=max(0.,dot(n,h)),d=nh*nh*(q*q-1.)+1.,nv=max(.001,dot(n,e));
 float F=.04+.96*pow(1.-max(0.,dot(h,e)),5.);c+=sunC*nl*sh*s*F*min(40.,q*q/(3.1416*d*d))/(4.*mix(max(nl,.05)*nv+.02,1.,q)+.02)*.5;
-float fr=.04+.6*pow(1.-nv,5.)*(1.-r*.75);vec3 m=reflect(-e,n);c+=airAt(normalize(vec3(m.x,abs(m.y)+.02,m.z)))*fr*s*o*(1.-r*.55);return c;}
+if(lvl>.5)return c;float fr=.04+.6*pow(1.-nv,5.)*(1.-r*.75);vec3 m=reflect(-e,n);c+=airAt(normalize(vec3(m.x,abs(m.y)+.02,m.z)))*fr*s*o*(1.-r*.55);return c;}
 `;
 export async function skins(T, M, A, rest = async () => {}) {
-    const map = await stack(T, M, rest), ends = [() => map.dispose()], mat = (o) => { const m = new T.ShaderMaterial(o); ends.push(() => m.dispose()); return m; };
+    const map = await stack(T, M, rest, A), ends = [() => map.dispose()], mat = (o) => { const m = new T.ShaderMaterial(o); ends.push(() => m.dispose()); return m; };
     const solid = mat({ uniforms: Object.assign({ skin: { value: map } }, A), vertexShader: "attribute vec3 color;attribute vec4 k;varying vec3 c,w,n;varying vec2 q;varying float o;flat varying float m;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;c=color;q=k.xy;m=k.z;o=k.w;gl_Position=projectionMatrix*viewMatrix*p;}",
         fragmentShader: AIR + SUNNY + LAMP + LOOK + LIT + `varying vec3 c,w,n;varying vec2 q;varying float o;flat varying float m;
 void main(){vec4 H=HOW[int(m+.5)];vec3 cc=c;vec3 g=normalize(n),v=cameraPosition-w,e=normalize(v);vec3 px=dFdx(w),py=dFdy(w);vec2 u=q,dx=dFdx(q),dy=dFdy(q);
 if(q.x>9e3){float s=1./(q.x-1e4);vec3 z=abs(g);if(z.y>.62){u=w.zx*s;dx=px.zx*s;dy=py.zx*s;}else if(z.x>z.z){u=w.zy*s;dx=px.zy*s;dy=py.zy*s;}else{u=w.xy*s;dx=px.xy*s;dy=py.xy*s;}}
 vec4 t=textureGrad(skin,vec3(u,H.x),dx,dy);vec3 r1=cross(py,g),r2=cross(g,px);vec3 tu=r1*dx.x+r2*dy.x,tv=r1*dx.y+r2*dy.y;float im=inversesqrt(max(max(dot(tu,tu),dot(tv,tv)),1e-20));
 float ao=o;if(int(m+.5)==LAND){ao=1.;if(o<.999){vec4 y=textureGrad(skin,vec3(u*1.52,5.),dx*1.52,dy*1.52);float big=textureGrad(skin,vec3(u*.13+.3,3.),dx*.13,dy*.13).r;float z=smoothstep(-.16,.16,o-.5+(t.r-y.r)*.9+(big-.5)*.9);if(o<.001)z=0.;t=mix(y,t,z);H=mix(HOW[TURF],H,z);cc=mix(mix(vec3(.105,.185,.040),vec3(.185,.215,.060),smoothstep(.35,.65,big)),cc,z);}}
+if(lvl>1.5){vec3 a=cc*(t.r*2.)*(vec3(1.)+vec3(.34,.02,-.4)*(t.g-.502));if(w.y<-20.&&(H.x==0.||H.x==4.||H.x==6.))a*=1.-.45*smoothstep(-20.,-44.,w.y);float nl=dot(g,sunD);gl_FragColor=done1(a*(sunC*(nl>0.?nl*sunAt(w,g):0.)+mix(lowC,skyC,g.y*.5+.5)*(g.y>.3&&w.y<40.?ao*skyOn(w):ao)+lampK[0]*vec3(.5,.28,.11)/(1.+dot(lampP[0]-w,lampP[0]-w)*.00016)),w);return;}
 vec2 b=(t.ba-.502)*2.*H.z;vec3 N=normalize(g+(tu*b.x+tv*b.y)*im*1.35);float dep=1.-dot(b,b)*.35;
 vec3 a=cc*(t.r*2.);a*=vec3(1.)+vec3(.34,.02,-.4)*(t.g-.502);float rough=clamp(H.y+(.5-t.r)*.5,.04,1.);
 if(H.x==0.||H.x==4.||H.x==6.){float wet=smoothstep(-20.,-44.,w.y);a*=1.-.45*wet;rough=mix(rough,.16,wet);}

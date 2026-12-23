@@ -52,8 +52,8 @@ export async function openCoast(T, o) {
     let dead = false; const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); };
     world.position.set(AT.x, 0, AT.z); world.rotation.y = -Math.PI / 2; scene.add(world);
     try {
-        const map = around(walk.cls) || { isles: [], walks: [], cats: [] }, solid = [], lights = [], shines = [], all = map.cats.flatMap((c) => c.codes), lit = all.reduce((n, c) => n + lampsOf(c), 0) / Math.max(1, all.length * 3), dawn = 0.3 + 0.6 * lit;   // a little more of the morning is up with every lamp that is lit
-        const A = await makeLight(T, M, dawn); ends.push(() => A.end()); await rest(); const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
+        const map = around(walk.cls, [8, 5, 2][o.rank || 0]) || { isles: [], walks: [], cats: [] }, solid = [], lights = [], shines = [], all = map.cats.flatMap((c) => c.codes), lit = all.reduce((n, c) => n + lampsOf(c), 0) / Math.max(1, all.length * 3), dawn = 0.3 + 0.6 * lit;   // a little more of the morning is up with every lamp that is lit
+        const A = await makeLight(T, M, dawn); A.lvl.value = o.rank || 0; ends.push(() => A.end()); await rest(); const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /** One shape on the lighthouse's own map. cull: leave it out when it isn't in view. */
         const add = (g, m, cull = true, at = null) => { if (m === S.solid) stood.push([g, at ? at.x : 0, at ? at.z : 0]); const x = S.mesh(g, m); x.frustumCulled = cull; if (at) x.position.set(at.x, 0, at.z); x.updateMatrix(); x.matrixAutoUpdate = false; world.add(x); return x; };
 
@@ -152,7 +152,7 @@ export async function openCoast(T, o) {
         A.bake(o.ren, scene, world, [sky.x, sea.x, shine.x, beam.x, star.x, life.group]);
         const moves = new Set([boat, beam.x, life.group, sea.x, sky.x, shine.x, ...sails.map((q) => q.x)]), only = onlySeen(T, { line: [0, 1], grow: 6 }); only.all(world, (x) => moves.has(x) || moves.has(x.parent) || x === gg || x === hole); only.near(REACH[rank]); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
         return {
-            scene, only, sea, plants, /** How detailed: 0 High, 1 Medium, 2 Low (js/outLevel.js). Every part that can be drawn more simply is told here. It may be called at any moment. */ tier(k) { if (k === rank) return; rank = k; only.near(REACH[k]); sea.tier(k); plants.setQuality(Q[k]); }, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
+            scene, only, sea, plants, /** How detailed: 0 High, 1 Medium, 2 Low (js/outLevel.js). Every part that can be drawn more simply is told here. It may be called at any moment. */ tier(k) { if (k === rank) return; rank = k; A.lvl.value = k; only.near(REACH[k]); sea.tier(k); plants.setQuality(Q[k]); }, stops: ROOMS.coast.stops, land: floor, crew, tick, dim: down, end, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
             /** Something of theirs changed while they were out here: only a pet can. */
             dress(you) { if (crew) crew.dress(Object.assign({}, you, { sign: "" })); },
             /** What is underfoot at hall x, z, for the sound of a step: "wood" on the boardwalk and the decks, "stone" on the square, "sand" on the beach. */

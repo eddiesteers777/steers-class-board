@@ -12,6 +12,7 @@
      float sunAt(vec3 w, vec3 n)     how much sun reaches w (facing n): 0 in shadow, 1 in the sun, soft at the edge
      float skyOn(vec3 w)             how much sky the ground at w sees: darker beside walls and under bushes
      vec3 lampsAt(vec3 w, vec3 n)    light from the few lamps nearest the student
+     lvl: 0 High, 1 Medium, 2 Low (js/outLevel.js). From Medium down done() and sunAt() are shorter by themselves; a shader of your own may ask it too, with an if.
      sunD (toward the sun), sunC, skyC (light from above), lowC (light from below), eye (cameraPosition is three's own)
    Directions and places are the hall's (js/coastMap.js hall()), not the lighthouse's own map: that is where modelMatrix puts things.
    heaven3(T, A) -> { x, end }: the sky itself. bake(ren, scene, world): draws the shadows, once, when everything stands in its place (nothing out here that casts one moves).
@@ -36,7 +37,7 @@ export async function makeLight(T, M, dawn) {
         sunD: v3(SUN), sunC: v3(mul(at([1, 0.56, 0.36], [1, 0.72, 0.46]), 3.3 + 1.2 * d)), skyC: v3(at([0.34, 0.42, 0.74], [0.46, 0.60, 0.92])), lowC: v3(at([0.24, 0.19, 0.24], [0.34, 0.27, 0.24])),
         zenC: v3(at([0.055, 0.115, 0.34], [0.085, 0.215, 0.56])), midC: v3(at([0.34, 0.33, 0.56], [0.40, 0.55, 0.82])), horC: v3(at([1.05, 0.50, 0.30], [1.20, 0.78, 0.46])), antC: v3(at([0.44, 0.34, 0.50], [0.62, 0.60, 0.70])), glowC: v3(at([1.5, 0.62, 0.26], [1.7, 0.95, 0.48])),
         cloudC: v3(at([1.75, 0.86, 0.62], [2.05, 1.42, 1.0])), shadeC: v3(at([0.20, 0.19, 0.34], [0.30, 0.33, 0.47])), stars: { value: clamp(1 - d * 1.5, 0, 1) },
-        skyT: { value: sky }, haze: { value: 6400 }, raw: { value: 0 }, dim: { value: 1 },
+        skyT: { value: sky }, haze: { value: 6400 }, raw: { value: 0 }, dim: { value: 1 }, lvl: { value: 0 },
         shT: { value: empty }, shM: { value: new T.Matrix4() }, shK: { value: 0 }, shS: { value: new M.Vector2(1 / SHW, 1 / SHH) }, aoT: { value: white }, aoM: { value: new T.Matrix4() },
         lampP: { value: Array.from({ length: LAMPS }, () => new T.Vector3(0, -9999, 0)) }, lampK: { value: new Array(LAMPS).fill(0) },
     };
@@ -51,11 +52,12 @@ export async function makeLight(T, M, dawn) {
         const shoot = (dir, up, pick, w, h, compare) => {   // look along dir at all of it, and keep how far away each place is
             cam.position.set(0, 0, 0); cam.up.set(...up); cam.lookAt(-dir[0], -dir[1], -dir[2]); cam.updateMatrixWorld(); const inv = cam.matrixWorld.clone().invert(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; pick.forEach((p) => { const q = W(...p).applyMatrix4(inv); [q.x, q.y, q.z].forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); }); });
             cam.projectionMatrix.set(2 / (hi[0] - lo[0]), 0, 0, -(hi[0] + lo[0]) / (hi[0] - lo[0]), 0, 2 / (hi[1] - lo[1]), 0, -(hi[1] + lo[1]) / (hi[1] - lo[1]), 0, 0, -2 / (hi[2] - lo[2] + 40), -(-lo[2] - hi[2]) / (hi[2] - lo[2] + 40) - 0, 0, 0, 0, 1); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-            const dt = new M.DepthTexture(w, h, M.UnsignedIntType); if (compare) { dt.compareFunction = M.LessEqualCompare; dt.magFilter = dt.minFilter = T.LinearFilter; } const rt = new M.WebGLRenderTarget(w, h, { depthTexture: dt, generateMipmaps: false }); kept.push(rt, dt);
+            const dt = new M.DepthTexture(w, h, M.UnsignedIntType); if (compare) { dt.compareFunction = M.LessEqualCompare; dt.magFilter = dt.minFilter = T.LinearFilter; } const rt = new M.WebGLRenderTarget(w, h, { depthTexture: dt, generateMipmaps: false, format: 1028 }); kept.push(rt, dt);
             const auto = ren.shadowMap.autoUpdate, need = ren.shadowMap.needsUpdate; ren.shadowMap.needsUpdate = false; ren.setScissorTest(false); ren.setRenderTarget(rt); ren.clear(); ren.render(scene, cam); ren.setRenderTarget(null); ren.shadowMap.autoUpdate = auto; ren.shadowMap.needsUpdate = need;
             return { dt, m: new T.Matrix4().multiplyMatrices(cam.projectionMatrix, inv), span: hi[2] - lo[2] + 40 };
         };
-        const s = shoot(SUN, [0, 1, 0], pts, SHW, SHH, true), top = pts.map(([x, y, z]) => [x, clamp(y, -60, 420), z]), o = shoot([0, 1, 0], [1, 0, 0], top, AOW, AOH, false);
+        const half = A.lvl.value ? 2 : 1; A.shS.value.set(half / SHW, half / SHH);   // 24 MB less on the card below High, and one channel is plenty for a picture nobody looks at
+        const s = shoot(SUN, [0, 1, 0], pts, SHW / half, SHH / half, true), top = pts.map(([x, y, z]) => [x, clamp(y, -60, 420), z]), o = shoot([0, 1, 0], [1, 0, 0], top, AOW, AOH, false);
         // the ground's share of the sky: for each place, how much stands round it, near and further off
         const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const im = o.m.clone().invert();
         const m = new T.ShaderMaterial({ uniforms: { d: { value: o.dt }, m: { value: o.m }, im: { value: im } }, depthTest: false, depthWrite: false, vertexShader: "varying vec2 q;void main(){q=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: `varying vec2 q;uniform sampler2D d;uniform mat4 m,im;
@@ -69,7 +71,7 @@ float o=1.-s/n;gl_FragColor=vec4(o*o,0.,0.,1.);}` });
     return Object.assign(Object.create({ bake, end() { kept.forEach((q) => q.dispose()); empty.dispose(); white.dispose(); sky.dispose(); } }), A);
 }
 
-export const AIR = `uniform vec3 sunD,sunC,skyC,lowC,zenC,midC,horC,antC,glowC,cloudC,shadeC;uniform float stars,haze,raw,dim;uniform sampler2D skyT;
+export const AIR = `uniform vec3 sunD,sunC,skyC,lowC,zenC,midC,horC,antC,glowC,cloudC,shadeC;uniform float stars,haze,raw,dim,lvl;uniform sampler2D skyT;
 vec3 airAt(vec3 d){float h=max(d.y,0.),m=max(0.,dot(d,sunD)),a=dot(normalize(d.xz+1e-5),normalize(sunD.xz))*.5+.5;
 vec3 low=mix(antC,horC,a*a*a);vec3 c=mix(low,midC,smoothstep(0.,.30,h)*(1.-.35*a*a));c=mix(c,zenC,smoothstep(.10,.95,sqrt(h)*1.02));
 float g=m*m;g*=g;return c+glowC*(g*g*.16+pow(m,40.)*.34+pow(m,260.)*.9)*(1.-.35*h);}
@@ -80,13 +82,16 @@ if(stars>0.&&lod<.5){vec3 q=d*190.,i=floor(q);float r=fract(sin(dot(i,vec3(12.9,
 c+=vec3(1.,.86,.62)*smoothstep(.99955,.99978,m)*26.*(1.-o);return mix(c,k,o);}
 vec3 film(vec3 c){c*=.72;c=mat3(.5972,.0760,.0284,.3546,.9083,.1338,.0482,.0157,.8378)*c;vec3 a=c*(c+.0246)-.0000905,b=c*(.983729*c+.4329)+.238081;c=a/b;c=mat3(1.6047,-.1021,-.0033,-.5311,1.1081,-.0728,-.0737,-.0060,1.0760)*c;return clamp(c,0.,1.);}
 vec3 toEye(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(.41666))-.055,step(.0031308,c));}
-vec4 done(vec3 c,vec3 w){vec3 d=w-cameraPosition;float l=length(d);d/=l;float f=1.-exp(-pow(l/haze,1.35));f*=exp(-max(0.,w.y)*.00035);vec3 q=airAt(normalize(vec3(d.x,max(.015,d.y*.6),d.z)));c=mix(c,q*.94,f)*dim;
+/** done() for Medium and Low: the same haze color along the horizon, and a film curve of one line. */
+vec4 done1(vec3 c,vec3 w){vec3 d=w-cameraPosition;float l=dot(d,d),a=dot(d.xz,sunD.xz)*inversesqrt(max(dot(d.xz,d.xz)*dot(sunD.xz,sunD.xz),1e-6))*.5+.5,f=l/(l+haze*haze*1.25);
+c=mix(c,mix(antC,horC,a*a*a)*.94,f)*dim;if(raw>.5)return vec4(sqrt(c/(1.+c)),1.);c*=.5;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);return vec4(sqrt(clamp(c,0.,1.)),1.);}
+vec4 done(vec3 c,vec3 w){if(lvl>.5)return done1(c,w);vec3 d=w-cameraPosition;float l=length(d);d/=l;float f=1.-exp(-pow(l/haze,1.35));f*=exp(-max(0.,w.y)*.00035);vec3 q=airAt(normalize(vec3(d.x,max(.015,d.y*.6),d.z)));c=mix(c,q*.94,f)*dim;
 if(raw>.5)return vec4(sqrt(c/(1.+c)),1.);return vec4(toEye(film(c)),1.);}
 /** The other way: a picture drawn with raw = 1 (what the water mirrors) back to plain light. */
 vec3 unraw(vec3 c){c=min(c*c,vec3(.985));return c/(1.-c);}
 `;
 export const SUNNY = `precision highp sampler2DShadow;uniform sampler2DShadow shT;uniform mat4 shM;uniform float shK;uniform vec2 shS;uniform sampler2D aoT;uniform mat4 aoM;
-float sunAt(vec3 w,vec3 n){if(shK<.5)return 1.;vec3 q=(shM*vec4(w+n*(1.2+2.2*(1.-max(0.,dot(n,sunD))))+sunD*1.2,1.)).xyz*.5+.5;if(min(min(q.x,q.y),min(1.-q.x,1.-q.y))<.002||q.z>1.)return 1.;
+float sunAt(vec3 w,vec3 n){if(shK<.5)return 1.;vec3 q=(shM*vec4(w+n*(1.2+2.2*(1.-max(0.,dot(n,sunD))))+sunD*1.2,1.)).xyz*.5+.5;if(min(min(q.x,q.y),min(1.-q.x,1.-q.y))<.002||q.z>1.)return 1.;if(lvl>.5)return texture(shT,q);
 float a=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*6.283,s=sin(a),c=cos(a);vec2 e=vec2(c,s)*1.5*shS,g=vec2(-s,c)*1.5*shS;
 return (texture(shT,q)+texture(shT,vec3(q.xy+e,q.z))+texture(shT,vec3(q.xy-e,q.z))+texture(shT,vec3(q.xy+g,q.z))+texture(shT,vec3(q.xy-g,q.z)))*.2;}
 float skyOn(vec3 w){if(shK<.5)return 1.;return texture2D(aoT,(aoM*vec4(w.x,0.,w.z,1.)).xy*.5+.5).r;}
