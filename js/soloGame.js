@@ -50,7 +50,7 @@ export function soloGame(U, m0, o) {
     /** Twice a second, also in a tab that isn't showing. */
     function beat() {
         if (dead) return; const q = ST.room || {}; if (!over && !+q.paused && (q.wrap || leftMs() === 0)) { finish(); return; } o.paint();
-        if (due && Date.now() >= due && !over) save(); else if (list.length && ((over && sentN < 0) || (tries && Date.now() - saved > 8000) || (!over && Date.now() - Math.max(saved, began) > LATE_MS && list.some((x) => x[0] === "a")))) { sentN = -1; save(); }
+        if (due && Date.now() >= due && !over) save(); else if (list.length && ((over && sentN < 0) || (tries && Date.now() - saved > 8000) || (!over && Date.now() - Math.max(saved, began) > LATE_MS && list.some((x) => x[0] === "a" || x[0] === "b")))) { sentN = -1; save(); }
         const bad = stuck(); if (bad !== !lost.hidden) lost.hidden = !bad;
     }
     const began = Date.now(), beatT = setInterval(beat, 500), onHide = () => { if (document.visibilityState === "hidden" && !dead && !over && Date.now() - saved > AWAY_MS) { o.flush(); if (list.length) save(); } }; document.addEventListener("visibilitychange", onHide);

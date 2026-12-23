@@ -9,6 +9,7 @@
    Each: t (name), tag, d (the machine's words), c (its color), unit(n) (a score in words), race (what a race is, one line), secs (how long a
    race is, the same as run in functions-hub/core.js), load() -> { R: the game's rules (fresh, hide, show, apply…), mount(U, m) -> { stop(), view(m), state() } },
    fresh(R, nq, seed, race), carry(R, store, wk, code): only for a game that starts a race its own way, or keeps something from one visit to the next (Cloudstead).
+   ways(R, o) -> null or [{ k, t, d, ... }]: more than one way to play it alone; the student picks first (Cloudstead: an island, or Blueprints).
    art: its pictures, to fetch while a room waits. now(S) -> { v: points, h: how far, l: lap } from the student's own copy, row(p) -> the line js/arenaLive.js would send the game for a player
    { no, nm, lk, v, h, l, en }.
    U and m are what js/arenaPlay.js hands the same game in class. Extra here: U.leave() (the way out: show a button for it), U.solo true,
@@ -33,7 +34,12 @@ export const SOLO = {
         load: () => Promise.all([import("./steadCore.js?v=2"), import("./steadPlay.js?v=2")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
         art: ["art/stead/tiles.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.pd, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
-        fresh: (R, nq, seed, race) => R.fresh(nq, seed, race ? { md: "plan" } : null),   // a race: the same plan for everyone
+        fresh: (R, nq, seed, race, way) => R.fresh(nq, seed, race ? { md: "plan" } : way && way.k === "print" ? { md: "print", ks: way.ks, lv: way.lv } : null),   // a race: the same plan for everyone
+        /** Blueprints: the class's standards that can be answered by building (js/steadPrints.js), each at the student's own level. */
+        ways(R, o) {
+            const std = [...(o.now || []), ...(o.old || [])], ks = R.kindsFor(std); if (!ks.length) return null; const code = (k) => { const c = R.stdOf(k, std); return std.find((s) => String(s) === c || String(s).startsWith(c + " ")) || c; };
+            return [{ k: "free", t: "Build my island", d: "Anything you like. Right answers bring crates of blocks." }, { k: "print", t: "Blueprints", d: "Solve the math by building it. Two tries at each.", ks, std: ks.map(code), lv: ks.map((k) => ((o.cl || {})[code(k)] || {}).lv || 1) }];
+        },
         /** Alone: a new visit asks new questions, but the island is the one they left (js/soloGame.js keeps it under this key). */
         carry(R, store, wk, code) { let k = null; try { k = JSON.parse(store.get("stead") || "null"); } catch (e) { /* none */ } if (!k || !k.s || k.g === code + "-0") return; R.carry(wk, k.s); store.set("stead", JSON.stringify({ g: code + "-0", tab: "", s: wk, base: 0, list: [], rz: 0, look: { until: 0, run: 0, q: -1 }, x: k.x || {} })); },
     },

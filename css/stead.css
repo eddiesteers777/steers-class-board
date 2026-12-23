@@ -86,6 +86,21 @@
 @media (prefers-reduced-motion:reduce){.sdslot.got canvas,.sdopen,.steadg .msign.in{animation:none}}
 .sdkeep{display:flex;flex-direction:column;align-items:center;gap:10px}.sdkeep canvas{width:100%;max-width:560px;height:auto;border-radius:16px;display:block}
 
+/* a blueprint: the problem, and Check my build */
+.sdplan{position:absolute;right:12px;top:76px;width:352px;max-height:calc(100% - 96px);box-sizing:border-box;padding:14px 16px 16px;border-radius:20px;display:flex;flex-direction:column;gap:10px;overflow:auto;user-select:text;-webkit-user-select:text;background:color-mix(in srgb,var(--navy,#081B45) 88%,transparent)}.sdplan[hidden]{display:none}
+.sdplh{display:flex;align-items:center;gap:10px}.sdplh b{font-family:var(--display,inherit);font-size:1.2rem;font-weight:800;color:#FFE3A3;line-height:1.15}
+.sdpld{display:flex;gap:4px;margin-right:auto}.sdpld i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--amber,#F2B33D)}.sdpld i.on{background:var(--amber,#F2B33D)}
+.sdplq{appearance:none;border:0;background:rgba(255,255,255,.1);color:var(--on,#F4F7FB);width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;font-size:1.1rem}.sdplan.folded .sdplq .wkic{transform:rotate(180deg)}.sdplan.folded .sdplb,.sdplan.folded .sdplf{display:none}
+.sdplb{display:flex;flex-direction:column;gap:8px}.sdplt{margin:0;font-size:1.2rem;font-weight:600;line-height:1.42;color:var(--on,#F4F7FB)}.sdplw{margin:0;font-size:.95rem;line-height:1.4;color:var(--light,#B9D3EE)}
+.sdplc{margin:0;font-weight:800;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.sdplf{display:flex;flex-direction:column;gap:4px;border-radius:14px;padding:10px 13px}.sdplf:empty{display:none}.sdplf p{white-space:pre-line;margin:0;font-size:1.08rem;line-height:1.42}.sdplf b{font-size:1.2rem;font-weight:800}
+.sdplf.soft{background:rgba(255,255,255,.1)}.sdplf.miss{background:color-mix(in srgb,var(--light,#B9D3EE) 20%,transparent)}.sdplf.yes{background:color-mix(in srgb,#35B37E 34%,var(--navy,#081B45))}.sdplf.yes b{color:#B6F5D6}.sdplf.miss b{color:#FFE3A3}
+.sdplg{display:flex;gap:8px}.sdplgo{flex:1;min-height:50px;white-space:nowrap}.steadg .sdplx{min-height:50px;padding:0 16px;background:rgba(255,255,255,.1);color:var(--on,#F4F7FB);border:1px solid var(--ln)}.sdplx[hidden]{display:none}
+.steadg.prints .sdcross{left:calc(50% - 182px);top:calc(50% - 34px)}.steadg.prints.slim .sdcross{left:50%;top:62%}.steadg.prints .sdtools{right:auto;left:12px}.steadg.prints .sdfoot{left:calc(50% - 182px)}.steadg.prints .sdtag{left:calc(50% - 182px);top:76px;background:color-mix(in srgb,var(--navy,#081B45) 88%,transparent)}.steadg.prints .sdstick{left:86px}.steadg.prints .sdpr{right:382px}
+.steadg.prints.slim .sdplan{left:8px;right:8px;top:60px;width:auto;max-height:44%;padding:10px 12px}.steadg.prints.slim .sdplt{font-size:1.05rem}.steadg.prints.slim .sdfoot,.steadg.prints.slim .sdtag{left:50%}.steadg.prints.slim .sdtag{top:auto;bottom:158px}.steadg.prints.slim .sdstick{left:12px}.steadg.prints.slim .sdpr{right:12px}.steadg.prints.slim .sdtools{left:auto;right:8px;top:auto;bottom:88px;flex-direction:row}.steadg.prints.touch.slim .sdtools{bottom:260px}
+.steadg.prints.flat .sdplan{top:8px;max-height:calc(100% - 16px);width:300px}.steadg.prints.flat .wkside{right:320px}.steadg.prints.flat .sdpr{right:326px}
+@media (min-width:1700px){.sdplan{width:480px;top:96px;padding:20px 22px}.sdplt{font-size:1.6rem}.sdplh b{font-size:1.55rem}.sdplw{font-size:1.2rem}.sdplf p{font-size:1.4rem}.sdplf b{font-size:1.55rem}.sdplgo,.sdplx{min-height:64px;font-size:1.3rem}.steadg.prints .sdfoot,.steadg.prints .sdtag,.steadg.prints .sdcross{left:calc(50% - 246px)}}
+
 /* ---------- the board ---------- */
 .sdstage{background:#8CCBF6}
 .sdwho{position:absolute;left:1em;top:.9em;padding:.3em 1em;border-radius:99px;font-weight:800;font-size:1.25em;color:var(--on,#F4F7FB);background:color-mix(in srgb,var(--navy,#081B45) 82%,transparent);border:.08em solid color-mix(in srgb,var(--light,#B9D3EE) 34%,transparent)}
@@ -112,3 +127,8 @@
 .sdracer{display:grid;grid-template-columns:minmax(0,1fr) 62px 34px;gap:8px;align-items:center;font-size:.95rem;font-weight:600;color:var(--k-sub,#C9D6EE)}.sdracer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sdracer b{text-align:right;font-variant-numeric:tabular-nums}.sdracer i{height:8px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}.sdracer u{display:block;height:100%;border-radius:5px;background:#8FC0F5}.sdracer.me{color:#fff}.sdracer.me u{background:var(--amber,#F2B33D)}
 .steadg.slim .sdrace{left:8px;top:108px;width:168px;padding:6px 9px;gap:3px}.steadg.slim .sdracer{font-size:.82rem;grid-template-columns:minmax(0,1fr) 40px 28px}.steadg.flat .sdrace{top:58px}
 @media (min-width:1700px){.sdrace{width:290px;top:96px}.sdracer{font-size:1.2rem;grid-template-columns:minmax(0,1fr) 90px 46px}}
+/* the Arcade: which way to play */
+.soloways{max-width:760px;text-align:center}.soloway{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:6px 0 16px}
+.solowb{appearance:none;font:inherit;text-align:left;display:flex;flex-direction:column;gap:6px;padding:20px 20px 22px;border-radius:18px;border:2px solid color-mix(in srgb,var(--blue,#10358A) 30%,transparent);background:color-mix(in srgb,var(--light,#B9D3EE) 26%,#fff);color:var(--navy,#081B45);min-height:120px}
+.solowb b{font-size:1.4rem;font-weight:800}.solowb span{font-size:1.05rem;line-height:1.4}.solowb:hover,.solowb:focus-visible{border-color:var(--amber,#F2B33D);background:#FFF6E2}
+@media (max-width:560px){.soloway{grid-template-columns:1fr}}
