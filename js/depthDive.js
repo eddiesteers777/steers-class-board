@@ -23,8 +23,8 @@ import * as Buddy from "./buddy.js?v=2";
 import { makeSea } from "./depthSea.js?v=2";
 import { LIFE, draw as drawLife } from "./depthLife.js?v=1";
 import { makeSound } from "./depthSound.js?v=2";
-import { makeSlate } from "./depthSlate.js?v=4";
-import { el, btn as plainBtn, ls, icon as hubIcon, math, listOf } from "./hubClimb.js?v=7";
+import { makeSlate } from "./depthSlate.js?v=5";
+import { el, btn as plainBtn, ls, icon as hubIcon, math, listOf } from "./hubClimb.js?v=8";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 36000, num = (n) => Math.round(n || 0).toLocaleString("en-US"), FT = (n) => num(n) + " ft";
 const ICON = { shut: '<path d="M6 6l12 12M18 6 6 18"/>', on: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>', off: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>', full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', down: '<path d="M12 4v15M5 12l7 7 7-7"/>', next: '<path d="M4 12h15M12 5l7 7-7 7"/>', pen: '<path d="M4 20l1-4.2L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z"/><path d="m14.5 6.5 3 3"/>', tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', swap: '<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>', book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2 2 0 0 0 6 22h14v-4"/>' };

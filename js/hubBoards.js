@@ -25,7 +25,7 @@
    arcadeApply), and the server keeps each board's best (bt; Number Merge sends its biggest tile as a power of 2, so
    2048 is 11). Each mode card shows that best, so it follows the student to any Chromebook.
 
-   makeBoards(ctx) -> { open(board?), words(board), view(), active(), busy(), stop(), saved() }
+   makeBoards(ctx) -> { open(board?), words(board), view(), active(), now(), busy(), stop(), saved() }
    ctx: { key (this browser's storage key), cls, lk(), redraw(), add(run), best(board) (saved + waiting: { b, hi, n, bt }),
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
@@ -439,7 +439,7 @@ export function makeBoards(ctx) {
         R.className = "ar-game ar-bd";
         R.append(bar("Arcade", "Back to the Arcade", () => { B = null; ctx.redraw(); }, "Board games", "Solve to earn a move."));
         const wrap = el("div", "bd-pick");
-        const s1 = el("section", "bd-sec"); s1.append(el("h3", null, "1. What to practise"));
+        const s1 = el("section", "bd-sec"); { const h = el("h3"); h.append(el("span", "bd-num", "1. "), "What to practise"); s1.append(h); }   // on a machine in the hall this is the only step (css/cabplay.css)
         const pill = (p, sym, t, big) => {
             const b = btn("bd-pill" + (big ? " big" : ""), null, () => { P.p = p; keepPick(); sure = ""; render(); });
             b.setAttribute("aria-pressed", String(P.p === p));
@@ -711,8 +711,10 @@ export function makeBoards(ctx) {
         board.append(g);
     }
     function controls() {
-        if (B.m === "grid") return null;
         const c = el("div", "bd-ctrls");
+        if (B.m === "grid") {   // Dec 23: only on the machine in the hall, where the stick moves the frame and this button opens that square (css/cabplay.css)
+            c.classList.add("bd-openrow"); const x = btn("pbtn go bd-dropbtn bd-openbtn", B.flag ? "Flag" : "Open", () => openSq(B.cursor)); x.disabled = !waiting() || !!B.over; x.setAttribute("aria-label", (B.flag ? "Flag" : "Open") + " the square in the frame (Space)"); c.append(x); return c;
+        }
         const b = (ic, fn, label, cls) => { const x = btn("bd-cbtn" + (cls ? " " + cls : ""), null, fn); if (ic) x.append(icon(ic)); x.setAttribute("aria-label", label); c.append(x); return x; };
         if (B.m === "drop") {
             const off = !B.b.cur || !!B.over;
@@ -765,6 +767,8 @@ export function makeBoards(ctx) {
         open(m) { P = pickOf(); if (m && MODES.some((x) => x.m === m)) { P.m = m; keepPick(); } sure = ""; B = { step: "pick" }; Cel.play("tap"); ctx.redraw(); },
         view,
         active: () => !!B,
+        /** Which board: the one being played, or the one picked. */
+        now: () => (B && B.m) || P.m,
         /** In the middle of something (a question with a try used, a move to make, a board flash): no save just now. */
         busy: () => !!(B && B.step === "play" && (B.over || waiting() || (B.q.st === "ask" && (B.q.tries || B.q.typed)))),
         /** Leaving the Arcade or the page: the questions since the last round count, and the board is kept. */

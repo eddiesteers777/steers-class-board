@@ -133,7 +133,7 @@ function sign(g, w, h, s) {
 }
 
 /** The lit sign and the brushes it is painted with, for the machines on the Arcade page (js/cabScreens.js). */
-export const paint = { sign, SCENE, STAND, mix, fade, rr, poly, dot, seg, put, flag, INK, NAVY, CREAM, AMBER, SKY };
+export const paint = { word, sign, SCENE, STAND, mix, fade, rr, poly, dot, seg, put, flag, INK, NAVY, CREAM, AMBER, SKY };
 
 /* ---------- the control deck: rings round the stick, soft shadows under the buttons, the screen's light along the back ---------- */
 function deck(g, w, h, s) {
