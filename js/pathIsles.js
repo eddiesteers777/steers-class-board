@@ -10,7 +10,7 @@
    Its three lamps are the student's own practice there (one a level). Units: a student is 97 tall, the ground is y = 0.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat } from "./hallKit.js?v=4";
+import { flat } from "./hallKit.js?v=5";
 const { TAU, D2R, smooth, mixN, clamp, rgb, tint, dark, light, lathe, tube, ring, ell, surf, place, turned, WORLD, merge } = G;
 
 export const SEA = -46, STATES = ["none", "notyet", "developing", "secure"];
