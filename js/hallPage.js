@@ -9,9 +9,9 @@
    Phase 2 (Dec 22): the class game's gate, Play a classmate, and the student's own places. Their words are js/hallWords.js; opening one is the
    page's own Store, room, work or view. A pet (or a small light) leads to what is due next.
 
-   The Wardrobe (Dec 22, QUEUE 345): a second room behind the double doors, with the racks, the Store and Make it yours. Trying things on opens the page's own
+   The Wardrobe (Dec 22, QUEUE 346): a second room behind the double doors, with the racks, the Store and Make it yours. Trying things on opens the page's own
    panels beside the room's stage: open(what, fit) gives them fit, which shows the look on the stage instead of in the page's dressing room.
-   The lighthouse (Dec 23, QUEUE 346): through the door in the left wall, a boardwalk to My Path's lighthouse. Going in there opens My Path itself.
+   The lighthouse (Dec 23, QUEUE 347): through the door in the left wall, a boardwalk to My Path's lighthouse. Going in there opens My Path itself.
 
    makeHall(o) -> { sync(playing, xp), close() }
    o: { nm, per, at (a stop to begin at, or ""), ready() (the scores have loaded, or won't), facts(id) (a game) -> { tag, d, facts: [[name, words]], go: [[button, fn]] },
@@ -248,7 +248,7 @@ export function makeHall(o) {
     const VERB = { board: "Change the board", list: "See every game" };
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=5"), import("./hallBoard.js?v=4"), o.ready()]); if (dead) return; step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=6"), import("./hallBoard.js?v=4"), o.ready()]); if (dead) return; step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
         you = o.you ? o.you() : null; lit = o.tg().open; layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, ward: !!you, coast: !!(you && you.walk) }); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));

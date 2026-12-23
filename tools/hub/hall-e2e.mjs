@@ -304,7 +304,7 @@ async function own() {
     await walkTo(page, "style"); await opened(page, 0, ".hs-panel"); assert.deepEqual(await page.locator(".hs-panel .hs-tab").allTextContents(), ["Quick looks", "Colors", "Background", "Effects", "Stickers", "Cards"]); await page.keyboard.press("Escape"); await backAt(page, "style"); ok("the easel opens the look of the page on the page itself, and closes back to it");
     assert.equal(await page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())), store0); ok("none of it keeps anything new on the Chromebook"); await ctx.close();
 }
-/** The Wardrobe, behind the double doors (QUEUE 345): walking in and out, every rack, trying on, one save, and closed by the teacher. */
+/** The Wardrobe, behind the double doors (QUEUE 346): walking in and out, every rack, trying on, one save, and closed by the teacher. */
 async function ward() {
     const { ctx, page } = await student(); await page.waitForSelector(".ar-walk"); await enter(page); const room = () => page.evaluate(() => window.__hall.room), doors = () => page.evaluate(() => window.__hall.info().door), keys0 = await page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort()));
     assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").filter((r) => /ward/i.test(r.name)).length), 0, "none of the room is fetched until they go near it");
@@ -332,7 +332,7 @@ async function shut() {
     for (let i = 0; i < 40 && (await page.locator(".hs-panel").count()); i++) { await skip(100); await new Promise((r) => setTimeout(r, 20)); } assert.equal(await page.locator(".hs-panel").count(), 0); await settle(page); await run(page, 40); await settle(page); assert.equal(await page.evaluate(() => window.__hall.room), "hall"); assert.ok((await st(page)).up); await shot(page, "55-out"); ok("their teacher closes it while they try a hat on: the panel shuts, they are walked out, and the games are all still there");
     srv.bend = (op) => (op === "game" ? { result: { st: "none", now: Date.now(), wd: true } } : null); for (let i = 0; i < 6; i++) { await skip(5000); await new Promise((r) => setTimeout(r, 40)); } await go("hats"); await settle(page); assert.equal(await page.evaluate(() => window.__hall.room), "ward"); ok("and when it opens again they can walk in, with no reload"); await ctx.close();
 }
-/** The lighthouse, through the door in the left wall (QUEUE 346): out on foot, along the boardwalk, into My Path, and back out where they went in. */
+/** The lighthouse, through the door in the left wall (QUEUE 347): out on foot, along the boardwalk, into My Path, and back out where they went in. */
 const files = (page, re) => page.evaluate((re) => performance.getEntriesByType("resource").filter((r) => new RegExp(re, "i").test(r.name)).length, re);
 async function coast() {
     const { ctx, page } = await student(); await page.waitForSelector(".ar-walk"); await enter(page); const room = () => page.evaluate(() => window.__hall.room), info = () => page.evaluate(() => window.__hall.info().coast), keys = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter((k) => k !== "anchorboard-mypath-seen").sort())), keys0 = await keys(), title = () => page.textContent(".hl-brand h1");

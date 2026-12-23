@@ -1,5 +1,5 @@
-/* The double doors out of the hall: to the Wardrobe (Dec 22 2026, QUEUE 345), in the hole js/hallPlace.js leaves in the hall's south wall and js/wardRoom.js in the
-   Wardrobe's north wall, and to the lighthouse (Dec 23, QUEUE 346), in the left wall, with round windows. Both are made for the south wall here, and makeDoors
+/* The double doors out of the hall: to the Wardrobe (Dec 22 2026, QUEUE 346), in the hole js/hallPlace.js leaves in the hall's south wall and js/wardRoom.js in the
+   Wardrobe's north wall, and to the lighthouse (Dec 23, QUEUE 347), in the left wall, with round windows. Both are made for the south wall here, and makeDoors
    stands them in their own (the group x is turned). One pair of doors for both sides: js/hall3d.js draws them with the room you are standing in.
    makeDoors(T, { C, calm, id (the stop they are: ward or coast) }) -> { x (a group: put it in the room you are in), k (0 shut .. 1 wide open), want (where they are going), quick (at once),
      step(dt), shut(on) (their teacher closed what is behind them: a sign hangs on them), end() }.

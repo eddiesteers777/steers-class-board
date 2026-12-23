@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the path to the lighthouse (Dec 23 2026, QUEUE 346): what is outside the door in the Arcade hall's left wall. A boardwalk over the water with a
+   Anchor Board — the path to the lighthouse (Dec 23 2026, QUEUE 347): what is outside the door in the Arcade hall's left wall. A boardwalk over the water with a
    lookout halfway, My Path's own lighthouse at the end of it, and the islands of the student's class round it. Going in at the lighthouse opens My Path.
 
    js/hall3d.js loads this file the first time a student comes near that door, and walks, looks and draws out here with the hall's own code. The sky, the sea, the light,

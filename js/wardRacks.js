@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what stands round the Wardrobe's walls (Dec 22 2026, QUEUE 345): seven racks with the real pieces of the character's wardrobe on them
+   Anchor Board — what stands round the Wardrobe's walls (Dec 22 2026, QUEUE 346): seven racks with the real pieces of the character's wardrobe on them
    (the names are js/buddy.js PARTS, the shapes js/kid3d.js: what is on a rack is what they can put on), and the tools js/wardStore.js uses too.
    makeRacks(T, x) -> { solid: [[x, z, how round]], dress(you), tick(t, dt, at) }. x: js/ward3d.js.
 
@@ -13,7 +13,7 @@ import * as Buddy from "./buddy.js?v=3";
 import { makeKid, makeCache, bones, headPt, hairShapes, hats, glasses, shoeShape, backItem, eyeArt, mouthArt } from "./kid3d.js?v=5";
 import { flat } from "./hallKit.js?v=4";
 import { UP, OUT, sweep, slab, face, edge, along, block } from "./hallShapes.js?v=3";
-import { lamplit, pieces, fake, coarse, thin, front, squash } from "./wardShape.js?v=1";
+import { lamplit, pieces, fake, coarse, thin, front, squash } from "./wardShape.js?v=2";
 import { makeStore } from "./wardStore.js?v=2";
 const { rgb, tint, light, dark, surf, ell, tube, lathe, ring, plate, place, turned, frameOf, WORLD, mul, unit, D2R, TAU, smooth, mixN, clamp } = G;
 

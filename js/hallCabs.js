@@ -4,7 +4,7 @@
    Everything goes into solid(kind, shape) and out.sign(shape), so a machine costs no draws of its own. All the soft shading is baked: into
    the colors here for the solid parts, and into the paint (js/hallArt.js) for the painted ones. */
 import * as G from "./shape3d.js?v=2";
-import { controls, DECK } from "./hallArt.js?v=4";
+import { controls, DECK } from "./hallArt.js?v=5";
 const { rgb, tint, light, dark, ell, tube, lathe, ring, place, turned, WORLD, mul, unit, add, sub, cross, D2R, TAU, smooth, clamp, mixN } = G;
 export const SLOT = { y: 33, z: 25.4, w: 15 };
 

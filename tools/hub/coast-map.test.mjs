@@ -1,4 +1,4 @@
-/* The way from the Arcade hall to the lighthouse (js/coastMap.js, QUEUE 346): you can always walk it, never into the water, and only your class's islands are out there.
+/* The way from the Arcade hall to the lighthouse (js/coastMap.js, QUEUE 347): you can always walk it, never into the water, and only your class's islands are out there.
    Run: node tools/hub/coast-map.test.mjs */
 import assert from "node:assert/strict";
 import * as C from "../../js/coastMap.js"; import { lighthouse } from "../../js/pathIsles.js"; import { stop, layout, STOPS, ROOMS } from "../../js/hallStops.js"; import { mapFor, HOME_R } from "../../js/pathMap.js";

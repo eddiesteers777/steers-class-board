@@ -1,4 +1,4 @@
-/* What can be seen of the Wardrobe from where you stand (js/ward3d.js uses it; Dec 22 2026, QUEUE 345). The room is a few very big shapes, so three.js would always draw all of it,
+/* What can be seen of the Wardrobe from where you stand (js/ward3d.js uses it; Dec 22 2026, QUEUE 346). The room is a few very big shapes, so three.js would always draw all of it,
    behind you too, and its mirror (the same room again, turned over behind a hole in the wall) would draw it a second time, mostly behind solid wall. Nothing here adds a picture or
    changes one: it only leaves out what the view can't show. Shapes are sorted by the way they lie, so one unbroken run of each covers what you see.
    around(T, q): the shape as one or two shapes: what lies near the middle of the room, and the rest sorted round it like a clock.

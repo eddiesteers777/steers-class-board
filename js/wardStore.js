@@ -1,11 +1,11 @@
-/* The Wardrobe's Store counter and the Page colors easel (js/wardRacks.js hands over its tools: t). Dec 22 2026, QUEUE 345.
+/* The Wardrobe's Store counter and the Page colors easel (js/wardRacks.js hands over its tools: t). Dec 22 2026, QUEUE 346.
    makeStore(T, x, t) -> { dress(you), tick(t, dt, at) }. x: js/ward3d.js. The Store is left out when the student has no tokens record.
    What stands here is what the Store really has (js/storeCore.js names, js/pets3d.js shapes). The only number is their own token count, painted again when it changes. */
 import * as G from "./shape3d.js?v=2";
 import { makeThing } from "./pets3d.js?v=4";
 import { item } from "./storeCore.js?v=2";
 import { flat } from "./hallKit.js?v=4";
-import { pieces } from "./wardShape.js?v=1";
+import { pieces } from "./wardShape.js?v=2";
 import { fits } from "./hallSigns.js?v=4";
 import { UP, OUT, sweep, slab, face, edge, block, bulb } from "./hallShapes.js?v=3";
 const { rgb, tint, light, surf, ell, tube, lathe, ring, plate, place, turned, WORLD, mul, cross, unit, D2R, TAU, smooth, mixN, clamp } = G;
