@@ -8,9 +8,9 @@
    Moves show here at once (the Remote's board replaces the guess a moment later): rows drop, tiles slide.
    A miss shows the right answer to this student only. Nothing they do takes points away.
 ========================================== */
-import * as AC from "./arenaCore.js?v=4";
-import * as WC from "./wickCore.js?v=2";
-import * as MC from "./mastCore.js?v=1";
+import * as AC from "./arenaCore.js?v=5";
+import * as WC from "./wickCore.js?v=3";
+import * as MC from "./mastCore.js?v=2";
 import * as GC from "./glassCore.js?v=1";
 import * as CK from "./choiceKey.js?v=1";
 
@@ -19,8 +19,8 @@ export function mountArenaPlay(api) { U = api; }
 
 /* Dec 21: Wickwood; Dec 23: Crow's Nest and Harbor Glass. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js), and is loaded only for its own game. */
 const OWN = {
-    wick: { load: () => import("./wickPlay.js?v=5"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
-    mast: { load: () => import("./mastPlay.js?v=1"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
+    wick: { load: () => import("./wickPlay.js?v=6"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
+    mast: { load: () => import("./mastPlay.js?v=2"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
     glass: { load: () => import("./glassPlay.js?v=2"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
 };
 let WK = null;

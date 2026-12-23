@@ -7,7 +7,7 @@
    and one when time is up. Nothing is sent while they run, jump, fall or answer.
    js/arenaPlay.js hands over the screen and lends U (js/play.js).
 ========================================== */
-import * as R from "./mastCore.js?v=1";
+import * as R from "./mastCore.js?v=2";
 import * as C from "./mastCourse.js?v=1";
 import { loadArt, makeWorld, makeClimbers, makeBits } from "./mastWorld.js?v=1";
 import { makeKids } from "./wickKids.js?v=3";
