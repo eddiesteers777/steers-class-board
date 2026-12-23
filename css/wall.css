@@ -1,0 +1,67 @@
+/* ==========================================
+   Anchor Board — the live whiteboard wall (js/workWall.js, which loads this file), over the whole page.
+   Dec 22: its own file (moved out of assign.css), because the Remote opens it for Live notes too.
+========================================== */
+body.wwOn{overflow:hidden}
+.ww{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;background:var(--c-bg,#EEF2F9);color:var(--c-ink,#081B45)}
+.wwBar{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding:10px 18px;background:linear-gradient(120deg,var(--s-out,#081B45),var(--s-hi,#173F86));color:#fff}
+.wwT{display:flex;flex-direction:column;min-width:0;flex:1 1 220px}
+.wwT b{font:700 1.15rem/1.25 "Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wwSum{font-size:.88rem;font-weight:600;color:#C9D8F2}
+.wwCtl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wwOrd{font:600 .92rem/1.2 "Instrument Sans",system-ui,sans-serif;min-height:40px;padding:0 10px;border-radius:10px;border:1.5px solid #5E7BB5;background:#0E2A63;color:#fff}
+.wwBar .btn.ghost{min-height:40px;background:rgba(255,255,255,.1);border-color:#5E7BB5;color:#fff}
+.wwBar .btn.ghost:hover{background:rgba(255,255,255,.2)}
+.wwBar .btn{min-height:40px}
+.wwBar .btn.wwSz{min-width:44px;font-size:1.4rem;line-height:1}
+.wwMain{flex:1;min-height:0;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.wwMsg{margin:0;padding:10px 14px;border-radius:12px;background:#FFF3D6;border:1.5px solid #F2B33D;color:#5A3B00;font-weight:600}
+.wwGrid{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:12px}
+.wwTile{font:inherit;line-height:1.3;text-align:left;display:flex;flex-direction:column;min-width:0;padding:0;border-radius:14px;border:2px solid var(--c-line,#CBD6E8);background:var(--c-surface,#fff);color:inherit;overflow:hidden;cursor:pointer}
+.wwTile:hover{border-color:#4F7FD9}
+.wwTile:focus-visible,.wwBig .btn:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+.wwTile[data-st="on"]{border-color:#1552D6}
+.wwTile[data-st="quiet"]{border-color:#E09A12}
+.wwTile[data-st="done"]{border-color:#2E9A69}
+.wwTile[data-st="help"]{border-color:#C8323A}
+.wwTile.brd{box-shadow:0 0 0 4px #F2B33D}
+.wwH{display:flex;align-items:center;gap:8px;padding:7px 10px 6px}
+.wwH b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1rem}
+.wwQn{flex:none;padding:2px 9px;border-radius:999px;background:#081B45;color:#fff;font-size:.85rem;font-weight:700}
+.wwPic{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;aspect-ratio:2/1;background:#fff;color:#081B45;border-block:1px solid var(--c-line,#CBD6E8);overflow:hidden;padding:4px}
+.wwPic canvas,.wwPic img{display:block;max-width:100%;max-height:100%;min-height:0;flex:0 1 auto;object-fit:contain}
+.wwTx{margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem;font-weight:600}
+.wwE{color:#5B6B88;font-size:.9rem;font-weight:600}
+.wwF{min-height:31px;display:flex;justify-content:space-between;gap:8px;padding:6px 10px 7px;font-size:.83rem;font-weight:600;color:var(--c-mute,#51617F);white-space:nowrap}
+.wwF>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.wwSt{flex:none;font-weight:700}
+[data-st="on"] .wwSt{color:var(--k-link,#1552D6)}
+[data-st="quiet"] .wwSt{color:var(--k-warn-ink,#8A5200)}
+[data-st="done"] .wwSt{color:var(--k-ok-ink,#0F6B40)}
+[data-st="help"] .wwSt{color:var(--k-bad-ink,#8E1B21)}
+.wwF .ok{color:var(--k-ok-ink,#0F6B40)}.wwF .no{color:var(--k-bad-ink,#8E1B21)}
+.wwBoard{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.wwBoard small{font-weight:600;color:var(--c-mute,#51617F)}
+.wwNone{margin:0;font-weight:600;color:var(--c-mute,#51617F)}
+.wwNone:empty{display:none}
+.wwBig{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:10px;padding:14px 18px;background:var(--c-bg,#EEF2F9)}
+.wwBig[hidden]{display:none}
+.wwBigH{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.wwBigH .btn{min-height:44px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.wwBigN{font:700 1.35rem/1.2 "Bricolage Grotesque","Instrument Sans",system-ui,sans-serif}
+.wwBigD{font-weight:600;color:var(--c-mute,#51617F)}
+.wwGrow{flex:1}
+.wwInfo{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;padding:10px 14px;border-radius:12px;background:var(--c-surface,#fff);border:1.5px solid var(--c-line,#CBD6E8);max-height:34%;overflow:auto}
+.wwInfo:empty{display:none}
+.wwInfo p{margin:0}
+.wwQ{font-size:1.15rem;font-weight:600;flex:1 1 100%}
+.wwSkill{font-size:.9rem;font-weight:600;color:var(--c-mute,#51617F);flex:1 1 100%}
+.wwA{font-weight:700}
+.wwA.ok{color:var(--k-ok-ink,#0F6B40)}
+.wwA.no{color:var(--k-bad-ink,#8E1B21)}
+.wwPicB{flex:1;min-height:0;aspect-ratio:auto;border:1.5px solid var(--c-line,#CBD6E8);border-radius:14px;padding:10px}
+@media (max-width:640px){
+  .wwBar{padding:8px 12px}.wwMain{padding:12px}.wwBig{padding:10px 12px}
+  .wwT{flex-basis:100%;padding-right:112px}.wwX{position:absolute;top:10px;right:12px}
+}
+.ww .asI{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
