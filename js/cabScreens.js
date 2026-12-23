@@ -9,9 +9,9 @@
    points at. A Chromebook that falls behind plays one machine at a time, and "reduce motion" gets a still picture.
    Nothing here saves or fetches (only the arcade font, once).
 ========================================== */
-import { paint as A } from "./hallArt.js?v=7";
+import { paint as A } from "./hallArt.js?v=8";
 import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=6";
-import { CABS } from "./cabCard.js?v=6";
+import { CABS } from "./cabCard.js?v=8";
 
 const { mix, fade, rr, poly, dot, seg, flag, INK, NAVY, CREAM, AMBER } = A, { px, big, say, thin, soft, sparks, pin, flat, pal, page, clear, c01, ease, back } = K, { floor, round, min, max, sin, cos, abs, PI } = Math;
 const PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
@@ -40,19 +40,26 @@ A.SCENE.mast = (g, w, h, c) => {   // a tall ship's sails against the evening, a
     for (const [y, a, b] of [[14, 24, 32], [62, 32, 38]]) { poly(g, [[w - 42 - a, y], [w - 42 + a, y], [w - 42 + b, y + 40], [w - 42 - b, y + 40]], INK); poly(g, [[w - 42 - a + 4, y + 4], [w - 42 + a - 4, y + 4], [w - 42 + b - 6, y + 36], [w - 42 - b + 6, y + 36]], CREAM); }
     for (const [x, y] of [[16, 120], [26, 80], [14, 40]]) { rr(g, x - 3, y - 3, 52, 18, 6, INK); rr(g, x, y, 46, 12, 4, "#C98A4B"); rr(g, x, y, 46, 4, 2, "#FFE3C0"); }
 };
+A.SCENE.stead = (g, w, h, c) => {   // an island in the sky with a little house of blocks on it
+    for (const [x, y, r] of [[26, 34, 15], [44, 28, 19], [64, 36, 14], [w - 128, 128, 12], [w - 112, 122, 16], [w - 94, 130, 11]]) dot(g, x, y, r, "rgba(255,255,255,.42)");
+    const cube = (x, y, s, a, b, d) => { poly(g, [[x, y - s * 0.5], [x + s, y], [x, y + s * 0.5], [x - s, y]], a); poly(g, [[x - s, y], [x, y + s * 0.5], [x, y + s * 1.6], [x - s, y + s * 1.1]], b); poly(g, [[x + s, y], [x, y + s * 0.5], [x, y + s * 1.6], [x + s, y + s * 1.1]], d); }, X = w - 64;
+    poly(g, [[X - 60, 104], [X + 60, 104], [X + 20, 158], [X - 12, 164]], INK); poly(g, [[X - 52, 104], [X, 130], [X, 158], [X - 14, 156]], "#8A6A4A"); poly(g, [[X + 52, 104], [X, 130], [X, 158], [X + 16, 150]], "#6B4F38"); poly(g, [[X, 76], [X + 56, 104], [X, 132], [X - 56, 104]], INK); poly(g, [[X, 80], [X + 50, 104], [X, 128], [X - 50, 104]], "#6CC05A");
+    cube(X, 78, 23, "#F4E7C8", "#D8BE8A", "#B48F58"); cube(X, 53, 23, "#F4E7C8", "#D8BE8A", "#B48F58"); poly(g, [[X, 18], [X + 30, 50], [X, 66], [X - 30, 50]], "#3E63B8"); poly(g, [[X, 18], [X, 66], [X - 30, 50]], "#6E92E6"); poly(g, [[X - 15, 88], [X - 6, 92.5], [X - 6, 110], [X - 15, 105.5]], "#5A3A20"); poly(g, [[X + 7, 78], [X + 16, 73.5], [X + 16, 84], [X + 7, 88.5]], "#FFE08A");
+};
 A.SCENE.glass = (g, w, h, c) => {   // a lit round window at each end, and the light it throws
     for (const [x, y, r, k] of [[56, h - 40, 62, 0], [w - 54, 44, 58, 1]]) {
         const q = g.createRadialGradient(x, y, 8, x, y, r * 2.1); q.addColorStop(0, fade("#BFEFFF", 0.7)); q.addColorStop(1, fade(c, 0)); g.fillStyle = q; g.fillRect(0, 0, w, h); dot(g, x, y, r + 9, INK); dot(g, x, y, r + 5, "#C98A3E"); dot(g, x, y, r - 3, INK); dot(g, x, y, r - 6, "#123A8C");
         for (let i = 0; i < 6; i++) { const a = (i * PI) / 3 + k * 0.5, P = (d, t) => [x + cos(a + t) * d * (r - 6), y + sin(a + t) * d * (r - 6)]; poly(g, [P(0.1, 0), P(0.55, 0.32), P(0.95, 0), P(0.55, -0.32)], ["#FF6B8A", "#FFC94D", "#5BE0A5"][(i + k) % 3]); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); } dot(g, x, y, 9, "#FFF3C9");
     }
 };
-Object.assign(A.STAND, { glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
-const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150 }, NAMES = { mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
+Object.assign(A.STAND, { stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
+const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172 }, NAMES = { stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
 
 /* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put ---------- */
 /** What the shows ask, so the test can check every one. */
 export const ASKED = {
     glass: [{ q: "6*7", pre: "=", a: "42" }, { q: "x+9=4", pre: "x=", a: "-5" }, { q: "3/4 OF 20", pre: "=", a: "15" }, { q: "-9-(-2)", pre: "=", a: "-7" }],
+    stead: [{ q: "3x=27", pre: "x=", a: "9" }, { q: "-4*6", pre: "=", a: "-24" }, { q: "25% OF 80", pre: "=", a: "20" }, { q: "x-7=5", pre: "x=", a: "12" }],
     mast: [{ q: "7*(-6)", pre: "=", a: "-42" }, { q: "4x=36", pre: "x=", a: "9" }, { q: "30% OF 50", pre: "=", a: "15" }, { q: "-8+3", pre: "=", a: "-5" }],
     climb: [{ q: "3x+5=20", pre: "x=", a: "5" }, { q: "5-(-3)", pre: "=", a: "2", how: ["SAME AS", "5+3"], fix: "8" }, { q: "20% OF 45", pre: "=", a: "9" }, { q: "-6*(-7)", pre: "=", a: "42" }],
     signal: [["-6-7", -6, -13], ["5-(-9)", 5, 14], ["-12+8", -12, -4], ["9-14", 9, -5]],   // the question, where the drone waits, where the signal is
@@ -114,6 +121,19 @@ function mast(c) {
         if (ok > 0) { big(g, "+6", 10, 68, 2, LEMON, 0, 2); thin(g, "JUMPS", 11, 88, "#FFE3A6"); sparks(g, 30, 74, ok, AMBER, 10, 18); }
     }, LEN * 4, 2.6);
 }
+/* ---------- Cloudstead (Dec 23): a right answer is a crate, and the crate is blocks ---------- */
+const HUT = []; { const s = "#EADBB6", r = "#5B82DA", w = "#A8622F", g = "#FFE08A"; for (let y = 0; y < 4; y++) for (let x = 0; x < 6; x++) HUT.push([x, y, y < 2 && (x === 2) ? w : y === 2 && (x === 1 || x === 4) ? g : s]); for (let k = 0; k < 4; k++) for (let x = k - 1; x < 7 - k; x++) HUT.push([x, 4 + k, r]); }
+function stead(c) {
+    const LEN = 3.8, S = ASKED.stead, B = 7, X0 = 104, Y0 = 84, PER = HUT.length / S.length;
+    const block = (g, x, y, k) => { px(g, x, y, B, B, k); px(g, x, y, B, 1, "#FFFFFF66"); px(g, x, y + B - 1, B, 1, "#00000055"); px(g, x + B - 1, y, 1, B, "#00000033"); }, isle = (g, x, y, w) => { px(g, x, y, w, 4, "#6CC05A"); px(g, x, y, w, 1, "#A6E88A"); for (let i = 0; i < 5; i++) px(g, x + 3 + i * 5, y + 4 + i * 3, w - 6 - i * 10, 3, i % 2 ? "#6B4F38" : "#8A6A4A"); };
+    return K.show(c, ["BUILD", "IN THE SKY"], (g, x, y, u) => { isle(g, x - 28, y + 14, 56); const n = floor((u * 5) % 14); for (let i = 0; i < min(n, 9); i++) block(g, x - 11 + (i % 3) * B, y + 7 - floor(i / 3) * B, ["#EADBB6", "#5B82DA", "#FFE08A"][floor(i / 3)]); }, (g, u) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], ok = v - 1 - s.a.length * 0.2, n = round((j + c01((ok - 0.5) / 1.5)) * PER);
+        [["#2B57B8", 0], ["#4C86E0", 30], ["#8FC0F5", 62]].forEach(([k, y0], z) => px(g, 0, y0, W, [30, 32, H - 62][z], k)); for (const [x, y, w, q] of [[20, 70, 30, 5], [120, 14, 26, 8], [70, 96, 34, 4]]) { const X = floor((x + u * q) % (W + 40)) - 40; px(g, X, y, w, 5, "#FFFFFF99"); px(g, X + 6, y - 3, w - 14, 3, "#FFFFFF99"); }
+        isle(g, X0 - 14, Y0 + B, 70); HUT.slice(0, n).forEach(([x, y, k], i) => block(g, X0 + x * B, Y0 - y * B - (i === n - 1 && ok > 0.5 && ok < 2 ? 3 : 0), k));
+        px(g, 6, 6, 78, 52, "#0B1C44"); big(g, s.q, 10, 11, s.q.length > 6 ? 1 : 2, WHITE); const x = big(g, s.pre, 10, 34, 2, CLOUD) + 2, typed = floor((v - 0.7) / 0.2); if (typed < 0) { if (v % 0.5 < 0.32) px(g, x, 48, 10, 2, AMBER); } else big(g, s.a.slice(0, typed + 1), x, 34, 2, ok > 0 ? MINT : LEMON);
+        if (ok > 0) { big(g, "+24", 10, 64, 2, LEMON, 0, 2); thin(g, "BLOCKS", 11, 84, "#FFFFFF"); sparks(g, 30, 70, ok, AMBER, 10, 18); }
+    }, LEN * 4, 2.6);
+}
 /* ---------- Harbor Glass (Dec 23): a right answer repeats the drawing, and the fourth one lights the window ---------- */
 /** One petal of the window, as dots: how far out, how far round, its color. */
 const PETAL = []; for (let d = 6; d < 36; d += 0.8) { const half = 0.36 * sin(((d - 6) / 30) * PI); for (let a = -half; a <= half + 0.001; a += 0.8 / d) PETAL.push([d, a, abs(a) > half - 1.4 / d ? 0 : d < 16 ? 1 : d < 27 ? 2 : 3]); }
@@ -128,7 +148,7 @@ function glass(c) {
         if (ok > 0) { big(g, last ? "LIT!" : "*" + now, 10, 70, 2, LEMON, 0, 2); if (last) sparks(g, X0, Y0, ok - 0.5, AMBER, 16, 44); }
     }, LEN * 4, 2.6);
 }
-export const SHOWS = { ...MAKERS, climb, signal, slip, mast, glass };
+export const SHOWS = { ...MAKERS, climb, signal, slip, mast, glass, stead };
 
 /* ---------- on the page ---------- */
 const CALM = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false }, kept = new Map(), PXFONT = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";

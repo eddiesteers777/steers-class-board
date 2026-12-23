@@ -1,0 +1,111 @@
+/* Anchor Board — Cloudstead (js/steadPlay.js on a student's Chromebook, js/steadStage.js on the board, js/steadDesk.js on the
+   Remote). The bars, the question screen and the board's side come from css/wick.css; this is only what building adds. */
+.steadg{user-select:none;-webkit-user-select:none;background:#8CCBF6}
+.steadg .wkmap{cursor:crosshair}
+.steadg .wkcover{background:linear-gradient(#1B4F9C,#5FA5E2)}.steadg .wkcover.clear{background:rgba(6,14,38,.6)}
+.steadg .wkchip.sp{color:var(--amber,#F2B33D)}.steadg .wkchip.sp.none{color:color-mix(in srgb,var(--light,#B9D3EE) 60%,transparent)}
+.sdgift{color:var(--light,#B9D3EE);font-size:.95rem;font-weight:600;white-space:nowrap}
+/* what's in hand */
+.sdfoot{width:max-content;max-width:min(96vw,900px);gap:8px;bottom:12px}
+.sdfoot .wkhint{order:0}
+.sdacts{display:flex;gap:10px;justify-content:center;pointer-events:none}.sdacts>*{pointer-events:auto}
+.steadg .wkact{min-width:0;min-height:46px;padding:7px 18px;white-space:nowrap;border:1px solid transparent}
+.steadg .wkact.ghosty,.steadg .sdshow{background:var(--g);color:var(--on,#F4F7FB);border:1px solid var(--ln);box-shadow:0 8px 22px rgba(3,9,28,.35),inset 0 1px 0 rgba(255,255,255,.14)}
+.steadg .wkact.ghosty:hover,.steadg .sdshow:hover{background:color-mix(in srgb,var(--navy,#081B45) 92%,transparent)}
+.sdopen{animation:sdnudge 1.6s ease-in-out infinite}@keyframes sdnudge{50%{transform:translateY(-3px)}}
+.sdbelt{display:flex;gap:6px;padding:7px;border-radius:20px}
+.sdslot{appearance:none;position:relative;width:62px;height:62px;border-radius:14px;border:2px solid transparent;background:rgba(255,255,255,.1);color:var(--on,#F4F7FB);display:grid;place-items:center;padding:0;font:inherit;touch-action:manipulation}
+.sdslot:hover{background:rgba(255,255,255,.2)}
+.sdslot canvas{width:44px;height:44px;margin-top:-12px;display:block}
+.sdslot canvas,.sdkb canvas,.sdone canvas{filter:drop-shadow(0 0 1px rgba(226,238,252,.85))}
+.sdslot small{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:.82rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.sdslot .wkic{font-size:1.35rem;margin-top:-13px}
+.sdslot.on{border-color:var(--amber,#F2B33D);background:color-mix(in srgb,var(--amber,#F2B33D) 26%,transparent)}
+.sdslot.out canvas{opacity:.35;filter:grayscale(1)}.sdslot.out small{color:#FFB4A8}
+.sdslot.none{background:rgba(255,255,255,.05);border:2px dashed rgba(255,255,255,.16)}
+/* tools down the side */
+.sdtools{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:18px}
+.sdtool{appearance:none;border:1.5px solid transparent;background:none;color:var(--on,#F4F7FB);width:58px;min-height:52px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:.76rem;font-weight:700;padding:4px 0;touch-action:manipulation}
+.sdtool .wkic{font-size:1.15rem}.sdtool:hover{background:rgba(255,255,255,.12)}
+.sdtool.on{background:color-mix(in srgb,var(--amber,#F2B33D) 28%,transparent);border-color:var(--amber,#F2B33D)}
+.sdcross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;background:linear-gradient(#fff,#fff) center/26px 3px no-repeat,linear-gradient(#fff,#fff) center/3px 26px no-repeat;filter:drop-shadow(0 0 2px rgba(3,9,28,.9));border-radius:3px;opacity:.92}
+.sdtag{position:absolute;left:50%;top:19%;transform:translateX(-50%);background:var(--g);border:1px solid var(--ln);border-radius:12px;padding:6px 16px;font-weight:800;font-size:1.1rem;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.steadg .msign{position:absolute;left:50%;top:15%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:12px 30px 14px;border-radius:20px;background:var(--g);border:1px solid var(--ln);box-shadow:0 12px 34px rgba(3,9,28,.45),inset 0 1px 0 rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none;max-width:min(88vw,560px)}
+.steadg .msign b{font-family:var(--display,inherit);font-size:2rem;font-weight:800;line-height:1.1;color:#FFE3A3}.steadg .msign span{font-size:1.05rem}
+.steadg .msign.in{animation:sdsign .35s ease-out}@keyframes sdsign{from{opacity:0;transform:translate(-50%,-14px)}}
+/* pick a set, or look through every block */
+.sdpane{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(880px,94vw);max-height:min(86%,640px);overflow:auto;box-sizing:border-box;background:color-mix(in srgb,var(--navy,#081B45) 88%,transparent);border:1px solid var(--ln);border-radius:24px;padding:16px 20px 20px;box-shadow:0 20px 60px rgba(3,9,28,.55),inset 0 1px 0 rgba(255,255,255,.16);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.sdpane:focus{outline:none}
+.sdph{display:flex;align-items:center;gap:14px;margin-bottom:12px}.sdph h2{font-family:var(--display,inherit);font-size:1.6rem;font-weight:800;margin:0;color:var(--on,#F4F7FB)}.sdph span{flex:1;color:var(--light,#B9D3EE);font-weight:600}
+.sdph .wkx{background:rgba(255,255,255,.12);color:var(--on,#F4F7FB)}
+.sdkits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.sdkit{appearance:none;font:inherit;color:var(--on,#F4F7FB);position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 10px 14px;border-radius:18px;border:2px solid color-mix(in srgb,var(--light,#B9D3EE) 30%,transparent);background:rgba(255,255,255,.08)}
+.sdkit:hover,.sdkit:focus-visible{border-color:var(--amber,#F2B33D);background:color-mix(in srgb,var(--amber,#F2B33D) 16%,transparent)}
+.sdkit>b{font-size:1.2rem}.sdkit.rare{border-color:var(--amber,#F2B33D)}
+.sdkit kbd{position:absolute;right:10px;top:8px;font:inherit;font-size:.8rem;font-weight:700;border:1.5px solid currentColor;border-radius:6px;padding:0 7px;opacity:.6}
+.sdkb{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px}.sdkb span{display:flex;flex-direction:column;align-items:center}.sdkb canvas{width:60px;height:60px}.sdkb small{font-weight:700;font-size:.92rem;color:var(--light,#B9D3EE)}
+.sdkit:has(span:nth-child(4)) canvas{width:46px;height:46px}
+.sdall{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.sdone{appearance:none;font:inherit;color:var(--on,#F4F7FB);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:14px;border:1.5px solid transparent;background:rgba(255,255,255,.08)}
+.sdone:hover,.sdone:focus-visible{border-color:var(--amber,#F2B33D)}.sdone canvas{width:52px;height:52px}.sdone b{font-size:.85rem;line-height:1.15;text-align:center}.sdone small{color:var(--amber,#F2B33D);font-weight:800}
+/* fingers */
+.sdpad{display:none}
+.steadg.touch .sdpad:not([hidden]){display:block}
+.sdstick{position:absolute;left:18px;bottom:26px;width:128px;height:128px;border-radius:50%;background:color-mix(in srgb,var(--navy,#081B45) 42%,transparent);border:1.5px solid var(--ln);touch-action:none;display:grid;place-items:center}
+.sdstick i{width:56px;height:56px;border-radius:50%;background:color-mix(in srgb,var(--on,#F4F7FB) 78%,transparent);box-shadow:0 4px 12px rgba(3,9,28,.4);pointer-events:none}
+.sdpr{position:absolute;right:18px;bottom:26px;display:flex;flex-direction:column-reverse;gap:10px;align-items:center}
+.steadg .mbtn{touch-action:none;appearance:none;width:66px;height:66px;border-radius:50%;border:1px solid var(--ln);background:var(--g);color:var(--on,#F4F7FB);display:grid;place-items:center;font-size:1.7rem;box-shadow:0 8px 22px rgba(3,9,28,.35),inset 0 1px 0 rgba(255,255,255,.14)}
+.steadg .mbtn[hidden]{display:none}.steadg .mbtn.up{width:78px;height:78px;color:var(--amber,#F2B33D)}.steadg .mbtn.on{transform:scale(.94);background:color-mix(in srgb,var(--blue,#10358A) 80%,transparent)}
+.steadg.touch .wkact kbd,.steadg.touch .sdkit kbd{display:none}
+.steadg.full .sdtools,.steadg.full .sdpad,.steadg.full .msign,.steadg.full .sdtag,.steadg.full .sdcross{visibility:hidden}
+.steadg.no3d{background:linear-gradient(#1B4F9C,#5FA5E2)}
+/* a phone standing up */
+.steadg.slim .sdgift{display:none}
+.steadg.slim .wkval .wkvt{font-size:.92rem}
+.steadg.slim .sdtools{top:108px;transform:none;right:8px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 16px);padding:4px;gap:2px}
+.steadg.slim .sdtool{width:50px;min-height:46px;font-size:.7rem}
+.steadg.slim .sdfoot{width:100%;max-width:100vw;bottom:8px;gap:7px}
+.steadg.slim .sdbelt{max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:auto;gap:4px;padding:5px;scrollbar-width:none}.steadg.slim .sdslot.dig{order:-2}.steadg.slim .sdslot.bag{order:-1}.steadg.slim .sdslot{flex:none;width:52px;height:56px}.steadg.slim .sdslot canvas{width:38px;height:38px}
+.steadg.slim .sdacts{gap:6px}.steadg.slim .wkact{padding:6px 12px;font-size:.95rem;min-height:44px;gap:7px}
+.steadg.slim .sdstick{bottom:140px;left:12px;width:112px;height:112px}.steadg.slim .sdpr{bottom:140px;right:12px}
+.steadg.slim .wkhint{max-width:calc(100vw - 16px)}.steadg.touch.slim .wkhint{order:-1;margin-bottom:128px}
+.steadg.slim .sdkits{grid-template-columns:1fr;gap:9px}.steadg.slim .sdkit{padding:9px 10px;gap:4px}.steadg.slim .sdkb canvas{width:44px;height:44px}
+.steadg.slim .msign{top:23%;padding:10px 20px 12px}.steadg.slim .msign b{font-size:1.5rem}.steadg.slim .msign span{font-size:.95rem}
+.steadg.slim .sdtag{top:30%;font-size:.95rem}
+.steadg.touch.solo2.slim .wkhint{margin-bottom:0}
+/* a phone on its side, a short window */
+.steadg.flat .sdfoot{bottom:6px;gap:5px}.steadg.flat .sdslot{width:46px;height:46px;border-radius:11px}.steadg.flat .sdslot canvas{width:31px;height:31px;margin-top:-11px}.steadg.flat .sdslot small{font-size:.72rem;bottom:2px}.steadg.flat .sdslot .wkic{font-size:1.05rem}.steadg.flat .sdbelt{padding:4px;gap:4px;border-radius:14px}
+.steadg.flat .wkact{min-height:40px;padding:4px 13px;font-size:.92rem}.steadg.flat .sdtools{gap:0;padding:3px;top:calc(50% - 26px)}.steadg.flat .sdtool{min-height:36px;width:52px;font-size:.66rem;gap:0}.steadg.flat .sdtool .wkic{font-size:.95rem}
+.steadg.flat.touch .sdpr{right:76px;bottom:12px}.steadg.flat.touch .sdstick{bottom:12px;width:104px;height:104px}.steadg.flat .mbtn,.steadg.flat .mbtn.up{width:58px;height:58px}
+.steadg.flat .msign{top:52px;padding:6px 20px 8px}.steadg.flat .msign b{font-size:1.3rem}.steadg.flat .msign span{font-size:.9rem}
+.steadg.flat .wkhint{padding:4px 14px;font-size:.88rem}
+@media (min-width:1700px){.sdslot{width:84px;height:84px}.sdslot canvas{width:60px;height:60px}.sdslot small{font-size:1.05rem}.sdslot .wkic{font-size:1.8rem}.sdtool{width:82px;min-height:72px;font-size:1rem}.sdtool .wkic{font-size:1.5rem}.steadg .wkact{font-size:1.25rem;min-height:60px}.sdgift{font-size:1.15rem}.steadg .msign b{font-size:2.8rem}.steadg .msign span{font-size:1.4rem}.sdpane{width:1180px;max-height:86%}.sdkb canvas{width:84px;height:84px}.sdkit>b{font-size:1.5rem}.sdtag{font-size:1.5rem}.sdkb small,.sdph span{font-size:1.15rem}.sdph h2{font-size:2.1rem}}
+@media (prefers-reduced-motion:reduce){.sdopen,.steadg .msign.in{animation:none}}
+.sdkeep{display:flex;flex-direction:column;align-items:center;gap:10px}.sdkeep canvas{width:100%;max-width:560px;height:auto;border-radius:16px;display:block}
+
+/* ---------- the board ---------- */
+.sdstage{background:#8CCBF6}
+.sdwho{position:absolute;left:1em;top:.9em;padding:.3em 1em;border-radius:99px;font-weight:800;font-size:1.25em;color:var(--on,#F4F7FB);background:color-mix(in srgb,var(--navy,#081B45) 82%,transparent);border:.08em solid color-mix(in srgb,var(--light,#B9D3EE) 34%,transparent)}
+.sdwho[hidden]{display:none}
+.sdstage .wkgoal span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72%}
+.wkst:has(.sdstage) .vrfeed .vrf:nth-child(n+5){display:none}
+.sdlead{margin:0;font-weight:700;color:var(--soft,#B9D3EE)}
+
+/* ---------- the Remote: islands waiting for the teacher ---------- */
+.sdbuild{width:100%;box-sizing:border-box;min-height:48px;border-radius:12px;border:1.5px solid var(--k-bd,#D5DCE9);background:var(--k-sub,#F6F9FD);color:var(--k-ink,#0E1B3A);font:inherit;padding:8px 14px}
+.sdideas{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sdideas .btn{min-height:44px}
+.sddesk{display:flex;flex-direction:column;gap:10px}
+.sdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.sdcard{display:flex;flex-direction:column;gap:7px;padding:9px;border-radius:16px;border:1px solid var(--k-bd,#D5DCE9);background:var(--k-sub,#F6F9FD)}
+.sdcard>b{padding:0 3px}.sdcard.big{grid-column:1/-1}
+.sdseew{position:relative}.sdsee{appearance:none;border:0;padding:0;background:#6FB4EA;border-radius:11px;overflow:hidden;display:block;width:100%;aspect-ratio:3/2}
+.sdpic{width:100%;height:100%;display:block;opacity:0;transition:opacity .25s}.sdpic.in{opacity:1}
+.sddesk .sdseew .sdspin{padding:0!important;appearance:none;position:absolute;right:7px;bottom:7px;width:44px;height:44px;border-radius:12px;border:1px solid rgba(185,211,238,.45);background:rgba(8,27,69,.78);color:#F4F7FB;display:grid;place-items:center}.sdspin svg{width:22px;height:22px}
+.sdbtns{display:flex;gap:6px}.sdbtns .btn{flex:1;min-height:44px;padding:6px 8px;white-space:nowrap}
+.sdallup{align-self:flex-start}.sdno summary{cursor:pointer;font-weight:700;padding:8px 0}
+
+/* a race: where everyone is, by blocks in place */
+.sdrace{position:absolute;left:12px;top:76px;width:210px;padding:9px 12px;border-radius:16px;display:grid;gap:5px;pointer-events:none}.sdrace[hidden]{display:none}
+.sdracer{display:grid;grid-template-columns:minmax(0,1fr) 62px 34px;gap:8px;align-items:center;font-size:.95rem;font-weight:600;color:var(--k-sub,#C9D6EE)}.sdracer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sdracer b{text-align:right;font-variant-numeric:tabular-nums}.sdracer i{height:8px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}.sdracer u{display:block;height:100%;border-radius:5px;background:#8FC0F5}.sdracer.me{color:#fff}.sdracer.me u{background:var(--amber,#F2B33D)}
+.steadg.slim .sdrace{left:8px;top:108px;width:168px;padding:6px 9px;gap:3px}.steadg.slim .sdracer{font-size:.82rem;grid-template-columns:minmax(0,1fr) 40px 28px}.steadg.flat .sdrace{top:58px}
+@media (min-width:1700px){.sdrace{width:290px;top:96px}.sdracer{font-size:1.2rem;grid-template-columns:minmax(0,1fr) 90px 46px}}

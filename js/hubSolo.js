@@ -10,12 +10,12 @@
    and that answer brings back everyone else's; with nothing to send, the room is asked every ASK_MS (a cached read, no save).
 
    makeSolo(ctx, id) -> { id, def, card(best), words(best), open(), view(), active(), busy(), stop(), warm(), race(at, net, done) }
-   ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask() } -> the room; done({ v, q, early } | null)
+   ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number) } -> the room; done({ v, q, early } | null)
 ========================================== */
-import { el, btn } from "./hubClimb.js?v=11";
-import { makeFull } from "./hubDepth.js?v=10";
-import { cabCard } from "./cabCard.js?v=6";
-import { SOLO } from "./soloGames.js?v=2";
+import { el, btn } from "./hubClimb.js?v=13";
+import { makeFull } from "./hubDepth.js?v=12";
+import { cabCard } from "./cabCard.js?v=8";
+import { SOLO } from "./soloGames.js?v=3";
 
 export const LIVE_MS = 20e3, ASK_MS = 10e3;
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;background:#081B45;display:grid;place-items:center;color:#F4F7FB";
@@ -34,7 +34,7 @@ export function makeSolo(ctx, id) {
         if (G) return; const me = G = { root: el("div", "hsolo"), full: makeFull(), race, ready: false, scored: false }, r = me.root; me.full.enter();
         r.setAttribute("role", "dialog"); r.setAttribute("aria-modal", "true"); r.setAttribute("aria-label", def.t); r.style.cssText = SHELL;
         const wait = el("p", null, "Loading " + def.t + "…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif)"; const out = btn("pbtn ghost", "Back to the Arcade", () => leave()); out.style.cssText = "margin-top:14px;color:#F4F7FB;display:none"; const box = el("div"); box.style.cssText = "text-align:center"; box.append(wait, out); r.append(box);
-        const f = me.frame = el("iframe"); f.title = def.t; f.allow = "autoplay; fullscreen"; f.src = new URL("../solo.html?v=1", import.meta.url).href; f.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden"; r.append(f);
+        const f = me.frame = el("iframe"); f.title = def.t; f.allow = "autoplay; fullscreen"; f.src = new URL("../solo.html?v=2", import.meta.url).href; f.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden"; r.append(f);
         me.slow = setTimeout(() => { if (G === me && !me.ready) out.style.display = ""; }, 3500);
         me.hear = (e) => { if (G !== me || e.source !== f.contentWindow || e.origin !== location.origin || !e.data) return; heard(me, e.data); }; window.addEventListener("message", me.hear);
         try { ctx.redraw(); } catch (e) { console.error(e); }   // the page behind; the game doesn't need it
@@ -45,7 +45,7 @@ export function makeSolo(ctx, id) {
     function heard(me, d) {
         if (d.t === "ready") {
             me.ready = true; me.frame.style.visibility = ""; try { me.frame.contentWindow.focus(); } catch (e) { /* ok */ }
-            const s = stds(); me.frame.contentWindow.postMessage({ t: "begin", g: id, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()) } : null }, location.origin);
+            const s = stds(); me.frame.contentWindow.postMessage({ t: "begin", g: id, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()), sd: me.race.net.sd || 0 } : null }, location.origin);
             if (me.race) follow(me);
         } else if (d.t === "round") { if (d.r && d.r.g === id && d.r.n > 0) ctx.add(d.r); }
         else if (d.t === "live") { if (me.race) { me.now = { v: d.v, h: d.h, l: d.l }; me.told = false; } }

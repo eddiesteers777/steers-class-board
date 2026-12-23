@@ -24,18 +24,19 @@ import { makeMats, geo } from "./kid3d.js?v=5";
 import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=4";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, stop, facing, isCab, inWard, ROOMS, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=4";
-import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=2";
-import { cabinet, topper } from "./hallCabs.js?v=7";
-import { furnish } from "./hallThings.js?v=4";
-import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=6";
-import { cabArts } from "./hallArt.js?v=7";
-import { posters } from "./hallSigns.js?v=4";
-import { makePlaces } from "./hallPlace.js?v=4";
-import { makeRig } from "./hallRig.js?v=4";
-import { makeGlow } from "./hallGlow.js?v=4";
-import { makeTickets } from "./hallTickets.js?v=8";
-import { makeParty } from "./hallParty.js?v=4";
+import { STOPS, stop, facing, isCab, inWard, ROOMS, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=5";
+import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=3";
+import { cabinet, topper } from "./hallCabs.js?v=8";
+import { furnish } from "./hallThings.js?v=5";
+import { SHOWS } from "./cabScreens.js?v=8";   // every machine's show, and the signs of the ones the Arcade page had first
+import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=6";
+import { cabArts } from "./hallArt.js?v=8";
+import { posters } from "./hallSigns.js?v=5";
+import { makePlaces } from "./hallPlace.js?v=5";
+import { makeRig } from "./hallRig.js?v=5";
+import { makeGlow } from "./hallGlow.js?v=5";
+import { makeTickets } from "./hallTickets.js?v=9";
+import { makeParty } from "./hallParty.js?v=5";
 import { makeCrew } from "./hallCrew.js?v=4";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
 
@@ -69,12 +70,12 @@ async function build(box, o, way) {
         const was = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; m.onBeforeCompile = (s, r) => { if (was) was.call(m, s, r); s.uniforms.bn = { value: BN }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 bn[2];").replace("#include <begin_vertex>", "#include <begin_vertex>\nfor(int i=0;i<2;i++){vec2 bq=transformed.xz-bn[i].xy;if(dot(bq,bq)<bn[i].z){transformed.y*=1.+bn[i].w;transformed.xz=bn[i].xy+bq*(1.-bn[i].w*.6);}}"); }; m.customProgramCacheKey = () => key + "-bn" + m.type; return m; };
 
     /* ---------- the picture sheets, the cabinets, the furniture ---------- */
-    await breathe(0.02); const sh = sheet(2048), csh = sheet(2048), ns = sheet(1024), ys = sheet(2048), yours = [], solid = {}, put = (k, g) => (solid[k] = solid[k] || []).push(g), cabSolid = {}, cabPut = (k, g) => (cabSolid[k] = cabSolid[k] || []).push(g), signs = [], cabSigns = [], glowSigns = [], out = { sign: (g) => cabSigns.push(g) }, screens = [];
-    const CABS = STOPS.filter(isCab), arts = cabArts(csh, CABS), N = CABS.length; await ink(csh, 0.02, 0.16);
+    await breathe(0.02); const sh = sheet(2048), csh = sheet(2048), msh = STOPS.some((s) => s.solo) ? sheet(1536) : null, ns = sheet(1024), ys = sheet(2048), yours = [], solid = {}, put = (k, g) => (solid[k] = solid[k] || []).push(g), cabSolid = {}, cabPut = (k, g) => (cabSolid[k] = cabSolid[k] || []).push(g), signs = [], cabSigns = [], moreSigns = [], glowSigns = [], out = { sign: (g) => cabSigns.push(g) }, screens = [];
+    const CABS = STOPS.filter(isCab), arts = Object.assign(cabArts(csh, CABS.filter((s) => !s.solo)), msh ? cabArts(msh, CABS.filter((s) => s.solo)) : {}), N = CABS.length; await ink(csh, 0.02, msh ? 0.12 : 0.16); if (msh) await ink(msh, 0.12, 0.16);
     for (const [i, s] of CABS.entries()) {
-        await breathe(0.16 + (0.3 * i) / N); const c = cabinet(s, arts[s.id], cabPut, out), tg = geo(T, topper(s.id, s.c)), top = new T.Mesh(tg, mats("gloss")); top.position.set(c.o[0] + facing(s.yaw)[0] * -8, 145, c.o[2] + facing(s.yaw)[1] * -8); top.frustumCulled = false; scene.add(top); ends.push(() => tg.dispose());
+        await breathe(0.16 + (0.3 * i) / N); const c = cabinet(s, arts[s.id], cabPut, s.solo ? { sign: (g) => moreSigns.push(g) } : out), tg = geo(T, topper(s.id, s.c)), top = new T.Mesh(tg, mats("gloss")); top.position.set(c.o[0] + facing(s.yaw)[0] * -8, 145, c.o[2] + facing(s.yaw)[1] * -8); top.frustumCulled = false; scene.add(top); ends.push(() => tg.dispose());
         const cv = document.createElement("canvas"); cv.width = SW; cv.height = SH; const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; const m = tv(T, tex, SH, BN), f = flat(); f.quad(...c.quad, [1, 1, 1]); const g = geo(T, f.done()), mesh = new T.Mesh(g, m); mesh.frustumCulled = false; scene.add(mesh); ends.push(() => { g.dispose(); m.dispose(); tex.dispose(); });
-        await breathe(0.16 + (0.3 * (i + 0.5)) / N); const run = MAKERS[s.id](s.c), q = cv.getContext("2d", { willReadFrequently: true }), far = calm ? 1.56 : 7.8; for (let k = 0; k <= 8; k++) run(q, (far * k) / 8);   // already mid-game when you walk in
+        await breathe(0.16 + (0.3 * (i + 0.5)) / N); const run = SHOWS[s.id](s.c), q = cv.getContext("2d", { willReadFrequently: true }), far = calm ? 1.56 : 7.8; for (let k = 0; k <= 8; k++) run(q, (far * k) / 8);   // already mid-game when you walk in
         screens.push({ s, mesh, m, tex, run, g: q, quad: c.quad, top, wait: 0, mode: "", m0: 0, n: 0, awake: false, amp: 0, bt: 9, spin: Math.random() * 6, lit: 0.8 });
     }
     const scrOf = (id) => screens.find((x) => x.s.id === id);
@@ -83,7 +84,7 @@ async function build(box, o, way) {
 
     await breathe(0.46); const F = furnish(T, { scene, mats, C, sh, ns, ys, put, signs, yours, glowSigns, board: o.board, data: o.data, calm, ends }), { lbX } = F; await breathe(0.5);
     const posterRects = posters(sh); await ink(sh, 0.5, 0.57); await ink(ys, 0.57, 0.6); await ink(ns, 0.6, 0.62);
-    const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), yPaint = new T.MeshBasicMaterial({ map: ys.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); ends.push(() => { paint.dispose(); yPaint.dispose(); cabPaint.dispose(); lit.dispose(); sh.end(); csh.end(); ns.end(); ys.end(); });
+    const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), yPaint = new T.MeshBasicMaterial({ map: ys.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), morePaint = msh && bouncy(new T.MeshBasicMaterial({ map: msh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); ends.push(() => { paint.dispose(); yPaint.dispose(); cabPaint.dispose(); if (msh) { morePaint.dispose(); msh.end(); } lit.dispose(); sh.end(); csh.end(); ns.end(); ys.end(); });
 
     /* ---------- the floor and its shine ---------- */
     const tiles = add(floor(C, { COLS: 11, ROWS: 17, FZ: 0 })), fm = tiles.x.material, was = fm.onBeforeCompile; fm.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.);diffuseColor.a=opacity<1.?mix(.93,.62,fz):1.;\n#include <opaque_fragment>"); }; fm.customProgramCacheKey = () => "hall-tile";
@@ -96,7 +97,7 @@ async function build(box, o, way) {
     /* ---------- join the still things into a few big shapes ---------- */
     const stills = [], cabMats = {}, join = async (set, how, at) => { for (const k of Object.keys(set)) { await breathe(at); const g = geo(T, merge(set[k])), shelf = k === "shelf", m = new T.Mesh(g, how(shelf ? "glow" : k)); m.castShadow = m.receiveShadow = k !== "glow" && !shelf; m.frustumCulled = false; scene.add(m); if (shelf) m.geometry = facing3(g, false); else stills.push(m); ends.push(() => g.dispose()); } };   // shelf: what stands on a lit shelf, too far from the floor to show in it
     await join(solid, (k) => mats(k), 0.64); await join(cabSolid, (k) => cabMats[k] || (cabMats[k] = bouncy(mats(k, { cab: 1 }))), 0.68);
-    for (const [list, mat, late] of [[signs, paint, 0], [yours, yPaint, 0], [cabSigns, cabPaint, 0], [glowSigns, lit, 5]]) { if (!list.length) continue; const g = geo(T, merge(list)), m = new T.Mesh(g, mat); m.frustumCulled = false; if (late) m.renderOrder = late; scene.add(m); stills.push(m); ends.push(() => g.dispose()); }
+    for (const [list, mat, late] of [[signs, paint, 0], [yours, yPaint, 0], [cabSigns, cabPaint, 0], [moreSigns, morePaint, 0], [glowSigns, lit, 5]]) { if (!list.length) continue; const g = geo(T, merge(list)), m = new T.Mesh(g, mat); m.frustumCulled = false; if (late) m.renderOrder = late; scene.add(m); stills.push(m); ends.push(() => g.dispose()); }
     screens.forEach((s) => stills.push(s.mesh)); stills.push(lbX); mirrorAll(stills, [], true);
 
     /* ---------- light, tickets, confetti, the room ---------- */
@@ -110,7 +111,7 @@ async function build(box, o, way) {
     const SOLID = [...F.solid]; for (const s of STOPS) {
         if (s.kind === "door") continue; if (s.kind === "board") for (const k of [-36, 0, 36]) SOLID.push([k, s.z + 38, 34]);
         else if (s.wide) { const [a, b] = facing(s.yaw), w = s.wide / 2 - 24; for (const k of [-w, 0, w]) SOLID.push([s.x + b * k, s.z - a * k, 44]); }
-        else if (isCab(s)) { SOLID.push([s.x, s.z, 46]); const q = STOPS.find((w) => w.x * s.x > 0 && w.z > s.z && w.z - s.z < 150); if (q) SOLID.push([Math.sign(s.x) * (X - 26), (s.z + q.z) / 2, 36]); }
+        else if (isCab(s)) { SOLID.push([s.x, s.z, s.solo ? 50 : 46]); const q = !s.south && STOPS.find((w) => w.x * s.x > 0 && !w.south && w.z > s.z && w.z - s.z < 150); if (q) SOLID.push([Math.sign(s.x) * (X - 26), (s.z + q.z) / 2, 36]); }
     }
     const land = ground(SOLID, { x1: X - 34, z0: 40 - Z, z1: Z - 30, me: 16 });
     // the pet (or the small light) that knows what is due. Their character is in the Wardrobe
@@ -175,7 +176,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { ward: async () => (await import("./ward3d.js?v=2")).openWard, coast: async () => (await import("./coast3d.js?v=2")).openCoast };
+    const OPEN = { ward: async () => (await import("./ward3d.js?v=3")).openWard, coast: async () => (await import("./coast3d.js?v=3")).openCoast };
     /** Make the room behind a door, once. Its first pictures are drawn a few at a time inside the hall's own (jobs), so nothing flickers. */
     function load(door) {
         return door.making || (door.making = (async () => {

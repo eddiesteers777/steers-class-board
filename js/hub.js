@@ -48,8 +48,8 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { SOLO } from "./soloGames.js?v=2";
-import { makeArcade } from "./hubArcade.js?v=35";
+import { SOLO } from "./soloGames.js?v=3";
+import { makeArcade } from "./hubArcade.js?v=37";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
@@ -564,7 +564,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=3"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=10"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=12"), pathCss()]);
 async function openMyPath(flat) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) return;
     const nm = S.nm, a = arcade(); S.mpBusy = true; S.mpMsg = ""; draw(); let m = null;

@@ -12,8 +12,8 @@
          that has the page. off: the machine goes, the page is as it was. end: for good.
    planOf(W, H) -> where everything goes in a window that size, in CSS px. Small windows get the sign and the glass, and no deck.
 ========================================== */
-import { paint } from "./hallArt.js?v=7";
-import "./cabScreens.js?v=6";   // the signs of the three games that have no machine in the hall
+import { paint } from "./hallArt.js?v=8";
+import "./cabScreens.js?v=8";   // the signs of the three games that have no machine in the hall
 const { sign, mix, fade, poly, dot, seg, rr, flag, INK, CREAM, AMBER, SKY } = paint, TAU = Math.PI * 2;
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), px = (n) => Math.round(n * 100) / 100 + "px";

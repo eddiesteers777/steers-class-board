@@ -51,21 +51,21 @@
           redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per, news() (show a level-up that waited while they were in the hall) }
 ========================================== */
 import * as A from "./arcadeCore.js?v=4";
-import * as Buddy from "./buddy.js?v=2";
+import * as Buddy from "./buddy.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { meFacts } from "./hubMe.js?v=7";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=12";   // Dec 16: Fact Blitz as an Arcade game
-import { cabCard, dressCabs, CABS } from "./cabCard.js?v=6";
+import { cabCard, dressCabs, CABS } from "./cabCard.js?v=8";
 import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=17";
-import { makeClimb } from "./hubClimb.js?v=11";   // Dec 22: The Climb, fresh questions on the class's standards
-import { makeHunt } from "./hubHunt.js?v=8";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=10";   // Dec 22: Depth Finder, prompts with many right answers
+import { makeClimb } from "./hubClimb.js?v=13";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=10";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
+import { makeDepth } from "./hubDepth.js?v=12";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
-import { SOLO } from "./soloGames.js?v=2";   // Dec 23: class games played alone or raced (Crow's Nest)
-import { makeSolo } from "./hubSolo.js?v=3";
+import { SOLO } from "./soloGames.js?v=3";   // Dec 23: class games played alone or raced (Crow's Nest)
+import { makeSolo } from "./hubSolo.js?v=5";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
-import { makeRooms } from "./hubRooms.js?v=10";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeRooms } from "./hubRooms.js?v=12";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -313,7 +313,7 @@ export function makeArcade(ctx) {
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
             const css = Promise.all(["css/hall.css?v=3", "css/cabplay.css?v=1"].map((href) => new Promise((ok, no) => { if (document.querySelector('link[data-hall="' + href + '"]')) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.hall = href; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); })));   // the hall's looks, and the machine's round a game being played (js/cabPlay.js)
-            const [m] = await Promise.all([import("./hallPage.js?v=10"), css]); hallBusy = false;
+            const [m] = await Promise.all([import("./hallPage.js?v=12"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "" }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
@@ -333,8 +333,10 @@ export function makeArcade(ctx) {
         board: () => ({ d: ctx.board ? B.data : { off: true }, err: B.err }),
         waiting: () => (state === "held" ? "It's kept on this Chromebook and saves next time the hub is open." : state === "fail" ? "Not saved yet. It tries again in a minute." : waiting() && pendingXp() ? "It saves by itself." : ""),
         tg: () => { const open = T.st === "lobby" || T.st === "count"; return { open: open && !T.joined, t: "Fact Blitz with your class: " + shortName(T.set), n: kids() + (kids() === 1 ? " student has" : " students have") + " joined. Everyone starts together.", kids: kids(), msg: T.msg, busy: !!(T.busy && T.join), joined: T.joined || T.armed, soon: T.armed || (T.st === "count" && !!T.at) }; },
-        /** The games with no machine in the hall yet, for its Game list: the page's own cabinets, and their own Play. */
-        more: () => [climb.card(false, best("climb")), ...newCabs(), ...soloCabs()].filter(Boolean).map((c) => ({ t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })),
+        /** The class games they can play alone (js/soloGames.js): each has a machine in the hall when the Arcade page has one. */
+        solo: () => Object.values(solos).filter((s) => s.words(best(s.id))).map((s) => s.id),
+        /** The games with no machine in the hall, for its Game list: the page's own cabinets, and their own Play. */
+        more: () => [climb.card(false, best("climb")), ...newCabs()].filter(Boolean).map((c) => ({ t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })),
         /** The machine they are playing on (js/cabPlay.js), or null: Depth Finder is full screen (and so are the class games played alone), and the Store isn't a game. In the order pageNow looks. */
         game() {
             if (ctx.mine && ctx.mine.over()) return null;
@@ -347,6 +349,7 @@ export function makeArcade(ctx) {
             if (g) return { tag: g.tag, d: g.d, facts: [["Your best", b.n ? b.b + " in a row" : "New"]], go: [["Play", () => startGame(id)]] };
             if (id === "depth") { const w = depth.words(deepest()) || { tag: "", d: "", best: "", due: "" }; return { tag: w.tag, d: w.d, facts: (w.due ? [["From your teacher", w.due]] : []).concat([["Your deepest", w.best || "New"]]), go: [["Dive", () => depth.open()]] }; }   // Dec 22: The Climb had this machine
             if (id === "blitz") { const dl = daily(), can = dl && dl.left > 0; return { tag: "Facts", d: "One minute. How many facts can you get right?", facts: (dl ? [["Today's pick", shortName(dl.set)], ["Today", dl.b ? Math.round(dl.b * 10) / 10 + " a min" + (dl.goal && dl.b >= dl.goal ? ", goal met" : "") : dailyWords(dl)]] : []).concat([["Your best", blitzBest() || "New"]]), go: dl ? [[can ? "Play today's set" : "Practice today's set", () => blitz.open(dl.set, can)], ["Pick another set", () => blitz.open()]] : [["Play", () => blitz.open()]] }; }
+            if (solos[id]) { const s = solos[id], w = s.words(best(id)) || { tag: "", d: "", best: "" }; return { tag: w.tag, d: w.d, facts: [["Your best", w.best || "New"]], go: [["Play", () => s.open()]].concat(rooms ? [["Race a classmate", () => rooms.open("make", id)]] : []) }; }   // Dec 23
             const w = boards.words(id); return { tag: "Board game", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
         },
         left(why) {

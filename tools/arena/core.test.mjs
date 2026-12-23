@@ -178,7 +178,7 @@ t("ranking: score, then right answers, then name", () => {
     assert.deepEqual(r.map((x) => x.nm), ["C", "D", "A", "B"]);
 });
 t("game names match the Student Hub Arcade (Dec 18: 2048 Merge is now Number Merge)", () => {
-    assert.deepEqual(AC.GAMES.map((g) => g[1]), ["Block Drop", "Number Merge", "Safe Grid", "Wickwood", "Crow's Nest", "Harbor Glass"]);   // Dec 21: Wickwood is only in Live Arena
+    assert.deepEqual(AC.GAMES.map((g) => g[1]), ["Block Drop", "Number Merge", "Safe Grid", "Wickwood", "Crow's Nest", "Harbor Glass", "Cloudstead"]);   // Dec 21: Wickwood is only in Live Arena
     assert.equal(AC.gameName("merge"), "Number Merge");
 });
 t("shared boards only in Teams for Number Merge and Safe Grid", () => {

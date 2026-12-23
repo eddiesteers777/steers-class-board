@@ -12,14 +12,14 @@
    for 2 seconds, so a room's checks share reads). The run's XP saves with the Arcade's usual save.
    The rules are on the server (functions-hub/core.js ROOM); this page only shows what the server says.
 
-   makeRooms(ctx) -> { card(), view(), active(), busy(), leave(), open("make" | "join"), note() }
+   makeRooms(ctx) -> { card(), view(), active(), busy(), leave(), open("make" | "join", a game to have picked), note() }
    ctx: { call(op, data) (op rOpen | rJoin | room | rStart | rScore | rLeave), blitz (js/hubBlitz.js), nm, lk(), redraw(),
           el, btn, icon }
 ========================================== */
 import { GROUPS, shortName } from "./hubBlitz.js?v=12";
-import { SOLO, isSolo } from "./soloGames.js?v=2";   // Dec 23: a room can race a class game too (Crow's Nest)
+import { SOLO, isSolo } from "./soloGames.js?v=3";   // Dec 23: a room can race a class game too (Crow's Nest)
 import * as F from "./factCore.js?v=3";
-import * as Buddy from "./buddy.js?v=2";
+import * as Buddy from "./buddy.js?v=3";
 
 const POLL = 2500;
 /** What a room plays, in words: a game, or a Fact Blitz set. */
@@ -74,7 +74,7 @@ export function makeRooms(ctx) {
             if (r.st !== "lobby" && !r.in) { D.step = ""; D.code = ""; D.msg = "That game started without you."; return; }
             if ((r.st === "count" || r.st === "run") && r.at && !D.armed && r.at > Date.now() + D.off - 5e3) {
                 D.armed = true;
-                if (isSolo(r.set) && ctx.solos) ctx.solos[r.set].race(local(r.at), { live: (x) => ctx.call("rLive", Object.assign({ code: D.code }, x)), ask: () => ctx.call("room", { code: D.code }) }, done);
+                if (isSolo(r.set) && ctx.solos) ctx.solos[r.set].race(local(r.at), { sd: (Math.floor(r.at / 1000) % 2147483646) + 1, live: (x) => ctx.call("rLive", Object.assign({ code: D.code }, x)), ask: () => ctx.call("room", { code: D.code }) }, done);
                 else ctx.blitz.duel(r.set, local(r.at), done);
             }
         }
@@ -212,7 +212,7 @@ export function makeRooms(ctx) {
         view: () => (D.step === "make" ? makeView() : D.step === "join" ? joinView() : D.step === "room" ? roomView() : D.step === "results" ? resultsView() : null),
         active: () => !!D.step,
         /** Dec 22: straight to "make" or "join" (the 3D hall's machine for two). note: what the card would say, "The room closed." */
-        open(step) { if (D.step) return; D.step = step; D.msg = ""; D.typed = ""; ctx.redraw(); }, note: () => (D.step ? "" : D.msg),
+        open(step, set) { if (D.step) return; D.step = step; if (set) D.set = set; D.msg = ""; D.typed = ""; ctx.redraw(); }, note: () => (D.step ? "" : D.msg),
         busy: () => D.step === "room" || D.armed,
         leave: () => { if (D.step === "room" && !D.armed) leave(true); else if (D.step && D.step !== "room") { clearTimeout(D.timer); D.step = ""; } },
     };

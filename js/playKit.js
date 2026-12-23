@@ -23,7 +23,7 @@ export const SOUNDS = {   // [frequency, start s, length s, wave, volume, slide 
     start: [[523, 0, .12], [784, .12, .22]],
     win: [[523, 0, .14], [659, .14, .14], [784, .28, .14], [1047, .42, .5]],
     tap: [[880, 0, .06, "sine", .06]],
-    jump: [[330, 0, .1, "sine", .07, 560]], jump2: [[470, 0, .12, "sine", .07, 840]], boing: [[190, 0, .28, "sine", .11, 720]], land: [[150, 0, .09, "sine", .1, 80]],   // Dec 23: Crow's Nest
+    jump: [[330, 0, .1, "sine", .07, 560]], jump2: [[470, 0, .12, "sine", .07, 840]], boing: [[190, 0, .28, "sine", .11, 720]], land: [[150, 0, .09, "sine", .1, 80]], place: [[250, 0, .05, "triangle", .13, 150], [620, 0, .02, "square", .02]], dig: [[170, 0, .05, "triangle", .12, 90], [95, .03, .06, "sine", .1, 60]],   // Dec 23: Crow's Nest
 };
 /** The sound player. on(): whether sound is on right now. */
 export const makeSfx = (on) => function sfx(k) {

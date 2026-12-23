@@ -33,7 +33,7 @@ export function soloGame(U, m0, o) {
     function happen(ev) { const r = R.apply(S, ev, qs); if (r) { list.push(ev); keep(); } return r; }
     function save() {
         if (away) return; o.flush(); due = 0; if (!list.length || sentN === S.en) return; const tl = R.pack(base, list); sentN = S.en; cut = tl.n < S.en; saved = Date.now(); pending = pending || saved;
-        const out = { tl }; if (first) { out.lk = U.myLook(m); first = false; }
+        const out = { tl }; if (first) { out.lk = U.myLook(m); first = false; } if (o.more) o.more(out, over);   // more: something else to send along (Cloudstead's build)
         Promise.resolve(U.send(out)).then((ok) => { if (ok === false) { sentN = -1; tries++; } else { tries = 0; pending = 0; } }, () => { sentN = -1; tries++; });
     }
     /** Worth a save, but never two within 15 seconds: quick climbers would send twice as many. */
