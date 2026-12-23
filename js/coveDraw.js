@@ -51,12 +51,13 @@ export function makeField(cv) {
             else if (e.k === "home") homes.push({ x: e.x, y: e.y, t: 0, a: e.a }); else if (e.k === "ring") rings.push({ x: e.x, y: e.y, r: e.r, t: 0 }); else if (e.k === "leak") dim = 1; else if (e.k === "fire") kick[e.i] = 1;
         }); if (flash.length > 40) flash.splice(0, flash.length - 40);
     };
-    function tower(g, q, i, aim, on) {
+    function tower(g, q, i, aim) {
         const [t, x, y, lv] = q, look = Math.min(4, lv); let a, flip = false; const kk = kick[i] || 0;
         if (t === "m" || t === "p") { const d = aim == null ? 25 : (aim * 180) / Math.PI, up = -d, mir = Math.abs(up) > 90, u = mir ? (up > 0 ? 180 - up : -180 - up) : up, n = clamp(Math.round((90 - u) / 45), 0, 4); a = THINGS[t + look + "-" + n]; flip = mir; } else a = THINGS[t + look];
         g.fillStyle = "rgba(8,30,20,.28)"; g.beginPath(); g.ellipse(x + 4, y + 5, 25, 15, 0, 0, TAU); g.fill(); spr(g, a, x, y + 2, 1 + kk * 0.07, flip);
-        if (on !== false) { const s = signOf(t, lv).replace("|n| " + "−", "|n|−"); g.font = "800 14px " + FONT; const w = g.measureText(s).width + 10; g.fillStyle = "rgba(8,27,69,.88)"; pill(g, x, y + 22, w, 18); g.fill(); g.strokeStyle = TOWERS[t].c; g.lineWidth = 1.4; g.stroke(); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, x, y + 22.8); }
     }
+    /** What it does, under it. All of them after the towers, so none is covered. */
+    function sign(g, [t, x, y, lv]) { const s = signOf(t, lv).replace("|n| " + "−", "|n|−"); g.font = "800 14px " + FONT; const w = g.measureText(s).width + 10; g.fillStyle = "rgba(8,27,69,.88)"; pill(g, x, y + 22, w, 18); g.fill(); g.strokeStyle = TOWERS[t].c; g.lineWidth = 1.4; g.stroke(); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, x, y + 22.8); }
     function animal(g, c, t) {
         const a = ANIMALS[c.k], w = KIND[c.k].w, z = w / a[2], old = seen.get(c.id) || { x: c.p[0], face: 1 }, dx = c.p[0] - old.x; if (Math.abs(dx) > 0.25) old.face = dx > 0 ? 1 : -1; old.x = c.p[0]; seen.set(c.id, old);
         const bob = Math.sin(t * 5 + c.id * 1.7) * 1.6, x = c.p[0], y = c.p[1] + bob, hit = clamp(1 - (F.simT - c.hit) * 6, 0, 1); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, c.p[1] + w * 0.2, w * 0.52 + Math.sin(t * 4 + c.id) * 2, w * 0.17, 0, 0, TAU); g.stroke();
@@ -76,13 +77,13 @@ export function makeField(cv) {
         s.tw.forEach((q) => { if (!q || q[0] !== "h") return; const r = statOf("h", q[3]).r, u = (t * 0.45) % 1; g.strokeStyle = "rgba(220,245,248," + 0.5 * (1 - u) + ")"; g.lineWidth = 5; g.beginPath(); g.arc(q[1], q[2], r * u, 0, TAU); g.stroke(); });
         rings = rings.filter((r) => { r.t += dt * 1.9; if (r.t >= 1) return false; g.strokeStyle = "rgba(255,217,120," + (1 - r.t) + ")"; g.lineWidth = 6 * (1 - r.t) + 1; g.beginPath(); g.arc(r.x, r.y, r.r * r.t, 0, TAU); g.stroke(); return true; });
         /* everything that stands or swims, the farthest first */
-        const [lx, ly] = MAP.MAPS[s.m].lamp, all = []; s.tw.forEach((q, i) => { if (q) all.push([q[2], () => { kick[i] = Math.max(0, (kick[i] || 0) - dt * 7); tower(g, q, i, sim ? sim.aim[i] : null, s.signs); }]); }); if (sim) sim.cs.forEach((c) => all.push([c.p[1] + 2, () => animal(g, c, t)]));
+        const [lx, ly] = MAP.MAPS[s.m].lamp, all = []; s.tw.forEach((q, i) => { if (q) all.push([q[2], () => { kick[i] = Math.max(0, (kick[i] || 0) - dt * 7); tower(g, q, i, sim ? sim.aim[i] : null); }]); }); if (sim) sim.cs.forEach((c) => all.push([c.p[1] + 2, () => animal(g, c, t)]));
         all.push([ly + 12, () => { const a = THINGS.lamp, L = clamp(s.lamp, 0, 1), top = ly - 112; dim = Math.max(0, dim - dt * 1.6); spr(g, a, lx, ly + 12, 1); if (L > 0) { const R = 78 + 6 * Math.sin(t * 3), gr = g.createRadialGradient(lx, top, 4, lx, top, R); gr.addColorStop(0, "rgba(255,240,180," + 0.85 * L + ")"); gr.addColorStop(1, "rgba(255,220,120,0)"); g.globalCompositeOperation = "lighter"; g.fillStyle = gr; g.beginPath(); g.arc(lx, top, R, 0, TAU); g.fill(); g.globalCompositeOperation = "source-over"; } if (dim > 0) { g.fillStyle = "rgba(226,67,43," + dim * 0.35 + ")"; g.beginPath(); g.arc(lx, ly - 40, 74, 0, TAU); g.fill(); } }]);
-        all.sort((a, b) => a[0] - b[0]).forEach((x) => x[1]());
+        all.sort((a, b) => a[0] - b[0]).forEach((x) => x[1]()); if (s.signs !== false) s.tw.forEach((q) => { if (q) sign(g, q); });
         homes = homes.filter((h) => { h.t += dt * 1.1; if (h.t >= 1) return false; const a = ANIMALS[h.a], w = KIND[h.a].w * 0.8, u = h.t; g.globalAlpha = 1 - u; g.save(); g.translate(h.x, h.y - Math.sin(u * Math.PI) * 26); g.rotate(-u * 0.5); g.drawImage(A.animals, a[0], a[1], a[2], a[3], -w / 2, -w * 0.4, w, (a[3] * w) / a[2]); g.restore(); g.strokeStyle = "#fff"; g.lineWidth = 3 * (1 - u); g.beginPath(); g.ellipse(h.x, h.y + 6, 14 + 34 * u, 6 + 13 * u, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; return true; });
         if (sim) sim.shots.forEach((z) => { const c = TOWERS[z.t].c; g.fillStyle = "rgba(5,16,48,.4)"; g.beginPath(); g.arc(z.x, z.y + 2, 8, 0, TAU); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(z.x, z.y, 7.5, 0, TAU); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.6; g.stroke(); g.fillStyle = "#fff"; g.font = "800 13px " + FONT; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText({ m: "−", p: "+", d: "÷" }[z.t] || "", z.x, z.y + 0.5); });
         flash = flash.filter((f) => { f.t += dt * 5; if (f.t >= 1) return false; g.globalAlpha = 1 - f.t; g.strokeStyle = f.c; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 8 + 18 * f.t, 0, TAU); g.stroke(); g.globalAlpha = 1; return true; });
-        if (s.ghost) { g.globalAlpha = s.ghost.ok ? 0.92 : 0.5; tower(g, [s.ghost.t, s.ghost.x, s.ghost.y, 1], -9, null, false); g.globalAlpha = 1; }
+        if (s.ghost) { g.globalAlpha = s.ghost.ok ? 0.92 : 0.5; tower(g, [s.ghost.t, s.ghost.x, s.ghost.y, 1], -9, null); g.globalAlpha = 1; }
         floats = floats.filter((f) => { f.t += dt * 0.95; if (f.t >= 1) return false; const y = f.y - 24 * f.t, a = f.t < 0.7 ? 1 : (1 - f.t) / 0.3; g.globalAlpha = a; g.font = "800 " + (f.z ? 19 : 16.5) + "px " + FONT; const w = g.measureText(f.s).width + 16; g.fillStyle = f.z ? "rgba(242,179,61,.96)" : "rgba(8,27,69,.86)"; pill(g, f.x, y, w, f.z ? 28 : 24); g.fill(); g.fillStyle = f.z ? "#2A1E00" : "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(f.s, f.x, y + 1); g.globalAlpha = 1; return true; });
         if (seen.size > 200) seen.clear();
     };
