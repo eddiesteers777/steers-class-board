@@ -32,7 +32,7 @@ import { SHOWS } from "./cabScreens.js?v=8";   // every machine's show, and the 
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=6";
 import { cabArts } from "./hallArt.js?v=8";
 import { posters } from "./hallSigns.js?v=5";
-import { makePlaces } from "./hallPlace.js?v=5";
+import { makePlaces } from "./hallPlace.js?v=6";
 import { makeRig } from "./hallRig.js?v=5";
 import { makeGlow } from "./hallGlow.js?v=5";
 import { makeTickets } from "./hallTickets.js?v=9";
@@ -118,7 +118,7 @@ async function build(box, o, way) {
     const you = o.data.you || null, crew = makeCrew(T, { scene, mats, calm, land, home: { x: -84, z: 200 }, C }); ends.push(() => crew.end()); if (you) crew.dress(you);
 
     /* ---------- where you are ---------- */
-    const P = { x: HOME.x, z: HOME.z, y: EYE, yaw: HOME.yaw, pitch: HOME.pitch, vx: 0, vz: 0, fov: 0, sx: 0, sy: 0 }, keys = new Set(), stick = { x: 0, y: 0 }, set = { look: 1, wide: 66, jump: calm };   // fov 0: as wide as the student likes it
+    const P = { x: HOME.x, z: HOME.z, y: EYE, yaw: HOME.yaw, pitch: HOME.pitch, vx: 0, vz: 0, fov: 0, sx: 0, sy: 0 }, keys = new Set(), stick = { x: 0, y: 0 }, set = { look: 1, wide: 66, jump: calm, bob: !calm };   // fov 0: as wide as the student likes it
     let go = null, dock = null, near = null, mark = null, drag = null, stand = "spot", inside = "", low = 0;   // stand: where you are at a stop, "spot" up close or "win" further back while it pays out. low: how far the lights are down
     /* ---------- the rooms. All on one map, each starting where the hall's wall ends; R is the one you are in. What is behind a door is made the first time you
        come near it (the Wardrobe: js/ward3d.js, the path to the lighthouse: js/coast3d.js), so nobody waits for it on the way in ---------- */
@@ -176,12 +176,12 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { ward: async () => (await import("./ward3d.js?v=3")).openWard, coast: async () => (await import("./coast3d.js?v=3")).openCoast };
+    const OPEN = { ward: async () => (await import("./ward3d.js?v=4")).openWard, coast: async () => (await import("./coast3d.js?v=4")).openCoast };
     /** Make the room behind a door, once. Its first pictures are drawn a few at a time inside the hall's own (jobs), so nothing flickers. */
     function load(door) {
         return door.making || (door.making = (async () => {
             const make = await OPEN[door.id](); if (dead) throw new Error("left"); const rest = () => (o.manual ? Promise.resolve() : new Promise((r) => setTimeout(r, 0)).then(() => { if (dead) throw new Error("left"); }));
-            const w = await make(T, { ren, env: scene.environment, C, calm, you, store: !!you && you.tokens != null, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); } });
+            const w = await make(T, { ren, env: scene.environment, C, calm, you, store: !!you && you.tokens != null, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); }, hear: (what, k) => { if (o.hear) o.hear(what, k); } });
             if (dead) { w.end(); throw new Error("left"); } door.built = w; w.id = door.id; w.at = atOf(w.stops);
             if (!o.manual) {
                 const all = w.warm(), kinds = new Map(all.map((m) => [m.material.uuid + !!m.isInstancedMesh, m])), many = ren.getContext().getExtension("KHR_parallel_shader_compile"); for (const m of kinds.values()) { ren.compile(m, cam, w.scene); await rest(); }
@@ -359,9 +359,18 @@ async function build(box, o, way) {
         const want = inside === "in" || inside === "on" ? 1 : 0; if (low !== want) setLow(want > low ? Math.min(want, low + dt / 1.6) : Math.max(want, low - dt / 0.9));
     }
     cam.near = 5; cam.far = ways.some((w) => w.id === "coast") ? 12000 : 3400; cam.rotation.order = "YXZ";
-    function aim() { const e = cam.projectionMatrix.elements; cam.fov = P.fov || wideOf(); cam.aspect = aspect(); cam.position.set(P.x, P.y, P.z); cam.rotation.set(P.pitch, P.yaw, 0); cam.updateProjectionMatrix(); e[8] = -P.sx; e[9] = -P.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); }
+    /** The body under the eyes (QUEUE 355, Eddie: "how the body moves"): walking, the view dips a little with each step and sways a little side to side, a figure 8,
+        the way first person games do it (the side sway goes half as fast as the dip, and both grow with the walking speed). Only the camera moves: never where the student
+        is. Never while gliding, at a machine, with jumping on, or with Walk sway off in Comfort. Each footfall is a step sound, if sound is on (js/hallSound.js). */
+    const bob = { ph: 0, k: 0, y: 0, x: 0, foot: 0 };
+    function sway(dt) {
+        const sp = Math.hypot(P.vx, P.vz), on = set.bob && !set.jump && !go && !dock && !inside ? Math.min(1, sp / WALK) : 0; bob.k += (on - bob.k) * (1 - Math.exp(-8 * dt)); bob.ph += (sp * dt * Math.PI * 2) / 92;   // one sway each way every two steps, a step about every 46
+        const f = Math.floor(bob.ph / Math.PI); if (f !== bob.foot) { bob.foot = f; if (sp > WALK * 0.35 && o.footstep) o.footstep(R && R.under ? R.under(P.x, P.z) : R === HALL ? "tile" : "carpet", Math.min(1, sp / WALK)); }
+        bob.y = bob.k * 1.5 * (Math.cos(bob.ph * 2) - 1) * 0.5; bob.x = bob.k * 0.8 * Math.sin(bob.ph);
+    }
+    function aim() { const e = cam.projectionMatrix.elements; cam.fov = P.fov || wideOf(); cam.aspect = aspect(); cam.position.set(P.x + Math.cos(P.yaw) * bob.x, P.y + bob.y, P.z - Math.sin(P.yaw) * bob.x); cam.rotation.set(P.pitch, P.yaw, 0); cam.updateProjectionMatrix(); e[8] = -P.sx; e[9] = -P.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); }
     function draw(dt, quiet) {
-        if (!W) return; t += dt; aim(); glow.at(dock || ""); glow.step(dt); if (tap.on && !drag) { if (dock) cv.style.cursor = press(tap.x, tap.y) >= 0 ? "pointer" : ""; else { const h = hit(tap.x, tap.y); cv.style.cursor = h && (h.s || h.pet) ? "pointer" : "grab"; } tap.on = false; }
+        if (!W) return; t += dt; sway(dt); aim(); if (o.listen) o.listen(R === HALL ? "hall" : R.id, R.id === "coast" ? 1 : ajar().some((w) => w.id === "coast") ? 0.3 : 0);   // what can be heard from here (js/hallSound.js) glow.at(dock || ""); glow.step(dt); if (tap.on && !drag) { if (dock) cv.style.cursor = press(tap.x, tap.y) >= 0 ? "pointer" : ""; else { const h = hit(tap.x, tap.y); cv.style.cursor = h && (h.s || h.pet) ? "pointer" : "grab"; } tap.on = false; }
         const two = ajar(); for (const w of ways) { if (w.room && (R === w.room || two.includes(w))) w.room.tick(dt, t, P, { aspect: aspect(), here: R === w.room, low, dock: dock || "", near: near ? near.id : "", inside, trying: !!trying, calm: set.jump }); w.doors.step(dt); } if (R !== HALL && !two.length) { paintOut(dt, quiet, two); return; }
         // the tiles under you light up, like the waiting room
         tiles.spot(tiles.at(P.x, P.z), C.am, 0.5); tiles.tick(dt, t, calm); places.tick(t);
