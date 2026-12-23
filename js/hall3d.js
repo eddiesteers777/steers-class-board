@@ -32,7 +32,7 @@ import { SHOWS } from "./cabScreens.js?v=10";   // every machine's show, and the
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=7";
 import { cabArts } from "./hallArt.js?v=9";
 import { posters } from "./hallSigns.js?v=7";
-import { makePlaces } from "./hallPlace.js?v=11";
+import { makePlaces } from "./hallPlace.js?v=12";
 import { makeRig } from "./hallRig.js?v=7";
 import { makeGlow } from "./hallGlow.js?v=7";
 import { makeTickets } from "./hallTickets.js?v=11";
@@ -182,7 +182,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { ward: async () => (await import("./ward3d.js?v=9")).openWard, coast: async () => (await import("./coast3d.js?v=9")).openCoast };
+    const OPEN = { ward: async () => (await import("./ward3d.js?v=10")).openWard, coast: async () => (await import("./coast3d.js?v=10")).openCoast };
     /** Make the room behind a door, once. Its first pictures are drawn a few at a time inside the hall's own (jobs), so nothing flickers. */
     function load(door) {
         return door.making || (door.making = (async () => {

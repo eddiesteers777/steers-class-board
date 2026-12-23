@@ -17,11 +17,11 @@
 import * as G from "./shape3d.js?v=2";
 import { makeMats, geo } from "./kid3d.js?v=5";
 import { sheet, ground, stand, seen, halos } from "./hallKit.js?v=5";
-import { shade } from "./hallPlace.js?v=11";
+import { shade } from "./hallPlace.js?v=12";
 import { W, wardrobe } from "./hallStops.js?v=7";
-import { makeRoom } from "./wardRoom.js?v=9";
+import { makeRoom } from "./wardRoom.js?v=10";
 import { makeRacks } from "./wardRacks.js?v=5";
-import { makeShow } from "./wardShow.js?v=9";
+import { makeShow } from "./wardShow.js?v=10";
 import { around, through, look } from "./wardSee.js?v=5";
 const { merge, D2R, clamp } = G, tanD = (a) => Math.tan((a * D2R) / 2);
 /** Everywhere a student's eyes can be in here, or looking in from the hall (x, y, z), and the same places as the mirror sees them. */

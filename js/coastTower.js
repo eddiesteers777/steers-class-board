@@ -5,16 +5,17 @@
    tower(b, cats, uv) -> { bowls: [[x, y, z, lit]], solid, plants (places for them: [kind, x, z, high]), face } ; everything else goes into b, a bag() (js/coastSkin.js).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, ground, place } from "./coastSkin.js?v=1";
-import { HOME_R } from "./pathMap.js?v=1";
-import { IRON, BRASS, WARM, CREAM, dice, lantern, timber } from "./coastWalk.js?v=3";
+import { flat, tube, lathe, ell, ring, surf, ground, place } from "./coastSkin.js?v=2";
+import { HOME_R } from "./pathMap.js?v=2";
+import { IRON, BRASS, WARM, CREAM, dice, lantern, timber } from "./coastWalk.js?v=4";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G;
 const WHITE = rgb("#EDE8DE"), NAVY = rgb("#1E3E7E"), STONE = rgb("#A9A294"), SAND = rgb("#D3B88C"), ROCK = rgb("#857D72"), GLASS = rgb("#233A5C"), RED = rgb("#8E3B2C");
 /** Rock: a boulder with broken faces. */
 export function boulder(x, y, z, r, rnd, col = ROCK, [nu, nv] = [14, 10]) { const a = rnd() * 360, k = [0.8 + 0.4 * rnd(), 0.62 + 0.3 * rnd(), 0.8 + 0.4 * rnd()], ph = [rnd() * 9, rnd() * 9, rnd() * 9], cuts = Array.from({ length: 7 }, () => [G.unit([rnd() - 0.5, rnd() * 0.9 - 0.25, rnd() - 0.5]), 0.62 + 0.28 * rnd()]), c = mul(tint(col, SAND, 0.2 * rnd()), 0.8 + 0.35 * rnd());
     return ell([x, y, z], [r * k[0], r * k[1], r * k[2]], (u, v, p) => mul(c, 0.72 + 0.28 * smooth((p[1] - y) / r + 0.6)), { nu, nv, F: turned(WORLD, [rnd() * 14, a, rnd() * 14]), warp: (d, q) => { let m = 1 + 0.09 * Math.sin(d[0] * 5 + ph[0]) + 0.08 * Math.sin(d[2] * 6 + ph[1]) + 0.05 * Math.sin(d[1] * 9 + ph[2]); for (const [n, h] of cuts) { const s = G.dot(d, n) * m; if (s > h) m *= h / s + (1 - h / s) * 0.12; } return [q[0] * m, q[1] * m, q[2] * m]; } }); }
 
-export function tower(b, cats, uv) {
+export function tower(b, cats, uv, own = null) {   // own: a bag for the tower itself, apart from the ground it stands on
+    const all = b;
     const at = (a, d) => [Math.sin(a) * d, -Math.cos(a) * d], solid = [[0, 0, 170]], plants = [], rnd = dice(77), R = HOME_R, clear = (x, z, w = 92) => cats.every((c) => { const t = x * Math.sin(c.yaw) - z * Math.cos(c.yaw), s = Math.abs(x * Math.cos(c.yaw) + z * Math.sin(c.yaw)); return t < 0 || s > w; });
     // the island: turf, a sandy lip, then rock down into the water
     const spur = (a) => { const d = Math.atan2(Math.sin(a - Math.PI + 0.213), Math.cos(a - Math.PI + 0.213)) / 0.34; return Math.exp(-d * d * d * d); }, wob = (a) => 1 + 0.12 * spur(a) + 0.03 * Math.sin(a * 3 + 1) + 0.026 * Math.sin(a * 5 + 2.2) + 0.016 * Math.sin(a * 11 + 4), rows = [[0.5, -0.2], [0.62, 0], [0.8, 0.3], [0.9, -0.8], [0.955, -4.5], [0.99, -11], [1.02, -20], [1.055, -31], [1.09, -42], [1.13, -53], [1.2, -70], [1.32, -98]], nu = 120, Rw = (i, a) => R * rows[i][0] * (i < 3 ? 1 : wob(a));
@@ -24,6 +25,7 @@ export function tower(b, cats, uv) {
     { const f = flat(), P = (a, r, y) => [r * Math.sin(a), y, r * Math.cos(a)]; b.put("stone", lathe([0, 0, 0], [[236, -8], [236, 0.8], [232, 1.6], [226, 1.6], [226, 0.4], [150, 0.4]], mul(STONE, 0.62), { nu: 72 })); for (let r = 164, k = 0; r < 226; r += 20.6, k++) { const n = Math.round((TAU * (r + 10)) / 34); for (let i = 0; i < n; i++) { const a0 = ((i + (k % 2) / 2) * TAU) / n + 0.6 / r, a1 = ((i + 1 + (k % 2) / 2) * TAU) / n - 0.6 / r, r1 = r + 19.6, c = mul(tint(STONE, rnd() > 0.6 ? SAND : rgb("#8D929C"), 0.45 * rnd()), 0.86 + 0.3 * rnd()), y = 1.3 + 0.5 * rnd(), am = 0.7 / r; f.quad(P(a0 + am, r + 0.7, y), P(a1 - am, r + 0.7, y), P(a1 - am, r1 - 0.7, y), P(a0 + am, r1 - 0.7, y), c, { out: [0, 1, 0] }); for (const [p, q, ra, rb, o] of [[a0, a1, r, r + 0.7, -1], [a0, a1, r1, r1 - 0.7, 1]]) f.quad(P(p, ra, 0.4), P(q, ra, 0.4), P(q - am, rb, y), P(p + am, rb, y), mul(c, 0.8), { out: [Math.sin((p + q) / 2) * o, 1, Math.cos((p + q) / 2) * o] }); } } b.put("stone", f); }
 
     // the tower
+    if (own) b = own;
     const prof = [[150, 26], [138, 120], [116, 260], [104, 400], [94, 530], [88, 586]], rad = (y) => { for (let i = 1; i < prof.length; i++) if (y <= prof[i][1]) { const a = prof[i - 1], c = prof[i]; return mixN(a[0], c[0], (y - a[1]) / (c[1] - a[1])); } return 88; }, wall = (y0, y1, c, o = 0, kind = "brick") => { const n = Math.max(1, Math.round((y1 - y0) / 46)); b.put(kind, lathe([0, 0, 0], Array.from({ length: n + 1 }, (_, i) => { const y = mixN(y0, y1, i / n); return [rad(y) + o, y]; }), typeof c === "function" ? c : (u, v) => c, { nu: 64 })); }, band = (y, h, o, c, kind = "stone") => b.put(kind, lathe([0, y, 0], [[rad(y) - 1, 0], [rad(y) + o * 0.6, 0], [rad(y) + o, h * 0.2], [rad(y) + o, h * 0.72], [rad(y + h) + o * 0.4, h], [rad(y + h) - 1, h]], c, { nu: 64 }));
     b.put("stone", lathe([0, 0, 0], [[172, 0], [172, 12], [169, 15], [160, 16], [160, 24], [156, 27], [148, 28]], (u, v) => mul(STONE, 0.72 + 0.2 * v), { nu: 64 }));
     wall(27, 122, WHITE); wall(128, 258, NAVY); wall(264, 396, WHITE); wall(402, 528, NAVY); wall(534, 586, WHITE); for (const y of [121, 257, 395, 527]) band(y, 8, 3.4, mul(WHITE, 0.94));
@@ -55,10 +57,11 @@ export function tower(b, cats, uv) {
         const d = flat(); for (const s of [1, -1]) { d.beam([s * 43, 62, -150], WORLD, [6, 46, 13], WHITE, 1.2); d.beam([s * 49, 60, -168], turned(WORLD, [0, s * 14, 0]), [2, 41, 15], NAVY, 0.6); for (const y of [38, 78]) d.beam([s * 51.4, y, -168.6], turned(WORLD, [0, s * 14, 0]), [0.8, 14, 9.6], mul(NAVY, 1.25), 0.6); } d.beam([0, 113, -150], WORLD, [56, 6, 13], WHITE, 1.2); b.put("paint", d);
     }
     const face = surf(16, 8, (u, v) => [(0.5 - u) * 74, 20 + v * (66 + 21 * Math.cos((u - 0.5) * 3)), -150], [1, 1, 1], { round: false, flip: false, keep: "all" }); for (let i = 0; i < face.t.length / 2; i++) { face.t[i * 2] = uv.u0 + (uv.u1 - uv.u0) * (0.5 - face.p[i * 3] / 74); face.t[i * 2 + 1] = uv.v0 + ((uv.v1 - uv.v0) * (face.p[i * 3 + 1] - 20)) / 87; }
+    b = all;
     // a bowl of light by each path out: brighter the more of that path is ready
     const bowls = cats.map((c) => { const [x, z] = at(c.yaw + 0.27, R - 62), col = rgb(c.tint); solid.push([x, z, 26]); b.put("marble", lathe([x, 0, z], [[21, 0], [21, 4], [18, 6], [17, 12], [12, 15], [9, 20], [8, 38], [11, 42], [13, 43]], mul(WHITE, 0.86), { nu: 28 })); b.put("smooth", lathe([x, 42, z], [[9, 0], [13, 1.2], [20, 4], [26, 8.4], [30, 14], [31.6, 18.6], [33.4, 19], [34, 20], [33.4, 21], [31.4, 21.2], [30, 19], [27, 15.6], [0, 13]], mul(BRASS, 0.92), { nu: 48 })); b.put("lamp", ell([x, 58, z], [26, 3 + 11 * c.lit, 26], tint(col, [1, 1, 1], 0.1 + 0.3 * c.lit), { nu: 44, nv: 12 })); return [x, 64, z, c.lit]; });
     // where things grow: round trees and bushes on the turf, never on a way out
-    for (let i = 0, k = 0; i < 12 && k < 120; k++) { const [x, z] = at(rnd() * TAU, R * (0.66 + 0.2 * rnd())); if (!clear(x, z, 96) || bowls.some((q) => Math.hypot(q[0] - x, q[2] - z) < 60) || plants.some((q) => Math.hypot(q[1] - x, q[2] - z) < 62)) continue; plants.push([i % 4 === 3 ? "pine" : "tree", x, z, 84 + rnd() * 52]); solid.push([x, z, 46]); i++; }
+    for (let i = 0, k = 0; i < 12 && k < 120; k++) { const [x, z] = at(rnd() * TAU, R * (0.66 + 0.2 * rnd())); if (!clear(x, z, 96) || bowls.some((q) => Math.hypot(q[0] - x, q[2] - z) < (own ? 110 : 60)) || plants.some((q) => Math.hypot(q[1] - x, q[2] - z) < (own ? 118 : 62))) continue; plants.push([i % 4 === 3 ? "pine" : "tree", x, z, 84 + rnd() * 52]); solid.push([x, z, own ? 40 : 46]); i++; }   // own: My Path walks right round the island, so there is room between any two
     for (let i = 0, k = 0; i < 26 && k < 200; k++) { const [x, z] = at(rnd() * TAU, R * (0.57 + 0.32 * rnd())); if (!clear(x, z, 98) || bowls.some((q) => Math.hypot(q[0] - x, q[2] - z) < 44)) continue; plants.push(["bush", x, z, 13 + rnd() * 12]); i++; }
     void [GLASS, RED, CREAM, clamp]; return { bowls, solid, plants, face };
 }
