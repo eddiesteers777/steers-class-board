@@ -21,6 +21,6 @@ window.addEventListener("message", (e) => {
 /** Maya's cove, by the real rules (tools/arena/cove-bot.js). Her page would send this; here it goes straight across. */
 async function maya(mine) {
     const end = Date.now() + 5000 + 300e3, on = () => f === mine && Date.now() < end, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), s = VC.fresh(QS.length, SD, { big: 2, secs: 300 }); let r = SD * 7 + 3; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, hap = (e) => VC.apply(s, e, QS), say = async () => { if (f === mine) post({ t: "rivals", list: [{ nm: "Maya", v: s.sc, h: s.lb, l: s.wv, b: VC.writeCove(s), lk: "" }] }); };
-    await say(); await sleep(5000); await keeper({ s, qs: QS, acc: 0.75, qt: 16, wise: 0.9, rnd, hap, on, left: () => (end - Date.now()) / 1000, sleep, save: say, first: async (j) => { const b = VC.readBig(mineAt && mineAt.h), me = VC.readBig(s.lb); return !b || b.j !== j || !b.ok || b.ds > me.ds; } });
+    await sleep(2500); await say(); await sleep(2500); await say(); await keeper({ s, qs: QS, acc: 0.75, qt: 16, wise: 0.9, rnd, hap, on, left: () => (end - Date.now()) / 1000, sleep, save: say, first: async (j) => { const b = VC.readBig(mineAt && mineAt.h), me = VC.readBig(s.lb); return !b || b.j !== j || !b.ok || b.ds > me.ds; } });
 }
 menu();

@@ -178,7 +178,7 @@ export function mountCove(U, m0) {
         const stop = G.paused() || G.over || !!big, s = S0(); if (s.on && !sim && !stop) begin();   // a reload in the middle of a wave: it starts over
         if (!stop) { if (banner > 0) { banner -= dt; if (banner <= 0) sign.hidden = true; } if (sim) { acc = Math.min(acc + dt * sp, 0.2); while (acc >= S.DT && sim) { acc -= S.DT; sim.step(); if (sim.fx.length) { if (sim.fx.some((x) => x.k === "home")) U.sfx("hit", 0.9 + Math.random() * 0.3); if (sim.fx.some((x) => x.k === "leak")) { U.sfx("land"); bump(lm); } F.news(sim.fx, true); sim.fx = []; } if (sim.lost >= s.lt || sim.done()) finished(); } } if (rv && !two.hidden) { if (rv.sim) { rv.acc = Math.min((rv.acc || 0) + dt, 0.2); while (rv.acc >= S.DT) { rv.acc -= S.DT; rv.sim.step(); } if (rv.sim.fx.length) { F2.news(rv.sim.fx, false); rv.sim.fx = []; } if (rv.sim.done()) { rv.sim = null; rv.rest = 3; } } else if (rv.c.tw.length && (rv.rest -= dt) <= 0) rv.sim = S.makeSim(rv.m, S.waveOf((+rv.row[4] || 0) + 1, !!s.ng), rv.c.tw); } }
         F.draw({ m: R.coveOf(s), tw: s.tw, sim, dt: stop ? 0 : dt, lamp: s.dm ? 0 : clamp(s.lt - (sim ? sim.lost : 0), 0, R.LIGHT) / R.LIGHT, sel, ghost: hand ? ghost : null, signs: true });
-        if (!two.hidden && rv) F2.draw({ m: rv.m, tw: rv.c.tw, sim: rv.sim, dt: stop ? 0 : dt, lamp: rv.c.lt / R.LIGHT, sel: -1, ghost: null, signs: true });
+        if (!two.hidden) F2.draw({ m: rv ? rv.m : R.coveOf(s), tw: rv ? rv.c.tw : [], sim: rv && rv.sim, dt: stop ? 0 : dt, lamp: rv ? rv.c.lt / R.LIGHT : 1, sel: -1, ghost: null, signs: true });
         if (ts - paintAt > 220) { paintAt = ts; paint(); }
     }
     sound(); paint();
