@@ -4,7 +4,7 @@
    Everything goes into solid(kind, shape) and out.sign(shape), so a machine costs no draws of its own. All the soft shading is baked: into
    the colors here for the solid parts, and into the paint (js/hallArt.js) for the painted ones. */
 import * as G from "./shape3d.js?v=2";
-import { controls, DECK } from "./hallArt.js?v=6";
+import { controls, DECK } from "./hallArt.js?v=7";
 const { rgb, tint, light, dark, ell, tube, lathe, ring, place, turned, WORLD, mul, unit, add, sub, cross, D2R, TAU, smooth, clamp, mixN } = G;
 export const SLOT = { y: 33, z: 25.4, w: 15 };
 
@@ -164,6 +164,18 @@ export function topper(id, col) {
     } else if (id === "grid") {
         chunk(0, 13, 0, 13.6, 13.6, 1.7, 0.8, ink); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const x = (i - 1) * 8.7, y = 13 + (j - 1) * 8.7, open = (i === 1 && j === 1) || (i === 0 && j === 1) || (i === 1 && j === 0); if (open) { for (const s of [1, -1]) b.face([[x - s * 3.8, y - 3.8, s * 1.8], [x + s * 3.8, y - 3.8, s * 1.8], [x + s * 3.8, y + 3.8, s * 1.8], [x - s * 3.8, y + 3.8, s * 1.8]], tint(ink, c, 0.16)); } else chunk(x, y, 0, 3.9, 3.9, 3.5, 0.8, c); }
         for (const [x, y, k] of [[0, 13, white], [0, 4.3, amber], [-8.7, 13, amber]]) digit(1, x, y, 1.9, 0.8, k); pole(0, 26.4, 41); pennant(0, 41.2, amber, 0, 12, 9);
+    } else if (id === "mast") {   // the crow's nest: a round basket on its mast, a yard under it, a flag over it
+        const wood = rgb("#C98A4B"), pale = rgb("#FFE3C0"); add(lathe([0, 0, 0], [[0, -1], [4.6, -1], [4.8, 0.8], [2.3, 2.4], [1.9, 14], [1.7, 40], [0, 40.6]], (u, v) => mul(wood, 0.6 + 0.5 * v), { nu: 12 })); add(tube([[-17, 9.6, 0], [0, 10.4, 0], [17, 9.6, 0]], (t) => [1.5 - 0.5 * Math.abs(t - 0.5), 1.5 - 0.5 * Math.abs(t - 0.5)], wood, { nu: 8, nv: 8, caps: true }));
+        add(lathe([0, 16.4, 0], [[0, 0], [7.4, 0], [7.8, 0.8], [10.6, 10.4], [10.9, 11.6], [9.7, 11.8], [6.8, 1.6], [0, 1.4]], (u, v) => (v > 0.72 ? mul(wood, 0.45) : Math.round(u * 32) % 4 < 1 ? mul(wood, 0.6) : v > 0.6 ? pale : light(wood, 0.24)), { nu: 32 })); for (const [y, R] of [[19.4, 8.9], [25.2, 10.4]]) add(ring([0, y, 0], WORLD, R, 0.75, c, { nu: 6, nv: 32 }));
+        add(ell([0, 41.4, 0], [1.6, 1.6, 1.6], amber, { nu: 8, nv: 6 })); pennant(1, 40.4, c, 0, 15, 11); for (const [x, y] of [[-13.5, 4], [13.5, 2.4]]) chunk(x, y, 0, 4.6, 1.5, 3.4, 0.6, wood);   // planks to jump on
+    } else if (id === "glass") {   // a round window standing up, bright from both sides
+        const up = turned(WORLD, [90, 0, 0]), y = 20, brass = rgb("#E9B765"), K = [rgb("#FF6B8A"), rgb("#FFC94D"), rgb("#5BE0A5"), rgb("#7FE8FF")], at = (t, d, q) => [d * Math.sin(t + q), y + d * Math.cos(t + q)]; add(lathe([0, 0, 0], [[0, -1], [8.4, -1], [8.6, 0.8], [6.4, 2.2], [3.2, 3.4], [2.6, 5], [0, 5.2]], (u, v) => mul(brass, 0.45 + 0.5 * v), { nu: 18 }));
+        add(G.plate([0, 0, 0], WORLD, Array.from({ length: 28 }, (_, i) => at((-i * TAU) / 28, 14.6, 0)), 0.9, rgb("#2F6FD6"), { bevel: 0.1, ctr: [0, y] })); add(ring([0, y, 0], up, 15.4, 1.7, brass, { nu: 8, nv: 40 })); for (let i = 0; i < 8; i++) { const [a, d] = at((i * TAU) / 8 + 0.39, 15.4, 0); add(ell([a, d, 0], [0.9, 0.9, 2.1], dark(brass, 0.5), { nu: 6, nv: 5 })); }
+        for (let i = 0; i < 6; i++) { const t = (i * TAU) / 6, leaf = (t2, a, b2, k, col2, th) => { const m = (a + b2) / 2; add(G.plate([0, 0, 0], WORLD, [at(t2, a, 0), at(t2, m, -k), at(t2, b2, 0), at(t2, m, k)], th, mul(col2, 1.2), { bevel: 0.25, ctr: at(t2, m, 0) })); }; leaf(t + TAU / 12, 5, 13.4, 0.19, K[2 + (i % 2)], 2.2); leaf(t, 2.4, 11.6, 0.4, K[i % 2], 3); } add(ell([0, y, 0], [2.3, 2.3, 2.3], light(amber, 0.5), { nu: 10, nv: 7 }));
+    } else if (id === "stead") {   // an island in the air with a house on it
+        const dirt = rgb("#8A6A4A"), grass = rgb("#6CC05A"), wall = rgb("#F4E7C8"), roof = rgb("#5B82DA"), q = (x, y, z, k) => chunk(x * 4.6, y * 4.6 + 15.4, z * 4.6, 2.24, 2.24, 2.24, 0.4, k); add(lathe([0, 1, 0], [[0, 0], [1.8, 0.6], [4.6, 4], [8.2, 7], [12.6, 10.2], [14.6, 11.4], [14.8, 12.4], [13.8, 13.2], [0, 13.4]], (u, v) => (v > 0.62 ? mul(grass, 0.86 + 0.2 * ((Math.round(u * 20) % 3) / 2)) : mul(dirt, 0.55 + 0.6 * v + 0.12 * (Math.round(u * 20) % 2))), { nu: 20 }));
+        for (let y = 0; y < 2; y++) for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) if ((x || z) && !(x === 0 && z === 1 && y === 0)) q(x, y, z, y === 1 && ((x === 0) !== (z === 0)) ? rgb("#FFE08A") : wall); q(0, 0, 0.55, rgb("#7A4A24")); for (let x = -1.5; x <= 1.5; x++) for (let z = -1.5; z <= 1.5; z++) q(x, 2, z, roof); for (let x = -0.5; x <= 0.5; x++) for (let z = -0.5; z <= 0.5; z++) q(x, 3, z, light(roof, 0.18));
+        chunk(10.6, 16.6, 5, 0.9, 2.6, 0.9, 0.2, rgb("#7A4A24")); chunk(10.6, 21, 5, 3, 2.6, 3, 0.6, mul(leaf, 0.9)); for (const [x, y, z, r] of [[-15, 9, 6, 3], [-12, 8, 8, 3.8], [-8.6, 8.6, 9.4, 2.8], [13, 6.4, -7, 3.2], [9.8, 5.8, -9, 3.6]]) add(ell([x, y, z], [r, r * 0.8, r], white, { nu: 10, nv: 6 }));
     } else if (id === "duel") {   // two players, one high five. Player one (blue) has a cap, player two a bun and a hair band
         for (const s of [1, -1]) {
             const k = s > 0 ? sky : c, X = s * 10.4, one = s > 0, cream = mul(white, 1.05); add(lathe([X, 0, 0], [[0, -1], [6.6, -1], [7, 1], [6.2, 8], [4.6, 13], [2, 14.6], [0, 14.8]], (u, v) => mul(k, 0.55 + 0.5 * v), { nu: 14, rz: 0.72 })); add(ell([X, 20.4, 0], [6, 6, 5.8], light(k, 0.2), { nu: 14, nv: 9 }));

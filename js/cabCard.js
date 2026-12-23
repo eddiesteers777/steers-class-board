@@ -40,5 +40,5 @@ let scr = null, tried = 0;
 /** Paint the signs and start the screens. If the pictures don't load, the machines keep their plain signs and drawings. */
 export function dressCabs(lobby) {
     if (scr) { scr.dress(lobby); return; } if (Date.now() - tried < 20e3) return; tried = Date.now();
-    import("./cabScreens.js?v=6").then((m) => { scr = m; const l = lobby.isConnected ? lobby : document.querySelector(".ar-lobby"); if (l) m.dress(l); }).catch(() => {});
+    import("./cabScreens.js?v=7").then((m) => { scr = m; const l = lobby.isConnected ? lobby : document.querySelector(".ar-lobby"); if (l) m.dress(l); }).catch(() => {});
 }
