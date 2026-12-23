@@ -1,12 +1,12 @@
 // My Path from the student's side (Dec 22 2026; js/pathPage.js, js/path3d.js): the real hub page and the real server code
 // (functions-hub/hub.js) with a pretend class. In 3D, as the list, on Chromebook, tablet and phone sizes; how many times it
 // saves; the teacher's switch, the hours and a code reset while a student is in there; no wifi; and no 3D.
-// node tools/hub/share-scoring.mjs && node tools/hub/path-e2e.mjs [shots-dir] [visit,asides,list,switch,trouble,fits] [one size]
+// node tools/hub/share-scoring.mjs && node tools/hub/path-e2e.mjs [shots-dir] [visit,asides,across,list,switch,trouble,fits] [one size]
 import assert from "node:assert/strict";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 import { makeHub } from "../../functions-hub/hub.js"; import { fakeStore, UID, seed, T } from "./fixture.mjs"; import * as K from "../../functions-hub/core.js";
 const { chromium } = createRequire(import.meta.url)("playwright");
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.."), SHOTS = process.argv[2] && process.argv[2] !== "-" ? process.argv[2] : "", PARTS = (process.argv[3] || "visit,asides,list,switch,trouble,fits").split(","); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.."), SHOTS = process.argv[2] && process.argv[2] !== "-" ? process.argv[2] : "", PARTS = (process.argv[3] || "visit,asides,across,list,switch,trouble,fits").split(","); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let n = 0; const t00 = Date.now(), ok = (t) => { n++; console.log("ok " + n + " - " + t + "   [" + ((Date.now() - t00) / 1000).toFixed(0) + " s]"); };
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".json": "application/json" };
 const server = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
@@ -24,9 +24,10 @@ async function klass() {
     const s = (await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580", again: "2580" })).s; return { store, hub, link, calls, net, s, clock, prof: () => store.docs.get(base + "profiles/1st").kids["ava-r"] };
 }
 async function student(C, o = {}) {
-    const ctx = await browser.newContext({ viewport: { width: o.w || 1366, height: o.h || 768 }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.still ? "reduce" : "no-preference" }), page = await ctx.newPage(); page.setDefaultTimeout(25000);
+    const ctx = await browser.newContext({ viewport: { width: o.w || 1366, height: o.h || 768 }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.still ? "reduce" : "no-preference" }), page = await ctx.newPage(); page.setDefaultTimeout(90000);
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" })); await ctx.route(/\/js\/pathPage\.js/, (r) => (C && C.net.down === "page" ? r.abort() : r.fulfill({ contentType: "text/javascript", body: BODY })));
     page.on("pageerror", (e) => errs.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|WebGL|net::/.test(m.text())) errs.push(m.text().slice(0, 300)); });
+    if (o.webgl !== false) await page.addInitScript(() => { localStorage.setItem("anchor-3d", "force"); });   // these computers draw without a graphics chip
     if (o.webgl === false) await page.addInitScript(() => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, x) { return /webgl/.test(k) ? null : was.call(this, k, x); }; });
     if (C) {
         await ctx.route("https://us-central1-steers-class-board.cloudfunctions.net/hub", async (route) => {
@@ -99,7 +100,7 @@ async function trouble() {
     // the save fails: kept on the Chromebook, sent the next time
     await g.stop("8.5", 1); for (let i = 0; i < 3; i++) { await g.answer(true); await g.next(); } C.net.down = "arcade"; await page.waitForSelector("text=lamp lit"); await page.click(".mp-tool:last-child"); await page.waitForTimeout(700); assert.ok(!(C.prof().mp || {})["8.5"]); assert.match(await g.text(".hb-walk"), /1 lamp is lit/); C.net.down = ""; await page.reload(); await page.waitForSelector(".hb-views"); await wait(() => (C.prof().mp || {})["8.5"] === 1, "the kept stop"); assert.equal(C.prof().cl["8.5"].n, 3); ok("a save that doesn't get through waits on the Chromebook and goes in once, later");
     // the picture is lost, then the code is reset while she is inside
-    await g.tab(); await g.walkIn(); await page.evaluate(() => { window.__c = document.querySelector(".mp canvas"); __c.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext(); }); await wait(() => page.evaluate(() => { const c = document.querySelector(".mp canvas"); return c && c !== window.__c; }), "a new picture", 15000); await page.waitForSelector(".mp.ready"); await page.waitForTimeout(500);
+    await g.tab(); await g.walkIn(); await page.evaluate(() => { window.__c = document.querySelector(".mp canvas"); __c.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext(); }); await wait(() => page.evaluate(() => { const c = document.querySelector(".mp canvas"); return c && c !== window.__c; }), "a new picture", 90000); await page.waitForSelector(".mp.ready"); await page.waitForTimeout(500);
     await page.evaluate(() => document.querySelector(".mp canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()); await page.waitForSelector(".mp.flat"); assert.match(await g.text(".mp"), /as a list/); ok("a lost picture is set up again once, and after that the list takes over");
     await C.hub({ op: "tReset", per: "1st", nm: "Ava R." }, teacher); await page.evaluate(() => document.querySelector(".hb-sync").click()); await page.waitForSelector(".hb-names"); assert.equal(await g.has(".mp"), 0); assert.equal(await page.evaluate(() => document.body.classList.contains("mp-on")), false); await g.ctx.close(); ok("her code reset while she is inside: back to the names, nothing left over the page");
 }
@@ -119,5 +120,13 @@ async function fits() {
     }));
     ok("every screen fits a Chromebook, a tablet both ways and a phone: nothing off the side, covered or too small to tap");
 }
-const run = { visit, asides, list, switch: switches, trouble, fits }; for (const p of PARTS) await run[p]();
+/** My Path and the Arcade are one place: out of the lighthouse's big doors, over the boardwalk, and in at the Arcade's own door. */
+async function across() {
+    const C = await klass(), g = await student(C), { page } = g, prompt = (t) => page.waitForSelector(".mp-prompt:not(.off):has-text('" + t + "')"); await g.tab(); await g.walkIn(); const from = C.calls.length, facing = () => page.evaluate(() => { const D = __mp.P.debug, v = D.cam.getWorldDirection(D.cam.position.clone()); return -v.z; });
+    await page.evaluate(() => { const D = __mp.P.debug; D.put(0, D.lobby.exit.z + 40, Math.PI); }); await prompt("Walk out"); await g.shot("across-1-doors"); await page.keyboard.press("e"); await wait(() => page.evaluate(() => __mp.P.where === "world"), "outside"); assert.ok(await facing() > 0.8, "the Arcade is straight ahead"); await page.waitForTimeout(700); await g.shot("across-2-look-back"); assert.ok((await page.evaluate(() => __mp.P.debug.info())).calls > 10);
+    await page.click(".mp-tool:has-text('Map')"); await page.waitForSelector(".mp-tagb:has-text('Arcade')"); await page.click(".mp-tool:has-text('Close map')"); await page.evaluate(() => { __mp.P.debug.put(0, -1330, Math.PI); }); await prompt("Go in"); await page.waitForTimeout(500); await g.shot("across-3-arcade-door"); assert.deepEqual(C.calls.slice(from).map((c) => c.op).filter((x) => x !== "board" && x !== "game"), [], "the walk asks the server for nothing and saves nothing");
+    await page.keyboard.press("e"); await page.waitForSelector(".hl.ready", { timeout: 60000 }); assert.equal(await g.has(".mp"), 0); assert.equal(await page.textContent('.hb-view[aria-selected="true"]'), "Arcade"); await page.waitForTimeout(500); await g.shot("across-4-in-the-hall"); assert.match(await g.text(".hl-brand h1"), /Arcade hall/); assert.equal(g.ops("arcade").length, 0); ok("out of the lighthouse, across to the Arcade and in at its door, with nothing asked for or saved on the way"); await g.ctx.close();
+    const D = await klass(); await D.hub({ op: "tArcade", per: "1st", on: false }, teacher); const h = await student(D); await h.tab(); await h.walkIn(); await h.page.evaluate(() => { __mp.P.go("world", "arcade"); __mp.P.debug.put(0, -1330, Math.PI); }); await h.page.waitForTimeout(1200); assert.equal(await h.has(".mp-prompt:not(.off)"), 0); await h.shot("across-5-closed"); await h.ctx.close(); ok("with the Arcade off for the period its door offers nothing");
+}
+const run = { visit, asides, across, list, switch: switches, trouble, fits }; for (const p of PARTS) await run[p]();
 assert.deepEqual(errs, []); ok("no errors on the page"); await browser.close(); server.close(); console.log("My Path e2e: " + n + " passed");

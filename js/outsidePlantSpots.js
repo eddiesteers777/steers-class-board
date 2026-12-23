@@ -1,8 +1,8 @@
 /* Where the plants outside the Arcade stand (Dec 23 2026), for js/outsidePlants.js: the very spots where today's palms, trees, bushes and flowers stand on the Arcade's
    island (js/coastLand.js island()) and on the lighthouse's (js/pathIsles.js lighthouse()), and where grass can grow round them. On the lighthouse's own map (js/coastMap.js).
    Numbers only. spots(cats) -> the list for createPlants. meadow() -> its lawn. solids(cats) -> [[x, z, r]], what nobody walks through: the same as now. */
-import { landD, heightAt, HALLBOX, WARDBOX, PLAZA, PIER, LINE, WALK2, LONG } from "./coastMap.js?v=7";
-import { HOME_R } from "./pathMap.js?v=1";
+import { landD, heightAt, HALLBOX, WARDBOX, PLAZA, PIER, LINE, WALK2, LONG } from "./coastMap.js?v=8";
+import { HOME_R } from "./pathMap.js?v=2";
 /** How far either side of the door the island can be seen through it (js/coastLand.js SIDE). */
 const SIDE = 240, TAU = Math.PI * 2;
 /** Palms: [x, z, how tall, which way it leans]. Trees: [x, z, how tall, 0 the yellower green or 1 the bluer]. Tall: the ones that were pines. Bushes: [x, z, r, how high they stand], in the planters and under the Wardrobe's mirror. Flowers: [x, z, which color]. */

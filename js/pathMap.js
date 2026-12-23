@@ -17,6 +17,8 @@ import { ACAP, ACAP_FOR } from "../data/acap.js?v=1";
 import { LINKS } from "../data/stdLinks.js?v=2";
 
 export const HOME_R = 430, ISLE_R = 205, DECK_R = 74, WALK_W = 46;   // the lighthouse's island, an island, a fork in the boardwalk, half a boardwalk
+/** The part of the way round that belongs to the Arcade: straight ahead of the lighthouse's door the boardwalk goes to its island (js/coastMap.js), so no branch starts there. */
+export const ARCADE = (76 * Math.PI) / 180;
 /* A trail: its name, what stands on its islands (kind, js/pathIsles.js) and its tree: "1 > 2 > 3" one after another,
    "( )" what branches off the one before. */
 const TREES = {
@@ -57,13 +59,13 @@ export function mapFor(cls) {
     // the tree: home > a fork for each section > its trails > islands. w: how many ends a branch has, so wide branches get room.
     const cats = TREES[key].map((t) => { const c = bp.cats.find((x) => x.id === t.cat); return Object.assign({}, c, { tint: TINTS[t.cat], per: c.pts / (c.to - c.from + 1), trails: t.trails.map((r) => Object.assign({}, r, { stops: readTree(r.tree) })) }); });
     const kids = (r, n) => r.stops.filter((s) => s[1] === n).map((s) => s[0]), ends = (r, n) => { const k = kids(r, n); return k.length ? k.reduce((a, m) => a + ends(r, m), 0) : 1; };
-    const wide = (r) => kids(r, null).reduce((a, n) => a + ends(r, n), 0), PAD = 0.62, all = cats.reduce((a, c) => a + c.trails.reduce((q, r) => q + wide(r), 0) + PAD, 0), unit = (Math.PI * 2) / all, FORK = 830, FIRST = 1290, STEP = 600;
+    const wide = (r) => kids(r, null).reduce((a, n) => a + ends(r, n), 0), PAD = 0.5, all = cats.reduce((a, c) => a + c.trails.reduce((q, r) => q + wide(r), 0) + PAD, 0), unit = (Math.PI * 2 - ARCADE) / all, FORK = 850, FIRST = 1440, STEP = 600;
     const at = (a, r) => [Math.sin(a) * r, -Math.cos(a) * r];   // a = 0 is straight ahead from the lighthouse's door
     const walk = (p, q, pr, qr, bend, cat, codes) => {   // a boardwalk from the edge of one round place to the edge of the next, a little curved
         const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), m = [mx - (dz / l) * bend, mz + (dx / l) * bend], to = (c, r) => { const ex = m[0] - c[0], ez = m[1] - c[1], e = Math.hypot(ex, ez); return [c[0] + (ex / e) * (r - 16), c[1] + (ez / e) * (r - 16)]; };
         walks.push({ a: to(p, pr), mid: m, b: to(q, qr), cat, codes: codes || [] });
     };
-    let turn = -unit * (cats[0].trails.reduce((q, r) => q + wide(r), 0) + PAD) / 2;   // the first section is straight ahead
+    let turn = ARCADE / 2;   // the first section is the first one to the right of the way to the Arcade
     cats.forEach((c) => {
         const w = c.trails.reduce((q, r) => q + wide(r), 0), mid = turn + ((w + PAD) / 2) * unit, one = c.trails.length === 1; c.yaw = mid;
         const F = at(mid, FORK); decks.push({ cat: c.id, x: F[0], z: F[1], r: DECK_R }); walk([0, 0], F, HOME_R, DECK_R, 0, c.id, codesOf(c));
@@ -95,23 +97,25 @@ export function onWalk(w, t) { const u = 1 - t; return [u * u * w.a[0] + 2 * u *
  * solid: [[x, z, r]] things standing on them you walk round.
  * -> slide(p, dx, dz): move p that far and keep it on land; near(x, z): the island you're on, or null; way(a, b): places to walk
  *    through from one spot to another (the tree has one way), as [x, z] points.
+ * more: what else there is to stand on (the way back to the Arcade, js/coastMap.js BACK): { spots: [{ id, x, z, r, up (the id before it, or "home"), line: [[x, z]] from there to here }],
+ *    ways: [{ a, mid, b, half }], edge: nobody goes further than this toward -z }.
  */
-export function groundOf(map, solid = [[0, 0, 168]], me = 20) {
-    const rounds = [{ x: 0, z: 0, r: HOME_R, home: true }].concat(map.decks, map.isles), segs = [];
-    map.walks.forEach((w, k) => { for (let i = 0; i < 10; i++) { const a = onWalk(w, i / 10), b = onWalk(w, (i + 1) / 10); segs.push({ a, b, k }); } });
+export function groundOf(map, solid = [[0, 0, 168]], me = 20, more = null) {
+    const extra = more ? more.spots : [], rounds = [{ x: 0, z: 0, r: HOME_R, home: true }].concat(map.decks, map.isles, extra), segs = [];
+    map.walks.concat(more ? more.ways : []).forEach((w, k) => { for (let i = 0; i < 10; i++) { const a = onWalk(w, i / 10), b = onWalk(w, (i + 1) / 10); segs.push({ a, b, k, half: w.half || WALK_W }); } });
     /** How far (x, z) is off the land (0 on it), and the nearest spot on it. */
     function snap(x, z) {
         let best = Infinity, bx = 0, bz = 0;
         for (const q of rounds) { const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz), R = q.r - me; if (d <= R) return { d: 0, x, z }; if (d - R < best) { best = d - R; bx = q.x + (dx / d) * R; bz = q.z + (dz / d) * R; } }
         for (const s of segs) {
-            const ex = s.b[0] - s.a[0], ez = s.b[1] - s.a[1], l2 = ex * ex + ez * ez, t = Math.max(0, Math.min(1, ((x - s.a[0]) * ex + (z - s.a[1]) * ez) / l2)), px = s.a[0] + ex * t, pz = s.a[1] + ez * t, dx = x - px, dz = z - pz, d = Math.hypot(dx, dz), R = WALK_W - me * 0.6;
+            const ex = s.b[0] - s.a[0], ez = s.b[1] - s.a[1], l2 = ex * ex + ez * ez, t = Math.max(0, Math.min(1, ((x - s.a[0]) * ex + (z - s.a[1]) * ez) / l2)), px = s.a[0] + ex * t, pz = s.a[1] + ez * t, dx = x - px, dz = z - pz, d = Math.hypot(dx, dz), R = s.half - me * 0.6;
             if (d <= R) return { d: 0, x, z }; if (d - R < best) { best = d - R; bx = px + (dx / d) * R; bz = pz + (dz / d) * R; }
         }
         return { d: best, x: bx, z: bz };
     }
-    const out = (p) => { for (const [x, z, r] of solid) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), R = r + me; if (d < R) { const k = R / Math.max(d, 0.01); p.x = x + dx * k; p.z = z + (d < 0.01 ? R : dz * k); } } };
-    const node = new Map(); map.isles.forEach((i) => node.set(i.code, i)); map.decks.forEach((d) => node.set("@" + d.cat, d)); node.set("home", rounds[0]);
-    const up = (id) => { if (id === "home") return ""; if (id[0] === "@") return "home"; const i = node.get(id); return i.from || "@" + i.cat; };
+    const out = (p, ux = 0, uz = 0, h = 0) => { for (const [x, z, r] of solid) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), R = r + me; if (d < R) { const k = R / Math.max(d, 0.01); p.x = x + dx * k; p.z = z + (d < 0.01 ? R : dz * k); if (h && r < 60) { const nx = (p.x - x) / R, nz = (p.z - z) / R, side = uz * nx - ux * nz; if (Math.abs(side) < 0.35) { const s = (side < 0 ? -1 : 1) * h * 0.4; p.x -= nz * s; p.z += nx * s; } } } } };   // walked straight into: they slip round it
+    const node = new Map(); map.isles.forEach((i) => node.set(i.code, i)); map.decks.forEach((d) => node.set("@" + d.cat, d)); node.set("home", rounds[0]); extra.forEach((q) => node.set(q.id, q));
+    const up = (id) => { if (id === "home") return ""; const i = node.get(id); if (i.up) return i.up; if (id[0] === "@") return "home"; return i.from || "@" + i.cat; };
     const placeAt = (x, z) => { let b = "home", bd = Infinity; for (const [id, q] of node) { const d = Math.hypot(x - q.x, z - q.z) - q.r; if (d < bd) { bd = d; b = id; } } return b; };
     const walkOf = (kid) => { const q = node.get(kid), p = node.get(up(kid)); let best = null, bd = Infinity; map.walks.forEach((w) => { const d = Math.hypot(w.b[0] - q.x, w.b[1] - q.z) + Math.hypot(w.a[0] - p.x, w.a[1] - p.z); if (d < bd) { bd = d; best = w; } }); return best; };
     /* Across one round place without bumping into anything: a small grid of the free spots on it, the shortest way over it, and
@@ -120,7 +124,7 @@ export function groundOf(map, solid = [[0, 0, 168]], me = 20) {
     const gridOf = (id) => {
         if (grids.has(id)) return grids.get(id);
         const q = node.get(id), n = Math.ceil((q.r + 40) / CELL), w = n * 2 + 1, free = new Uint8Array(w * w), things = solid.filter(([a, b, r]) => Math.hypot(a - q.x, b - q.z) < q.r + r + 120).map(([a, b, r]) => [a, b, (r + me + 3) ** 2]), strips = segs.filter((s) => off(q.x, q.z, s) < q.r + 120);
-        const clear = (x, z) => things.every(([a, b, r2]) => (x - a) ** 2 + (z - b) ** 2 >= r2) && (Math.hypot(x - q.x, z - q.z) <= q.r - me || strips.some((s) => off(x, z, s) <= WALK_W - me * 0.6));
+        const clear = (x, z) => things.every(([a, b, r2]) => (x - a) ** 2 + (z - b) ** 2 >= r2) && (Math.hypot(x - q.x, z - q.z) <= q.r - me || strips.some((s) => off(x, z, s) <= s.half - me * 0.6));
         for (let i = 0; i < w * w; i++) free[i] = clear(q.x + ((i % w) - n) * CELL, q.z + (Math.floor(i / w) - n) * CELL) ? 1 : 0;
         const g = { q, n, w, free, clear }; grids.set(id, g); return g;
     };
@@ -137,9 +141,9 @@ export function groundOf(map, solid = [[0, 0, 168]], me = 20) {
         if (prev[B] < 0 && A !== B) return [b];
         const l = [b]; for (let k = B; k >= 0; k = prev[k]) l.unshift(spot(k)); l.unshift(a); const pts = []; let i = 0; while (i < l.length - 1) { let j = l.length - 1; while (j > i + 1 && !sees(l[i], l[j], clear)) j--; pts.push(l[j]); i = j; } return pts;
     }
-    const across = (kid, down) => { const w = walkOf(kid), l = []; for (let i = 0; i <= 6; i++) l.push(onWalk(w, i / 6)); return down ? l : l.reverse(); };
+    const across = (kid, down) => { const line = node.get(kid).line; if (line) return down ? line.slice() : line.slice().reverse(); const w = walkOf(kid), l = []; for (let i = 0; i <= 6; i++) l.push(onWalk(w, i / 6)); return down ? l : l.reverse(); };
     return {
-        snap, slide(p, dx, dz) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 6)); for (let i = 0; i < n; i++) { p.x += dx / n; p.z += dz / n; out(p); const s = snap(p.x, p.z); if (s.d > 0) { p.x = s.x; p.z = s.z; } } return p; },
+        snap, slide(p, dx, dz) { const far = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(far / 6)); for (let i = 0; i < n; i++) { p.x += dx / n; p.z += dz / n; out(p, dx / (far || 1), dz / (far || 1), far / n); const s = snap(p.x, p.z); if (s.d > 0) { p.x = s.x; p.z = s.z; } if (more && p.z < more.edge) p.z = more.edge; } return p; },
         near(x, z) { return map.isles.find((i) => Math.hypot(x - i.x, z - i.z) < i.r) || null; }, placeAt,
         /** The way on foot from (x, z) to a place ("home", "@PR", "8.4"), as points to walk through, round what stands on it. end: the spot to stop at there. */
         way(x, z, to, end) {
