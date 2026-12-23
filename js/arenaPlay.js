@@ -24,7 +24,7 @@ function wickLayout(wrap, m) {
     wrap.classList.add("arplaying"); document.body.classList.add("wkon");
     if (WKmod) { if (!m.wk) return; stopWick(); document.body.classList.add("wkon"); WK = WKmod.mountWick(U, m); wrap.append(WK.el); return; }
     wrap.append(U.el("section", "pcard")); wrap.lastChild.append(U.el("h1", null, "Loading the valley…"));
-    if (!WKload) WKload = import("./wickPlay.js?v=3").then((x) => { WKmod = x; S.screen = ""; U.redraw(); }, () => { WKload = null; U.ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; U.toast(U.ST.err, "bad"); });
+    if (!WKload) WKload = import("./wickPlay.js?v=4").then((x) => { WKmod = x; S.screen = ""; U.redraw(); }, () => { WKload = null; U.ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; U.toast(U.ST.err, "bad"); });
 }
 
 const S = {

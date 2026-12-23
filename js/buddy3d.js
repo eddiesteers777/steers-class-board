@@ -15,10 +15,10 @@
 import * as T from "./vendor/three.min.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
-import { makeKid, makeMats, makeCache, geo, setFrame } from "./kid3d.js?v=4";
-import { makeThing } from "./pets3d.js?v=3";
+import { makeKid, makeMats, makeCache, geo, setFrame } from "./kid3d.js?v=5";
+import { makeThing } from "./pets3d.js?v=4";
 import { rgb, dark, light, tint, lathe, ring, ell, plate, tube, merge, WORLD, TAU, smooth, clamp, turned } from "./shape3d.js?v=2";
-import { starPts, roundPts } from "./kid3d.js?v=4";
+import { starPts, roundPts } from "./kid3d.js?v=5";
 
 const HOME = -24;   // three-quarters: the way every character stands to begin with
 let S = null, mat = null, cache = null, lost = null, tier = 0, raf = 0;
@@ -44,11 +44,11 @@ function plinth(accent) {
     return { g, dispose() { own.forEach((x) => x.dispose()); if (g.parent) g.parent.remove(g); } };
 }
 /** An aura's floating bits (its glow stays behind, in css/hub.css): [shape, colors, how it moves, the light it throws]. */
-const AURA = {
+export const AURA = {
     "au-glow": ["ball", ["#9BD8FF", "#5FB4FF"], "rise", "#6FBEFF"], "au-leaf": ["leaf", ["#6BE38A", "#B6F27A", "#4CC38A"], "swirl", "#7CF0A4"], "au-fire": ["flame", ["#FFB02E", "#FF6A24", "#FFE27A"], "rise", "#FF8A3C"],
     "au-storm": ["bolt", ["#E6DCFF", "#B79CFF"], "swirl", "#A585FF"], "au-stars": ["star", ["#FFFFFF", "#FFE9A8", "#BFDFFF"], "swirl", "#A9C4FF"], "au-rain": ["ball", ["#FF5E7E", "#FFB347", "#FFE66D", "#6BE38A", "#5EC8FF", "#9B7BFF"], "swirl", "#FFFFFF"], "au-gold": ["star", ["#FFD76E", "#FFF1B0"], "rise", "#FFCB52"],
 };
-const BIT = {
+export const BIT = {
     ball: (c) => ell([0, 0, 0], [1.1, 1.1, 1.1], c, { nu: 10, nv: 8 }), star: (c) => plate([0, 0, 0], WORLD, starPts(2.2, 0.42), 0.7, c), leaf: (c) => ell([0, 0, 0], [1, 2.4, 0.3], c, { nu: 10, nv: 8, e: 1, ey: 1.4 }),
     flame: (c) => lathe([0, -1.6, 0], [[0, 0], [1.2, 0.8], [0.8, 2.2], [0, 4.2]], c, { nu: 8, soft: 2 }), bolt: (c) => plate([0, 0, 0], WORLD, [[0.6, 3], [-1.5, -0.4], [-0.2, -0.4], [-0.7, -3], [1.5, 0.6], [0.2, 0.6]], 0.5, c),
 };

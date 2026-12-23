@@ -3,7 +3,7 @@
    trophy case's), names (two titles), cone, pool, white, coin, sign and lamp (the gate's); paint(name, v): paint one again with new numbers }.
    Only what is standing gets a picture; with nothing standing the sheet stays empty. yourLights(ns, has) -> soft lights and glass, on the sheet for light.
    Everything here is the student's real data: it can be long, empty, zero or huge, so every line of words is made to fit before it is drawn. */
-import { fits } from "./hallSigns.js?v=3";
+import { fits } from "./hallSigns.js?v=4";
 import { item } from "./storeCore.js?v=2";
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2;
 const LT = "#B9D3EE", AM = "#F2B33D", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DEEP = "#0B2559", SOFT = "#4A5B7C", GOLD = [[0, "#FFD982"], [0.5, AM], [1, "#D98E1C"]];

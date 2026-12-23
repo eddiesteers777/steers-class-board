@@ -15,8 +15,8 @@
 import * as T from "./vendor/three.min.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
-import { makeCrowd, jog } from "./crowd3d.js?v=2";
-import { makeMats, geo } from "./kid3d.js?v=4";
+import { makeCrowd, jog } from "./crowd3d.js?v=3";
+import { makeMats, geo } from "./kid3d.js?v=5";
 import * as G from "./shape3d.js?v=2";
 const { D2R, TAU, smooth, clamp, mixN, rgb, dark, light, tint, WORLD, turned, frameOf, ell, tube, lathe, ring, surf, merge } = G;
 

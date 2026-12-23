@@ -12,7 +12,7 @@
    makeRig(ac) is the instrument and works on any audio context, so tools can render it to samples and measure it.
    makeSound() is what the game uses: the switch, the tab, and the start and stop of the rig.
 ========================================== */
-import { soundOn, setSound } from "./hubCelebrate.js?v=3";
+import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const step = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };

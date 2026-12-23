@@ -12,9 +12,9 @@
    character and its reflection, the soft shadows, and the sign; you.hd and you.hn (a crown, a balloon...) are one more shape and its reflection. */
 import * as Buddy from "./buddy.js?v=2";
 import * as G from "./shape3d.js?v=2";
-import { geo, KINDS, setFrame } from "./kid3d.js?v=4";
-import { makeCrowd } from "./crowd3d.js?v=2";
-import { makeThing, has3d } from "./pets3d.js?v=3";
+import { geo, KINDS, setFrame } from "./kid3d.js?v=5";
+import { makeCrowd } from "./crowd3d.js?v=3";
+import { makeThing, has3d } from "./pets3d.js?v=4";
 const { D2R, TAU, WORLD, rgb, tint, mul, light, lathe, ell, ring, tube, turned, merge, smooth, clamp, mixN } = G;
 
 /** big: how much bigger than in the Store. ahead: how far in front of you it keeps. lead: the same while it shows the way (any nearer and the bottom of the picture cuts it off). seat: how high it sits beside a stop, up where you are looking. parts: room for the moving parts of a pet, so most share one shader. */
@@ -27,13 +27,13 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /* ---------- a pet as one shape: every point knows which part it belongs to and how it shines ---------- */
 const fake = (kind) => ({ userData: { kind }, dispose() {} });   // only the kind of surface is wanted, not a material
 /** list: [matrix, [[kind (js/kid3d.js KINDS, or one of its own), shape], ...]] for each part. */
-function gather(T, list) {
+export function gather(T, list) {
     const N = [], M = [], all = []; list.forEach(([, shapes], i) => shapes.forEach(([kind, g]) => {
         const k = kind.rim ? kind : KINDS[kind] || KINDS.cloth, how = [255 * (k.basic ? 1 : k.roughness), 255 * (k.metalness || 0), k.basic ? 255 : 255 * (k.emit || 0), 255 * (k.rim || 0)].map(Math.round); all.push(g);
         for (let a = 0; a < g.p.length; a += 3) { N.push(i); M.push(...how); }
     })); const g = geo(T, merge(all)); g.setAttribute("aN", new T.BufferAttribute(new Float32Array(N), 1)); g.setAttribute("aM", new T.BufferAttribute(new Uint8Array(M), 4, true)); return g;
 }
-function coat(T, at) {
+export function coat(T, at) {
     const m = new T.MeshStandardMaterial({ vertexColors: true }); m.customProgramCacheKey = () => "hall-pet" + at.length; m.onBeforeCompile = (s) => {
         s.uniforms.uG = { value: at };
         s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute float aN;attribute vec4 aM;uniform mat4 uG[${at.length}];varying vec4 vM;`).replace("#include <beginnormal_vertex>", "mat4 gm=uG[int(aN+.5)];vM=aM;vec3 objectNormal=mat3(gm)*normal;").replace("#include <begin_vertex>", "vec3 transformed=(gm*vec4(position,1.)).xyz;");
@@ -42,9 +42,28 @@ function coat(T, at) {
     }; return m;
 }
 /** Something from the Store, taken apart: [[where a part is now, its shapes], ...], and the clock that moves the parts. */
-function apart(T, id) { const th = makeThing(T, fake, id), list = th.root.children.map((g) => [g.matrix, g.children.map((m) => { const b = m.geometry, a = (n) => b.getAttribute(n).array; return [m.material.userData.kind, { p: a("position"), n: a("normal"), c: a("color"), t: a("uv"), i: b.index.array }]; })]); th.tick(0.6);; return { list, tick: th.tick, moves: th.moves, top: 0 }; }
+export function apart(T, id) { const th = makeThing(T, fake, id), list = th.root.children.map((g) => [g.matrix, g.children.map((m) => { const b = m.geometry, a = (n) => b.getAttribute(n).array; return [m.material.userData.kind, { p: a("position"), n: a("normal"), c: a("color"), t: a("uv"), i: b.index.array }]; })]); th.tick(0.6);; return { list, tick: th.tick, moves: th.moves, top: 0 }; }
 /** How far a hat or hair stands over the head, so a crown or a halo floats clear of it: the same numbers as js/buddy3d.js LIFT. */
-const LIFT = (o) => ({ 1: 3, 2: 13, 3: 9, 5: 6, 6: 14, 7: 9 }[o.a] || (o.a === 0 || o.a === 4 ? { 1: 9, 2: 5, 4: 5 }[o.h] || 2 : 2));
+export const LIFT = (o) => ({ 1: 3, 2: 13, 3: 9, 5: 6, 6: 14, 7: 9 }[o.a] || (o.a === 0 || o.a === 4 ? { 1: 9, 2: 5, 4: 5 }[o.h] || 2 : 2));
+/** An arm up to hold what is in the hand, as on their page (js/kid3d.js "hold"). */
+export function holding(q) { const w = clamp(1 - Math.abs(q.rSh[2] + 4) / 60, 0, 1); q = Object.assign({}, q); q.rSh = [q.rSh[0] - 26 * w, q.rSh[1], q.rSh[2] - 16 * w]; q.rEl = [q.rEl[0] - 58 * w, q.rEl[1], q.rEl[2]]; return q; }
+/** Put what they wear on their head or hold where it goes on a body standing like b (js/kid3d.js bones). q: { id, held, at }. hop: LIFT of their look. Where: as in js/buddy3d.js. */
+export function onThem(q, b, hop, t) {
+    if (q.held) { const k = b.r, up = q.id === "ex-balloon"; setFrame(q.at, [0, 1, 2].map((n) => k.wr[n] - k.W[1][n] * 4.4 + k.W[2][n] * 0.8), up ? WORLD : turned(WORLD, [0, 0, 6]), up ? 0.92 : 0.98); }
+    else { const N = b.N, d = 26 + hop + 1.4 * Math.sin(t * 2.2); setFrame(q.at, [0, 1, 2].map((n) => b.head[n] + N[1][n] * d), turned(N, [q.id === "ex-halo" ? 8 : 4, t * 24, 0]), 0.94); }
+}
+/** Soft shadows and soft light, in one draw: flat(i, ...) one lying on a floor, up(i, ...) one standing in the air, shade(i, color, how strong) for one that is light and not shadow. n: how many. x: the mesh. */
+export function softs(T, scene, n) {
+    const white = new T.Color(), M = new T.Matrix4(), g = geo(T, G.surf(1, 1, (u, v) => [u - 0.5, v - 0.5, 0], [1, 1, 1], { round: false, flip: false })), k = new T.InstancedBufferAttribute(new Float32Array(n), 1), m = new T.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, side: T.DoubleSide,
+        vertexShader: "attribute float aK;varying vec2 p;varying vec3 q;varying float k;void main(){p=position.xy*2.;q=instanceColor;k=aK;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}",
+        fragmentShader: "varying vec2 p;varying vec3 q;varying float k;void main(){float s=1.-length(p);if(s<=0.)discard;float d=k*s*s*(3.-2.*s),g=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;gl_FragColor=vec4(q*s*s*s+vec3(.006,.014,.06)*d+g/200.*s,d);}" });
+    g.setAttribute("aK", k); const s = new T.InstancedMesh(g, m, n); s.frustumCulled = false; s.renderOrder = 5; M.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { s.setMatrixAt(i, M); s.setColorAt(i, white.setRGB(0, 0, 0)); } scene.add(s);
+    /** Flat on the floor at a, y, b; w across, d deep; k how dark. */
+    return { x: s, flat(i, a, y, b, w, d, dark) { M.set(w, 0, 0, a, 0, 0, 1, y, 0, -d, 0, b, 0, 0, 0, 1); s.setMatrixAt(i, M); k.array[i] = dark; k.needsUpdate = true; s.instanceMatrix.needsUpdate = true; },
+        /** Standing in the air, turned to yaw. */
+        up(i, a, y, b, w, yaw) { const c = Math.cos(yaw) * w, q = Math.sin(yaw) * w; M.set(c, 0, 0, a, 0, w, 0, y, -q, 0, 1, b, 0, 0, 0, 1); s.setMatrixAt(i, M); s.instanceMatrix.needsUpdate = true; },
+        shade(i, c, v) { s.setColorAt(i, white.setRGB(c[0] * v, c[1] * v, c[2] * v)); s.instanceColor.needsUpdate = true; }, end() { scene.remove(s); g.dispose(); m.dispose(); s.dispose(); } };
+}
 /** The helper for a student with no pet: a ship's lantern, adrift. Same shape of answer as makeThing, already taken apart. */
 function lantern(T, C) {
     const navy = tint(C.nv, C.bl, 0.62), deep = tint(C.nv, C.bl, 0.2), gold = light(C.am, 0.12), brass = { roughness: 0.3, rim: 0.45, emit: 0.7 }, hot = rgb("#FFF0C2"), body = [], core = [], hoop = [], put = (k, g, to = body) => to.push([k, g]);
@@ -63,22 +82,11 @@ function stool(C) {
 }
 
 export function makeCrew(T, x) {
-    const { scene, calm, C, me, land } = x, white = new T.Color(); let shiny = true, now = 0;
+    const { scene, calm, C, me, land } = x; let shiny = true, now = 0;
     const mirror = (m) => { const q = new T.Mesh(m.geometry, m.material); q.scale.y = -1; q.frustumCulled = false; q.renderOrder = -1; q.visible = false; scene.add(q); return q; };
 
     /* ---------- soft shadows (0 the pet's, 1 the character's) and the lantern's light (2 on the floor, 3 in the air), in one draw ---------- */
-    let soft = null; const M = new T.Matrix4();
-    function softs() {
-        const g = geo(T, G.surf(1, 1, (u, v) => [u - 0.5, v - 0.5, 0], [1, 1, 1], { round: false, flip: false })), k = new T.InstancedBufferAttribute(new Float32Array(4), 1), m = new T.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, side: T.DoubleSide,
-            vertexShader: "attribute float aK;varying vec2 p;varying vec3 q;varying float k;void main(){p=position.xy*2.;q=instanceColor;k=aK;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}",
-            fragmentShader: "varying vec2 p;varying vec3 q;varying float k;void main(){float s=1.-length(p);if(s<=0.)discard;float d=k*s*s*(3.-2.*s),g=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;gl_FragColor=vec4(q*s*s*s+vec3(.006,.014,.06)*d+g/200.*s,d);}" });
-        g.setAttribute("aK", k); const s = new T.InstancedMesh(g, m, 4); s.frustumCulled = false; s.renderOrder = 5; M.makeScale(0, 0, 0); for (let i = 0; i < 4; i++) { s.setMatrixAt(i, M); s.setColorAt(i, white.setRGB(0, 0, 0)); } scene.add(s);
-        /** Flat on the floor at a, y, b; w across, d deep; k how dark. */
-        soft = { flat(i, a, y, b, w, d, dark) { M.set(w, 0, 0, a, 0, 0, 1, y, 0, -d, 0, b, 0, 0, 0, 1); s.setMatrixAt(i, M); k.array[i] = dark; k.needsUpdate = true; s.instanceMatrix.needsUpdate = true; },
-            /** Standing in the air, turned to yaw. */
-            up(i, a, y, b, w, yaw) { const c = Math.cos(yaw) * w, q = Math.sin(yaw) * w; M.set(c, 0, 0, a, 0, w, 0, y, -q, 0, 1, b, 0, 0, 0, 1); s.setMatrixAt(i, M); s.instanceMatrix.needsUpdate = true; },
-            shade(i, c, v) { s.setColorAt(i, white.setRGB(c[0] * v, c[1] * v, c[2] * v)); s.instanceColor.needsUpdate = true; }, end() { scene.remove(s); g.dispose(); m.dispose(); s.dispose(); } };
-    }
+    let soft = null;
 
     /* ---------- the character ---------- */
     let crowd = null, kid = null, look = null, worn = null; const act = { m: "", at: 0, next: 6, n: 0, turn: 0, wait: 1, seen: false, met: false };
@@ -94,14 +102,12 @@ export function makeCrew(T, x) {
         const warm = (kind) => { const k = KINDS[kind] || KINDS.cloth; return k.basic ? kind : { roughness: k.roughness, metalness: 0.4 * (k.metalness || 0), emit: (k.emit || 0) + 0.5, rim: (k.rim || 0) + 0.1 }; };   // lit by the arch's bulbs, like the rest of them
         const list = Q.flatMap((q) => q.list.map(([w, parts]) => [w, parts.map(([kind, shape]) => [warm(kind), shape])])), at = list.map(() => new T.Matrix4()), g = gather(T, list), m = coat(T, at), mesh = new T.Mesh(g, m), root = new T.Matrix4().makeRotationY(me.yaw * D2R).setPosition(me.x, me.y, me.z), M2 = new T.Matrix4(); mesh.frustumCulled = false; scene.add(mesh); const twin = mirror(mesh); twin.visible = shiny; const hop = LIFT(kid.b.look);
         worn = { twin, held: !!L[1], set(b, t) { let i = 0; for (const q of Q) {
-            if (q.held) { const k = b.r, up = q.id === "ex-balloon"; setFrame(q.at, [0, 1, 2].map((n) => k.wr[n] - k.W[1][n] * 4.4 + k.W[2][n] * 0.8), up ? WORLD : turned(WORLD, [0, 0, 6]), up ? 0.92 : 0.98); }
-            else { const N = b.N, d = 26 + hop + 1.4 * Math.sin(t * 2.2); setFrame(q.at, [0, 1, 2].map((n) => b.head[n] + N[1][n] * d), turned(N, [q.id === "ex-halo" ? 8 : 4, t * 24, 0]), 0.94); }
-            q.tick(t); M2.multiplyMatrices(root, q.at.matrix); for (const [part] of q.list) at[i++].multiplyMatrices(M2, part);
+            onThem(q, b, hop, t); q.tick(t); M2.multiplyMatrices(root, q.at.matrix); for (const [part] of q.list) at[i++].multiplyMatrices(M2, part);
         } }, end() { scene.remove(mesh); scene.remove(twin); g.dispose(); m.dispose(); } };
     }
     /** Stand like this, with all they wear. */
     const pose = (q, t) => {
-        if (worn && worn.held) { const w = clamp(1 - Math.abs(q.rSh[2] + 4) / 60, 0, 1); q = Object.assign({}, q); q.rSh = [q.rSh[0] - 26 * w, q.rSh[1], q.rSh[2] - 16 * w]; q.rEl = [q.rEl[0] - 58 * w, q.rEl[1], q.rEl[2]]; }   // an arm up to hold it, as on their page (js/kid3d.js "hold")
+        if (worn && worn.held) q = holding(q);
         const b = kid.b.set(q, t); if (worn) worn.set(b, t);
     };
     const play = (name) => { if (calm || !kid || !Buddy.MOVES[name] || (act.m === name && now - act.at < 1)) return; act.m = name; act.at = now; act.next = now + 11; };
@@ -190,7 +196,7 @@ export function makeCrew(T, x) {
 
     return {
         dress(you) {
-            if (!you) return; if (!soft) softs(); const id = /^pe-/.test(you.pet || "") && has3d(you.pet) ? you.pet : "light"; if (!pet || pet.id !== id) { const again = !!pet; makePet(id); if (again && !calm) A.pop = 0; }
+            if (!you) return; if (!soft) soft = softs(T, scene, 4); const id = /^pe-/.test(you.pet || "") && has3d(you.pet) ? you.pet : "light"; if (!pet || pet.id !== id) { const again = !!pet; makePet(id); if (again && !calm) A.pop = 0; }
             const s = String(you.sign || "").trim(); if (s !== words) letter(s); const on = [you.look || "", you.hd || "", you.hn || ""]; if (me && (!kid || on.join("|") !== look)) { const again = !!kid; look = on.join("|"); dressKid(on[0]); wear(on[1], on[2]); pose(Buddy.poseAt("", 0, 1.2), 1.2); if (again) play("cheer"); }
         },
         play,

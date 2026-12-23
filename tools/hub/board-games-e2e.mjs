@@ -242,7 +242,7 @@ let nm = "";
     assert.equal(await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").count(), 0, "no best before a first Block Drop round");
     await shot(page, "2b-picker-bests");
     // every practice the picker offers is one the server takes
-    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=11")).GROUPS.flatMap((g) => g[1]));
+    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=12")).GROUPS.flatMap((g) => g[1]));
     assert.equal(keys.length, 15); for (const k of keys.concat(["golf", "bridge"])) assert.ok(K.okPractice(k), k + " is taken by the server");
     assert.equal(K.okPractice("pinball"), false);
     ok("one save takes Slope Golf and board rounds together, each at its own rate (" + want + " XP); the mode cards show the saved bests; every practice on the picker is one the server takes");

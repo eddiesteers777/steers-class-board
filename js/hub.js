@@ -41,18 +41,18 @@
 ========================================== */
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as H from "./hubWords.js?v=3";
-import * as Me from "./hubMe.js?v=6";
-import * as Hs from "./hubStyle.js?v=4";
-import * as Hl from "./hubLook.js?v=3";   // Dec 16: their character, changed in Make it yours
-import * as C3 from "./char3d.js?v=3";    // Dec 21: the character in real 3D, the drawing where a device can't
+import * as Me from "./hubMe.js?v=7";
+import * as Hs from "./hubStyle.js?v=5";
+import * as Hl from "./hubLook.js?v=4";   // Dec 16: their character, changed in Make it yours
+import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, the drawing where a device can't
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { makeArcade } from "./hubArcade.js?v=28";
+import { makeArcade } from "./hubArcade.js?v=29";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
-import * as Cel from "./hubCelebrate.js?v=3";      // Dec 16: level-up moments ("While you were away")
-import * as St from "./hubStore.js?v=4";           // Dec 17: tokens and the looks-only Store
+import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
+import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
 const $ = (id) => document.getElementById(id);
@@ -79,14 +79,30 @@ const svg = (k) => { const s = document.createElementNS("http://www.w3.org/2000/
 /* ---------- hub hours (Dec 17) ---------- */
 /** Are the extras open now? Open unless the teacher's hours say closed (?demo&closed / &noschool show them locked). */
 const extrasOpen = () => !S.hrs || S.hrs.open !== false;
+/** Dec 22: may they dress up now? Not while their teacher has the Wardrobe closed for this class (Students > Codes; the server sends wd: false). */
+const dressOpen = () => extrasOpen() && S.wd !== false;
+/** Closed while they were in it: put the Store and Make it yours away. What they had not saved goes back to how it was, and the reason gets the keyboard once the page has drawn (in the 3D hall, the hall says it). */
+function dressShut() { if (dressOpen() || !(S.studio || S.store)) return; if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); setTimeout(sayWhy, 60); }
+/** The class-game check carries the switch too (functions-hub op game), so a class already in the Arcade sees the doors close without reloading. */
+function takeWd(v) { if (typeof v !== "boolean" || S.wd === v || S.teach) return; S.wd = v; dressShut(); setTimeout(() => { if (S.step === "home") draw(); }, 0); }   // drawn once the check itself is over: the class game's Join button waits while one is going
+/* That check runs only while the Arcade is up. With Make it yours or the Store open anywhere else the page asks by itself, when it opens and
+   every 20 seconds until it closes; and a tap on a closed one asks again, so it opens without a reload once their teacher opens it. */
+let wdTimer = 0, wdAt = 0;
+async function askWd(tap) {
+    clearTimeout(wdTimer); if (DEMO || S.teach || S.step !== "home") return;
+    if ((tap || S.view !== "arcade") && document.visibilityState === "visible" && Date.now() - wdAt > 3e3) { wdAt = Date.now(); try { const r = await call({ op: "game", k: link, nm: S.nm, w: 1 }); takeWd(r && r.wd); } catch (e) { /* the server refuses a save while it's closed */ } }
+    clearTimeout(wdTimer); if (S.studio || S.store) wdTimer = setTimeout(askWd, 20e3);
+}
 const hm = (s) => { const m = /^(\d{2}):(\d{2})$/.exec(s || ""); if (!m) return ""; const h = +m[1]; return (h % 12 || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM"); };
 const noSchoolToday = () => !!S.hrs && /^(weekend|off|plan)$/.test(S.hrs.why || "");
 function hoursWords() {
+    if (extrasOpen()) return "Your teacher closed the Wardrobe for now, so the Store and Make it yours are closed.";
     if (noSchoolToday()) return "No school today, so the Arcade, My Path, Store and Make it yours are closed.";
     return "The Arcade, My Path, Store and Make it yours open during school hours, " + hm(S.hrs.s) + " to " + hm(S.hrs.e) + ".";
 }
 /** A locked extra was tapped: the hours line in the hero gives a small nudge (one place for the reason, no pop-up). */
-function nudgeHours() {
+function nudgeHours() { sayWhy(); if (S.wd === false && extrasOpen()) askWd(true); }
+function sayWhy() {
     S.hrsNote = Date.now(); const n = document.querySelector(".hb-hours");
     if (n) { n.classList.remove("nudge"); void n.offsetWidth; n.classList.add("nudge"); n.focus({ preventScroll: false }); }
 }
@@ -348,19 +364,19 @@ function homeCard() {
     if (S.made) words.append(el("p", "hb-made", "Your code is set. Use it every time you sign in."));
     const sync = btn("hb-sync", null, () => loadWork(true)); sync.append(svg("sync"), el("span", null, "Refresh")); sync.title = "Check for new work and stats";
     const tools = el("div", "hb-herobtns");
-    const open = extrasOpen();
-    const mine = btn("hb-mine" + (open ? "" : " locked"), null, () => (open ? openStudio() : nudgeHours())); mine.append(svg(open ? "brush" : "lock"), el("span", null, "Make it yours")); mine.title = open ? "Your character, colors, backgrounds, effects and stickers" : "Opens during school hours";
+    const hours = extrasOpen(), open = dressOpen();   // hours: the Arcade; open: the Store and Make it yours (a teacher can close those by themselves)
+    const mine = btn("hb-mine" + (open ? "" : " locked"), null, () => (open ? openStudio() : nudgeHours())); mine.append(svg(open ? "brush" : "lock"), el("span", null, "Make it yours")); mine.title = open ? "Your character, colors, backgrounds, effects and stickers" : extrasOpen() ? "Closed for now" : "Opens during school hours";
     if (!open) mine.setAttribute("aria-disabled", "true");
     tools.append(sync, mine);
     if (S.tk) {   // Dec 17: tokens; it opens the Store
-        const tb = St.tokenBtn(S.tk.n, () => (extrasOpen() ? openStore() : nudgeHours()));
+        const tb = St.tokenBtn(S.tk.n, () => (dressOpen() ? openStore() : nudgeHours()));
         if (!open) { tb.classList.add("locked"); tb.setAttribute("aria-disabled", "true"); tb.lastChild.textContent = "Store"; tb.append(svg("lock")); }
         tools.prepend(tb);
     }
     words.append(tools);
     if (!open) {   // Dec 17: hub hours. The reason, once, where the locked buttons are.
         const hl = el("p", "hb-hours" + (Date.now() - S.hrsNote < 1500 ? " nudge" : "")); hl.tabIndex = -1; hl.setAttribute("role", "status");
-        hl.append(svg(noSchoolToday() ? "lock" : "clock"), el("span", null, hoursWords() + " Your assignments are always open."));
+        hl.append(svg(noSchoolToday() || extrasOpen() ? "lock" : "clock"), el("span", null, hoursWords() + " Your assignments are always open."));
         words.append(hl);
     }
     const layer = el("div", "hs-layer" + (S.pv && S.pv.opts.edit ? " editing" : ""));
@@ -374,7 +390,7 @@ function homeCard() {
     // the Arcade shows unless the teacher turned it off for this period (Students > Codes; the server sends arc: false)
     // Dec 22: and for a class on the ACAP, the walk-around My Path (the server sends mp: false when the teacher turned it off)
     const walk = canWalk(), vtabs = [["work", "My work"]].concat(S.arc ? [["arcade", "Arcade"]] : [], S.path || walk ? [["path", "My path"]] : [], [["stats", "My stats"]]);
-    const shut = !open && !(S.arcade && S.arcade.inGame());   // a game already going finishes; its save still counts just after closing
+    const shut = !hours && !(S.arcade && S.arcade.inGame());   // a game already going finishes; its save still counts just after closing
     if (S.view === "path" && !S.path && !walk) S.view = "work";
     if (vtabs.length > 2) views.classList.add(vtabs.length === 4 ? "four" : "three");
     vtabs.forEach(([k, label]) => {
@@ -389,7 +405,7 @@ function homeCard() {
     if (S.view === "arcade") { wrap.append(shut ? lockedView("The Arcade") : arcade().view()); return finishHome(wrap); }
     if (S.view === "path") {
         if (walk && !open && !S.path) { wrap.append(lockedView("My Path")); return finishHome(wrap); }
-        if (walk) wrap.append(walkCard(open));
+        if (walk) wrap.append(walkCard(hours));
         if (S.path) wrap.append(Hp.pathView(S.path, { open: openStep, sample: DEMO, under: walk }));
         return finishHome(wrap);
     }
@@ -413,11 +429,12 @@ function homeCard() {
 }
 /* ---------- Make it yours (js/hubStyle.js), with their character first (js/hubLook.js) ---------- */
 const savedLk = () => Hl.lookOf(S.nm, S.me && S.me.lk);
-function openStudio(tab) {
-    if (S.studio || !extrasOpen()) return;
-    late3d();
+/** o: from the 3D Wardrobe (js/hallPage.js): { part (which tab of the character), only (these tabs), fit (its stage takes the dressing room's place) } */
+function openStudio(tab, o = {}) {
+    if (S.studio || !dressOpen()) return;
+    late3d(); S.fit = o.fit || null;
     S.studio = Hs.openStudio({
-        style: S.style, tab,
+        style: S.style, tab, part: o.part, only: o.only,
         char: { lk: savedLk(), me: Hl.earnedOf(S.me) },
         preview(style, opts) { S.pv = { style, opts }; if (S.step === "home") draw(); },
         previewLook(lk, o) { S.pvLk = lk; S.pvBack = !!(o && o.back); S.pvChar = !!(o && o.char); S.pvPart = (o && o.part) || "body"; showHeroLook(); studioRoom(); },
@@ -439,8 +456,9 @@ function openStudio(tab) {
             }
             out.style = S.style; return out;
         },
-        onClose() { S.studio = null; S.pv = null; S.pvLk = ""; S.pvBack = false; S.pvChar = false; C3.closeRoom(); Hs.applyStyle(S.style); if (S.step === "home") draw(); },
+        onClose() { S.studio = null; S.pv = null; S.pvLk = ""; S.pvBack = false; S.pvChar = false; C3.closeRoom(); Hs.applyStyle(S.style); fitDone(); if (S.step === "home") draw(); },
     });
+    askWd();
 }
 C3.onGone(() => { if (S.studio) S.studio.redraw(); if (S.store) S.store.redraw(); });   // Dec 22: 3D stopped with a panel open: its pictures are drawn again
 /** The 3D can finish loading after Make it yours or the Store is already open: show it there too. */
@@ -450,12 +468,12 @@ function setStyle(st) { S.style = st || null; myStyle.set(S.style); if (!S.studi
 /* ---------- tokens and the Store (Dec 17, js/hubStore.js) ---------- */
 function gotTokens(tk) {
     S.tk = { n: +tk.n || 0, e: +tk.e || 0, own: tk.own || [], on: tk.on || {}, h: tk.h || [] };
-    if (tk.got && tk.got.length) setTimeout(() => St.toast(tk.got, () => { openStore("earn"); if (S.store && document.body.classList.contains("hl-on")) draw(); }), 900);   // Dec 22: in the 3D hall the page draws, so the hall makes way and comes back after
+    if (tk.got && tk.got.length) setTimeout(() => St.toast(tk.got, dressOpen() ? () => { openStore("earn"); if (S.store && document.body.classList.contains("hl-on")) draw(); } : null), 900);   // Dec 22: in the 3D hall the page draws, so the hall makes way and comes back after. No Store button while it's closed
     if (S.store) S.store.redraw();
 }
-function openStore(tab) {
-    if (S.store || S.studio || !S.tk || !extrasOpen()) return;
-    late3d();
+function openStore(tab, fit) {
+    if (S.store || S.studio || !S.tk || !dressOpen()) return;
+    late3d(); S.fit = fit || null;
     const send = async (data) => {
         if (DEMO) { const { demoStore } = await import("./hubDemo.js?v=8"); return demoStore(S.tk, data, Me.meFacts(S.me).lv); }   // made-up page: nothing leaves this Chromebook
         const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
@@ -468,15 +486,19 @@ function openStore(tab) {
         buy: (id) => send({ op: "buy", id }),
         wear: (kind, id) => send({ op: "wear", kind, id }),
         changed(tk) { gotTokens(Object.assign({}, tk, { got: [] })); if (S.step === "home") draw(); },
-        room: (o) => C3.room(Object.assign({ lk: savedLk(), nm: S.nm, dress: St.dress }, o)),
-        onClose() { S.store = null; C3.closeRoom(); if (S.step === "home") draw(); },
+        room: (o) => bigRoom(Object.assign({ lk: savedLk(), nm: S.nm, dress: St.dress }, o)),
+        onClose() { S.store = null; C3.closeRoom(); fitDone(); if (S.step === "home") draw(); },
     });
+    askWd();
 }
+/** Their character, big: on the 3D Wardrobe's stage when it was opened from there (js/hallPage.js fit), else in the page's own dressing room. */
+const bigRoom = (o) => (S.fit ? S.fit.room(o) : C3.room(o));
+function fitDone() { const f = S.fit; S.fit = null; if (f) f.closed(); }
 /** The dressing room: their character, big, beside the open Character tab (only where it's real 3D; js/char3d.js). */
 function studioRoom() {
     if (!S.pvChar) { if (!S.store) C3.closeRoom(); return; }
     const on = (S.tk && S.tk.on) || {};
-    C3.room({ lk: S.pvLk || savedLk(), on, nm: S.nm, title: St.titleTag(on), part: S.pvPart, yaw: S.pvBack ? Hl.BACK_YAW : null, dress: St.dress });
+    bigRoom({ lk: S.pvLk || savedLk(), on, nm: S.nm, title: St.titleTag(on), part: S.pvPart, yaw: S.pvBack ? Hl.BACK_YAW : null, dress: St.dress });
 }
 /** The character, made once per sign-in, so it keeps moving between taps; a new look is put on it in place. */
 function heroChar() {
@@ -493,9 +515,9 @@ function showHeroLook() {
 }
 /** Tap the character to change it: opens Make it yours on the Character tab. */
 function heroBtn() {
-    const b = btn("hb-charbtn", null, () => { if (S.studio) return; if (!extrasOpen()) { nudgeHours(); return; } openStudio("char"); });
-    b.setAttribute("aria-label", "Change my character"); b.title = "Change my character";
-    const tag = el("span", "hb-dress"); tag.append(svg("shirt"));
+    const b = btn("hb-charbtn", null, () => { if (S.studio) return; if (!dressOpen()) { nudgeHours(); return; } openStudio("char"); });
+    const open = dressOpen(); b.setAttribute("aria-label", "Change my character"); b.title = open ? "Change my character" : "Closed for now"; if (!open) b.setAttribute("aria-disabled", "true");
+    const tag = el("span", "hb-dress"); tag.append(svg(open ? "shirt" : "lock"));
     b.append(heroChar(), tag);
     return b;
 }
@@ -507,13 +529,13 @@ function hallYou() {
         work: S.items.filter((x) => x.st !== "done").map((it) => { const w = H.statusWords(it), d = H.dueWords(it.due); return { id: it.code, t: it.t, ty: it.ty, due: d.text || w.text, dated: !!d.text, late: d.late, go: w.btn, code: H.needsBoardCode(it) }; }),
         path: !p ? null : { hold: !!p.paused, steps: p.paused ? [] : (p.steps || []).slice(0, 3).map((s, i) => { const w = Hp.stepWords(s); const done = s.st === "done"; return { id: s.c || "", done, t: w.title, n: i ? (i === 1 ? "Next" : "After that") : (done ? "Done: " : "Now: ") + w.label.toLowerCase() + (s.k === "back" && s.for ? " for " + s.for : ""), why: w.why, go: s.st === "go" ? "Keep going" : "Start", ready: !done && !!(s.c || DEMO) }; }) },
         stats: { lv: f.lv, xp: f.xp, coins: f.coins, games: f.games, next: n ? { t: n.l || n.k, pct: n.pct } : null },
-        tokens: S.tk ? S.tk.n : null, look: savedLk(), pet: on.pe || "", hd: on.hd || "", hn: on.hn || "",
+        tokens: S.tk ? S.tk.n : null, look: savedLk(), pet: on.pe || "", hd: on.hd || "", hn: on.hn || "", au: on.au || "", title: St.titleOf(on), me: Hl.earnedOf(S.me), shut: S.wd === false,
     };
 }
 /** Open one of them from the hall. The Store and Make it yours lie over this page, and the hall comes back when they close; a page view shuts the hall, with a way back (hallBack). */
-function hallOpen([k, v]) {
-    if (k === "studio") { openStudio("char"); if (S.studio) draw(); return ""; }
-    if (k === "store") { openStore(); if (S.store) draw(); return ""; }
+function hallOpen([k, v], fit) {   // fit: beside the 3D Wardrobe's stage, so the hall stays
+    if (k === "studio") { if (typeof v === "string") openStudio(v, { only: Hs.PAGE_TABS }); else openStudio("char", { part: v || 0, only: ["char"], fit }); if (S.studio && !fit) draw(); return S.studio && fit ? "fit" : ""; }
+    if (k === "store") { openStore("", fit); if (S.store && !fit) draw(); return S.store && fit ? "fit" : ""; }
     const it = k === "item" ? S.items.find((x) => x.code === v && x.st !== "done") : k === "step" && v ? ((S.path && S.path.steps) || []).find((x) => x.c === v) : null;
     if (it && !DEMO) { if (k === "item") openIt(it); else openStep(it); return "leaving"; }
     S.view = k === "view" ? v : k === "step" ? "path" : "work"; S.hallAt = S.view; if (S.view === "work") S.tab = "todo"; S.arcade.leave(); draw(); window.scrollTo(0, 0); if (S.view === "stats" && S.heroEl) Me.cheer(S.heroEl);
@@ -539,7 +561,7 @@ const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link
 async function openMyPath(flat) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) return;
     const nm = S.nm, a = arcade(); S.mpBusy = true; S.mpMsg = ""; draw(); let m = null;
-    try { [m] = await Promise.all([import("./pathPage.js?v=3"), pathCss()]); } catch (e) { m = null; }
+    try { [m] = await Promise.all([import("./pathPage.js?v=4"), pathCss()]); } catch (e) { m = null; }
     S.mpBusy = false; if (S.step !== "home" || S.nm !== nm || S.mypath) return;
     if (!m) { S.mpMsg = "My Path didn't load. Check the wifi and try again."; draw(); return; }
     const y = window.scrollY; a.path.walk(true);
@@ -590,7 +612,7 @@ function arcade() {
            server, so it reads almost nothing). join: put my name in its lobby (op join, one small write). */
         async game(join) {
             if (DEMO) return demoGame(join);   // made-up page: a pretend lobby that starts a few seconds after Join
-            if (!join) return call({ op: "game", k: link, nm: S.nm });
+            if (!join) { const r = await call({ op: "game", k: link, nm: S.nm }); takeWd(r && r.wd); return r; }
             const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
             return call({ op: "join", s: sv.s });
         },
@@ -603,7 +625,7 @@ function arcade() {
             return call(Object.assign({}, d, { op, s: sv.s }));
         },
         redraw: () => { if (S.step === "home") draw(); },
-        mine: { you: hallYou, open: hallOpen, over: () => !!(S.studio || S.store) },   // Dec 22: their own things in the 3D hall
+        mine: { you: hallYou, open: hallOpen, over: () => !!(S.studio || S.store) && !S.fit },   // Dec 22: their own things in the 3D hall
         news: () => celebrate("Nice playing"),   // Dec 22: back from the 3D hall, where a level-up card waits
         signedOut() { S.arcade = null; S.arcadeFor = ""; loadWork(); },   // Dec 22: their code was reset: the server says so again and the page goes back to the names
     });
@@ -662,7 +684,7 @@ function celebrate(kick) {
     if (!S.me || S.step !== "home" || S.studio || (S.arcade && S.arcade.playing())) return;   // Dec 21: never over a game in play; it shows the next time
     const news = Cel.checkIn(seenKey(), S.me);
     if (!news) return;
-    Cel.show({ kick, news, nm: S.nm, lk: savedLk(), onTry: () => openStudio("char"), onClose: () => { if (S.heroEl) Me.cheer(S.heroEl); } });
+    Cel.show({ kick, news, nm: S.nm, lk: savedLk(), onTry: dressOpen() ? () => openStudio("char") : null, onClose: () => { if (S.heroEl) Me.cheer(S.heroEl); } });
 }
 
 function finishHome(wrap) {
@@ -715,9 +737,9 @@ async function loadWork(shown) {
         const r = await call({ op: "work", s: sv.s });
         if (+r.now) S.skew = +r.now - Date.now();
         if (r.nm !== S.nm) S.hallAt = "";   // another student signed in from a second tab: no way back to a hall they were never in
-        Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, lb: r.lb || "", uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, mp: r.mp === true, at: Date.now(), err: "", hrs: r.hrs || null });
+        Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, lb: r.lb || "", uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, mp: r.mp === true, at: Date.now(), err: "", hrs: r.hrs || null, wd: r.wd !== false });
         hoursTimer();
-        if (!extrasOpen()) { if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); pathHours(); }   // the window just closed
+        dressShut(); if (!extrasOpen()) pathHours();   // the window just closed, or their teacher closed the Wardrobe
         setStyle(r.style);
         if (r.tk) gotTokens(r.tk);
         setTimeout(() => celebrate("While you were away"), 400);
@@ -745,6 +767,7 @@ async function start() {
     if (DEMO) {
         const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=8");
         Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (q.has("off")) S.path = null;   // ?demo&off: a teacher who isn't sending steps
+        if (q.has("wdoff")) S.wd = false;   // ?demo&wdoff: a teacher who closed the Wardrobe for this period
         if (q.has("walkoff")) S.mp = false;   // ?demo&walkoff: a teacher who turned My Path off for this period
         if (q.has("arcoff")) S.arc = false;   // ?demo&arcoff: a teacher who turned the Arcade off for this period
         // Dec 17: ?demo&closed (after school hours) and ?demo&noschool (a day off) show the extras locked

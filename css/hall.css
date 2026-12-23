@@ -123,6 +123,17 @@ body.hl-on .st-toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px));t
 .hl-chk input:checked{background:var(--am)}.hl-chk input:checked::before{transform:translateX(22px);background:#1B1300}
 .hl-keys{grid-template-columns:auto 1fr;gap:8px 14px!important;align-items:center;font-size:.9375rem}.hl-keys dt{display:flex;gap:4px}.hl-keys dd{font-weight:500;color:var(--soft)}
 
+/* ---------- the Wardrobe: trying things on. The page's own panel (css/hub.css .hs-panel) lies beside the stage, over this ---------- */
+.hl.fitting .hl-ui{opacity:0;visibility:hidden}
+.hl.fitting .hl-vig,.hl.ward.diving .hl-vig,.hl.ward.diving .hl-skip{opacity:0!important}
+.hl-tryon{position:absolute;left:max(28px,env(safe-area-inset-left,0px));top:calc(24px + var(--st));display:none;flex-direction:column;align-items:flex-start;gap:4px;max-width:min(24rem,calc(100% - 40px));padding:12px 18px;background:var(--glass);border:1px solid var(--line);border-radius:18px;pointer-events:none}
+.hl.fitting .hl-tryon{display:flex}
+.hl-tryon b{font:800 1.5rem/1.15 var(--show)}
+.hl-tryon span{font-weight:700;color:var(--am)}
+.hl-tryon small{font-size:.9375rem;font-weight:700}
+.hl-tryon em{font-style:normal;font-size:.9375rem;color:var(--soft)}
+@media(max-width:760px){.hl-tryon{left:12px;top:calc(10px + var(--st));padding:8px 14px}.hl-tryon b{font-size:1.25rem}.hl-tryon em{display:none}}
+
 /* ---------- the pad for walking by touch ---------- */
 .hl-pad{position:absolute;left:max(20px,env(safe-area-inset-left,0px));bottom:calc(24px + var(--sb));width:116px;height:116px;border-radius:50%;background:rgba(8,27,69,.55);border:2px solid var(--line);display:none;touch-action:none}
 .hl-pad i{position:absolute;inset:32px;border-radius:50%;background:var(--sky);opacity:.85}

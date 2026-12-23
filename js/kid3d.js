@@ -313,7 +313,7 @@ function glasses(o, put) {
         const D = around([0, 1, 0]); put("cloth", surf(64, 8, (u, v) => { const b = TAU * v; return headPt(D(mixN(52, 308, u) * D2R, Math.PI / 2 + 0.06 + 0.085 * Math.cos(b)), 1.2 + 0.7 * Math.sin(b)); }, dark(rgb("#4A3626"), 0.8), { round: false, flip: null }));
     }
 }
-export { starPts, roundPts };
+export { starPts, roundPts, hairShapes, hats, glasses, shirtArt, shoeShape, backItem };   // the pieces by themselves too: the Wardrobe's racks (js/wardRacks.js)
 
 /* ==========================================
    The body, clothes and putting it together (this part needs three.js, handed in as T).

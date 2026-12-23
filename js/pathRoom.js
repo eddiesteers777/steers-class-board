@@ -7,8 +7,8 @@
    No names, no numbers in here: the page (js/pathPage.js) writes those, so they stay sharp and can be read aloud.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat } from "./hallKit.js?v=3";
-import { boardwalk, STATES } from "./pathIsles.js?v=2";
+import { flat } from "./hallKit.js?v=4";
+import { boardwalk, STATES } from "./pathIsles.js?v=3";
 const { TAU, D2R, smooth, mixN, clamp, rgb, tint, dark, light, lathe, tube, ring, ell, surf, place, turned, WORLD, merge } = G;
 
 const R = 540, TOP = 430, AW = 0.168, SPRING = 128, RISE = 92;   // the room, how far round half an archway goes, and its shape

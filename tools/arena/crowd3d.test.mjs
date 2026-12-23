@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 const g2 = new Proxy({}, { get: (t, k) => (k in t ? t[k] : /^create.*Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => g2, addEventListener() {} }) };
-const T = await import("../../js/vendor/three.min.js"), C = await import("../../js/crowd3d.js"), B = await import("../../js/buddy.js?v=2"), G = await import("../../js/shape3d.js?v=2");
+const T = await import("../../js/vendor/three.min.js"), C = await import("../../js/crowd3d.js"), B = await import("../../js/buddy.js?v=3"), G = await import("../../js/shape3d.js?v=2");
 let n = 0; const ok = (name) => console.log("ok " + ++n + " - " + name), crowd = C.makeCrowd(T);
 /** Bend the mesh the way the graphics chip does and check where every point lands. */
 function check(b, name, low = -8, high = 175) {

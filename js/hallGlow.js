@@ -10,9 +10,9 @@
    piece in another. Shapes are worked out in the picture itself, so there are no hard edges, and nothing is sent again unless it changed.
    hallRig.js leaves how far the lights are down in scene.userData.low. */
 import * as G from "./shape3d.js?v=2";
-import { geo } from "./kid3d.js?v=4";
-import { whirl } from "./lobby3d.js?v=4";
-import { STOPS, DRESS, MATH, facing, isCab, midRow, X, Z } from "./hallStops.js?v=3";
+import { geo } from "./kid3d.js?v=5";
+import { whirl } from "./lobby3d.js?v=5";
+import { STOPS, DRESS, MATH, facing, isCab, midRow, X, Z } from "./hallStops.js?v=4";
 const { rgb, light, mixN, clamp, smooth } = G;
 /** Half as wide as a machine is. */
 const halfOf = (s) => (s.wide || 64) / 2;
@@ -106,7 +106,7 @@ export function makeGlow(T, o) {
         } else if (s.kind === "store" || s.kind === "case") {
             const shop = s.kind === "store", tall = shop ? 168 : 154, w = shop ? 73 : 71;
             floorFan(shop ? 30 : 17, 148, shop ? 124 : 116, [0.6, 0.18, 1.7], { v: shop ? 0.56 : 0.48 }); lay({ m: [s.x, tall / 2, Z - 9.7], a: E1, b: up, w: 2 * (w + 48), h: 2 * (tall / 2 + 48), k: [0, w - 3, tall / 2 - 3, 3], c, s: i, v: 0.36, back: 1 });   // out from the lit shelves, and on the wall round them
-        } else { floorFan(10, 130, 74, [0.6, 0.22, 1.7], { c: rich(SKY), v: 0.26 }); lay({ m: at(0, 86, -8), a: ax, b: up, w: 2 * (41 + 34), h: 2 * (85 + 34), k: [0, 35, 78, 6], c: AM, v: 0.2 }); }
+        } else if (s.kind !== "door") { floorFan(10, 130, 74, [0.6, 0.22, 1.7], { c: rich(SKY), v: 0.26 }); lay({ m: at(0, 86, -8), a: ax, b: up, w: 2 * (41 + 34), h: 2 * (85 + 34), k: [0, 35, 78, 6], c: AM, v: 0.2 }); }
     });
     // the hall itself: the neon on the walls, the strips along them, the two ring lamps
     const onWall = (k, y, z, w, h, reach, c, v, inside = 0) => lay({ m: [k * (X - 9.6), y, z], a: [0, 0, k], b: up, w: 2 * (w + reach), h: 2 * (h + reach), k: [inside, w, h, 0], c, v });
@@ -116,7 +116,7 @@ export function makeGlow(T, o) {
     const byDoor = [-1, 1].map((k) => STOPS.find((s) => s.yaw === 180 && s.x * k > 0)), low = [-1, 1].flatMap((k, j) => { const s = byDoor[j], a = s && Math.abs(s.x); return (s ? [[60, a - 72], [a + 72, X]] : [[60, X]]).map(([p, q]) => [(k * (p + q)) / 2, (q - p) / 2, 14.2, 22, LT, 0.15]); });   // the low strip stops where the Store or the case stands in front of it
     for (const [x, half, y, r, c, v] of [[0, X, 204, 30, AM, 0.16], ...low]) lay({ m: [x, y, Z - 9.6], a: E1, b: up, w: 2 * (half + r), h: 2 * (1 + r), k: [1, half, 1, 0], c, v });   // the doors are between the two low ones
     for (const z of [-180, 316]) { lay({ m: [0, 283.1, z], a: E1, b: E3, w: 460, h: 460, k: [-2, 0.1, 0.5, 0], c: AM, v: 0.22 }); lay({ m: [0, 0.12, z], a: E1, b: E3, w: 430, h: 430, k: [-2, 0.1, 0.4, 0], c: light(AM, 0.25), v: 0.13 }); }   // on the ceiling over it, and softly on the floor
-    lay({ m: [0, 92, Z - 10.6], a: E1, b: [0, -1, 0], w: byDoor[0] || byDoor[1] ? 182 : 250, h: 150, k: [-1, 0.36, 0.04, 1.3], c: light(AM, 0.2), v: 0.17 }); lay({ m: [0, 0.12, Z - 64], a: E1, b: E3, w: 260, h: 128, k: [-1, 0.5, 0.1, 1.4], c: light(AM, 0.2), v: 0.26 });   // the lamp over the doors: down them, and out across the floor
+    if (!STOPS.some((s) => s.kind === "door")) lay({ m: [0, 92, Z - 10.6], a: E1, b: [0, -1, 0], w: byDoor[0] || byDoor[1] ? 182 : 250, h: 150, k: [-1, 0.36, 0.04, 1.3], c: light(AM, 0.2), v: 0.17 }); lay({ m: [0, 0.12, Z - 64], a: E1, b: E3, w: 260, h: 128, k: [-1, 0.5, 0.1, 1.4], c: light(AM, 0.2), v: 0.26 });   // the lamp over the doors: down them, and out across the floor
     // today's pick: soft light in the air from the lamp that hallPlace.js hangs over it, a clean pool on the floor, and a brighter bulb
     const P = STOPS.find((s) => s.id === pick), beam = [];
     if (P) { const warm = light(AM, 0.35), top = 261, tall = 420, [e, f] = facing(P.yaw), b = [-e * 0.2, -0.98, -f * 0.2]; /* it leans back from the lamp, so it goes behind the screen, not through it */ beam.push(lay({ m: [P.x + (b[0] * tall) / 2, top + (b[1] * tall) / 2, P.z + (b[2] * tall) / 2], a: E1, b, w: 176, h: tall, k: [-3, 0.15, 0.05, 1.3], c: rich(warm), v: 0.66 }), lay({ m: [P.x, 1.2, P.z], a: E1, b: E3, w: 226, h: 226, k: [-2, 0.62, 0.72, 0], c: rich(warm), v: 0.4 }), lay({ m: [P.x, top + 1, P.z], a: E1, b: up, w: 70, h: 70, k: [-4, 0, 0, 3], c: warm, v: 0.66 })); }

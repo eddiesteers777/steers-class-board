@@ -55,6 +55,7 @@ export const httpsCallable = (f, name) => async (data) => {
 };` }));
 await ctx.addInitScript(() => { try { localStorage.setItem("anchorboard-codes-period", "1st"); } catch (e) { /* ok */ } });
 const page = await ctx.newPage();
+await page.addInitScript(() => { const every = window.setInterval.bind(window); window.setInterval = (f, ms, ...a) => { if (ms === 20e3) window.__every = f; return every(f, ms, ...a); }; });   // the page's own 20-second refresh, on demand
 const errs = []; page.on("pageerror", (e) => errs.push(e.message));
 await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
 const shot = async (name, el) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await (el ? page.locator(el) : page).screenshot({ path: path.join(SHOTS, name + ".png") }); };
@@ -164,6 +165,39 @@ await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw").getAt
 assert.equal(store.docs.get("hubTeach/" + UID).arcAllOff, false);
 ok("the all-classes leaderboard switch turns off and on, stays after a reload, and keeps the links");
 
+/* ---------- the Wardrobe switch (Dec 22): the Store and Make it yours, open or closed for this period ---------- */
+{
+    const card = page.locator(".cdWard"), wsw = card.locator(".cdSw"), st = card.locator(".cdArcSt"), msg = card.locator(".cdWardMsg"), rec = () => store.docs.get("hubTeach/" + UID);
+    const is = (v) => page.waitForFunction((x) => { const b = document.querySelector(".cdWard .cdSw"); return b && !b.disabled && b.getAttribute("aria-checked") === x; }, String(v));
+    await is(true); assert.equal(await page.evaluate(() => document.querySelector(".cdWard").previousElementSibling.className), "cdArc", "right after the Arcade's card");
+    assert.deepEqual([await wsw.getAttribute("role"), await wsw.getAttribute("aria-label")], ["switch", "Wardrobe for 2nd period"]);
+    assert.match(await card.textContent(), /can't open the Store or Make it yours, but their games and their work stay open/); assert.equal(await st.textContent(), "Open for 2nd period"); assert.equal(await msg.isHidden(), true); assert.equal(rec().wardOff, undefined);
+    await shot("9-wardrobe-open", ".cdWard");
+    // the keyboard: Space closes it and the switch keeps the keyboard
+    await wsw.focus(); await page.keyboard.press("Space"); await is(false);
+    assert.match(await st.textContent(), /^Closed for 2nd period\. .*within about half a minute\.$/); assert.deepEqual(rec().wardOff, { "2nd": true }); assert.ok(rec().links["2nd"]); assert.equal(rec().arcAllOff, false);
+    assert.equal(await page.evaluate(() => document.activeElement === document.querySelector(".cdWard .cdSw")), true); assert.equal(await page.locator(".cdArc > .cdSw").getAttribute("aria-checked"), "true", "the Arcade stays on");
+    await shot("9-wardrobe-closed", ".cdWard");
+    assert.deepEqual(await wsw.evaluate((b) => b.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id).className)), ["cdArcSt", "cdWardMsg"], "what it says is read with the switch");
+    // every switch on the page keeps the keyboard, after a save and when the page draws itself again; nothing takes it back from somewhere else
+    const arc = page.locator(".cdArc > .cdSw"), on = () => page.evaluate(() => (document.activeElement.classList.contains("cdSw") ? document.activeElement.getAttribute("aria-label") : "")), arcIs = (v) => page.waitForFunction((x) => { const b = document.querySelector(".cdArc > .cdSw"); return !b.disabled && b.getAttribute("aria-checked") === x; }, String(v));
+    await arc.focus(); await page.keyboard.press("Space"); await arcIs(false); assert.equal(await on(), "Arcade for 2nd period");
+    assert.match(await card.textContent(), /can't open the Store or Make it yours, but their work stays open\./, "with the Arcade off it doesn't say the games are open"); assert.equal(await wsw.getAttribute("aria-checked"), "false"); await page.keyboard.press("Space"); await arcIs(true); assert.equal(await on(), "Arcade for 2nd period"); assert.match(await card.textContent(), /but their games and their work stay open\./);
+    const again = async () => { const old = await arc.elementHandle(); await page.evaluate(() => window.__every()); await page.waitForFunction((b) => !b.isConnected, old); };
+    await wsw.focus(); await again(); assert.equal(await on(), "Wardrobe for 2nd period", "the 20-second refresh"); await page.evaluate(() => document.activeElement.blur()); await again(); assert.equal(await on(), "");
+    // from the server after a reload, and only this period
+    await page.reload(); await page.waitForSelector(".cdWard"); await is(false);
+    const per = async (p) => { await page.locator("#periodTabs button", { hasText: p }).evaluate((b) => b.click()); await page.waitForFunction((x) => document.querySelector(".cdWard .cdSw").getAttribute("aria-label") === "Wardrobe for " + x + " period", p); };
+    await per("1st"); await is(true); assert.equal(await st.textContent(), "Open for 1st period"); await per("2nd"); await is(false);
+    // a save that fails: the switch goes back and says so, on this period only; the next try works and the words go away
+    await page.route("**/__hub", (r) => (/"tWard"/.test(r.request().postData() || "") ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ error: { code: "unavailable", message: "no" } }) }) : r.fallback()));
+    await wsw.click(); await page.waitForFunction(() => /Didn't save/.test(document.querySelector(".cdWard .cdWardMsg").textContent)); await is(false);
+    assert.equal(await msg.textContent(), "Didn't save, so it's still closed. Couldn't reach the student codes server. Try again in a minute."); assert.equal(await msg.getAttribute("aria-live"), "polite"); assert.match(await st.textContent(), /^Closed for 2nd period/); assert.deepEqual(rec().wardOff, { "2nd": true }); assert.equal(await page.locator(".cdErr").count(), 0);
+    await shot("9-wardrobe-failed", ".cdWard"); await per("1st"); assert.equal(await msg.isHidden(), true); await per("2nd");
+    await page.unroute("**/__hub"); await wsw.click(); await is(true); assert.equal(await msg.isHidden(), true); assert.equal(await st.textContent(), "Open for 2nd period"); assert.deepEqual(rec().wardOff, {});
+    if (SHOTS) { await shot("9-wardrobe-page"); await page.setViewportSize({ width: 390, height: 844 }); await shot("9-wardrobe-phone", ".cdWard"); assert.ok(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), "no sideways scroll on a phone"); await page.setViewportSize({ width: 1280, height: 900 }); }
+}
+ok("the Wardrobe switch: open by default, closes and opens for this period only, by keyboard too, stays after a reload, and a save that fails puts it back and says so");
 /* ---------- Assign a dive (Dec 22): one standard for this period's Depth Finder ---------- */
 await page.waitForFunction(() => document.querySelectorAll(".cdDiveRow option").length > 5); const dvRow = page.locator(".cdDiveRow"), pick = dvRow.locator("select"), dvSt = dvRow.locator(".cdArcSt");
 assert.equal(await dvSt.textContent(), "None right now."); assert.equal(await page.locator(".cdDiveGo").isDisabled(), true);

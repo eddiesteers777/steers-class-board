@@ -6,14 +6,18 @@
    you: what js/hub.js hallYou() gives, or null for the teacher:
      { work: [{ id, t, ty, due (its due date, or how far along it is), dated (it is a date), late, go (the button's words), code (it needs the code from the board) }] still to do, soonest due first,
        path: null (their teacher isn't sending steps) | { hold (on hold), steps: [{ id, t, n, why, go, ready, done (turned in, and the next one isn't here yet) }] },
-       stats: { lv, xp, coins, games, next: { t, pct } | null }, tokens: number | null (no Store yet), look, pet, hd, hn (what they wear on and hold from the Store) }
+       stats: { lv, xp, coins, games, next: { t, pct } | null }, tokens: number | null (no Store yet), look, pet, hd, hn, au (what they wear on, hold and stand in from the Store), title,
+       me (what they have earned: js/hubLook.js earnedOf), shut (true: their teacher closed the Wardrobe) }
    place(id, you, tg) -> { tag, d, facts: [[name, words]], go: [[button, what to open]] }. What to open: ["item", id], ["step", id], ["view", "work" | "path" |
-     "stats"], ["store"], ["studio"], ["join"], ["room", "make" | "join"].
+     "stats"], ["store"], ["studio", a tab of Make it yours, or a number: one part of the character], ["join"], ["room", "make" | "join"].
 ========================================== */
 const many = (n) => (+n || 0).toLocaleString("en-US"), some = (n, one, more) => many(n) + " " + (n === 1 ? one : more);
 
+import { PARTS, earned, needText } from "./buddy.js?v=3";
 /** The places, in the order the drawer lists them. */
-export const PLACES = [["With your class", ["class", "duel"]], ["Your things", ["work", "path", "stats", "store", "me"]]];
+export const PLACES = [["With your class", ["class", "duel"]], ["Your things", ["work", "path", "stats"]], ["Wardrobe", ["me", "store", "style"]]];
+/** The Wardrobe is closed: their teacher switched it off for their class (Students > Codes). */
+export const SHUT = "Your teacher closed the Wardrobe for now. It opens again when they say.";
 
 /** What this student could do next: the assignment due soonest, or their path's next step when nothing is assigned. null: all caught up. */
 export function nextUp(you) {
@@ -24,7 +28,7 @@ export function nextUp(you) {
 /** What the pet carries: "2 to do", "Next step", or nothing. */
 export const signOf = (you) => { const n = nextUp(you); return !n ? "" : n.id === "path" ? "Next step" : many(you.work.length) + " to do"; };
 /** What the 3D needs to paint their places (js/hall3d.js "you"). */
-export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, dated, go }) => ({ t, ty, due, dated, go })), n: you.work.length, hold: !!(you.path && you.path.hold), path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, hd: you.hd, hn: you.hn, sign: signOf(you) };
+export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, dated, go }) => ({ t, ty, due, dated, go })), n: you.work.length, hold: !!(you.path && you.path.hold), path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, hd: you.hd, hn: you.hn, au: you.au, title: you.title, me: you.me, sign: signOf(you) };
 /** "your pet", or the small light that leads a student who has none. */
 export const guide = (you) => (you && you.pet ? "your pet" : "the light");
 
@@ -32,13 +36,25 @@ export const guide = (you) => (you && you.pet ? "your pet" : "the light");
 export function brief(id, you, tg) {
     if (id === "class") return tg && tg.open ? "Game open. Step up to join" : "No game right now"; if (id === "duel") return "Start a room or join one"; if (!you) return "";
     if (id === "work") return you.work.length ? some(you.work.length, "thing to do", "things to do") : "All caught up"; if (id === "path") return you.path && you.path.hold ? "On hold" : you.path && you.path.steps.length ? "See your next step" : "Nothing right now";
+    if (id === "ward") return you.shut ? "Closed for now" : "Step inside"; if (id === "out") return "Back to the games"; if (id === "style") return "Colors and stickers for your page"; if (id in RACK) { const r = rackOf(id, you); return r.got + " of " + r.all + " unlocked"; }
     return id === "store" ? "You have " + some(you.tokens, "token", "tokens") : id === "stats" ? "See how you're doing" : id === "me" ? "Change your character" : "";
+}
+
+/** The racks: which tab of Make it yours each one is (js/hubLook.js PART_TABS), the parts on it (js/buddy.js PARTS), and its words. */
+export const RACK = { hair: [0, ["h", "e", "m"], "Try on hair, eyes and a smile."], tops: [2, ["t"], "Tees, hoodies, jackets and more, in any color you like."], bottoms: [3, ["b"], "Jeans, joggers, shorts and more."], shoes: [4, ["f"], "Sneakers, boots, slides and more."], hats: [5, ["a"], "Caps, beanies, headphones and more."], glasses: [6, ["g"], "Shades, round frames, goggles and more."], packs: [7, ["x"], "Things for your back: a backpack, a cape, wings."] };
+/** How much of a rack this student has opened, and the piece that opens next. "None" isn't a piece. */
+export function rackOf(id, you) {
+    const list = PARTS.filter((p) => RACK[id][1].includes(p[0])).flatMap((p) => p[2]).filter(([n]) => n !== "None"), shut = list.filter(([, need]) => !earned(need, you && you.me)), how = (n) => (n.xp ? n.xp : n.lv ? 1e4 + n.lv : 2e4);
+    const next = shut.sort((a, b) => how(a[1]) - how(b[1]))[0]; return { got: list.length - shut.length, all: list.length, next: next ? next[0] + ": " + needText(next[1]) : "" };
 }
 
 export function place(id, you, tg = {}) {
     if (id === "class") return { tag: "Class game", d: tg.msg || (tg.open ? tg.t + ". Everyone starts at the same time, and every right answer hits the class boss." : "When your teacher opens a class game on the board, this gate lights up and you can join from here."), facts: tg.open ? [["In the lobby", some(tg.kids, "student", "students")]] : [], go: tg.open ? [[tg.busy ? "Joining\u2026" : "Join", ["join"]]] : [] };
     if (id === "duel") return { tag: "Challenge", d: "Start a Fact Blitz room, 1v1 or a group of up to 6. Classmates in your class join with your code.", facts: [], go: [["Start a room", ["room", "make"]], ["Join with a code", ["room", "join"]]] };
     if (!you) return { tag: "", d: "", facts: [], go: [] };
+    if (id === "ward") return { tag: "Wardrobe", d: you.shut ? SHUT : "Your character, the Store, and everything to try on.", facts: [], go: [] };
+    if (id === "style") return { tag: "Your page", d: "Pick colors, a background, effects and stickers for your Student Hub page.", facts: [], go: [["Style my page", ["studio", "looks"]]] };
+    if (id in RACK) { const r = rackOf(id, you); return { tag: "Try it on", d: RACK[id][2] + " Trying on is free.", facts: [["Unlocked", r.got + " of " + r.all]].concat(r.next ? [["Next to open", r.next]] : []), go: [["Try them on", ["studio", RACK[id][0]]]] }; }
     if (id === "work") {
         const L = you.work, late = L.filter((x) => x.late).length, code = L[0] && L[0].code;
         return { tag: "Your assignments", d: !L.length ? "You're all caught up. New work shows up here." : some(L.length, "thing", "things") + " to do" + (late ? ", " + many(late) + " past due" : "") + "." + (code ? " The first one needs the code from the board." : ""), facts: L.slice(0, 3).map((x, i) => [(i ? "" : "Next. ") + x.due, x.t]), go: (L.length ? [[L[0].go, ["item", L[0].id]]] : []).concat([["Open My work", ["view", "work"]]]) };
@@ -52,5 +68,5 @@ export function place(id, you, tg = {}) {
             facts: [["Locks cracked", many(s.lv)], ["XP", many(s.xp)], ["Coins to spend", many(s.coins)], ["Games played", many(s.games)]].concat(n ? [["Next lock, " + n.pct + "% there", n.t]] : []), go: [["Open My stats", ["view", "stats"]]] };
     }
     if (id === "store") return { tag: "Tokens", d: "Titles, auras, pets and extras for your character." + (you.pet ? "" : " A pet from the Store leads you to what's next."), facts: [["You have", some(you.tokens, "token", "tokens")]], go: [["Open the Store", ["store"]]] };
-    return { tag: "Your character", d: "Change hair, clothes, colors and more. This is you in the hall.", facts: [], go: [["Make it yours", ["studio"]]] };
+    return { tag: "Your character", d: "This is you. Change hair, clothes, colors and more.", facts: [], go: [["Make it yours", ["studio", 0]]] };
 }
