@@ -35,7 +35,7 @@ import { toolDuo } from "./followDuo.js?v=1";
 import { mountReading, esLine, hdVoice } from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
-import { makeWallSend } from "./wallSend.js?v=2";   // Dec 22 (phase 4, step 2): the teacher's live wall of whiteboards
+import { makeWallSend } from "./wallSend.js?v=3";   // Dec 22 (phase 4, step 2): the teacher's live wall of whiteboards
 PK.mark();
 mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
 
