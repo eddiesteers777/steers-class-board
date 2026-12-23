@@ -7,6 +7,7 @@
 
    o: { key, rules, root, words: { back, backTip, close, right(r), streak(n), lost, over, overSub, moved } , flush(), reset(), opened(), closed(), answered(r), finish(), paint(), heard(d, mine) }
    In the Student hub's Arcade (js/soloPage.js) U also has answered(i, ok), which may hand back a new question for place i, and leave().
+   openBig({ k, q, chip, send(text, ms) }): one question of the game's own over the whole screen, the same for everyone in the room and with no way back until it is answered or closed (Countdown Cove's Big Question).
    flush: put what the world has been counting on the list (called before an answer or a save). reset: the Remote sent a new copy.
 ========================================== */
 import * as CK from "./choiceKey.js?v=1";
@@ -65,21 +66,22 @@ export function soloGame(U, m0, o) {
     function ready() { cover.classList.add("gone"); setTimeout(() => { if (!over) cover.classList.remove("on"); }, 400); }
 
     /* ---------- the question: the whole screen, laid out like Vault Raid's, on the site's one whiteboard (nothing drawn is sent) ---------- */
-    const fresh = new Map(); let fb = null, waitT = 0, padFor = "", folded = "", seenAt = 0, seenK = "";
+    const fresh = new Map(); let fb = null, big = null, waitT = 0, padFor = "", folded = "", seenAt = 0, seenK = "";
     const lookS = () => Math.max(0, Math.min(FAST_S, Math.ceil((look.until - Date.now()) / 1000)));   // capped: a clock that jumped back never makes the wait longer
     function answerEl(q) {
         const L = (q.f === "ms" || q.f === "ord") && Array.isArray(q.ch) ? String(q.a).toUpperCase().split(/[\s,]+/).map((x) => "ABCDE".indexOf(x)).filter((i) => i >= 0 && q.ch[i] != null) : []; if (!L.length) return U.mathEl("b", null, String(q.a));
         const x = el(q.f === "ord" ? "ol" : "ul", "wkanl"); L.forEach((i) => x.append(U.mathEl("li", null, String(q.ch[i])))); return x;
     }
     function open() { if (over || paused() || !pane.hidden) return; o.flush(); fb = lookS() > 0 && qs[look.q] ? { ok: false, q: look.q } : null; pane.hidden = false; root.classList.add("open", "full"); o.opened(); question(); if (fb) pane.focus({ preventScroll: true }); }
-    function close() { if (pane.hidden) return; clearTimeout(waitT); pane.hidden = true; pane.textContent = ""; root.classList.remove("open", "full"); ST.box = null; o.closed(); }
+    function openBig(b) { if (over) return; close(); o.flush(); fb = null; big = b; pane.hidden = false; root.classList.add("open", "full"); o.opened(); question(); }
+    function close() { if (pane.hidden) return; clearTimeout(waitT); big = null; pane.hidden = true; pane.textContent = ""; root.classList.remove("open", "full"); ST.box = null; o.closed(); }
     function question() {
-        pane.textContent = ""; const missed = !!fb && !fb.ok, i = missed ? fb.q : R.nowQ(S); if (!missed && fresh.has(i)) { qs[i] = fresh.get(i); fresh.delete(i); } const q = qs[i];
+        pane.textContent = ""; const missed = !big && !!fb && !fb.ok, i = big ? -1 : missed ? fb.q : R.nowQ(S); if (!missed && fresh.has(i)) { qs[i] = fresh.get(i); fresh.delete(i); } const q = big ? big.q : qs[i];
         if (!q) { pane.append(el("p", "plead", "Getting your question…")); return; }
-        if (!missed) { const k = S.n + "|" + i; if (padFor !== k) { padFor = k; if (U.pad) U.pad.clear(); } if (seenK !== k) { seenK = k; seenAt = Date.now(); } }   // after a miss their work stays, next to the right answer
-        const need = !missed && !!(ST.room && ST.room.work), card = el("section", "pcard qview vrq wkq"), qc = el("div", "pqcard fit"), left = el("div", "pqleft"), top = el("div", "pqtop");
-        if (fb && fb.ok) top.append(el("span", "pchip wkok", W.right(fb)));
-        const st = !missed && S.st >= 2 && R.bonusOf(S.st + 1) ? W.streak(S.st) : ""; if (st) top.append(el("span", "pchip wkrow3", st));
+        if (!missed) { const k = big ? "big" + big.k : S.n + "|" + i; if (padFor !== k) { padFor = k; if (U.pad) U.pad.clear(); } if (seenK !== k) { seenK = k; seenAt = Date.now(); } }   // after a miss their work stays, next to the right answer
+        const need = !missed && !big && !!(ST.room && ST.room.work), card = el("section", "pcard qview vrq wkq"), qc = el("div", "pqcard fit"), left = el("div", "pqleft"), top = el("div", "pqtop");
+        if (big && big.chip) top.append(big.chip); if (fb && fb.ok) top.append(el("span", "pchip wkok", W.right(fb)));
+        const st = !missed && !big && S.st >= 2 && R.bonusOf(S.st + 1) ? W.streak(S.st) : ""; if (st) top.append(el("span", "pchip wkrow3", st));
         if (missed) top.append(el("span", "pchip wkno", "Not this time")); if (q.c) top.append(el("span", "pchip", q.c));
         { const say = U.RA.speakBtn(() => ({ q: q.q, choices: Array.isArray(q.ch) && q.ch.length >= 2 ? q.ch : null })); if (say) top.append(say); }
         const fold = btn("pvfold", null, () => { const on = !qc.classList.contains("folded"); qc.classList.toggle("folded", on); folded = on ? padFor : ""; fold.lastChild.textContent = on ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!on)); if (U.fitQ) U.fitQ(); });
@@ -100,9 +102,10 @@ export function soloGame(U, m0, o) {
                 if (r.err || !s) { err.textContent = r.err || "Type your answer first."; return; }
                 if (paused()) { err.textContent = "The game is paused. Submit again when your teacher starts it."; return; }
                 if (need && U.pad && !U.pad.shown()) { err.textContent = "Show your work on the pad first, then submit."; return; }
+                if (big) { const b = big, ms = Date.now() - seenAt; close(); b.send(CK.sendText(s, q.ch), ms); return; }
                 answer(i, CK.sendText(s, q.ch));
             };
-            f.prepend(back); f.append(box.el, sub); dock.append(f, err);
+            if (!big) f.prepend(back); f.append(box.el, sub); dock.append(f, err);
             if (!root.classList.contains("slim")) setTimeout(() => { try { if (!pane.hidden) { if (q.ch) pane.focus({ preventScroll: true }); else box.focus(); } } catch (e) { /* ok */ } }, 30);
         }
         stage.append(host, qc); card.append(stage, dock); pane.append(card); if (U.pad) U.pad.mount(host); if (U.fitQ) U.fitQ();
@@ -115,7 +118,7 @@ export function soloGame(U, m0, o) {
 
     const stopBoard = U.board ? U.board((d) => { if (dead || !d || !d.kd) return; const mine = d.kd.find((r) => r[0] === m.no); if (mine) heard(+mine[6] || 0); o.heard(d, mine); }) : null;
     return {
-        get S() { return S; }, get m() { return m; }, get over() { return over; }, get dead() { return dead; }, get asking() { return !pane.hidden; }, get list() { return list; }, get qs() { return qs; }, extra, happen, keep, save, saveSoon, open, close, paused, leftMs, clockText, shade, ready, cover,
+        get S() { return S; }, get m() { return m; }, get over() { return over; }, get dead() { return dead; }, get asking() { return !pane.hidden; }, get list() { return list; }, get qs() { return qs; }, extra, happen, keep, save, saveSoon, open, openBig, close, get big() { return !!big; }, paused, leftMs, clockText, shade, ready, cover,
         view(v) {
             m = v; if (v.qs && v.qs.length) qs = v.qs.map(R.show); if ((+v.rz || 0) !== rz && v.wk) { rz = +v.rz || 0; S = copy(v.wk); list = []; base = S.en; sentN = -1; keep(); close(); o.reset(); }
             if (over && !away && ST.room && !ST.room.wrap && leftMs() > 1500) { over = false; cover.classList.remove("on", "clear"); } o.paint();

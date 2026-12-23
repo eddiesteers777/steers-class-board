@@ -12,10 +12,12 @@
    ways(R, o) -> null or [{ k, t, d, ... }]: more than one way to play it alone; the student picks first (Cloudstead: an island, or Blueprints).
    art: its pictures, to fetch while a room waits. now(S) -> { v: points, h: how far, l: lap } from the student's own copy, row(p) -> the line js/arenaLive.js would send the game for a player
    { no, nm, lk, v, h, l, en }.
+   big: how many Big Questions a race has: the same ones for everyone in it, and news that must cross quickly (js/hubSolo.js). now may then also give b: a short text the others may see.
    U and m are what js/arenaPlay.js hands the same game in class. Extra here: U.leave() (the way out: show a button for it), U.solo true,
    U.race true in a race. Nothing in this file touches the page or the network.
 ========================================== */
 const n0 = (n) => Math.round(+n || 0).toLocaleString("en-US");
+let CV = null;   // Countdown Cove's rules, once they are loaded
 export const SOLO = {
     mast: {
         t: "Crow's Nest", tag: "What you're learning", c: "#FF9F4A", d: "Jump block to block up a tall ship. Right answers earn your jumps.", race: "Four minutes. The most points wins.", secs: 240, unit: (n) => n0(n) + " points",
@@ -43,5 +45,14 @@ export const SOLO = {
         /** Alone: a new visit asks new questions, but the island is the one they left (js/soloGame.js keeps it under this key). */
         carry(R, store, wk, code) { let k = null; try { k = JSON.parse(store.get("stead") || "null"); } catch (e) { /* none */ } if (!k || !k.s || k.g === code + "-0") return; R.carry(wk, k.s); store.set("stead", JSON.stringify({ g: code + "-0", tab: "", s: wk, base: 0, list: [], rz: 0, look: { until: 0, run: 0, q: -1 }, x: k.x || {} })); },
     },
+    cove: {
+        t: "Countdown Cove", tag: "What you're learning", c: "#FF7A62", d: "Numbers swim in. Your towers add, subtract and divide them down to zero.", race: "Five minutes, side by side, with two Big Questions. The most points wins.", secs: 300, unit: (n) => n0(n) + " points", big: 2,
+        load: () => Promise.all([import("./coveCore.js?v=1"), import("./covePlay.js?v=1")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
+        art: ["art/cove/things.webp?v=1", "art/cove/animals.webp?v=1", "art/cove/map1.webp?v=1"],
+        now: (S) => ({ v: S.sc, h: S.lb, l: Math.min(99, S.wv), b: CV ? CV.writeCove(S) : "" }), row: (p) => [p.no, p.nm, p.lk, p.v, p.l, p.h, p.en, p.b || ""],
+        fresh: (R, nq, seed, race, way, o) => R.fresh(nq, seed, { neg: !youngOnly(o), big: race ? 2 : 0, own: true, secs: race ? 300 : 0 }),   // a class still in grade 5 or below gets no numbers below zero
+    },
 };
+/** Are all of this class's standards from grade 5 or below? */
+const youngOnly = (o) => { const l = [...((o && o.now) || []), ...((o && o.old) || [])].map((s) => /^(K|\d+)\./.exec(String(s))); return l.length > 0 && l.every((m) => m && (m[1] === "K" || +m[1] < 6)); };
 export const isSolo = (g) => typeof g === "string" && Object.prototype.hasOwnProperty.call(SOLO, g);
