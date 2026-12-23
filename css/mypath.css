@@ -104,6 +104,12 @@ body.mp-on{overflow:hidden}body.mp-on>.pbar,body.mp-on>#main{visibility:hidden}
 .mp-won{color:var(--am);font-size:2.1rem!important}.mp-load{padding:18px 0}
 /* working it out: paper over the water, beside the question */
 .mp-paper{position:absolute;left:var(--sl);top:calc(var(--hd) + 10px + var(--st));bottom:calc(16px + var(--sb));right:calc(min(35rem,50%) + var(--sr) + 14px);border-radius:20px;overflow:hidden;box-shadow:0 18px 50px rgba(3,9,26,.55);background:#fff}.mp-paper.off{display:none}.mp-paper .mp-sheet{position:absolute;inset:0;display:flex;flex-direction:column}
+/* with room for it: a board in a brass frame, small beside the question or big over the water */
+.mp-pbar{position:absolute;inset:0 0 auto;height:50px;display:flex;align-items:center;gap:8px;padding:0 5px 0 16px;color:#081B45}.mp-pbar[hidden]{display:none}.mp-pbar b{flex:1;font:800 1.12rem/1 var(--show)}
+.mp .mp-pb{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border-radius:99px;background:rgba(8,27,69,.13);color:#081B45;font-weight:700;font-size:.9375rem}.mp .mp-pb.x{width:42px;min-width:42px;padding:0}.mp-pb .mp-i{width:20px;height:20px}@media(hover:hover){.mp .mp-pb:hover{background:rgba(8,27,69,.22)}}.mp .mp-pb:focus-visible{outline-color:#081B45}
+.mp-paper:has(.mp-pbar:not([hidden])){background:linear-gradient(180deg,#F7C250,#E9A42B)}.mp-pbar:not([hidden])+.mp-sheet{inset:50px 8px 8px;border-radius:14px;overflow:hidden}
+.mp.slated .mp-paper{left:auto;width:clamp(20rem,calc(100% - 54rem),30rem);height:min(30rem,calc(100% - var(--hd) - 26px - var(--st) - var(--sb)));margin-block:auto;animation:mp-slate .32s var(--out)}@keyframes mp-slate{from{opacity:0;transform:translateX(18px)}}.mp.calm .mp-paper{animation:none}
+.mp.slated .padbar :is(.pbsizes,.pbpaper,[aria-label="Highlighter"],[aria-label="Move the page"],[aria-label="Move the math tools"]){display:none}
 /* the shared pen bar: every tool stays in sight, on two rows where the paper is narrow */
 .mp-paper{container:mppaper/inline-size}@container mppaper (max-width:44rem){.mp .padbar{flex-wrap:wrap;justify-content:center;width:max-content;overflow:visible}.mp .padbar .pbsep{display:none}}@container mppaper (max-width:26rem){.mp .padbar .pbsizes{display:none}}
 .mp.papered .mp-toast{z-index:4}
