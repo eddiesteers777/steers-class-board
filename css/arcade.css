@@ -29,18 +29,7 @@
 .ar-next{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:.86rem;color:var(--light);font-weight:600}
 .ar-next svg{width:18px;height:18px;color:var(--amber);flex:none}
 .ar-capped{margin-top:8px;font-size:.86rem;color:#BFEBD3;font-weight:600}
-.ar-cabs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.ar-cab{position:relative;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,rgba(16,53,138,.55),rgba(8,27,69,.85));border:1px solid rgba(185,211,238,.28);box-shadow:0 10px 26px rgba(0,0,0,.28);transition:transform .15s}
-.ar-cab:hover{transform:translateY(-3px)}
-.ar-cab.hot{border-color:rgba(242,179,61,.75);box-shadow:0 0 0 1px rgba(242,179,61,.4),0 12px 30px rgba(242,179,61,.2)}
-.ar-art{height:130px;background:radial-gradient(circle at 50% 120%,rgba(127,174,221,.3),transparent 65%),linear-gradient(180deg,#0B2559,#081B45);border-bottom:1px solid rgba(185,211,238,.2)}
-.ar-art svg{width:100%;height:100%;display:block}
-.ar-ribbon{position:absolute;top:10px;left:10px;z-index:1;padding:3px 10px;border-radius:99px;background:linear-gradient(180deg,color-mix(in srgb,var(--amber) 70%,#fff),var(--amber));color:var(--amber-ink);font-size:.74rem;font-weight:800}
-.ar-cabt{padding:12px 14px 6px;flex:1}
 .ar-tag{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--amber)}
-.ar-cabt h3{font-family:var(--display);font-size:1.22rem;color:#fff;margin-top:2px}
-.ar-cabt p{font-size:.86rem;color:var(--light);line-height:1.35;margin-top:3px}
-.ar-cabf{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px 14px}
 .ar-best{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;font-weight:700;color:var(--light)}
 .ar-best svg{width:16px;height:16px;fill:var(--amber);stroke:none;flex:none}
 .ar-play{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:4px 18px 4px 14px;border:0;border-radius:99px;background:linear-gradient(180deg,color-mix(in srgb,var(--amber) 70%,#fff),var(--amber));color:var(--amber-ink);font-weight:800;font-size:.95rem;box-shadow:0 6px 16px rgba(242,179,61,.3);cursor:pointer}
@@ -219,7 +208,6 @@ body.ar-ingame .hb-home{max-width:1200px}
 /* Promethean: bigger */
 @media (min-width:1700px){
   .hb-home{max-width:1100px}
-  .ar-art{height:180px}
   body.ar-ingame .hb-home{max-width:1560px}
   .ar-gmain{grid-template-columns:minmax(0,1fr) 400px}
   .ar-q{font-size:1.2rem}
@@ -243,7 +231,6 @@ body.ar-ingame .hb-home{max-width:1200px}
   .ar-head{flex-direction:column}.ar-headr{justify-content:flex-start}
   .ar-chip{max-width:none}
   .ar-gmain{grid-template-columns:1fr}
-  .ar-cabs{grid-template-columns:1fr}
   .ar-lbrows{columns:1}
   .ar-lbseg{display:grid;width:100%}
   .ar-combo{min-height:0;padding-right:0}
@@ -299,7 +286,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 @media (min-width:1700px){.fbz-q{font-size:5.6rem;min-height:320px}.fbz-q.pct{font-size:4.2rem}.fbz-q.xlong{font-size:3.3rem}.fbz-side .ar-key{min-height:70px}.fbz-set{min-height:72px}}
 @media (max-height:800px) and (min-width:900px){.fbz-q{min-height:240px;font-size:4rem}.fbz-side .ar-key{min-height:56px}.fbz-buddy svg{height:100px}}
 @media (max-width:760px){.fbz-q{min-height:120px;font-size:3rem;gap:10px}.fbz-q.pct{font-size:2.1rem}.fbz-q.xlong{font-size:1.5rem;gap:8px}.fbz-count{min-height:160px;font-size:4.5rem}.fbz-buddy{display:none}.fbz-sets{grid-template-columns:1fr 1fr}.fbz-set{grid-template-columns:1fr;grid-template-rows:auto;row-gap:2px}.fbz-sym{grid-row:auto;width:36px;height:36px;font-size:1rem}.fbz-clock b,.fbz-streak b{font-size:1.25rem}}
-@media (prefers-reduced-motion:reduce){.fbz-set{transition:none}.ar-ball.rolled,.ar-beam,.ar-walker,.ar-cab,.ar-bar i,.ar-lbsk .ar-lbrow{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.fbz-set{transition:none}.ar-ball.rolled,.ar-beam,.ar-walker,.ar-bar i,.ar-lbsk .ar-lbrow{animation:none;transition:none}}
 /* Dec 16: Fact Blitz of the day (picked on the week plan) and the Today / All-time leaderboard */
 .ar-today{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:14px;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,rgba(242,179,61,.2),rgba(16,53,138,.55) 60%);border:1px solid rgba(242,179,61,.6);box-shadow:0 0 0 1px rgba(242,179,61,.25),0 10px 26px rgba(0,0,0,.25);backdrop-filter:blur(8px)}
 .ar-todayt{min-width:0}
@@ -318,7 +305,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 
 /* Start together (Dec 17): the class game card, the waiting room, and the run's shared countdown */
 .ar-tg{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:14px;padding:14px 16px;border-radius:18px;background:rgba(16,53,138,.42);border:1px solid rgba(185,211,238,.28);backdrop-filter:blur(8px)}
-.ar-tg.open{background:linear-gradient(135deg,rgba(80,200,150,.22),rgba(16,53,138,.55) 60%);border-color:rgba(110,220,170,.7);box-shadow:0 0 0 1px rgba(110,220,170,.25),0 10px 26px rgba(0,0,0,.25)}
+.ar-tg.open{border-color:rgba(110,220,170,.7)}
 .ar-tgt{flex:1 1 300px;min-width:0}
 .ar-tgt h3{margin:4px 0 2px;font-family:var(--display);font-size:1.25rem}
 .ar-tgt p{margin:0;color:rgba(232,240,252,.85);line-height:1.35}
@@ -340,12 +327,8 @@ body.ar-ingame .hb-home{max-width:1200px}
 @media (prefers-reduced-motion:reduce){.ar-join{animation:none}}
 
 /* Board games (Dec 17, js/hubBoards.js): the wide lobby cabinet, the picker, and the question + board screen */
-.ar-cabbd{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr) auto;align-items:stretch}
-.ar-cabbd .ar-art{height:auto;min-height:124px;border-bottom:0;border-right:1px solid rgba(185,211,238,.22)}
-.ar-cabbd .ar-cabt{padding:14px 16px;align-self:center}
-.ar-cabbd .ar-cabf{flex-direction:column;align-items:flex-end;justify-content:center;gap:10px;padding:14px 16px}
 /* pictures and the small golf course are drawn in their own colours, not as outlined icons (line 4 is for icons) */
-.bd-course,.bd-art svg,.ar-cabbd .ar-art svg{stroke:none}
+.bd-course,.bd-art svg{stroke:none}
 .ar-bd .pbtn.ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(185,211,238,.4)}
 .bd-pick{display:flex;flex-direction:column;gap:18px;margin-top:12px;padding:16px;border-radius:20px;background:rgba(4,14,38,.5);border:1px solid rgba(185,211,238,.3);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .bd-sec h3{font-family:var(--display);font-size:1.2rem;color:#fff;margin-bottom:10px}
@@ -512,9 +495,6 @@ body.ar-ingame .hb-home{max-width:1200px}
 }
 @media (max-width:980px){.bd-modes{grid-template-columns:repeat(2,minmax(0,1fr))}.bd-stage{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){
-  .ar-cabbd{grid-template-columns:minmax(0,1fr)}
-  .ar-cabbd .ar-art{border-right:0;border-bottom:1px solid rgba(185,211,238,.22);min-height:0;height:110px}
-  .ar-cabbd .ar-cabf{flex-direction:row;align-items:center;justify-content:space-between}
   .bd-pick{padding:12px}
   .bd-groups{columns:1}
   .bd-go{flex-direction:column;align-items:stretch}
@@ -571,8 +551,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 .ar-tgt .ar-tgtch{margin-top:6px;color:#9BE7CF;font-weight:700}
 
 /* Dec 22: The Climb (js/hubClimb.js) */
-.cl-cab .ar-art svg{display:block;width:100%;height:100%}
-.cl-hill svg,.cl-cab .ar-art svg{stroke:none}
+.cl-hill svg{stroke:none}
 .cl-stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:14px;margin-top:12px;align-items:start}
 .cl-q{gap:12px}
 .cl-wait{margin-top:12px;align-items:center;text-align:center;padding:40px 16px}
@@ -623,7 +602,6 @@ body.ar-ingame .hb-home{max-width:1200px}
 @media (prefers-reduced-motion:reduce){.cl-hill .cl-buddy{transition:none}}
 
 /* Dec 22: Signal Finder and Spot the Slip (js/hubHunt.js) */
-.hn-cab .ar-art svg{stroke:none}
 .hn-ask{margin:0;color:var(--light);font-weight:600;font-size:1.02rem}
 .dv-ex{font-family:var(--display);font-size:2rem;text-align:center}
 .dv-side{padding:10px}

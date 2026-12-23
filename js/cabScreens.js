@@ -1,0 +1,124 @@
+/* ==========================================
+   Anchor Board — what lights up on the Arcade page's machines (Dec 22 2026; js/cabCard.js builds them).
+   The signs and the shows on the screens are the 3D hall's own (js/hallArt.js, js/hallScreens.js), so a game looks the same
+   in both places. The three with no machine in the hall have theirs here: The Climb, Signal Finder and Spot the Slip.
+   Every fact, equation and slip shown is true (tools/hub/cab-shows.test.mjs).
+
+   dress(lobby): the page draws the lobby again and again, so every picture is made once and handed to the new one.
+   The screens play only while they are on screen and the page is in front: about 8 pictures a second, 12 on the one a student
+   points at. A Chromebook that falls behind plays one machine at a time, and "reduce motion" gets a still picture.
+   Nothing here saves or fetches (only the arcade font, once).
+========================================== */
+import { paint as A } from "./hallArt.js?v=4";
+import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=4";
+import { CABS } from "./cabCard.js?v=1";
+
+const { mix, fade, rr, poly, dot, seg, flag, INK, NAVY, CREAM, AMBER } = A, { px, big, say, thin, soft, sparks, pin, flat, pal, page, clear, c01, ease, back } = K, { floor, round, min, max, sin, cos, abs, PI } = Math;
+const PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
+const WHITE = flat("#FFFFFF"), LEMON = flat(AMBER), MINT = flat(GREEN), CLOUD = flat(LIGHT), ROSE = flat("#FF8A8A"), STEP = flat(SKY);
+
+/* ---------- the three lit signs ---------- */
+/** A mountain with snow on top: its top at (x, y), a wide to each side, h tall. The left side catches the light. */
+const mount = (g, x, y, a, h, rock) => {
+    const at = (p) => p.map(([u, v]) => [x + u * a, y + v * h]), L = [[0, 0], [-0.2, 0.24], [-0.33, 0.33], [-0.52, 0.6], [-0.7, 0.71], [-1, 1]], R = [[0, 0], [0.17, 0.2], [0.34, 0.29], [0.5, 0.52], [0.72, 0.66], [1, 1]], M = [[0.1, 1], [-0.06, 0.74], [0.09, 0.52], [-0.05, 0.31], [0.05, 0.14]], S = mix(rock, INK, 0.42);
+    poly(g, at([...L, ...M]), rock); poly(g, at([...R, ...M]), S); poly(g, at([[-0.33, 0.33], [-0.52, 0.6], [-0.7, 0.71], [-0.42, 0.7], [-0.3, 0.52]]), mix(rock, "#FFFFFF", 0.14));
+    poly(g, at([[0, 0], [-0.2, 0.24], [-0.33, 0.33], [-0.27, 0.47], [-0.19, 0.37], [-0.12, 0.52], [-0.05, 0.31], [0.05, 0.14]]), "#FFFFFF"); poly(g, at([[0, 0], [0.17, 0.2], [0.34, 0.29], [0.29, 0.43], [0.2, 0.34], [0.13, 0.5], [0.06, 0.38], [0, 0.45], [-0.05, 0.31], [0.05, 0.14]]), "#B4C9EC");
+};
+const waves = (g, w, h, y, c, k) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); g.lineTo(0, y); for (let x = 0; x <= w; x += 30) g.quadraticCurveTo(x + 15, y + ((x / 30 + k) % 2 ? 9 : -9), x + 30, y); g.lineTo(w, h); g.fill(); };
+Object.assign(A.SCENE, {
+    climb(g, w, h) { [[24, 22], [66, 58], [178, 22], [236, 44], [292, 16], [352, 30], [w - 18, 26]].forEach(([x, y], i) => dot(g, x, y, i % 3 ? 1.6 : 2.4, "rgba(255,255,255,.8)")); poly(g, [[0, h], [w * 0.3, h * 0.66], [w * 0.5, h * 0.72], [w * 0.7, h * 0.6], [w, h]], "#27498F"); mount(g, 112, 24, 124, h * 0.95, "#2F5AAE"); mount(g, w - 62, 45, 132, h * 0.85, "#3566C0"); flag(g, w - 62, 46, 38, AMBER); },
+    signal(g, w, h, c) {   // a signal under the water, and the rings that come off it
+        for (let i = 1; i < 9; i++) { g.strokeStyle = fade(c, 0.62 - i * 0.065); g.lineWidth = 6; g.beginPath(); g.arc(w - 60, h - 40, i * 38, 0, PI * 2); g.stroke(); } waves(g, w, h, 40, "rgba(3,14,48,.3)", 0); waves(g, w, h, 86, "rgba(3,14,48,.32)", 1);
+        dot(g, w - 60, h - 40, 17, INK); dot(g, w - 60, h - 40, 12, "#B9FFF2"); seg(g, [[34, 14], [34, h - 14]], CREAM, 4); for (let i = 0; i < 6; i++) seg(g, [[26, 18 + i * 26], [42, 18 + i * 26]], CREAM, 4);
+    },
+    slip(g, w, h, c) {   // lined paper, and the glass over the line that went wrong
+        for (let i = 0; i < 4; i++) rr(g, w - 74 + i * 8, 26 + i * 30, 60, 10, 5, fade("#FFFFFF", 0.28)); g.translate(8, 24); g.scale(0.72, 0.72); rr(g, 14, 12, 118, h - 24, 10, CREAM); for (let i = 0; i < 4; i++) rr(g, 28, 30 + i * 30, [84, 60, 84, 48][i], 9, 4, i === 1 ? "#E0457F" : "#8FA5C8"); dot(g, 102, 66, 36, INK); dot(g, 102, 66, 29, "#DDF1FF"); rr(g, 78, 60, 42, 11, 5, "#E0457F"); seg(g, [[128, 92], [150, 116]], INK, 20); seg(g, [[128, 92], [150, 116]], AMBER, 11);
+    },
+});
+Object.assign(A.STAND, { climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
+const ROOM = { climb: 132, signal: 176, slip: 236 }, NAMES = { climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
+
+/* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put ---------- */
+/** What the shows ask, so the test can check every one. */
+export const ASKED = {
+    climb: [{ q: "3x+5=20", pre: "x=", a: "5" }, { q: "5-(-3)", pre: "=", a: "2", how: ["SAME AS", "5+3"], fix: "8" }, { q: "20% OF 45", pre: "=", a: "9" }, { q: "-6*(-7)", pre: "=", a: "42" }],
+    signal: [["-6-7", -6, -13], ["5-(-9)", 5, 14], ["-12+8", -12, -4], ["9-14", 9, -5]],   // the question, where the drone waits, where the signal is
+    slip: [{ l: ["3(x+4)=21", "3x+4=21", "3x=17"], bad: 1, fix: "3x+12=21" }, { l: ["10-2*3", "8*3", "24"], bad: 1, fix: "10-6" }, { l: ["2x+3x=20", "5x=20", "x=15"], bad: 2, fix: "x=4" }],
+};
+const hiker = (g, x, y, dir, step = 0, up = false) => {
+    x = round(x); y = round(y); px(g, x - 3, y - 12, 7, 12, "#000"); px(g, x - (dir > 0 ? 4 : -3), y - 7, 2, 4, SKY); px(g, x, y - 13, 1, 1, "#fff"); px(g, x - 2, y - 12, 5, 3, "#FF6B5E"); px(g, x - 2, y - 10, 5, 1, "#fff"); px(g, x - 2, y - 9, 5, 2, "#C98D62"); px(g, x + dir, y - 9, 1, 1, "#1A0F08"); px(g, x - 2, y - 7, 5, 4, AMBER);
+    if (up) { px(g, x - 4, y - 10, 2, 4, AMBER); px(g, x + 3, y - 10, 2, 4, AMBER); } const s = step % 2; px(g, x - 2, y - 3, 2, 3 - s, LIGHT); px(g, x + 1, y - 3, 2, 2 + s, LIGHT);
+};
+const ledge = (g, x, y, i, L, R, snow) => { const j = [0, 2, 3, 1, -1, 1, 4, 2][i % 8] * 0.6, a = round(i * L + j), b = round(i * R + j * 0.7), m = round(sin(i * 0.33) * min(3, i * 0.2)); px(g, x - a, y, a + m, 1, "#2F5DB4"); px(g, x + m, y, b - m, 1, "#17397E"); if (i < snow + 9) for (let k = -a; k < b; k++) if (i < snow + 4 * sin(k * 0.9 + 1) + 3 * sin(k * 0.37)) px(g, x + k, y, 1, 1, k < m ? "#fff" : "#A9C4EA"); };
+function climb(c) {
+    const WAY = [[70, 108], [84, 105], [101, 104], [119, 102], [135, 96], [122, 88], [104, 86], [98, 76], [112, 70], [124, 61], [114, 44]], LEN = 3.4, S = ASKED.climb, bg = page(W, H), small = page(92, 25);
+    clear(bg); for (let i = 0; i < 26; i++) px(bg, (i * 61) % 157, 4 + ((i * 37) % 62), 1, 1, i % 4 ? "#24407E" : SKY); for (let i = 0; i < 46; i++) { px(bg, 66 - i * 0.9, 84 + i, i * 1.8, 1, "#0B1C44"); px(bg, 152 - i, 72 + i, i * 2, 1, "#0B1C44"); } for (let i = 0; i < 78; i++) ledge(bg, 116, 43 + i, i, 0.82, 0.74, 17); for (let i = 0; i < 25; i++) ledge(small, 46, i, i, 1.5, 1.45, 8);
+    const hill = (g, u, k) => {   // the mountain with the climber k camps up
+        g.drawImage(bg.canvas, 0, 0); for (let i = 1; i < 10; i++) { const [x, y] = WAY[i], on = k >= i - 0.02; px(g, x - 3, y - 3, 7, 5, "#040A1C"); px(g, x - 2, y - 2, 5, 3, on ? AMBER : "#8FB0E8"); px(g, x - 2, y - 2, 5, 1, on ? "#FFE3A6" : "#C6DAF8"); } px(g, 121, 30, 1, 14, "#fff");
+        const i = min(9, floor(k)), f = k - i, a = WAY[i], b = WAY[i + 1], go = f > 0; hiker(g, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f - (go ? abs(sin(k * PI * 3)) * 3 : 0), b[0] >= a[0] ? 1 : -1, floor(u * 9) * (go ? 1 : 0)); thin(g, "CAMP " + floor(k + 0.02) + " OF 10", 10, 101, c);
+    };
+    const art = (g, x, y, u) => { g.drawImage(small.canvas, x - 46, y - 4); const q = c01((u - 0.45) / 0.8), k = 1 - q; if (q >= 1) { pin(g, x + 4, y - 3, 4 + 9 * back((u - 1.25) / 0.3), u); sparks(g, x + 4, y - 10, u - 1.3, AMBER, 10, 20); } hiker(g, x - 2 - 30 * k, y - 2 + 20 * k - (q < 1 ? abs(sin(q * PI * 4)) * 3 : 0), 1, q < 1 ? floor(u * 9) : 0, u > 1.4); };
+    return K.show(c, ["THE", "CLIMB"], art, (g, u, dt, n) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], base = 3 + S.slice(0, j).filter((x) => !x.how).length, ok = v - 1.1 - s.a.length * 0.2, up = s.how ? 0 : c01((ok - 0.2) / 0.6); hill(g, u, base + up); if (!s.how && up > 0) sparks(g, WAY[base + 1][0], WAY[base + 1][1] - 6, ok - 0.8, GREEN, 10, 14);
+        big(g, s.q, 10, 11, 2, WHITE); const x = big(g, s.pre, 10, 32, 2, CLOUD) + 2, typed = floor((v - 0.8) / 0.2); if (typed < 0) { if (v % 0.5 < 0.32) px(g, x, 46, 10, 2, AMBER); } else big(g, s.a.slice(0, typed + 1), x, 32, 2, ok > 0 ? (s.how ? ROSE : MINT) : LEMON);
+        if (ok > 0 && !s.how) big(g, "UP!", 10, 54, 2, MINT, 0, 2, (i) => (1 - back((ok - i * 0.06) / 0.3)) * 12); if (ok > 0 && s.how) { px(g, 8, 39, x + 9, 2, "#FF8A8A"); thin(g, "NOT YET", 10, 53, "#FF8A8A"); s.how.forEach((t, i) => { if (ok > 0.4 + i * 0.3) thin(g, t, 10, 63 + i * 9, PALE); }); if (ok > 1.1) big(g, s.pre + s.fix, 10, 82, 2, MINT); }
+    }, LEN * 4, 2.8);
+}
+
+/* ---------- Signal Finder: work out where the signal is, and the drone goes where the answer says ---------- */
+function signal(c) {
+    const LEN = 4.4, S = ASKED.signal, Y = (n) => 60 - n * 2.4, p = pal(c), bg = page(W, H); clear(bg); px(bg, 0, 60, W, 60, "#04173C"); for (let y = 66; y < H; y += 9) for (let x = (y * 7) % 23; x < W; x += 23) px(bg, x, y, 5, 1, "#0B2A60"); for (let x = 0; x < W; x += 8) px(bg, x, 60 + (x % 16 ? 1 : 0), 8, 1, SKY);
+    px(bg, 92, 12, 2, 97, LIGHT); for (let n = -20; n <= 20; n += 5) { px(bg, n % 10 ? 89 : 86, Y(n), n % 10 ? 5 : 8, 1, n ? LIGHT : AMBER); if (!(n % 10)) thin(bg, String(n), 83, Y(n) - 3, n ? LIGHT : AMBER, 1); }
+    const drone = (g, x, y, u) => { x = round(x); y = round(y); px(g, x - 9, y - 4, 18, 8, AMBER); px(g, x - 8, y - 5, 16, 10, AMBER); px(g, x - 8, y - 5, 16, 1, "#FFE3A6"); px(g, x - 8, y + 4, 16, 1, "#9A6310"); px(g, x + 2, y - 2, 4, 4, "#0B2559"); px(g, x + 3, y - 2, 1, 1, "#fff"); px(g, x - 13, y - 4, 4, 8, "#D9982C"); const s = floor(u * 14) % 2; px(g, x - 7 + s * 2, y - 8, 12 - s * 4, 2, LIGHT); px(g, x - 1, y - 7, 2, 2, LIGHT); };
+    const ping = (g, x, y, u) => { for (let i = 0; i < 3; i++) { const r = ((u * 16 + i * 8) % 24) + 3; soft(g, x, y, r, 2, r > 18 ? p.dim : p.lo); } px(g, x - 2, y - 2, 5, 5, "#fff"); px(g, x - 1, y - 1, 3, 3, c); };
+    return K.show(c, ["SIGNAL", "FINDER"], (g, x, y, u) => { ping(g, x + 18, y + 4, u); drone(g, x - 34 + 26 * ease((u - 0.4) / 0.9), y + 4, u); }, (g, u, dt, n) => {
+        const [q, from, to] = S[floor(u / LEN) % S.length], v = u % LEN, a = String(to), typed = floor((v - 0.9) / 0.24), sent = v - 1.35 - a.length * 0.24, k = ease(sent / 0.9), at = from + (to - from) * k; g.drawImage(bg.canvas, 0, 0);
+        big(g, q, 10, 13, q.length > 5 ? 1 : 2, WHITE); const x = big(g, "=", 10, 33, 2, CLOUD) + 2; if (typed < 0) { if (v % 0.5 < 0.32) px(g, x, 47, 10, 2, AMBER); } else big(g, a.slice(0, typed + 1), x, 33, 2, sent > 0.9 ? MINT : LEMON);
+        if (sent > 0.9) { for (let i = 96; i < 144; i += 4) px(g, i, Y(to), 2, 1, c); ping(g, 144, round(Y(to)), sent); sparks(g, 144, Y(to), sent - 0.9, "#fff", 10, 18); big(g, "FOUND", 10, 88, 1, MINT, 0, 2); big(g, "IT!", 10, 99, 1, MINT, 0, 2); } drone(g, 114, Y(at) + (k < 1 && k > 0 ? 0 : sin(u * 3)), u);
+    }, LEN * 4, 4.6);
+}
+
+/* ---------- Spot the Slip: read down the work, find the line that goes wrong, fix it ---------- */
+function slip(c) {
+    const LEN = 5.4, S = ASKED.slip, Y = (i) => 34 + i * 24;
+    const glass = (g, x, y, r) => { soft(g, x, y, r + 2, r + 2, "#000"); soft(g, x, y, r, 3, AMBER); for (let i = 0; i < 9; i++) px(g, x + r * 0.7 + i, y + r * 0.7 + i, 4, 3, i < 2 ? "#FFE3A6" : "#C98A22"); };
+    return K.show(c, ["SPOT IT", "FIX IT"], (g, x, y, u) => { px(g, x - 26, y - 14, 38, 38, CREAM); for (let i = 0; i < 4; i++) px(g, x - 21, y - 8 + i * 8, [28, 20, 28, 14][i], 3, i === 1 && u > 1 ? "#E0457F" : "#8FA5C8"); const k = ease((u - 0.3) / 0.8); glass(g, round(x + 26 - 34 * k), round(y - 12 + 12 * k), 9); px(g, x - 21, y, 20, 3, u > 1.1 ? "#E0457F" : "#8FA5C8"); }, (g, u, dt, n) => {
+        const s = S[floor(u / LEN) % S.length], v = u % LEN, on = min(s.bad, floor(max(0, v - 0.7) / 0.6)), hit = v - 0.9 - s.bad * 0.6, fix = hit - 1; clear(g, "#050B22"); px(g, 0, 26, W, 1, "#10224F"); px(g, 24, 0, 1, H, "#3A1F44");
+        big(g, fix > 0.2 ? "FIXED!" : hit > 0 ? "A SLIP!" : "LINE " + (on + 1), 80, 9, fix > 0.2 || hit > 0 ? 2 : 1, fix > 0.2 ? MINT : hit > 0 ? ROSE : CLOUD, 0.5);
+        s.l.forEach((t, i) => { const y = Y(i), bad = i === s.bad, box = i === on && v > 0.7; if (v < 0.12 * (i + 1)) return; if (box) { const k = bad && fix > 0 ? "#125C3A" : bad && hit > 0 ? "#6B1F3E" : "#1B3470"; px(g, 26, y - 3, 126, 20, k); } if (i < on || (fix > 0.2 && bad)) { px(g, 12, y + 7, 2, 2, GREEN); px(g, 14, y + 9, 2, 2, GREEN); px(g, 16, y + 6, 2, 3, GREEN); px(g, 18, y + 4, 2, 2, GREEN); } else if (bad && hit > 0) { for (let j = 0; j < 4; j++) { px(g, 12 + j * 2, y + 3 + j * 2, 2, 2, "#FF8A8A"); px(g, 18 - j * 2, y + 3 + j * 2, 2, 2, "#FF8A8A"); } } else thin(g, String(i + 1), 14, y + 4, DIM); if (i > s.bad && hit > 0) return; big(g, bad && fix > 0 ? s.fix : t, 32, y, 2, bad && fix > 0 ? MINT : bad && hit > 0 ? ROSE : WHITE, 0, 1); });
+        if (hit > 0 && fix < 0.6) sparks(g, 80, Y(s.bad) + 6, hit, PINK, 12, 30); if (fix > 0) sparks(g, 80, Y(s.bad) + 6, fix, GREEN, 14, 36);
+    }, LEN * 3, 4.4);
+}
+export const SHOWS = { ...MAKERS, climb, signal, slip };
+
+/* ---------- on the page ---------- */
+const CALM = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false }, kept = new Map(), PXFONT = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";
+let fonts = null, box = null, timer = 0, turn = 0, busy = false, near = "", cost = 0, lag = 0, due = 0, seen = null; const inView = new Set();
+/** The faces the pictures are painted with: ready, or not in time. */
+const faces = () => fonts || (fonts = (() => { if (!document.querySelector("link[href*='Press+Start']")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = PXFONT; document.head.append(l); } const all = ['800 40px "Bricolage Grotesque"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A×÷").catch(() => {})); return Promise.race([Promise.all(all), new Promise((r) => setTimeout(r, 2500))]); })());
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.setAttribute("aria-hidden", "true"); return c; };
+function made(id) {
+    let q = kept.get(id); if (q) return q; const c = CABS[id][0], sign = canvas(540, 166), glass = canvas(W * 2, H * 2), low = canvas(W, H), g = low.getContext("2d", { willReadFrequently: true }), run = SHOWS[id](c);
+    A.sign(sign.getContext("2d"), 540, 166, { id, t: NAMES[id], c, room: ROOM[id] }); nearBy(false, true); for (let k = 0; k <= 4; k++) run(g, k * 0.4); nearBy(false);   // already going when it lights up
+    q = { id, sign, glass, low, g, run, out: glass.getContext("2d"), t: 1.6 + kept.size * 0.001, at: 0 }; q.out.imageSmoothingEnabled = false; q.out.drawImage(low, 0, 0, W * 2, H * 2); kept.set(id, q);
+    sign.toBlob((b) => { if (!b) return; const i = new Image(); i.alt = ""; i.onload = () => { sign.replaceWith(i); q.sign = i; }; i.src = URL.createObjectURL(b); });   // a plain picture costs the page less than ten more canvases
+    return q;
+}
+function step(q, dt) { q.t += dt; nearBy(q.id === near, true); q.run(q.g, q.t); nearBy(false); q.out.drawImage(q.low, 0, 0, W * 2, H * 2); }
+/** One beat: the machines in view take turns, the one they point at goes every time. On a computer that falls behind (its beats come late, or the
+    pictures take long to paint) one machine plays at a time, five seconds each, and the rest hold still. */
+function beat() {
+    timer = 0; if (!box || !box.isConnected) return; const now = performance.now(); lag = due ? lag * 0.92 + min(200, max(0, now - due)) * 0.08 : 0; due = now + 84; timer = setTimeout(beat, 84); if (document.hidden || CALM.matches || document.querySelector(".hl, .mp, .cel")) return;
+    const t0 = performance.now(), l = [...inView].map((id) => kept.get(id)).filter(Boolean), solo = floor(t0 / 5000) % (l.length || 1); turn++; busy = cost > 9 || lag > (busy ? 9 : 16); let n = 0;
+    l.forEach((q, i) => { const mine = q.id === near; if (!mine && (busy ? i !== solo : (i + turn) % 3 === 0)) return; const dt = min(0.3, (t0 - (q.at || t0 - 84)) / 1000); q.at = t0; step(q, dt); n++; }); if (n) { cost = cost * 0.9 + (performance.now() - t0) * 0.1; }
+}
+export async function dress(lobby) {
+    box = lobby; await faces(); if (box !== lobby || !lobby.isConnected) return;
+    if (seen) seen.disconnect(); inView.clear(); seen = new IntersectionObserver((l) => l.forEach((e) => { const id = e.target.dataset.cab; if (e.isIntersecting) inView.add(id); else inView.delete(id); }), { rootMargin: "40px" });
+    for (const a of lobby.querySelectorAll(".cb[data-cab]")) {
+        const id = a.dataset.cab; if (!SHOWS[id]) continue; if (!kept.has(id)) await new Promise((r) => setTimeout(r)); if (box !== lobby || !lobby.isConnected) return;   // one machine at a time, so the page never stops answering
+        const q = made(id); a.querySelector(".cb-sign").append(q.sign); a.querySelector(".cb-glass").replaceChildren(q.glass); a.classList.add("lit"); seen.observe(a);
+        const on = () => { near = id; }, off = () => { if (near === id) near = ""; }; a.addEventListener("pointerenter", on); a.addEventListener("pointerleave", off); a.addEventListener("focusin", on); a.addEventListener("focusout", off);
+    }
+    if (!timer) { due = 0; timer = setTimeout(beat, 84); }
+}

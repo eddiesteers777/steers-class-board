@@ -1,0 +1,30 @@
+// tools/hub/cab-shows.test.mjs : every fact, equation and slip on the Arcade machines' screens is true, and every card has its machine.
+//   node tools/hub/cab-shows.test.mjs
+import assert from "node:assert/strict"; import fs from "node:fs"; import test from "node:test";
+import { ASKED, SHOWS } from "../../js/cabScreens.js"; import { CABS } from "../../js/cabCard.js"; import { MAKERS } from "../../js/hallScreens.js";
+
+/** What a line comes to when x is n: "3(x+4)", "20% OF 45" and the rest, by arithmetic and nothing else. */
+const val = (t, n = NaN) => { const js = t.replace(/(\d+)% OF (\d+)/g, "($1/100*$2)").replace(/(\d)\(/g, "$1*(").replace(/(\d)x/g, "$1*x").replace(/x/g, "(" + n + ")"); assert.match(js, /^[\d+\-*/(). NaN]+$/, t); return Function("return (" + js.replace(/--/g, "- -") + ")")(); };
+const near = (a, b) => Math.abs(a - b) < 1e-9, holds = (eq, n) => { const [l, r] = eq.split("="); return near(val(l, n), val(r, n)); };
+/** The x that makes a line with one x-term true. */
+const solve = (eq) => { const [l, r] = eq.split("="), f = (n) => val(l, n) - val(r, n), b = f(0), a = f(1) - b; assert.notEqual(a, 0, eq); return -b / a; };
+
+test("The Climb asks true facts, and its miss shows the right way", () => {
+    for (const s of ASKED.climb) {
+        const right = s.fix || s.a; if (s.pre === "x=") assert.ok(holds(s.q, +right), s.q); else assert.ok(near(val(s.q), +right), s.q + " = " + right);
+        if (s.fix) { assert.ok(!near(val(s.q), +s.a), "the wrong one is wrong"); assert.ok(near(val(s.how[1]), +s.fix), "the way it shows gets there"); }
+    }
+    assert.equal(ASKED.climb.filter((s) => s.fix).length, 1);
+});
+test("Signal Finder's signals are where the answer is", () => { for (const [q, from, at] of ASKED.signal) { assert.ok(near(val(q), at), q + " = " + at); assert.equal(from, parseInt(q, 10), "the drone waits on the first number"); assert.ok(at >= -20 && at <= 20); } });
+test("Spot the Slip marks the first line that is wrong, and its fix is right", () => {
+    for (const { l, bad, fix } of ASKED.slip) {
+        const eq = l[0].includes("="), good = eq ? solve(l[0]) : val(l[0]), ok = (t) => (eq ? holds(t, good) : near(val(t), good));
+        l.forEach((t, i) => { if (i < bad) assert.ok(ok(t), "still right: " + t); }); assert.ok(!ok(l[bad]), "the slip: " + l[bad]); assert.ok(ok(fix), "the fix: " + fix);
+    }
+});
+test("every machine has its colors and something to play on its screen", () => {
+    assert.deepEqual(Object.keys(CABS).sort(), ["blitz", "bridge", "climb", "depth", "drop", "golf", "grid", "merge", "signal", "slip"]);
+    for (const id of Object.keys(CABS)) assert.equal(typeof (SHOWS[id] || MAKERS[id]), "function", id);
+});
+test("no other product is named, and nothing here saves", () => { for (const f of ["js/cabCard.js", "js/cabScreens.js", "css/cabs.css"]) { const s = fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8"); assert.doesNotMatch(s, /krillion|tetris|minesweeper|2048|pac-?man/i, f); assert.doesNotMatch(s, /localStorage|setDoc|updateDoc|firestore/i, f); } });

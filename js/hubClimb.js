@@ -13,6 +13,7 @@ import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=3";
 import { mathText } from "./vaultCore.js?v=80";
 import { withFigures } from "./figures.js?v=4";
+import { cabCard } from "./cabCard.js?v=1";
 
 /* Used by js/hubHunt.js too: el, btn, ls, icon, math, today, listOf. */
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -193,7 +194,7 @@ export function makeClimb(ctx) {
         busy: () => !!G && G.step !== "over",
         /** Leaving the Arcade: the questions done so far count. */
         stop() { send(); G = null; },
-        /** What it is, in words (the Arcade's card, and its machine in the Arcade Hall), or null when the class has no standards marked. */
+        /** What it is, in words (the Arcade's card, and its machine), or null when the class has no standards marked. */
         words(best) {
             const s = ctx.stds(); if (!s || !((s.now || []).length || (s.old || []).length)) return null; const now = (s.now || []).slice(0, 4);
             return { tag: "What you're learning", d: "Ten questions" + (now.length ? " on " + listOf(now) : "") + ((s.old || []).length && now.length ? ", mixed with ones from before" : "") + ". Take your time. Two right in a row moves you up a level.", best: best.n ? "camp " + best.hi + " · " + C.feet(ctx.ft()) + " in all" : "" };
@@ -201,11 +202,7 @@ export function makeClimb(ctx) {
         /** The Arcade's cabinet, or null when the class has no standards marked. */
         card(hot, best) {
             const w = me.words(best); if (!w) return null;
-            const c = el("article", "ar-cab ar-cabbd cl-cab" + (hot ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = cabArt;
-            if (hot) c.append(el("span", "ar-ribbon", "Start here"));
-            const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", w.tag), el("h3", null, "The Climb"), el("p", null, w.d));
-            const foot = el("div", "ar-cabf"), bl = el("span", "ar-best"); bl.append(icon("star"), el("span", null, w.best ? "Best: " + w.best : "New"));
-            const play = btn("ar-play", null, open); play.append(icon("play"), el("span", null, "Climb")); play.setAttribute("aria-label", "Play The Climb"); foot.append(bl, play); c.append(art, t, foot); return c;
+            return cabCard({ id: "climb", cls: "cl-cab", t: "The Climb", tag: w.tag, d: w.d, best: w.best ? "Best: " + w.best : "", play: "Climb", say: "Play The Climb", art: cabArt, hot, ribbon: hot ? "Start here" : "", open });
         },
     };
     return me;

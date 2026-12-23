@@ -129,8 +129,11 @@ const STAND = {   // how the letters stand: [how far down, how far turned]
 function sign(g, w, h, s) {
     const c = s.c, t = s.t.toUpperCase().replace(/ /g, s.wide ? "  " : " "); const B = s.id === "depth" ? SEA : [mix(c, NAVY, 0.3), mix(c, NAVY, 0.55), mix(c, INK, 0.78)]; g.fillStyle = down(g, h, [0, B[0]], [0.55, B[1]], [1, B[2]]); g.fillRect(0, 0, w, h); g.save(); SCENE[s.id](g, w, h, c); g.restore();
     const a = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.55); a.addColorStop(0, fade(mix(c, "#FFFFFF", 0.4), 0.42)); a.addColorStop(0.6, fade(c, 0.1)); a.addColorStop(1, "rgba(3,7,22,.42)"); g.fillStyle = a; g.fillRect(0, 0, w, h);   // brighter in the middle, where the lamp is
-    const room = w - ({ depth: 150, drop: 96, merge: 92, blitz: 150, golf: 126, grid: 150, duel: 244 }[s.id] || 62), z = fitText(g, t, room / 1.075, 92, FT); word(g, t, w / 2, h / 2 + 1, z, mix(c, INK, 0.12), STAND[s.id], 0.12);
+    const room = w - (s.room || { depth: 150, drop: 96, merge: 92, blitz: 150, golf: 126, grid: 150, duel: 244 }[s.id] || 62), z = fitText(g, t, room / 1.075, 92, FT); word(g, t, w / 2, h / 2 + 1, z, mix(c, INK, 0.12), STAND[s.id], 0.12);
 }
+
+/** The lit sign and the brushes it is painted with, for the machines on the Arcade page (js/cabScreens.js). */
+export const paint = { sign, SCENE, STAND, mix, fade, rr, poly, dot, seg, put, flag, INK, NAVY, CREAM, AMBER, SKY };
 
 /* ---------- the control deck: rings round the stick, soft shadows under the buttons, the screen's light along the back ---------- */
 function deck(g, w, h, s) {

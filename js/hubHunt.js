@@ -12,7 +12,8 @@
 ========================================== */
 import * as C from "./climbCore.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=3";
-import { el, btn, ls, icon, math, listOf, today } from "./hubClimb.js?v=4";
+import { el, btn, ls, icon, math, listOf, today } from "./hubClimb.js?v=5";
+import { cabCard } from "./cabCard.js?v=1";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 20, SKILL = "Signal Finder";
 /* Standards with worked problems (js/slipCore.js TEMPLATES; tools/hub/signal.test.mjs checks the list), so the Arcade can tell without loading them. */
@@ -180,11 +181,8 @@ export function makeHunt(ctx, g) {
         /** The Arcade's cabinet, or null when none of the class's standards have worked problems. */
         card(best) {
             const s = mine(); if (!s.now.length && !s.old.length) return null;
-            const c = el("article", "ar-cab hn-cab hn-cab-" + g), art = el("div", "ar-art"), t = el("div", "ar-cabt"), foot = el("div", "ar-cabf"), bl = el("span", "ar-best"); art.innerHTML = ART[g];
             const on = (s.now.length ? s.now : s.old).slice(0, 3);
-            t.append(el("span", "ar-tag", I.tag), el("h3", null, I.t), el("p", null, g === "signal" ? I.d : "Someone's work on " + listOf(on) + " has a mistake. Find it and fix it."));
-            bl.append(icon("star"), el("span", null, best.n ? "Best: " + best.hi + " of " + I.len : "New")); const play = btn("ar-play", null, open); play.append(icon("play"), el("span", null, "Play")); play.setAttribute("aria-label", "Play " + I.t);
-            foot.append(bl, play); c.append(art, t, foot); return c;
+            return cabCard({ id: g, cls: "hn-cab hn-cab-" + g, t: I.t, tag: I.tag, d: g === "signal" ? I.d : "Someone's work on " + listOf(on) + " has a mistake. Find it and fix it.", best: best.n ? "Best: " + best.hi + " of " + I.len : "", art: ART[g], open });
         },
     };
 }
