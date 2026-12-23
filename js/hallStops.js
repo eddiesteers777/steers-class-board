@@ -38,6 +38,7 @@ const ALL = [
     { id: "mast", kind: "cab", solo: 1, t: "Crow's Nest", c: "#FF9F4A", g: "adv", x: 402, z: -214, yaw: 14 },
     { id: "glass", kind: "cab", solo: 1, t: "Harbor Glass", c: "#54C8FF", g: "adv", x: 566, z: -214, yaw: 6 },
     { id: "stead", kind: "cab", solo: 1, t: "Cloudstead", c: "#9BE26B", g: "adv", x: 694, z: -112, yaw: -78 },
+    { id: "cove", kind: "cab", solo: 1, t: "Countdown Cove", c: "#3FD6C8", g: "adv", x: 694, z: 30, yaw: -84 },
     { id: "drop", kind: "cab", t: "Block Drop", c: "#FF6B5E", g: "board", x: 402, z: -602, yaw: 14 },
     { id: "merge", kind: "cab", t: "Number Merge", c: "#A98BFF", g: "board", x: 566, z: -602, yaw: 6 },
     { id: "grid", kind: "cab", t: "Safe Grid", c: "#3FD6C8", g: "board", x: 694, z: -496, yaw: -78 },
@@ -104,7 +105,7 @@ export function layout(has = {}) {
         add(!has[k < 0 ? "class" : "duel"], { k: "bench", x: k * 250, z: 24 - NZ, w: 88 }); add(!has[k < 0 ? "class" : "duel"], { k: "plant", x: k * 193, z: 28 - NZ, tall: 62 });
     }
     add(!here("depth"), { k: "bench", x: 21 - X, z: 196, yaw: 90, w: 108, back: 1 }); add(!here("depth"), { k: "plant", x: 30 - X, z: 112, tall: 74 });
-    for (const b of BAYS) { const z = (v) => b.z1 - v; add(1, { k: "bench", x: EAST - 21, z: z(62), yaw: -90, w: 88, back: 1 }); add(1, { k: "plant", x: EAST - 32, z: b.z0 + 34, tall: 76 }); add(1, { k: "plant", x: X + WALL + 34, z: z(32), tall: 62 }); }   // a bench where the next game will stand
+    for (const b of BAYS) { const z = (v) => b.z1 - v; add(!(b.g === "adv" && here("cove")), { k: "bench", x: EAST - 21, z: z(62), yaw: -90, w: 88, back: 1 }); add(1, { k: "plant", x: EAST - 32, z: b.z0 + 34, tall: 76 }); add(1, { k: "plant", x: X + WALL + 34, z: z(32), tall: 62 }); }   // a bench where the next game will stand
     MATH.splice(0, MATH.length, ...(has.coast ? [] : [["+", -X, 130, 395, "#F2B33D"], ["\u2212", -X, 130, 333, "#7FC4FF"]]), ...(right ? [] : [["\u00D7", X, 130, 333, "#F2B33D"], ["\u00F7", X, 130, 395, "#7FC4FF"]])); return STOPS;
 }
 layout();

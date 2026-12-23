@@ -15,12 +15,13 @@ export function buy(s, rnd, wise, hap) {
 }
 /** The next wave, all the way through: what it cost the lamp, and how long it took. */
 export function runWave(s) { const w = S.makeSim(R.coveOf(s), S.waveOf(s.wv + 1, !!s.ng), s.tw); let g = 0; while (!w.done() && g++ < 30 * 200) { w.step(); w.fx.length = 0; } return { lost: w.lost, t: w.t }; }
-/** One classmate, live. on(): still playing. left(): seconds until time is up. save(big): tell the others, as a real page does. first(j): true when their Big Question answer was the quickest. */
-export async function keeper({ s, qs, acc, qt, more = 1, wise = 0.8, rnd, hap, on, left, sleep, save, first }) {
-    const big = async () => { const j = s.bq; if (!s.bg || j >= s.bg || left() > R.bigAt(s, j)) return; const at = left(), q = qs[R.bigIx(s, j)], ds = 90 + Math.floor(rnd() * 200), ok = rnd() < acc + 0.1; await sleep(3000 + ds * 100); if (!on()) return; hap(["q", j, ok ? String(q.a) : "zz", ds]); await save(true); await sleep(Math.max(1000, 1000 * (left() - (at - 52)))); if (ok && on() && first && (await first(j))) { hap(["p", j, rnd() < 0.6 ? "s" : "f"]); await save(true); } };
+/** One classmate, live. on(): still playing. left(): seconds until time is up. save(big): tell the others, as a real page does. both(j): the one across has answered Big Question j too. first(j): true when their Big Question answer was the quickest. */
+export async function keeper({ s, qs, acc, qt, more = 1, wise = 0.8, rnd, hap, on, left, sleep, save, first, both }) {
+    const big = async () => { const j = s.bq; if (!s.bg || j >= s.bg || left() > R.bigAt(s, j)) return; const at = left(), q = qs[R.bigIx(s, j)], ds = 70 + Math.floor(rnd() * 170), ok = rnd() < acc + 0.1; await sleep(3000 + ds * 100); if (!on()) return; hap(["q", j, ok ? String(q.a) : "zz", ds]); await save(true); while (on() && left() > at - 52 && !(both && both(j))) await sleep(500); if (both) await sleep(4000); if (ok && on() && first && (await first(j))) { hap(["p", j, rnd() < 0.6 ? "s" : "f"]); await save(true); } };
+    const rest = async (ms) => { for (let left = ms; left > 0 && on(); left -= 500) { await sleep(Math.min(500, left)); await big(); } };   // everything stops for a Big Question
     buy(s, rnd, wise, hap);
     while (on()) {
-        let n = 0, miss = 0; while ((!s.gt || n < more) && on()) { await big(); await sleep(1000 * qt * (0.6 + 0.8 * rnd())); if (!on()) return; const q = R.nowQ(s), ok = rnd() < acc; hap(["a", q, ok ? String(qs[q].a) : "zz"]); n++; if (!ok) { miss = (miss + 1) % 2; await sleep(1000 * (miss ? R.LOOK_S : R.COOL_S)); } else miss = 0; }
-        if (!on()) return; buy(s, rnd, wise, hap); hap(["s"]); const w = runWave(s); await sleep((1000 * w.t) / (wise > 0.7 ? 2 : 1.4)); if (!on()) return; hap(["w", w.lost]); buy(s, rnd, wise, hap); await save(false); await big();
+        let n = 0, miss = 0; while ((!s.gt || n < more) && on()) { await rest(1000 * qt * (0.6 + 0.8 * rnd())); if (!on()) return; const q = R.nowQ(s), ok = rnd() < acc; hap(["a", q, ok ? String(qs[q].a) : "zz"]); n++; if (!ok) { miss = (miss + 1) % 2; await rest(1000 * (miss ? R.LOOK_S : R.COOL_S)); } else miss = 0; }
+        if (!on()) return; buy(s, rnd, wise, hap); hap(["s"]); const w = runWave(s); await rest((1000 * w.t) / (wise > 0.7 ? 2 : 1.4)); if (!on()) return; hap(["w", w.lost]); buy(s, rnd, wise, hap); await save(false);
     }
 }
