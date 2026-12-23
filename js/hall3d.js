@@ -185,7 +185,7 @@ async function build(box, o, way) {
     function load(door) {
         return door.making || (door.making = (async () => {
             const make = await OPEN[door.id](); if (dead) throw new Error("left"); const rest = () => (o.manual ? Promise.resolve() : new Promise((r) => setTimeout(r, 0)).then(() => { if (dead) throw new Error("left"); }));
-            const w = await make(T, { ren, env: scene.environment, C, calm, you, store: !!you && you.tokens != null, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); }, hear: (what, k) => { if (o.hear) o.hear(what, k); } });
+            const w = await make(T, { ren, rank: level.k, env: scene.environment, C, calm, you, store: !!you && you.tokens != null, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); }, hear: (what, k) => { if (o.hear) o.hear(what, k); } });
             if (dead) { w.end(); throw new Error("left"); } door.built = w; w.id = door.id; w.at = atOf(w.stops);
             if (!o.manual) {
                 const all = w.warm(), kinds = new Map(all.map((m) => [m.material.uuid + !!m.isInstancedMesh, m])), many = ren.getContext().getExtension("KHR_parallel_shader_compile"); for (const m of kinds.values()) { ren.compile(m, cam, w.scene); await rest(); }

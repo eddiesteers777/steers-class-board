@@ -7,6 +7,8 @@
               where today's plants stand: js/outsidePlantSpots.js. door: it can be seen from inside the hall through the open door.
      lawn     { boxes: [[x0, z0, x1, z1]], thick(x, z) -> 0..1 (0: no grass here), floor(x, z) -> how high the ground is, soil: [r, g, b] (the ground's own color, linear) }
      air      the scene's own light, shared, never copied: { sunD, sunC, skyC, lowC, fogC, fogA, fogB, lampP, lampK } (js/path3d.js air()). Or leave it out and hand in
+     look     { AIR, SUNNY } (js/coastLight.js's own two pieces, when air is its makeLight()): the plants then stand in that sky's light, lie in its shadows, and have its haze and
+              its picture grade, and none of the next three is needed.
      lamps    sun (a DirectionalLight), sky (a HemisphereLight) and fog ({ color, near, far } or { color, density }): they are read again every update.
      shadows  true: the plants take and cast the shadows of the scene's own DirectionalLight (three.js shadow maps).
      quality  "high" | "medium" | "low".     calm: less motion was asked for, so nothing sways.
@@ -190,19 +192,22 @@ gl_FragColor=vec4(mix(c.rgb*hue*(amb+sun*s),fogC,f),a);
 #include <colorspace_fragment>
 }`;
 const PLAIN = FRAG.replace(/#include <(common|packing|lights_pars_begin|shadowmap_pars_fragment|shadowmask_pars_fragment)>\n/g, "");
+/** The same two in the outside's own light (js/coastLight.js): n lamps, its shadows, its haze and its picture grade. */
+const lookVert = (n) => VERT.replace(/#include <(common|shadowmap_pars_vertex)>\n/g, "").replaceAll(`[${LAMPS}]`, `[${n}]`).replaceAll(`i<${LAMPS}`, `i<${n}`).replace("varying vec2 q;", "varying vec2 q;varying vec3 at;").replace("vec4 mvPosition", "at=worldPosition.xyz;vec4 mvPosition");
+const lookFrag = ({ AIR, SUNNY }) => PLAIN.replace("uniform vec3 fogC;", `${AIR}${SUNNY}varying vec3 at;`).replace("float s=1.;", "float s=sunAt(at,vec3(0.,1.,0.));").replace(/gl_FragColor=[^]*<colorspace_fragment>\n/, "gl_FragColor=vec4(done(c.rgb*hue*(amb+sun*s),at).rgb,a);\n");
 /** The color of a leaf's neighbor: a small change from plant to plant, on top of the picture. hue 0..1: from yellower to bluer green. */
 const shadeOf = (hue, k) => [mix(1.16, 0.78, hue) * k, mix(1.04, 0.96, hue) * k, mix(0.8, 1.12, hue) * k];
 
 export async function createPlants(T, o = {}) {
     const group = new T.Group(), air = o.air || null, val = (x) => ({ value: x }), base = air || { sunD: val(new T.Vector3(0.4, 0.6, -0.55)), sunC: val(new T.Color(1, 0.86, 0.66)), skyC: val(new T.Color(0.55, 0.62, 0.85)), lowC: val(new T.Color(0.18, 0.2, 0.28)), fogC: val(new T.Color(0.3, 0.35, 0.55)), fogA: val(1700), fogB: val(6400), lampP: val(Array.from({ length: LAMPS }, () => new T.Vector3(0, -9999, 0))), lampK: val(new Array(LAMPS).fill(0)) };
-    const lawn = o.lawn || null, wind = o.wind || [0.8, 0.6], ln = Math.hypot(...wind) || 1, U = Object.assign({}, base, { fogD: val(0), wt: val(0), wd: val([wind[0] / ln, wind[1] / ln]), pic: val(null), dots: val([W, H]), soil: val((lawn && lawn.soil) || [0.05, 0.12, 0.045]) }), pics = {};
+    const lawn = o.lawn || null, wind = o.wind || [0.8, 0.6], ln = Math.hypot(...wind) || 1, U = Object.assign({ fogA: val(1e8), fogB: val(2e8) }, base, { fogD: val(0), wt: val(0), wd: val([wind[0] / ln, wind[1] / ln]), pic: val(null), dots: val([W, H]), soil: val((lawn && lawn.soil) || [0.05, 0.12, 0.045]) }), pics = {};
     let calm = !!o.calm, level = "", L = null, live = [], grass = null, door = false, dead = false, asked = 0; group.name = "outside plants";
 
     /** One picture sheet, fetched once each. */
     const picture = (name) => (pics[name] = pics[name] || new Promise((done, fail) => { const m = new Image(); m.onload = () => { const t = new T.CanvasTexture(m); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; done(t); }; m.onerror = () => { delete pics[name]; fail(new Error("the plants' picture didn't come")); }; m.src = (o.art || new URL("../art/hall/", import.meta.url).href) + name + ".webp?v=1"; }));
     const own = {}; if (o.shadows) for (const k of SHADOW_LIGHTS) own[k] = val(k === "ltc_1" || k === "ltc_2" || k === "ambientLightColor" || k === "lightProbe" ? null : []);
     const skin = (how, extra = {}, side = T.DoubleSide) => {
-        const m = new T.ShaderMaterial({ uniforms: Object.assign({}, U, own, { how: val(how) }), defines: Object.assign(L.soft ? { SOFT: 1 } : {}, extra), vertexShader: o.shadows ? VERT : VERT.replace(/#include <(common|shadowmap_pars_vertex)>\n/g, ""), fragmentShader: o.shadows ? FRAG : PLAIN, side, lights: !!o.shadows });
+        const m = new T.ShaderMaterial({ uniforms: Object.assign({}, U, own, { how: val(how) }), defines: Object.assign(L.soft ? { SOFT: 1 } : {}, extra), vertexShader: o.look ? lookVert(base.lampP.value.length) : o.shadows ? VERT : VERT.replace(/#include <(common|shadowmap_pars_vertex)>\n/g, ""), fragmentShader: o.look ? lookFrag(o.look) : o.shadows ? FRAG : PLAIN, side, lights: !!o.shadows });
         if (L.soft) Object.assign(m, { alphaToCoverage: true, blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 });   // the canvas keeps its own alpha, so the page never shows through the edge of a leaf
         return m;
     };
