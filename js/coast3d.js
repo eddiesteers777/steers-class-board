@@ -168,7 +168,7 @@ export async function openCoast(T, o) {
         const far = [], farG = [], mills = [];
         for (const i of map.isles) {
             const n = lampsOf(i.code);
-            if (i.near) { const q = I.isle({ r: i.r, kind: i.kind, st: n ? "developing" : "notyet", lamps: n, tint: i.tint, seed: map.key + i.code, walks: i.walks.length ? i.walks : [Math.atan2(-i.x, -i.z)] }); add(q.land, matL, true, i); if (q.glow) add(q.glow, matG, true, i); if (q.mill) mills.push([i, q.mill]); q.lamps.forEach(([x, y, z, on]) => { if (on) shines.push([i.x + x, y, i.z + z, 130, mul(WARM, 0.6)]); }); await rest(); }
+            if (i.near) { const q = I.isle({ r: i.r, kind: i.kind, st: n ? "developing" : "notyet", lamps: n, tint: i.tint, seed: map.key + i.code, walks: i.walks.length ? i.walks : [Math.atan2(-i.x, -i.z)] }); far.push(place(q.land, [i.x, 0, i.z])); if (q.glow) farG.push(place(q.glow, [i.x, 0, i.z])); if (q.mill) mills.push([i, q.mill]); q.lamps.forEach(([x, y, z, on]) => { if (on) shines.push([i.x + x, y, i.z + z, 130, mul(WARM, 0.6)]); }); await rest(); }
             else {
                 const top = n ? rgb("#4A9A5A") : rgb("#B9A67F"), c = rgb(i.tint), a0 = i.x * 0.013; far.push(lathe([i.x, 0, i.z], [[i.r * 1.1, -60], [i.r * 1.03, -10], [i.r * 0.95, -1], [i.r * 0.6, 3], [0, 5]], (u, v) => (v < 0.3 ? rgb("#4D5B85") : top), { nu: 18 }), lathe([i.x, 0, i.z - 60], [[52, 0], [44, 60], [22, 118], [0, 132]], (u, v) => tint(dark(c, 0.45), c, v), { nu: 9 }));
                 for (let k = 0; k < 4; k++) { const a = a0 + k * 1.7, x = i.x + Math.sin(a) * i.r * 0.66, z = i.z + Math.cos(a) * i.r * 0.66; far.push(lathe([x, 0, z], [[26, 22], [16, 60], [0, 92]], (u, v) => tint(rgb("#1F5F47"), rgb("#4DB36E"), v), { nu: 7 })); }
