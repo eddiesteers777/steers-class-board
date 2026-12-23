@@ -10,7 +10,7 @@
         coins, games }, tokens (null: no Store), look (their character), pet (js/pets3d.js id, or "": a small light leads them instead), sign (what it carries: "2 to do") }
         progress(0..1), quit() (true: the student left while it was opening), tier, force, manual (tests),
         near(stop | null), leaving(id), docked(id), undocked(), diving(on), dockKey(e, id), pressed(id, k) (a click on the machine
-        in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), soon(e) (this click is the second half of a double
+        in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), entered(room), opening(door | "") (they are standing at a door whose room isn't ready yet), stuck(door) (it won't open), soon(e) (this click is the second half of a double
         click that brought you here: it may start a look round, never a step), petted() (a tap on their pet), used(e) (this key press already did something on the page), blink(), gone("lost" | "slow") }
    Where you are: dock is the stop you stepped up to (or are walking up to), inside is "" out in the hall, "in" moving into a screen, "on" the page
    has it, "out" coming back. Every call below is safe at any moment. Whatever was asked last wins: a walk or a push that is called off never
@@ -24,8 +24,8 @@ import { makeMats, geo } from "./kid3d.js?v=5";
 import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=4";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, stop, facing, isCab, inWard, X, Z, TOP, EYE, WALK, TURN, W as WARD } from "./hallStops.js?v=4";
-import { makeDoors, MID, HALF, HIGH } from "./hallDoors.js?v=1";
+import { STOPS, stop, facing, isCab, inWard, ROOMS, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=4";
+import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=1";
 import { cabinet, topper } from "./hallCabs.js?v=3";
 import { furnish } from "./hallThings.js?v=4";
 import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=3";
@@ -43,7 +43,7 @@ export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
 /** How long the slow push into a machine's screen takes, in seconds; into anything else; and through the class game's gate, where a game may be about to start. */
 const SLOW = 3.1, PUSH = { gate: 1.5 }, slowOf = (s) => (isCab(s) ? SLOW : PUSH[s.kind] || 2.2);
 /** What the push ends on, for a stop that isn't a machine: how wide and tall it is, its middle, and how far out from the stop it is. */
-const INTO = { gate: [66, 66, 78, 3], show: [118, 90, 106.5, 1], store: [128, 66, 112, -14], case: [128, 66, 112, -14], easel: [84, 62, 92, 2] };
+const INTO = { gate: [66, 66, 78, 3], show: [118, 90, 106.5, 1], store: [128, 66, 112, -14], case: [128, 66, 112, -14], easel: [84, 62, 92, 2], mouth: [58, 82, 47, 1] };
 /** How sharp the picture is at each step down (0 is the best): at most this many dots a pixel, and this many dots in all. */
 const SHARP = [2, 1.5, 1, 0.75], DOTS = [22e5, 12e5, 8e5, 5e5];
 
@@ -119,10 +119,19 @@ async function build(box, o, way) {
     /* ---------- where you are ---------- */
     const P = { x: HOME.x, z: HOME.z, y: EYE, yaw: HOME.yaw, pitch: HOME.pitch, vx: 0, vz: 0, fov: 0, sx: 0, sy: 0 }, keys = new Set(), stick = { x: 0, y: 0 }, set = { look: 1, wide: 66, jump: calm };   // fov 0: as wide as the student likes it
     let go = null, dock = null, near = null, mark = null, drag = null, stand = "spot", inside = "", low = 0;   // stand: where you are at a stop, "spot" up close or "win" further back while it pays out. low: how far the lights are down
-    /* ---------- the rooms. Both are on one map, the Wardrobe starting where the hall's wall ends; R is the one you are in. The Wardrobe is made the first time you
-       come near its doors (js/ward3d.js), so nobody waits for it on the way in ---------- */
-    const HALL = { id: "hall", scene, stops: STOPS, land, at: [] }; let R = HALL, ward = null, built = null, making = null, over = null, trying = null, view = ["body", 0]; const jobs = [], ways = STOPS.some((s) => s.kind === "door"), doors = ways ? makeDoors(T, { C, calm }) : null; if (doors) { doors.shut(!!o.data.shut); scene.add(doors.x); ends.push(() => { if (built) built.end(); doors.end(); jobs.splice(0).forEach((f) => f()); }); }
-    const twoRooms = () => !!doors && doors.k > 0.01 && !!ward && tier < 2, known = (id) => STOPS.some((s) => s.id === id) || (ways && inWard(id));
+    /* ---------- the rooms. All on one map, each starting where the hall's wall ends; R is the one you are in. What is behind a door is made the first time you
+       come near it (the Wardrobe: js/ward3d.js, the path to the lighthouse: js/coast3d.js), so nobody waits for it on the way in ---------- */
+    const HALL = { id: "hall", scene, stops: STOPS, land, at: [] }; let R = HALL, ward = null, over = null, trying = null, view = ["body", 0]; const jobs = [];
+    /** The doors in the hall's walls. deep(p): how far past the door p is (under 0 in the hall), across(p): how far to its side, at(d): the place d past it, toward(x, z): how
+        much of a step goes in. yaw: looking in. out: looking back into the hall. box: the corners of the doorway. room: what is behind it, once it is made. */
+    const ways = STOPS.filter((s) => s.kind === "door").map((s) => {
+        const [a, b] = facing(s.yaw), mx = s.x - a * 8, mz = s.z - b * 8, w = { id: s.id, back: ROOMS[s.id].back, doors: makeDoors(T, { C, calm, id: s.id }), room: null, built: null, making: null, yaw: Math.atan2(a, b), out: Math.atan2(-a, -b), deep: (p) => (mx - p.x) * a + (mz - p.z) * b, across: (p) => (p.x - mx) * b - (p.z - mz) * a, at: (d) => ({ x: mx - a * d, z: mz - b * d }), toward: (x, z) => -(x * a + z * b), box: [] };
+        for (const u of [-HALF, HALF]) for (const y of [0, HIGH]) for (const d of [-8, 8]) w.box.push([mx + u * b - a * d, y, mz - u * a - b * d]); w.doors.shut(!!(o.data.shut && o.data.shut[s.id])); scene.add(w.doors.x); return w;
+    }); ends.push(() => { ways.forEach((w) => { if (w.built) w.built.end(); w.doors.end(); }); jobs.splice(0).forEach((f) => f()); });
+    /** The door that leads to a stop out of the hall, or is that stop. And the one behind you, out of the hall. */
+    const wayOf = (id) => ways.find((w) => w.id === id || ROOMS[w.id].stops.some((s) => s.id === id)), mine = () => ways.find((w) => w.room === R), shutTo = (id) => { const w = wayOf(id); return !!w && w.doors.closed; };
+    /** Doors with a room to be seen through them right now. */
+    const ajar = () => (tier < 2 ? ways.filter((w) => w.room && w.doors.k > 0.01 && (R === HALL || R === w.room)) : []), known = (id) => STOPS.some((s) => s.id === id) || !!wayOf(id);
     const aspect = () => (W && H ? W / H : 16 / 9), room = () => (o.free ? o.free() : { w: 1, h: 1, x: 0, y: 0 }), tanD = (a) => Math.tan((a * D2R) / 2), wideOf = () => (aspect() < 0.8 ? clamp(set.wide + 12, 60, 88) : set.wide);
     /** Where to stand for a stop, and how to look at it so it fills the space the page leaves free (stepping back if it has to). At a machine that is
         everything from the front of its buttons to the top of its name. */
@@ -149,10 +158,11 @@ async function build(box, o, way) {
     /** Walk somewhere along the floor. pull: how fast. begun: runs once the walk is under way. */
     function travel(to, done, { pull = 330, jump = set.jump, begun } = {}) {
         keys.clear(); left = ""; P.vx = P.vz = 0; to = full(to); go = null; if (jump) { if (begun) begun(); if (o.blink) o.blink(); snap(to); if (done) done(); return; }
-        const way = R.land.way(P.x, P.z, to.x, to.z); go = { way, ex: to.x, ez: to.z, to, from: full(P), k: 0, dur: clamp(way.len / pull + 0.35, 0.5, pull < 300 ? 4.6 : 2.4), done, wait: 0, fast: 1, into: false }; if (begun) begun();
+        const way = R.land.way(P.x, P.z, to.x, to.z); go = { way, ex: to.x, ez: to.z, to, from: full(P), k: 0, dur: clamp(way.len / pull + 0.35, 0.5, (pull < 300 ? 4.6 : 2.4) * (R.id === "coast" ? 1.25 : 1)), done, wait: 0, fast: 1, into: false }; if (begun) begun();
     }
     /** Move the view itself: into a screen, or back out of one. */
-    function glide(to, dur, done, { wait = 0, into = false, mid } = {}) { keys.clear(); P.vx = P.vz = 0; go = { way: null, to: full(to), from: full(P), k: 0, dur, done, wait, fast: 1, into, mid }; }
+    function glide(to, dur, done, { wait = 0, into = false, mid } = {}) {   // mid: [is it time?, what to do then], once on the way
+         keys.clear(); P.vx = P.vz = 0; go = { way: null, to: full(to), from: full(P), k: 0, dur, done, wait, fast: 1, into, mid }; }
     /** The student takes over (a key, the pad, a drag): stop strolling. Never while the view is still inside a machine. */
     const halt = () => { if (!go || dock || !R.land.open(P.x, P.z)) return false; go = null; mark = null; return true; };
     /** Something new was asked while the view was still backing out of a screen: call that finished, right where it is. */
@@ -164,40 +174,45 @@ async function build(box, o, way) {
     let left = "", sit = null; const lead = { on: false, k: 0, len: 0, at: null }, seatBy = (s) => { const [a, b] = facing(s.yaw); return { x: s.x + a * 44 - b * 52, z: s.z + b * 44 + a * 52 }; };
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
-    /* ---------- through the double doors ---------- */
-    /** Make the Wardrobe, once. Its first pictures are drawn a few at a time inside the hall's own (jobs), so nothing flickers. */
-    function load() {
-        return making || (making = (async () => {
-            const { openWard } = await import("./ward3d.js?v=1"); if (dead) throw new Error("left"); const rest = () => (o.manual ? Promise.resolve() : new Promise((r) => setTimeout(r, 0)).then(() => { if (dead) throw new Error("left"); }));
-            const w = await openWard(T, { ren, env: scene.environment, C, calm, you, store: !!you && you.tokens != null, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); } });
-            if (dead) { w.end(); throw new Error("left"); } built = w; w.id = "ward"; w.at = atOf(w.stops);
+    /* ---------- through a door ---------- */
+    const OPEN = { ward: async () => (await import("./ward3d.js?v=1")).openWard, coast: async () => (await import("./coast3d.js?v=1")).openCoast };
+    /** Make the room behind a door, once. Its first pictures are drawn a few at a time inside the hall's own (jobs), so nothing flickers. */
+    function load(door) {
+        return door.making || (door.making = (async () => {
+            const make = await OPEN[door.id](); if (dead) throw new Error("left"); const rest = () => (o.manual ? Promise.resolve() : new Promise((r) => setTimeout(r, 0)).then(() => { if (dead) throw new Error("left"); }));
+            const w = await make(T, { ren, env: scene.environment, C, calm, you, store: !!you && you.tokens != null, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); } });
+            if (dead) { w.end(); throw new Error("left"); } door.built = w; w.id = door.id; w.at = atOf(w.stops);
             if (!o.manual) {
                 const all = w.warm(), kinds = new Map(all.map((m) => [m.material.uuid + !!m.isInstancedMesh, m])), many = ren.getContext().getExtension("KHR_parallel_shader_compile"); for (const m of kinds.values()) { ren.compile(m, cam, w.scene); await rest(); }
                 if (many) for (let i = 0; i < 300 && [...kinds.values()].some((m) => { const p = ren.properties.get(m.material).currentProgram; return p && !p.isReady(); }); i++) { await new Promise((r) => setTimeout(r, 12)); if (dead) { w.end(); throw new Error("left"); } }
                 await Promise.all(all.map((m) => new Promise((done) => jobs.push(() => { if (dead) { done(); return; } const vis = []; w.scene.traverse((q) => { if (q.isMesh) { vis.push([q, q.visible]); q.visible = q === m; } }); const g = w.scene.children.find((q) => q.isGroup && q.scale.z < 0), gv = g && g.visible; if (g) g.visible = true; ren.setViewport(0, 0, 1, 1); ren.render(w.scene, cam); if (g) g.visible = gv; vis.forEach(([q, v]) => { q.visible = v; }); done(); })))); if (dead) throw new Error("left");
             }
-            ward = w; if (you) ward.dress(you); return w;
-        })().catch((e) => { making = null; throw e; }));
+            door.room = w; if (door.id === "ward") ward = w; if (you) w.dress(you); return w;
+        })().catch((e) => { door.making = null; throw e; }));
     }
-    /** Be in the other room. Your place doesn't change: both are on one map. */
-    function swap(to) { if (R === to) return; if (low) { setLow(0); } R = to; low = 0; if (doors) to.scene.add(doors.x); setNear(null); tickets.clear(); if (o.entered) o.entered(R.id); }
-    const calloff = () => { if (!over || over.on) return; over = null; if (doors) doors.want = 0; };
-    /** Walk to the doors, wait for them to open, go through, then do something there. */
-    function cross(then) {
-        if (dead || !doors || (over && over.on)) return; const door = R === HALL ? "ward" : "out", s = stop(door), k = R === HALL ? 1 : -1; if (!over || dock !== door) { dock = door; left = ""; sit = null; stand = "spot"; mark = null; cv.style.cursor = ""; mode("", ""); setNear(null); }
-        const me = over = { door, k, then, here: false, on: false, bad: false }, near0 = Math.abs(P.x) < 60 && Math.abs(P.z - s.z) < 130; if (ward) me.ok = true; else load().then(() => { me.ok = true; }, (e) => { if (dead) return; console.warn("The Wardrobe didn't open:", e); me.bad = true; });
+    /** Be in the other room. Your place doesn't change: they are all on one map. The door goes with you: it is drawn with the room you are in. */
+    function swap(to) { if (R === to) return; if (R !== HALL && to !== HALL) swap(HALL); if (low) setLow(0); const w = ways.find((q) => q.room === (R === HALL ? to : R)); R = to; low = 0; if (w) to.scene.add(w.doors.x); setNear(null); tickets.clear(); if (o.entered) o.entered(R.id); }
+    const calloff = () => { if (!over || over.on) return; over.w.doors.want = 0; over = null; };
+    /** Walk to a door (out of a room: the one behind you), wait for it to open, go through, then do something there. */
+    function cross(then, to) {
+        const w = R === HALL ? to : mine(); if (dead || !w || (over && over.on)) return; if (over && over.w !== w) calloff(); const k = R === HALL ? 1 : -1, door = k > 0 ? w.id : w.back; if (!over || dock !== door) { dock = door; left = ""; sit = null; stand = "spot"; mark = null; cv.style.cursor = ""; mode("", ""); setNear(null); }
+        const me = over = { w, door, k, then, here: false, on: false, bad: false, wait: 0 }, near0 = Math.abs(w.across(P)) < 60 && Math.abs(w.deep(P)) < 138; if (w.room) me.ok = true; else load(w).then(() => { me.ok = true; }, (e) => { if (dead) return; console.warn("The room behind the door didn't open:", w.id, e); me.bad = true; });
         if (set.jump) { if (o.leaving) o.leaving(door); me.here = true; return; }
-        travel({ x: 0, z: near0 ? P.z : s.z - k * 112, y: EYE, yaw: k > 0 ? Math.PI : 0 }, () => { me.here = true; }, { pull: 300, begun() { if (o.leaving) o.leaving(door); } });
+        travel({ ...w.at(near0 ? w.deep(P) : -k * 120), y: EYE, yaw: k > 0 ? w.yaw : w.out }, () => { me.here = true; }, { pull: 300, begun() { if (o.leaving) o.leaving(door); } });
     }
     /** Where someone who has just come through stands. */
-    const place0 = () => { const q = R === HALL ? { x: 0, z: Z - 84, yaw: 0 } : { x: 0, z: WARD.N + 84, yaw: Math.PI }; snap(q); };
+    const place0 = (w) => snap({ ...w.at(R === HALL ? -92 : 92), yaw: R === HALL ? w.out : w.yaw });
+    let told0 = ""; const waiting = (id) => { if (id === told0) return; told0 = id; if (o.opening) o.opening(id); };
     function doorStep(dt) {
-        const d = Math.abs(P.z - MID), front = Math.abs(P.x) < 150 && d < 236; if (you && !doors.closed && !ward && !making && !inside && R === HALL && front && (Math.cos(P.yaw) < -0.2 || d < 80)) load().catch(() => {});   // on the way to the doors, or turned to them (they come in with the doors behind them): start making what is behind them
-        if (!over) { doors.want = ward && !doors.closed && !inside && !dock && near && near.kind === "door" ? 1 : 0; return; }
-        if (over.bad) { const id = over.door; over = null; go = null; undock(); if (o.stuck) o.stuck(id); return; } if (over.on || !over.here || !over.ok) return;
-        const me = over, end = () => { const f = me.then; over = null; doors.want = 0; dock = null; if (f) { undock(); f(); } else undock(); };
-        if (set.jump) { me.on = true; doors.want = 0; doors.quick(); if (o.blink) o.blink(); swap(R === HALL ? ward : HALL); place0(); end(); return; }
-        doors.want = 1; if (doors.k < 0.55) return; me.on = true; const to = { x: 0, z: me.k > 0 ? WARD.N + 84 : Z - 84, y: EYE, yaw: me.k > 0 ? Math.PI : 0 }; glide(to, 1.5, end, { mid: () => swap(me.k > 0 ? ward : HALL) });
+        for (const w of ways) {
+            const d = Math.abs(w.deep(P)), front = Math.abs(w.across(P)) < 150 && d < 236; if (you && !w.doors.closed && !w.room && !w.making && !inside && R === HALL && front && (Math.cos(P.yaw - w.yaw) > 0.2 || d < 80)) load(w).catch(() => {});   // on the way to a door, or turned to it (they come in with the Wardrobe's behind them): start making what is behind it
+            if (!over || over.w !== w) w.doors.want = !over && w.room && !w.doors.closed && !inside && !dock && near && (near.id === w.id || near.id === w.back) ? 1 : 0;
+        }
+        if (over && over.here && !over.ok) over.wait += dt; waiting(over && !over.bad && over.wait > 0.35 && !over.ok ? over.door : ""); if (!over) return;
+        if (over.bad) { const id = over.door; over = null; go = null; if (o.stuck) o.stuck(id); if (!dead) undock(); return; } if (over.on || !over.here || !over.ok) return;   // what they came for still opens, on the page, so say so before the walk is forgotten
+        const me = over, { w } = me, end = () => { const f = me.then; over = null; w.doors.want = 0; dock = null; if (f) { undock(); f(); } else undock(); };
+        if (set.jump) { me.on = true; w.doors.want = 0; w.doors.quick(); if (o.blink) o.blink(); swap(R === HALL ? w.room : HALL); place0(w); end(); return; }
+        w.doors.want = 1; if (w.doors.k < 0.55) return; me.on = true; glide({ ...w.at(me.k * 92), y: EYE, yaw: me.k > 0 ? w.yaw : w.out }, 1.5, end, { mid: [() => w.deep(P) * me.k >= 0, () => swap(me.k > 0 ? w.room : HALL)] });
     }
 
     const api = {
@@ -205,8 +220,11 @@ async function build(box, o, way) {
         /** Walk up to a stop (from anywhere) and face it. how: { fast (no walking), then (instead of telling the page), lead (your pet goes first, and sits down beside it) }. */
         visit(id, how = {}) {
             if (over && over.on) { over.then = () => api.visit(id, how); return; }   // already on the way through the doors: when they are in
-            const s = R.stops.find((q) => q.id === id); if (dead || inside === "in" || inside === "on") return; if (!s) { if (known(id)) { landed(); if (!doors.closed) cross(() => api.visit(id, how)); else if (id !== "ward") api.visit("ward"); } return; }
-            landed(); if (s.kind === "door" && !doors.closed) { cross(how.then); return; } calloff(); if (dock === id && !go && stand === "spot") { if (how.then) how.then(); return; }
+            const s = R.stops.find((q) => q.id === id); if (dead || inside === "in" || inside === "on") return; if (!s) {   // in another room
+                const w = wayOf(id); if (!known(id) || (R === HALL && !w)) return; landed(); if (R !== HALL) { cross(() => api.visit(id, how)); return; } if (w.doors.closed) { if (id !== w.id) api.visit(w.id); return; }
+                if (how.fast && w.room) { swap(w.room); api.visit(id, how); } else cross(() => api.visit(id, how), w); return;
+            }
+            landed(); if (s.kind === "door" && !shutTo(id)) { cross(how.then, wayOf(id)); return; } calloff(); if (dock === id && !go && stand === "spot") { if (how.then) how.then(); return; }
             dock = id; left = ""; sit = how.lead ? seatBy(s) : null; stand = "spot"; mark = null; cv.style.cursor = ""; mode("", ""); setNear(null); travel(spotOf(s), () => { if (how.then) how.then(); else if (o.docked) o.docked(id); }, { jump: how.fast || set.jump, pull: how.lead ? 205 : 330, begun() { if (o.leaving) o.leaving(id); } }); if (id === "me") ward.play("wave");
         },
         /** Step away from a stop, or give up walking to one. */
@@ -216,7 +234,7 @@ async function build(box, o, way) {
         },
         /** The slow push into a machine's screen, or into whatever a stop shows, then cb. Walks there first if you are somewhere else. False when it isn't here, or there is nothing to go into. */
         dive(id, cb) {
-            const s = known(id) && stop(id), own = !!s && inWard(id) && s.kind !== "easel" && s.kind !== "door"; if (dead || !s || !(scrOf(id) || INTO[s.kind] || own) || inside === "in" || inside === "on" || (inWard(id) && doors.closed)) return false; landed(); if (dock !== id) { api.visit(id, { then: () => api.dive(id, cb) }); return true; } if (go) { go.done = () => api.dive(id, cb); return true; } if (own) view = [s.look || "body", s.back ? 1 : 0];
+            const s = known(id) && stop(id), own = !!s && inWard(id) && s.kind !== "easel" && s.kind !== "door"; if (dead || !s || !(scrOf(id) || INTO[s.kind] || own) || inside === "in" || inside === "on" || shutTo(id)) return false; landed(); if (dock !== id) { api.visit(id, { then: () => api.dive(id, cb) }); return true; } if (go) { go.done = () => api.dive(id, cb); return true; } if (own) view = [s.look || "body", s.back ? 1 : 0];
             tickets.clear(); stand = "spot"; if (set.jump) { inside = "on"; setLow(1); if (own) { if (o.blink) o.blink(); snap(intoOf(s)); } cb(); return true; } inside = "in"; if (o.diving) o.diving(true); if (!own) { mode(id, "ready"); bump(id, -0.05); glow.flash(id, 1); }
             glide(intoOf(s), own ? 1.15 : slowOf(s), () => { inside = "on"; cb(); }, { wait: calm || own ? 0 : 0.32, into: !own }); return true;
         },
@@ -229,21 +247,24 @@ async function build(box, o, way) {
             const end = () => { inside = ""; if (pay) tickets.print(s, n); if (done) done(); }; if (set.jump) { snap(viewOf(s)); go = null; setLow(0); end(); return; } glide(viewOf(s), pay ? 1.9 : 1.5, end);
         },
         /** The window or the page's panel changed size: look at the stop again so it fits (on the way there: change where that ends). */
-        refit() { if (dead || !dock) return; const s = stop(dock), to = viewOf(s); if (!go) { snap(to); return; } go.to = full(to); if (inside === "out" && go.k < 0.1) go.from = full(intoOf(s)); },
+        refit() { if (dead || !dock || over) return;   // on the way through a door the walk ends where it ends, whatever the window does
+            const s = stop(dock), to = viewOf(s); if (!go) { snap(to); return; } go.to = full(to); if (inside === "out" && go.k < 0.1) go.from = full(intoOf(s)); },
         /** Something of the student's changed: their work, their path, their numbers, their tokens, their character or their pet. Only what is different is made again. */
-        mine(v) { if (dead || !you || !v) return; Object.assign(you, v); F.mine(v); ys.work(); crew.dress(v); if (ward) ward.dress(v); },
-        /** Which room they are in: "hall" or "ward". */
+        mine(v) { if (dead || !you || !v) return; Object.assign(you, v); F.mine(v); ys.work(); crew.dress(v); for (const w of ways) if (w.room) w.room.dress(v); },
+        /** Which room they are in: "hall", "ward" or "coast". */
         get room() { return R.id; }, get crossing() { return !!over; },
         /** Trying on, while the Store or Make it yours is open beside the Wardrobe's stage. v: { look, pet, hd, hn, au, title, note, part ("head" | "body" | "feet"), back }, or null: what is really theirs. */
-        wear(v) { if (dead || !ward) return; trying = v; const taller = ward.wear(v); if (!v) return; const n = [v.part || "body", v.back ? 1 : 0]; if (n[0] === view[0] && n[1] === view[1] && !taller) return; view = n; if (inside === "on" && dock) { if (set.jump) snap(viewOf(stop(dock))); else glide(viewOf(stop(dock)), 0.6, null); } },
+        wear(v) { if (dead || !ward) return; const first = !trying; trying = v; const taller = ward.wear(v); if (!v) return; const n = [v.part || "body", v.back ? 1 : 0]; if (n[0] === view[0] && n[1] === view[1] && !taller && !first) return; view = n;   // first: what goes on the back turns them round before anything is picked
+            if (inside === "on" && dock) { if (set.jump) snap(viewOf(stop(dock))); else glide(viewOf(stop(dock)), 0.6, null); } },
         /** Their teacher closed the Wardrobe, or opened it again. Anyone inside, or stepping through the doors, is put back in front of them, at no stop: whatever they were walking to, pushing into or trying on is called off. */
-        shut(on) {
-            if (dead || !doors || doors.closed === !!on) return;
-            if (on && (R !== HALL || (over && over.on))) { if (inside && o.diving) o.diving(false); go = over = null; inside = ""; mark = null; trying = null; ward.wear(null); setLow(0); swap(HALL); place0(); undock(); if (o.blink) o.blink(); }
-            doors.shut(on); if (on) { doors.quick(); if (over) { calloff(); undock(); go = null; } }
+        shut(on, id = "ward") {
+            const w = ways.find((q) => q.id === id); if (dead || !w || w.doors.closed === !!on) return;
+            if (on && (R === w.room || (over && over.on && over.w === w))) { if (inside && o.diving) o.diving(false); go = over = null; inside = ""; mark = null; trying = null; if (ward) ward.wear(null); setLow(0); swap(HALL); place0(w); undock(); if (o.blink) o.blink(); }
+            w.doors.shut(on); if (on) { w.doors.quick(); if (over && over.w === w) { calloff(); undock(); go = null; } }
         },
-        /** Make the Wardrobe now (tests). */
-        async ward() { await load(); return ward; },
+        /** Make the room a stop is in now, so a visit can start there (js/hallPage.js, coming back from My Path; and the tests). */
+        async ready(id) { const w = wayOf(id); if (w && !w.doors.closed) await load(w); return w ? w.room : null; },
+        ward: () => api.ready("ward"),
         /** A class game opened on the board, or closed: the gate lights up, or goes quiet. */
         gate(on) { if (dead) return; glow.gate(on); F.gate(on); ys.work(); },
         /** The leaderboard turns over to what is picked now. quiet: new scores for the same board, painted in place. */
@@ -255,9 +276,9 @@ async function build(box, o, way) {
         /** Stroll to a place on the floor. */
         walk(x, z) { if (dead || inside === "in" || inside === "on" || (over && over.on)) return; landed(); calloff(); if (dock) undock(); const p = R.land.stand(x, z); travel({ x: p.x, z: p.z, yaw: Math.atan2(-(p.x - P.x), -(p.z - P.z)) }, null, { pull: 190 }); },
         /** Be somewhere at once: out in the hall, at no stop. */
-        place(x, z, yaw, pitch = 0) { over = null; swap(ward && z > MID ? ward : HALL); if (doors) { doors.want = 0; doors.quick(); } const p = R.land.stand(x, z); go = null; dock = null; sit = null; left = ""; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); },
+        place(x, z, yaw, pitch = 0) { over = null; const w = ways.find((q) => q.room && (q.id === "coast" ? x < -X - 8 : x > -X - 8 && z > Z + 8)); swap(w ? w.room : HALL); ways.forEach((q) => { q.doors.want = 0; q.doors.quick(); }); const p = R.land.stand(x, z); go = null; dock = null; sit = null; left = ""; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); },
         /** What is going on in here (tests). */
-        info: () => ({ room: R.id, door: doors ? doors.k : 0, ward: ward ? ward.info() : null, pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
+        info: () => ({ room: R.id, door: Math.max(0, ...ways.filter((w) => w.id === "ward").map((w) => w.doors.k)), doors: Object.fromEntries(ways.map((w) => [w.id, w.doors.k])), ward: ward ? ward.info() : null, coast: (ways.find((w) => w.id === "coast" && w.room) || { room: { info: () => null } }).room.info(), pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
         /** What a tap at this place on the page would mean (tests): "pet", a stop's id, or "floor". */
         under(x, y) { const h = hit(x, y); return !h ? "" : h.pet ? "pet" : h.s ? h.s.id : "floor"; },
         /** One moment by hand (tests). quiet: move everything on, draw nothing. */
@@ -269,6 +290,7 @@ async function build(box, o, way) {
     const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !["range", "checkbox"].includes(e.target.type);
     const down = (e) => {
         if (asleep || (o.used && o.used(e)) || typing(e) || e.metaKey || e.ctrlKey || e.altKey || (e.target.type === "range" && /^Arrow/.test(e.code))) return; const k = KEY[e.code];
+        if (inside === "on" && R === ward && (k === "tl" || k === "tr") && !(e.target.closest && e.target.closest("input,[role=slider],.hb-sticker"))) { e.preventDefault(); ward.turn(k === "tl" ? -16 : 16); return; }   // trying things on: the arrows turn the stage, as a drag does
         if (inside) { if (inside === "in" && !e.repeat && e.code !== "Tab") { e.preventDefault(); api.hurry(); } return; }
         if (dock) { if (o.dockKey && o.dockKey(e, dock)) { e.preventDefault(); return; } if (e.code === "Escape" || k === "b") { e.preventDefault(); if (!e.repeat) api.back(); } return; }   // a key still held from walking up here is not a step back
         if (k) { e.preventDefault(); if (go && (e.repeat || !halt())) return; keys.add(k); } else if (near && (e.code === "KeyE" || ((e.code === "Enter" || e.code === "Space") && !(e.target.closest && e.target.closest("button,a,input"))))) {   // E is only ever this. Enter and Space belong to a button that has the focus
@@ -276,14 +298,14 @@ async function build(box, o, way) {
     }, up = (e) => { keys.delete(KEY[e.code]); }, blur = () => { keys.clear(); stick.x = stick.y = 0; drag = null; };
     addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", blur); ends.push(() => { removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur); });
     /* Each stop's own numbers, worked out once. a, b: which way it faces. tx, tz: the place in front of it, and near: how close to that is close enough. */
-    const BOX = { cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170], gate: [74, 0, 150], show: [68, 40, 162], store: [86, 0, 182], case: [76, 0, 208], rack: [58, 0, 176], easel: [40, 0, 140], stage: [44, 0, 146], door: [60, 0, 168] }, FRONT = { board: [120, 170], gate: [84, 120], store: [96, 130], case: [84, 120], rack: [84, 84], easel: [72, 84], stage: [90, 74], door: [100, 130] };   // how far each side, from, up to; and where you would stand, and how close to that is close enough
+    const BOX = { cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170], gate: [74, 0, 150], show: [68, 40, 162], store: [86, 0, 182], case: [76, 0, 208], rack: [58, 0, 176], easel: [40, 0, 140], stage: [44, 0, 146], door: [60, 0, 168], mouth: [62, 0, 150] }, FRONT = { board: [120, 170], gate: [84, 120], store: [96, 130], case: [84, 120], rack: [84, 84], easel: [72, 84], stage: [90, 74], door: [100, 130], mouth: [104, 150] };   // how far each side, from, up to; and where you would stand, and how close to that is close enough
     const atOf = (list) => list.map((s) => { const [a, b] = facing(s.yaw), [d, near] = FRONT[s.kind] || [60, 96], hit = BOX[s.kind]; return { s, a, b, tx: s.x + a * d, tz: s.z + b * d, near, hit: s.wide ? [s.wide / 2 + 6, hit[1], hit[2]] : hit }; }); HALL.at = atOf(STOPS);
     const V = new T.Vector3(), HIT = { s: null, pet: false, x: 0, z: 0, k: 0, side: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
     /** What is under the pointer: their pet (pet), a stop (s), or a place on the floor (x, z). */
     function hit(cx, cy) {
         const r = cv.getBoundingClientRect(), p = cam.position; if (!r.width || !r.height) return null; V.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); HIT.s = null; HIT.pet = false; HIT.k = Infinity;
         for (const q of R.at) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.s.x + q.a * off - p.x) * q.a + (q.s.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.s.x) * q.b - (p.z + V.z * k - q.s.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; HIT.side = Math.abs(side); } } }
-        const pk = R === HALL ? crew.hit(p, V) : Infinity; if (pk < HIT.k) { HIT.s = null; HIT.pet = true; HIT.k = pk; return HIT; }
+        const pk = R === HALL ? crew.hit(p, V) : R.crew ? R.crew.hit(p, V) : Infinity; if (pk < HIT.k) { HIT.s = null; HIT.pet = true; HIT.k = pk; return HIT; }
         const fk = V.y < -0.02 ? -p.y / V.y : Infinity; if (HIT.s && HIT.k < fk + 30) return HIT; if (fk >= 1400) return null; HIT.s = null; HIT.x = p.x + V.x * fk; HIT.z = p.z + V.z * fk; return HIT;
     }
     /** At a stop: what a click there means. 0 for the machine itself, 0 to 3 for the desk's four buttons, -1 for nothing. */
@@ -293,7 +315,7 @@ async function build(box, o, way) {
         const r = cv.getBoundingClientRect(), s = stop(dock), at = [-33.5, -14.5, 14.5, 33.5].map((x) => { V.set(s.x + x, 82.5, s.z + 34.7).project(cam); return Math.hypot(r.left + ((V.x + 1) / 2) * r.width - cx, r.top + ((1 - V.y) / 2) * r.height - cy); }), k = at.indexOf(Math.min(...at));
         const gap = (19 / (Math.hypot(cam.position.x - s.x, cam.position.y - 82.5, cam.position.z - s.z - 34.7) * Math.tan((cam.fov * Math.PI) / 360) * 2)) * r.height; return at[k] <= Math.max(16, gap / 2) ? k : -1;   // js/hallThings.js puts them 19 apart
     }
-    cv.addEventListener("pointerdown", (e) => { if (inside === "in") { api.hurry(); return; } if (e.button || (inside && !(inside === "on" && R !== HALL)) || (drag && e.pointerId !== drag.id)) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0, at: go ? "" : dock, look: !!(o.soon && o.soon(e)) }; onIt = false; try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } });
+    cv.addEventListener("pointerdown", (e) => { if (inside === "in") { api.hurry(); return; } if (e.button || (inside && !(inside === "on" && R === ward)) || (drag && e.pointerId !== drag.id)) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0, at: go ? "" : dock, look: !!(o.soon && o.soon(e)) }; onIt = false; try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } });
     cv.addEventListener("pointermove", (e) => {
         if (!drag) { tap.x = e.clientX; tap.y = e.clientY; tap.on = e.pointerType === "mouse"; return; } if (e.pointerId !== drag.id) return;
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy)); if (inside === "on") { ward.turn(dx * 0.5); return; }   // trying things on: a drag turns the stage
@@ -319,27 +341,27 @@ async function build(box, o, way) {
             if (go.way) { const e = smooth(k); go.way.at(e, P); P.x += (B.x - go.ex) * e; P.z += (B.z - go.ez) * e; P.y = mixN(A.y, B.y, e); r = smooth(clamp(k * 1.15, 0, 1)); m = smooth(clamp(k * 1.6 - 0.6, 0, 1)); }
             else { const e = go.into ? mixN(smoother(k), smooth(k), 0.5) : smoother(k); r = go.into ? smooth(clamp(k * 1.35, 0, 1)) : e; m = e; P.x = mixN(A.x, B.x, e); P.y = mixN(A.y, B.y, e); P.z = mixN(A.z, B.z, e); }
             P.yaw = A.yaw + (turnTo(A.yaw, B.yaw) - A.yaw) * r; P.pitch = mixN(A.pitch, B.pitch, r); P.fov = mixN(A.fov || w, B.fov || w, m); P.sx = mixN(A.sx, B.sx, m); P.sy = mixN(A.sy, B.sy, m);
-            if (go.mid && (A.z < B.z ? P.z >= MID : P.z <= MID)) { const f = go.mid; go.mid = null; f(); if (dead) return; } if (k >= 1) { const g = go; go = null; mark = null; P.fov = B.fov; if (g.done) g.done(); if (dead) return; }
+            if (go.mid && go.mid[0]()) { const f = go.mid[1]; go.mid = null; f(); if (dead) return; } if (k >= 1) { const g = go; go = null; mark = null; P.fov = B.fov; if (g.done) g.done(); if (dead) return; }
         } else if (!dock) {
             const f = (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0) - stick.y, r = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0), tr = (keys.has("tl") ? 1 : 0) - (keys.has("tr") ? 1 : 0) - stick.x * 0.85; P.yaw += tr * TURN * dt * (0.55 + 0.45 * set.look);
-            const l = Math.max(1, Math.hypot(f, r)), wx = ((-Math.sin(P.yaw) * f + Math.cos(P.yaw) * r) / l) * WALK, wz = ((-Math.cos(P.yaw) * f - Math.sin(P.yaw) * r) / l) * WALK, e = 1 - Math.exp(-11 * dt); P.vx += (wx - P.vx) * e; P.vz += (wz - P.vz) * e; if (Math.hypot(P.vx, P.vz) < 1) P.vx = P.vz = 0; else { left = ""; R.land.slide(P, P.vx * dt, P.vz * dt); if (near && near.kind === "door" && doors && !doors.closed && Math.abs(P.x) < 46 && Math.abs(P.z - near.z) < 62 && Math.sign(P.vz) === Math.sign(near.z - P.z) && Math.abs(P.vz) > 60) { api.visit(near.id); return; } }   // walking into the doorway takes you through
+            const l = Math.max(1, Math.hypot(f, r)), wx = ((-Math.sin(P.yaw) * f + Math.cos(P.yaw) * r) / l) * WALK, wz = ((-Math.cos(P.yaw) * f - Math.sin(P.yaw) * r) / l) * WALK, e = 1 - Math.exp(-11 * dt); P.vx += (wx - P.vx) * e; P.vz += (wz - P.vz) * e; if (Math.hypot(P.vx, P.vz) < 1) P.vx = P.vz = 0; else { left = ""; R.land.slide(P, P.vx * dt, P.vz * dt); const w = near && near.kind === "door" && wayOf(near.id); if (w && !w.doors.closed && Math.abs(w.across(P)) < 46 && Math.abs(w.deep(P)) < 70 && w.toward(P.vx, P.vz) * (R === HALL ? 1 : -1) > 60) { api.visit(near.id); return; } }   // walking into the doorway takes you through
             if (P.fov || P.sx || P.sy || P.y !== EYE) {   // a walk back from a stop that was cut short: the rest of the way to standing up straight
                 const q = set.jump ? 1 : 1 - Math.exp(-7 * dt), w = wideOf(); P.y += (EYE - P.y) * q; P.fov = (P.fov || w) + (w - (P.fov || w)) * q; P.sx -= P.sx * q; P.sy -= P.sy * q; if (Math.abs(EYE - P.y) + Math.abs(w - P.fov) + (Math.abs(P.sx) + Math.abs(P.sy)) * 50 < 0.05) { P.y = EYE; P.fov = P.sx = P.sy = 0; }
             }
         }
         // what is close enough, and in front of you (a stroll only lets go of it: nothing is offered while you pass by)
         if (!dock && !inside) { let best = null, w = 1e9; if (go) { if (near) for (const q of R.at) if (q.s === near && reach(q) >= 0) best = near; } else for (const q of R.at) { const v = reach(q); if (v >= 0 && v < w) { w = v; best = q.s; } } setNear(best); if (dead) return; }
-        if (doors) doorStep(dt); if (dead) return;
+        doorStep(dt); if (dead) return;
         // the machines wake up as you come near, and doze off again behind you
         for (const q of screens) { const d = Math.hypot(q.s.x - P.x, q.s.z - P.z), on = dock === q.s.id || d < (q.awake ? 262 : 205); if (on !== q.awake) { q.awake = on; glow.level(q.s.id, on ? 1 : 0); if (on && drawn > 2 && !inside) { bump(q.s.id, 0.05); glow.flash(q.s.id, 0.9); } } }
         tickets.step(dt); if (tickets.fed && !dock && !inside && !tickets.busy) { const q = tickets.stop; if (Math.hypot(q.x - P.x, q.z - P.z) > 330) tickets.clear(); } party.step(dt);
         const want = inside === "in" || inside === "on" ? 1 : 0; if (low !== want) setLow(want > low ? Math.min(want, low + dt / 1.6) : Math.max(want, low - dt / 0.9));
     }
-    cam.near = 5; cam.far = 3400; cam.rotation.order = "YXZ";
+    cam.near = 5; cam.far = ways.some((w) => w.id === "coast") ? 12000 : 3400; cam.rotation.order = "YXZ";
     function aim() { const e = cam.projectionMatrix.elements; cam.fov = P.fov || wideOf(); cam.aspect = aspect(); cam.position.set(P.x, P.y, P.z); cam.rotation.set(P.pitch, P.yaw, 0); cam.updateProjectionMatrix(); e[8] = -P.sx; e[9] = -P.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); }
     function draw(dt, quiet) {
         if (!W) return; t += dt; aim(); glow.at(dock || ""); glow.step(dt); if (tap.on && !drag) { if (dock) cv.style.cursor = press(tap.x, tap.y) >= 0 ? "pointer" : ""; else { const h = hit(tap.x, tap.y); cv.style.cursor = h && (h.s || h.pet) ? "pointer" : "grab"; } tap.on = false; }
-        const two = twoRooms(); if (ward && (two || R !== HALL)) ward.tick(dt, t, P, { aspect: aspect(), here: R !== HALL, low, dock: dock || "", near: near ? near.id : "", inside, trying: !!trying, calm: set.jump }); if (doors) { doors.step(dt); if (R !== HALL && !two) { paintOut(dt, quiet, false); return; } }
+        const two = ajar(); for (const w of ways) { if (w.room && (R === w.room || two.includes(w))) w.room.tick(dt, t, P, { aspect: aspect(), here: R === w.room, low, dock: dock || "", near: near ? near.id : "", inside, trying: !!trying, calm: set.jump }); w.doors.step(dt); } if (R !== HALL && !two.length) { paintOut(dt, quiet, two); return; }
         // the tiles under you light up, like the waiting room
         tiles.spot(tiles.at(P.x, P.z), C.am, 0.5); tiles.tick(dt, t, calm); places.tick(t);
         lead.on = !!(go && go.way && sit); if (lead.on) { lead.k = go.k; lead.len = go.way.len; lead.at = go.way.at; } crew.step(dt, t, P, aspect(), R !== HALL || !!inside || (!!dock && !sit), lead, sit);
@@ -354,17 +376,18 @@ async function build(box, o, way) {
         F.tick(dt); rm.visible = !!mark; if (mark) { mark.a += dt; rm.position.set(mark.x, 1.6, mark.z); rm.scale.setScalar(calm ? 1 : 1 + 0.12 * Math.sin(mark.a * 7)); }
         paintOut(dt, quiet, two);
     }
-    const skies = scene.children.filter((q) => q.renderOrder <= -3), V2 = new T.Vector3(), ALLOF = [[-HALF, 0], [HALF, 0], [-HALF, HIGH], [HALF, HIGH]];
-    /** Put the picture on the screen. two: the doors are open, so the room beyond is drawn first, only as big as the doorway, and this one over it. */
+    const V2 = new T.Vector3(); scene.children.filter((q) => q.renderOrder <= -3).forEach((q) => q.layers.set(1)); cam.layers.enable(1);   // the hall's night sky, for its windows: it can be drawn by itself
+    /** Put the picture on the screen. two: the doors that are open. What is beyond them is drawn first, only as big as each doorway, and the room you are in over it. */
     function paintOut(dt, quiet, two) {
         drawn++; if (quiet) { if (jobs.length && o.manual) while (jobs.length) jobs.shift()(); return; } const w = canvas.width, h = canvas.height; ren.info.reset(); if (jobs.length) jobs.shift()();
         ren.setScissorTest(false); ren.setViewport(0, 0, w, h); ren.clear();
-        if (two) {
-            let a = 1, b = 1, c = -1, d = -1, back = 0; for (const [x, y] of ALLOF) for (const z of [Z, WARD.N]) { V2.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); if (V2.z > -cam.near) { back++; continue; } V2.applyMatrix4(cam.projectionMatrix); a = Math.min(a, V2.x); b = Math.min(b, V2.y); c = Math.max(c, V2.x); d = Math.max(d, V2.y); }
+        if (two.length && R === HALL) { const s = ren.shadowMap.needsUpdate; ren.shadowMap.needsUpdate = false; cam.layers.set(1); ren.render(scene, cam); cam.layers.set(0); ren.shadowMap.needsUpdate = s; }   // the sky in the windows goes in before the rooms beyond, or it would cover them
+        for (const q of two) {
+            let a = 1, b = 1, c = -1, d = -1, back = 0; for (const [x, y, z] of q.box) { V2.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); if (V2.z > -cam.near) { back++; continue; } V2.applyMatrix4(cam.projectionMatrix); a = Math.min(a, V2.x); b = Math.min(b, V2.y); c = Math.max(c, V2.x); d = Math.max(d, V2.y); }
             if (back && back < 8) { a = b = -1; c = d = 1; }   // standing in the doorway: it could be anywhere
-            a = clamp(a, -1, 1); b = clamp(b, -1, 1); c = clamp(c, -1, 1); d = clamp(d, -1, 1); if (back < 8 && c > a && d > b) { const X0 = Math.floor(((a + 1) / 2) * w), Y0 = Math.floor(((b + 1) / 2) * h); ren.setScissor(X0, Y0, Math.ceil(((c + 1) / 2) * w) - X0, Math.ceil(((d + 1) / 2) * h) - Y0); ren.setScissorTest(true); ren.render(R === HALL ? ward.scene : scene, cam); ren.clearDepth(); ren.setScissorTest(false); }
+            a = clamp(a, -1, 1); b = clamp(b, -1, 1); c = clamp(c, -1, 1); d = clamp(d, -1, 1); if (back < 8 && c > a && d > b) { const X0 = Math.floor(((a + 1) / 2) * w), Y0 = Math.floor(((b + 1) / 2) * h); ren.setScissor(X0, Y0, Math.ceil(((c + 1) / 2) * w) - X0, Math.ceil(((d + 1) / 2) * h) - Y0); ren.setScissorTest(true); ren.render(R === HALL ? q.room.scene : scene, cam); ren.clearDepth(); ren.setScissorTest(false); }
         }
-        if (two && R === HALL) skies.forEach((q) => { q.visible = false; }); ren.render(R.scene, cam); if (two) skies.forEach((q) => { q.visible = true; });   // the hall's night sky is only for its windows, on the other wall: here it would paint over the room beyond the doors
+        ren.render(R.scene, cam); cam.layers.enable(1);
     }
     /** Measure the box. A hidden one has no size: keep what we had. */
     function size() { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const k = Math.min(SHARP[tier], devicePixelRatio || 1, Math.sqrt(DOTS[tier] / (w * h))); if (W !== w || H !== h || px !== k) { const moved = W && (W !== w || H !== h); W = w; H = h; px = k; ren.setSize(Math.round(w * k), Math.round(h * k), false); if (moved) api.refit(); } }
@@ -376,12 +399,12 @@ async function build(box, o, way) {
         good stretch between them is too slow. Good stretches take spells back, so a few in a long visit (another tab loading) don't add up, as in
         js/buddy3d.js. What was put away stays away: bringing it back would freeze the picture again. */
     function pace(gap, ts) {
-        if (o.force || told) return; if (over || (doors && doors.k > 0.01)) { since = n = sum = bad = 0; return; } if (!since) since = ts;   // two rooms at once, for a moment: not a fair test
+        if (o.force || told) return; if (over || ways.some((w) => w.doors.k > 0.01)) { since = n = sum = bad = 0; return; } if (!since) since = ts;   // two rooms at once, for a moment: not a fair test
         if (ts - since < 2500 || gap > 1500) return; n++; sum += gap; if (gap > 42) bad++; if (n < 40 && (n < 12 || sum < 2500)) return;
         const slow = bad > n * 0.5; n = sum = bad = 0; if (!slow) { if (strikes && ++fine > 2) { fine = 0; strikes--; } return; }
         fine = 0; since = ts - 1200; if (++strikes > 3) { told = true; if (o.gone) o.gone("slow"); } else if (tier < 3) { tier++; settle(); }
     }
-    const moving = () => { if (go || dock || drag || inside || keys.size || stick.x || stick.y || P.vx || P.vz || P.fov || F.busy || crew.busy || tickets.busy || party.busy || over || jobs.length || (doors && doors.k !== doors.want)) return true; for (const q of screens) if (q.bt < 1.6) return true; return false; };
+    const moving = () => { if (go || dock || drag || inside || keys.size || stick.x || stick.y || P.vx || P.vz || P.fov || F.busy || crew.busy || tickets.busy || party.busy || over || jobs.length || (R.crew && R.crew.busy) || ways.some((w) => w.doors.k !== w.doors.want)) return true; for (const q of screens) if (q.bt < 1.6) return true; return false; };
     function tick(ts) {
         raf = requestAnimationFrame(tick); if (document.hidden) { last = 0; return; } const gap = last ? ts - last : 16, dt = Math.min(0.1, gap / 1000); last = ts;
         try { size(); step(dt); if (dead || asleep) return; acc += dt; const live = moving(); if (!live && ts - lastDraw < 31) return; draw(acc); acc = 0; lastDraw = ts; slips = 0; if (live) pace(gap, ts); }

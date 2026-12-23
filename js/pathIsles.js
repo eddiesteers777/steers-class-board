@@ -134,7 +134,7 @@ export function boardwalk(at, long, w, lit, c) {
     return b.by;
 }
 /** A round deck where boardwalks part, with a post for its section's name. */
-export function deck(r, c) { return { land: [lathe([0, 0, 0], [[r, -8], [r, -0.5], [r - 3, 0.4], [r * 0.62, 0.6], [r * 0.6, 0.6], [0, 0.6]], (u, v) => (v > 0.55 && v < 0.75 ? dark(WOOD, 0.7) : dark(tint(WOOD, SAND, 0.3), 0.82 + 0.16 * Math.abs(Math.sin(u * 60)))), { nu: 36 }), ...[0, 1, 2, 3, 4, 5].map((i) => { const a = (TAU * i) / 6; return tube([[(r - 8) * Math.sin(a), SEA - 14, (r - 8) * Math.cos(a)], [(r - 8) * Math.sin(a), -2, (r - 8) * Math.cos(a)]], 5, dark(WOOD, 0.6), { nu: 6, nv: 1 }); })], glow: [ring([0, 0.6, 0], WORLD, r - 3, 1.5, rgb(c), { nu: 5, nv: 48 })] }; }
+export function deck(r, c) { return { land: [lathe([0, 0, 0], [[r, -8], [r, -0.5], [r - 3, 0.4], [r * 0.62, 0.6], [r * 0.6, 0.6], [0, 0.6]], (u, v) => (v > 0.55 && v < 0.75 ? dark(WOOD, 0.7) : dark(tint(WOOD, SAND, 0.3), 0.82 + 0.16 * Math.abs(Math.sin(u * 60)))), { nu: 36 }), ...[0, 1, 2, 3, 4, 5].map((i) => { const a = (TAU * i) / 6; return tube([[(r - 8) * Math.sin(a), SEA - 14, (r - 8) * Math.cos(a)], [(r - 8) * Math.sin(a), -7, (r - 8) * Math.cos(a)]], 5, dark(WOOD, 0.6), { nu: 6, nv: 1 }); })], glow: [ring([0, 0.6, 0], WORLD, r - 3, 1.5, rgb(c), { nu: 5, nv: 48 })] }; }
 
 /* ---------- the lighthouse and its island ---------- */
 export const TOWER = { door: 0, top: 760 };

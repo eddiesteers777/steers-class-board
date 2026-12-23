@@ -124,7 +124,7 @@ export function openStore(ctx) {
     async function act(fn, id) {
         if (st.busy) return; st.busy = id; st.msg = ""; draw();
         try {
-            const r = await fn(); if (closed) return;
+            const r = await fn(); if (closed) { if (r && r.tk) ctx.changed(r.tk); return; }   // the panel shut while it saved: what they bought is theirs, so the page still hears about it
             if (r && r.bad) st.msg = r.bad === "short" ? "Not enough tokens yet." : r.bad === "owned" ? "You already have that one." : r.bad === "level" ? "Reach Level " + SC.levelOf(id) + " first." : "That couldn't be saved. Try again.";
             if (r && r.tk) ctx.changed(r.tk);
             if (r && r.ok && st.sure) { Cel.play("win"); const c = fig.querySelector(".st-char"); if (c) Buddy.animate(c, { move: "cheer" }); C3.roomPlay("cheer"); }
@@ -176,7 +176,7 @@ export function openStore(ctx) {
     }
 
     function draw() {
-        const sc = panel.querySelector(".hs-body"), keep = sc ? sc.scrollTop : 0, keepTab = panel.dataset.tab;
+        const sc = panel.querySelector(".hs-body"), keep = sc ? sc.scrollTop : 0, keepTab = panel.dataset.tab, f = document.activeElement, held = !keepTab || (panel.contains(f) && f.classList.contains("hs-tab"));   // opening it, or picking a tab: the keyboard stands on the tab that is open
         panel.replaceChildren(); panel.dataset.tab = st.tab;
         const tk = ctx.tk();
         const top = el("div", "hs-top st-top");
@@ -197,6 +197,7 @@ export function openStore(ctx) {
         if (st.msg) { const m = el("p", "hs-msg st-msg", st.msg); m.setAttribute("role", "alert"); panel.append(m); }
         drawStage();
         if (keepTab === st.tab) body.scrollTop = keep;
+        if (held) { const t = tabs.querySelector("[aria-selected=true]"); if (t) t.focus({ preventScroll: true }); }
     }
     draw();
     return { close, redraw: () => { if (!closed) draw(); } };

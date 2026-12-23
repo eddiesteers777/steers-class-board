@@ -17,7 +17,7 @@ const { rgb, tint, light, surf, ell, tube, lathe, place, turned, frameOf, WORLD,
 
 export function furnish(T, x) {
     const { scene, C, sh, ns, put, glowSigns, ends, data } = x, B = boards(sh, data, x.board.off), white = [1, 1, 1], solid = [], navy = tint(C.nv, C.bl, 0.4), steel = rgb("#9FB4CE"), cream = rgb("#FFF6DF"), warm = light(C.am, 0.42);
-    const N = { skill: neon(ns, "Skill games", "#F2B33D", 500, 110, 74), boardg: neon(ns, "Board games", "#7FC4FF", 500, 110, 74), logo: !STOPS.some((s) => s.kind === "door") && neonLogo(ns, 300) }, E = lights(ns);
+    const N = { skill: neon(ns, "Skill games", "#F2B33D", 500, 110, 74), boardg: neon(ns, "Board games", "#7FC4FF", 500, 110, 74), logo: !STOPS.some((s) => s.id === "ward") && neonLogo(ns, 300) }, E = lights(ns);
     /** Everything for one stop is made at 0 facing +z, then stood in its place. */
     const kit = (s, yaw = s.yaw, signs = x.signs) => stand(s, yaw, { put, signs, lit: glowSigns });
     /** Neon words on their own dark panel with a thin rail behind, so they read against the wall. */

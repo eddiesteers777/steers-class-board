@@ -41,5 +41,9 @@ t("what they wear from the Store goes to the hall, and a crown floats as far ove
     const p = paintOf(me({ hd: "ex-crown", hn: "ex-balloon" })); assert.deepEqual([p.hd, p.hn], ["ex-crown", "ex-balloon"]);
     const lift = (f) => readFileSync(new URL("../../js/" + f, import.meta.url), "utf8").match(/const LIFT = [^\n]+/)[0]; assert.equal(lift("hallCrew.js"), lift("buddy3d.js"));
 });
+t("the lighthouse: how many lamps are lit and two ways in, no claim about how a skill is going, and closed when My Path is", () => {
+    const some = place("light", me({ walk: { cls: "8th", lamps: { "8.1": 2, "8.4": 1 } } })), none = place("light", me({ walk: { cls: "8th", lamps: {} } })); assert.deepEqual(some.facts, [["Lamps lit", "3"]]); assert.deepEqual(none.facts, []); assert.deepEqual(some.go, [["Go inside", ["walk"]], ["See it as a list", ["walk", "flat"]]]);
+    for (const p of [some, none]) assert.ok(!/secure|developing|not yet|master|score|%/i.test(JSON.stringify(p))); assert.equal(brief("coast", me({ walk: { cls: "8th", lamps: {} } })), "Step outside"); assert.equal(brief("coast", me()), "Closed for now"); assert.deepEqual(place("coast", me()).go, []); assert.match(place("coast", me()).d, /closed My Path/);
+});
 t("a pet leads; without one, the light", () => { assert.equal(guide(me({ pet: "pe-slime" })), "your pet"); assert.equal(guide(me()), "the light"); assert.equal(guide(null), "the light"); });
 console.log(n + " of " + n + " pass");

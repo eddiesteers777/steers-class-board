@@ -3,7 +3,8 @@
    Eddie: "immersive ... students can walk around and select different games and walk around in first person (I don't want this to
    cause saves needed though) almost like a single player lobby". Phase 1: the seven games, the leaderboard and the Game list.
    Phase 2: the class game's gate and Play a classmate on either side of the leaderboard, and the student's own things by the doors: My work
-   and My path on the right, My stats beside the way in. Behind the double doors is the Wardrobe (below), with Make it yours and the Store. Nothing from Phase 1 moved
+   and My path on the right, My stats beside the way in. Behind the double doors is the Wardrobe (below), with Make it yours and the Store, and through the
+   door in the left wall a boardwalk leads to My Path's lighthouse (below). Nothing from Phase 1 moved
    (the Game list came 8 out from the wall, so My work never covers its edge).
 
    Nothing in the hall's files (js/hall*.js) saves or fetches. js/hallPage.js is the page around it; js/hubArcade.js opens it.
@@ -33,6 +34,7 @@ const ALL = [
     { id: "path", kind: "show", t: "My path", c: "#46D08A", x: 290, z: 358, yaw: -90, at: 150, fit: [138, 120, 104] },
     { id: "stats", kind: "case", t: "My stats", c: "#F2B33D", x: 168, z: 452, yaw: 180, at: 160, fit: [160, 196, 110] },
     { id: "ward", kind: "door", t: "Wardrobe", c: "#A98BFF", x: 0, z: 476, yaw: 180, at: 128, fit: [130, 176, 92] },
+    { id: "coast", kind: "door", t: "Lighthouse", c: "#3FD6C8", x: -308, z: 364, yaw: 90, at: 128, fit: [130, 176, 92] },   // Dec 23: "a door that you can go through into maybe a path that leads to the light house"
 ];
 /* ---------- the Wardrobe: a second room through the double doors behind the way in (Eddie, Dec 22: "you walk into a room where your character is
    displayed ... you can try on clothes ... so that way I can almost like close that room off"). Same units, same map: it starts where the hall's wall
@@ -52,12 +54,19 @@ const WARD = [
     { id: "style", kind: "easel", t: "Page colors", c: "#46D08A", x: -158, z: 512, yaw: 0, at: 120, fit: [84, 100, 88] },
     { id: "out", kind: "door", t: "Arcade hall", c: "#7FC4FF", x: 0, z: 492, yaw: 0, at: 128, fit: [130, 176, 92] },
 ];
+/* ---------- outside the left wall: a boardwalk to My Path's lighthouse (js/coastMap.js has the way there, js/coast3d.js draws it). Its lit doorway opens My Path ---------- */
+const COAST = [
+    { id: "light", kind: "mouth", t: "Lighthouse", c: "#F2B33D", x: -1663, z: 364, yaw: 90, at: 176, fit: [170, 190, 92] },
+    { id: "inland", kind: "door", t: "Arcade hall", c: "#7FC4FF", x: -324, z: 364, yaw: -90, at: 128, fit: [130, 176, 92] },
+];
 /** The mirror on the Wardrobe's south wall: the middle of its glass, half as wide, its bottom and top. It is a hole in the wall with you behind it (js/wardShow.js). */
 export const GLASS = { x: 168, z: 1012, w: 44, y0: 10, y1: 172 };
 /** What stands in the Wardrobe for this student. wardrobe({ store: false }) leaves the Store out (no tokens yet). */
 for (const s of WARD) if (s.kind === "rack") Object.assign(s, { at: 116, fit: [120, 172, 92] }); else if (s.kind === "store") Object.assign(s, { at: 150, fit: [190, 176, 92] });
 export const RACKS = []; export const wardrobe = (has = {}) => { RACKS.splice(0, RACKS.length, ...WARD.filter((s) => s.id !== "store" || has.store !== false)); return RACKS; }; wardrobe();
-export const inWard = (id) => WARD.some((s) => s.id === id);
+export const inWard = (id) => WARD.some((s) => s.id === id), onCoast = (id) => COAST.some((s) => s.id === id);
+/** The rooms behind the hall's doors, by the door that leads there: what stands in each, and the door that leads back. */
+export const ROOMS = { ward: { stops: WARD, back: "out" }, coast: { stops: COAST, back: "inland" } };
 /** What is standing in the hall right now. layout() fills it before the hall opens; every hall file reads this one list. */
 export const STOPS = [];
 /** What only makes the room feel lived in, and is never a stop: { k: "bench" (w wide, back: it has a back to lean on) or "plant" (tall), x, z, yaw }. */
@@ -68,20 +77,20 @@ export const MATH = [];
 export const POSTERS = [[90, 3.4 - X, -44], [90, 3.4 - X, -180], [-90, X - 3.4, -44], [-90, X - 3.4, -180], [90, 3.4 - X, 92], [-90, X - 3.4, 228, "work"], [180, 162, Z - 3.4, "stats"], [180, -162, Z - 3.4], [90, 3.4 - X, 228]];
 /**
  * What stands in the hall for this student. has: { depth (false: none of the class's standards have a dive, and the Arcade page leaves it out too; a bench and a
- * plant take its place), class, duel, work, path, stats, ward (each true when that student has it) }. What isn't there leaves the wall as it was.
+ * plant take its place), class, duel, work, path, stats, ward, coast (each true when that student has it) }. What isn't there leaves the wall as it was.
  */
 export function layout(has = {}) {
-    const here = (id) => (id === "depth" ? has.depth !== false : ["class", "duel", "work", "path", "stats", "ward"].includes(id) ? !!has[id] : true), right = has.path;
+    const here = (id) => (id === "depth" ? has.depth !== false : ["class", "duel", "work", "path", "stats", "ward", "coast"].includes(id) ? !!has[id] : true), right = has.path;
     STOPS.splice(0, STOPS.length, ...ALL.filter((s) => here(s.id))); const add = (when, d) => { if (when) DRESS.push({ yaw: 0, ...d }); }; DRESS.length = 0;
     for (const k of [-1, 1]) {
-        add(k < 0 || !has.stats, { k: "bench", x: k * 162, z: Z - 21, yaw: 180, w: 108, back: 1 }); add(true, { k: "plant", x: k * 278, z: Z - 34, tall: 70 });
+        add(k < 0 || !has.stats, { k: "bench", x: k * 162, z: Z - 21, yaw: 180, w: 108, back: 1 }); add(k > 0 || !has.coast, { k: "plant", x: k * 278, z: Z - 34, tall: 70 });
         add(!has[k < 0 ? "class" : "duel"], { k: "bench", x: k * 250, z: 24 - Z, w: 88 }); add(!has[k < 0 ? "class" : "duel"], { k: "plant", x: k * 193, z: 28 - Z, tall: 62 });
     }
     add(!here("depth"), { k: "bench", x: 21 - X, z: 228, yaw: 90, w: 108, back: 1 }); add(!here("depth"), { k: "plant", x: 30 - X, z: 86, tall: 74 });
-    MATH.splice(0, MATH.length, ["+", -X, 130, 395, "#F2B33D"], ["\u2212", -X, 130, 333, "#7FC4FF"], ...(right ? [] : [["\u00D7", X, 130, 333, "#F2B33D"], ["\u00F7", X, 130, 395, "#7FC4FF"]])); return STOPS;
+    MATH.splice(0, MATH.length, ...(has.coast ? [] : [["+", -X, 130, 395, "#F2B33D"], ["\u2212", -X, 130, 333, "#7FC4FF"]]), ...(right ? [] : [["\u00D7", X, 130, 333, "#F2B33D"], ["\u00F7", X, 130, 395, "#7FC4FF"]])); return STOPS;
 }
 layout();
-export const stop = (id) => ALL.find((s) => s.id === id) || WARD.find((s) => s.id === id);
+export const stop = (id) => ALL.find((s) => s.id === id) || WARD.find((s) => s.id === id) || COAST.find((s) => s.id === id);
 export const isCab = (s) => s.kind === "cab";
 /** The seven games (and not the machine for two). */
 export const isGame = (s) => isCab(s) && !s.duo;

@@ -1,24 +1,30 @@
-/* The double doors between the hall and the Wardrobe (Dec 22 2026, QUEUE 344), in the hole js/hallPlace.js leaves in the hall's south wall and
-   js/wardRoom.js in the Wardrobe's north wall. One pair of doors for both rooms: js/hall3d.js draws them with the room you are standing in.
-   makeDoors(T, { C, calm }) -> { x (a group: put it in the room you are in), k (0 shut .. 1 wide open), want (where they are going), quick (at once),
-     step(dt), shut(on) (their teacher closed the Wardrobe: a sign hangs on them), end() }.
-   They are painted, not lit, so they look the same in both rooms' light. They always swing away from the hall, into the Wardrobe. Both leaves are one shape,
+/* The double doors out of the hall: to the Wardrobe (Dec 22 2026, QUEUE 344), in the hole js/hallPlace.js leaves in the hall's south wall and js/wardRoom.js in the
+   Wardrobe's north wall, and to the lighthouse (Dec 23, QUEUE 345), in the left wall, with round windows. Both are made for the south wall here, and makeDoors
+   stands them in their own (the group x is turned). One pair of doors for both sides: js/hall3d.js draws them with the room you are standing in.
+   makeDoors(T, { C, calm, id (the stop they are: ward or coast) }) -> { x (a group: put it in the room you are in), k (0 shut .. 1 wide open), want (where they are going), quick (at once),
+     step(dt), shut(on) (their teacher closed what is behind them: a sign hangs on them), end() }.
+   They are painted, not lit, so they look the same in both rooms' light. They always swing away from the hall. Both leaves are one shape,
    the same on its two faces: turn it half round and it is the other leaf, so the pair is one draw. The hall's side also has the sign, its bulbs and the light on
-   the floor; they go quiet when the room is closed, and nobody in the Wardrobe can see them, so they are only there while you are in the hall.
-   porch(K, C, lamps): what holds the sign and the bulbs, for the hall's own wall. portal(): a frame round a doorway or a mirror. pairOf(C): the shut pair as one
+   the floor; they go quiet when the room is closed, and nobody on the other side can see them, so they are only there while you are in the hall.
+   porch(K, C, lamps, id): what holds the sign and the bulbs, for the hall's own wall. portal(): a frame round a doorway or a mirror. pairOf(C): the shut pair as one
    still shape, for the mirror. */
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat } from "./hallKit.js?v=4";
 import { sweep, slab, edge, along, bulb } from "./hallShapes.js?v=3";
-import { Z, W } from "./hallStops.js?v=4";
+import { Z, W, stop } from "./hallStops.js?v=4";
 const { rgb, tint, mul, merge, place, turned, tube, smooth, clamp, lerp, D2R, TAU, WORLD } = G;
 export const HALF = 53, HIGH = 155, MID = (Z + W.N) / 2;   // half the doorway, its height, and where the doors hang
 /** A leaf: how far its hinge is from the middle, how wide, how tall, half as thick. How far the doors swing, in radians. */
 const HX = 50.7, WD = 50.4, TALL = 152.4, TH = 2, WIDE = 88 * D2R;
 /** The sign over the doors: its middle, its size and its corners. Where the bulbs run round the doorway, and how far all of it stands out from the wall. */
 const SIGN = { y: 199.5, w: 158, h: 50, r: [9, 25, 25, 9], z: 15 }, ROW = 8.6, FRONT = 11.2;
-const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', NAME = "#A98BFF", BRASS = ["#5A3510", "#D99A35", "#FFE9B0"].map(rgb), CREAM = rgb("#FFF3D6"), PLUM = rgb("#2C1C52");
+const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', BRASS = ["#5A3510", "#D99A35", "#FFE9B0"].map(rgb), CREAM = rgb("#FFF3D6"), PLUM = rgb("#2C1C52");
+/** What is on the sign over each pair and its color, and the paint: the frame of a leaf, the dark behind its window, its panels. port: round windows. bed: what the sign's bulbs sit in. at: where the group stands: [turn, x, z]. */
+const LOOK = {
+    ward: { name: "Wardrobe", c: "#A98BFF", soft: "#E3D9FF", face: "#4A3698", deep: "#1E1548", pan: "#403088", bed: PLUM, at: [0, 0, 0] },
+    coast: { name: "Lighthouse", c: "#3FD6C8", soft: "#D6FFF8", face: "#17667A", deep: "#0B2E44", pan: "#145A6E", bed: rgb("#12384F"), port: true, at: [-Math.PI / 2, 168, stop("coast").z] },
+};
 
 /** A shape without its triangles that have no area (the poles of round things, the joins between hard edges): it looks the same and costs less. */
 export function lean(q) { const i = [], { p, i: t } = q; for (let k = 0; k < t.length; k += 3) { const a = t[k] * 3, b = t[k + 1] * 3, c = t[k + 2] * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], u = p[c] - p[a], v = p[c + 1] - p[a + 1], w = p[c + 2] - p[a + 2]; if (Math.hypot(y * w - z * v, z * u - x * w, x * v - y * u) > 1e-5) i.push(t[k], t[k + 1], t[k + 2]); } return { ...q, i: new Uint32Array(i) }; }
@@ -33,16 +39,18 @@ export const gilt = brass;
 const behind = (q) => { const p = q.p.slice(), n = q.n.slice(), i = q.i.slice(); for (let a = 2; a < p.length; a += 3) { p[a] = -p[a]; n[a] = -n[a]; } for (let a = 0; a < i.length; a += 3) { const t = i[a]; i[a] = i[a + 1]; i[a + 1] = t; } return { p, n, c: q.c, t: q.t, i }; };
 
 /** One leaf, from its hinge at x 0 to its free edge, standing on the floor. dark: no light behind its window. */
-function leaf(C, dark) {
-    const q = [], f = flat(), face = rgb("#4A3698"), deep = rgb("#1E1548"), L = 8, R = 40.4, m = (L + R) / 2, w = R - L, at = (g, x, y, z = 0) => place(g, [x, y, z]);
+function leaf(C, dark, look = LOOK.ward) {
+    const q = [], f = flat(), face = rgb(look.face), deep = rgb(look.deep), port = !!look.port, L = 8, R = 40.4, m = (L + R) / 2, w = R - L, at = (g, x, y, z = 0) => place(g, [x, y, z]);
     // the stiles and rails, with two openings: a deep panel below, a window above
     for (const [x0, x1, y0, y1] of [[0, L, 0.7, TALL], [R, WD - 1.3, 0.7, TALL], [L, R, 0.7, 25], [L, R, 63, 77], [L, R, 146, TALL]]) f.quad([x0, y0, TH], [x1, y0, TH], [x1, y1, TH], [x0, y1, TH], face, { out: [0, 0, 1] });
     q.push(wood(f)); const nar = [[0, TH], [-2, 0.2], [-2, 0.2]], pan = (h, y, rows, c) => q.push(wood(at(sweep(w, h, 0.01, [...nar, ...rows], (a, b, z, k) => (k < 2 ? mul(face, 0.8) : c), { n: 1 }), m, y)));
-    pan(38, 44, [[-4.6, 0.2], [-4.6, 0.2], [-8, 2.2], [-8, 2.2], [null, 2.2]], rgb("#403088")); pan(69, 111.5, [[null, 0.2]], deep);
+    pan(38, 44, [[-4.6, 0.2], [-4.6, 0.2], [-8, 2.2], [-8, 2.2], [null, 2.2]], rgb(look.pan)); pan(69, 111.5, port ? [[-1.4, 0.2], [-1.4, 0.2], [-3, 1.2], [-3, 1.2], [null, 1.2]] : [[null, 0.2]], port ? rgb(look.pan) : deep);
     // the window: an arch of warm glass in a brass frame, thin bars across it
-    const gw = 25.4, gh = 61.5, r = [1.6, gw / 2, gw / 2, 1.6], A = rgb("#A8541B"), B = rgb("#FFB650"), D = rgb("#FFEBC0"), glow = (a, b) => { const t = smooth(1.08 - Math.hypot(a / 17, (b + 7) / 40)); return dark ? lerp(mul(C.nv, 0.62), tint(C.nv, C.bl, 0.42), smooth((b + a * 0.9 + 26) / 62)) : t < 0.5 ? lerp(A, B, t * 2) : lerp(B, D, (t - 0.5) * 2); };
-    q.push(at(sweep(gw, gh, r, [[0, 1], [-4, 1], [-8.5, 1], [null, 1]], glow, { n: 5 }), m, 111.5)); for (const [a, b, s, k] of [[-6.2, 5, 3.4, 0.24], [6.2, -3, 2.6, 0.34], [5.8, 17, 2.2, 0.26], [-5.8, -20, 2.8, 0.3]]) q.push(at(sweep(s * 2, s * 2, s, [[0, 1.1], [null, 1.1]], dark ? glow(a, b) : lerp(glow(a, b), [1, 0.95, 0.8], k), { n: 3 }), m + a, 111.5 + b));   // lamps in the room, out of focus
-    q.push(brass(at(edge(gw, gh, r, 0.5, 1.4, 1.25, ONE, 5, 5), m, 111.5))); { const b = flat(); b.box(m - 0.5, 81, 1, m + 0.5, 142.6, 1.9, ONE); for (const y of [99, 124]) b.box(m - gw / 2, y - 0.5, 1, m + gw / 2, y + 0.5, 1.8, ONE); q.push(brass(b)); }
+    const gw = port ? 26.6 : 25.4, gh = port ? 26.6 : 61.5, gy = port ? 115 : 111.5, r = port ? gw / 2 : [1.6, gw / 2, gw / 2, 1.6], gz = port ? 1.35 : 1, A = rgb("#A8541B"), B = rgb("#FFB650"), D = rgb("#FFEBC0"), glow = (a, b) => { const t = smooth(1.08 - (port ? Math.hypot(a, b + 3) / 19 : Math.hypot(a / 17, (b + 7) / 40))); return dark ? lerp(mul(C.nv, 0.62), tint(C.nv, C.bl, 0.42), smooth((b + a * 0.9 + 26) / 62)) : t < 0.5 ? lerp(A, B, t * 2) : lerp(B, D, (t - 0.5) * 2); };
+    q.push(at(sweep(gw, gh, r, [[0, gz], [-4, gz], [-8.5, gz], [null, gz]], glow, { n: port ? 7 : 5 }), m, gy)); for (const [a, b, s, k] of port ? [[-5, 3.4, 2.6, 0.26], [5.4, -4, 2, 0.32]] : [[-6.2, 5, 3.4, 0.24], [6.2, -3, 2.6, 0.34], [5.8, 17, 2.2, 0.26], [-5.8, -20, 2.8, 0.3]]) q.push(at(sweep(s * 2, s * 2, s, [[0, gz + 0.1], [null, gz + 0.1]], dark ? glow(a, b) : lerp(glow(a, b), [1, 0.95, 0.8], k), { n: 3 }), m + a, gy + b));   // lamps on the other side, out of focus
+    q.push(brass(at(edge(gw, gh, r, 0.5, 1.4, port ? 2 : 1.25, ONE, port ? 8 : 5, 5), m, gy)));
+    if (port) for (let i = 0; i < 8; i++) { const a = (TAU * (i + 0.5)) / 8, s = gw / 2 + 0.6; q.push(brass(at(bulb([0, 0, 0], 0.95, ONE), m + s * Math.sin(a), gy + s * Math.cos(a), 3))); }   // a ship's window: a heavy ring, and the bolts round it
+    else { const b = flat(); b.box(m - 0.5, 81, 1, m + 0.5, 142.6, 1.9, ONE); for (const y of [99, 124]) b.box(m - gw / 2, y - 0.5, 1, m + gw / 2, y + 0.5, 1.8, ONE); q.push(brass(b)); }
     // brass: a kick plate, a push plate, and a pull you can take hold of
     q.push(brass(at(slab(43, 15, 0.5, 1.6, sheen(15), 0.4, 2), WD / 2, 13, TH)), brass(at(slab(6.6, 30, 0.5, 3.2, (a, b) => mul(ONE, 0.62 + 0.3 * smooth((b + 15) / 30)), 0.4, 3), 45.4, 84, TH)), brass(tube([[45.4, 72, TH + 0.3], [45.4, 72.6, 5.6], [45.4, 77, 6.6], [45.4, 91, 6.6], [45.4, 95.4, 5.6], [45.4, 96, TH + 0.3]], 1.25, ONE, { nu: 6, nv: 8, caps: false })));
     const both = [...q, ...q.map(behind)], e = flat(), a = WD - 1.3, b = WD + 0.2; e.quad([0, 0.7, -TH], [0, 0.7, TH], [0, TALL, TH], [0, TALL, -TH], face, { out: [-1, 0, 0] }); e.quad([0, TALL, TH], [a, TALL, TH], [a, TALL, -TH], [0, TALL, -TH], face, { out: [0, 1, 0] });
@@ -66,21 +74,22 @@ export function round(half, y0, high, gap) { const n = Math.round((high - y0) / 
 const BULBS = [...round(HALF + ROW, 9, HIGH + ROW, 12.2).map(([a, b]) => [a, b, FRONT]), ...along(SIGN.w, SIGN.h, SIGN.r, -4.2, 12.4).map(([a, b]) => [a, SIGN.y + b, SIGN.z])];
 
 /** The hall's side of the wall: the frame the bulbs sit in, and the board behind the name. K: stand() at the doorway, facing the hall. lamps: js/hallPlace.js shade. */
-export function porch(K, C, lamps) {
-    const gold = rgb("#C98F34"), bed = mul(PLUM, 0.55), back = tint(C.nv, C.bl, 0.5);
+export function porch(K, C, lamps, id = "ward") {
+    const look = LOOK[id], gold = rgb("#C98F34"), bed = mul(look.bed, 0.55), back = tint(C.nv, C.bl, 0.5);
     const rim = (x, y) => mul(gold, 0.6 + 0.4 * smooth(y / 90)), o7 = { n: 7 }; portal(K, "gloss", HALF, HIGH, [[0, 9], [1.2, FRONT + 2], [3.2, FRONT + 2], [4.4, FRONT]], rim, o7); portal(K, "gloss", HALF, HIGH, [[12.8, FRONT], [14, FRONT + 2.4], [16.4, FRONT + 2.4], [17.6, 9]], rim, o7);
     portal(K, "cloth", HALF, HIGH, [[4.4, FRONT], [12.8, FRONT]], tint(bed, rgb("#8A5A30"), 0.16), o7); portal(K, "cloth", HALF, HIGH, [[17.6, 9], [17.6, 0]], (x, y) => mul(back, 0.55 + 0.45 * smooth(y / 60)), o7); portal(K, "cloth", HALF, HIGH, [[0, 0], [0, 9]], (x, y) => mul(back, 0.5 + 0.5 * smooth(y / 60)), { n: 7 });
     for (const s of [1, -1]) { const f = flat(); f.box(Math.min(s * (HALF - 0.4), s * (HALF + 19)), 0, 0, Math.max(s * (HALF - 0.4), s * (HALF + 19)), 4, FRONT + 4, [mul(gold, 0.45), gold]); K.put("gloss", f); }
-    const o = [0, SIGN.y, 0], { w, h, r, z } = SIGN; K.put("gloss", sweep(w, h, r, [[0, 0], [0, z - 1.2], [0, z - 1.2], [-1, z + 0.8], [-2, z + 0.8], [-2.6, z - 0.2], [-2.6, z - 0.2], [-5.8, z - 0.2], [-5.8, z - 0.2], [-6.4, z + 0.8], [-7.2, z + 0.8], [-8, z - 0.6], [-8, z - 0.6], [null, z - 0.6]], (a, b, c, k) => (k < 3 ? mul(back, 0.7) : k < 6 || (k > 8 && k < 12) ? gold : k < 9 ? bed : mul(PLUM, 0.42)), { n: 7 }), o);
-    for (const s of [1, -1]) lamps.push({ a: [s * (HALF + ROW), 14, Z - 22], b: [s * (HALF + ROW), HIGH, Z - 22], c: C.am, r: 17, k: 0.75 }); lamps.push({ a: [-54, SIGN.y, Z - 30], b: [54, SIGN.y, Z - 30], c: rgb(NAME), r: 30, k: 0.6 }, { a: [-60, SIGN.y + 24, Z - 20], b: [60, SIGN.y + 24, Z - 20], c: C.am, r: 15, k: 0.8 });
+    const o = [0, SIGN.y, 0], { w, h, r, z } = SIGN; K.put("gloss", sweep(w, h, r, [[0, 0], [0, z - 1.2], [0, z - 1.2], [-1, z + 0.8], [-2, z + 0.8], [-2.6, z - 0.2], [-2.6, z - 0.2], [-5.8, z - 0.2], [-5.8, z - 0.2], [-6.4, z + 0.8], [-7.2, z + 0.8], [-8, z - 0.6], [-8, z - 0.6], [null, z - 0.6]], (a, b, c, k) => (k < 3 ? mul(back, 0.7) : k < 6 || (k > 8 && k < 12) ? gold : k < 9 ? bed : mul(look.bed, 0.42)), { n: 7 }), o);
+    const from = lamps.length; for (const s of [1, -1]) lamps.push({ a: [s * (HALF + ROW), 14, Z - 22], b: [s * (HALF + ROW), HIGH, Z - 22], c: C.am, r: 17, k: 0.75 }); lamps.push({ a: [-54, SIGN.y, Z - 30], b: [54, SIGN.y, Z - 30], c: rgb(look.c), r: 30, k: 0.6 }, { a: [-60, SIGN.y + 24, Z - 20], b: [60, SIGN.y + 24, Z - 20], c: C.am, r: 15, k: 0.8 });
+    const [t, tx, tz] = look.at, c = Math.cos(t), s = Math.sin(t), put = ([x, y, z]) => [x * c + z * s + tx, y, z * c - x * s + tz]; for (const l of lamps.slice(from)) { l.a = put(l.a); l.b = put(l.b); }   // stood in its own wall, like the doors
 }
 
 /** The pictures: the name in light, a bulb's glow, light on the floor, and the board for when the room is closed. All on one small canvas of the doors' own. */
-function pictures(T) {
+function pictures(T, look) {
     const c = document.createElement("canvas"); c.width = 1024; c.height = 512; const g = c.getContext("2d"), at = (x, y, w, h, draw) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(w, h); g.restore(); return { u0: x / 1024, u1: (x + w) / 1024, v1: 1 - y / 512, v0: 1 - (y + h) / 512 }; };
     g.fillStyle = "#000"; g.fillRect(0, 0, 1024, 512); const center = (t, w, h) => { g.textAlign = "center"; g.textBaseline = "alphabetic"; const m = g.measureText(t); return [w / 2, h / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2]; };
     const soft = (q, list) => { list.forEach(([o, v]) => q.addColorStop(o, "rgba(255,184,84," + v + ")")); return q; }, out = {
-        name: at(0, 0, 1024, 272, (w, h) => { let s = 214; do { g.font = "700 " + s + "px " + FT; s -= 4; } while (g.measureText("Wardrobe").width > w - 96); const [x, y] = center("Wardrobe", w, h), say = (how) => g[how]("Wardrobe", x, y); g.lineJoin = g.lineCap = "round"; g.strokeStyle = g.shadowColor = NAME; for (const [b, a, l] of [[56, 0.55, 10], [26, 0.75, 10]]) { g.shadowBlur = b; g.globalAlpha = a; g.lineWidth = l; say("strokeText"); } g.shadowBlur = 0; g.globalAlpha = 1; g.lineWidth = 12; say("strokeText"); g.fillStyle = "#E3D9FF"; say("fillText"); g.globalAlpha = 0.6; g.fillStyle = "#FFFFFF"; say("fillText"); }),
+        name: at(0, 0, 1024, 272, (w, h) => { let s = 214; do { g.font = "700 " + s + "px " + FT; s -= 4; } while (g.measureText(look.name).width > w - 96); const [x, y] = center(look.name, w, h), say = (how) => g[how](look.name, x, y); g.lineJoin = g.lineCap = "round"; g.strokeStyle = g.shadowColor = look.c; for (const [b, a, l] of [[56, 0.55, 10], [26, 0.75, 10]]) { g.shadowBlur = b; g.globalAlpha = a; g.lineWidth = l; say("strokeText"); } g.shadowBlur = 0; g.globalAlpha = 1; g.lineWidth = 12; say("strokeText"); g.fillStyle = look.soft; say("fillText"); g.globalAlpha = 0.6; g.fillStyle = "#FFFFFF"; say("fillText"); }),
         bulb: at(0, 280, 96, 96, (w) => { g.fillStyle = soft(g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2 - 2), [[0, 0.66], [0.22, 0.32], [0.55, 0.09], [1, 0]]); g.fillRect(0, 0, w, w); }),
         floor: at(104, 280, 256, 128, (w, h) => { g.translate(w / 2, 0); g.scale(w / 2 - 2, h - 3); g.fillStyle = soft(g.createRadialGradient(0, 0, 0, 0, 0, 1), [[0, 0.95], [0.25, 0.6], [0.6, 0.18], [1, 0]]); g.fillRect(-1, 0, 2, 1); }),
         board: at(376, 280, 640, 224, (w, h) => { const a = g.createLinearGradient(0, 0, 0, h); a.addColorStop(0, "#1B4897"); a.addColorStop(1, "#0A1F4F"); g.fillStyle = a; g.fillRect(0, 0, w, h); g.strokeStyle = "#F2B33D"; g.lineWidth = 11; g.beginPath(); g.roundRect(17, 17, w - 34, h - 34, 34); g.stroke(); g.fillStyle = "#FFF6DF"; let s = 92; do { g.font = "800 " + s + "px " + FT; s -= 2; } while (g.measureText("Closed for now").width > w - 96); g.fillText("Closed for now", ...center("Closed for now", w, h)); }),
@@ -88,10 +97,10 @@ function pictures(T) {
     }, t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return Object.assign(out, { t });
 }
 
-export function makeDoors(T, { C, calm }) {
-    const x = new T.Group(), front = new T.Group(), ends = [], P = pictures(T), own = (shape, m, to = x) => { const g = geo(T, shape), q = new T.Mesh(g, m); q.frustumCulled = false; to.add(q); ends.push(() => g.dispose()); return q; }, paint = (o) => { const m = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, ...o }); ends.push(() => m.dispose()); return m; }, plain = paint({}); x.add(front); ends.push(() => P.t.dispose());
+export function makeDoors(T, { C, calm, id = "ward" }) {
+    const look = LOOK[id], x = new T.Group(), front = new T.Group(), ends = [], P = pictures(T, look), own = (shape, m, to = x) => { const g = geo(T, shape), q = new T.Mesh(g, m); q.frustumCulled = false; to.add(q); ends.push(() => g.dispose()); return q; }, paint = (o) => { const m = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, ...o }); ends.push(() => m.dispose()); return m; }, plain = paint({}); x.rotation.y = look.at[0]; x.position.set(look.at[1], 0, look.at[2]); x.add(front); ends.push(() => P.t.dispose());
     // the two leaves
-    const lg = geo(T, leaf(C, false)), pair = new T.InstancedMesh(lg, plain, 2), M = new T.Matrix4(); pair.frustumCulled = false; x.add(pair); ends.push(() => { lg.dispose(); pair.dispose(); }); const lc = lg.attributes.color, warm = lc.array.slice(); let dull = null;
+    const lg = geo(T, leaf(C, false, look)), pair = new T.InstancedMesh(lg, plain, 2), M = new T.Matrix4(); pair.frustumCulled = false; x.add(pair); ends.push(() => { lg.dispose(); pair.dispose(); }); const lc = lg.attributes.color, warm = lc.array.slice(); let dull = null;
     // what they hang in: the sides and top of the hole in the wall, a brass sill with a line of light along each edge
     {
         const f = flat(), a = Z - 0.4, b = W.N + 0.4, side = tint(C.nv, C.bl, 0.5), lo = mul(side, 0.4), hi = mul(side, 0.8), am = rgb("#FFC76A"); for (const s of [1, -1]) { f.quad([s * HALF, 0, a], [s * HALF, 0, b], [s * HALF, HIGH, b], [s * HALF, HIGH, a], [lo, lo, hi, hi], { out: [-s, 0, 0] }); f.box(Math.min(s * HX, s * HALF), 0, a, Math.max(s * HX, s * HALF), HIGH, MID - TH - 1.6, [lo, hi]); }
@@ -111,7 +120,7 @@ export function makeDoors(T, { C, calm }) {
     const me = {
         x, k: 0, want: 0, closed: false,
         quick() { me.k = me.want; ang = smooth(me.k) * WIDE; vel = 0; on = me.closed ? 0.12 : 1; turn(); lit(); },
-        shut(closed) { me.closed = !!closed; if (closed) me.want = 0; board.visible = me.closed; if (closed && !dull) dull = leaf(C, true).c; lc.array.set(closed ? dull : warm); lc.needsUpdate = true; },
+        shut(closed) { me.closed = !!closed; if (closed) me.want = 0; board.visible = me.closed; if (closed && !dull) dull = leaf(C, true, look).c; lc.array.set(closed ? dull : warm); lc.needsUpdate = true; },
         step(dt) {
             home = home || x.parent; front.visible = x.parent === home; t += dt; if (me.k !== me.want) { const d = dt / (me.want ? 0.9 : 0.8); me.k = me.want > me.k ? Math.min(me.want, me.k + d) : Math.max(me.want, me.k - d); }
             // a door has weight: it follows a moment behind, goes a touch too far, and settles

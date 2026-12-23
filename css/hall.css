@@ -123,6 +123,9 @@ body.hl-on .st-toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px));t
 .hl-chk input:checked{background:var(--am)}.hl-chk input:checked::before{transform:translateX(22px);background:#1B1300}
 .hl-keys{grid-template-columns:auto 1fr;gap:8px 14px!important;align-items:center;font-size:.9375rem}.hl-keys dt{display:flex;gap:4px}.hl-keys dd{font-weight:500;color:var(--soft)}
 
+/* at a door whose room isn't ready yet */
+.hl-load{--from:translate(-50%,10px);position:absolute;left:50%;bottom:calc(30px + var(--sb));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:12px 22px;border-radius:24px;background:var(--glass);border:1px solid var(--line);font-weight:700;pointer-events:none}
+
 /* ---------- the Wardrobe: trying things on. The page's own panel (css/hub.css .hs-panel) lies beside the stage, over this ---------- */
 .hl.fitting .hl-ui{opacity:0;visibility:hidden}
 .hl.fitting .hl-vig,.hl.ward.diving .hl-vig,.hl.ward.diving .hl-skip{opacity:0!important}
@@ -152,7 +155,7 @@ body.hl-tvin>#main{animation:hl-unfold .28s .13s cubic-bezier(.16,.84,.3,1) both
 @keyframes hl-unfold{0%{transform:scaleY(.004);opacity:0}2%{opacity:1}100%{transform:none}}
 @keyframes hl-beam{0%{opacity:0;transform:scaleX(1)}30%,45%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(.7)}}
 /* less motion: one page simply takes the other's place */
-.hl.calm .hl-pop,.hl.calm .hl-pop.off,.hl.calm .hl-ui,.hl.calm .hl-vig,.hl.calm .hl-skip,.hl.calm .hl-chk input::before,.hl.calm .hl-wait{transition:none}.hl.calm .hl-pop.off{transform:none}.hl.calm .hl-prompt.off,.hl.calm .hl-note.off{transform:translateX(-50%)}
+.hl.calm .hl-pop,.hl.calm .hl-pop.off,.hl.calm .hl-ui,.hl.calm .hl-vig,.hl.calm .hl-skip,.hl.calm .hl-chk input::before,.hl.calm .hl-wait{transition:none}.hl.calm .hl-pop.off{transform:none}.hl.calm .hl-prompt.off,.hl.calm .hl-load.off,.hl.calm .hl-note.off{transform:translateX(-50%)}
 /* on the way out to an assignment: say so over the lit screen */
 .hl.leaving .hl-skip{opacity:.95}
 .hl.calm .hl-blink.go{animation:none}

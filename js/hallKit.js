@@ -65,6 +65,12 @@ export function sheet(S = 2048) {
     };
 }
 
+/** A smooth walk through a list of places [{ x, z }]: how long it is, and at(k, p) puts p that far along it (k 0 to 1). */
+export function stride(P) {
+    const n = P.length - 1; let len = 0; for (let i = 1; i <= n; i++) len += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
+    const mid = (a, b, c, d, f) => 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f);
+    return { len, at(k, p) { const u = G.clamp(k, 0, 1) * n, i = Math.min(n - 1, Math.floor(u)), a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n, i + 2)]; p.x = mid(a.x, b.x, c.x, d.x, u - i); p.z = mid(a.z, b.z, c.z, d.z, u - i); } };
+}
 /**
  * The floor as a map. solids: [x, z, how round] for everything you can't walk through. It stands along a wall, so the middle is always
  * open, unless a 4th value says it stands in the middle (then a path goes round its nearer side). x1, z0, z1: how far the floor goes (x from -x1).
@@ -89,9 +95,7 @@ export function ground(solids, { x1, z0, z1, me, safe = [0, 0] }) {
             const n = G.clamp(Math.ceil(Math.hypot(bx - ax, bz - az) / 24), 2, 48), P = Array.from({ length: n + 1 }, (_, i) => ({ x: ax + ((bx - ax) * i) / n, z: az + ((bz - az) * i) / n }));   // a rubber band from here to there, pulled tight round the corners
             const L0 = Math.hypot(bx - ax, bz - az) || 1, N = { x: (bz - az) / L0, z: -(bx - ax) / L0 }; for (const q of Q) if (q.mid) q.s = (ax - q.x) * N.x + (az - q.z) * N.z < 0 ? -1 : 1;   // round the side of it that is nearer
             for (let k = 0; k < 120; k++) { let moved = 0; for (let i = 1; i < n; i++) { const p = P[i], x = p.x, z = p.z; p.x = (x + (P[i - 1].x + P[i + 1].x) / 2) / 2; p.z = (z + (P[i - 1].z + P[i + 1].z) / 2) / 2; inner(p, 9, N); moved = Math.max(moved, Math.abs(p.x - x) + Math.abs(p.z - z)); } if (moved < 0.02) break; }
-            let len = 0; for (let i = 1; i <= n; i++) len += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
-            const mid = (a, b, c, d, f) => 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f);
-            return { len, at(k, p) { const u = G.clamp(k, 0, 1) * n, i = Math.min(n - 1, Math.floor(u)), a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n, i + 2)]; p.x = mid(a.x, b.x, c.x, d.x, u - i); p.z = mid(a.z, b.z, c.z, d.z, u - i); } };
+            return stride(P);
         },
     };
 }

@@ -3,6 +3,7 @@
    student's own character. The map is js/pathMap.js, the shapes js/pathIsles.js and js/pathRoom.js, the page round it js/pathPage.js.
 
    Everything here runs on the student's device. It never saves: walking, looking round and sailing cost nothing.
+   The sky, the sea, the light and the lighthouse's beam are shared with the path outside the Arcade hall (js/coast3d.js).
    Made for school Chromebooks: one flat light, no shadows, few draws (each island is one or two), and it draws smaller or
    less often by itself when a device can't keep up.
 ========================================== */
@@ -25,23 +26,23 @@ const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const sheet2 = (lie) => { const g = new T.BufferGeometry(), P = lie ? [-1, 0, 1, 1, 0, 1, -1, 0, -1, 1, 0, -1] : [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]; g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); return g; };
 
 /* ---------- light, worked out once a corner instead of once a dot: what keeps a school Chromebook smooth ---------- */
-const LAMPS = 5;
+export const LAMPS = 5;
 /** What every surface out here shares: the sun, the sky, the haze far away, and the few lit lamps nearest the student. */
-const air = () => ({ sunD: { value: new T.Vector3(0, 1, 0) }, sunC: { value: new T.Color() }, skyC: { value: new T.Color() }, lowC: { value: new T.Color() }, fogC: { value: new T.Color() }, fogA: { value: 1500 }, fogB: { value: 6200 }, lampP: { value: Array.from({ length: LAMPS }, () => new T.Vector3(0, -9999, 0)) }, lampK: { value: new Array(LAMPS).fill(0) } });
+export const air = () => ({ sunD: { value: new T.Vector3(0, 1, 0) }, sunC: { value: new T.Color() }, skyC: { value: new T.Color() }, lowC: { value: new T.Color() }, fogC: { value: new T.Color() }, fogA: { value: 1500 }, fogB: { value: 6200 }, lampP: { value: Array.from({ length: LAMPS }, () => new T.Vector3(0, -9999, 0)) }, lampK: { value: new Array(LAMPS).fill(0) } });
 const PLACED = "vec4 P=vec4(position,1.);vec3 N=normal;\n#ifdef USE_INSTANCING\nP=instanceMatrix*P;N=mat3(instanceMatrix)*N;\n#endif\nvec4 w=modelMatrix*P;vec4 e=viewMatrix*w;gl_Position=projectionMatrix*e;", HAZE = "f=clamp((-e.z-fogA)/(fogB-fogA),0.,1.);f=f*f*(3.-2.*f);";
 /** Matte ground, wood, stone and leaves. */
-const lands = (A) => new T.ShaderMaterial({ uniforms: A, vertexShader: `attribute vec3 color;uniform vec3 sunD,sunC,skyC,lowC;uniform vec3 lampP[${LAMPS}];uniform float lampK[${LAMPS}];uniform float fogA,fogB;varying vec3 c;varying float f;
+export const lands = (A) => new T.ShaderMaterial({ uniforms: A, vertexShader: `attribute vec3 color;uniform vec3 sunD,sunC,skyC,lowC;uniform vec3 lampP[${LAMPS}];uniform float lampK[${LAMPS}];uniform float fogA,fogB;varying vec3 c;varying float f;
 void main(){${PLACED}vec3 n=normalize(mat3(modelMatrix)*N);vec3 l=mix(lowC,skyC,n.y*.5+.5)+sunC*max(0.,dot(n,sunD));
 for(int i=0;i<${LAMPS};i++){vec3 d=lampP[i]-w.xyz;float r=length(d);l+=vec3(1.,.62,.26)*lampK[i]*(.35+.65*max(0.,dot(n,d/r)))/(1.+r*r*.00009);}
 c=color*l;${HAZE}}`, fragmentShader: "varying vec3 c;varying float f;uniform vec3 fogC;void main(){gl_FragColor=vec4(mix(c,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
 /** Things that shine by themselves. */
-const glowing = (A) => new T.ShaderMaterial({ uniforms: A, vertexShader: `attribute vec3 color;uniform float fogA,fogB;varying vec3 c;varying float f;void main(){${PLACED.replace("N=mat3(instanceMatrix)*N;", "")}c=color;${HAZE}f*=.7;}`, fragmentShader: "varying vec3 c;varying float f;uniform vec3 fogC;void main(){gl_FragColor=vec4(mix(c,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
+export const glowing = (A) => new T.ShaderMaterial({ uniforms: A, vertexShader: `attribute vec3 color;uniform float fogA,fogB;varying vec3 c;varying float f;void main(){${PLACED.replace("N=mat3(instanceMatrix)*N;", "")}c=color;${HAZE}f*=.7;}`, fragmentShader: "varying vec3 c;varying float f;uniform vec3 fogC;void main(){gl_FragColor=vec4(mix(c,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
 /** Painted signs. */
-const painted = (A, map) => new T.ShaderMaterial({ uniforms: Object.assign({ pic: { value: map } }, A), vertexShader: `uniform float fogA,fogB;varying vec2 q;varying float f;void main(){${PLACED}q=uv;${HAZE}}`, fragmentShader: "varying vec2 q;varying float f;uniform vec3 fogC;uniform sampler2D pic;void main(){gl_FragColor=vec4(mix(texture2D(pic,q).rgb,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
+export const painted = (A, map) => new T.ShaderMaterial({ uniforms: Object.assign({ pic: { value: map } }, A), vertexShader: `uniform float fogA,fogB;varying vec2 q;varying float f;void main(){${PLACED}q=uv;${HAZE}}`, fragmentShader: "varying vec2 q;varying float f;uniform vec3 fogC;uniform sampler2D pic;void main(){gl_FragColor=vec4(mix(texture2D(pic,q).rgb,fogC,f),1.);\n#include <colorspace_fragment>\n}" });
 
 /* ---------- the sky and the sea ---------- */
 /** The sky over the water: night at the start, the first light of morning as the student gets ready. dawn: 0 to 1. */
-function heaven(R = 9000) {
+export function heaven(R = 9000) {
     const n = 40, m = 18, P = [], C = [], Ix = [], els = Array.from({ length: m + 1 }, (_, j) => -0.06 + Math.pow(j / m, 1.5) * 1.06);
     for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (TAU * i) / n, y = els[j], r = Math.sqrt(Math.max(0, 1 - y * y)); P.push(Math.sin(a) * r * R, y * R, -Math.cos(a) * r * R); C.push(0, 0, 0); }
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; Ix.push(a, b, c, b, d, c); }
@@ -59,7 +60,7 @@ function heaven(R = 9000) {
     }, end() { g.dispose(); mat.dispose(); sg.dispose(); sm.dispose(); } };
 }
 /** The water: one big sheet with slow bright lines on it, the color of the sky far away. */
-function water(A) {
+export function water(A) {
     const g = sheet2(true);
     const u = { t: { value: 0 }, far: { value: new T.Color() }, near: { value: new T.Color(...rgb("#0E2A5E")) }, glint: { value: new T.Color(...rgb("#8FB9F2")) }, eye: { value: new T.Vector3() }, fogA: A.fogA, fogB: A.fogB };
     const m = new T.ShaderMaterial({ uniforms: u, vertexShader: "varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}",
@@ -71,6 +72,19 @@ float f=smoothstep(fogA*.2,fogB*.84,d);vec3 c=mix(near*(1.+.16*a*b),far*.82,f);c
 }` });
     const x = new T.Mesh(g, m); x.position.y = I.SEA; x.scale.set(9000, 1, 9000); x.renderOrder = -5; x.frustumCulled = false;
     return { x, u, end() { g.dispose(); m.dispose(); } };
+}
+
+/** Soft round lights lying on the water and the sand, n of them: set(i, x, z, how wide, color), then done(). */
+export function pools(n) {
+    const g = sheet2(true), m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: "varying vec2 p;varying vec3 q;void main(){p=uv*2.-1.;q=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 p;varying vec3 q;void main(){float r=length(p);if(r>1.)discard;gl_FragColor=vec4(q*pow(1.-r,1.8),1.);\n#include <colorspace_fragment>\n}" });
+    const x = new T.InstancedMesh(g, m, n); x.frustumCulled = false; x.renderOrder = -4; const M = new T.Matrix4(), c = new T.Color();
+    return { x, set(i, px, pz, s, col) { M.makeScale(s, 1, s); M.setPosition(px, I.SEA + 2, pz); x.setMatrixAt(i, M); x.setColorAt(i, c.setRGB(...col)); }, done() { x.instanceMatrix.needsUpdate = true; x.instanceColor.needsUpdate = true; }, end() { g.dispose(); m.dispose(); x.dispose(); } };
+}
+/** The lighthouse's beam: two long soft wedges from its light room. Turn x round; m.uniforms.k is how bright. */
+export function ray() {
+    const g = new T.BufferGeometry(), L = 2600, P = [], U = [], w = 330; for (const s of [1, -1]) for (const up of [0, 1]) { const a = up ? [0, 1] : [1, 0]; P.push(0, 0, 0, s * L, a[1] * w, a[0] * w, s * L, -a[1] * w, -a[0] * w); U.push(0, 0.5, 1, 0, 1, 1); } g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2));
+    const m = new T.ShaderMaterial({ uniforms: { k: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: "varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 p;uniform float k;void main(){float e=1.-abs(p.y-.5)*2./max(p.x,.02);if(e<0.)discard;gl_FragColor=vec4(vec3(1.,.8,.45)*k*e*pow(1.-p.x,1.5),1.);\n#include <colorspace_fragment>\n}" }), x = new T.Mesh(g, m); x.position.y = 676; x.frustumCulled = false; x.renderOrder = 6;
+    return { x, m, end() { g.dispose(); m.dispose(); } };
 }
 
 /**
@@ -138,14 +152,9 @@ export function openPath(box, o) {
     // windmills turn; lamps, bowls and the lighthouse shine
     { const by = map.isles.filter((i) => isles.get(i.code).q.mill); if (by.length) { const g = geo(T, I.sails("#7FC4FF")), x = new T.InstancedMesh(g, matL, by.length); x.frustumCulled = false; world.add(x); mills.push({ x, by }); ends.push(() => { g.dispose(); x.dispose(); }); } }
     const N = map.isles.length * 4 + map.cats.length * 3 + 70, shine = halos(N); world.add(shine.x); ends.push(shine.end);
-    const pool = (() => {   // soft light on the water and the sand round a lit island
-        const g = sheet2(true), m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: "varying vec2 p;varying vec3 q;void main(){p=uv*2.-1.;q=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 p;varying vec3 q;void main(){float r=length(p);if(r>1.)discard;gl_FragColor=vec4(q*pow(1.-r,1.8),1.);\n#include <colorspace_fragment>\n}" });
-        const x = new T.InstancedMesh(g, m, map.isles.length + 1); x.frustumCulled = false; x.renderOrder = -4; world.add(x); ends.push(() => { g.dispose(); m.dispose(); x.dispose(); }); const M = new T.Matrix4(), c = new T.Color();
-        return () => { [{ x: 0, z: 0, k: 0.25 + 0.75 * ready, tint: rgb("#F2B33D"), r: HOME_R }, ...[...isles.values()].map((q) => ({ x: q.i.x, z: q.i.z, r: q.i.r, k: q.s.lamps / 3 * 0.8 + (q.s.st === "secure" ? 0.35 : q.s.st === "developing" ? 0.12 : 0), tint: q.tint }))].forEach((q, i) => { const s = q.r * 2.1; M.makeScale(s, 1, s); M.setPosition(q.x, I.SEA + 2, q.z); x.setMatrixAt(i, M); x.setColorAt(i, c.setRGB(q.tint[0] * q.k * 0.5, q.tint[1] * q.k * 0.5, q.tint[2] * q.k * 0.5)); }); x.instanceMatrix.needsUpdate = true; x.instanceColor.needsUpdate = true; };
-    })();
-    // the beam: two long soft wedges turning from the light room, longer the more is ready
-    const beam = (() => { const g = new T.BufferGeometry(), L = 2600, P = [], U = [], w = 330; for (const s of [1, -1]) for (const up of [0, 1]) { const a = up ? [0, 1] : [1, 0]; P.push(0, 0, 0, s * L, a[1] * w, a[0] * w, s * L, -a[1] * w, -a[0] * w); U.push(0, 0.5, 1, 0, 1, 1); } g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2));
-        const m = new T.ShaderMaterial({ uniforms: { k: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: "varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 p;uniform float k;void main(){float e=1.-abs(p.y-.5)*2./max(p.x,.02);if(e<0.)discard;gl_FragColor=vec4(vec3(1.,.8,.45)*k*e*pow(1.-p.x,1.5),1.);\n#include <colorspace_fragment>\n}" }), x = new T.Mesh(g, m); x.position.y = 676; x.frustumCulled = false; x.renderOrder = 6; world.add(x); ends.push(() => { g.dispose(); m.dispose(); }); return { x, m }; })();
+    const pl = pools(map.isles.length + 1); world.add(pl.x); ends.push(pl.end);   // soft light on the water and the sand round a lit island
+    const pool = () => { [{ x: 0, z: 0, k: 0.25 + 0.75 * ready, tint: rgb("#F2B33D"), r: HOME_R }, ...[...isles.values()].map((q) => ({ x: q.i.x, z: q.i.z, r: q.i.r, k: q.s.lamps / 3 * 0.8 + (q.s.st === "secure" ? 0.35 : q.s.st === "developing" ? 0.12 : 0), tint: q.tint }))].forEach((q, i) => pl.set(i, q.x, q.z, q.r * 2.1, G.mul(q.tint, q.k * 0.5))); pl.done(); };
+    const beam = ray(); world.add(beam.x); ends.push(beam.end);   // longer the more is ready
     // light arcs: what the island you stand on helps with, on whatever branch it is
     const arcs = (() => { const n = 64, m = new T.ShaderMaterial({ uniforms: { t: { value: 0 }, k: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, vertexShader: "attribute vec3 color;varying vec2 p;varying vec3 q;void main(){p=uv;q=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 p;varying vec3 q;uniform float t,k;void main(){float e=1.-abs(p.x-.5)*2.,d=.35+.65*smoothstep(.55,1.,sin(p.y*26.-t*4.));gl_FragColor=vec4(q*k*e*d*mix(.35,1.,smoothstep(.04,.34,p.y))*smoothstep(0.,.04,p.y)*smoothstep(1.,.96,p.y),1.);\n#include <colorspace_fragment>\n}" }); let x = null, code = "", up = 0;
         const make = (c) => { if (x) { world.remove(x); x.geometry.dispose(); x = null; } const a = isles.get(c); if (!a) return; const to = a.i.lights.map((k) => isles.get(k)).filter(Boolean); if (!to.length) return; const P = [], U = [], C = [], Ix = []; to.forEach((b) => { const dx = b.i.x - a.i.x, dz = b.i.z - a.i.z, l = Math.hypot(dx, dz), hgt = 190 + l * 0.16, sx = (-dz / l) * 9, sz = (dx / l) * 9, o0 = P.length / 3; for (let i = 0; i <= n; i++) { const u = i / n, y = 116 + (hgt) * 4 * u * (1 - u), px = a.i.x + dx * u, pz = a.i.z + dz * u; P.push(px - sx, y, pz - sz, px + sx, y, pz + sz); U.push(0, u, 1, u); const col = G.lerp(a.tint, b.tint, u); C.push(...col, ...col); if (i < n) { const k = o0 + i * 2; Ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } }); const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2)); g.setAttribute("color", new T.Float32BufferAttribute(C, 3)); g.setIndex(Ix); x = new T.Mesh(g, m); x.frustumCulled = false; x.renderOrder = 5; world.add(x); };

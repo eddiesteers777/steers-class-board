@@ -396,7 +396,7 @@ function homeCard() {
     vtabs.forEach(([k, label]) => {
         const b = btn("hb-view", label, () => { if (S.view !== k) { const was = S.view; S.view = k; if (was === "arcade" && S.arcade) S.arcade.leave(); draw(); if (k === "stats" && S.heroEl) Me.cheer(S.heroEl); } });
         if (k === "arcade" && shut) { b.classList.add("locked"); b.prepend(svg("lock")); b.setAttribute("aria-label", "Arcade, closed right now"); }
-        if (k === "path" && !open && !S.path) { b.classList.add("locked"); b.prepend(svg("lock")); b.setAttribute("aria-label", "My path, closed right now"); }
+        if (k === "path" && !hours && !S.path) { b.classList.add("locked"); b.prepend(svg("lock")); b.setAttribute("aria-label", "My path, closed right now"); }
         b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.view === k)); views.append(b);
     });
     wrap.append(views); if (S.view === "arcade") S.hallAt = ""; const hb = hallBack(); if (hb) wrap.append(hb);
@@ -404,7 +404,7 @@ function homeCard() {
     if (S.view === "arcade" && shut && S.arcade) S.arcade.shut();   // Dec 22: the 3D hall closes with the Arcade
     if (S.view === "arcade") { wrap.append(shut ? lockedView("The Arcade") : arcade().view()); return finishHome(wrap); }
     if (S.view === "path") {
-        if (walk && !open && !S.path) { wrap.append(lockedView("My Path")); return finishHome(wrap); }
+        if (walk && !hours && !S.path) { wrap.append(lockedView("My Path")); return finishHome(wrap); }
         if (walk) wrap.append(walkCard(hours));
         if (S.path) wrap.append(Hp.pathView(S.path, { open: openStep, sample: DEMO, under: walk }));
         return finishHome(wrap);
@@ -530,12 +530,17 @@ function hallYou() {
         path: !p ? null : { hold: !!p.paused, steps: p.paused ? [] : (p.steps || []).slice(0, 3).map((s, i) => { const w = Hp.stepWords(s); const done = s.st === "done"; return { id: s.c || "", done, t: w.title, n: i ? (i === 1 ? "Next" : "After that") : (done ? "Done: " : "Now: ") + w.label.toLowerCase() + (s.k === "back" && s.for ? " for " + s.for : ""), why: w.why, go: s.st === "go" ? "Keep going" : "Start", ready: !done && !!(s.c || DEMO) }; }) },
         stats: { lv: f.lv, xp: f.xp, coins: f.coins, games: f.games, next: n ? { t: n.l || n.k, pct: n.pct } : null },
         tokens: S.tk ? S.tk.n : null, look: savedLk(), pet: on.pe || "", hd: on.hd || "", hn: on.hn || "", au: on.au || "", title: St.titleOf(on), me: Hl.earnedOf(S.me), shut: S.wd === false,
+        walk: canWalk() ? { cls: S.cls, lamps: arcade().path.lamps() } : null,   // Dec 23: the way to the lighthouse is open
     };
 }
 /** Open one of them from the hall. The Store and Make it yours lie over this page, and the hall comes back when they close; a page view shuts the hall, with a way back (hallBack). */
 function hallOpen([k, v], fit) {   // fit: beside the 3D Wardrobe's stage, so the hall stays
     if (k === "studio") { if (typeof v === "string") openStudio(v, { only: Hs.PAGE_TABS }); else openStudio("char", { part: v || 0, only: ["char"], fit }); if (S.studio && !fit) draw(); return S.studio && fit ? "fit" : ""; }
     if (k === "store") { openStore("", fit); if (S.store && !fit) draw(); return S.store && fit ? "fit" : ""; }
+    if (k === "walk") {   // Dec 23, in at the lighthouse: the hall stays up until My Path has loaded, so nothing shows in between
+        const t = Date.now(), go = () => { if (S.step !== "home" || S.view !== "arcade" || !S.arcade || !S.arcade.playing() || Date.now() - t > 4800) return; S.view = "path"; S.hallAt = "light"; S.arcade.leave(); draw(); window.scrollTo(0, 0); openMyPath(v === "flat"); };
+        loadMyPath().then(go, go); return "leaving";   // no wifi: My Path's own page says so
+    }
     const it = k === "item" ? S.items.find((x) => x.code === v && x.st !== "done") : k === "step" && v ? ((S.path && S.path.steps) || []).find((x) => x.c === v) : null;
     if (it && !DEMO) { if (k === "item") openIt(it); else openStep(it); return "leaving"; }
     S.view = k === "view" ? v : k === "step" ? "path" : "work"; S.hallAt = S.view; if (S.view === "work") S.tab = "todo"; S.arcade.leave(); draw(); window.scrollTo(0, 0); if (S.view === "stats" && S.heroEl) Me.cheer(S.heroEl);
@@ -558,10 +563,11 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=2"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=4"), pathCss()]);
 async function openMyPath(flat) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) return;
     const nm = S.nm, a = arcade(); S.mpBusy = true; S.mpMsg = ""; draw(); let m = null;
-    try { [m] = await Promise.all([import("./pathPage.js?v=4"), pathCss()]); } catch (e) { m = null; }
+    try { [m] = await loadMyPath(); } catch (e) { m = null; }
     S.mpBusy = false; if (S.step !== "home" || S.nm !== nm || S.mypath) return;
     if (!m) { S.mpMsg = "My Path didn't load. Check the wifi and try again."; draw(); return; }
     const y = window.scrollY; a.path.walk(true);
@@ -575,6 +581,7 @@ async function openMyPath(flat) {
         },
         left(why) {
             S.mypath = null; a.path.walk(false); if (why === "off") { S.mp = false; S.mpMsg = ""; }
+            if (!why && S.hallAt === "light" && hallBack()) { S.hallAt = ""; S.view = "arcade"; draw(); arcade().walk("light"); return; }   // Dec 23: they came in from the boardwalk, so that is where they come out. A level-up card waits until they leave the hall
             draw(); window.scrollTo(0, y); const b = document.querySelector(".hb-walkgo"); if (b) b.focus({ preventScroll: true });
             celebrate("Nice work out there");
         },

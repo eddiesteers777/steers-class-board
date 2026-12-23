@@ -301,6 +301,6 @@ export function openStudio(ctx) {
 
     draw(); preview();
     requestAnimationFrame(() => wrap.classList.add("in"));
-    const f = panel.querySelector(".hs-tab"); if (f) f.focus();
+    const f = panel.querySelector(".hs-tab, [role=tab][aria-selected=true]"); if (f) f.focus({ preventScroll: true });
     return { close, redraw: () => { if (!closed) { draw(); lookNow(); } } };
 }
