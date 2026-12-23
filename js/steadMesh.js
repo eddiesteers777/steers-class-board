@@ -1,0 +1,98 @@
+/* ==========================================
+   Anchor Board — Cloudstead: from blocks to a picture (no page, no 3D library). Dec 23 2026.
+   Two well-known ways to keep a block world light enough for a school Chromebook, written fresh for this site:
+   only faces you could see are made (the way the three.js manual explains, threejs.org/manual/en/voxel-geometry), and all
+   the light is worked out once when a block changes and kept with the corners, so drawing a frame costs almost nothing.
+   Light: the sun and the open sky are passed down layer by layer, slanted, which gives soft shadows; lanterns spread outward.
+   makeLight(dims) -> { run(a), sun, sky, lamp }   mesh(a, dims, light, tiles, box, out) -> { solid, clear } arrays
+========================================== */
+import { BLOCKS, OPAQUE, boxes, joins } from "./steadBlocks.js?v=1";
+
+export const SLANT = [0.55, 0.36];                         // how far the sun leans over in x and z for each block up
+const FANS = [[0, 0, 0.32], [1.3, 0, 0.17], [-1.3, 0, 0.17], [0, 1.3, 0.17], [0, -1.3, 0.17]];
+
+export function makeLight({ w, h }) {
+    const n = w * w * h, sun = new Float32Array(n), sky = new Float32Array(n), lamp = new Uint8Array(n), old = new Float32Array(n), layer = w * w;
+    /** Light coming down at a slant: each layer sees the one above it, a little to the side, softly. */
+    function rain(a, dx, dz, out, k, top) {
+        const ix = Math.floor(dx), iz = Math.floor(dz), fx = dx - ix, fz = dz - iz, c00 = (1 - fx) * (1 - fz), c10 = fx * (1 - fz), c01 = (1 - fx) * fz, c11 = fx * fz;
+        for (let y = h - 1; y >= 0; y--) for (let z = 0; z < w; z++) for (let x = 0, i = y * layer + z * w; x < w; x++, i++) {
+            let v = 1; if (OPAQUE[a[i]]) v = 0; else if (y < top) {
+                const x0 = x + ix, z0 = z + iz, up = (y + 1) * layer, at = (p, q) => (p < 0 || q < 0 || p >= w || q >= w ? 1 : old[up + q * w + p]);
+                v = c00 * at(x0, z0) + (c10 ? c10 * at(x0 + 1, z0) : 0) + (c01 ? c01 * at(x0, z0 + 1) : 0) + (c11 ? c11 * at(x0 + 1, z0 + 1) : 0);
+            }
+            old[i] = v; out[i] += v * k;
+        }
+    }
+    const q = new Int32Array(n);
+    function run(a) {
+        let top = 0; for (let i = n - 1; i >= 0; i--) if (a[i]) { top = Math.floor(i / layer) + 1; break; }
+        sun.fill(0); sky.fill(0); rain(a, SLANT[0], SLANT[1], sun, 1, top); FANS.forEach((f) => rain(a, f[0], f[1], sky, f[2], top));
+        lamp.fill(0); let e = 0; for (let i = 0; i < n; i++) { const b = BLOCKS[a[i]]; if (b && b.g) { lamp[i] = b.g; q[e++] = i; } }
+        for (let s = 0; s < e; s++) {
+            const i = q[s], v = lamp[i] - 1; if (v < 1) continue; const y = Math.floor(i / layer), r = i - y * layer, z = Math.floor(r / w), x = r - z * w;
+            const go = (j) => { if (!OPAQUE[a[j]] && lamp[j] < v) { lamp[j] = v; if (e < n) q[e++] = j; } };
+            if (x > 0) go(i - 1); if (x < w - 1) go(i + 1); if (z > 0) go(i - w); if (z < w - 1) go(i + w); if (y > 0) go(i - layer); if (y < h - 1) go(i + layer);
+        }
+    }
+    return { run, sun, sky, lamp };
+}
+
+/* the six ways a face can look: [step, the two directions along it, how much sun and sky it gets] */
+const FACES = [
+    { d: [1, 0, 0], u: 2, v: 1, su: 0.62, sk: 0.8, flip: 1 }, { d: [-1, 0, 0], u: 2, v: 1, su: 0, sk: 0.72, flip: 0 },
+    { d: [0, 1, 0], u: 0, v: 2, su: 0.86, sk: 1, flip: 1 }, { d: [0, -1, 0], u: 0, v: 2, su: 0, sk: 0.6, flip: 0 },
+    { d: [0, 0, 1], u: 0, v: 1, su: 0.42, sk: 0.76, flip: 0 }, { d: [0, 0, -1], u: 0, v: 1, su: 0, sk: 0.68, flip: 1 },
+];
+function bag() {
+    let n = 0, cap = 4096, pos = new Uint16Array(cap * 3), uv = new Uint16Array(cap * 2), lit = new Uint8Array(cap * 4), idx = new Uint32Array(cap * 1.5), m = 0;
+    return {
+        reset() { n = m = 0; },
+        room() { if (n + 4 > cap) { cap *= 2; const g = (o, k) => { const x = new o.constructor(cap * k); x.set(o); return x; }; pos = g(pos, 3); uv = g(uv, 2); lit = g(lit, 4); idx = g(idx, 1.5); } },
+        put(x, y, z, u, v, a, b, c, d) { const i = n * 3, j = n * 2, k = n * 4; pos[i] = x; pos[i + 1] = y; pos[i + 2] = z; uv[j] = u; uv[j + 1] = v; lit[k] = a; lit[k + 1] = b; lit[k + 2] = c; lit[k + 3] = d; n++; },
+        quad(turn) { const q = n - 4; if (turn) { idx[m++] = q + 1; idx[m++] = q + 2; idx[m++] = q + 3; idx[m++] = q + 1; idx[m++] = q + 3; idx[m++] = q; } else { idx[m++] = q; idx[m++] = q + 1; idx[m++] = q + 2; idx[m++] = q; idx[m++] = q + 2; idx[m++] = q + 3; } },
+        done: () => ({ n, m, pos: pos.slice(0, n * 3), uv: uv.slice(0, n * 2), lit: lit.slice(0, n * 4), idx: n > 65535 ? idx.slice(0, m) : Uint16Array.from(idx.subarray(0, m)) }),
+    };
+}
+const S = bag(), C = bag(), B255 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255));
+/**
+ * The faces of the blocks in box [x0, z0, x1, z1]. tiles: { at(name) -> [u, v] of the picture's corner, px } in the atlas, in pixels.
+ * Corners are in sixteenths of a block. lit: sun, sky, lantern, and a small change in tone from block to block.
+ */
+export function mesh(a, { w, h }, light, tiles, [x0, z0, x1, z1]) {
+    S.reset(); C.reset(); const layer = w * w, { sun, sky, lamp } = light, px = tiles.px, inn = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < w && z < w && y < h, idAt = (x, y, z) => (inn(x, y, z) ? a[(y * w + z) * w + x] : 0);
+    const L4 = [0, 0, 0];
+    const see = (x, y, z) => { if (!inn(x, y, z)) { L4[0] = 1; L4[1] = 1; L4[2] = 0; return; } const i = (y * w + z) * w + x; L4[0] = sun[i]; L4[1] = sky[i]; L4[2] = lamp[i] / 15; };
+    let top = h; while (top > 0) { let any = false; for (let i = (top - 1) * layer; i < top * layer; i++) if (a[i]) { any = true; break; } if (any) break; top--; }
+    const V = [[0, 0], [1, 0], [1, 1], [0, 1]], cs = [0, 0, 0, 0], ck = [0, 0, 0, 0], cl = [0, 0, 0, 0];
+    for (let y = 0; y < top; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+        const id = a[(y * w + z) * w + x]; if (!id) continue; const b = BLOCKS[id], out = b.c ? C : S, tone = 236 + ((Math.imul(x * 7 + 3, z * 13 + 5) ^ (y * 31)) & 15) + 4, X = x * 16, Y = y * 16, Z = z * 16;
+        if (b.s === "plant") {
+            see(x, y, z); const [tu, tv] = tiles.at(b.t[1]), p = Math.imul(x + 5, 31) ^ Math.imul(z + 9, 17), ox = (p & 3) - 1.5, oz = ((p >> 2) & 3) - 1.5, su = B255(L4[0] * 0.8), sk = B255(L4[1]), la = B255(L4[2]);
+            for (const [ax, az, bx, bz] of [[2, 2, 14, 14], [14, 2, 2, 14]]) { S.room(); S.put(X + ax + ox, Y, Z + az + oz, tu, tv + px, su * 0.7, sk * 0.75, la, tone); S.put(X + bx + ox, Y, Z + bz + oz, tu + px, tv + px, su * 0.7, sk * 0.75, la, tone); S.put(X + bx + ox, Y + 15, Z + bz + oz, tu + px, tv, su, sk, la, tone); S.put(X + ax + ox, Y + 15, Z + az + oz, tu, tv, su, sk, la, tone); S.quad(false); S.room(); S.put(X + bx + ox, Y, Z + bz + oz, tu + px, tv + px, su * 0.7, sk * 0.75, la, tone); S.put(X + ax + ox, Y, Z + az + oz, tu, tv + px, su * 0.7, sk * 0.75, la, tone); S.put(X + ax + ox, Y + 15, Z + az + oz, tu, tv, su, sk, la, tone); S.put(X + bx + ox, Y + 15, Z + bz + oz, tu + px, tv, su, sk, la, tone); S.quad(false); }
+            continue;
+        }
+        const wet = b.s === "water", list = b.s === "post" ? boxes(id, [joins(idAt(x - 1, y, z)), joins(idAt(x + 1, y, z)), joins(idAt(x, y, z - 1)), joins(idAt(x, y, z + 1))]) : wet && idAt(x, y + 1, z) === id ? [[0, 0, 0, 16, 16, 16]] : boxes(id), full = !b.s;
+        for (const q of list) for (let f = 0; f < 6; f++) {
+            const F = FACES[f], ax = f >> 1, plus = !(f & 1), plane = plus ? q[ax + 3] : q[ax], rim = plane === (plus ? 16 : 0), nx = x + F.d[0], ny = y + F.d[1], nz = z + F.d[2], nid = idAt(nx, ny, nz);
+            if (rim && (OPAQUE[nid] || (nid === id && (b.c || wet)))) continue; if (wet && f === 3) continue;
+            const t = tiles.at(b.t[f === 2 ? 0 : f === 3 ? 2 : 1]), u0 = q[F.u], u1 = q[F.u + 3], v0 = q[F.v], v1 = q[F.v + 3]; let sum = [0, 0, 0, 0];
+            for (let c = 0; c < 4; c++) {
+                if (full && b.g < 14) {   // each corner takes the light of the four places around it: that also darkens inside corners
+                    const du = V[c][0] ? 1 : -1, dv = V[c][1] ? 1 : -1, p = [nx, ny, nz]; let s = 0, k = 0, l = 0, side = 0; see(p[0], p[1], p[2]); s += L4[0]; k += L4[1]; l += L4[2];
+                    p[F.u] += du; see(p[0], p[1], p[2]); s += L4[0]; k += L4[1]; l += L4[2]; side += OPAQUE[idAt(p[0], p[1], p[2])]; p[F.u] -= du; p[F.v] += dv; see(p[0], p[1], p[2]); s += L4[0]; k += L4[1]; l += L4[2]; side += OPAQUE[idAt(p[0], p[1], p[2])]; p[F.u] += du; if (side < 2) { see(p[0], p[1], p[2]); s += L4[0]; k += L4[1]; l += L4[2]; }
+                    cs[c] = s / 4; ck[c] = k / 4; cl[c] = l / 4;
+                } else { if (rim) see(nx, ny, nz); else see(x, y, z); cs[c] = L4[0]; ck[c] = L4[1]; cl[c] = b.g ? 1 : L4[2]; }
+                sum[c] = cs[c] * 0.6 + ck[c] + cl[c];
+            }
+            out.room();
+            for (let r = 0; r < 4; r++) {
+                const c = F.flip ? [0, 3, 2, 1][r] : r, g = [0, 0, 0]; g[ax] = plane; const cu = V[c][0] ? u1 : u0, cv = V[c][1] ? v1 : v0; g[F.u] = cu; g[F.v] = cv;
+                const mirror = f === 0 || f === 5, tu = ((mirror ? 16 - cu : cu) / 16) * px, tv = ((F.v === 1 ? 16 - cv : cv) / 16) * px;
+                out.put(X + g[0], Y + g[1], Z + g[2], t[0] + tu, t[1] + tv, B255(cs[c] * F.su), B255(ck[c] * F.sk), B255(cl[c]), tone);
+            }
+            out.quad(sum[0] + sum[2] < sum[1] + sum[3]);
+        }
+    }
+    return { solid: S.done(), clear: C.done() };
+}

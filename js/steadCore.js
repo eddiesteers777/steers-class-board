@@ -1,0 +1,103 @@
+/* ==========================================
+   Anchor Board — Cloudstead, the rules only (no page, no database, no 3D). Dec 23 2026.
+   A 3D building game for any question set. Every student has an island of their own. Walking, digging and placing blocks are
+   always free. A right answer sends down a crate, and they pick one of three sets of blocks from it; more right answers bring
+   wings, a fill tool, a mirror, animals and a bigger island. How a build looks never changes the score.
+
+   The questions, streaks, missed questions, the list a save carries and the hidden answers are Wickwood's (js/wickCore.js),
+   used as they are. The Remote (js/arenaLive.js) runs the same list through this file and works every point out again. The
+   build itself is never part of the list, because it isn't worth points: it goes as one short text (js/steadBlocks.js) when a
+   student sends it to the teacher, and when time is up.
+
+   Two ways to play. "free": build anything; points are the blocks earned. "plan": a see-through plan to fill in, the same one
+   for everyone; right answers bring the blocks, and points are the blocks of the plan that are in place (a race that nobody
+   has to judge). A finished plan brings the next one. Points only go up. Tested by tools/arena/stead.test.mjs.
+========================================== */
+import * as K from "./wickCore.js?v=3";
+import { rnd } from "./arenaCore.js?v=5";
+import { ID, BLOCKS } from "./steadBlocks.js?v=1";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=3";
+
+export const SIZE = [24, 28, 34, 42], AGAIN = 12;          // blocks in a crate: a right answer; 3, 6 and 10 in a row; and a question they had missed before
+export const PLAN_START = 16, PLAN_ADD = 14, PLAN_AGAIN = 7;   // the race: blocks to begin with, for a right answer (and 3 more for each streak step), for one they had missed
+export const PLAN_SIZES = [164, 213, 122, 192, 193, 166];   // how many blocks each plan in js/steadPlans.js takes (the test holds the two together)
+const sizeOf = (tier) => (tier < 0 ? AGAIN : SIZE[Math.min(3, tier)]);
+/** How many blocks the next right answer brings. */
+export const worth = (s) => (s.md === "plan" ? PLAN_ADD + 3 * K.bonusOf(s.st + 1) : SIZE[K.bonusOf(s.st + 1)]);
+
+const I = ID;
+/** What a crate can hold, for 24 blocks. rare: only from a streak. */
+export const KITS = [
+    { n: "Timber", b: [[I.plank, 12], [I.dplank, 6], [I.log, 6]] }, { n: "Blue roof", b: [[I.slatet, 12], [I.slate, 7], [I.slateh, 5]] }, { n: "Brickwork", b: [[I.brick, 17], [I.fieldh, 7]] }, { n: "Stone and steps", b: [[I.field, 12], [I.fieldt, 7], [I.fieldh, 5]] },
+    { n: "Marble hall", b: [[I.marble, 14], [I.marbleh, 10]] }, { n: "Windows", b: [[I.glass, 14], [I.white, 10]] }, { n: "Colored glass", b: [[I.glasst, 8], [I.glassr, 8], [I.glassa, 8]] }, { n: "Warm colors", b: [[I.red, 8], [I.orange, 8], [I.yellow, 8]] },
+    { n: "Cool colors", b: [[I.blue, 8], [I.teal, 8], [I.green, 8]] }, { n: "Candy colors", b: [[I.pink, 8], [I.purple, 8], [I.white, 8]] }, { n: "Garden", b: [[I.leaf, 8], [I.flowerr, 4], [I.flowery, 4], [I.flowerb, 4], [I.shroom, 4]] }, { n: "Lights and fences", b: [[I.post, 12], [I.lamp, 8], [I.sun, 4]] },
+    { n: "Porch", b: [[I.plankt, 9], [I.plankh, 7], [I.dpost, 8]] }, { n: "Desert", b: [[I.sandst, 15], [I.sand, 9]] }, { n: "Night sky", b: [[I.black, 15], [I.white, 5], [I.crystal, 4]] }, { n: "Water garden", b: [[I.water, 10], [I.field, 8], [I.tuft, 6]] }, { n: "Blossom trees", b: [[I.leafb, 12], [I.log, 6], [I.turfb, 6]] },
+    { n: "Treasure", rare: 1, b: [[I.gold, 10], [I.crystal, 8], [I.sun, 6]] },
+];
+export const START = [[I.plank, 14], [I.post, 4], [I.glass, 4], [I.lamp, 2]];   // everyone begins with these
+/** The three sets in a crate: [kit, ...]. The same crate always offers the same three. */
+export function offer(crate) {
+    const o = { r: crate[1] >>> 0 }, l = KITS.map((_, i) => i).filter((i) => !KITS[i].rare), out = []; if (crate[0] >= 2 && rnd(o) < 0.6) out.push(KITS.findIndex((k) => k.rare));
+    while (out.length < 3) out.push(l.splice(Math.floor(rnd(o) * l.length), 1)[0]); return out;
+}
+/** What one set holds in a crate this big: [[block, how many]]. */
+export function inside(kit, tier) { const n = sizeOf(tier), b = KITS[kit].b.map(([id, k]) => [id, Math.floor((k * n) / 24)]); let left = n - b.reduce((s, x) => s + x[1], 0); for (let i = 0; left > 0; i = (i + 1) % b.length, left--) b[i][1]++; return b; }
+
+/** What more right answers bring, in order. */
+export const GIFTS = [
+    { r: 2, k: "fly", n: "Wings", say: "Press Space twice to fly." }, { r: 3, k: "pet", n: "A new friend", say: "Someone has moved in on your island." }, { r: 4, k: "fill", n: "The Fill tool", say: "Pick two corners and build it all at once." }, { r: 6, k: "grow", n: "More land", say: "Your island just got bigger." },
+    { r: 8, k: "pet", n: "Another friend", say: "Someone else has moved in." }, { r: 9, k: "mirror", n: "The Mirror tool", say: "Build one side and get both." }, { r: 12, k: "grow", n: "Even more land", say: "Your island is as big as they come." }, { r: 15, k: "pet", n: "A third friend", say: "Your island is getting popular." },
+];
+export const gifts = (s, k) => GIFTS.filter((g) => g.k === k && s.r >= g.r).length;
+export const has = (s, k) => (s.md === "plan" ? k === "fly" : gifts(s, k) > 0);
+export const stageOf = (s) => (s.md === "plan" ? 0 : gifts(s, "grow"));
+export const nextGift = (s) => (s.md === "plan" ? null : GIFTS.find((g) => g.r > s.r) || null);
+
+/** sd: the island's number. cr: crates waiting [[size step, number]]. gv: blocks picked so far { block: how many }. The race: bl: blocks for this plan so far, pd: how many of its places are counted, pn, ps: which plan, and how many blocks it takes, lap: plans finished. */
+export function fresh(nq, seed, o) {
+    const s = Object.assign(K.fresh(nq, seed), { sd: (seed ^ 0x5bd1e995) >>> 0, md: o && o.md === "plan" ? "plan" : "free", cr: [], cn: 0, op: 0, gv: {}, bl: 0, pd: 0, pn: 0, ps: 0, lap: 0, gx: 0 });
+    if (s.md === "plan") { s.bl = PLAN_START; s.pn = (o.pn != null ? +o.pn : seed >>> 0) % PLAN_SIZES.length; s.ps = PLAN_SIZES[s.pn]; } else START.forEach(([id, n]) => { s.gv[id] = n; }); return s;
+}
+/**
+ * One thing that happened, applied to s (changed in place). Null when it can't happen, else what came of it:
+ *   ["a", q, text]   an answer                                      { k: "a", ok, q, add (blocks), gift }
+ *   ["c", i]         one of the three sets in the oldest crate      { k: "c", kit, got: [[block, n]] }
+ *   ["p", n]         n blocks of the plan are in place (the race)   { k: "p", gain, full }; the last one brings the next plan
+ */
+export function apply(s, ev, qs) {
+    if (!Array.isArray(ev)) return null; const [k, x] = ev;
+    if (k === "a") {
+        const r = K.apply(s, ev, qs); if (!r) return null; s.sp = 0; if (!r.ok) return r;   // Wickwood's sparks aren't used here
+        if (s.md === "plan") { r.add = r.again ? PLAN_AGAIN : PLAN_ADD + 3 * K.bonusOf(s.st); s.bl += r.add; r.gain = 0; return r; }
+        const tier = r.again ? -1 : Math.min(3, K.bonusOf(s.st)); s.cr.push([tier, Math.imul((s.sd ^ (++s.cn * 2654435761)) >>> 0, 1597334677) >>> 0]); r.add = r.gain = sizeOf(tier); s.sc += r.add; s.gx += r.add; r.gift = GIFTS.find((g) => g.r === s.r) || null; return r;
+    }
+    if (k === "c") {
+        const c = s.cr[0], kit = c && Number.isInteger(x) ? offer(c)[x] : undefined; if (kit === undefined || s.md === "plan") return null;
+        const got = inside(kit, c[0]); s.en++; s.cr.shift(); s.op++; got.forEach(([id, n]) => { s.gv[id] = (s.gv[id] || 0) + n; }); return { k, kit, got };
+    }
+    if (k === "p") {
+        if (s.md !== "plan" || !Number.isInteger(x) || x <= s.pd || x > s.ps || x > s.bl) return null;
+        const gain = x - s.pd, full = x === s.ps; s.en++; s.pd = x; s.sc += gain; if (full) { s.lap++; s.bl -= s.ps; s.pd = 0; s.pn = (s.pn + 1) % PLAN_SIZES.length; s.ps = PLAN_SIZES[s.pn]; } return { k, gain, full };
+    }
+    return null;
+}
+/** The Arcade, alone: a new visit has new questions, but the island, its blocks and its gifts carry on. s: just made; was: the last visit's. */
+export function carry(s, was) { if (!was || was.md !== "free" || s.md !== "free") return s; for (const k of ["sd", "cr", "cn", "op", "gv", "r", "n", "sc", "gx"]) if (was[k] != null) s[k] = JSON.parse(JSON.stringify(was[k])); return s; }
+export const OWN_GOAL = 2400;   // alone, the tower in the sky is theirs: about 80 right answers, over as many visits as it takes
+/** The Remote: apply what s hasn't had yet (the same as Wickwood's, with this game's rules). */
+export function catchUp(s, t, qs, each) {
+    const u = K.unpack(t); if (!u || u.from > s.en || +t.n < s.en) return false;
+    for (let i = s.en - u.from; i < u.list.length; i++) { const r = apply(s, u.list[i], qs); if (!r) return false; if (each) each(r); }
+    return true;
+}
+/** How many of a kind they hold: picked, plus dug up, minus built with. first and now: tally() of the untouched island and of theirs. */
+export const held = (s, id, first, now) => (s.gv[id] || 0) + first[id] - now[id];
+export const nameOf = (id) => BLOCKS[id].n;
+
+/* ---------- the class ----------
+   Every block anyone earns raises the class's tower on the board. About what a mixed class earns in four fifths of the game
+   (tools/arena/stead-sim.mjs). */
+export const PER_MIN = 17;
+export const goalFor = (players, mins) => Math.max(60, Math.round((Math.max(1, players) * Math.max(3, Math.min(30, +mins || 10)) * PER_MIN) / 10) * 10);
+export const LAMPS = 10;
+export const litOf = (total, goal) => Math.max(0, Math.min(LAMPS, Math.floor((LAMPS * total) / Math.max(1, goal) + 1e-9)));

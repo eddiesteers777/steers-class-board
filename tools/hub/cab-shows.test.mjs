@@ -25,8 +25,9 @@ test("Spot the Slip marks the first line that is wrong, and its fix is right", (
 });
 test("Crow's Nest's answers are right", () => { const val = { "7*(-6)": -42, "-8+3": -5, "30% OF 50": 15, "4x=36": 9 }; ASKED.mast.forEach((s) => assert.equal(+s.a, val[s.q], s.q)); });
 test("Harbor Glass's answers are right", () => { const val = { "6*7": 42, "x+9=4": -5, "3/4 OF 20": 15, "-9-(-2)": -7 }; ASKED.glass.forEach((s) => assert.equal(+s.a, val[s.q], s.q)); });
+test("Cloudstead's answers are right", () => { const val = { "3x=27": 9, "-4*6": -24, "25% OF 80": 20, "x-7=5": 12 }; ASKED.stead.forEach((s) => assert.equal(+s.a, val[s.q], s.q)); });
 test("every machine has its colors and something to play on its screen", () => {
-    assert.deepEqual(Object.keys(CABS).sort(), ["blitz", "bridge", "climb", "depth", "drop", "glass", "golf", "grid", "mast", "merge", "signal", "slip"]);
+    assert.deepEqual(Object.keys(CABS).sort(), ["blitz", "bridge", "climb", "depth", "drop", "glass", "golf", "grid", "mast", "merge", "signal", "slip", "stead"]);
     for (const id of Object.keys(CABS)) assert.equal(typeof (SHOWS[id] || MAKERS[id]), "function", id);
 });
 test("no other product is named, and nothing here saves", () => { for (const f of ["js/cabCard.js", "js/cabScreens.js", "css/cabs.css"]) { const s = fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8"); assert.doesNotMatch(s, /krillion|tetris|minesweeper|2048|pac-?man/i, f); assert.doesNotMatch(s, /localStorage|setDoc|updateDoc|firestore/i, f); } });

@@ -5,7 +5,7 @@
    keeps moving between scoreboards without asking the database for anything.
 ========================================== */
 import * as C from "./mastCourse.js?v=1";
-import * as R from "./mastCore.js?v=1";
+import * as R from "./mastCore.js?v=2";
 import { loadArt, makeWorld, makeClimbers, makeBits, LOOKS } from "./mastWorld.js?v=1";
 import { makeKids } from "./wickKids.js?v=3";
 
