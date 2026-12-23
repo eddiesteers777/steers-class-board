@@ -8,7 +8,7 @@
    (the Game list came 8 out from the wall, so My work never covers its edge).
 
    Nothing in the hall's files (js/hall*.js) saves or fetches. js/hallPage.js is the page around it; js/hubArcade.js opens it.
-   Dec 23, later (QUEUE 361). Eddie: "the machines are so close to each other and the doors are so close ... the games are maybe categorized so that it's not just
+   Dec 23, later (QUEUE 362). Eddie: "the machines are so close to each other and the doors are so close ... the games are maybe categorized so that it's not just
    cluttered and kids don't know what is what ... multi-dimensional rather than just one hall", and of three layouts he picked "Main hall and game rooms". The hall
    is longer, and two open rooms (BAYS) stand along its right side, each for one kind of game (GROUPS), with no doors to wait for. It grew north and east only:
    the lighthouse's door and the Wardrobe's are where they were, and nothing outside changed. To add a game: a line in ALL with its g and an empty place (the
@@ -118,7 +118,7 @@ export const bayAt = (x, z) => (x < X + WALL / 2 ? undefined : BAYS.find((b) => 
 /** The hall's right wall without the openings: [from, to] of each piece, from the way in to the far end. */
 export const rightWall = () => { const E = [Z, ...BAYS.flatMap((b) => [b.o1, b.o0]), -NZ], out = []; for (let i = 0; i < E.length; i += 2) out.push([E[i + 1], E[i]]); return out; };
 /** Where each group's sign hangs: [group, x, z, which way it is turned]. It faces both the way in and the middle of the hall. */
-export const signs = () => [["skill", -214, -110, 40], ...BAYS.map((b) => [b.g, 236, (b.o0 + b.o1) / 2 + 6, b.g === "adv" ? -42 : -36])].filter(([g]) => STOPS.some((s) => s.g === g));
+export const signs = () => [["skill", -214, -110, 40], ...BAYS.map((b) => [b.g, 204, (b.o0 + b.o1) / 2 + 6, b.g === "adv" ? -42 : -36])].filter(([g]) => STOPS.some((s) => s.g === g));
 /** What a straight look from (ax, ay, az) along (dx, dy, dz) meets first of the walls round the rooms: how far along it is, or Infinity. */
 export function wallAhead(ax, ay, az, dx, dy, dz) {
     if (!BAYS.length) return Infinity; let best = Infinity; const hit = (k, yes) => { if (k > 0.01 && k < best && yes(ax + dx * k, ay + dy * k, az + dz * k)) best = k; };

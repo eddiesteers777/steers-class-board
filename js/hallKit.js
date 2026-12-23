@@ -91,8 +91,8 @@ export function ground(solids, { x1, z0, z1, me, safe = [0, 0], rooms = [{ x0: -
         for (let n = 0; n < 6; n++) { let hit = false; box(p); for (let i = 0; i < Q.length; i++) { const q = Q[i], dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d >= q.R - 0.01) continue; hit = true; const k = q.R / Math.max(d, 0.01); p.x = q.x + dx * k; p.z = q.z + dz * k; } if (!hit) return true; }
         return open(p.x, p.z);
     }
-    /** The same, and clear of it by a little: for a path that is being smoothed. */
-    const out2 = (p) => { box(p); for (let i = 0; i < Q.length; i++) if (Math.hypot(p.x - Q[i].x, p.z - Q[i].z) < Q[i].R + 6) return false; return true; };
+    /** Clear of everything by a little, the corners of an opening too: for a path that is being smoothed. */
+    const out2 = (p) => { box(p); if (!rooms.some((r) => within(r, p.x, p.z) || (r.way && within(r.way, p.x, p.z) && p.z > r.way.z0 + 7 && p.z < r.way.z1 - 7))) return false; for (let i = 0; i < Q.length; i++) if (Math.hypot(p.x - Q[i].x, p.z - Q[i].z) < Q[i].R + 6) return false; return true; };
     /** Keep p on the open side of everything, room more units away from it. */
     function inner(p, room, n, where) { for (let i = 0; i < Q.length; i++) { const q = Q[i], R = q.R + room; if (q.room && q.room !== where) continue; if (q.mid) { const a = p.x - q.x, b = p.z - q.z, u = b * n.x - a * n.z, o = (a * n.x + b * n.z) * q.s; if (Math.abs(u) < R) { const h = Math.sqrt(R * R - u * u); if (o < h) { p.x += n.x * q.s * (h - o); p.z += n.z * q.s * (h - o); } } continue; } const d = q.long ? p.z - q.z : p.x - q.x; if (Math.abs(d) >= R) continue; const h = Math.sqrt(R * R - d * d); if (q.long) p.x = q.s * Math.max(q.s * p.x, q.s * q.x + h); else p.z = q.s * Math.max(q.s * p.z, q.s * q.z + h); } into(p, where); }
     /** A path inside one room: a rubber band from here to there, pulled tight round the corners. */
@@ -102,17 +102,19 @@ export function ground(solids, { x1, z0, z1, me, safe = [0, 0], rooms = [{ x0: -
         for (let k = 0; k < 120; k++) { let moved = 0; for (let i = 1; i < n; i++) { const p = P[i], x = p.x, z = p.z; p.x = (x + (P[i - 1].x + P[i + 1].x) / 2) / 2; p.z = (z + (P[i - 1].z + P[i + 1].z) / 2) / 2; inner(p, 9, N, where); moved = Math.max(moved, Math.abs(p.x - x) + Math.abs(p.z - z)); } if (moved < 0.02) break; }
         return P;
     }
+    /** The same path with its places evenly apart, so the walk keeps one speed; and none of them touching anything. */
+    function even(P) { const a = P[0], b = P[P.length - 1], E = [a]; let left = 14; for (let i = 1; i < P.length; i++) { const p = P[i - 1], q = P[i], l = Math.hypot(q.x - p.x, q.z - p.z); let u = 0; while (l - u > left) { u += left; left = 14; E.push({ x: G.mixN(p.x, q.x, u / l), z: G.mixN(p.z, q.z, u / l) }); } left -= l - u; } for (let i = 1; i < E.length; i++) out(E[i]); if (left < 7 || E.length < 2) E.push(b); else E[E.length - 1] = b; return stride(E); }
     /** Where a line from a to b would best go through an opening: on its hall side and on its room side. */
     const through = (w, a, b) => { const h = w.x0 + 6, r = w.x1 - 6, at = (x) => G.clamp(G.mixN(a.z, b.z, G.clamp((x - a.x) / (b.x - a.x || 1), 0, 1)), w.z0 + 8, w.z1 - 8), m = (at(h) + at(r)) / 2; return [{ x: h, z: G.mixN(at(h), m, 0.5) }, { x: r, z: G.mixN(at(r), m, 0.5) }]; };
     return {
         open, slide(p, dx, dz) { const n = Math.min(600, Math.max(1, Math.ceil(Math.hypot(dx, dz) / 5))); for (let i = 0; i < n; i++) { const x = p.x, z = p.z; p.x += dx / n; p.z += dz / n; if (!out(p)) { p.x = x; p.z = z; return; } } },
         stand(x, z) { for (let k = 0; k <= 1; k += 0.05) { const p = { x: G.mixN(x, safe[0], k), z: G.mixN(z, safe[1], k) }; box(p); if (out(p)) return p; } return { x: safe[0], z: safe[1] }; },
         way(ax, az, bx, bz) {
-            const A = roomAt(ax, az), B = roomAt(bx, bz); if (A === B) return stride(band(ax, az, bx, bz, A));
+            const A = roomAt(ax, az), B = roomAt(bx, bz); if (A === B) return even(band(ax, az, bx, bz, A));
             // out of one room, along the hall, into another: a band for each, joined where it passes the openings, and the joins smoothed
             const a = { x: ax, z: az }, b = { x: bx, z: bz }, out = A.way && through(A.way, B.way ? { x: B.way.x0, z: (B.way.z0 + B.way.z1) / 2 } : b, a), inn = B.way && through(B.way, out ? out[0] : a, b), P = [a]; let was = a;
             const leg = (to, where) => { P.push(...band(was.x, was.z, to.x, to.z, where).slice(1)); was = to; }; if (out) { leg(out[1], A); leg(out[0], A.way); } if (inn) { leg(inn[0], rooms[0]); leg(inn[1], B.way); leg(b, B); } else leg(b, rooms[0]);
-            for (let k = 0; k < 14; k++) for (let i = 1; i < P.length - 1; i++) { const p = P[i], x = p.x, z = p.z; p.x = (x * 2 + P[i - 1].x + P[i + 1].x) / 4; p.z = (z * 2 + P[i - 1].z + P[i + 1].z) / 4; if (!out2(p)) { p.x = x; p.z = z; } } return stride(P);
+            for (let k = 0; k < 14; k++) for (let i = 1; i < P.length - 1; i++) { const p = P[i], x = p.x, z = p.z; p.x = (x * 2 + P[i - 1].x + P[i + 1].x) / 4; p.z = (z * 2 + P[i - 1].z + P[i + 1].z) / 4; if (!out2(p)) { p.x = x; p.z = z; } } return even(P);
         },
         clear(ax, az, bx, bz) { const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 12)); for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; if (!all.some((r) => within(r, x, z, 26))) return false; } return true; },
     };

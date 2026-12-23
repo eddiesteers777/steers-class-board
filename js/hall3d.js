@@ -22,22 +22,22 @@ import * as G from "./shape3d.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
 import { makeMats, geo } from "./kid3d.js?v=5";
 import { floor } from "./lobby3d.js?v=5";
-import { flat, sheet, ground, seen } from "./hallKit.js?v=4";
+import { flat, sheet, ground, seen } from "./hallKit.js?v=5";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, BAYS, stop, facing, isCab, inWard, bayAt, floors, wallAhead, ROOMS, X, Z, NZ, EAST, WALL, TOP, EYE, WALK, TURN } from "./hallStops.js?v=5";
-import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=3";
+import { STOPS, BAYS, stop, facing, isCab, inWard, bayAt, floors, wallAhead, ROOMS, X, Z, NZ, EAST, WALL, TOP, EYE, WALK, TURN } from "./hallStops.js?v=6";
+import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=4";
 import { cabinet, topper } from "./hallCabs.js?v=8";
-import { furnish } from "./hallThings.js?v=5";
+import { furnish } from "./hallThings.js?v=6";
 import { SHOWS } from "./cabScreens.js?v=9";   // every machine's show, and the signs of the ones the Arcade page had first
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=7";
 import { cabArts } from "./hallArt.js?v=8";
-import { posters } from "./hallSigns.js?v=5";
-import { makePlaces } from "./hallPlace.js?v=8";
-import { makeRig } from "./hallRig.js?v=5";
-import { makeGlow } from "./hallGlow.js?v=5";
-import { makeTickets } from "./hallTickets.js?v=9";
-import { makeParty } from "./hallParty.js?v=5";
-import { makeCrew } from "./hallCrew.js?v=4";
+import { posters } from "./hallSigns.js?v=6";
+import { makePlaces } from "./hallPlace.js?v=9";
+import { makeRig } from "./hallRig.js?v=6";
+import { makeGlow } from "./hallGlow.js?v=6";
+import { makeTickets } from "./hallTickets.js?v=10";
+import { makeParty } from "./hallParty.js?v=6";
+import { makeCrew } from "./hallCrew.js?v=5";
 import { onlySeen } from "./onlySeen.js?v=1";
 import { makeLevel } from "./outLevel.js?v=1";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
@@ -182,7 +182,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { ward: async () => (await import("./ward3d.js?v=6")).openWard, coast: async () => (await import("./coast3d.js?v=6")).openCoast };
+    const OPEN = { ward: async () => (await import("./ward3d.js?v=7")).openWard, coast: async () => (await import("./coast3d.js?v=7")).openCoast };
     /** Make the room behind a door, once. Its first pictures are drawn a few at a time inside the hall's own (jobs), so nothing flickers. */
     function load(door) {
         return door.making || (door.making = (async () => {

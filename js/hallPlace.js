@@ -5,10 +5,10 @@
    walls meet, and a warm wash round every lamp, sign and light strip. Nothing here is worked out again while you walk. */
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
-import { flat, halos, stand } from "./hallKit.js?v=4";
-import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=5";
-import { porch } from "./hallDoors.js?v=3";
-import { IN_RIB, IN_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=1";
+import { flat, halos, stand } from "./hallKit.js?v=5";
+import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=6";
+import { porch } from "./hallDoors.js?v=4";
+import { IN_RIB, IN_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=2";
 const { rgb, tint, light, dark, tube, lathe, ring, place, turned, WORLD, mul, merge, D2R, TAU, mixN, clamp, smooth, sub, dot, cross } = G;
 
 /* ---------- small helpers ---------- */
