@@ -5,7 +5,7 @@
    The main light comes from where the moon hangs in the sky (hallPlace.js), on the leaderboard's side, so shadows fall toward the door, where you
    come in and can see them. The two helpers are level with the floor: they shape the sides of things and leave no false shine on the tiles. */
 import * as G from "./shape3d.js?v=2";
-import { X, Z } from "./hallStops.js?v=5";
+import { X, Z, NZ, EAST, BAYS } from "./hallStops.js?v=5";
 const { rgb, D2R } = G, MAP = 1024;   // the shadow picture: big enough for a machine leg, small enough that its edges stay soft
 /* az: how far right of straight ahead the main light is, in degrees (the moon's place). high: how high the main light is (degrees). dark: how deep its shadows are. soft: how soft their edge is.
    env: how much shiny things reflect. floor, tile: the same for the tiles, and their color. Then each light's color and strength (hemi: from above, from below). */
@@ -15,7 +15,7 @@ export function makeRig(T, o) {
     /** Fit the shadow picture tightly round the floor and the things on it, turned so the hall's long side runs up it. */
     function fit(d) {
         const len = (v) => Math.hypot(...v), un = (v) => G.mul(v, 1 / len(v)), up = [0, 0, -1], a = un(G.cross(up, d)), b = G.cross(d, a), B = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9];
-        for (const x of [-X - 12, X + 12]) for (const y of [-8, 170]) for (const z of [-Z - 12, Z + 12]) { const p = [x, y, z], u = G.dot(p, a), v = G.dot(p, b), w = G.dot(p, d); B[0] = Math.min(B[0], u); B[1] = Math.max(B[1], u); B[2] = Math.min(B[2], v); B[3] = Math.max(B[3], v); B[4] = Math.min(B[4], w); B[5] = Math.max(B[5], w); }
+        for (const x of [-X - 12, (BAYS.length ? EAST : X) + 12]) for (const y of [-8, 170]) for (const z of [-NZ - 12, Z + 12]) { const p = [x, y, z], u = G.dot(p, a), v = G.dot(p, b), w = G.dot(p, d); B[0] = Math.min(B[0], u); B[1] = Math.max(B[1], u); B[2] = Math.min(B[2], v); B[3] = Math.max(B[3], v); B[4] = Math.min(B[4], w); B[5] = Math.max(B[5], w); }
         const far = B[5] + 260; S.key.position.set(...G.mul(d, far)); S.key.target.position.set(0, 0, 0); cam.up.set(0, 0, -1); cam.left = B[0]; cam.right = B[1]; cam.bottom = B[2]; cam.top = B[3]; cam.near = 10; cam.far = far - B[4] + 10; cam.updateProjectionMatrix(); return Math.max(B[1] - B[0], B[3] - B[2]) / MAP;
     }
     function look() {

@@ -12,7 +12,7 @@
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { whirl } from "./lobby3d.js?v=5";
-import { STOPS, DRESS, MATH, facing, isCab, midRow, X, Z } from "./hallStops.js?v=5";
+import { STOPS, DRESS, MATH, BAYS, GROUPS, RINGS, facing, isCab, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL } from "./hallStops.js?v=5";
 const { rgb, light, mixN, clamp, smooth } = G;
 /** Half as wide as a machine is. */
 const halfOf = (s) => (s.wide || 64) / 2;
@@ -67,7 +67,7 @@ export function makeGlow(T, o) {
         else foot(s, 0, 0, 38, 11, 4, 32, 0.92);
     });
     for (const d of DRESS) { if (d.k === "bench") under(d.x, d.z, d.yaw, d.w / 2 - 6, 9, 4, 24, 0.86); else under(d.x, d.z, 0, 0, 0, 11, 22, 0.88); }
-    for (const k of [-1, 1]) { feet.push([[k * X, 0.36, 0], [0, 0, 1], E1, 1020, 72, [480, 6, 0, 0.6]], [[0, 0.36, k * Z], E1, E3, 1020, 72, [480, 6, 0, 0.6]]); }   // where the walls meet the floor
+    for (const [x, list] of [[-X, [[-NZ, Z]]], [X, rightWall()], ...BAYS.map((b) => [EAST, [[b.z0, b.z1]]])]) for (const [p, q] of list) feet.push([[x, 0.36, (p + q) / 2], [0, 0, 1], E1, q - p + 70, 72, [(q - p) / 2, 6, 0, 0.6]]); for (const [z, a, b] of [[Z, -X, X], [-NZ, -X, X], ...BAYS.flatMap((b) => [[b.z0, X + WALL, EAST], [b.z1, X + WALL, EAST]])]) feet.push([[(a + b) / 2, 0.36, z], E1, E3, b - a + 70, 72, [(b - a) / 2, 6, 0, 0.6]]);   // where the walls meet the floor
     const sm = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ink: { value: new T.Vector3(0.006, 0.014, 0.06) }, bn: { value: BN } }, vertexShader: "attribute vec4 aK;varying vec2 p,z;varying vec4 k;" + HOP + "void main(){k=aK;p=position.xy*2.;z=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz))*.5;gl_Position=projectionMatrix*viewMatrix*vec4(hop((instanceMatrix*vec4(position,1.)).xyz,instanceMatrix[3].xyz),1.);}", fragmentShader: DARK, side: T.DoubleSide }), S = pieces(feet.length, sm); S.x.renderOrder = 4;
     feet.forEach(([m, a, b, w, h, k], i) => { S.kind(i, ...k); S.set(i, m, a, b, w, h); });
 
@@ -82,8 +82,8 @@ export function makeGlow(T, o) {
             const h = halfOf(s), k = Math.sign(s.x), tilt = [e * 0.166, 0.986, f * 0.166], scr = [-e * 0.3235, 0.946, -f * 0.3235];
             floorFan(24, 224, 3.25 * h, [0.36, 0.1, 1.55], { s: i, up: [0.4, 0.74, 0.28] });                                                // what the screen and the sign throw on the floor
             lay({ m: at(0, 0.8, -4), a: ax, b: fw, w: 2 * (h + 24), h: 2 * (28 + 24), k: [0, h, 28, 0], c, s: i, up: [0.16, 0.34, 0.2] });     // the edge strips, low down
-            if (s.duo) lay({ m: [k * (X - 9.7), 104, 61 - Z], a: [0, 0, k], b: up, w: 118, h: 208, k: [-1, 0.66, 0.3, 1.5], c, s: i, up: [0.26, 0.52, 0.2] });    // it stands in a corner by a window: the wall beside it, and nothing outside the glass
-            else if (s.south) lay({ m: [s.x, 108, Z - 9.7], a: [1, 0, 0], b: up, w: 150, h: 216, k: [-1, 0.62, 0.3, 1.5], c, s: i, up: [0.3, 0.6, 0.2] });
+            if (s.duo) lay({ m: [k * (X - 9.7), 104, 61 - NZ], a: [0, 0, k], b: up, w: 118, h: 208, k: [-1, 0.66, 0.3, 1.5], c, s: i, up: [0.26, 0.52, 0.2] });    // it stands in a corner by a window: the wall beside it, and nothing outside the glass
+            else if (bayAt(s.x, s.z)) lay(Object.assign(Math.abs(s.yaw) > 45 ? { m: [EAST - 9.7, 108, s.z], a: [0, 0, 1] } : { m: [s.x, 108, bayAt(s.x, s.z).z0 + 9.7], a: E1 }, { b: up, w: 200, h: 216, k: [-1, 0.62, 0.3, 1.5], c, s: i, up: [0.3, 0.6, 0.2] }));   // the wall behind it, in a room
             else lay({ m: [k * (X - 9.7), 108, s.z - 20], a: [0, 0, k], b: up, w: 200, h: 216, k: [-1, 0.62, 0.3, 1.5], c, s: i, up: [0.3, 0.6, 0.2] });    // the wall behind it
             lay({ m: at(0, 76, -33.4), a: ax, b: up, w: 2 * (h + 40), h: 2 * (66 + 40), k: [0, h - 5, 61, 5], c, s: i, up: [0.2, 0.46, 0.3] });    // light spilling out from behind it
             lay({ m: at(0, 129.1, 15), a: ax, b: tilt, w: 2 * (h - 5.8 + 17), h: 2 * (7.5 + 17), k: [0.3, h - 5.8, 7.5, 0], c, s: i, up: [0.16, 0.36, 0.5], face: 1 });  // round the sign, never on it
@@ -95,7 +95,7 @@ export function makeGlow(T, o) {
             lay({ m: at(0, 12.5, 0), a: ax, b: fw, w: 114, h: 114, k: [-2, 0.12, 0.3, 0], c, open: [0.16, 0.46, 0.24] });                   // and lands on the top step
             lay({ m: at(0, 82, -3), a: ax, b: up, w: 236, h: 236, k: [0, 0, 0, 62], c, s: i, open: [0.2, 0.5, 0.26], back: 1 });             // round the ring
             lay({ m: at(0, 0.8, 0), a: E1, b: E3, w: 208, h: 208, k: [0, 0, 0, 72], c: AM, v: 0.2 });                                       // the amber line round its steps
-            lay({ m: [Math.sign(s.x) * (X - 9.7), 88, 63 - Z], a: up, b: [0, 0, 1], w: 190, h: 122, k: [-1, 0.62, 0.22, 1.6], c, open: [0.16, 0.42, 0.18] });     // the wall beside it (behind it is a window)
+            lay({ m: [Math.sign(s.x) * (X - 9.7), 88, 63 - NZ], a: up, b: [0, 0, 1], w: 190, h: 122, k: [-1, 0.62, 0.22, 1.6], c, open: [0.16, 0.42, 0.18] });     // the wall beside it (behind it is a window)
         } else if (s.kind === "show") {
             floorFan(4, 138, 104, [0.62, 0.2, 1.7], { v: 0.4 }); lay({ m: [Math.sign(s.x) * (X - 9.7), 106.5, s.z], a: [0, 0, 1], b: up, w: 2 * (65 + 50), h: 2 * (51 + 50), k: [0, 58, 44, 7], c, s: i, v: 0.5, back: 1 });   // what the picture throws down, and on the wall round it
         } else if (s.kind === "case") {
@@ -105,14 +105,15 @@ export function makeGlow(T, o) {
     });
     // the hall itself: the neon on the walls, the strips along them, the two ring lamps
     const onWall = (k, y, z, w, h, reach, c, v, inside = 0) => lay({ m: [k * (X - 9.6), y, z], a: [0, 0, k], b: up, w: 2 * (w + reach), h: 2 * (h + reach), k: [inside, w, h, 0], c, v });
-    onWall(-1, 234, midRow(-1), 100, 20, 46, AM, 0.24, 1); onWall(1, 234, midRow(1), 100, 20, 46, SKY, 0.24, 1);
+    for (const [g, x, z, yaw] of signs()) { const [e, f] = facing(yaw); lay({ m: [x, 230, z], a: [f, 0, -e], b: up, w: 2 * (106 + 40), h: 2 * (27 + 40), k: [0, 106, 27, 4], c: seen(rgb(GROUPS[g].c)), v: 0.2 }); }   // round each group's sign
+    for (const b of BAYS) { const c = seen(rgb(GROUPS[b.g].c)), xm = (X + WALL + EAST) / 2, zm = (b.z0 + b.z1) / 2; lay({ m: [xm, 283, zm], a: E1, b: E3, w: 380, h: 380, k: [-2, 0.1, 0.5, 0], c, v: 0.26 }); lay({ m: [xm, 0.12, zm], a: E1, b: E3, w: 400, h: 360, k: [-2, 0.1, 0.4, 0], c, v: 0.2 }); lay({ m: [X - 40, 0.13, (b.o0 + b.o1) / 2], a: [0, 0, 1], b: E1, w: b.o1 - b.o0 + 40, h: 190, k: [-1, 0.7, 0.1, 1.4], c, v: 0.24 }); }   // each room's lamp, on its ceiling and floor, and its light coming out through the opening
     for (const [t, x, y, z, c] of MATH) onWall(Math.sign(x), y, z, t === "\u2212" ? 14 : 12, t === "\u2212" ? 2 : 12, 44, c === "#F2B33D" ? AM : SKY, 0.3, 0.8);
-    const coast = STOPS.find((s) => s.id === "coast"), runs = (k, gap) => (k < 0 && coast ? [[-Z, coast.z - gap], [coast.z + gap, Z]] : [[-Z, Z]]).map(([p, q]) => [(p + q) / 2, (q - p) / 2]);   // the strips stop at the doors to the lighthouse
+    const coast = STOPS.find((s) => s.id === "coast"), runs = (k, gap) => (k > 0 ? rightWall() : coast ? [[-NZ, coast.z - gap], [coast.z + gap, Z]] : [[-NZ, Z]]).map(([p, q]) => [(p + q) / 2, (q - p) / 2]);   // the strips stop at the doors to the lighthouse
     for (const k of [1, -1]) { for (const [z, h] of runs(k, 84)) onWall(k, 204, z, h, 1, 30, AM, 0.16, 1); for (const [z, h] of runs(k, 60)) { onWall(k, 14.2, z, h, 1, 22, LT, 0.15, 1); lay({ m: [k * (X - 6), 0.7, z], a: [0, 0, 1], b: [1, 0, 0], w: 2 * (h + 44), h: 2 * 44, k: [1, h, 0, 0], c: LT, v: 0.13 }); } }
     if (coast) lay({ m: [64 - X, 0.12, coast.z], a: [0, 0, 1], b: E1, w: 260, h: 128, k: [-1, 0.5, 0.1, 1.4], c: light(AM, 0.2), v: 0.26 });
     const byDoor = [-1, 1].map((k) => STOPS.find((s) => s.yaw === 180 && s.x * k > 0)), low = [-1, 1].flatMap((k, j) => { const s = byDoor[j], a = s && Math.abs(s.x); return (s ? [[60, a - 72], [a + 72, X]] : [[60, X]]).map(([p, q]) => [(k * (p + q)) / 2, (q - p) / 2, 14.2, 22, LT, 0.15]); });   // the low strip stops where the Store or the case stands in front of it
     for (const [x, half, y, r, c, v] of [[0, X, 204, 30, AM, 0.16], ...low]) lay({ m: [x, y, Z - 9.6], a: E1, b: up, w: 2 * (half + r), h: 2 * (1 + r), k: [1, half, 1, 0], c, v });   // the doors are between the two low ones
-    for (const z of [-180, 316]) { lay({ m: [0, 283.1, z], a: E1, b: E3, w: 460, h: 460, k: [-2, 0.1, 0.5, 0], c: AM, v: 0.22 }); lay({ m: [0, 0.12, z], a: E1, b: E3, w: 430, h: 430, k: [-2, 0.1, 0.4, 0], c: light(AM, 0.25), v: 0.13 }); }   // on the ceiling over it, and softly on the floor
+    for (const z of RINGS) { lay({ m: [0, 283.1, z], a: E1, b: E3, w: 460, h: 460, k: [-2, 0.1, 0.5, 0], c: AM, v: 0.22 }); lay({ m: [0, 0.12, z], a: E1, b: E3, w: 430, h: 430, k: [-2, 0.1, 0.4, 0], c: light(AM, 0.25), v: 0.13 }); }   // on the ceiling over it, and softly on the floor
     if (!STOPS.some((s) => s.id === "ward")) lay({ m: [0, 92, Z - 10.6], a: E1, b: [0, -1, 0], w: byDoor[0] || byDoor[1] ? 182 : 250, h: 150, k: [-1, 0.36, 0.04, 1.3], c: light(AM, 0.2), v: 0.17 }); lay({ m: [0, 0.12, Z - 64], a: E1, b: E3, w: 260, h: 128, k: [-1, 0.5, 0.1, 1.4], c: light(AM, 0.2), v: 0.26 });   // the lamp over the doors: down them, and out across the floor
     // today's pick: soft light in the air from the lamp that hallPlace.js hangs over it, a clean pool on the floor, and a brighter bulb
     const P = STOPS.find((s) => s.id === pick), beam = [];

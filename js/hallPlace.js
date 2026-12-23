@@ -6,9 +6,9 @@
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat, halos, stand } from "./hallKit.js?v=4";
-import { STOPS, POSTERS, isCab, midRow, X, Z, TOP, EYE } from "./hallStops.js?v=5";
+import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=5";
 import { porch } from "./hallDoors.js?v=3";
-import { HIGH_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=1";
+import { IN_RIB, IN_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=1";
 const { rgb, tint, light, dark, tube, lathe, ring, place, turned, WORLD, mul, merge, D2R, TAU, mixN, clamp, smooth, sub, dot, cross } = G;
 
 /* ---------- small helpers ---------- */
@@ -110,7 +110,7 @@ export function makePlaces(T, o) {
     }
     /** Put it all together, once: a few big shapes, and the light painted onto them. */
     async function build(rest = () => {}) {   // rest: let the page breathe between the heavy steps
-        night = hold(dome()); await rest(); const coastIn = STOPS.some((s) => s.id === "coast"), round = coastIn ? { from: 0.9, to: 1.6, rep: 2.1 } : {}; hold(skyline(T, C, 1, 77, round)); hold(skyline(T, C, 0, 1234, round)); if (coastIn) hold(seaView()); await rest(); const walls = hall(), twins = [];   // with the way to the lighthouse, the city is not on that side: the sea is
+        night = hold(dome()); await rest(); const coastIn = STOPS.some((s) => s.id === "coast"), round = coastIn ? { from: 0.9, to: 1.6, rep: 2.1 } : {}; hold(skyline(T, C, 1, 77, { ...round, R: 2300, y0: -470, tall: 1086 })); hold(skyline(T, C, 0, 1234, { ...round, R: 1700, y0: -430, tall: 860 })); if (coastIn) hold(seaView()); await rest(); const walls = hall(), twins = [];   // with the way to the lighthouse, the city is not on that side: the sea is
         const show = (g, mat, twin) => { const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m); if (twin) twins.push(m); own.push(() => { scene.remove(m); g.dispose(); }); return m; };
         for (const k in by) { await rest(); const s = merge(by[k]); const flatly = k === "glow" || k === "mat"; if (!flatly) shade(s, walls, lamps); show(geo(T, s), mats(k === "mat" ? "glow" : k), k !== "metal" && k !== "mat").receiveShadow = !flatly; }   // mat: the carpet and the lamps' bright undersides, painted and left out of the shine; nobody misses the pipes in it either
         if (art.length) show(geo(T, merge(art)), paint, true); const hl = hold(halos(bulbs.length)); bulbs.forEach((b, i) => hl.put(i, ...b)); hl.done(); ren.shadowMap.needsUpdate = true; mirrorAll(twins, own);
@@ -128,7 +128,7 @@ export function makePlaces(T, o) {
     /* ---------- the hall ---------- */
     /** Builds every part, and gives back the corners shade() should darken. */
     function hall() {
-        const way = STOPS.some((s) => s.id === "ward"), coast = STOPS.find((s) => s.id === "coast"), RIB = [-384, -248, -112, 24, 160, 296, 432], back = dark(C.nv, 0.5), face = tint(C.nv, C.bl, 0.3), trim = tint(C.nv, C.bl, 0.62), rnd = dice(5);
+        const way = STOPS.some((s) => s.id === "ward"), coast = STOPS.find((s) => s.id === "coast"), RIB = IN_RIB, back = dark(C.nv, 0.5), plain = tint(C.nv, C.bl, 0.3), trim = tint(C.nv, C.bl, 0.62), rnd = dice(5); let face = plain, line = C.am;   // face, line: a room's walls and the light along them take its group's color
         /** One wall made of parts. M(u, y, d): u along it, y up, d out into the room. ribs: where the pillars stand. 
             door: half the width of the doorway at u 0 (0 for none); there the wall is plain, and the light line stops short of the logo. way: the doorway is a real hole. */
         const wall = (M, u0, u1, ribs, door = 0, way = false, wins = []) => {
@@ -139,7 +139,7 @@ export function makePlaces(T, o) {
             /** A high window from a to b: a sill, a head, jambs, glazing bars, and nothing in it, so the view is clear. */
             const frame = (a, b) => { const { y0, y1 } = HIGH_WIN, k = Math.max(2, Math.round((b - a) / 40)); slab(a - 3, b + 3, y0 - 5, y0 + 1, 9, trim); slab(a - 3, b + 3, y1 - 1, y1 + 4, 7, trim); for (const u of [a, b]) slab(u - 2.5, u + 2.5, y0, y1, 5, trim, 1, 1); for (let i = 1; i < k; i++) { const u = a + ((b - a) * i) / k; slab(u - 1.3, u + 1.3, y0, y1, 3, trim, 1, 1); } slab(a, b, (y0 + y1) / 2 + 6, (y0 + y1) / 2 + 8.4, 3, trim, 1, 1); };
             const L = u1 - u0, n = Math.round(L / 60), seg = (a, b) => Math.max(1, Math.round((b - a) / 60)); const top0 = wins.length ? HIGH_WIN.y0 : TOP; if (door && way) { sheet(u0, -53, 0, top0, 0, seg(u0, -53), 5, back); sheet(53, u1, 0, top0, 0, seg(53, u1), 5, back); sheet(-53, 53, 155, top0, 0, 3, 2, back); } else sheet(u0, u1, 0, top0, 0, n, 5, back);
-            if (wins.length) { let p = u0; for (const [a, b] of wins) { if (a > p) sheet(p, a, HIGH_WIN.y0, HIGH_WIN.y1, 0, seg(p, a), 1, back); p = b; } if (p < u1) sheet(p, u1, HIGH_WIN.y0, HIGH_WIN.y1, 0, seg(p, u1), 1, back); sheet(u0, u1, HIGH_WIN.y1, TOP, 0, n, 1, back); }   // the high windows are holes, with the view beyond const parts = (gap) => (door ? [[u0, -gap], [gap, u1]] : [[u0, u1]]); for (const [a, b] of parts(door)) { slab(a, b, 0, 13, 5, trim, door ? seg(a, b) : n, 1, false); bar(M(a, 14.2, 4.4), M(b, 14.2, 4.4), 0.9, mul(C.lt, 0.85)); lamps.push({ a: M(a, 15, 6), b: M(b, 15, 6), c: C.lt, r: 13, k: 0.5 }); } for (const [a, b] of parts(way ? 84 : 39)) { for (const y of [197, 208.6]) slab(a, b, y, y + 3, 8, trim, door ? seg(a, b) : n, 1, door > 0); bar(M(a, 204.3, 3.4), M(b, 204.3, 3.4), 1.7, C.am); lamps.push({ a: M(a, 204, 9), b: M(b, 204, 9), c: C.am, r: 15, k: 0.55 }); } slab(u0, u1, 283, 287, 13, trim, n, 1, false);
+            if (wins.length) { let p = u0; for (const [a, b] of wins) { if (a > p) sheet(p, a, HIGH_WIN.y0, HIGH_WIN.y1, 0, seg(p, a), 1, back); p = b; } if (p < u1) sheet(p, u1, HIGH_WIN.y0, HIGH_WIN.y1, 0, seg(p, u1), 1, back); sheet(u0, u1, HIGH_WIN.y1, TOP, 0, n, 1, back); }   // the high windows are holes, with the view beyond const parts = (gap) => (door ? [[u0, -gap], [gap, u1]] : [[u0, u1]]); for (const [a, b] of parts(door)) { slab(a, b, 0, 13, 5, trim, door ? seg(a, b) : n, 1, false); bar(M(a, 14.2, 4.4), M(b, 14.2, 4.4), 0.9, mul(C.lt, 0.85)); lamps.push({ a: M(a, 15, 6), b: M(b, 15, 6), c: C.lt, r: 13, k: 0.5 }); } for (const [a, b] of parts(way ? 84 : 39)) { for (const y of [197, 208.6]) slab(a, b, y, y + 3, 8, trim, door ? seg(a, b) : n, 1, door > 0); bar(M(a, 204.3, 3.4), M(b, 204.3, 3.4), 1.7, line); lamps.push({ a: M(a, 204, 9), b: M(b, 204, 9), c: line, r: 15, k: 0.55 }); } slab(u0, u1, 283, 287, 13, trim, n, 1, false);
             bar(M(u0, 285, 13.4), M(u1, 285, 13.4), 0.7, mul(C.lt, 0.8));
             lamps.push({ a: M(u0, 291, 10), b: M(u1, 291, 10), c: tint(C.lt, C.bl, 0.35), r: 26, k: 1.1 });
             for (const r of ribs) { slab(r - 6, r + 6, 0, 283, 9, face, 1, 7); slab(r - 8, r + 8, 0, 17, 11, trim); slab(r - 8.5, r + 8.5, 270, 283, 12, trim); bar(M(r, 72, 9), M(r, 190, 9), 0.55, tint(C.bl, C.lt, 0.3), "glow", 4); }
@@ -150,12 +150,40 @@ export function makePlaces(T, o) {
             }
             put("cloth", f.done());
         };
-        for (const s of [1, -1]) { const o = s < 0 && coast ? coast.z : 0; wall((u, y, d) => [s * (X - d), y, u + o], -Z - o, Z - o, RIB.map((z) => z - o), o ? 60 : 0, !!o, o ? HIGH_WINS.map(([a, b]) => [a - o, b - o]) : []); }   // the way out to the lighthouse is in the left one
+        { const o = coast ? coast.z : 0; wall((u, y, d) => [d - X, y, u + o], -NZ - o, Z - o, RIB.map((z) => z - o), o ? 60 : 0, !!o, o ? IN_WINS.map(([a, b]) => [a - o, b - o]) : []); }   // the way out to the lighthouse is in the left one
+        bays();
         wall((u, y, d) => [u, y, Z - d], -X, X, [-232, -92, 92, 232], 60, way);   // way: there is a room behind the doors (js/hallDoors.js)
         if (coast) porch(stand(coast, coast.yaw, { put, signs: [], lit: [] }), C, lamps, "coast");
         // the way in: the Wardrobe's own doors and sign; without one, painted double doors with round windows under the ring anchor
         if (way) porch(stand({ x: 0, z: Z }, 180, { put, signs: [], lit: [] }), C, lamps); else { plate(); const f = flat(), edge = tint(C.bl, C.lt, 0.22); for (const s of [1, -1]) { f.box(Math.min(s * 53, s * 60), 0, Z - 8, Math.max(s * 53, s * 60), 162, Z, [dark(edge, 0.6), edge]); f.box(Math.min(s, s * 53), 1, Z - 4.6, Math.max(s, s * 53), 155, Z - 1, [dark(C.bl, 0.36), dark(C.bl, 0.95)]); f.box(Math.min(s * 8, s * 46), 80, Z - 5.4, Math.max(s * 8, s * 46), 81.6, Z - 4.4, C.am); f.box(Math.min(s * 5, s * 49), 6, Z - 5.4, Math.max(s * 5, s * 49), 26, Z - 4, [dark(steel, 0.5), steel]); put("metal", tube([[s * 6, 52, Z - 5], [s * 6, 54, Z - 9], [s * 6, 70, Z - 9.4], [s * 6, 92, Z - 9.4], [s * 6, 108, Z - 9], [s * 6, 110, Z - 5]], 1.5, light(steel, 0.35), { nu: 6, nv: 12, caps: false })); const c = [s * 27, 114, Z - 4.8], R = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]; put("metal", ring(c, R, 16, 2, light(steel, 0.2), { nu: 5, nv: 18 })); put("glow", lathe(c, [[15.4, 0], [8, 0], [0, 0]], (u, v, q) => tint(tint(C.nv, C.bl, 0.5), mul(C.lt, 0.62), smooth((q[1] - 104) / 26 + (q[0] - c[0]) / 60)), { nu: 24, F: [[1, 0, 0], [0, 0, 1], [0, 1, 0]] })); lamps.push({ a: [c[0], 114, Z - 12], c: C.lt, r: 13, k: 0.4 }); }
             f.box(-64, 155, Z - 10, 64, 165, Z, edge); f.box(-53, 0, Z - 1.6, 53, 155, Z - 0.6, dark(C.nv, 0.3)); put("cloth", f.done()); bar([-40, 168, Z - 8], [40, 168, Z - 8], 1.5, light(C.am, 0.25), "glow", 6, true); lamps.push({ a: [-40, 168, Z - 16], b: [40, 168, Z - 16], c: C.am, r: 24, k: 0.8 }); }
+        /** The right wall, with the openings into the rooms (js/hallStops.js BAYS), and the rooms themselves: each with its own color round the opening, along its walls, over its lamp and round its rug. */
+        function bays() {
+            const W0 = X + WALL; for (const [lo, hi] of rightWall()) {
+                if (hi - lo >= 90) { wall((u, y, d) => [X - d, y, u], lo, hi, RIB.filter((z) => z > lo + 30 && z < hi - 30)); continue; }
+                const f = flat(); f.box(X, 0, lo, W0, TOP, hi, [dark(face, 0.7), face]); f.box(X - 5, 0, lo, X, 13, hi, trim); put("cloth", f.done());   // the pier between two openings
+            }
+            for (const b of BAYS) {
+                const c = rgb(GROUPS[b.g].c), f = flat(), xm = (W0 + EAST) / 2, zm = (b.z0 + b.z1) / 2, hw = (EAST - W0) / 2, hd = (b.z1 - b.z0) / 2, edge = tint(C.nv, C.bl, 0.75);
+                f.box(X, OPEN_Y, b.o0, W0, TOP, b.o1, [tint(C.nv, C.bl, 0.24), tint(C.nv, C.bl, 0.5)]); for (const z of [b.o0, b.o1]) f.box(X - 9, 0, z - 7, W0 + 6, OPEN_Y + 7, z + 7, [tint(C.nv, C.bl, 0.3), edge]); f.box(X - 9, OPEN_Y - 5, b.o0, W0 + 6, OPEN_Y + 7, b.o1, edge); put("cloth", f.done());
+                for (const [p, q] of [[[X - 10, 6, b.o0], [X - 10, OPEN_Y, b.o0]], [[X - 10, 6, b.o1], [X - 10, OPEN_Y, b.o1]], [[X - 10, OPEN_Y, b.o0], [X - 10, OPEN_Y, b.o1]]]) { bar(p, q, 2, c); lamps.push({ a: [X - 16, p[1], p[2]], b: [X - 16, q[1], q[2]], c, r: 26, k: 0.9 }); }
+                face = tint(plain, c, 0.1); line = c; wall((u, y, d) => [EAST - d, y, u + zm], -hd, hd, [-hd * 0.6, hd * 0.6]); for (const s of [1, -1]) wall((u, y, d) => [u + xm, y, zm - s * (hd - d)], -hw, hw, [-hw / 3, hw / 3]);
+                const g = flat(); for (const [z0, z1] of [[b.z0, b.o0], [b.o1, b.z1]]) g.box(W0, 0, z0, W0 + 2, TOP, z1, face); put("cloth", g.done()); face = plain; line = C.am;
+                put("cloth", grid([W0, TOP, b.z0], [EAST, TOP, b.z0], [W0, TOP, b.z1], 9, 8, tint(C.nv, C.bl, 0.12), [0, -1, 0]));
+                for (const z of [zm - hd / 2.2, zm + hd / 2.2]) { box("cloth", W0 + 30, 296.6, z - 6, EAST - 30, TOP, z + 6, trim); put("glow", grid([W0 + 34, 296.3, z - 3.4], [EAST - 34, 296.3, z - 3.4], [W0 + 34, 296.3, z + 3.4], 1, 1, tint(C.bl, C.lt, 0.72), [0, -1, 0])); lamps.push({ a: [W0 + 34, 290, z], b: [EAST - 34, 290, z], c: tint(C.lt, C.bl, 0.3), r: 24, k: 0.8 }); }
+                put("glow", ring([xm, 268, zm], WORLD, 84, 2.6, c, { nu: 5, nv: 48 })); put("glow", ring([xm, 273, zm], WORLD, 56, 2, light(C.lt, 0.2), { nu: 5, nv: 36 })); for (let i = 0; i < 4; i++) { const a = (TAU * (i + 0.5)) / 4; bar([xm + 84 * Math.sin(a), 270, zm + 84 * Math.cos(a)], [xm + 24 * Math.sin(a), TOP, zm + 24 * Math.cos(a)], 0.45, steel, "metal", 4); }
+                bulbs.push([xm, 262, zm, 300, mul(c, 0.16)]); lamps.push({ o: [xm, 266, zm], R: 84, c, r: 40, k: 1 });
+                const q = flat(), disc = (r0, r1, y, k) => { for (let i = 0; i < 56; i++) { const P = (n, r) => [xm - 20 + r * Math.sin((n / 56) * TAU), y, zm + r * Math.cos((n / 56) * TAU)]; q.quad(P(i, r0), P(i + 1, r0), P(i + 1, r1), P(i, r1), k, { out: [0, 1, 0] }); } }; disc(0, 104, 0.4, tint(C.nv, C.bl, 0.2)); disc(97, 101, 0.5, mul(c, 0.62)); disc(88, 90, 0.5, mul(tint(C.bl, C.lt, 0.3), 0.7)); put("mat", q.done());
+            }
+        }
+        // a line on the floor in each group's color, from the round rug at the way in to where its games are
+        {
+            const q = flat(), ways = { skill: [[-34, 206], [-60, 120], [-132, 20], [-140, -140], [-140, -300], [-140, -470]] }; for (const b of BAYS) { const z = (b.o0 + b.o1) / 2; ways[b.g] = b.g === "adv" ? [[30, 205], [44, 100], [110, z + 52], [240, z + 2], [410, z]] : [[0, 200], [2, 60], [2, -120], [20, z + 131], [120, z + 11], [260, z - 25], [410, z - 27]]; }
+            for (const [g, P] of Object.entries(ways)) {
+                const at = (t) => { const i = Math.min(P.length - 2, Math.floor(t)), f = t - i, k = (n) => P[G.clamp(n, 0, P.length - 1)]; return [0, 1].map((j) => { const [a, b, d, e] = [k(i - 1)[j], k(i)[j], k(i + 1)[j], k(i + 2)[j]]; return 0.5 * (2 * b + (d - a) * f + (2 * a - 5 * b + 4 * d - e) * f * f + (3 * b - a - 3 * d + e) * f * f * f); }); };
+                const n = (P.length - 1) * 14, pts = Array.from({ length: n + 1 }, (_, i) => at((i * (P.length - 1)) / n)), side = (i, s) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [pts[i][0] - ((b[1] - a[1]) / L) * 3.4 * s, 0.3, pts[i][1] + ((b[0] - a[0]) / L) * 3.4 * s]; }; for (let i = 0; i < n; i++) q.quad(side(i, 1), side(i + 1, 1), side(i + 1, -1), side(i, -1), mul(rgb(GROUPS[g].c), 0.5), { out: [0, 1, 0] });
+            } put("mat", q.done());
+        }
         // the way in: a runner from the doors to a round rug under the ring lamp, with the ring anchor on it. It is painted, not lit, so it stays the same soft dark from every side
         {
             const f = flat(), UP = { out: [0, 1, 0] }, cz = 316, R = 116, W = 56, z0 = cz + Math.sqrt(R * R - W * W) - 6, z1 = Z - 6, base = tint(C.nv, C.bl, 0.2), am = mul(C.am, 0.62), lt = mul(tint(C.bl, C.lt, 0.3), 0.7), shine = (x, z) => 0.62 + 0.5 * Math.exp(-(x * x + (z - cz) ** 2) / 7000) + 0.45 * Math.exp(-(x * x + (z - Z) ** 2) / 4200);
@@ -169,37 +197,38 @@ export function makePlaces(T, o) {
             put("mat", f.done());
         }
         // the north wall: the leaderboard's own panel in the middle, a tall window on each side with the city outside
-        const f = flat(), N = -Z, S = [0, 0, 1];
+        const f = flat(), N = -NZ, S = [0, 0, 1];
         put("cloth", grid([-172, 0, N], [172, 0, N], [-172, TOP, N], 14, 12, tint(back, face, 0.5), S)); for (let k = 0; k < 30; k++) { const x = -150 + (k * 300) / 29; f.box(x - 2.4, 14, N, x + 2.4, 76, N + 4, [tint(back, face, 0.35), tint(face, trim, 0.5)]); } f.box(-161, 0, N, 161, 13, N + 6, trim); f.box(-161, 76, N, 161, 80, N + 7, trim);
         for (const s of [1, -1]) { const B = (x0, y0, z0, x1, y1, z1, c) => f.box(Math.min(s * x0, s * x1), y0, z0, Math.max(s * x0, s * x1), y1, z1, c); B(163, 0, N, 176, TOP, N + 10, [tint(C.nv, C.bl, 0.24), tint(C.nv, C.bl, 0.7)]); bar([s * 169.5, 20, N + 10.2], [s * 169.5, 270, N + 10.2], 0.8, mul(C.am, 0.75), "glow", 4); lamps.push({ a: [s * 169, 30, N + 16], b: [s * 169, 262, N + 16], c: C.am, r: 12, k: 0.5 });
             B(176, 0, N - 12, X, 18, N + 3, [face, trim]); B(176, 18, N - 12, X, 21, N + 5, tint(C.bl, C.lt, 0.2)); B(176, 253, N - 12, X, TOP, N + 3, [face, trim]); B(176, 250, N - 12, X, 253, N + 5, trim); B(X - 5, 21, N - 12, X, 250, N + 2, [dark(trim, 0.7), trim]); B(176, 21, N - 12, 180, 250, N, [dark(trim, 0.7), trim]);
             for (const x of [241]) B(x - 2.4, 21, N - 7, x + 2.4, 250, N - 1, [steel, dark(steel, 0.7)]); for (const y of [112, 190]) B(180, y - 1.6, N - 6, X - 5, y + 1.6, N - 1.6, dark(steel, 0.8)); bar([s * 178, 22, N + 3.4], [s * (X - 4), 22, N + 3.4], 0.8, mul(C.lt, 0.8)); bar([s * 178, 251.5, N + 5.4], [s * (X - 4), 251.5, N + 5.4], 0.6, mul(C.lt, 0.7), "glow", 4); lamps.push({ a: [s * 242, 150, N + 6], c: rgb("#6FA0FF"), r: 70, k: 0.55 }); }
         f.box(-163, 276, N, 163, TOP, N + 12, [tint(C.nv, C.bl, 0.6), tint(C.nv, C.bl, 0.3)]); put("cloth", f.done()); lamps.push({ a: [-150, 78, N + 14], b: [150, 78, N + 14], c: C.am, r: 16, k: 0.7 }, { a: [-150, 276, N + 20], b: [150, 276, N + 20], c: C.am, r: 14, k: 0.6 });
         // the ceiling: a beam over every pair of pillars, light strips let in between them, air ducts, and the logo's rings as lamps
-        put("cloth", grid([-X, TOP, -Z], [X, TOP, -Z], [-X, TOP, Z], 12, 20, tint(C.nv, C.bl, 0.12), [0, -1, 0]));
+        put("cloth", grid([-X, TOP, -NZ], [X, TOP, -NZ], [-X, TOP, Z], 12, 24, tint(C.nv, C.bl, 0.12), [0, -1, 0]));
         for (const z of RIB) { const c = tint(C.nv, C.bl, 0.2); for (const [y, w, d] of [[286, 7, 14], [283.4, 9.5, 2.6]]) { put("cloth", grid([-X, y, z - w], [X, y, z - w], [-X, y, z + w], 14, 1, c, [0, -1, 0])); for (const s of [1, -1]) put("cloth", grid([-X, y, z + s * w], [X, y, z + s * w], [-X, y + d, z + s * w], 14, 1, c, [0, 0, s])); } }
-        const gap = [-476, ...RIB, 476]; for (let i = 0; i + 1 < gap.length; i++) { const a = gap[i] + 16, b = gap[i + 1] - 16; if (b - a < 80) continue; for (const x of [-122, 122]) { box("cloth", x - 6, 296.6, a, x + 6, TOP, b, trim); put("glow", grid([x - 3.4, 296.3, a + 4], [x + 3.4, 296.3, a + 4], [x - 3.4, 296.3, b - 4], 1, 1, tint(C.bl, C.lt, 0.72), [0, -1, 0])); lamps.push({ a: [x, 290, a + 4], b: [x, 290, b - 4], c: tint(C.lt, C.bl, 0.3), r: 24, k: 0.8 }); } }
+        const gap = [-NZ, ...RIB, Z]; for (let i = 0; i + 1 < gap.length; i++) { const a = gap[i] + 16, b = gap[i + 1] - 16; if (b - a < 80) continue; for (const x of [-122, 122]) { box("cloth", x - 6, 296.6, a, x + 6, TOP, b, trim); put("glow", grid([x - 3.4, 296.3, a + 4], [x + 3.4, 296.3, a + 4], [x - 3.4, 296.3, b - 4], 1, 1, tint(C.bl, C.lt, 0.72), [0, -1, 0])); lamps.push({ a: [x, 290, a + 4], b: [x, 290, b - 4], c: tint(C.lt, C.bl, 0.3), r: 24, k: 0.8 }); } }
         for (const s of [1, -1]) {
             const x = s * 192, tone = (u) => tint(steel, C.lt, 0.08 + 0.1 * Math.cos(TAU * (u - 0.5))); put("metal", tube((k) => [x, 271, mixN(Z + 2, N + 2, k)], 11.4, tone, { nu: 12, nv: 20, caps: false }));
-            for (const z of [...RIB, -468, 466]) { put("metal", tube((k) => [x, 271, z + mixN(3, -3, k)], (k) => (k < 0.1 || k > 0.9 ? 11.3 : 12.7), (u) => dark(tone(u), 0.72), { nu: 12, nv: 3, caps: false })); if (Math.abs(z) < 440) for (const q of [1, -1]) bar([x + q * 12.6, 271, z], [x + q * 12.6, 286, z], 0.7, steel, "metal", 4); }
+            for (const z of [...RIB, 8 - NZ, 466]) { put("metal", tube((k) => [x, 271, z + mixN(3, -3, k)], (k) => (k < 0.1 || k > 0.9 ? 11.3 : 12.7), (u) => dark(tone(u), 0.72), { nu: 12, nv: 3, caps: false })); if (Math.abs(z) < 440) for (const q of [1, -1]) bar([x + q * 12.6, 271, z], [x + q * 12.6, 286, z], 0.7, steel, "metal", 4); }
             bar([s * 246, 296, -260], [s * 246, 296, 60], 1.2, steel, "metal", 5);
         }
         for (const s of CABS) { dish(s.x, 262, s.z, tint(C.am, rgb(s.c), 0.35)); put("metal", lathe([s.x, 282.4, s.z], [[11.6, 0], [11.6, 17]], navy, { nu: 14 })); }
-        for (const z of [-180, 316]) {
+        for (const z of RINGS) {
             put("glow", ring([0, 268, z], WORLD, 104, 2.3, C.am, { nu: 5, nv: 52 })); put("glow", ring([0, 274, z], WORLD, 68, 2.1, light(C.lt, 0.2), { nu: 5, nv: 40 })); put("metal", ring([0, 271, z], WORLD, 104, 2.6, steel, { nu: 4, nv: 40 })); for (let i = 0; i < 4; i++) { const a = (TAU * (i + 0.5)) / 4, c = Math.cos(a), q = Math.sin(a); bar([104 * q, 272, z + 104 * c], [30 * q, TOP, z + 30 * c], 0.45, steel, "metal", 4); bar([68 * q, 276, z + 68 * c], [30 * q, TOP, z + 30 * c], 0.4, steel, "metal", 4); } put("metal", lathe([0, 296, z], [[0, 0], [34, 0], [36, 5]], steel, { nu: 20 }));
             bulbs.push([0, 262, z, 330, mul(C.am, 0.14)]); lamps.push({ o: [0, 266, z], R: 104, c: C.am, r: 34, k: 0.8 }, { o: [0, 272, z], R: 68, c: C.lt, r: 24, k: 0.35 });
         }
         // light from the signs, and a little of each machine's color on the wall behind it
-        for (const [k, c, v] of [[-1, C.am, 3.4], [1, rgb("#7FC4FF"), 3]]) { const x = k * (X - 15), z = midRow(k); lamps.push({ a: [x, 234, z - 80], b: [x, 234, z + 80], c, r: 30, k: v }); } lamps.push({ o: [0, 224, Z - 10], R: 0.01, c: tint(C.lt, C.am, 0.3), r: 34, k: 0.9 });
-        for (const s of CABS) lamps.push({ a: s.south ? [s.x, 70, Z - 16] : [Math.sign(s.x) * (X - 26), 70, s.z], c: rgb(s.c), r: 34, k: 0.55 });
+        for (const [g, x, z] of signs()) if (g === "skill") lamps.push({ a: [15 - X, 234, z - 80], b: [15 - X, 234, z + 80], c: C.am, r: 30, k: 2.4 }); lamps.push({ o: [0, 224, Z - 10], R: 0.01, c: tint(C.lt, C.am, 0.3), r: 34, k: 0.9 });
+        for (const s of CABS) lamps.push({ a: bayAt(s.x, s.z) ? [s.x - facing(s.yaw)[0] * 40, 70, s.z - facing(s.yaw)[1] * 40] : [Math.sign(s.x) * (X - 26), 70, s.z], c: rgb(s.c), r: 34, k: 0.55 });
         // posters in frames, each with its own little lamp
-        POSTERS.forEach(([yaw, px, pz, ...behind], i) => { if (STOPS.some((q) => behind.includes(q.id))) return;
+        POSTERS.forEach(([yaw, px, pz, ...behind], i) => { if (STOPS.some((q) => behind.includes(q.id)) || (px > X && !bayAt(px - 10, pz))) return;   // one in a room that is not there isn't either
+
             const F = turned(WORLD, [0, yaw, 0]), O = [px, 0, pz], w = 27, y0 = 104, y1 = 179, q = flat(), p = flat(), wood = tint(C.am, C.nv, 0.35), at = (k, g) => put(k, place(g, O, F));
             q.box(-w - 4, y0 - 4, 0, w + 4, y0, 3.4, wood); q.box(-w - 4, y1, 0, w + 4, y1 + 4, 3.4, wood); q.box(-w - 4, y0, 0, -w, y1, 3.4, wood); q.box(w, y0, 0, w + 4, y1, 3.4, wood); at("cloth", q.done());
             const R = posterRects[i], ym = 146, vm = mixN(R.v0, R.v1, (ym - y0) / (y1 - y0)); p.quad([-w, y0, 1.2], [w, y0, 1.2], [w, ym, 1.2], [-w, ym, 1.2], [[0.5, 0.52, 0.6], [0.5, 0.52, 0.6], [0.86, 0.84, 0.82], [0.86, 0.84, 0.82]], { uv: { u0: R.u0, u1: R.u1, v0: R.v0, v1: vm } }); p.quad([-w, ym, 1.2], [w, ym, 1.2], [w, y1, 1.2], [-w, y1, 1.2], [[0.86, 0.84, 0.82], [0.86, 0.84, 0.82], [1.12, 1.06, 0.95], [1.12, 1.06, 0.95]], { uv: { u0: R.u0, u1: R.u1, v0: vm, v1: R.v1 } }); art.push(place(p.done(), O, F));
             at("metal", tube([[0, y1 + 3, 2], [0, y1 + 10, 6], [0, y1 + 9, 10]], 0.7, C.am, { nu: 4, nv: 4, caps: false })); at("metal", tube([[-12, y1 + 8, 10], [12, y1 + 8, 10]], 2.2, tint(C.am, C.nv, 0.2), { nu: 6, nv: 1 })); at("glow", tube([[-10.5, y1 + 6.4, 9.6], [10.5, y1 + 6.4, 9.6]], 1.1, light(C.am, 0.6), { nu: 4, nv: 1, caps: false })); lamps.push({ a: G.at(O, F, -9, y1 + 2, 10), b: G.at(O, F, 9, y1 + 2, 10), c: warm, r: 20, k: 0.9 });
         });
-        return [[0, X, 0.45, 26], [0, -X, 0.45, 26], [2, Z, 0.45, 26], [2, -Z, 0.35, 26], [1, 0, 0.5, 22], [1, TOP, 0.35, 16]];
+        return [[0, X, 0.45, 26], [0, -X, 0.45, 26], [2, Z, 0.45, 26], [2, -NZ, 0.35, 26], ...(BAYS.length ? [[0, EAST, 0.45, 26]] : []), [1, 0, 0.5, 22], [1, TOP, 0.35, 16]];
     }
 
     return { build, tick(t) { night.tick(calm ? 3 : t); }, end() { own.forEach((f) => f()); } };

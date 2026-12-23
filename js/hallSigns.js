@@ -2,7 +2,7 @@
    boards(sh, D, off (no leaderboard for this class)) -> { list, name, back (the Game list's face, its name and its back), desk, crest, front (the leaderboard's desk top, its name, the desk's
    front), left, right, up, down (its button tops) }; D.games: [{ id, t, c }] in the order they stand. posters(sh) -> nine posters. neon, neonLogo and
    lights go on the sheet for light. Drawn once, on two picture sheets: sheet.put(w, h, draw) -> where it is; part() -> a piece of it. */
-import { STOPS, midRow, isCab, X, Z } from "./hallStops.js?v=5";
+import { STOPS, BAYS, GROUPS, isCab, X, Z, NZ, EAST } from "./hallStops.js?v=5";
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2;
 const NV = "#081B45", LT = "#B9D3EE", AM = "#F2B33D", CR = "#FFF6DF", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DARK = "#050E28";
 const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
@@ -48,25 +48,21 @@ function anchor(g, x, y, r, rings) {
     LOGO.forEach(([d, c, k]) => { g.strokeStyle = c; g.lineWidth = k; g.stroke(new Path2D(d)); }); g.strokeStyle = AM; g.lineWidth = 20; g.beginPath(); g.arc(256, 122, 30, 0, TAU); g.stroke(); g.restore();
 }
 
-/* ---------- the Game list: every machine in its own color with its own picture, in the order they stand, and a map of the hall ---------- */
+/* ---------- the Game list: every machine in its own color with its own picture, in its group, and a map of the hall and its rooms ---------- */
 function listFace(g, w, h, L, off) {
-    g.fillStyle = down(g, h, [[0, "#1B4897"], [0.55, "#0E2C66"], [1, "#081B45"]]); g.fillRect(-8, -8, w + 16, h + 16); const left = new Set(STOPS.filter((s) => s.x < 0).map((s) => s.id)), rh = Math.min(98, 588 / Math.max(1, L.length)); let y = 22;
-    for (const [t, c, some] of [["Skill games", AM, L.filter((q) => left.has(q.id))], ["Board games", SKY, L.filter((q) => !left.has(q.id))]]) {
-        font(g, 800, 43, FT); mid(g, t, 28, y + 26, c, "left"); const x = 28 + g.measureText(t).width + 20; box(g, x, y + 25, w - 28 - x, 4, 2, c); y += 58;
-        for (const q of some) { box(g, 24, y, w - 48, rh - 9, 20, "rgba(4,14,40,.62)"); box(g, 24, y, rh - 9, rh - 9, 20, q.c); if (PIC[q.id]) pic(g, q.id, 24 + (rh - 9) / 2, y + (rh - 9) / 2, rh * 0.68, DARK, q.c); const fs = Math.min(60, rh * 0.74); font(g, 700, fs); mid(g, fits(g, q.t, w - 76 - rh, fs, 700), 40 + rh, y + (rh - 9) / 2, "#FFFFFF", "left"); y += rh; }
-        y += 10;
+    g.fillStyle = down(g, h, [[0, "#1B4897"], [0.55, "#0E2C66"], [1, "#081B45"]]); g.fillRect(-8, -8, w + 16, h + 16); const of = (q) => (STOPS.find((s) => s.id === q.id) || {}).g, all = Object.entries(GROUPS).map(([k, v]) => [v.t, v.c, L.filter((q) => of(q) === k)]).filter(([, , some]) => some.length), rh = Math.min(98, (704 - 58 * all.length) / Math.max(1, L.length)); let y = 22;
+    for (const [t, c, some] of all) {
+        font(g, 800, 43, FT); mid(g, t, 28, y + 24, c, "left"); const x = 28 + g.measureText(t).width + 20; box(g, x, y + 23, w - 28 - x, 4, 2, c); y += 52;
+        for (const q of some) { box(g, 24, y, w - 48, rh - 7, 18, "rgba(4,14,40,.62)"); box(g, 24, y, rh - 7, rh - 7, 18, q.c); if (PIC[q.id]) pic(g, q.id, 24 + (rh - 7) / 2, y + (rh - 7) / 2, rh * 0.68, DARK, q.c); const fs = Math.min(60, rh * 0.74); font(g, 700, fs); mid(g, fits(g, q.t, w - 76 - rh, fs, 700), 40 + rh, y + (rh - 7) / 2, "#FFFFFF", "left"); y += rh; }
+        y += 6;
     }
-    // the map: north is up, the same way you are looking when you read it
-    const k = (h - y - 26) / (2 * Z), mx = w / 2 - 44, my = h - 22 - Z * k, at = (s) => [mx + s.x * k, my + s.z * k]; box(g, mx - X * k, my - Z * k, 2 * X * k, 2 * Z * k, 10, "rgba(4,14,40,.75)"); g.strokeStyle = LT; g.lineWidth = 4; g.beginPath(); g.moveTo(mx + 62 * k, my + Z * k); g.lineTo(mx + X * k, my + Z * k); g.lineTo(mx + X * k, my - Z * k); g.lineTo(mx - X * k, my - Z * k); g.lineTo(mx - X * k, my + Z * k); g.lineTo(mx - 62 * k, my + Z * k); g.stroke();   // the gap is the doors
-    for (const s of STOPS) { const [x, z] = at(s); if (isCab(s)) { g.save(); g.translate(x, z); g.rotate((-s.yaw * Math.PI) / 180); { const q = (s.wide || 64) + 8; box(g, (-q / 2) * k, -34 * k, q * k, 68 * k, 4, s.c); } g.restore(); }
-        else if (s.kind === "show") box(g, x - 9, z - 60 * k, 12, 120 * k, 4, s.c); else if (s.kind === "case") box(g, x - (s.x < 0 ? 78 : 54) * k, my + Z * k - 15, 132 * k - 4, 12, 4, s.c);   // flat on a wall
-        else if (s.kind === "gate") { g.beginPath(); g.arc(x, z + 6, 12, 0, TAU); g.strokeStyle = s.c; g.lineWidth = 6; g.stroke(); }
-        else if (s.kind === "board") box(g, x - 162 * k, z - 10 * k, 324 * k, 46 * k, 4, AM); }
-    font(g, 700, STOPS.some((s) => s.kind === "case") ? 23 : 28); mid(g, "Doors", mx, my + Z * k - 22, LT); font(g, 700, 28); mid(g, off ? "Welcome" : "Leaderboard", mx, my + (55 - Z) * k + (STOPS.some((s) => s.kind === "gate" || s.duo) ? 34 : 24), AM); mid(g, "Skill", mx - X * k - 18, my + midRow(-1) * k, AM, "right"); mid(g, "Board", mx + X * k + 18, my + midRow(1) * k, SKY, "left");
-    const [px, pz] = at(STOPS.find((s) => s.kind === "wall")); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(px, pz, 11, 0, TAU); g.fill(); g.fillStyle = "#E5484D"; g.beginPath(); g.arc(px, pz, 6.5, 0, TAU); g.fill(); mid(g, "You are here", mx + X * k + 18, pz, "#FFFFFF", "left");
-    // the student's own places, the class game and the machine for two: only the ones that are here
-    const sayAt = { class: ["Class", -1, 0], duel: ["2 players", 1, 0], work: ["My work", 1, 6], path: ["My path", 1, 0], stats: ["Stats", 0, -26] };
-    for (const s of STOPS) { const q = sayAt[s.id]; if (!q) continue; const [x, z0] = at(s), [t, side, up] = q, z = side ? z0 : my + Z * k - 22; font(g, 700, side ? 28 : 24); mid(g, t, side ? mx + side * (X * k + 18) : x - Math.sign(s.x) * 6, z + up, s.c, side < 0 ? "right" : side ? "left" : "center"); }
+    // the map: north is up, the same way you are looking when you read it. The hall, and each room in its group's color, open toward the hall
+    const far = BAYS.length ? EAST : X, k = Math.min((h - y - 34) / (Z + NZ), (w - 60) / (far + X)), mx = w / 2 - ((far - X) / 2) * k, my = h - 20 - Z * k, at = (s) => [mx + s.x * k, my + s.z * k];
+    const room = (x0, z0, x1, z1, fill, c) => { const [a, b] = at({ x: x0, z: z0 }); g.fillStyle = fill; g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.rect(a, b, (x1 - x0) * k, (z1 - z0) * k); g.fill(); g.stroke(); }, gap = (a, b, c) => { g.strokeStyle = c; g.lineWidth = 7; g.beginPath(); g.moveTo(...at(a)); g.lineTo(...at(b)); g.stroke(); };
+    room(-X, -NZ, X, Z, "rgba(4,14,40,.75)", LT); for (const b of BAYS) { const c = GROUPS[b.g].c; room(X, b.z0, EAST, b.z1, mix(c, "#081B45", 0.68), c); gap({ x: X, z: b.o0 }, { x: X, z: b.o1 }, mix(c, "#081B45", 0.68)); } gap({ x: -62, z: Z }, { x: 62, z: Z }, "#0A1E4C");   // the gaps are the doors and the openings
+    for (const s of STOPS) { const [x, z] = at(s), q = (s.wide || 64) + 14; if (isCab(s)) { g.save(); g.translate(x, z); g.rotate((-s.yaw * Math.PI) / 180); box(g, (-q / 2) * k, -39 * k, q * k, 78 * k, 3, s.c); g.restore(); } else if (s.kind === "show") box(g, x - 7, z - 58 * k, 8, 116 * k, 3, s.c); else if (s.kind === "gate") { g.beginPath(); g.arc(x, z + 4, 48 * k, 0, TAU); g.strokeStyle = s.c; g.lineWidth = 5; g.stroke(); } else if (s.kind === "board") box(g, x - 150 * k, z - 6 * k, 300 * k, 40 * k, 3, AM); }
+    const [px, pz] = at({ x: 0, z: 316 }); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(px, pz, 10, 0, TAU); g.fill(); g.fillStyle = "#E5484D"; g.beginPath(); g.arc(px, pz, 6, 0, TAU); g.fill();
+    font(g, 700, 25); if (BAYS.length) mid(g, "You are here", mx + X * k + 14, pz, "#FFFFFF", "left"); if (!off) { font(g, 700, 22); mid(g, "Scores", mx, my + (96 - NZ) * k, AM); }
 }
 /** The four button tops on the leaderboard's desk: arrows. */
 const button = (i) => (g, w, h) => { const c = i < 2 ? AM : LT, a = g.createRadialGradient(w / 2, h * 0.38, 4, w / 2, h / 2, w * 0.62); a.addColorStop(0, mix(c, "#FFFFFF", 0.5)); a.addColorStop(0.6, c); a.addColorStop(1, mix(c, "#081B45", 0.35)); g.fillStyle = a; g.fillRect(-4, -4, w + 8, h + 8); g.translate(w / 2, h / 2); g.rotate([Math.PI, 0, -Math.PI / 2, Math.PI / 2][i]); g.fillStyle = g.strokeStyle = NV; g.lineJoin = "round"; g.lineWidth = 9; g.beginPath(); g.moveTo(22, 0); g.lineTo(-13, -21); g.lineTo(-13, 21); g.closePath(); g.fill(); g.stroke(); };

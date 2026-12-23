@@ -21,7 +21,7 @@
         game() -> { id, t, c }: the machine to be playing on, or null when what has the page isn't one of the machine's games (js/cabPlay.js, Dec 23).
    sync: hubArcade calls it each time the page draws. playing: a game (or the class game's waiting room) has the page. xp: earned since the hall was last up.
 ========================================== */
-import { layout, stop, STOPS, RACKS, ROOMS, isCab, isGame, inWard, onCoast } from "./hallStops.js?v=5";
+import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, isCab, isGame, inWard, onCoast } from "./hallStops.js?v=5";
 import { PLACES, SHUT, NOWALK, place, brief, nextUp, paintOf, guide } from "./hallWords.js?v=4";
 import { makeCabPlay } from "./cabPlay.js?v=7";
 import { makeSound } from "./hallSound.js?v=2";
@@ -31,7 +31,6 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
 const FONTS = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap", OPENING = 440;
 const comfort = { look: 1, wide: 66, jump: null, bob: null, tier: 0 };   // kept only while this page is open. tier: how plain this Chromebook needed the picture, so the next visit starts there
-const WHERE = { depth: "Skill games", blitz: "Skill games", golf: "Skill games", bridge: "Skill games", drop: "Board games", merge: "Board games", grid: "Board games", mast: "Skill games", glass: "Skill games", stead: "Skill games" };
 
 export function makeHall(o) {
     const body = document.body, root = el("div", "hl"), stage = el("div", "hl-stage"), blinkEl = el("div", "hl-blink"), skip = el("p", "hl-skip"), ui = el("div", "hl-ui"), top = el("div", "hl-top"), tools = el("div", "hl-tools"), tip = el("ul", "hl-tip hl-pop off"), pad = el("div", "hl-pad"), nub = el("i"),
@@ -92,7 +91,7 @@ export function makeHall(o) {
         const row = (s, small, buttons) => { const li = el("li"), n = el("b", null, s.t), r = el("span", "hl-acts"); li.style.setProperty("--c", s.c); if (small) n.append(el("small", null, small)); buttons.forEach(([cls, words, fn]) => { const b = btn(cls, words, fn); b.setAttribute("aria-label", words + ": " + s.t); r.append(b); }); li.append(n, r); return li; }, walk = (id) => ["hl-walk", "Walk there", () => { close(); walkTo(id); }];
         const part = (name, rows) => { if (!rows.length) return; const ul = el("ul", "hl-list"); ul.append(...rows); into.append(el("h3", null, name), ul); return ul; };
         const n = nextUp(you); if (n) part("Do next", [row({ t: n.t, c: "#F2B33D" }, n.when, (STOPS.some((s) => s.id === n.id) ? [["hl-walk", "Follow " + guide(you), () => { close(); follow(); }]] : []).concat([["hl-play go", n.go, () => openGame(n.id, n.open)]]))]).classList.add("next");   // its display went up only if there was one when the hall opened
-        for (const name of ["Skill games", "Board games"]) part(name, STOPS.filter((s) => isGame(s) && WHERE[s.id] === name).map((s) => { const i = o.facts(s.id), due = (i.facts.find(([k]) => k === "From your teacher") || [])[1]; return row(s, (due ? "From your teacher: " + due : i.tag) + (s.id === o.pick() ? ", today's pick" : ""), [walk(s.id), ["hl-play", "Play", () => openGame(s.id, s.id === "blitz" ? i.go.length - 1 : 0)]]); }));
+        for (const [g, { t }] of Object.entries(GROUPS)) part(t, STOPS.filter((s) => isGame(s) && s.g === g).map((s) => { const i = o.facts(s.id), due = (i.facts.find(([k]) => k === "From your teacher") || [])[1]; return row(s, (due ? "From your teacher: " + due : i.tag) + (s.id === o.pick() ? ", today's pick" : ""), [walk(s.id), ["hl-play", "Play", () => openGame(s.id, s.id === "blitz" ? i.go.length - 1 : 0)]]); }));
         part("More games", (o.more ? o.more() : []).map((g) => row({ t: g.t, c: "#2FA9C6" }, g.tag, [["hl-play", "Play", () => { if (dead || away || !hall || hall.inside) return; const go = () => { if (!dead && !away && hall && !hall.inside) g.go(); }; close(); if (backing()) after(go); else go(); }]])));   // no machine to walk to: they open on the page, and the hall comes back after
         const OPEN = { work: ["view", "work"], path: ["view", "path"], light: ["walk"], stats: ["view", "stats"], store: ["store"], me: ["studio", 0], style: ["studio", "looks"] };
         for (const [name, ids] of PLACES) if (name === "Wardrobe" && you && you.shut) { if (STOPS.some((s) => s.id === "ward")) part(name, [row(stop("ward"), "Closed for now", [])]); } else part(name, (name === "Wardrobe" ? RACKS.filter((s) => here(s.id)) : [...STOPS, ...ROOMS.coast.stops.filter((s) => here(s.id))]).filter((s) => ids.includes(s.id)).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id)).map((s) => row(s, brief(s.id, you, o.tg()), [walk(s.id)].concat(
