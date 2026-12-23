@@ -353,7 +353,7 @@ export function makeArcade(ctx) {
             const w = boards.words(id); return { tag: "Board game", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
         },
         left(why) {
-            hall = null; earned = 0; hallMsg = HALL_LEFT[why] || ""; if (why === "slow") ls.set(HALL_REST, Date.now()); if (over) return;
+            hall = null; earned = 0; hallMsg = HALL_LEFT[why] || ""; if (why === "slow") ls.set(HALL_REST, Date.now()); if (over) return; if (!why && ctx.out && !api.inGame()) { ctx.out(); return; }   // Dec 23: out of the hall is back in the main lobby
             ctx.redraw(); if (api.inGame()) return; window.scrollTo(0, hallY); const b = document.querySelector(".ar-walk"); if (b) b.focus({ preventScroll: true }); if (ctx.news) setTimeout(() => { if (!over && !api.inGame()) ctx.news(); }, 0);   // not over a game that is opening right now (the 3D stopped on the way in)
         },
     };
@@ -757,6 +757,9 @@ export function makeArcade(ctx) {
         shut: closeHall,
         /** Back into the hall, at the place they left it from. */
         walk: (at) => walkAround(at), canWalk: hallOk,
+        /** Dec 23, from the main lobby: join the class game that is open now -> "" when they are in, else why not. together: in it, from the waiting page to the score. */
+        async joinClass() { for (let i = 0; T.busy && i < 40; i++) await new Promise((ok) => setTimeout(ok, 100)); await tgCheck(true); return T.joined || T.armed ? "" : T.msg || "That class game just closed."; },
+        together: () => T.joined || T.armed || blitz.tg(),
         /** Dec 22: this student is done here (signed out, or someone else signed in). Nothing more is sent from this one; what is kept waits for their next visit. */
         stop() { closeHall(); depth.stop(); stopSolo(); over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },
     };

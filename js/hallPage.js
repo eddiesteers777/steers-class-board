@@ -41,7 +41,7 @@ export function makeHall(o) {
     const pkey = el("kbd", null, "E"), pw = el("span"), pname = el("b"), pverb = el("span"); pkey.setAttribute("aria-hidden", "true"); pw.append(pname, pverb); prompt.append(pkey, pw);
     const title = el("h1", null, "Arcade hall"), brand = el("div", "hl-brand"), logo = el("img"), bw = el("div"); logo.src = "brand/logo.svg"; logo.alt = ""; bw.append(title, el("span", null, [o.nm, o.per ? o.per + " period" : ""].filter(Boolean).join(", "))); brand.append(logo, bw);
     const sheetBtn = (cls, words, k) => { const b = btn(cls, words, () => sheet(k, b)); b.dataset.sheet = k; b.setAttribute("aria-expanded", "false"); return b; };
-    tools.append(btn("hl-tool", "Leave", () => leave("")), sheetBtn("hl-tool", "Comfort", "comfort"), sheetBtn("hl-tool first", "Game list", "list")); tools.firstChild.setAttribute("aria-label", "Leave the hall. Back to the Arcade page"); top.append(brand, tools);
+    tools.append(btn("hl-tool", "Leave", () => leave("")), sheetBtn("hl-tool", "Comfort", "comfort"), sheetBtn("hl-tool first", "Game list", "list")); tools.firstChild.setAttribute("aria-label", "Leave the hall"); top.append(brand, tools);
     load.setAttribute("role", "status"); ui.append(top, note, tip, pad, prompt, load, panel, sheetEl); root.append(stage, blinkEl, el("div", "hl-vig"), skip, ui, el("div", "hl-beam"), tag, wait, live);
 
     let hall = null, board = null, seenBoard = "", dead = false, away = false; const machine = makeCabPlay({ calm: () => root.classList.contains("calm") });

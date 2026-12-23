@@ -328,6 +328,8 @@ export function makeBlitz(ctx) {
         waitingTg: () => !!(B && B.tg && B.step === "run" && !B.t0),
         view: () => (!B ? null : B.step === "pick" ? pick() : B.step === "run" ? run() : B.step === "fix" ? fix() : over()),
         active: () => !!B,
+        /** Is it the class game (its countdown, its minute or its score)? Dec 23: a closed Arcade door leaves that one alone. */
+        tg: () => !!(B && B.tg && !B.duel),
         running: () => !!(B && B.step === "run"),
         stop,
         bestOf,

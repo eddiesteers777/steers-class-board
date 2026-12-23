@@ -55,3 +55,8 @@ export const calledIn = (teach, per) => !!(teach && teach.doorWas && teach.doorW
 /** "Bring the class in" lasts this long: a Chromebook opened later isn't carried off by an old tap. */
 export const BRING_MS = 3 * 60e3;
 export function bringOf(teach, per, t) { const b = teach && teach.bring && teach.bring[per]; return b && typeof b === "object" && typeof b.k === "string" && t - (+b.at || 0) < BRING_MS ? { k: b.k, at: +b.at } : null; }
+
+/* A door closing on a student mid-game keeps what they had: their page hears about it within about 20 seconds and sends the round. */
+export const GRACE_MS = 5 * 60e3;
+export function shutTimes(teach, per, was, is, t) { const all = Object.assign({}, teach && teach.shutAt), mine = Object.assign({}, all[per]); for (const k of DOORS) { if (is[k]) delete mine[k]; else if (was[k]) mine[k] = t; } all[per] = mine; return all; }
+export const justShut = (teach, per, k, t) => { const at = teach && teach.shutAt && teach.shutAt[per] && +teach.shutAt[per][k]; return at > 0 && t - at >= 0 && t - at < GRACE_MS; };

@@ -35,9 +35,15 @@ export function demoBoard(me, day) {
 }
 /** The same student before their latest lock and their last 120 XP (?demo&away shows what changed). */
 export function demoBefore() { const m = demoMe(); m.xp = 140; m.t["8.5"].m = ""; m.b = []; return m; }
+/** A made-up week for the main lobby's board: always a Tuesday, with a quiz on Thursday. */
+function demoWeek() {
+    const d = (l, tag, steps, lt, note) => ({ d: "", l, tag: tag || "", off: false, lt: lt || "", steps: steps || [], note: note || "" });
+    const days = [d("Find unit rates", "", ["Bell ringer", "Guided notes", "Partner practice"], "I can find a unit rate."), d("Unit rates from tables and graphs", "", ["Bell ringer", "Guided notes: unit rates", "Partner practice", "Exit ticket"], "I can find the unit rate from a table or graph.", "Quiz on Thursday: unit rates"), d("Compare two rates", "", ["Bell ringer", "Stations"], "I can compare two rates."), d("Unit rate quiz", "Quiz", ["Quiz", "Fact Blitz"], "I can show what I know about unit rates."), d("Fix it Friday", "", ["Corrections", "Arcade"], "I can fix my mistakes.")];
+    ["Mon", "Tue", "Wed", "Thu", "Fri"].forEach((x, i) => { days[i].d = x; }); return { id: "demo", monday: "2027-01-11", dates: "", days, h: "2027-01-11:3Q", demoDay: "2027-01-12" };
+}
 export function demoHub() {
     return {
-        nm: "Avery B.", per: "1st", cls: "8th", uid: "", view: "path",
+        nm: "Avery B.", per: "1st", cls: "8th", uid: "", view: "lobby", ag: demoWeek(), seen: "",
         // Dec 17: made-up tokens, so the Store shows things bought, worn and still to save for
         tk: { n: 42, e: 87, own: ["ti-ninja", "au-glow", "pe-slime"], on: { ti: "ti-ninja", pe: "pe-slime" },
             h: [[at(0), 10, "boss", ""], [at(0), 4, "pb", "2"], [at(-1), 5, "good", "Exponent rules exit ticket"], [at(-2), 5, "give", "Helping others"], [at(-3), 5, "up", "Scientific notation check"], [at(-5), 10, "welcome", ""]] },

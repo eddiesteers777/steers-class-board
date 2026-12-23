@@ -1,0 +1,98 @@
+/* Anchor Board — the Student hub's main lobby (js/lobbyPage.js), Dec 23 2026. It wears the Arcade hall's looks (css/hall.css): dark navy glass, sky hairline,
+   amber for "do this". .flat: the plain page (Simple view, or until the room is up). .three: over the 3D room. .over: the buttons lie on the 3D doors. */
+.lb{--gap:14px}
+.lb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.lb::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 0%,#18346D,#0A1838 45%,#050C1F)}
+.lb-stage{position:absolute;inset:0;opacity:0;transition:opacity .5s}.lb.three .lb-stage{opacity:1}
+.lb-c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lb .lb-ui{display:flex;flex-direction:column}.lb-ui>.hl-top{flex:none}
+.lb .hl-note{top:calc(70px + var(--st));right:auto;left:50%;max-width:calc(100% - 32px);padding:11px 20px}.lb .hl-note:not(.off){transform:translateX(-50%)}
+.lb-in{flex:1;min-height:0;display:grid;gap:var(--gap);align-content:start}
+.lb-today{border:2px solid rgba(242,179,61,.65);border-radius:18px;padding:14px 18px;background:rgba(5,15,42,.55)}
+.lb-today h2{font-size:1.45rem;font-weight:800;margin:4px 0 8px}.lb-today ol{margin:0;padding-left:22px;color:#E4ECF8;display:grid;gap:3px}
+.lb-today .lb-note{margin-top:10px;font-weight:700;color:var(--am)}
+.lb-week{display:grid;gap:var(--gap);align-content:start}.lb-wkb{display:grid;gap:8px}
+.lb .lb-wk{display:grid;gap:6px}.lb-wk li{display:grid;grid-template-columns:50px 1fr auto;gap:10px;align-items:center;min-height:46px;padding:5px 14px;border-radius:12px;background:rgba(5,15,42,.6);border:1px solid transparent;font-weight:600;line-height:1.2}
+.lb-wk li b{font:800 1.05rem/1 var(--show);color:var(--sky)}.lb-wk li.on{background:rgba(242,179,61,.16);border-color:rgba(242,179,61,.75)}.lb-wk li.on b{color:var(--am)}.lb-wk li.past{opacity:.72}.lb-wk li.none span{color:var(--soft)}
+.lb-tag{background:#C73A34;color:#fff!important;font-weight:800;border-radius:9px;padding:5px 10px;font-size:.9375rem;line-height:1}
+.lb .lb-more{display:none;align-items:center;justify-content:center;gap:9px;background:rgba(185,211,238,.1);border:1px solid var(--line);border-radius:14px;font-weight:600;padding:0 14px}
+
+.lb-ask{display:grid;gap:10px;background:rgba(8,27,69,.97);border:1px solid var(--line);border-top:5px solid var(--am);border-radius:20px;padding:18px 22px 20px;align-content:start}
+.lb-ask h2{font-size:1.75rem;font-weight:800}.lb-ask .hl-tag{color:var(--am)}
+.lb-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:8px}.lb-picks{display:grid;gap:8px}
+.lb .lb-ask button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:60px;border-radius:14px;background:rgba(185,211,238,.13);border:1px solid var(--line);font:800 1.15rem/1.15 var(--show);padding:6px 4px;text-align:center}
+.lb .lb-picks button{min-height:54px;font-size:1.06rem;padding:8px 14px}
+.lb .lb-ask button.no{opacity:.45;cursor:default;text-decoration:line-through}.lb .lb-ask button.yes{background:#1F8A50;border-color:#46D08A;opacity:1}.lb-ask button:disabled{cursor:default}
+.lb-days button.yes svg{width:18px;height:18px;margin-right:-3px}
+.lb-said{min-height:2.9em;color:#E4ECF8}.lb.nope .lb-said{color:#fff;font-weight:700}
+.lb.nope:not(.calm) .lb-days,.lb.nope:not(.calm) .lb-picks{animation:lb-no .34s}
+@keyframes lb-no{25%{transform:translateX(-7px)}60%{transform:translateX(6px)}85%{transform:translateX(-3px)}}
+
+.lb .lb-go{display:flex;align-items:center;justify-content:center;gap:13px;background:var(--am);color:#1B1300;border-radius:18px;min-height:64px;padding:0 30px;font:800 1.35rem/1.1 var(--show);box-shadow:inset 0 -4px 0 rgba(120,72,0,.34),0 14px 40px rgba(2,6,20,.5)}
+.lb-go svg{width:26px;height:26px;stroke-width:2.6}.lb-go:disabled{opacity:.7}
+
+.lb-doors{display:grid;gap:10px}
+.lb .lb-door{display:flex;align-items:center;gap:13px;min-height:64px;border-radius:16px;border:1px solid var(--line);border-left:6px solid var(--c);background:rgba(5,15,42,.74);padding:8px 14px;text-align:left}
+.lb-door svg{color:var(--c);width:26px;height:26px}.lb-door b{display:block;font:800 1.14rem/1.15 var(--show)}.lb-door small{display:block;font-size:.9375rem;line-height:1.2;color:var(--soft)}
+.lb .lb-door.shut{border-left-color:#7F93B5;background:rgba(5,15,42,.5)}.lb-door.shut svg{color:#A9BAD6}.lb-door.shut b{color:var(--soft)}
+.lb .lb-board,.lb .lb-back{display:none}
+@media(hover:hover){.lb .lb-door:hover{border-color:rgba(185,211,238,.7);border-left-color:var(--c)}.lb .lb-door.shut:hover{border-left-color:#7F93B5}.lb .lb-go:hover{background:#FFC65A}.lb .lb-ask button:not(:disabled):hover{border-color:#fff;background:rgba(185,211,238,.22)}}
+
+/* ---------- the plain page ---------- */
+.lb.flat .lb-ui{overflow:auto;transition:opacity .3s}.lb.flat .hl-ui::before{display:none}
+.lb.flat .lb-in{width:100%;max-width:1080px;margin:0 auto;padding:22px 0 24px;flex:none}
+@media(min-width:44.01em) and (min-aspect-ratio:1/1){
+.lb.flat .lb-in{grid-template-columns:1fr 1fr;gap:18px}.lb.flat .lb-week{grid-column:1/-1;grid-template-columns:1.15fr 1fr;gap:18px}.lb.flat .lb-today{align-self:stretch}
+.lb.flat .lb-ask,.lb.flat .lb-go,.lb.flat .lb-doors{grid-column:1/-1}.lb.flat .lb-ask{max-width:640px;width:100%;margin:0 auto}
+.lb.flat .lb-doors{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.lb.flat .lb-ask{order:-1}.lb.flat .lb-go{order:-1}}
+/* while the 3D is on its way the plain page is already there to use; its words come in softly */
+.lb.flat.making .lb-in{animation:lb-in .5s .25s both}@keyframes lb-in{0%{opacity:0}}
+.lb.calm .lb-in{animation:none!important}
+
+/* ---------- over the room, wide: the board in the room shows the week, the buttons lie on the doors ---------- */
+.lb.over .lb-in{display:block}
+.lb.over .lb-week{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lb.over .lb-ask{position:absolute;right:max(28px,env(safe-area-inset-right,0px));top:76px;bottom:16px;margin-block:auto;height:fit-content;max-height:calc(100% - 92px);overflow:auto;width:min(24rem,36%);box-shadow:0 18px 50px rgba(2,6,20,.5)}
+.lb.over .lb-go{position:absolute;left:50%;bottom:calc(22px + var(--sb));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px)}.lb.over .lb-go:active{translate:0 2px}
+.lb.over .lb-doors{display:block}
+.lb.over .lb-door{position:absolute;display:block;padding:0;min-height:0;border:0;background:none;border-radius:18px;transition:box-shadow .18s,background .18s}.lb.over .lb-door>*{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lb.over .lb-board{display:block;position:absolute;background:none;border-radius:20px;transition:box-shadow .18s}
+@media(hover:hover){.lb.over .lb-door:hover{background:none;box-shadow:0 0 0 3px var(--c),0 0 46px -6px var(--c)}.lb.over .lb-door.shut:hover{box-shadow:0 0 0 3px #7F93B5}.lb.over .lb-board:hover{box-shadow:0 0 0 3px rgba(185,211,238,.75)}}
+.lb.over .lb-back:not([hidden]){display:block;position:absolute;left:50%;bottom:calc(22px + var(--sb));transform:translateX(-50%);min-height:52px;font-size:1.06rem}
+.lb.over[data-mode=board] .lb-go{display:none}
+
+/* ---------- over the room, tall (a phone, or a Chromebook held up): a sheet at the bottom ---------- */
+.lb.three:not(.over) .lb-in{position:absolute;left:0;right:0;bottom:0;max-height:calc(100% - 210px);overflow:auto;overscroll-behavior:contain;background:rgba(8,27,69,.97);border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(18px + var(--sb)) max(16px,env(safe-area-inset-left,0px));gap:12px;flex:none}
+.lb:not(.over) .lb-go{order:-1}.lb.three:not(.over) .lb-go,.lb.flat .lb-go{width:100%}
+@media(max-aspect-ratio:1/1),(max-width:44em){
+.lb .lb-more{display:flex}.lb[data-mode=ask] .lb-more{display:none}
+.lb[data-mode=ask] .lb-today,.lb:not([data-mode=ask]):not(.whole) .lb-wkb{display:none}.lb.live:not(.whole):not([data-mode=ask]) .lb-today ol{display:none}
+.lb-wk li{min-height:42px;padding:4px 12px;grid-template-columns:44px 1fr auto}
+.lb .lb-ask{padding:14px 16px;border-top-width:4px}.lb-ask h2{font-size:1.45rem}.lb-said{font-size:.9375rem;min-height:1.45em}.lb .lb-ask button{min-height:54px}
+.lb-doors{grid-template-columns:1fr 1fr}.lb .lb-door{padding:8px 10px;gap:9px;min-height:60px;border-left-width:5px}.lb-door b{font-size:1.04rem}.lb-door small{font-size:.84rem}.lb-door svg{width:22px;height:22px}
+.lb-today h2{font-size:1.22rem}.lb-today{padding:11px 14px}
+.lb.flat .lb-in{padding-top:14px;gap:12px}
+.lb .hl-tools .hl-tool{padding:0 13px;font-size:.9375rem}
+.lb .hl-brand span{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}
+
+/* ---------- on the way out ---------- */
+.lb.going .lb-in,.lb.going .hl-top,.lb.going .lb-back{opacity:0;transition:opacity .25s;pointer-events:none}
+.lb.three.fade .lb-stage{opacity:0;transition:opacity .42s}
+.lb-cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:radial-gradient(120% 90% at 50% 0%,#18346D,#0A1838 45%,#050C1F);font:700 1.25rem/1.2 var(--show)}
+.lb-cover .hb-spin{display:block}.lb.bye{opacity:0;transition:opacity .22s;pointer-events:none}
+body:has(>.lb) .hb-pv{position:fixed;left:0;right:0;top:0;z-index:56;margin:0}body:has(>.hb-pv)>.lb{top:36px}
+@media(prefers-reduced-motion:reduce){.lb *{transition:none!important;animation:none!important}}
+
+/* the way back to the lobby from every other page of the hub (js/hub.js) */
+.hb-lobbyback{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 18px 4px 14px;border-radius:99px;border:1px solid rgba(185,211,238,.5);background:rgba(255,255,255,.1);color:#fff;font-weight:800;font-size:1rem}
+.hb-lobbyback svg{width:20px;height:20px;flex:none;color:var(--amber);fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media(hover:hover){.hb-lobbyback:hover{background:rgba(255,255,255,.18);border-color:#fff}}
+.hb-backs{display:flex;flex-wrap:wrap;gap:8px}
+
+/* the teacher is bringing the class in: three seconds, over whatever is up */
+.lb-bring{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;display:flex;align-items:center;gap:20px;width:max-content;max-width:calc(100vw - 32px);padding:22px 30px 22px 22px;border-radius:24px;background:#0A1F4C;border:2px solid #F2B33D;color:#F8F6F0;box-shadow:0 0 0 100vmax rgba(3,10,28,.62),0 24px 70px rgba(2,6,20,.6);font:600 1.06rem/1.35 "Instrument Sans",system-ui,sans-serif}
+.lb-bring>b{display:grid;place-content:center;flex:none;width:76px;height:76px;border-radius:50%;background:#F2B33D;color:#1B1300;font:800 2.6rem/1 "Bricolage Grotesque","Instrument Sans",sans-serif}
+.lb-bring p{margin:0 0 4px;font:800 1.45rem/1.15 "Bricolage Grotesque","Instrument Sans",sans-serif;text-wrap:balance}.lb-bring span{color:#C6D6EC}
+/* a big board across the room: the words over the 3D grow with it */
+@media(min-width:1700px) and (min-height:820px){.lb.over .hl-top,.lb.over .lb-ask,.lb.over .lb-go,.lb.over .lb-back,.lb .hl-note{zoom:1.3}.lb.over .lb-ask{width:min(24rem,28%)}}

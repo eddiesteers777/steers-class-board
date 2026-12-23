@@ -469,8 +469,8 @@ export function makeHub(store, opts = {}) {
             if (x.t === 1) return { ok: true, xp: 0, t: 1 };   // Dec 18: the teacher's rounds count for nothing (no XP, boss hits, tokens or boards)
             const sent = K.cleanRuns(d.runs), sentFb = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
             if (!sent.length && !sentFb.length) no("invalid-argument", "Nothing to save.");
-            // the teacher turned the Arcade off for this period: its rounds count for nothing. My Path (Dec 22) has its own switch.
-            const tcs = await teachDocOf(x.uid), on = K.arcOn(tcs, x.per), pOn = K.pathOn(tcs, x.per), runs = sent.filter((r) => (r.g === "path" ? pOn : on)), blitz = on || (sentFb.length && ranTogether(await goOf(x.uid, x.per, 5e3).catch(() => null), x.nm)) ? sentFb : [];   // Dec 23: with the Arcade's door closed, a class game run still counts
+            // the teacher turned the Arcade off for this period: its rounds count for nothing (a round that was going as the door closed still does, for a few minutes). My Path (Dec 22) has its own switch.
+            const tcs = await teachDocOf(x.uid), on = K.arcOn(tcs, x.per) || L.justShut(tcs, x.per, "arc", now()), pOn = K.pathOn(tcs, x.per) || L.justShut(tcs, x.per, "mp", now()), runs = sent.filter((r) => (r.g === "path" ? pOn : on)), blitz = on || (sentFb.length && ranTogether(await goOf(x.uid, x.per, 5e3).catch(() => null), x.nm)) ? sentFb : [];   // Dec 23: with the Arcade's door closed, a class game run still counts
             if (!runs.length && !blitz.length) return { ok: true, xp: 0, off: true };
             await mustBeOpen(x.uid, K.HOURS.grace);   // Dec 17: outside hub hours the rounds stay on the Chromebook (a game finished just after closing still saves)
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
@@ -762,7 +762,7 @@ export function makeHub(store, opts = {}) {
             if (typeof d.all !== "boolean" && !L.DOORS.some((k) => typeof d[k] === "boolean")) no("invalid-argument", "Pick a door.");
             const rec = "hubTeach/" + uid, go = goPath(uid, d.per), out = await store.many(async (tx) => {
                 const cur = await tx.get(rec), g = await tx.get(go), nx = d.all === false ? L.shutAll(cur, d.per) : d.all === true ? L.openAgain(cur, d.per) : L.setDoors(cur, d.per, d), was = L.doorsOf(cur, d.per), is = L.doorsOf(nx, d.per);
-                tx.set(rec, Object.assign(nx, { doorAt: now() })); if (was.wd !== is.wd || (g && typeof g.wd === "boolean" && g.wd !== is.wd)) tx.set(go, Object.assign({}, g || {}, { wd: is.wd }));   // open pages in the Wardrobe hear about it from the class-game document, as before
+                tx.set(rec, Object.assign(nx, { doorAt: now(), shutAt: L.shutTimes(cur, d.per, was, is, now()) })); if (was.wd !== is.wd || (g && typeof g.wd === "boolean" && g.wd !== is.wd)) tx.set(go, Object.assign({}, g || {}, { wd: is.wd }));   // open pages in the Wardrobe hear about it from the class-game document, as before
                 return { d: is, all: L.calledIn(nx, d.per) };
             });
             cache.delete(rec); cache.delete(go); return out;

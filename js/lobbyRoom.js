@@ -137,7 +137,7 @@ export async function openLobby(canvas, o) {
     const ease = (u) => u * u * u * (u * (u * 6 - 15) + 10), mix = (a, b, k) => a + (b - a) * k;
     function frame(ms) {
         raf = 0; if (dead) return; raf = requestAnimationFrame(frame); if (document.hidden || !W) { last = 0; return; }
-        const idle = !go && !dirty; if (idle && (o.calm || ms - drawn < 48)) return;   // standing still: about 20 pictures a second for the pet, none with less motion
+        const idle = !go && !dirty; if (idle && (o.calm || !pet || ms - drawn < 48)) return;   // standing still: about 20 pictures a second for the pet; none without one, or with less motion
         const dt = last ? Math.min(0.1, (ms - last) / 1000) : 0.016, gap = last ? ms - last : 0; last = ms; step(dt); if (go && gap) { sum += gap; n++; if (n === 12) { const f = sum / n; n = sum = 0; if (f > 70) slower(); } }
     }
     /** Too slow while moving: first a softer picture, then no reflections, then the plain page. */
