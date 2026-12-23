@@ -13,7 +13,7 @@
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat, sheet, stand, halos } from "./hallKit.js?v=4";
-import { air, lands, glowing, painted, heaven, water, pools, ray, LAMPS } from "./path3d.js?v=3";
+import { air, lands, glowing, painted, heaven, water, LAMPS } from "./path3d.js?v=3";
 import * as I from "./pathIsles.js?v=3";
 import { onWalk, HOME_R, WALK_W } from "./pathMap.js?v=1";
 import { AT, LONG, PIER, REST, WALKS, LANTERNS, LINE, longOf, along, sea as toSea, hall as toHall, shore, around } from "./coastMap.js?v=1";
@@ -23,6 +23,24 @@ import { slab, bulb } from "./hallShapes.js?v=3";
 import { makeCrew } from "./hallCrew.js?v=4";
 const { rgb, tint, light, dark, mul, tube, lathe, ell, ring, surf, place, turned, merge, WORLD, TAU, D2R, smooth, clamp, mixN } = G;
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', GOLD = rgb("#F2B33D"), WOOD = rgb("#9A6B45"), CREAM = rgb("#FFF1CF"), WARM = rgb("#FFC766");
+
+/** The picture of the lighthouse's room, or null when it doesn't come soon: nobody waits at the door for it. */
+const photo = () => new Promise((done) => { const m = new Image(), late = setTimeout(() => done(null), 2500); m.onload = () => { clearTimeout(late); done(m); }; m.onerror = () => { clearTimeout(late); done(null); }; m.src = new URL("../art/hall/lighthouse.webp?v=1", import.meta.url).href; });
+
+/* The two below look the same as My Path's own (js/path3d.js), which keeps them to itself. */
+/** Soft round lights lying on the water and the sand, n of them: set(i, x, z, how wide, color), then done(). */
+function pools(T, n) {
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, -1, 0, -1, 1, 0, -1], 3)); g.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]);
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: "varying vec2 p;varying vec3 q;void main(){p=uv*2.-1.;q=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 p;varying vec3 q;void main(){float r=length(p);if(r>1.)discard;gl_FragColor=vec4(q*pow(1.-r,1.8),1.);\n#include <colorspace_fragment>\n}" });
+    const x = new T.InstancedMesh(g, m, n); x.frustumCulled = false; x.renderOrder = -4; const M = new T.Matrix4(), c = new T.Color();
+    return { x, set(i, px, pz, s, col) { M.makeScale(s, 1, s); M.setPosition(px, I.SEA + 2, pz); x.setMatrixAt(i, M); x.setColorAt(i, c.setRGB(...col)); }, done() { x.instanceMatrix.needsUpdate = true; x.instanceColor.needsUpdate = true; }, end() { g.dispose(); m.dispose(); x.dispose(); } };
+}
+/** The lighthouse's beam: two long soft wedges from its light room. Turn x round; m.uniforms.k is how bright. */
+function ray(T) {
+    const g = new T.BufferGeometry(), L = 2600, P = [], U = [], w = 330; for (const s of [1, -1]) for (const up of [0, 1]) { const a = up ? [0, 1] : [1, 0]; P.push(0, 0, 0, s * L, a[1] * w, a[0] * w, s * L, -a[1] * w, -a[0] * w); U.push(0, 0.5, 1, 0, 1, 1); } g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2));
+    const m = new T.ShaderMaterial({ uniforms: { k: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: "varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 p;uniform float k;void main(){float e=1.-abs(p.y-.5)*2./max(p.x,.02);if(e<0.)discard;gl_FragColor=vec4(vec3(1.,.8,.45)*k*e*pow(1.-p.x,1.5),1.);\n#include <colorspace_fragment>\n}" }), x = new T.Mesh(g, m); x.position.y = 676; x.frustumCulled = false; x.renderOrder = 6;
+    return { x, m, end() { g.dispose(); m.dispose(); } };
+}
 
 export async function openCoast(T, o) {
     const scene = new T.Scene(), world = new T.Group(), A = air(), matL = lands(A), matG = glowing(A), ends = [() => { matL.dispose(); matG.dispose(); }], { C, calm, rest } = o, walk = (o.you && o.you.walk) || {}, lampsOf = (c) => clamp(Math.round(+(walk.lamps || {})[c] || 0), 0, 3);
@@ -37,7 +55,7 @@ export async function openCoast(T, o) {
         const home = I.lighthouse(HOME_R, [...map.cats.map((c) => ({ yaw: c.yaw, tint: c.tint, lit: c.codes.reduce((n, k) => n + lampsOf(k), 0) / (c.codes.length * 3) })), { yaw: 0, tint: "#F2B33D", lit: 1 }]); add(home.land, matL); add(home.glow, matG); solid.push(...home.solid); await rest();
         home.bowls.forEach((b, k) => { const c = rgb(map.cats[k] ? map.cats[k].tint : "#F2B33D"); shines.push([b[0], b[1], b[2], 60 + 100 * b[3], mul(c, 0.2 + 0.25 * b[3]), 27]); lights.push([b[0], 74, b[2], 0.25 + 0.6 * b[3]]); });
         lights.push([0, 74, -236, 0.36]); shines.push([0, 62, -178, 210, mul(WARM, 0.36)]);   // the light out of its open door
-        // its way in, for somebody who walks right up to it: two columns under a little roof, steps, a lamp on each side, and the stairs you can see inside
+        // its way in, for somebody who walks right up to it: two columns under a little roof, steps, a lamp on each side, and the real room to be seen through it
         {
             const f = flat(), star8 = flat(), roof = rgb("#0F2C66"), white = rgb("#D3DAEC"), stone = tint(rgb("#6F7FA6"), CREAM, 0.42);
             for (const s of [1, -1]) {
@@ -55,7 +73,7 @@ export async function openCoast(T, o) {
         for (const w of WALKS) { const q = I.boardwalk((k) => onWalk(w, k), longOf(w), WALK_W, true, "#FFD98A"); put("land", ...q.land); put("glow", ...q.glow); } await rest();
         const gaps = { rest: [], pier: [0] }; for (const w of WALKS) for (const [e, q] of [[w.a, REST], [w.b, REST], [w.b, PIER]]) if (Math.hypot(e[0] - q.x, e[1] - q.z) < q.r) gaps[q.cat].push(Math.atan2(e[0] - q.x, -(e[1] - q.z)));   // where a rope would be in the way
         for (const q of [PIER, REST]) {
-            const d = I.deck(q.r, "#F2B33D"), a0 = Math.asin((WALK_W + 14) / q.r); put("land", ...d.land.map((g) => place(g, [q.x, 0, q.z]))); put("glow", ...d.glow.map((g) => place(g, [q.x, 0, q.z])));
+            const d = I.deck(q.r, "#F2B33D"), a0 = Math.asin((WALK_W + 14) / q.r); put("land", ...d.land.map((g, i) => place(g, [q.x, i ? -5 : 0, q.z]))); put("glow", ...d.glow.map((g) => place(g, [q.x, 0, q.z])));
             const at = (a, r = q.r - 7) => [q.x + r * Math.sin(a), q.z - r * Math.cos(a)], G2 = gaps[q.cat].map((a) => [a, a === 0 ? 0.74 : a0]).sort((p, r) => p[0] - r[0]);
             G2.forEach(([a, w], i) => { const [b, v] = G2[(i + 1) % G2.length], from = a + w; let to = b - v; while (to < from) to += TAU; const n = Math.max(1, Math.round(((to - from) * q.r) / 62)); for (let k = 0; k <= n; k++) {
                 const u = from + ((to - from) * k) / n, [x, z] = at(u); put("land", tube([[x, I.SEA - 14, z], [x, 34, z]], 4, dark(WOOD, 0.75), { nu: 6, nv: 1 }), ell([x, 35, z], [5, 3, 5], dark(WOOD, 1.1), { nu: 7, nv: 4 }));
@@ -72,11 +90,8 @@ export async function openCoast(T, o) {
         /* ---------- the hall from outside: painted boards, round windows, stripes over the door, and its name in lights ---------- */
         const names = sheet(1024), sign = names.put(1000, 250, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#14387E"); q.addColorStop(1, "#081B45"); g.fillStyle = q; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 176px " + FT; g.shadowColor = "#F2B33D"; for (const b of [54, 22]) { g.shadowBlur = b; g.fillStyle = "#F2B33D"; g.fillText("ARCADE", w / 2, h / 2 + 8); } g.shadowBlur = 0; g.fillStyle = "#FFF3D6"; g.fillText("ARCADE", w / 2, h / 2 + 8); }),
             way = names.put(500, 154, (g, w, h) => { g.fillStyle = "#0B2150"; g.fillRect(0, 0, w, h); g.fillStyle = "#F2B33D"; g.fillRect(0, 0, 14, h); g.fillRect(w - 14, 0, 14, h); g.fillStyle = "#F4F7FB"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 84px " + FT; g.fillText("My Path", w / 2, h / 2 + 4); }),
-            inside = names.put(420, 610, (g, w, h) => {   // a round room, stairs going up round the wall, a lamp
-                const q = g.createRadialGradient(w * 0.5, h * 0.36, 10, w * 0.5, h * 0.42, h * 0.62); [[0, "#FFF6D8"], [0.3, "#FFDD95"], [0.7, "#E89A45"], [1, "#9A4F22"]].forEach(([o, c]) => q.addColorStop(o, c)); g.fillStyle = q; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(122,60,24,.2)"; g.lineWidth = 3; for (let y = 40, r = 0; y < h - 130; y += 44, r++) { g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(w / 2, y + 26, w, y); g.stroke(); for (let x = r % 2 ? 20 : 62; x < w; x += 84) { const d = 26 * (1 - Math.pow((2 * x) / w - 1, 2)) * 0.5; g.beginPath(); g.moveTo(x, y + d); g.lineTo(x, y + d + 44); g.stroke(); } }
-                g.fillStyle = "#7A3E1D"; g.beginPath(); g.ellipse(w / 2, h, w * 0.75, 118, 0, 0, TAU); g.fill(); g.fillStyle = "#17407F"; g.beginPath(); g.ellipse(w / 2, h - 8, w * 0.4, 58, 0, 0, TAU); g.fill(); g.strokeStyle = "#F2B33D"; g.lineWidth = 6; g.beginPath(); g.ellipse(w / 2, h - 8, w * 0.34, 46, 0, 0, TAU); g.stroke();
-                const top = []; for (let i = 0; i < 13; i++) { const x = 30 + i * 32, y = h - 118 - i * 33; top.push([x + 16, y]); g.fillStyle = "#8E4A20"; g.fillRect(x, y + 10, 36, 26); g.fillStyle = "#F0B566"; g.fillRect(x - 3, y, 40, 11); } g.strokeStyle = "#5B2C12"; g.lineWidth = 5; for (const [x, y] of top) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 62); g.stroke(); } g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); top.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x, y - 62)); g.stroke();
-                g.strokeStyle = "#5B2C12"; g.lineWidth = 4; g.beginPath(); g.moveTo(w * 0.36, 0); g.lineTo(w * 0.36, 118); g.stroke(); const l = g.createRadialGradient(w * 0.36, 146, 4, w * 0.36, 146, 120); l.addColorStop(0, "rgba(255,255,240,1)"); l.addColorStop(0.2, "rgba(255,246,205,.75)"); l.addColorStop(1, "rgba(255,240,190,0)"); g.fillStyle = l; g.fillRect(0, 20, w, 260); g.fillStyle = "#F2B33D"; g.beginPath(); g.moveTo(w * 0.36 - 34, 128); g.lineTo(w * 0.36 + 34, 128); g.lineTo(w * 0.36 + 14, 104); g.lineTo(w * 0.36 - 14, 104); g.fill();
+            room = await photo(), inside = names.put(420, 610, (g, w, h) => {   // the room My Path opens in, as it really is (tools/hub/hall/roompic.mjs takes the picture); warm light until it can be had
+                const q = g.createRadialGradient(w * 0.5, h * 0.36, 10, w * 0.5, h * 0.42, h * 0.62); [[0, "#FFF6D8"], [0.25, "#C99A62"], [0.6, "#2A3566"], [1, "#0B1A47"]].forEach(([o, c]) => q.addColorStop(o, c)); g.fillStyle = q; g.fillRect(0, 0, w, h); if (room) g.drawImage(room, 0, 0, w, h);
             }), faces = [];
         { const d = surf(16, 8, (u, v) => [(u - 0.5) * 66, 4 + v * (74 + 22 * Math.cos((u - 0.5) * 3)), 15.4], [1, 1, 1], { round: false, flip: false, keep: "all" }); for (let i = 0; i < d.t.length / 2; i++) { d.t[i * 2] = inside.u0 + (inside.u1 - inside.u0) * (d.p[i * 3] / 66 + 0.5); d.t[i * 2 + 1] = inside.v0 + ((inside.v1 - inside.v0) * (d.p[i * 3 + 1] - 4)) / 96; } faces.push(place(d, [0, 2, -146], turned(WORLD, [0, 180, 0]))); }
         {
@@ -121,8 +136,8 @@ export async function openCoast(T, o) {
 
         /* ---------- the sky and the sea. A little morning comes up behind the lighthouse with every lamp that is lit ---------- */
         const sky = heaven(), sea = water(A), dawn = 0.2 + 0.62 * lit, edge = sky.set(dawn); sky.x.rotation.y = Math.PI / 2; scene.add(sky.x, sea.x); ends.push(sky.end, sea.end); A.fogC.value.setRGB(...edge); sea.u.far.value.setRGB(...edge); sea.u.near.value.setRGB(...G.lerp(rgb("#0D2658"), rgb("#28599C"), 0.15 + dawn * 0.7)); A.fogA.value = 1700; A.fogB.value = 6400;
-        const pool = pools(map.isles.length + LANTERNS.length + 3); { let k = 0; const p = (x, z, r, c) => pool.set(k++, x, z, r, c); p(0, 0, HOME_R * 2.1, mul(GOLD, 0.2 + 0.3 * dawn)); p(0, 20 - LONG, 620, mul(WARM, 0.16)); p(REST.x, REST.z, 250, mul(WARM, 0.1)); map.isles.forEach((i) => p(i.x, i.z, i.r * 2.1, mul(rgb(i.tint), 0.05 + 0.13 * lampsOf(i.code)))); LANTERNS.forEach((l) => p(l.x, l.z, 0.01, [0, 0, 0])); pool.done(); } world.add(pool.x); ends.push(pool.end); const pool0 = map.isles.length + 3;
-        const beam = ray(); world.add(beam.x); ends.push(beam.end); beam.m.uniforms.k.value = 0.34;
+        const pool = pools(T, map.isles.length + LANTERNS.length + 3); { let k = 0; const p = (x, z, r, c) => pool.set(k++, x, z, r, c); p(0, 0, HOME_R * 2.1, mul(GOLD, 0.2 + 0.3 * dawn)); p(0, 20 - LONG, 620, mul(WARM, 0.16)); p(REST.x, REST.z, 250, mul(WARM, 0.1)); map.isles.forEach((i) => p(i.x, i.z, i.r * 2.1, mul(rgb(i.tint), 0.05 + 0.13 * lampsOf(i.code)))); LANTERNS.forEach((l) => p(l.x, l.z, 0.01, [0, 0, 0])); pool.done(); } world.add(pool.x); ends.push(pool.end); const pool0 = map.isles.length + 3;
+        const beam = ray(T); world.add(beam.x); ends.push(beam.end); beam.m.uniforms.k.value = 0.34;
         const star = (() => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([0, 0, 0, 620, 7, 0, 620, -7, 0], 3)); g.setAttribute("color", new T.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 1, 1], 3)); g.setIndex([0, 2, 1, 0, 1, 2]); const m = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }), x = new T.Mesh(g, m); x.visible = false; x.frustumCulled = false; x.renderOrder = -7; scene.add(x); ends.push(() => { g.dispose(); m.dispose(); }); return { x, m, at: 14, k: 9 }; })();
         const shine = halos(shines.length + LANTERNS.length + 1); world.add(shine.x); ends.push(shine.end); const S0 = shines.length;
         // the light on everything: from low on the lighthouse's left, warmer the more is lit. dim(k): how far it is down, for the walk in at the door
