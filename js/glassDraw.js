@@ -54,7 +54,7 @@ function paintOf(ctx, s, box) {
 let grain = null;
 /** The ripple in old glass: a small soft pattern, made once. */
 function ripple(ctx) {
-    if (!grain) { grain = document.createElement("canvas"); grain.width = grain.height = 128; const g = grain.getContext("2d"), R = mix(77); for (let i = 0; i < 70; i++) { const x = R() * 128, y = R() * 128, r = 5 + R() * 16; for (const dx of [-128, 0, 128]) for (const dy of [-128, 0, 128]) { const q = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); const v = R() > 0.5 ? "255,255,255" : "6,14,44"; q.addColorStop(0, "rgba(" + v + ",.16)"); q.addColorStop(1, "rgba(" + v + ",0)"); g.fillStyle = q; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); } } }
+    if (!grain) { grain = document.createElement("canvas"); grain.width = grain.height = 128; const g = grain.getContext("2d"), R = mix(77); for (let i = 0; i < 70; i++) { const x = R() * 128, y = R() * 128, r = 5 + R() * 16, v = R() > 0.5 ? "255,255,255" : "6,14,44"; for (const dx of [-128, 0, 128]) for (const dy of [-128, 0, 128]) { const q = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); q.addColorStop(0, "rgba(" + v + ",.16)"); q.addColorStop(1, "rgba(" + v + ",0)"); g.fillStyle = q; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); } } }
     return ctx.createPattern(grain, "repeat");
 }
 /** One stroke, once, in the pane's units. */

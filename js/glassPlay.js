@@ -76,9 +76,9 @@ export function mountGlass(U, m0) {
         const c = el("canvas", "gpic"), k = Math.min(2, window.devicePixelRatio || 1); c.width = c.height = Math.round(px * k); c.style.width = c.style.height = px + "px"; const g = c.getContext("2d"); let a;
         if (A.MOVES[key]) { const src = own && art.strokes.length ? art : GLYPH, i = src === art ? art.moves.length : 0; a = { moves: (src === art ? art.moves : []).concat([key]), strokes: src.strokes.map((s) => ({ b: s.b, c: s.c, w: s.w, m: s.m | (1 << i), p: s.p })) }; }
         else { const q = A.KEEPS[key]; a = { moves: [], strokes: [{ b: q.br || "p", c: q.col || col, w: 2, m: 0, p: SQUIG }] }; }
-        if (own) D.picture(g, a, c.width, 0.35); else { g.scale(c.width / 1000, c.width / 1000); a.strokes.forEach((s) => D.stroke(g, s, a.moves)); } return c;
+        if (own) D.picture(g, a, c.width, 0.35); else { const z = A.MOVES[key] ? (/[erg]/.test(key) ? 1.7 : 1.25) : 1; g.translate(c.width / 2, c.width / 2); g.scale((z * c.width) / 1000, (z * c.width) / 1000); g.translate(-500 - (/[erg]/.test(key) ? 0 : 0), -500); a.strokes.forEach((s) => D.stroke(g, s, a.moves)); } return c;
     }
-    const small = (key) => { if (!pics.has(key)) pics.set(key, show(key, 34, false)); return pics.get(key); };
+    const small = (key) => { if (!pics.has(key)) pics.set(key, show(key, 40, false)); return pics.get(key); };
 
     /* ---------- the window ---------- */
     /** The rules' state and the drawing agree: the moves won for this window are on it. */
@@ -95,7 +95,7 @@ export function mountGlass(U, m0) {
     const room = () => art.strokes.length < A.STROKES_MAX && A.write(art).length < A.ART_MAX - 560;
 
     function size() {
-        const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; root.classList.toggle("slim", w < 700); root.classList.toggle("flat", h < 480); document.body.style.setProperty("--wkt", Math.round(root.getBoundingClientRect().top) + "px");
+        const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; root.classList.toggle("slim", w < 700 || h > w * 1.15); root.classList.toggle("tall", w >= 700 && h > w * 1.15); root.classList.toggle("flat", h < 480); document.body.style.setProperty("--wkt", Math.round(root.getBoundingClientRect().top) + "px");
         const r = mid.getBoundingClientRect(), F = Math.max(120, Math.floor(Math.min(r.width, r.height))), P = F * D.RING; frame.style.width = frame.style.height = F + "px"; const k = Math.min(2, window.devicePixelRatio || 1), n = Math.round(P * k); if (!n || n === S) return; S = n; kpx = S / 1000; cv.width = cv.height = S; bg = null; dirty = true; draw();
     }
     const canvasOf = (n) => { const c = document.createElement("canvas"); c.width = c.height = n; return c; };
@@ -144,7 +144,7 @@ export function mountGlass(U, m0) {
     let pickFor = "";
     function openPick() {
         const of = S0().of, k = of ? S0().en + of.join() : ""; if (!of) { pick.hidden = true; return; } if (!pick.hidden && pickFor === k) return; pickFor = k; stopStroke(); pick.textContent = ""; pick.hidden = false;
-        const box = el("div", "gpbox"), row = el("div", "gcards"), px = root.classList.contains("slim") || root.classList.contains("flat") ? 84 : 168; box.append(el("h2", null, "Pick a power"), row);
+        const box = el("div", "gpbox"), row = el("div", "gcards"), px = (root.classList.contains("slim") && !root.classList.contains("tall")) || root.classList.contains("flat") ? 84 : 168; box.append(el("h2", null, "Pick a power"), row);
         of.forEach((key, i) => { const q = A.MOVES[key] || A.KEEPS[key], b = btn("gcard" + (q.rare ? " rare" : ""), null, () => take(i)), t = el("span", "gct"); t.append(el("b", null, q.n), el("small", null, q.say), el("em", null, (q.rare ? "Rare. " : "") + (A.MOVES[key] ? "For this window" : "Yours all game"))); b.append(show(key, px, true), t); row.append(b); });
         pick.append(box); pick.focus({ preventScroll: true });
     }
@@ -158,7 +158,7 @@ export function mountGlass(U, m0) {
     const hot = () => S0().ht >= S0().need, ready = () => hot() && !R.cantFire(S0(), A.read(A.write(art)));
     function fireNow(quiet) {
         if (busyFire || (!quiet && !can())) return; stopStroke(); const text = A.write(art); if (R.cantFire(S0(), A.read(text)) === "empty") { say("Draw a little more first, then fire it."); return; }
-        const was = art, l = layerNow(), r = G.happen(["f", text]); if (!r) { say("This window can't be fired yet."); return; } const x = icons(); x.wins = (x.wins || []).concat([text]).slice(-12); art = { moves: [], strokes: [] }; on = 0; past = []; ahead = []; dirty = true; idea = (idea + 1 + Math.floor(Math.random() * 4)) % A.IDEAS.length; x.idea = idea; trace = false; keepArt(); if (quiet) return; G.save();
+        const was = art, l = layerNow(), r = G.happen(["f", text]); if (!r) { say("This window can't be fired yet."); return; } const x = icons(); x.wins = (x.wins || []).concat([text]).slice(-12); art = { moves: [], strokes: [] }; on = 0; past = []; ahead = []; dirty = true; idea = (idea + 1 + Math.floor(Math.random() * 4)) % A.IDEAS.length; x.idea = idea; trace = false; keepArt(); if (quiet) { draw(); paint(); return; } G.save();
         busyFire = true; root.classList.add("glfire"); U.sfx("bonus"); const full = canvasOf(S); D.picture(full.getContext("2d"), was, S, 1, l);
         const endFire = () => { busyFire = false; root.classList.remove("glfire"); root.classList.add("gllit"); U.sfx("win"); showLit(text, r.n, full); };
         anim = { ms: calm() ? 60 : 1700, paint(g, e, u) { g.drawImage(l, 0, 0); const h = Math.min(1, u / 0.62); g.globalCompositeOperation = "lighter"; const q = g.createRadialGradient(S / 2, S * 0.62, 0, S / 2, S * 0.62, S * (0.2 + 0.6 * h)); q.addColorStop(0, "rgba(255,150,50," + 0.85 * h + ")"); q.addColorStop(0.6, "rgba(230,70,30," + 0.5 * h + ")"); q.addColorStop(1, "rgba(120,20,30,0)"); g.fillStyle = q; g.fillRect(0, 0, S, S); g.globalCompositeOperation = "source-over"; if (u > 0.6) { const w = Math.min(1, (u - 0.6) / 0.4); g.globalAlpha = w; g.drawImage(full, 0, 0); g.globalAlpha = 1; const f = Math.max(0, 1 - Math.abs(u - 0.68) / 0.16); g.fillStyle = "rgba(255,246,214," + 0.9 * f + ")"; g.fillRect(0, 0, S, S); } }, done: endFire }; paint(); draw();
@@ -187,7 +187,7 @@ export function mountGlass(U, m0) {
         side.classList.toggle("notime", !(ST.room && ST.room.ends)); set(tmb, G.clockText()); const l = G.leftMs(); tm.classList.toggle("hot", l != null && l < 30000); ideas();
         undoB.disabled = !past.length; redoB.disabled = !ahead.length; binB.disabled = !art.strokes.length; trays();
         const h = hot(); fire.hidden = !h; fire.disabled = busyFire; ask.classList.toggle("ghost2", h); goBox.classList.toggle("off", G.asking || G.over || !lit.hidden); if (!h && !busyFire) set(ask.lastChild, "Answer a question"); else set(ask.lastChild, "Answer another");
-        const nt = art.strokes.length || cur || anim || trace ? "" : s.wn ? "A fresh pane" : "Draw here"; set(note, nt); if (s.of && !G.asking && !G.over && !anim && !busyFire && lit.hidden) openPick(); else if (!s.of) pick.hidden = true;
+        const nt = G.over || art.strokes.length || cur || anim || trace ? "" : s.wn ? "A fresh pane" : "Draw here"; set(note, nt); if (s.of && !G.asking && !G.over && !anim && !busyFire && lit.hidden) openPick(); else if (!s.of) pick.hidden = true;
     }
     function onBoard(d, me) {
         board = d; if (me) rank = 1 + d.kd.filter((r) => r[3] > me[3]).length; const up = (d.gw || []).filter((w) => w[2] === m().no).length; if (upSeen != null && up > upSeen) { say("Your window is up on the board!", "good"); U.sfx("crack"); } upSeen = up; paint();
