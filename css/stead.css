@@ -145,3 +145,5 @@
 .solowb{appearance:none;font:inherit;text-align:left;display:flex;flex-direction:column;gap:6px;padding:20px 20px 22px;border-radius:18px;border:2px solid color-mix(in srgb,var(--blue,#10358A) 30%,transparent);background:color-mix(in srgb,var(--light,#B9D3EE) 26%,#fff);color:var(--navy,#081B45);min-height:120px}
 .solowb b{font-size:1.4rem;font-weight:800}.solowb span{font-size:1.05rem;line-height:1.4}.solowb:hover,.solowb:focus-visible{border-color:var(--amber,#F2B33D);background:#FFF6E2}
 @media (max-width:560px){.soloway{grid-template-columns:1fr}}
+/* Blueprints: the hint sits on its own, above the sheet; on a phone held upright, over the buttons */
+.steadg.prints>.wkhint{position:absolute;z-index:3;left:calc(50% - 182px);top:74px;transform:translateX(-50%);white-space:nowrap;margin:0}.steadg.prints.flat>.wkhint{top:56px}.steadg.prints .sdtag{top:122px}.steadg.prints.flat .sdtag{top:96px}.steadg.prints.slim>.wkhint{left:50%;top:auto;bottom:88px;margin:0;white-space:normal;width:max-content}.steadg.prints.touch.slim>.wkhint{bottom:206px}

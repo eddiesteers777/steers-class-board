@@ -20,13 +20,13 @@
    Dec 23, Blueprints (bp, js/steadDraft.js): math problems whose answer is the build. No crates and no question screen; the
    blocks never run out, digging is instant, and they start in the air in front of the sheet.
 ========================================== */
-import * as R from "./steadCore.js?v=3";
+import * as R from "./steadCore.js?v=4";
 import * as B from "./steadBlocks.js?v=2";
 import * as P from "./steadPlans.js?v=2";
 import * as Q from "./steadWalk.js?v=2";
 import * as Y from "./steadLife.js?v=2";
-import { soloGame, lineIcon } from "./soloGame.js?v=3";
-import { drafting } from "./steadDraft.js?v=2";
+import { soloGame, lineIcon } from "./soloGame.js?v=4";
+import { drafting } from "./steadDraft.js?v=3";
 
 const { W, H, ID, BLOCKS, OPAQUE, SOLID, at, inside, MID, GROUND } = B, LAB = typeof window !== "undefined" && (!!window.__wickLab || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 const SLOTS = 8, REACH = 7, SEND_GAP = 60000, SLOP = 6, WATER = ID.water, LAYER = W * W, CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -78,7 +78,7 @@ export function mountStead(U, m0) {
     const side = el("div", "wkglass wkside"), pts = el("span", "wkpts"), tm = el("span", "wktime"), tmb = el("b", null, ""); tm.append(icon("clock"), tmb); const snd = btn("wksnd", null, () => { U.store.set("mute", U.store.get("mute") === "1" ? "" : "1"); sound(); U.sfx("tap"); }); side.append(pts, tm, snd); if (U.leave) { const x = btn("wksnd", null, () => { save3(); U.leave(); }); x.append(icon("x")); x.title = "Back to the Arcade"; x.setAttribute("aria-label", "Back to the Arcade"); side.append(x); } top.append(mine, val, side);
     const foot = el("div", "wkfoot sdfoot"), hint = el("div", "wkhint"), acts = el("div", "sdacts"), ask = btn("pbtn go wkact", null, () => G.open()), openB = btn("pbtn go wkact sdopen", null, () => openCrate()), show = btn("pbtn ghost wkact sdshow", null, () => sendIt()); hint.setAttribute("role", "status");
     ask.append(icon("ask"), el("span", null, plain ? "Answer for a crate" : "Answer for blocks"), el("kbd", null, "E")); openB.append(icon("crate"), el("span", null, "Open crate"), el("kbd", null, "O")); show.append(icon("send"), el("span", null, "Show the class")); show.title = "Send your island to your teacher, who can put it on the board"; acts.append(openB, ask, show);
-    const belt = el("div", "wkglass sdbelt"); belt.setAttribute("role", "toolbar"); belt.setAttribute("aria-label", "What's in your hand"); foot.append(hint, acts, belt);
+    const belt = el("div", "wkglass sdbelt"); belt.setAttribute("role", "toolbar"); belt.setAttribute("aria-label", "What's in your hand"); foot.append(hint, acts, belt); if (prints) root.append(hint);
     if (prints) bp = drafting({ U, G, S, icon, host: { get a() { return a; }, lay: (l, x) => lay(l, x), burst: (...x) => view && view.burst(...x), paint: () => paint(), done: () => { tool = ""; corner = foot2 = null; undo = []; tellTools(); }, show: (fn) => { fn(a); if (view) { relight(); Q.free(me, a); } }, reset: () => { begin(); if (view) relight(); stand(from); paint(); focus(); } } });
     const tools = el("div", "wkglass sdtools"), tb = (k, label, key, fn) => { const b = btn("sdtool " + k, null, () => { fn(); U.sfx("tap"); focus(); }); b.append(icon(k), el("span", null, label)); b.title = label + (key ? " (" + key + ")" : ""); return b; };
     const fillB = tb("fill", "Fill", "F", () => nextTool()), mirB = tb("mirror", "Mirror", "M", () => setMirror(!mirror)), undoB = tb("undo", "Undo", "Z", () => undoOne()), flyB = tb("wings", "Fly", "Space twice", () => fly(!me.fly)), camB = tb("cam", "View", "V", () => setThird(!third)), lookB = tb("look", "Mouse", "L", () => lock()), topB = tb("above", "Above", "T", () => stand(from === "top" ? "" : "top")); topB.hidden = !bp; tools.append(fillB, mirB, undoB, topB, flyB, camB, lookB);
