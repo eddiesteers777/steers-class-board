@@ -21,5 +21,11 @@ export const SOLO = {
         art: ["art/mast/things.webp?v=1", "art/mast/walls.webp?v=1", "art/modes/storm.webp", "art/modes/arm.webp"],
         now: (S) => ({ v: S.sc, h: S.hi, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
+    glass: {
+        t: "Harbor Glass", tag: "Draw", c: "#54C8FF", d: "Draw a stained glass window. Right answers win powers, colors and brushes.", race: "Five minutes. Right answers and lit windows score.", secs: 300, unit: (n) => n0(n) + " points",
+        load: () => Promise.all([import("./glassCore.js?v=1"), import("./glassPlay.js?v=2")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
+        art: ["art/glass/ring.webp?v=1", "art/glass/wall.webp?v=1"],
+        now: (S) => ({ v: S.sc, h: S.wn, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    },
 };
 export const isSolo = (g) => typeof g === "string" && Object.prototype.hasOwnProperty.call(SOLO, g);
