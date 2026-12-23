@@ -12,9 +12,8 @@
    earned. Dec 18: a Block Drop piece falls one row at a time on its own once it is out (AB.dropFall, about 11 s top to
    bottom, faster each level since Dec 21: AB.dropLevel, a level every 2 rows cleared) and locks where it lands; it pauses while a fresh-grid or celebration card is up and when the tab is hidden.
    The questions still have no clock. Number Merge and Safe Grid wait for the student as before.
-   Dec 23: Number Merge's tiles show equal names of a number (1/2, 0.5, 50%; js/sameValue.js) and Safe Grid never needs a guess.
-   The line under both boards (whyBox) says what just happened in math: the join written out, what proved a square, or why it was
-   a mine. A tap on a tile shows its other names.
+   Dec 23: Safe Grid never needs a guess. The line under it (whyBox) says what just happened in math: what proved a square, or why
+   it was a mine.
 
    Each board is kept in this browser (one per board game) with the questions answered on it, so a student picks up
    where they left off, and a move they earned is never lost. Every 12 questions, and when they leave, the stretch
@@ -25,14 +24,13 @@
    arcadeApply), and the server keeps each board's best (bt; Number Merge sends its biggest tile as a power of 2, so
    2048 is 11). Each mode card shows that best, so it follows the student to any Chromebook.
 
-   makeBoards(ctx) -> { open(board?), words(board), view(), active(), busy(), stop(), saved() }
+   makeBoards(ctx) -> { open(board?), words(board), view(), active(), now(), busy(), stop(), saved() }
    ctx: { key (this browser's storage key), cls, lk(), redraw(), add(run), best(board) (saved + waiting: { b, hi, n, bt }),
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
 import * as A from "./arcadeCore.js?v=4";
 import { rowClear } from "./rowClear.js?v=1";
-import * as AB from "./arcadeBoards.js?v=6";
-import { namesOf, sayName } from "./sameValue.js?v=1";
+import * as AB from "./arcadeBoards.js?v=7";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
@@ -70,7 +68,7 @@ const GAMES = [{ p: "golf", t: "Slope Golf", sym: "m" }, { p: "bridge", t: "Bala
 export const MODES = [
     { m: "classic", t: "Classic", d: "The game the way it plays now.", perk: "" },
     { m: "drop", t: "Block Drop", d: "Each right answer brings a falling piece. Fill rows to clear them. Every 2 rows, the pieces fall faster.", perk: "" },
-    { m: "merge", t: "Number Merge", d: "Each right answer earns " + AB.PER_RIGHT.merge + " slides. Tiles worth the same join, like 1/2, 0.5 and 50%.", perk: "Right on the 1st try: an Undo, save up to 3" },
+    { m: "merge", t: "Number Merge", d: "Each right answer earns " + AB.PER_RIGHT.merge + " slides. Equal tiles join.", perk: "Right on the 1st try: an Undo, save up to 3" },
     { m: "grid", t: "Safe Grid", d: "Each right answer opens a square. A number counts the mines touching it. You never have to guess.", perk: "Right on the 1st try: a Safe Probe, save up to 3" },
 ];
 /** 5 XP a right answer for the two games, 1 for a fact (the Fact Blitz rate). */
@@ -108,14 +106,14 @@ const okPractice = (p) => GAMES.some((x) => x.p === p) || F.isSet(p);
 const ART = {
     classic: '<g fill="#F2B33D"><path d="M60 30l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z"/><path d="M100 22l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z"/><path d="M140 30l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" opacity=".45"/></g>',
     drop: '<g stroke="#06173b" stroke-width="2"><rect x="70" y="72" width="14" height="14" fill="#7FAEDD"/><rect x="84" y="72" width="14" height="14" fill="#7FAEDD"/><rect x="98" y="72" width="14" height="14" fill="#3A7BD5"/><rect x="112" y="72" width="14" height="14" fill="#3A7BD5"/><rect x="70" y="58" width="14" height="14" fill="#7FAEDD"/><rect x="84" y="58" width="14" height="14" fill="#7FAEDD"/><rect x="112" y="58" width="14" height="14" fill="#3A7BD5"/><rect x="126" y="72" width="14" height="14" fill="#2E9A69"/><rect x="98" y="16" width="14" height="14" fill="#F2B33D"/><rect x="98" y="30" width="14" height="14" fill="#F2B33D"/><rect x="112" y="30" width="14" height="14" fill="#F2B33D"/><rect x="126" y="30" width="14" height="14" fill="#F2B33D"/></g><path d="M105 48v6" stroke="#F4F7FB" stroke-width="2" stroke-dasharray="2 3"/>',
-    merge: '<g font-family="Bricolage Grotesque,sans-serif" font-weight="800" text-anchor="middle"><rect x="38" y="28" width="38" height="38" rx="8" fill="#1c3f86"/><text x="57" y="44" fill="#fff" font-size="15">1</text><path d="M49 47.5h16" stroke="#fff" stroke-width="2"/><text x="57" y="62" fill="#fff" font-size="15">2</text><rect x="82" y="28" width="38" height="38" rx="8" fill="#1c3f86"/><text x="101" y="53" fill="#fff" font-size="17">0.5</text><path d="M126 47h14m-5-5 5 5-5 5" stroke="#F2B33D" stroke-width="3" fill="none"/><rect x="146" y="28" width="38" height="38" rx="8" fill="#7FAEDD"/><text x="165" y="55" fill="#081B45" font-size="22">1</text></g>',
+    merge: '<g font-family="Bricolage Grotesque,sans-serif" font-weight="800" text-anchor="middle"><rect x="38" y="28" width="38" height="38" rx="8" fill="#1c3f86"/><text x="57" y="55" fill="#fff" font-size="20">8</text><rect x="82" y="28" width="38" height="38" rx="8" fill="#1c3f86"/><text x="101" y="55" fill="#fff" font-size="20">8</text><path d="M126 47h14m-5-5 5 5-5 5" stroke="#F2B33D" stroke-width="3" fill="none"/><rect x="146" y="28" width="38" height="38" rx="8" fill="#7FAEDD"/><text x="165" y="55" fill="#081B45" font-size="18">16</text></g>',
     grid: '<g font-family="Bricolage Grotesque,sans-serif" font-weight="800" text-anchor="middle" font-size="15"><rect x="64" y="14" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><text x="75" y="31" fill="#7FAEDD">1</text><rect x="89" y="14" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><text x="100" y="31" fill="#5fd39c">2</text><rect x="114" y="14" width="22" height="22" rx="4" fill="#2a5bb8"/><rect x="64" y="39" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><rect x="89" y="39" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><text x="100" y="56" fill="#7FAEDD">1</text><rect x="114" y="39" width="22" height="22" rx="4" fill="#2a5bb8"/><path d="M121 44v12m0-12 9 3-9 3" stroke="#F2B33D" stroke-width="2.4" fill="none"/><rect x="64" y="64" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><rect x="89" y="64" width="22" height="22" rx="4" fill="rgba(185,211,238,.12)"/><text x="100" y="81" fill="#7FAEDD">1</text><rect x="114" y="64" width="22" height="22" rx="4" fill="#2a5bb8"/></g>',
 };
 const artSvg = (k) => '<svg viewBox="0 0 200 96" aria-hidden="true">' + ART[k] + "</svg>";
 export const boardArt = artSvg;   // a board's picture on its machine until the screen runs
 const STATS = {
     drop: (b) => [["Level", AB.dropLevel(b) + " of " + AB.DROP.falls.length], ["Points", b.pts], ["Rows cleared", b.rows], ["Most rows on one grid", b.best]],
-    merge: (b) => [["Level", AB.mergeLevel(b) + " of " + AB.MERGE.ms.length], ["Points", b.pts], ["Best tile", b.best ? b.best + " points" : "–"], ["Undos saved", b.u + " of " + AB.SAVE_MAX]],
+    merge: (b) => [["Level", AB.mergeLevel(b) + " of " + AB.MERGE.ms.length], ["Points", b.pts], ["Best tile", b.best || "–"], ["Undos saved", b.u + " of " + AB.SAVE_MAX]],
     grid: (b) => [["Safe squares", b.safe], ["Open on this board", b.here + " of " + (b.w * b.h - b.m)], ["In a row, no mine", Number.isFinite(b.run) ? b.run : b.here], ["Boards cleared", b.clears]],
 };
 const SCORE = { drop: (b) => [b.pts, "points"], merge: (b) => [b.pts, "points"], grid: (b) => [b.safe, "safe"] };
@@ -125,26 +123,15 @@ const btOf = (m, best) => (m === "merge" ? AB.tilePower(best) : Math.floor(+best
 const btHere = (b) => { const s = AB.summary(b); return s.moves > 0 ? btOf(b.k, s.best) : 0; };
 const BEST_WORDS = {
     drop: (n) => "Best: " + n + (n === 1 ? " row" : " rows") + " on one grid",
-    merge: (n) => "Best tile: " + 2 ** n + " points",
+    merge: (n) => "Best tile: " + 2 ** n,
     grid: (n) => "Best: " + n + " safe " + (n === 1 ? "square" : "squares") + " in a row",
 };
 const HINT = {
     drop: "The piece falls on its own. Keys: ← → slide, ↑ turn, ↓ faster, Space drops it.",
-    merge: "Slide before the bar runs out, or a new tile drops in. Keys: the arrows or W A S D. Or swipe the board. Tap a tile to see its other names.",
+    merge: "Slide before the bar runs out, or a new tile drops in. Keys: the arrows or W A S D. Or swipe the board.",
     grid: "Tap a square to open it. Flag mode (or F) marks a mine. Keys: the arrows and Space.",
 };
 
-/** A number's name drawn the way it is written on a board: a stacked fraction, a mixed number, a power, a root (js/sameValue.js). */
-export function nameEl(t, cls) {
-    const w = el("span", "bd-nm" + (cls ? " " + cls : "")), m = /^(?:(\d+) )?(\d+)\/(\d+)$/.exec(t), pw = /^(\d+)\^(\d+)$/.exec(t), rt = /^√(\d+)$/.exec(t);
-    if (m) { if (m[1]) w.append(el("span", null, m[1])); const f = el("span", "bd-fr"); f.append(el("span", null, m[2]), el("span", null, m[3])); w.append(f); }
-    else if (pw) w.append(pw[1], el("sup", null, pw[2]));
-    else if (rt) w.append("√", el("span", "bd-rt", rt[1]));
-    else w.append(t);
-    return w;
-}
-/** How big a name can be written on its tile: by its widest line. */
-const nameSize = (t) => { const m = /^(?:(\d+) )?(\d+)\/(\d+)$/.exec(t), n = m ? (m[1] ? m[1].length + 0.4 : 0) + Math.max(m[2].length, m[3].length) : t.length; return (m ? "fr" : "") + (n <= 2 ? " s2" : n <= 3.5 ? " s3" : n <= 4.5 ? " s4" : n <= 5.5 ? " s5" : " s6"); };
 const its = (n) => (n === 1 ? "its mine" : n === 2 ? "both its mines" : "all " + n + " of its mines");
 
 export function makeBoards(ctx) {
@@ -160,8 +147,6 @@ export function makeBoards(ctx) {
         return { p: okPractice(s.p) ? s.p : dflt, m: MODES.some((x) => x.m === s.m) ? s.m : "drop" };
     }
     const keepPick = () => ls.set(PICK, P);
-    /** 8th grade or Algebra: tiles can wear square roots too. */
-    const older = () => /8|alg/i.test(String(ctx.cls || ""));
     /** A kept board, checked: a broken one is left out (a fresh board starts). */
     function kept(m) {
         const s = ls.get(saveKey(m));
@@ -170,7 +155,6 @@ export function makeBoards(ctx) {
         if (!b || b.k !== m || typeof b.mv !== "number" || typeof b.s !== "number") return null;
         if (m === "drop" && !(Array.isArray(b.g) && b.g.length === AB.DROP.h && Array.isArray(b.q))) return null;
         if (m === "merge" && !(Array.isArray(b.t) && b.t.length === 16)) return null;
-        if (m === "merge") b = AB.named({ ...b, up: older() });   // a board from before Dec 23 gets its names here
         if (m === "grid" && !(typeof b.c === "string" && b.c.length === b.w * b.h)) return null;
         if (m === "grid") b = AB.gridFair(b);   // a board from before Dec 23 that would need a guess starts fresh; its totals stay
         const run = s.run && typeof s.run === "object" ? s.run : null;
@@ -191,13 +175,13 @@ export function makeBoards(ctx) {
 
     /* ---------- starting ---------- */
     function begin(fresh) {
-        const m = P.m, p = P.p, was = kept(m), k = fresh ? null : was;
+        const m = P.m, p = P.p, k = fresh ? null : kept(m);
         bubbleEl.classList.remove("on"); clearTimeout(overT); sure = "";
         buddyEl.innerHTML = Buddy.svg(ctx.lk(), { size: 110 });
         if (k && k.run && k.run.n && k.p && k.p !== p) ctx.add(roundOf(k.run, m, k.p, k.b));   // last time's questions were a different practice
         const seed = k ? k.seed : (Date.now() % 2147483646) || 7;
-        B = { step: "play", m, p, seed, b: k ? k.b : AB.newBoard(m, seed, { y: was && m === "merge" ? was.b.y + 1 : 0, up: older() }), n: k ? k.n : 0, run: k && k.run && k.p === p ? Object.assign(blankRun(), k.run) : blankRun(),
-            xp: k ? k.xp : 0, flag: false, cursor: 27, peek: null, over: null, q: null, deck: null };
+        B = { step: "play", m, p, seed, b: k ? k.b : AB.newBoard(m, seed), n: k ? k.n : 0, run: k && k.run && k.p === p ? Object.assign(blankRun(), k.run) : blankRun(),
+            xp: k ? k.xp : 0, flag: false, cursor: 27, over: null, q: null, deck: null };
         B.q = waiting() ? { k: "wait", st: "move", i: B.n } : newQ();
         if (k && k.qt && k.qt.i === B.q.i && B.q.k !== "wait") B.q.tries = Math.min(A.TRIES - 1, +k.qt.tries || 0);   // a reload does not reset the tries
         persist(); Cel.play("tap"); render(); window.scrollTo(0, 0);
@@ -295,15 +279,15 @@ export function makeBoards(ctx) {
     /* ---------- the board ---------- */
     const waiting = () => (B.m === "drop" ? !!(B.b.cur || B.b.offer) : B.b.mv > 0);
     /** One board change. used: it was the move (the next question comes once no move is left; on a phone the page waits to move up to it,
-        so a row can burst, or the line under the board can be read). */
+        so a row can burst, or the line under Safe Grid can be read). */
     function act(fn, used) {
         if (!B || B.step !== "play" || B.over) return false;
         const prev = B.b, nb = fn(prev);
         if (nb === prev) return false;
-        B.b = nb; B.fx = true; B.peek = null; after(prev); persist();
+        B.b = nb; B.fx = true; after(prev); persist();
         if (B.m === "drop" && prev.cur && nb.cur && prev.pieces === nb.pieces && !B.over && dropPaint()) { if (used) Cel.play("tap"); return true; }
         if (used) Cel.play("tap");
-        if (used && B.q.st === "move" && !waiting()) { B.q = newQ(); persist(); render(); if (narrow()) setTimeout(() => { if (B && B.step === "play" && B.q.st === "ask") scrollTo(".bd-q"); }, clrUp ? 950 : B.m === "drop" ? 0 : nb.last && nb.last.boom != null ? 3200 : 1700); return true; }
+        if (used && B.q.st === "move" && !waiting()) { B.q = newQ(); persist(); render(); if (narrow()) setTimeout(() => { if (B && B.step === "play" && B.q.st === "ask") scrollTo(".bd-q"); }, clrUp ? 950 : B.m !== "grid" ? 0 : nb.last && nb.last.boom != null ? 3200 : 1700); return true; }
         render(); return true;
     }
     /** What a move did: cheers, and a fresh board when a grid fills, a mine is hit or a board is cleared. */
@@ -314,8 +298,8 @@ export function makeBoards(ctx) {
             else if (L.rows) { clearShow(prev, L); const lv = AB.dropLevel(B.b); Cel.play("win"); say(lv > AB.dropLevel(prev) ? "Level " + lv + "! Faster now." : L.rows === 1 ? "Row cleared! +" + L.pts : L.rows + " rows! +" + L.pts, L.rows > 1 ? "dance" : "cheer"); }
         }
         if (B.m === "merge" && L.late) { Cel.play("miss"); say("Time! A new tile dropped in.", ""); }
-        else if (B.m === "merge" && AB.mergeLevel(B.b) > AB.mergeLevel(prev)) { Cel.play("win"); say(AB.mergeColors(prev) ? "Level 2! No color help now." : "Level " + AB.mergeLevel(B.b) + "! Less time to slide.", "dance"); }
-        else if (B.m === "merge" && L.joined && B.b.best > prev.best && B.b.best >= 32) { Cel.play("win"); say("New best tile: " + B.b.best + " points!", "dance"); }
+        else if (B.m === "merge" && AB.mergeLevel(B.b) > AB.mergeLevel(prev)) { Cel.play("win"); say("Level " + AB.mergeLevel(B.b) + "! Less time to slide.", "dance"); }
+        else if (B.m === "merge" && L.joined && B.b.best > prev.best && B.b.best >= 32) { Cel.play("win"); say("New best tile: " + B.b.best + "!", "dance"); }
         if (B.m === "grid") {
             if (L.boom != null) { Cel.play("miss"); say("A mine! Your board stays.", "oops"); }
             else if (L.clear) { Cel.play("win"); over("Board cleared!", "All " + (B.b.w * B.b.h - B.b.m) + " safe squares open" + (L.c.includes("x") ? "." : ", and no mine hit!"), L); say("You cleared it!", "dance"); }
@@ -388,13 +372,6 @@ export function makeBoards(ctx) {
         if (!(B.b.mv > 0)) { say(B.q.st === "ask" ? "Answer to earn a square" : "Next question first", ""); return; }
         act((b) => AB.gridReveal(b, i), true);
     }
-    /** A tap on a tile: its other names, on the line under the board. */
-    function peekAt(i) {
-        const v = B.b.t[i]; if (!v) return;
-        const own = B.b.f[i], more = namesOf(B.b.y, v, B.b.up).filter((t) => t !== own), kinds = [/\//, /^\d+(\.\d+)?$/, /%/, /[\^√]/].map((k) => more.find((t) => k.test(t))).filter(Boolean);
-        B.peek = [own, ...kinds]; Cel.play("tap");
-        const w = R.querySelector(".bd-why"); if (w) w.replaceWith(whyBox());
-    }
     const probe = () => { if (act((b) => AB.gridProbe(b))) say("Safe square!", "cheer"); };
 
     /* ---------- Buddy ---------- */
@@ -439,7 +416,7 @@ export function makeBoards(ctx) {
         R.className = "ar-game ar-bd";
         R.append(bar("Arcade", "Back to the Arcade", () => { B = null; ctx.redraw(); }, "Board games", "Solve to earn a move."));
         const wrap = el("div", "bd-pick");
-        const s1 = el("section", "bd-sec"); s1.append(el("h3", null, "1. What to practise"));
+        const s1 = el("section", "bd-sec"); { const h = el("h3"); h.append(el("span", "bd-num", "1. "), "What to practise"); s1.append(h); }   // on a machine in the hall this is the only step (css/cabplay.css)
         const pill = (p, sym, t, big) => {
             const b = btn("bd-pill" + (big ? " big" : ""), null, () => { P.p = p; keepPick(); sure = ""; render(); });
             b.setAttribute("aria-pressed", String(P.p === p));
@@ -597,22 +574,15 @@ export function makeBoards(ctx) {
         if (ct && B.m === "drop" && narrow()) { ct.classList.add("under"); body.append(board, ct, side()); c.append(body); }
         else if (B.m === "drop") { body.append(board, side()); c.append(body); if (ct) c.append(ct); }
         else {   // Dec 23: Number Merge's arrows sit beside the board, or right under it where the scores do not fit beside it, so all of it stays on a Chromebook's screen
-            const col = el("div", "bd-col"), sd = side(); col.append(board, whyBox()); if (ct) (window.innerWidth < 1090 ? col : sd).append(ct);
+            const col = el("div", "bd-col"), sd = side(); col.append(board); if (B.m === "grid") col.append(whyBox()); if (ct) (window.innerWidth < 1090 ? col : sd).append(ct);
             body.append(col, sd); c.append(body);
         }
         c.append(buddyEl, bubbleEl);
         return c;
     }
-    /** The line under Number Merge and Safe Grid: what just happened, in math. */
+    /** The line under Safe Grid: what just happened, in math. */
     function whyBox() {
         const w = el("div", "bd-why"), b = B.b, L = (b.last && !(b.last.clear && !B.over) && b.last) || {}; w.setAttribute("role", "status");
-        const chain = (list, seps) => { const s = el("span", "bd-eqn"); s.setAttribute("aria-label", list.map((t, i) => (i ? seps[i - 1] === "+" ? " plus " : " equals " : "") + sayName(t)).join("")); s.setAttribute("role", "img"); list.forEach((t, i) => { if (i) s.append(el("i", null, seps[i - 1])); s.append(nameEl(t)); }); return s; };
-        if (B.m === "merge") {
-            if (B.peek) w.append(chain(B.peek, B.peek.slice(1).map(() => "=")));
-            else if (L.eq && L.eq.length) { L.eq.slice(-3).forEach((q) => w.append(chain(q, ["+", "="]))); w.classList.add("good"); }
-            else w.append(AB.mergeColors(b) ? "Tiles worth the same join. On level 1 they are the same color." : "Tiles worth the same join. Tap one to see its other names.");
-            return w;
-        }
         const by = L.how ? L.how.by.map((i) => +(L.c || b.c)[i]) : [], pair = by.length > 1 ? "The " + by[0] + " and the " + by[1] + (by[0] === by[1] ? " together" : "") : "";
         if (L.boom != null) {
             w.classList.add("miss");
@@ -676,9 +646,9 @@ export function makeBoards(ctx) {
         m.setAttribute("aria-hidden", "true"); return m;
     }
     function mergeBoard(board) {
-        const g = el("div", "bd-mgrid"), L = B.b.last || {}, tint = AB.mergeColors(B.b);
+        const g = el("div", "bd-mgrid"), L = B.b.last || {};
         B.b.t.forEach((v, i) => {
-            const t = el("i", v ? (!tint ? "same" : v >= 1024 ? "big" : "v" + v) : ""); if (v) t.append(nameEl(B.b.f[i], nameSize(B.b.f[i])));
+            const t = el("i", v ? (v >= 1024 ? "big" : "v" + v) : ""); if (v) t.textContent = v;
             if (B.fx && L.joined && L.joined.includes(i)) t.classList.add("pop");   // only right after the swipe, not on every redraw
             if (B.fx && L.spawn === i) t.classList.add("new");
             g.append(t);
@@ -688,10 +658,10 @@ export function makeBoards(ctx) {
         g.addEventListener("pointercancel", () => { on = false; });
         g.addEventListener("pointerup", (e) => {
             if (!on) return; on = false;
-            const dx = e.clientX - x0, dy = e.clientY - y0; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { const t = document.elementFromPoint(e.clientX, e.clientY), i = [...g.children].indexOf(t && t.closest(".bd-mgrid > i")); if (i >= 0) peekAt(i); return; }
+            const dx = e.clientX - x0, dy = e.clientY - y0; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
             swipe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "R" : "L") : dy > 0 ? "D" : "U");
         });
-        g.setAttribute("aria-label", "Tiles: " + B.b.f.map((t) => (t ? sayName(t) : "empty")).join(", "));
+        g.setAttribute("aria-label", "Tiles: " + B.b.t.map((v) => v || "empty").join(", "));
         board.append(g);
     }
     function gridBoard(board) {
@@ -711,8 +681,10 @@ export function makeBoards(ctx) {
         board.append(g);
     }
     function controls() {
-        if (B.m === "grid") return null;
         const c = el("div", "bd-ctrls");
+        if (B.m === "grid") {   // Dec 23: only on the machine in the hall, where the stick moves the frame and this button opens that square (css/cabplay.css)
+            c.classList.add("bd-openrow"); const x = btn("pbtn go bd-dropbtn bd-openbtn", B.flag ? "Flag" : "Open", () => openSq(B.cursor)); x.disabled = !waiting() || !!B.over; x.setAttribute("aria-label", (B.flag ? "Flag" : "Open") + " the square in the frame (Space)"); c.append(x); return c;
+        }
         const b = (ic, fn, label, cls) => { const x = btn("bd-cbtn" + (cls ? " " + cls : ""), null, fn); if (ic) x.append(icon(ic)); x.setAttribute("aria-label", label); c.append(x); return x; };
         if (B.m === "drop") {
             const off = !B.b.cur || !!B.over;
@@ -765,6 +737,8 @@ export function makeBoards(ctx) {
         open(m) { P = pickOf(); if (m && MODES.some((x) => x.m === m)) { P.m = m; keepPick(); } sure = ""; B = { step: "pick" }; Cel.play("tap"); ctx.redraw(); },
         view,
         active: () => !!B,
+        /** Which board: the one being played, or the one picked. */
+        now: () => (B && B.m) || P.m,
         /** In the middle of something (a question with a try used, a move to make, a board flash): no save just now. */
         busy: () => !!(B && B.step === "play" && (B.over || waiting() || (B.q.st === "ask" && (B.q.tries || B.q.typed)))),
         /** Leaving the Arcade or the page: the questions since the last round count, and the board is kept. */

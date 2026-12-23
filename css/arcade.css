@@ -441,7 +441,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 .bd-cbtn svg{width:22px;height:22px;stroke-width:2.6}
 .bd-cbtn:disabled{opacity:.35;cursor:default}
 .bd-cbtn:active:not(:disabled),.bd-offbtn:active{transform:scale(.96)}
-.bd-dropbtn{min-height:48px;padding:4px 26px}
+.bd-dropbtn{min-height:48px;padding:4px 26px}.bd-ctrls.bd-openrow{display:none}
 .bd-pad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,48px);gap:6px}
 .bd-pad .u{grid-column:2}.bd-pad .l{grid-column:1;grid-row:2}.bd-pad .d{grid-column:2;grid-row:2}.bd-pad .r{grid-column:3;grid-row:2}
 /* Block Drop */
@@ -456,21 +456,12 @@ body.ar-ingame .hb-home{max-width:1200px}
 /* Number Merge */
 .bd-mgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;width:360px;max-width:100%;aspect-ratio:1;padding:8px;border-radius:16px;background:#06173b;border:1px solid rgba(185,211,238,.26);touch-action:none;user-select:none}
 .bd-mgrid i{min-width:0;min-height:0;overflow:hidden;line-height:1;display:grid;place-items:center;border-radius:12px;background:rgba(185,211,238,.06);font-family:var(--display);font-style:normal;font-weight:800;font-size:clamp(18px,3.2vw,34px);color:#fff}
-/* Dec 23: level 1 gives each number its own color (2, 4, 8 and 16 points are all there is on it); from level 2 every tile is the same blue */
-.bd-mgrid i.v2{background:#2a5bb8}.bd-mgrid i.v4{background:#1f7d53}.bd-mgrid i.v8{background:#B9D3EE;color:#081B45}.bd-mgrid i.v16{background:#F2B33D;color:#2A1C00}.bd-mgrid i.same{background:linear-gradient(180deg,#2a5bb8,#1c449a);box-shadow:inset 0 2px 0 rgba(255,255,255,.16)}
-.bd-nm{display:inline-flex;align-items:center;gap:.16em;line-height:1;white-space:nowrap;font-family:var(--display);font-weight:800;font-variant-numeric:lining-nums}
-.bd-nm sup{font-size:.62em;line-height:1;align-self:flex-start;margin:-.18em 0 0 -.1em}
-.bd-fr{display:inline-grid;justify-items:center;gap:.09em}.bd-fr span{padding:0 .1em}.bd-fr span+span{justify-self:stretch;text-align:center;border-top:.09em solid currentColor;padding-top:.09em}
-.bd-rt{border-top:.08em solid currentColor;padding:.06em .04em 0 0;margin-left:-.16em}
-.bd-mgrid{container-type:inline-size}
-.bd-mgrid .bd-nm{font-size:9.6cqw}.bd-mgrid .s3{font-size:7.8cqw}.bd-mgrid .s4{font-size:6.7cqw}.bd-mgrid .s5{font-size:5.9cqw}.bd-mgrid .s6{font-size:4.9cqw}
-.bd-mgrid .fr{font-size:7.6cqw}.bd-mgrid .fr.s4{font-size:6.8cqw}.bd-mgrid .fr.s5,.bd-mgrid .fr.s6{font-size:5.6cqw}
-/* the line under Number Merge and Safe Grid: the join written out, or what the numbers proved */
+.bd-mgrid i.v2{background:#1c3f86}.bd-mgrid i.v4{background:#24509f}.bd-mgrid i.v8{background:#3A7BD5}.bd-mgrid i.v16{background:#7FAEDD;color:#081B45}.bd-mgrid i.v32{background:#B9D3EE;color:#081B45}.bd-mgrid i.v64{background:#F4F7FB;color:#081B45}.bd-mgrid i.v128{background:#F2D58C;color:#2A1C00}.bd-mgrid i.v256{background:#F2B33D;color:#2A1C00}.bd-mgrid i.v512{background:#E6B422;color:#2A1C00}.bd-mgrid i.big{background:#F28C28;color:#2A1C00;font-size:clamp(14px,2.4vw,26px)}
+/* the line under Safe Grid: what the numbers proved */
 .bd-col{display:flex;flex-direction:column;gap:10px;min-width:0;max-width:100%}
 .bd-why{box-sizing:border-box;width:0;min-width:100%;min-height:62px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:9px 13px;border-radius:12px;border:1px solid rgba(185,211,238,.22);border-left:4px solid rgba(185,211,238,.5);background:rgba(4,14,38,.45);color:#DCE8F6;font-size:.95rem;line-height:1.35}
 @media (min-width:1090px){.bd-merge .bd-bubble{right:14px;bottom:148px}.bd-merge .bd-side{padding-bottom:0}}
 .bd-why.good{border-left-color:#5fd39c}.bd-why.miss{border-left-color:#ff8a8a}
-.bd-eqn{display:inline-flex;align-items:center;gap:.42em;font-size:1.12rem;color:#fff}.bd-eqn i{font-style:normal;font-weight:700;color:#B9D3EE}.bd-eqn .bd-fr{font-size:.82em}
 .bd-mgrid i.pop{animation:bd-pop .24s ease-out}.bd-mgrid i.new{animation:bd-fade .24s ease-out}
 @keyframes bd-pop{from{transform:scale(1.14)}to{transform:none}}
 @keyframes bd-fade{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
@@ -498,7 +489,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 @media (min-width:1700px){
   .bd-stage{grid-template-columns:minmax(0,440px) minmax(0,1fr)}
   .bd-dgrid{width:clamp(220px,calc((100vh - 320px) * .625),360px)}
-  .bd-mgrid{width:440px}.bd-sgrid{width:470px}.bd-why{font-size:1.08rem;min-height:70px}.bd-eqn{font-size:1.3rem}
+  .bd-mgrid{width:440px}.bd-sgrid{width:470px}.bd-why{font-size:1.08rem;min-height:70px}
   .bd-prompt{font-size:3.4rem}
 }
 @media (max-height:800px) and (min-width:900px){

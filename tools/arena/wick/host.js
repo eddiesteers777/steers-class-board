@@ -1,5 +1,5 @@
 // The page on top: the teacher's Remote (the real js/arenaLive.js), 27 made-up classmates playing by the real rules, and the switch between the student's screen and the board.
-import * as AL from "../../../js/arenaLive.js"; import * as W from "../../../js/wickCore.js"; import * as Buddy from "../../../js/buddy.js?v=3"; import { makeRoomsRt } from "../../../js/roomsRt.js?v=4"; import { count, local, me } from "./db.js"; import QS from "./questions.js";
+import * as AL from "../../../js/arenaLive.js"; import * as W from "../../../js/wickCore.js"; import * as MA from "../../../js/mastCore.js"; import { NEED } from "../../../js/mastRoute.js"; import * as Buddy from "../../../js/buddy.js?v=3"; import { makeRoomsRt } from "../../../js/roomsRt.js?v=4"; import { count, local, me } from "./db.js"; import QS from "./questions.js";
 const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), N = +(Q.get("n") || 27), MINS = +(Q.get("mins") || 10), RATE = +(Q.get("rate") || 1), SOLO = Q.has("count");   // ?count: no screens, a whole class of made-up students, to count the saves
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, NAMES = "Riley,Maya,Kai,Jordan,Noah,Ella,Ava,Liam,Zoe,Leo,Sofia,Nora,Owen,Mia,Eli,Ivy,Theo,Ruby,Jack,Luna,Sam,Aria,Cole,Jade,Finn,Tess,Max,Nina".split(",");
 const fs = { uid: () => "teacher", watch: (p, next) => local.sub("fs/" + p, "value", (x) => next({ exists: x.v != null, data: x.v, pending: false })), save: async (p, v) => { count.fs = (count.fs || 0) + 1; await local.write({ ["fs/" + p]: v }, "teacher"); }, get: async () => null, many: async () => {}, clear: async () => {}, del: async () => {} };
@@ -23,19 +23,36 @@ async function bot(i, run) {
   }
   if (alive === run) { hap(["d"]); await new Promise((q) => setTimeout(q, Math.random() * 1500)); await save(); }
 }
+/** One classmate climbing Crow's Nest: a few questions, then a few jumps, up a deck at a time; saves the way a real one does. */
+async function climber(i, run) {
+  const id = "kid" + i, acc = 0.52 + 0.43 * (((i * 7) % 27) / 26), qt = 10 + 15 * (((i * 11) % 27) / 26), waste = 1.35 + 0.8 * (((i * 5) % 27) / 26); let r = i * 91 + 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, at = "rooms/" + CODE + "/p/" + id;
+  await local.write({ [at + "/ni"]: i, [at + "/at"]: Date.now() }, id); await until(() => started || alive !== run, 1e9); if (alive !== run) return;
+  let s = null; const stop = local.sub("rooms/" + CODE + "/s/" + id, "value", (x) => { if (x.v && !s) { const v = JSON.parse(x.v.j); if (v.wk) s = v.wk; } }); await until(() => s, 30000); stop(); let list = [], first = true, last = 0, miss = 0; const on = () => alive === run && !over(), began = Date.now();
+  const save = async () => { if (!list.length) return; const up = { [at + "/tl"]: MA.pack(s.en - list.length, list) }; if (first) up[at + "/lk"] = Buddy.seedLook("kid" + i * 7); first = false; list = []; last = Date.now(); await local.write(up, id); }, hap = (e) => { const x = MA.apply(s, e, QS); if (x) list.push(e); return x; };
+  await sleep(1000 + rnd() * 4000);
+  while (on()) {
+    const z = s.z, all = Math.ceil((NEED[z + 1] - NEED[z]) * waste * (0.8 + 0.4 * rnd())); let done = 0;
+    while (done < all && on()) {
+      while (s.jp < 5 && on()) { await sleep(1000 * qt * (0.6 + 0.8 * rnd())); if (!on()) break; const q = MA.nowQ(s), ok = rnd() < acc; hap(["a", q, ok ? String(QS[q].a) : "zz"]); if (!ok) { miss = (miss + 1) % 2; await sleep(1000 * (miss ? MA.LOOK_S : MA.COOL_S)); } else miss = 0; if (Date.now() - Math.max(last, began) > 90000 / RATE) await save(); }
+      const n = Math.min(s.jp, all - done); await sleep(n * 1500 + 1000); if (!on()) break; done += n; hap(["m", n, done >= all ? (z + 1) * 100 : Math.max(s.hi, z * 100 + Math.min(92, Math.floor((done / all) * 92)))]);
+    }
+    if (!on()) break; if (rnd() < 0.5) hap(["p", s.z * 3 - 1]); if (s.hi === MA.TOP) { await sleep(3000); hap(["t"]); await sleep(3000); } const wait = 15000 / RATE - (Date.now() - last); if (wait > 0) await new Promise((q) => setTimeout(q, wait)); await save();
+  }
+  if (alive === run) { await new Promise((q) => setTimeout(q, Math.random() * 1500)); await save(); }
+}
 const room = () => { try { return JSON.parse(D.d.j); } catch (e) { return null; } }, D = {}, over = () => { const r = room(); return !!r && ((r.ends && r.ends <= Date.now()) || r.status === "done"); };
 async function open(lit) {
   alive = Date.now(); const run = alive; started = false; players = 0; Object.assign(count, { saves: 0, by: {}, out: 0, max: 0, fs: 0, log: [] }); $("again").disabled = true;
-  if (CODE) { press("Close the room"); await sleep(50); press("Tap again"); await until(() => !AL.arenaOn()).catch(() => {}); } await until(() => { draw(); return press("Wickwood"); }); press(Q.get("fmt") || "Free-for-All"); const m = [...panel.querySelectorAll("button")].find((b) => b.dataset.k === String(MINS)); if (m) m.click(); press("Open the room"); await until(() => room() || find()); const base = count.saves;
+  if (CODE) { press("Close the room"); await sleep(50); press("Tap again"); await until(() => !AL.arenaOn()).catch(() => {}); } await until(() => { draw(); return press(__GAME__ === "mast" ? "Crow's Nest" : "Wickwood"); }); press(Q.get("fmt") || "Free-for-All"); const m = [...panel.querySelectorAll("button")].find((b) => b.dataset.k === String(MINS)); if (m) m.click(); press("Open the room"); await until(() => room() || find()); const base = count.saves;
   function find() { return false; }
-  if (!SOLO) frames(); for (let i = SOLO ? 0 : 1; i <= N; i++) bot(i, run).catch((e) => console.error("bot", e)); if (!Q.has("hold")) begin(run, base);
+  if (!SOLO) frames(); for (let i = SOLO ? 0 : 1; i <= N; i++) (__GAME__ === "mast" ? climber : bot)(i, run).catch((e) => console.error("bot", e)); if (!Q.has("hold")) begin(run, base);
 }
 async function begin(run) { if (!SOLO) await until(() => joined("me"), 60000).catch(() => {}); await until(() => AL.arenaStageSig() && names() >= N, 20000).catch(() => {}); if (alive !== run) return; count.start = count.saves; press("Start the game"); await until(() => room().status === "play"); started = true; $("again").disabled = false; }
 let P = {}; const joined = (id) => !!P[id], names = () => Object.keys(P).length;
 local.sub("fs/games/arena", "value", (x) => { const v = x.v; if (v && v.code && v.code !== CODE) { CODE = v.code; if (D.un) D.un(); if (D.un2) D.un2(); D.d = null; P = {}; D.un = local.sub("rooms/" + CODE + "/d", "value", (y) => { D.d = y.v; }); D.un2 = local.sub("rooms/" + CODE + "/roster", "value", (y) => { P = y.v || {}; }); } });
 function frames() { ["student", "board"].forEach((k) => { const o = $(k), f = document.createElement("iframe"); f.id = k; f.title = k === "student" ? "A student's Chromebook" : "The board"; if (Q.has("box")) f.setAttribute("sandbox", "allow-scripts allow-forms"); f.src = k + ".html" + "#" + CODE; f.allow = "autoplay; fullscreen"; o.replaceWith(f); }); show(cur); }
-let cur = Q.get("view") || "student"; function show(k) { cur = k; document.body.dataset.v = k; ["student", "board"].forEach((x) => { $(x).classList.toggle("on", x === k); $("t-" + x).setAttribute("aria-pressed", String(x === k)); }); if ($(k).contentWindow) try { $(k).focus(); } catch (e) { /* ok */ } }
-$("t-student").onclick = () => show("student"); $("t-board").onclick = () => show("board"); $("again").onclick = () => open();
+let cur = Q.get("view") || "student"; function show(k) { cur = k; document.body.dataset.v = k; ["student", "board", "arcade"].filter($).forEach((x) => { $(x).classList.toggle("on", x === k); $("t-" + x).setAttribute("aria-pressed", String(x === k)); }); if ($(k).contentWindow) try { $(k).focus(); } catch (e) { /* ok */ } }
+$("t-student").onclick = () => show("student"); $("t-board").onclick = () => show("board"); if ($("t-arcade")) { $("t-arcade").onclick = () => show("arcade"); import("./arcade.js"); } $("again").onclick = () => open();
 setInterval(() => { const mine = count.by.me || 0, all = count.saves; $("saves").textContent = all.toLocaleString(); $("mine").textContent = String(mine); }, 400);
 window.WK = { frames, answers: () => QS.map((q) => q.a), count, room, press, begin: () => begin(alive), local, code: () => CODE, names, kids: () => alive, state: () => ({ n: names(), started, over: over() }) };
 window.__uid = undefined; me.who = "teacher"; open();

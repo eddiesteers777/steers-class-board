@@ -17,10 +17,13 @@
           el, btn, icon }
 ========================================== */
 import { GROUPS, shortName } from "./hubBlitz.js?v=12";
+import { SOLO, isSolo } from "./soloGames.js?v=2";   // Dec 23: a room can race a class game too (Crow's Nest)
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 
 const POLL = 2500;
+/** What a room plays, in words: a game, or a Fact Blitz set. */
+const setName = (k) => (isSolo(k) ? SOLO[k].t : shortName(k));
 
 export function makeRooms(ctx) {
     const { el, btn, icon } = ctx;
@@ -33,7 +36,7 @@ export function makeRooms(ctx) {
         // Dec 21: the server lets a finished room go. The results stay on the page as they last stood; a player with no
         // score by then didn't finish. Before, the page went to an empty "Waiting for everyone's score".
         if (D.step === "results" && r.st === "none" && D.r && (D.r.nms || []).length) { D.closed = true; return; }
-        D.r = r;
+        D.r = r; if (r.st === "lobby" && r.in && isSolo(r.set) && ctx.solos) ctx.solos[r.set].warm();
     }
     async function call(op, data) {
         D.busy = true; D.msg = ""; ctx.redraw();
@@ -71,7 +74,8 @@ export function makeRooms(ctx) {
             if (r.st !== "lobby" && !r.in) { D.step = ""; D.code = ""; D.msg = "That game started without you."; return; }
             if ((r.st === "count" || r.st === "run") && r.at && !D.armed && r.at > Date.now() + D.off - 5e3) {
                 D.armed = true;
-                ctx.blitz.duel(r.set, local(r.at), done);
+                if (isSolo(r.set) && ctx.solos) ctx.solos[r.set].race(local(r.at), { live: (x) => ctx.call("rLive", Object.assign({ code: D.code }, x)), ask: () => ctx.call("room", { code: D.code }) }, done);
+                else ctx.blitz.duel(r.set, local(r.at), done);
             }
         }
     }
@@ -80,7 +84,7 @@ export function makeRooms(ctx) {
         if (!run) { leave(true); return; }   // Dec 21: left before answering anything; the room counts it as 0 so nobody waits
         D.step = "results"; D.armed = false; D.mine = run; D.closed = false;
         const t0 = Date.now();
-        try { const r = await ctx.call("rScore", { code: D.code, lg: run.lg, r: run.r }); take(r, t0); } catch (e) { D.msg = "Your score didn't send. It still counts for your XP."; }
+        try { const r = await ctx.call("rScore", isSolo((D.r || {}).set) ? { code: D.code, v: run.v, q: run.q, ...(run.early ? { early: 1 } : {}) } : { code: D.code, lg: run.lg, r: run.r }); take(r, t0); } catch (e) { D.msg = "Your score didn't send. It still counts for your XP."; }
         ctx.redraw(); schedule();
     }
 
@@ -107,7 +111,7 @@ export function makeRooms(ctx) {
     function card() {
         const c = el("article", "ar-tg ar-rm"), t = el("div", "ar-tgt");
         t.append(el("span", "ar-tag", "Challenge"), el("h3", null, "Play a classmate"),
-            el("p", null, "Start a Fact Blitz room, 1v1 or a group of up to 6. Classmates in your class join with your code."));
+            el("p", null, "Race " + Object.values(SOLO).map((x) => x.t).join(", ") + " or Fact Blitz, 1v1 or a group of up to 6. Classmates in your class join with your code."));
         if (D.msg && !D.step) t.append(el("p", "ar-tgmsg", D.msg));
         const f = el("div", "ar-rmbtns");
         const a = btn("ar-play", null, () => { D.step = "make"; D.msg = ""; ctx.redraw(); }); a.append(icon("plus"), el("span", null, "Start a room"));
@@ -122,7 +126,7 @@ export function makeRooms(ctx) {
     }
     function makeView() {
         const box = el("section", "ar-game ar-rmx");
-        box.append(bar("Start a room", "Pick how many and what to practise", () => { D.step = ""; D.msg = ""; ctx.redraw(); }));
+        box.append(bar("Start a room", "Pick how many and what to play", () => { D.step = ""; D.msg = ""; ctx.redraw(); }));
         const w = el("div", "ar-rmmake");
         const g1 = el("div", "fbz-group"); g1.append(el("h3", null, "Who plays"));
         const sz = el("div", "ar-rmsize"); sz.setAttribute("role", "group"); sz.setAttribute("aria-label", "Room size");
@@ -131,6 +135,12 @@ export function makeRooms(ctx) {
             b.append(icon(n === 2 ? "duel" : "users"), el("b", null, k), el("small", null, d)); b.setAttribute("aria-pressed", String(D.cap === n)); sz.append(b);
         });
         g1.append(sz); w.append(g1);
+        const games = Object.keys(SOLO).filter((k) => ctx.solos && ctx.solos[k].words({}));   // only the ones this class has questions for
+        if (games.length) {
+            const g = el("div", "fbz-group"), row = el("div", "ar-rmsize"); g.append(el("h3", null, "Race in a game")); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Race in a game");
+            games.forEach((k) => { const b = btn("ar-rmopt" + (D.set === k ? " on" : ""), null, () => { D.set = k; ctx.redraw(); }); b.append(icon("play"), el("b", null, SOLO[k].t), el("small", null, SOLO[k].race)); b.setAttribute("aria-pressed", String(D.set === k)); row.append(b); });
+            g.append(row); w.append(g);
+        }
         GROUPS.forEach(([title, sets]) => {
             const g = el("div", "fbz-group"); g.append(el("h3", null, title));
             const row = el("div", "fbz-sets");
@@ -165,7 +175,7 @@ export function makeRooms(ctx) {
     function roomView() {
         const r = D.r || {}, box = el("section", "ar-tgwait"), c = el("div", "ar-tgcard ar-rmcard");
         const counting = r.st === "count";
-        c.append(el("span", "ar-tag", (r.cap === 2 ? "1v1" : "Group") + " · " + shortName(r.set)));
+        c.append(el("span", "ar-tag", (r.cap === 2 ? "1v1" : "Group") + " · " + setName(r.set)));
         if (r.me) { const code = el("div", "ar-rmbig"); code.append(el("small", null, "Room code"), el("b", null, r.code || D.code)); c.append(code, el("p", null, counting ? "Get ready!" : "Tell classmates in your class to tap Join with a code.")); }
         else c.append(el("h2", null, counting ? "Get ready!" : "You're in!"), el("p", null, counting ? r.host + " pressed Start." : "Waiting for " + (r.host || "the host") + " to start. Keep this page open."));
         const list = el("ul", "ar-rmlist"), cap = r.cap || D.cap;
@@ -185,12 +195,12 @@ export function makeRooms(ctx) {
         const head = !all ? (D.closed ? "Game over" : "Waiting for everyone's score…") : winners.length > 1 ? "It's a tie!" : winners[0] === ctx.nm ? "You won!" : winners[0] + " won";
         const ch = el("div", "ar-tgbuddy"); ch.innerHTML = Buddy.svg(ctx.lk(), { size: 120 });
         setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: all && winners.includes(ctx.nm) ? "dance" : "cheer" }); }, 30);
-        c.append(ch, el("span", "ar-tag", (r.cap === 2 ? "1v1" : "Group") + " · " + shortName(r.set)), el("h2", null, head));
+        c.append(ch, el("span", "ar-tag", (r.cap === 2 ? "1v1" : "Group") + " · " + setName(r.set)), el("h2", null, head));
         const ol = el("ol", "ar-rmlist ar-rmrank");
-        rows.forEach((x, i) => { const li = el("li", "ar-rmp" + (x.n === ctx.nm ? " mine" : "") + (all && x.v === top ? " win" : "")); li.append(el("i", null, String(i + 1)), el("span", null, x.n + (x.n === ctx.nm ? " (you)" : "") + (x.n === r.tch ? " · Teacher" : "")), el("b", null, x.v == null ? (D.closed ? "didn't finish" : "playing…") : x.v + " right")); ol.append(li); });
+        rows.forEach((x, i) => { const li = el("li", "ar-rmp" + (x.n === ctx.nm ? " mine" : "") + (all && x.v === top ? " win" : "")); li.append(el("i", null, String(i + 1)), el("span", null, x.n + (x.n === ctx.nm ? " (you)" : "") + (x.n === r.tch ? " · Teacher" : "")), el("b", null, x.v == null ? (D.closed ? "didn't finish" : "playing…") : isSolo(r.set) ? SOLO[r.set].unit(x.v) : x.v + " right")); ol.append(li); });
         c.append(ol);
         if (D.msg) c.append(el("p", "ar-tgmsg", D.msg));
-        c.append(el("p", "ar-overnote", "Your right answers earn XP like any Fact Blitz run."));
+        c.append(el("p", "ar-overnote", isSolo(r.set) ? "Every right answer earned Arcade XP." : "Your right answers earn XP like any Fact Blitz run."));
         const row = el("div", "ar-overbtns");
         row.append(btn("pbtn ghost", "Back to the Arcade", () => leave(true)));
         if (D.mine && r.me) row.append(btn("pbtn go", "New room", () => { leave(true); D.step = "make"; ctx.redraw(); }));

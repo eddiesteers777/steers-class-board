@@ -5,8 +5,7 @@
    Play a classmate has a wider glass, so its run() makes its own picture WIDE; everything here measures the picture it is given.
    MAKERS[stop id](color) -> run(g, t): draws the picture at t seconds. at(yes): someone is standing at the next one drawn.
    ready(g, k, title, color, t): the push into a screen, k 0..1. won(g, t, n, fed, color): after a game, n XP and the tickets out so far. */
-import * as B from "./arcadeBoards.js?v=6";
-import { namesOf } from "./sameValue.js?v=1";
+import * as B from "./arcadeBoards.js?v=7";
 export const W = 160, H = 120, PX = '"Press Start 2P", ui-monospace, monospace';
 const WIDE = 296;   // the two-player machine's picture: as wide as its glass, or its letters would stretch
 const NAVY = "#0B2559", PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", AMBER = "#F2B33D", GREEN = "#46D08A", PINK = "#F28CB8";
@@ -62,7 +61,7 @@ function big(g, t, x, y, s, st, al = 0, gap = s, hop = null) {
 /** A bright bar passing over letters that are already there: at is where it is now. */
 function gleam(g, t, x, y, s, st, gap, at) { x = round(x - wide(t, s, gap) / 2); for (const ch of t) { const q = letter(ch, s, st); for (let k = 0; k < 4; k++) { const a = round(at - k * 3) - x, b = max(0, a), e = min(q.w, a + 7); if (e > b) g.drawImage(q.glint, b + 2, 2 + k * 2 * s, e - b, 2 * s, x + b, round(y) + k * 2 * s, e - b, 2 * s); } x += q.w + gap; } }
 /** Narrow little letters, 4 x 7, for the numbers beside a grid and for a phone held upright. */
-const THIN = new Map(); { const F = "A4699F999B4E99E99EC46988896D4E99999EE4F88E88FF4F88E888G4698B996H4999F999I3E44444EJ41111996K49ACCA99L4888888FM49FF9999N49DDBB99O46999996P4E99E888Q469999A5R4E99EA99S4788611ET3E444444U49999996V49999966W49999FF9X49966699Y3AAA4444Z4F12448F046999996134C4444E24691248F34E11611E44999F11154F88E11E64688E99674F112244846996996946997116-3000E000/32244488!18888808+3004E400.10000008%3A24448A"; for (let i = 0; i < F.length; i += 9) THIN.set(F[i], { w: +F[i + 1], r: Array.from({ length: 7 }, (_, k) => parseInt(F[i + 2 + k], 16)) }); }
+const THIN = new Map(); { const F = "A4699F999B4E99E99EC46988896D4E99999EE4F88E88FF4F88E888G4698B996H4999F999I3E44444EJ41111996K49ACCA99L4888888FM49FF9999N49DDBB99O46999996P4E99E888Q469999A5R4E99EA99S4788611ET3E444444U49999996V49999966W49999FF9X49966699Y3AAA4444Z4F12448F046999996134C4444E24691248F34E11611E44999F11154F88E11E64688E99674F112244846996996946997116-3000E000/32244488!18888808+3004E400"; for (let i = 0; i < F.length; i += 9) THIN.set(F[i], { w: +F[i + 1], r: Array.from({ length: 7 }, (_, k) => parseInt(F[i + 2 + k], 16)) }); }
 const thinW = (t) => { let w = -1; for (const ch of t) w += (THIN.has(ch) ? THIN.get(ch).w : 2) + 1; return w; };
 function thin(g, t, x, y, c, al = 0) { x = round(x - thinW(t) * al); y = round(y); g.fillStyle = c; for (const ch of t) { const q = THIN.get(ch); if (!q) { x += 3; continue; } for (let r = 0; r < 7; r++) for (let k = 0; k < q.w; k++) if ((q.r[r] >> (3 - k)) & 1) { let n = 1; while (k + n < q.w && (q.r[r] >> (3 - k - n)) & 1) n++; g.fillRect(x + k, y + r, n, 1); k += n; } x += q.w + 1; } }
 
@@ -219,32 +218,23 @@ function drop(c) {
     }, 12, 7.2);
 }
 
-/* ---------- Number Merge: a right answer earns 3 slides, and tiles worth the same join (Dec 23: each wears a name of its number, js/sameValue.js) ---------- */
-const TILES = ["#0A1838", "#2A5BB8", "#1F7D53", "#B9D3EE", "#F2B33D", "#F28C28", "#F4F7FB", "#F2D58C", "#7FAEDD", "#E6B422", "#F28CB8"], TW = 21;
-const parts = (t) => /^(?:(\d+) )?(\d+)\/(\d+)$/.exec(t), nameW = (t) => { const m = parts(t); return m ? (m[1] ? thinW(m[1]) + 2 : 0) + max(thinW(m[2]), thinW(m[3])) : thinW(t.replace("^", "")); };
-/** The tile's name when it fits on a tile this small, else the first of its other names that does. */
-const fitName = (fam, v, t) => (nameW(t) <= TW - 2 ? t : namesOf(fam, v).find((x) => nameW(x) <= TW - 2) || t);
-function tileAt(g, x, y, v, t, k = 1) {
-    const p = pal(TILES[min(10, B.tilePower(v))]), s = round(TW * k), o = (TW - s) / 2; x = round(x + o); y = round(y + o); px(g, x + 1, y, s - 2, s, p.c); px(g, x, y + 1, s, s - 2, p.c); px(g, x + 1, y, s - 2, 1, p.hi); px(g, x + 1, y + s - 2, s - 2, 2, p.lo); if (k <= 0.7) return;
-    const d = B.tilePower(v) > 2 ? "#081B45" : "#FFFFFF", m = parts(t), cx = x + s / 2, cy = y + s / 2, pw = t.split("^");
-    if (m) { const w = max(thinW(m[2]), thinW(m[3])) + 2, a = m[1] ? cx + (thinW(m[1]) + 1) / 2 : cx; if (m[1]) thin(g, m[1], a - w / 2 - 1, cy - 4, d, 1); thin(g, m[2], a, cy - 9, d, 0.5); px(g, round(a - w / 2), round(cy - 1), w, 1, d); thin(g, m[3], a, cy + 1, d, 0.5); }
-    else if (pw[1]) { const w = thinW(pw[0]) + 1 + thinW(pw[1]); thin(g, pw[0], cx - w / 2, cy - 3, d); thin(g, pw[1], cx + w / 2, cy - 7, d, 1); }
-    else if (t.length < 3 && !/%/.test(t)) say(g, t, cx + 0.5, cy - 4, d); else thin(g, t, cx, cy - 4, d, 0.5);
-}
+/* ---------- Number Merge: a right answer earns 3 slides ---------- */
+const TILES = ["#0A1838", "#1C3F86", "#24509F", "#3A7BD5", "#7FAEDD", "#B9D3EE", "#F4F7FB", "#F2D58C", "#F2B33D", "#E6B422", "#F28C28"], TW = 21;
+const tileAt = (g, x, y, v, k = 1) => { const p = pal(TILES[min(10, B.tilePower(v))]), s = round(TW * k), o = (TW - s) / 2; x = round(x + o); y = round(y + o); px(g, x + 1, y, s - 2, s, p.c); px(g, x, y + 1, s, s - 2, p.c); px(g, x + 1, y, s - 2, 1, p.hi); px(g, x + 1, y + s - 2, s - 2, 2, p.lo); if (k > 0.7) { const t = String(v), d = B.tilePower(v) > 3 ? "#081B45" : "#FFFFFF"; if (t.length < 3) say(g, t, x + s / 2 + 0.5, y + s / 2 - 4, d); else thin(g, t, x + s / 2 + 0.5, y + s / 2 - 3.5, d, 0.5); } };
 function merge(c) {
     let b = B.newBoard("merge", 77), part = "ask", v = 0, moves = [], way = "D"; const Q = quiz([["9*4", "36"], ["8^", "64"], ["7*3", "21"], ["~36", "6"]]), p = pal(c), X0 = 61, Y0 = 16, P = 22, WT = [3, 2, 1, 0, 4, 5, 6, 7, 11, 10, 9, 8, 12, 13, 15, 18];
     const lines = (d) => [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => { const k = d === "L" || d === "U" ? j : 3 - j; return d === "L" || d === "R" ? i * 4 + k : k * 4 + i; }));
     /** The best way to slide, and where every tile goes, so it can be seen moving. */
-    function slide() { let top = null, d0 = ""; for (const d of ["D", "R", "L", "U"]) { const q = B.mergeSlide(b, d); if (q === b) continue; let s = q.last.gain * 2; q.t.forEach((x, i) => { s += x ? x * WT[i] * 0.12 : 4; }); if (!top || s > top.s) { top = { s, q }; d0 = d; } } if (!top) return false; way = d0; moves = []; for (const l of lines(d0)) { let to = -1, last = 0; for (const i of l) { const x = b.t[i]; if (!x) continue; const t = fitName(b.y, x, b.f[i]); if (x === last) { moves.push(x, i, l[to], t); last = 0; } else { to++; moves.push(x, i, l[to], t); last = x; } } } b = top.q; return true; }
+    function slide() { let top = null, d0 = ""; for (const d of ["D", "R", "L", "U"]) { const q = B.mergeSlide(b, d); if (q === b) continue; let s = q.last.gain * 2; q.t.forEach((x, i) => { s += x ? x * WT[i] * 0.12 : 4; }); if (!top || s > top.s) { top = { s, q }; d0 = d; } } if (!top) return false; way = d0; moves = []; for (const l of lines(d0)) { let to = -1, last = 0; for (const i of l) { const x = b.t[i]; if (!x) continue; if (x === last) { moves.push(x, i, l[to]); last = 0; } else { to++; moves.push(x, i, l[to]); last = x; } } } b = top.q; return true; }
     for (let i = 0; i < 46; i++) { if (b.stuck) b = B.mergeFresh(b); if (!b.mv) b = B.earn(b, false); slide(); }
-    const art = (g, x, y, u) => { const k = c01((u - 0.5) / 0.35), o = 26 * (1 - k * k); if (k < 1) { tileAt(g, x - 10 - o, y - 10, 8, "1/2"); tileAt(g, x - 10 + o, y - 10, 8, "50%"); } else { tileAt(g, x - 10, y - 10, 16, "1", 1 + 0.5 * Math.exp(-(u - 0.85) * 5)); sparks(g, x, y, u - 0.85, c, 14, 36); } };
+    const art = (g, x, y, u) => { const k = c01((u - 0.5) / 0.35), o = 26 * (1 - k * k); if (k < 1) { tileAt(g, x - 10 - o, y - 10, 8, 1); tileAt(g, x - 10 + o, y - 10, 8, 1); } else { tileAt(g, x - 10, y - 10, 16, 1 + 0.5 * Math.exp(-(u - 0.85) * 5)); sparks(g, x, y, u - 0.85, c, 14, 36); } };
     return show(c, ["NUMBER", "MERGE"], art, (g, u, dt) => {
         v += dt; if (part === "ask" && v > ASK) { if (b.stuck) b = B.mergeFresh(b); while (b.mv < 3) b = B.earn(b, false); Q.next(); part = slide() ? "go" : "ask"; v = 0; } else if (part === "go" && v > 0.62) { v = 0; if (b.mv % 3 === 0 || b.stuck || !slide()) part = "ask"; }
         px(g, X0 - 3, Y0 - 3, P * 4 + 5, P * 4 + 5, p.lo); px(g, X0 - 2, Y0 - 2, P * 4 + 3, P * 4 + 3, "#05030C"); for (let i = 0; i < 16; i++) px(g, X0 + (i % 4) * P + 1, Y0 + floor(i / 4) * P + 1, TW - 2, TW - 2, "#120D24");
-        const k = part === "go" ? c01(v / 0.2) : 1; if (k < 1) for (let i = 0; i < moves.length; i += 4) { const a = moves[i + 1], z = moves[i + 2]; tileAt(g, X0 + P * ((a % 4) * (1 - k) + (z % 4) * k), Y0 + P * (floor(a / 4) * (1 - k) + floor(z / 4) * k), moves[i], moves[i + 3]); }
-        else b.t.forEach((x, i) => { if (!x) return; const L = b.last || NONE, q = part === "go" ? v - 0.2 : 9, pop = L.joined && L.joined.includes(i) ? 1 + 0.22 * max(0, 1 - q / 0.2) : L.spawn === i && q < 0.2 ? 0.3 + 3.5 * q : 1; tileAt(g, X0 + (i % 4) * P, Y0 + floor(i / 4) * P, x, fitName(b.y, x, b.f[i]), pop); if (pop > 1) px(g, X0 + (i % 4) * P + 1, Y0 + floor(i / 4) * P - 1, TW - 2, 1, "#fff"); });
+        const k = part === "go" ? c01(v / 0.2) : 1; if (k < 1) for (let i = 0; i < moves.length; i += 3) { const a = moves[i + 1], z = moves[i + 2]; tileAt(g, X0 + P * ((a % 4) * (1 - k) + (z % 4) * k), Y0 + P * (floor(a / 4) * (1 - k) + floor(z / 4) * k), moves[i]); }
+        else b.t.forEach((x, i) => { if (!x) return; const L = b.last || NONE, q = part === "go" ? v - 0.2 : 9, pop = L.joined && L.joined.includes(i) ? 1 + 0.22 * max(0, 1 - q / 0.2) : L.spawn === i && q < 0.2 ? 0.3 + 3.5 * q : 1; tileAt(g, X0 + (i % 4) * P, Y0 + floor(i / 4) * P, x, pop); if (pop > 1) px(g, X0 + (i % 4) * P + 1, Y0 + floor(i / 4) * P - 1, TW - 2, 1, "#fff"); });
         if (part === "ask") Q.draw(g, 10, 13, v); else { const o = 3 * (1 - c01(v / 0.25)); for (let j = 0; j < 13; j++) { const l = j < 9 ? 1 + j * 2 : 7, f = way === "U" || way === "L" ? 1 : -1, a = 28 - (l >> 1), m = 28 - f * (10 - j) + f * o; if (way === "U" || way === "D") for (let e = 0; e < (j < 9 ? 1 : 2); e++) px(g, a, m + (j < 9 ? 0 : f * (j - 9 + e)), l, 1, AMBER); else for (let e = 0; e < (j < 9 ? 1 : 2); e++) px(g, m + (j < 9 ? 0 : f * (j - 9 + e)), a, 1, l, AMBER); } } for (let i = 0; i < 3; i++) { const on = part === "go" && i < b.mv % 3 + (v < 0.2 ? 1 : 0); for (let j = 0; j < 5; j++) px(g, 11 + i * 14 + j, 53 + j, 2, 11 - j * 2, on ? AMBER : p.dk); }
-        say(g, "BEST", 10, 76, DIM, 8, "left"); const t = String(b.best); big(g, t, 10, 87, 2, WHITE); thin(g, "POINTS", 10, 106, p.c);
+        say(g, "BEST", 10, 76, DIM, 8, "left"); const t = String(b.best); big(g, t, 10, 87, 2, WHITE);
     }, 11.5, 2);
 }
 
