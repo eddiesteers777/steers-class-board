@@ -33,3 +33,17 @@ test("Crazy Eights: 52 cards, an eight never starts, matching, eights name a sui
 test("a stronger level wins more", () => {
     for (const [g, games] of [["checkers", 14], ["four", 20], ["chess", 6]]) { const Z = G.GAMES[g]; let w = 0; for (let i = 0; i < games; i++) { const r = G.dice(i + 3); let p = Z.start(i), n = 0, o; while (!(o = Z.over(p)) && n++ < 160) { const l = Z.moves(p), lv = p.turn === i % 2 ? 2 : 1; p = Z.play(p, l[Z.think(p, lv, r, 25)]); } w += !o ? (Z.lead(p, i % 2) > Z.lead(p, 1 - (i % 2)) ? 1 : 0) : o.win < 0 ? 0.5 : o.win === i % 2 ? 1 : 0; } assert.ok(w > games * 0.75, g + " " + w + " of " + games); }
 });
+/* ---------- a game at the table ---------- */
+const C = await import("../../js/tableCore.js"); const QS = Array.from({ length: 6 }, (_, i) => C.show(C.hide({ q: "" + i, a: "" + i, ch: null, f: "" }, i, ""), i)), right = (s) => C.apply(s, ["a", C.nowQ(s), QS[C.nowQ(s)] && String(C.nowQ(s))], QS);
+test("a right answer earns two turns, three in a row a hint, and a move uses one", () => {
+    const s = C.fresh(6, 77, { g: "chess", lv: 1 }); assert.equal(s.tu, 2); const r = right(s); assert.equal(r.ok, true); assert.equal(s.tu, 4); right(s); const h = right(s); assert.equal(h.hint, 1); assert.equal(s.tu, 6); right(s); assert.equal(s.tu, 6, "no more than the bank holds");
+    const m = C.apply(s, ["t", 5]); assert.ok(m); assert.equal(s.tu, 5); assert.equal(C.myTurn(s), false); assert.equal(C.apply(s, ["t", 5]), null, "not my turn"); assert.ok(C.apply(s, ["c", C.answer(s, 50)])); assert.ok(C.myTurn(s)); s.tu = 0; assert.equal(C.apply(s, ["t", 1]), null, "no turn in hand"); assert.ok(C.apply(s, ["t", 1, 1]), "time ran out"); const w = C.apply(s, ["a", C.nowQ(s), "nope"], QS); assert.equal(w.ok, false); assert.equal(s.tu, 0);
+});
+test("two classmates' pages always show the same board, and agree on who won", () => {
+    for (const g of ["chess", "checkers", "four", "eights"]) for (let n = 1; n < 12; n++) {
+        const sd = 1000 + n * 17, nms = ["Ben L.", "Ava R."], [x, y] = nms.map((nm) => C.fresh(6, sd, { g, me: C.seatOf(nm, nms, sd) })); assert.notEqual(x.me, y.me); const r = C.dice(sd); let k = 0;
+        while (!x.ov && !y.ov && k++ < 500) { const a = C.myTurn(x) ? x : y, b = a === x ? y : x; assert.equal(C.myTurn(b), false); if (a.a.length + 2 > C.TEXT) break; const p = C.game(a).pos, l = C.GAMES[g].moves(p); assert.ok(C.apply(a, ["t", C.GAMES[g].think(p, 1, r, 5), 1]), g); if (k % 3 || a.ov) C.apply(b, ["o", a.a]); else { C.apply(b, ["o", a.a.slice(0, -1)]); C.apply(b, ["o", a.a]); } assert.deepEqual(C.game(x).pos, C.game(y).pos); }
+        if (!x.ov) { C.apply(x, ["e", "time"]); C.apply(y, ["e", "time"]); } assert.ok(x.ov && y.ov); assert.equal(C.score(x), C.theirs(y)); assert.equal(C.score(y), C.theirs(x)); assert.match(x.a + x.b, /^[\w-]*$/);
+    }
+});
+test("alone: seats change every game, wins in a row are kept, and a saved game comes back the same", () => { const s = C.fresh(6, 5, { g: "four", lv: 1 }); let t = 0; while (s.ct[0] + s.ct[1] < 6 && t++ < 900) { if (s.ov) { const me = s.me; assert.ok(C.apply(s, ["n"])); assert.equal(s.me, 1 - me); continue; } if (C.myTurn(s)) C.apply(s, ["t", C.GAMES.four.think(C.game(s).pos, 3, C.dice(t), 20), 1]); else C.apply(s, ["c", C.answer(s, 5)]); } assert.ok(s.bw >= 2, "wins " + s.ct); const z = JSON.parse(JSON.stringify(s)); C.game(C.fresh(6, 9, { g: "four", lv: 1 })); assert.deepEqual(C.game(z).pos, C.game(s).pos); });
