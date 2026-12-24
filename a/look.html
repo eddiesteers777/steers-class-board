@@ -1844,7 +1844,7 @@ return new Proxy(T,{get(t,k){if(k in t)return t[k];if(typeof k==="string"&&/^[A-
 HTMLCanvasElement.prototype.getContext=function(k,...a){return /webgl/.test(k)?(this.__g||(this.__g=mk(this))):real.call(this,k,...a)};
 const s=document.createElement("style");s.textContent=".wkmap{background:url("+(q.get("p")||"free-1366")+".jpg) center/100% 100%!important}#log{position:fixed;left:8px;bottom:8px;z-index:99999;background:#000c;color:#fff;font:12px monospace;padding:4px 8px;max-width:60vw;white-space:pre-wrap}";document.head.append(s);
 /* the hub's place: say begin, and let nothing leave */
-const ways=q.get("way")||"";window.addEventListener("DOMContentLoaded",()=>{if(!q.has("log"))return;const l=document.createElement("div");l.id="log";document.body.append(l);setInterval(()=>{const r=document.querySelector(".steadg");if(!r||!r.stead)return;const n=r.stead.debug.now();l.textContent=JSON.stringify({locked:n.locked,free:n.free,noLock:n.noLock,yaw:+n.yaw.toFixed(3),pitch:+n.pitch.toFixed(3),slot:n.slot,held:n.held})},150)});
+const ways=q.get("way")||"";window.addEventListener("DOMContentLoaded",()=>{const st=/student\.html/.test(location.pathname);if(!q.has("log")&&!(st&&/log/.test(parent.location.search)))return;const er=[];window.addEventListener("error",(e)=>er.push(e.message+" "+e.lineno));window.addEventListener("unhandledrejection",(e)=>er.push("P "+(e.reason&&e.reason.message)));document.addEventListener("keydown",(e)=>er.push("k"+e.key+(document.activeElement||{}).tagName),true);const l=document.createElement("div");l.id="log";document.body.append(l);setInterval(()=>{const r=document.querySelector(".steadg");if(!r||!r.stead)return;const n=r.stead.debug.now();l.textContent=JSON.stringify({locked:n.locked,free:n.free,noLock:n.noLock,yaw:+n.yaw.toFixed(3),pitch:+n.pitch.toFixed(3),slot:n.slot,held:n.held,cls:r.className,er:er.slice(-6),n:document.querySelectorAll(".steadg").length})},150)});
 })();
 </script><script>(()=>{let ok=0;try{localStorage.getItem('x');ok=1}catch(e){}if(!ok){for(const k of ['localStorage','sessionStorage']){const m=new Map();Object.defineProperty(window,k,{value:{getItem:(a)=>m.has(a)?m.get(a):null,setItem:(a,v)=>m.set(a,String(v)),removeItem:(a)=>m.delete(a),clear:()=>m.clear()}})}}})()</script><script>window.__wickLab=1</script></head><body class="wkon"><header class="pbar" hidden></header><main class="pmain" id="main"></main><script type="module">
 var __defProp = Object.defineProperty;
@@ -31597,7 +31597,7 @@ function mountStead(U6, m0) {
     const k3 = tool === "walls" ? "walls" : "fill";
     if (fillB.dataset.k !== k3) {
       fillB.dataset.k = k3;
-      fillB.replaceChildren(icon4(k3), el7("span", null, k3 === "walls" ? "Walls" : "Fill"));
+      fillB.replaceChildren(icon4(k3), el7("span", null, k3 === "walls" ? "Walls" : "Fill"), el7("kbd", null, "F"));
     }
     [[fillB, !!tool], [mirB, mirror], [flyB, !!(me2 && me2.fly)], [camB, third], [topB, from3 === "top"]].forEach(([b2, on3]) => {
       b2.classList.toggle("on", on3);
@@ -32496,7 +32496,7 @@ function mountStead(U6, m0) {
     else if (bp2 && !tool) x3 = undo.length < 1 && s2.n < 1 && !bp2.hold && t2 < 18 ? tch ? "Drag to look around. Hold on a block to take it off." : "W A S D to move, Space and Shift for up and down. Press E for the problem card." : "";
     else if (tool) x3 = !corner ? tap + " one corner." : !foot2 ? tap + " the opposite corner." : (tch ? "Drag" : "Point") + " up for how tall, then " + tap.toLowerCase() + ".";
     else if (tipT > 0) x3 = tipX;
-    else if (war) x3 = undo.length < 1 ? tch ? "Tap to place a block. Drag to look around." : build1 + "a block. Press E for the rules card." : undo.length < 4 && s2.n < 1 ? "Your rules only count their own colors. Everything else is yours to decorate with." : "";
+    else if (war) x3 = undo.length < 1 ? tch ? "Tap to place a block. Drag to look around." : (feel.one ? "X digs. Click or C places. " : "Hold click to dig. Right-click or C to place. ") + "E for the rules." : undo.length < 4 && s2.n < 1 ? "Your rules only count their own colors. Everything else is yours to decorate with." : "";
     else if (told.dug && !told.got) x3 = "Walk over the block to pick it up.";
     else if (undo.length < 1 && s2.n < 1) x3 = tch ? "Tap to place " + nm3 + ". Hold to dig. Drag to look around." : slot === 0 ? "Hold click to dig. Press 2 to 9 or scroll for a block to place." : build1 + nm3 + ".";
     else if (nc2 && s2.op < 1) x3 = "A crate is here. Open it and pick a set of blocks.";
