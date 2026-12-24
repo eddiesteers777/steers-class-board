@@ -8,9 +8,9 @@ import { flat } from "/js/hallKit.js?v=5";
 import { geo } from "/js/kid3d.js?v=5";
 import { rgb } from "/js/shape3d.js?v=2";
 import { makeCrew } from "/js/hallCrew.js?v=5";
-import { ROOMS, WAYS, WALL, W } from "/js/hallStops.js?v=10";
-import { HALF, HIGH } from "/js/hallDoors.js?v=9";
-import * as M from "/js/townMap.js?v=4";
+import { ROOMS, WAYS, WALL, W } from "/js/hallStops.js?v=11";
+import { HALF, HIGH } from "/js/hallDoors.js?v=10";
+import * as M from "/js/townMap.js?v=5";
 
 export async function openTown(T, o) {
     if (window.TOWN_SLOW) await new Promise((r) => setTimeout(r, window.TOWN_SLOW)); if (window.TOWN_FAILS) throw new Error("the stand-in town was told not to open");

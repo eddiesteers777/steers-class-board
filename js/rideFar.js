@@ -10,11 +10,11 @@ import { bag, flat, tube, lathe, ell, surf, guess } from "./coastSkin.js?v=4";
 import { dice, WARM, CREAM, POST, IRON } from "./coastWalk.js?v=6";
 import { tower } from "./coastTower.js?v=6";
 import { farIsle } from "./coastIsles.js?v=6";
-import { marks } from "./townFar.js?v=4";
+import { marks } from "./townFar.js?v=5";
 import { MARKS } from "./coastMap.js?v=10";
 import { way, fork } from "./pathLand.js?v=3";
 import { onWalk, WALK_W } from "./pathMap.js?v=4";
-import { SEA, DOCK, BOOTH, ARCHWAYS, PROMENADE, SQUARE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, ISLE, landD, heightAt, fromPath, LANDING } from "./harborPlan.js?v=4";
+import { SEA, DOCK, BOOTH, ARCHWAYS, PROMENADE, SQUARE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, ISLE, landD, heightAt, fromPath, LANDING } from "./harborPlan.js?v=5";
 const { rgb, mul, light, dark, tint, mixN, TAU, D2R } = G;
 const NAVY = rgb("#1E3E7E"), WHITE = rgb("#ECE7DD"), SLATE = rgb("#3A4458"), BLUE = rgb("#2F5296"), PURPLE = rgb("#5A3E9A"), SAND = rgb("#D3B88C"), GRASS = rgb("#5B7A38"), STONE = rgb("#B4AA98"), WOOD = rgb("#8A6A4C"), LEAF = rgb("#3E6A2C"), GOLD = rgb("#F2B33D"), LIT = rgb("#FFB55A");
 /** A thin surface seen from both sides. */

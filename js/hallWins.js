@@ -2,7 +2,7 @@
    QUEUE 355). Eddie: "When you look outside ... outside a window inside the arcade, you can see the lighthouse". One list for both sides of each wall (QUEUE 375: "the
    inside of where doors and such should make sense to the exterior"): inside, js/hallPlace.js and js/wardRoom.js make the windows here; outside, js/townFronts.js makes the
    very same ones in the buildings' walls. A wall with no window in this list has none on either side. Numbers only, on the hall's map. */
-import { NZ, Z } from "./hallStops.js?v=10";
+import { NZ, Z } from "./hallStops.js?v=11";
 export const RIB = [-560, -414, -214, -14, 186, 296, 432], HIGH_WIN = { y0: 214, y1: 281 };
 /** [z from, to] of each high window in the hall's left wall, which looks over the harbor: one between each pair of pillars. */
 export const HIGH_WINS = (() => { const e = [-NZ, ...RIB, Z], out = []; for (let i = 0; i + 1 < e.length; i++) { const a = e[i] + (i ? 9 : 4), b = e[i + 1] - (i + 2 < e.length ? 9 : 4); if (b - a > 40) out.push([a, b]); } return out; })();

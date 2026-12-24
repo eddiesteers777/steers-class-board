@@ -24,7 +24,7 @@ import * as Q from "./pathStop.js?v=1";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { readNum } from "./climbCore.js?v=2";
 import { topicOf } from "./findCore.js?v=2";
-import { math } from "./hubClimb.js?v=19";
+import { math } from "./hubClimb.js?v=20";
 import { mapFor } from "./pathMap.js?v=4";
 import { catOf } from "./readiness.js?v=1";
 
@@ -306,10 +306,10 @@ export function makeMyPath(o) {
     let voyage = o.over || null; const ashoreNow = () => { const c = voyage; voyage = null; if (c) c.end(); };   // the crossing goes when there is something to see here
     let again = false, can3d = false; const rested = () => { try { const t = +localStorage.getItem(REST); return t > 0 && Date.now() - t < REST_MS; } catch { return false; } };
     /** From the list back to the 3D (they picked the list, or this Chromebook was slow last time). */
-    async function walkAgain() { const m = await import("./path3d.js?v=9").catch(() => null); if (dead) return; if (!m) { flash("The 3D didn't load. Check the wifi and try again."); return; } again = true; flat = false; shown = ""; delete root.dataset.panel; root.classList.remove("flat", "ready"); show(panel, false); try { localStorage.removeItem(REST); } catch { /* fine */ } waitFor(el("i", "mp-spin"), el("p", null, "Lighting your lamp…")); setTimeout(() => !dead && start(m), 30); }
+    async function walkAgain() { const m = await import("./path3d.js?v=10").catch(() => null); if (dead) return; if (!m) { flash("The 3D didn't load. Check the wifi and try again."); return; } again = true; flat = false; shown = ""; delete root.dataset.panel; root.classList.remove("flat", "ready"); show(panel, false); try { localStorage.removeItem(REST); } catch { /* fine */ } waitFor(el("i", "mp-spin"), el("p", null, "Lighting your lamp…")); setTimeout(() => !dead && start(m), 30); }
     async function open() {
         waitFor(el("i", "mp-spin"), el("p", null, "Lighting your lamp…")); let m = null;
-        try { const three = import("./path3d.js?v=9").catch(() => null); D = await o.load(); m = await three; if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load("700 40px 'Bricolage Grotesque'"), new Promise((r) => setTimeout(r, 1200))]).catch(() => {}); }
+        try { const three = import("./path3d.js?v=10").catch(() => null); D = await o.load(); m = await three; if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load("700 40px 'Bricolage Grotesque'"), new Promise((r) => setTimeout(r, 1200))]).catch(() => {}); }
         catch (e) { if (dead) return; ashoreNow(); waitFor(el("p", null, (e && e.message) || "Your path didn't load. Check the wifi and try again."), actions(["mp-main", "Try again", open], ["mp-ghost", "Back to the hub", () => leave("")])); wait.querySelector("button").focus(); return; }
         if (dead) return; if (D && D.off) { leave("off"); return; } look(); nextCard();
         if (!m || o.flat || (rested() && !again)) { can3d = !!m; plain(o.flat || m ? "" : "The 3D didn't load, so here's your path as a list."); return; }

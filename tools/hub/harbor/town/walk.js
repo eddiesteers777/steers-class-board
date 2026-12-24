@@ -2,12 +2,12 @@
    the real ones; only the walking is this page's own, and the doors stay shut, since the rooms behind them are js/hall3d.js's. index.html beside it; build.mjs makes one file of it. */
 import * as T from "../../../../js/vendor/three.min.js?v=3";
 import * as G from "../../../../js/shape3d.js?v=2";
-import * as Map3 from "../../../../js/townMap.js?v=4";
-import { stop as stopOf } from "../../../../js/hallStops.js?v=10";
+import * as Map3 from "../../../../js/townMap.js?v=5";
+import { stop as stopOf } from "../../../../js/hallStops.js?v=11";
 import { makeStage } from "../../../../js/stage3d.js?v=2";
-import { makeDoors } from "../../../../js/hallDoors.js?v=9";
+import { makeDoors } from "../../../../js/hallDoors.js?v=10";
 import { lookOf } from "../../../../js/hubLook.js?v=4";
-import { openTown } from "../../../../js/town3d.js?v=4";
+import { openTown } from "../../../../js/town3d.js?v=5";
 const $ = (id) => document.getElementById(id), bar = (k, t) => { $("bar").style.setProperty("--k", k + "%"); if (t) $("told").textContent = t; };
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches; $("calm").checked = still;
 const breathe = () => new Promise((ok) => setTimeout(ok, 0));

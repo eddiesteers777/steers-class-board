@@ -10,8 +10,8 @@
    Nothing here saves or fetches (only the arcade font, once).
 ========================================== */
 import { paint as A } from "./hallArt.js?v=9";
-import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=8";
-import { CABS } from "./cabCard.js?v=14";
+import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=9";
+import { CABS } from "./cabCard.js?v=15";
 
 const { mix, fade, rr, poly, dot, seg, flag, INK, NAVY, CREAM, AMBER } = A, { px, big, say, thin, soft, sparks, pin, flat, pal, page, clear, c01, ease, back } = K, { floor, round, min, max, sin, cos, abs, PI } = Math;
 const MINT_ = "#7CF0A0", PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
@@ -65,7 +65,7 @@ A.SCENE.field = (g, w, h, c) => {   // a play and its mirror image, on a striped
 };
 A.SCENE.pace = (g, w, h, c) => {   // a lane, a runner's marks, and the lights that keep up
     poly(g, [[0, h], [0, h - 58], [w, h - 58], [w, h]], "#A84E3C"); for (const y of [h - 58, h - 30, h - 3]) seg(g, [[0, y], [w, y]], "rgba(255,255,255,.75)", 3); for (let i = 0; i < 9; i++) { const x = 26 + (i * (w - 52)) / 8, on = i < 6; dot(g, x, h - 16, 10, INK); dot(g, x, h - 16, 7, on ? "#7CF0A0" : "#5B2A22"); }
-    for (const [x, y, r] of [[30, 30, 13], [w - 38, 24, 19]]) { dot(g, x, y, r + 4, INK); dot(g, x, y, r, CREAM); seg(g, [[x, y], [x, y - r * 0.62]], INK, 4); seg(g, [[x, y], [x + r * 0.5, y + 2]], "#E0457F", 4); }
+    for (const [x, y, r] of [[30, 30, 13], [w - 44, 34, 19]]) { dot(g, x, y, r + 4, INK); dot(g, x, y, r, CREAM); seg(g, [[x, y], [x, y - r * 0.62]], INK, 4); seg(g, [[x, y], [x + r * 0.5, y + 2]], "#E0457F", 4); }
 };
 A.SCENE.key = (g, w, h, c) => {   // the key from above, half of it still wet, and the roller
     const K = (x, s) => { rr(g, x - 32 * s, h - 70 * s, 64 * s, 74 * s, 2, c); g.fillStyle = c; g.beginPath(); g.arc(x, h - 70 * s, 32 * s, PI, 0); g.fill(); g.strokeStyle = CREAM; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 32 * s, h); g.lineTo(x - 32 * s, h - 70 * s); g.arc(x, h - 70 * s, 32 * s, PI, 0); g.lineTo(x + 32 * s, h); g.stroke(); seg(g, [[x - 32 * s, h - 70 * s], [x + 32 * s, h - 70 * s]], CREAM, 4); };

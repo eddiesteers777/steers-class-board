@@ -12,13 +12,13 @@ import { makeLight, heaven3, AIR, SUNNY, SUN2, LAMPS } from "../../../../js/coas
 import { skins, bag, surf } from "../../../../js/coastSkin.js?v=4";
 import { makeSea } from "../../../../js/seaWater.js?v=3";
 import { mapFor } from "../../../../js/pathMap.js?v=4";
-import { floor, toHall, toTown, landD, heightAt } from "../../../../js/townMap.js?v=4";
+import { floor, toHall, toTown, landD, heightAt } from "../../../../js/townMap.js?v=5";
 import { lookOf } from "../../../../js/hubLook.js?v=4";
-import { makePort } from "../../../../js/harborFerry.js?v=4";
-import { blocks, KIOSK, BOARD } from "../../../../js/harbor.js?v=4";
-import { lightland, skyline } from "../../../../js/rideFar.js?v=4";
-import { openRide, rode } from "../../../../js/ride.js?v=4";
-import { LEAVE, ARRIVE } from "../../../../js/rideCourse.js?v=4";
+import { makePort } from "../../../../js/harborFerry.js?v=5";
+import { blocks, KIOSK, BOARD } from "../../../../js/harbor.js?v=5";
+import { lightland, skyline } from "../../../../js/rideFar.js?v=5";
+import { openRide, rode } from "../../../../js/ride.js?v=5";
+import { LEAVE, ARRIVE } from "../../../../js/rideCourse.js?v=5";
 const { rgb, mul, clamp } = G, D2R = Math.PI / 180, $ = (id) => document.getElementById(id), rest = () => new Promise((f) => setTimeout(f, 0));
 const LOOK = lookOf("Avery"), LAMP = {}, S0 = { closed: false, calm: false, slow: false, level: 1 }; mapFor("8th").isles.forEach((i, n) => { LAMP[i.code] = n < 5 ? 1 + (n % 3) : 0; });
 
@@ -26,7 +26,7 @@ async function openTown(box) {
     const canvas = document.createElement("canvas"); canvas.className = "bn-c"; const st = makeStage(T, canvas, { shadows: false }), ren = st.renderer, scene = new T.Scene(), world = new T.Group(), cam = new T.PerspectiveCamera(60, 1, 6, 24000); scene.add(world);
     const A = await makeLight(T, M, 0.7, { flat: true, box: [[-1500, -60, -400], [1300, 900, 1400]], ao: 2048 }); A.haze.value = 8200; const S = await skins(T, M, A, rest), sky = heaven3(T, A); scene.add(sky.x); await rest();
     const names = sheet(2048), port = await makePort(T, { S, names, level: S0.level, rest, calm: S0.calm }); names.work(Infinity); port.sign(S.paint(names.tex())); world.add(port.group); await rest();
-    const add = (g, m) => { if (g && g.p.length) world.add(S.mesh(g, m)); }, extra = [], had = await Promise.all([import("../../../../js/townLobby.js?v=4"), import("../../../../js/townFronts.js?v=4")]).catch(() => null);
+    const add = (g, m) => { if (g && g.p.length) world.add(S.mesh(g, m)); }, extra = [], had = await Promise.all([import("../../../../js/townLobby.js?v=5"), import("../../../../js/townFronts.js?v=5")]).catch(() => null);
     if (had) { const [L, F] = had, big = sheet(2048), live = sheet(1024), uv = { ...L.art(big), ...L.liveArt(live), ...F.art(big) }; big.work(Infinity); live.work(Infinity); await rest(); G.detail([1, 0.7, 0.45][S0.level]); const kits = [L.townLobby(uv), ...Object.values(F.townFronts(uv))]; G.detail(1); for (const k of kits) { add(k.b.solid(), S.solid); add(k.b.lamp(), S.lamp); if (k.flags.length) add(G.merge(k.flags), S.flag); if (k.faces.length) add(G.merge(k.faces), S.paint(big.tex())); extra.push(...k.shines); await rest(); } }
     else { const q = skyline(); add(q.b.solid(), S.solid); add(q.b.lamp(), S.lamp); extra.push(...q.shines); }
     const at = (u, v) => [-1700 + 3100 * u, -700 + 1560 * v], land = surf(110, 70, (u, v) => { const [x, z] = at(u, v); return [x, heightAt(landD(x, z)) - 0.6, z]; }, (u, v) => { const [x, z] = at(u, v), d = landD(x, z); return d > -20 ? rgb("#D3B88C") : Math.abs(x) < 460 && z > 0 ? rgb("#A9A294") : z > 585 ? rgb("#B9AE9A") : rgb("#5E7F45"); }, { round: false }); { const b = bag(); b.put("sand", land); add(b.solid(), S.solid); } await rest();

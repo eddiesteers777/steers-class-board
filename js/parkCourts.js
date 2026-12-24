@@ -9,8 +9,8 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, ground } from "./coastSkin.js?v=4";
 import { kit, into, pic, signArt, bench, WHITE, STONE, NAVY, IRON, CEDAR, dice, timber } from "./townKit.js?v=3";
-import { paintLine } from "./parkPlace.js?v=7";
-import { REAL, SHORT, SCALE, BODY, BODY_FT, VOLLEY, TENNIS, DIAMOND, TRACK, placeOf } from "./parkMap.js?v=4";
+import { paintLine } from "./parkPlace.js?v=8";
+import { REAL, SHORT, SCALE, BODY, BODY_FT, VOLLEY, TENNIS, DIAMOND, TRACK, placeOf } from "./parkMap.js?v=5";
 const { rgb, mul, turned, WORLD, TAU, D2R } = G;
 const LINE = rgb("#F6F4EC"), GOLDC = rgb("#E7A92F"), NV = mul(NAVY, 0.85), GRAY = rgb("#C9D1DA"), CLAY = rgb("#C87A50"), BRICK = rgb("#BE6148"), GRASS = [rgb("#6FA648"), rgb("#558C36")], EDGE = rgb("#5B9040");
 
