@@ -48,7 +48,7 @@ export function drafting({ U, G, S, icon, host }) {
     /** The place a click would change: { x, y, z, to: the block there after }. Null: nothing happens here. */
     function where(hit, dig, id) {
         if (!hit || hold) return null; const a = host.a, spots = [[hit.x, hit.y, hit.z], hit.p], res = (q, to) => ({ x: q[0], y: q[1], z: q[2], to });
-        if (t.type === "tow") { for (const q of spots) { const [u, v] = uv(q[0], q[2]), s = slotAt(u, v, q === hit.p); if (!s) continue; const h = mine()[mySlots().indexOf(s)] || 0; if (dig) return h > 0 ? res(cell(u, v, h - 1), 0) : t.dig && h > BP.LOW ? res(cell(u, v, h - 1), 0) : null; return h < 0 ? res(cell(u, v, h), h === -1 ? ID.turf : SOIL[(h + 20) % 2]) : h < BP.TOP ? res(cell(u, v, h), id) : null; } return null; }
+        if (t.type === "tow") { for (const q of spots) { const s = slotAt(...uv(q[0], q[2]), q === hit.p); if (!s) continue; const { u, v } = s, h = mine()[mySlots().indexOf(s)] || 0; if (dig) return h > 0 ? res(cell(u, v, h - 1), 0) : t.dig && h > BP.LOW ? res(cell(u, v, h - 1), 0) : null; return h < 0 ? res(cell(u, v, h), h === -1 ? ID.turf : SOIL[(h + 20) % 2]) : h < BP.TOP ? res(cell(u, v, h), id) : null; } return null; }
         const own = inside(...spots[0]) && a[at(...spots[0])] && t.blocks.includes(a[at(...spots[0])]) && open(...spots[0]) ? a[at(...spots[0])] : 0; if (dig) return own ? res(spots[0], 0) : null;
         if (own && t.type === "pts") return t.one ? null : res(spots[0], 0); if (own && t.paint) return own === id ? null : res(spots[0], id); return open(...hit.p) && !a[at(...hit.p)] ? res(hit.p, id) : null;
     }
