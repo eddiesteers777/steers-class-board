@@ -1,7 +1,7 @@
 /* The ferry's way over the water (js/rideCourse.js), and the crossing's own rules (js/ride.js), in plain node.
    Run: node tools/hub/harbor/course.test.mjs */
 import assert from "node:assert/strict"; import fs from "node:fs";
-import * as R from "../../../js/rideCourse.js"; import { BERTH, MOORED, LANDED, LIGHT, DOCK, SEA, fromPath, landD, toTown, LANDING } from "../../../js/harborPlan.js";
+import * as R from "../../../js/rideCourse.js"; import { BERTH, MOORED, LANDED, LIGHT, DOCK, SEA, fromPath, landD, toTown, LANDING } from "../../../js/harborPlan.js"; import * as C from "../../../js/coastMap.js"; import { POSTS } from "../../../js/rideFar.js"; import { ferry } from "../../../js/ferry3d.js";
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok  " + name); }, near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m || ""} ${a} is not ${b}`), PARTS = [["leave", R.LEAVE], ["cross", R.CROSS], ["arrive", R.ARRIVE]], turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const all = (way, step = 0.02) => PARTS.flatMap(([p, s], i) => { const out = []; for (let k = 0; k < 1 - 1e-9; k += step / s) out.push({ part: p, k, ...R.at(way, p, k) }); if (i === 2) out.push({ part: p, k: 1, ...R.at(way, p, 1) }); return out; });
 const SRC = fs.readFileSync(new URL("../../../js/ride.js", import.meta.url), "utf8");
@@ -15,6 +15,11 @@ t("it never jumps: each part goes on where the last one ended (home, the turn at
 t("it keeps off the dock, the beach and the lighthouse's own landing", () => {
     for (const way of ["out", "home"]) for (const q of all(way, 0.05)) for (const [a, c] of [[44, 100], [-44, 100], [44, -100], [-44, -100], [0, 150], [0, -150]]) { const s = Math.sin(q.yaw), k = Math.cos(q.yaw), x = q.x + k * a + s * c, z = q.z - s * a + k * c; assert.ok(!(Math.abs(x) < DOCK.w + 2 && z < DOCK.z1 + 4), `${way} ${q.part} ${q.k.toFixed(2)} into the dock at ${x | 0}, ${z | 0}`); assert.ok(landD(x, z) > 20, `${way} ${q.part} aground at ${x | 0}, ${z | 0}`); const px = x - LIGHT.x, pz = z - LIGHT.z; assert.ok(!(Math.abs(px) < LANDING.stage.half && pz > LANDING.stage.z1), `${way} ${q.part} ${q.k.toFixed(2)} into the landing at ${px | 0}, ${pz | 0}`); }
 });
+t("it passes between the lit posts, and lies at the landing exactly where My Path ties it up", () => {
+    const P = POSTS.map(([x, z]) => fromPath(x, z)); for (const way of ["out", "home"]) for (const q of all(way, 0.01)) for (const [x, z] of P) { const dx = x - q.x, dz = z - q.z, s = Math.sin(q.yaw), k = Math.cos(q.yaw), a = k * dx - s * dz, c = s * dx + k * dz; assert.ok(!(Math.abs(a) < 44 + 26 && Math.abs(c) < 150 + 20), `${way} ${q.part} ${q.k.toFixed(2)} into the post at ${x}, ${z}`); }
+    for (const k of ["x", "z", "yaw"]) assert.equal(MOORED[k], C.MOORED[k]); assert.ok(C.STAGE.z0 === LANDING.stage.z0 && C.STAGE.z1 === LANDING.stage.z1 && C.STAGE.half === LANDING.stage.half);
+});
+t("My Path can take the ferry as a kit", () => { const f = ferry(); assert.ok(f.b.solid().p.length && f.b.lamp().p.length && f.flags[0].p.length); assert.equal(f.deck.y, 30); assert.equal(f.long, 300); assert.ok(f.half(0.5) > 40 && f.Z(1) === 150); });
 t("the camera never goes under the water, and on the way home it lands where you stand, looking at the town", () => {
     const to = { p: [LANDED.x, 97, LANDED.z], t: [LANDED.x, 92, LANDED.z - 300] }; for (const tall of [false, true]) for (const way of ["out", "home"]) for (const [part] of PARTS) for (let k = 0; k <= 1; k += 0.02) { const c = R.camera(way, part, k, R.at(way, part, k), { tall, to: way === "home" && part === "arrive" ? to : null }); assert.ok(c.p[1] > SEA + 60, `${way} ${part} ${k}: ${c.p[1]}`); assert.ok(c.p.every(Number.isFinite) && c.t.every(Number.isFinite) && c.fov > 30 && c.fov < 86); }
     const c = R.camera("home", "arrive", 1, R.at("home", "arrive", 1), { to }); near(c.p[0], to.p[0], 0.01); near(c.p[2], to.p[2], 0.01); near(Math.atan2(c.t[0] - c.p[0], c.t[2] - c.p[2]), Math.PI, 0.01);
