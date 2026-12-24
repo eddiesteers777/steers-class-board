@@ -98,3 +98,12 @@ body:has(>.lb) .hb-pv{position:fixed;left:0;right:0;top:0;z-index:56;margin:0}bo
 @media(min-width:1700px) and (min-height:820px){.lb.over .hl-top,.lb.over .lb-ask,.lb.over .lb-go,.lb.over .lb-back,.lb .hl-note{zoom:1.3}.lb.over .lb-ask{width:min(24rem,28%)}}
 /* on the plain page the word from the teacher sits above the week, never on it */
 .lb.flat .hl-note{position:static;transform:none;align-self:center;flex:none;margin-top:14px;order:0}.lb.flat .hl-note.off{display:none}.lb.flat .hl-note:not(.off)+.lb-in{padding-top:14px}
+
+/* ---------- from one place to the next (js/crossing.js, Dec 24): the ferry's ride over everything, or its picture and a few words ---------- */
+.cx{position:fixed;inset:0;z-index:70;background:#081B45;color:#fff;overflow:hidden;transition:opacity .24s}.cx.bye{opacity:0;pointer-events:none}
+.cx-card{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 50% 0%,#18346D,#0A1838 45%,#050C1F);transition:opacity .4s;font:700 1.25rem/1.2 "Bricolage Grotesque","Instrument Sans",system-ui,sans-serif}.cx-card p{margin:0}
+.cx.riding .cx-card{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+/* .pic: a picture of the place they are going to, its words along the bottom (--pic: js/crossing.js pic()). The lobby's way out and the hall's opening wear the same one, so it stands still between them */
+.cx-card.pic,.lb-cover.pic,.hl-wait.pic{background:linear-gradient(0deg,rgba(5,12,31,.94),rgba(5,12,31,.55) 22%,rgba(5,12,31,0) 52%),var(--pic) 50% 40%/cover no-repeat,#081B45;align-items:end;align-content:end;padding:0 24px max(40px,env(safe-area-inset-bottom))}
+.lb-cover.pic,.hl-wait.pic{justify-items:center}.hl-wait.pic>img{display:none}
+@media(prefers-reduced-motion:reduce){.cx,.cx-card{transition:none}}

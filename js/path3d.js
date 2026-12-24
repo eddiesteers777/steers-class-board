@@ -14,7 +14,9 @@ import { makeStage } from "./stage3d.js?v=2";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
 import { halos, sheet } from "./hallKit.js?v=5";
 import { mapFor, groundOf, HOME_R } from "./pathMap.js?v=2";
-import { BACK, DECK, STAGE, GANG, ASHORE, OUTSIDE, NEAR, COURSE } from "./coastMap.js?v=8";
+import { BACK, DECK, STAGE, MOORED, GANG, ASHORE, OUTSIDE, NEAR } from "./coastMap.js?v=8";
+import { at as course, behind as wakeOf, toLight, LEAVE, ARRIVE } from "./rideCourse.js?v=1";
+import { LIGHT } from "./townMap.js?v=1";
 import { SUN2 } from "./coastLight.js?v=2";
 import { makeLevel } from "./outLevel.js?v=1";
 import { openWorld } from "./pathWorld.js?v=2";
@@ -22,8 +24,8 @@ import { makeRoom, K, LIFT } from "./pathRoom.js?v=5";
 const { rgb, clamp, mixN, smooth, TAU } = G;
 
 const SPEED = 360, RUN = 560, EYE = 92;
-/** The ferry's ride, in seconds: coming in, stepping ashore; stepping aboard, going out. LAST: how much of its course (js/coastMap.js) is ridden, LEFT: how far it gets on the way out. */
-const IN = 3.5, OFF = 0.9, ABOARD = 0.8, OUT = 2.3, LAST = 1560, LEFT = 620;
+/** The ferry's ride, in seconds: coming in (the end of js/ride.js's crossing), stepping ashore; stepping aboard, backing out and turning (js/rideCourse.js has the way it goes). */
+const IN = ARRIVE, OFF = 0.9, ABOARD = 0.8, OUT = LEAVE - 0.4;
 /** What the sun's shadows cover while they are in the room: the lighthouse and the landing. */
 const ROOMBOX = [[-900, -60, -1200], [900, 420, 430]];
 const calmNow = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
@@ -38,6 +40,7 @@ const sheet2 = (lie) => { const g = new T.BufferGeometry(), P = lie ? [-1, 0, 1,
  *   ready: 0-1, cats: { [id]: 0-1 }, next: code or "",
  *   where: "room" | "world" (where to start), calm,
  *   ferry: true when the ferry can be taken from here, so it is somewhere to go,
+ *   breathe(): a promise to wait for between two heavy steps, begin(): one to wait for before anything moves (the ferry's crossing is still on: js/crossing.js),
  *   arrive: true to come in on the ferry (about 4 seconds; skip() ends it) and stand on the landing, facing the lighthouse. With less motion there is no ride: it starts at `where`,
  *   on: { spot(spot|null), use(spot), label(list, map?), moved(where), home(near the lighthouse?), landed(the ride in is over), gone(why) }
  *       // spot: { kind: "isle", code } | { kind: "home" } | { kind: "door", cat } | { kind: "core" } | { kind: "out" } (the room's open doors) | { kind: "ferry" }: what the student is standing at
@@ -52,7 +55,7 @@ export async function openPath(box, o) {
     const state = (c) => Object.assign({ st: "none", lamps: 0 }, (o.isles || {})[c]), share = () => map.cats.map((c) => ({ id: c.id, yaw: c.yaw, tint: c.tint, lit: clamp(((o.cats || {})[c.id]) || 0, 0, 1) }));
     let dead = false, raf = 0, last = 0, t = 0, W = 0, H = 0, ready = clamp(+o.ready || 0, 0, 1), where = "", hidden = false, scene = null;
     /** Let the page breathe between two steps of making the world. Told to stop, or the picture gone: the rest is not made. */
-    const rest = () => (dead ? Promise.reject(new Error(lost ? "lost" : "stopped")) : o.manual ? Promise.resolve() : new Promise((go) => setTimeout(go, 0)));
+    const rest = () => (dead ? Promise.reject(new Error(lost ? "lost" : "stopped")) : o.manual ? Promise.resolve() : o.breathe ? o.breathe() : new Promise((go) => setTimeout(go, 0)));
     let lost = false, closed = null; canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost = true; if (closed) closed("lost"); else dead = true; });   // closed: the world is made, and this is how it closes
     cam.fov = 50; if (o.held) o.held(() => { dead = true; });
     try {
@@ -162,10 +165,12 @@ export async function openPath(box, o) {
         ren.setClearColor(0x9AA6C4, 1); lampsNear();
     }
 
-    /* ---------- the ferry: coming in on it, and leaving on it. Its course is js/coastMap.js COURSE; what is close to the landing is made before it starts, and nothing is made on the way ---------- */
+    /* ---------- the ferry: coming in on it, and leaving on it. Its way is js/rideCourse.js, the same one js/ride.js rides; what is close to the landing is made before it starts, and nothing is made on the way ---------- */
     let ride = null; const ferry = w3.boat, ease = (u) => smooth(clamp(u, 0, 1));
-    /** Where the picture is taken from, on the ferry's own map: above and behind it, so its wake shows; over the student's shoulder at the bow; and on the way out over the bow, toward town. */
-    const SEAT = { behind: { p: [-170, 268, -600], l: [20, 20, 760] }, bow: { p: [-118, 158, -96], l: [70, 96, 640] }, out: { p: [84, 214, 330], l: [-16, 66, -1000] } }, both = (a, b, u) => a.map((v, i) => mixN(v, b[i], u)), on3 = (q) => ({ p: ferry.point({ x: q.p[0], y: q.p[1], z: q.p[2] }), l: ferry.point({ x: q.l[0], y: q.l[1], z: q.l[2] }) });
+    /** Where the picture is taken from, on the ferry's own map: coming in, over the student's shoulder, just as the crossing left it; going, from behind, back at the lighthouse while it turns away. */
+    const SEAT = { bow: { p: [-146, 168, -40], l: [34, 72, 600] }, out: { p: [-120, 176, -190], l: [20, 60, 240] } }, both = (a, b, u) => a.map((v, i) => mixN(v, b[i], u)), on3 = (q) => ({ p: ferry.point({ x: q.p[0], y: q.p[1], z: q.p[2] }), l: ferry.point({ x: q.l[0], y: q.l[1], z: q.l[2] }) });
+    /** The ferry, k of the way through its part of the ride. */
+    const put = (way, part, k) => { const q = toLight(course(way, part, k)), b = wakeOf(way, part, k); ferry.at(q.x, q.z, q.yaw, { speed: q.speed, back: q.astern ? null : (d) => { const p = b(d); return [p[0] - LIGHT.x, p[1] - LIGHT.z]; } }); ferry.float(still ? 0 : t); return q; };
     /** The student, from here to there, u 0 to 1, up over the rail on the way. */
     const step = (a, b, u, hop) => { kid.x = mixN(a[0], b[0], u); kid.z = mixN(a[2], b[2], u); kid.up = mixN(a[1], b[1], u) + hop * 4 * u * (1 - u); };
     const moor = () => { if (!ride) return; const r = ride; ride = null; ferry.tie(); kid.up = 0; w3.hold(false); if (r.done) r.done(); };
@@ -173,14 +178,13 @@ export async function openPath(box, o) {
     function sail(dt) {
         const r = ride; r.t += dt; const ox = kid.x, oz = kid.z;
         if (r.in) {
-            const u = clamp(r.t / IN, 0, 1), s = COURSE.long - LAST * Math.pow(1 - u, 1.9), v = Math.pow(1 - u, 0.9), [x, z, yaw] = COURSE.along(s);
-            ferry.at(x, z, yaw, { speed: v, sink: -2 * v, pitch: -0.014 * v + 0.012 * Math.sin(clamp((u - 0.8) / 0.2, 0, 1) * Math.PI), back: (d) => COURSE.along(s - 165 - d) }); ferry.float(t);
+            const { yaw } = put("out", "arrive", clamp(r.t / IN, 0, 1));
             const w = clamp((r.t - IN) / OFF, 0, 1), deck = ferry.point(), edge = [GANG.x, 0, ASHORE.z - 72]; if (w <= 0) { step(deck, deck, 0, 0); kid.yaw = yaw; kid.go = 0; } else if (w < 0.5) { step(deck, edge, w * 2, 26); kid.yaw = -1.5 * Math.sin(w * Math.PI); } else { step(edge, [ASHORE.x, 0, ASHORE.z], w * 2 - 1, 0); kid.yaw = -1.5 * Math.sin(w * Math.PI) * (1 - ease(w * 2 - 1)); kid.go = 0.8 * (1 - ease((w - 0.8) / 0.2)); }
             kid.step += Math.hypot(kid.x - ox, kid.z - oz) / 92 * (w > 0 ? 1 : 0); if (w > 0 && !ferry.tied && w >= 1) ferry.tie();
-            const a = on3(SEAT.behind), b = on3(SEAT.bow), k = ease((r.t - 0.35) / 1.7), e = ease((r.t - IN + 0.75) / (OFF + 0.65)); r.p = both(both(a.p, b.p, k), r.to.p, e); r.l = both(both(a.l, b.l, k), r.to.l, e); if (r.t >= IN + OFF) ashore();
+            const b = on3(SEAT.bow), e = ease((r.t - IN + 0.75) / (OFF + 0.65)); r.p = both(b.p, r.to.p, e); r.l = both(b.l, r.to.l, e); if (r.t >= IN + OFF) ashore();
         } else {
-            const w = clamp(r.t / ABOARD, 0, 1), u = clamp((r.t - ABOARD) / OUT, 0, 1), [x, z, yaw] = COURSE.along(COURSE.long - LEFT * u * u); if (u > 0) ferry.at(x, z, yaw, { speed: 0, sink: -1.5 * u, pitch: 0.01 * u }); ferry.float(t);
-            const deck = ferry.point(); step(r.from, deck, w, 26 * (w < 1 ? 1 : 0)); kid.go = w < 1 ? 0.7 : 0; kid.step += w < 1 ? Math.hypot(kid.x - ox, kid.z - oz) / 92 : 0; kid.yaw = w < 1 ? mixN(r.yaw, r.yaw + angle(Math.PI - r.yaw), ease(w)) : yaw + Math.PI;
+            const w = clamp(r.t / ABOARD, 0, 1), { yaw } = put("home", "leave", 1 - clamp((ABOARD + OUT - r.t) / LEAVE, 0, 1));
+            const deck = ferry.point(); step(r.from, deck, w, 26 * (w < 1 ? 1 : 0)); kid.go = w < 1 ? 0.7 : 0; kid.step += w < 1 ? Math.hypot(kid.x - ox, kid.z - oz) / 92 : 0; kid.yaw = w < 1 ? mixN(r.yaw, r.yaw + angle(-r.yaw), ease(w)) : yaw;
             const b = on3(SEAT.out), e = ease(r.t / 1.7), way = (p, l) => [Math.atan2(l[0] - p[0], l[2] - p[2]), (l[1] - p[1]) / Math.hypot(l[0] - p[0], l[2] - p[2])], [ya, ta] = way(r.eye.p, r.eye.l), [yb, tb] = way(b.p, b.l), y = ya + angle(yb - ya) * e; r.p = both(r.eye.p, b.p, e); r.l = [r.p[0] + 900 * Math.sin(y), r.p[1] + 900 * mixN(ta, tb, e), r.p[2] + 900 * Math.cos(y)];   // the picture turns round, it never looks through itself
             if (r.t >= ABOARD + OUT) { const d = r.done; r.done = null; if (d) d(); }   // it stays out there until the page goes
         }
@@ -192,7 +196,7 @@ export async function openPath(box, o) {
     let ride0 = null;
     /** Everything the ride will show is made, and drawn once behind the curtain, so it runs smoothly from its first picture. */
     async function comeIn() {
-        stand("world", "ashore"); look(0); ride0 = { x: eye.x, y: eye.y, z: eye.z, lx: eye.lx, ly: eye.ly, lz: eye.lz }; await w3.ready([[ASHORE.x, ASHORE.z], [0, -300], COURSE.along(COURSE.long - 400)]); w3.hold(true);
+        stand("world", "ashore"); look(0); ride0 = { x: eye.x, y: eye.y, z: eye.z, lx: eye.lx, ly: eye.ly, lz: eye.lz }; await w3.ready([[ASHORE.x, ASHORE.z], [0, -300], [MOORED.x, MOORED.z - 300]]); w3.hold(true);
         ride = { in: true, t: 0, to: { p: [eye.x, eye.y, eye.z], l: [eye.lx, eye.ly, eye.lz] }, look: 0 }; if (!o.manual) for (const u of [IN + OFF * 0.6, IN * 0.5, 0]) { ride.t = u; frame(0, 0); await rest(); } ride.t = 0; drawn = 0; last = 0;
     }
     /** Aboard, and off toward town. The page says goodbye when it comes back. */
@@ -246,7 +250,7 @@ export async function openPath(box, o) {
 
     function quit(why) { if (dead) return; stop(); say("gone", why); }
     function stop() { if (dead) return; dead = true; cancelAnimationFrame(raf); if (ro) ro.disconnect(); ends.forEach((f) => { try { f(); } catch { /* going away */ } }); if (scene) scene.traverse((x) => { if (x.geometry) x.geometry.dispose(); }); ren.dispose(); try { ren.forceContextLoss(); } catch { /* fine */ } canvas.remove(); }
-    closed = quit; if (!o.manual) raf = requestAnimationFrame(loop);
+    closed = quit; if (o.begin) { await o.begin(); if (dead) throw new Error(lost ? "lost" : "stopped"); } if (!o.manual) raf = requestAnimationFrame(loop);
 
     const stopAt = (c) => { const i = isles.get(c), a = i.walks[0]; return [i.i.x + Math.sin(a) * 92, i.i.z + Math.cos(a) * 92]; };
     return {

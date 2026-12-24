@@ -14,7 +14,8 @@
    makeMyPath(o) -> { close(), sync() }
    o: { nm, per, cls, sample, lk() their character, load() -> Promise({ me, t, off }), lamps() -> { code: 0-3 } with rounds still waiting,
         add(round) -> XP it earned, flush(), left(why),
-        ferry() -> true when the ferry goes back to town (Dec 24 2026, QUEUE 374; without it there is only Leave), arrive: true to come in on it }
+        ferry() -> true when the ferry goes back to town (Dec 24 2026, QUEUE 374; without it there is only Leave), arrive: true to come in on it,
+        over: the ferry's crossing that is on while this page is made (js/crossing.js), or nothing }
    left why: "" they left, "off" the teacher turned it off, "ferry" they took the ferry back to town
    The ride in and out saves nothing. With less motion there is no ride: it opens in the lighthouse's room, as it does without `arrive`.
 ========================================== */
@@ -302,28 +303,32 @@ export function makeMyPath(o) {
 
     /* ---------- opening, and going ---------- */
     const waitFor = (...n) => { wait.replaceChildren(...n); wait.hidden = false; };
+    let over = o.over || null; const ashoreNow = () => { const c = over; over = null; if (c) c.end(); };   // the crossing goes when there is something to see here
     let again = false, can3d = false; const rested = () => { try { const t = +localStorage.getItem(REST); return t > 0 && Date.now() - t < REST_MS; } catch { return false; } };
     /** From the list back to the 3D (they picked the list, or this Chromebook was slow last time). */
     async function walkAgain() { const m = await import("./path3d.js?v=6").catch(() => null); if (dead) return; if (!m) { flash("The 3D didn't load. Check the wifi and try again."); return; } again = true; flat = false; shown = ""; delete root.dataset.panel; root.classList.remove("flat", "ready"); show(panel, false); try { localStorage.removeItem(REST); } catch { /* fine */ } waitFor(el("i", "mp-spin"), el("p", null, "Lighting your lamp…")); setTimeout(() => !dead && start(m), 30); }
     async function open() {
         waitFor(el("i", "mp-spin"), el("p", null, "Lighting your lamp…")); let m = null;
         try { const three = import("./path3d.js?v=6").catch(() => null); D = await o.load(); m = await three; if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load("700 40px 'Bricolage Grotesque'"), new Promise((r) => setTimeout(r, 1200))]).catch(() => {}); }
-        catch (e) { if (dead) return; waitFor(el("p", null, (e && e.message) || "Your path didn't load. Check the wifi and try again."), actions(["mp-main", "Try again", open], ["mp-ghost", "Back to the hub", () => leave("")])); wait.querySelector("button").focus(); return; }
+        catch (e) { if (dead) return; ashoreNow(); waitFor(el("p", null, (e && e.message) || "Your path didn't load. Check the wifi and try again."), actions(["mp-main", "Try again", open], ["mp-ghost", "Back to the hub", () => leave("")])); wait.querySelector("button").focus(); return; }
         if (dead) return; if (D && D.off) { leave("off"); return; } look(); nextCard();
         if (!m || o.flat || (rested() && !again)) { can3d = !!m; plain(o.flat || m ? "" : "The 3D didn't load, so here's your path as a list."); return; }
+        if (over) { await over.up(); if (dead) return; }   // the ride is on the screen first, then this is made behind it
         start(m);
     }
     async function start(m) {
         const mine = (opening = {}), going = () => !dead && opening === mine; let got = null;
         const come = arriving && !calm(); arriving = false; riding = come ? "in" : ""; tidy();
-        try { got = await m.openPath(stage, { get ferry() { return ferryOn(); }, arrive: come, held(f) { mine.stop = f; }, cls: o.cls === "7th" ? "7th" : "8th", look: o.lk(), isles: isleState(), ready: v.ready, cats: shares(), next: (v.next[0] || {}).code || "", where: "room", tier, calm: calm(), on: { spot(s) { spot = s; tidy(); }, use(s) { if (s.kind !== "map") return; if (s.ferry) { mapOn(false); P.walkTo("ferry"); say("Walking to the landing."); } else islePanel(s.code, true); }, label, moved(w) { where = w; spot = null; tidy(); if (w === "room" && P) home(true); }, home(yes) { if (where === "world") home(yes); }, landed, gone(why) { P = null; if (!going()) return; if (riding === "out") { leave("ferry"); return; } riding = ""; if (why === "slow") try { localStorage.setItem(REST, String(Date.now())); } catch { /* fine */ } if (why === "lost" && fails++ < 1) { if (shown) flash("Setting the picture up again…", 2500); else waitFor(el("i", "mp-spin"), el("p", null, "Setting the picture up again…")); setTimeout(() => !dead && start(m), 400); return; } plain(why === "slow" ? "The 3D runs slowly on this Chromebook, so here's your path as a list. Every stop works the same." : "The 3D stopped on this Chromebook, so here's your path as a list. Every stop works the same."); } } }); }
+        try { got = await m.openPath(stage, { get ferry() { return ferryOn(); }, arrive: come, breathe: over ? over.breathe : null, begin: over ? over.land : null, held(f) { mine.stop = f; }, cls: o.cls === "7th" ? "7th" : "8th", look: o.lk(), isles: isleState(), ready: v.ready, cats: shares(), next: (v.next[0] || {}).code || "", where: "room", tier, calm: calm(), on: { spot(s) { spot = s; tidy(); }, use(s) { if (s.kind !== "map") return; if (s.ferry) { mapOn(false); P.walkTo("ferry"); say("Walking to the landing."); } else islePanel(s.code, true); }, label, moved(w) { where = w; spot = null; tidy(); if (w === "room" && P) home(true); }, home(yes) { if (where === "world") home(yes); }, landed, gone(why) { P = null; if (!going()) return; if (riding === "out") { leave("ferry"); return; } riding = ""; if (why === "slow") try { localStorage.setItem(REST, String(Date.now())); } catch { /* fine */ } if (why === "lost" && fails++ < 1) { if (shown) flash("Setting the picture up again…", 2500); else waitFor(el("i", "mp-spin"), el("p", null, "Setting the picture up again…")); setTimeout(() => !dead && start(m), 400); return; } plain(why === "slow" ? "The 3D runs slowly on this Chromebook, so here's your path as a list. Every stop works the same." : "The 3D stopped on this Chromebook, so here's your path as a list. Every stop works the same."); } } }); }
         catch (e) { if (!going()) return; console.error(e); P = null; riding = ""; plain("The 3D didn't open on this Chromebook, so here's your path as a list. Every stop works the same."); return; }
         if (!going()) { got.stop(); return; } P = got;
-        window.__mp = o.sample ? { P, v: () => v, D, stop: () => stop, type } : undefined; wait.hidden = true; root.classList.add("ready"); tidy(); room(); if (riding === "in") { bSkip.focus({ preventScroll: true }); say("The ferry is coming in to your lighthouse. Skip the ride is a button here."); return; } howTo(); rest(); say("Inside your lighthouse. " + (v.any ? "Readiness " + pct(v.ready) + "." : "Ready to light."));
+        const cut = !!over && over.why === "skip"; ashoreNow();
+        window.__mp = o.sample ? { P, v: () => v, D, stop: () => stop, type } : undefined; wait.hidden = true; root.classList.add("ready"); tidy(); room(); if (riding === "in" && cut) { skipRide(); say("Inside your lighthouse."); return; }   // they skipped the crossing: the rest of the ride too
+        if (riding === "in") { bSkip.focus({ preventScroll: true }); say("The ferry is coming in to your lighthouse. Skip the ride is a button here."); return; } howTo(); rest(); say("Inside your lighthouse. " + (v.any ? "Readiness " + pct(v.ready) + "." : "Ready to light."));
     }
-    function plain(why) { flat = true; riding = ""; mapped = false; where = "room"; made.forEach((e) => e.remove()); made.clear(); root.classList.add("flat", "ready"); wait.hidden = true; if (shown === "stop" && stop && !stop.over) { tidy(); } else listPanel(); if (why) flash(why, 9000); }
+    function plain(why) { ashoreNow(); flat = true; riding = ""; mapped = false; where = "room"; made.forEach((e) => e.remove()); made.clear(); root.classList.add("flat", "ready"); wait.hidden = true; if (shown === "stop" && stop && !stop.over) { tidy(); } else listPanel(); if (why) flash(why, 9000); }
     function leave(why) { if (dead) return; endStop(); shutDown(); o.flush(); o.left(why); }
-    function shutDown() { dead = true; if (opening && opening.stop) opening.stop(); clearTimeout(toastT); ends.forEach((f) => f()); if (P) { P.stop(); P = null; } root.remove(); document.body.classList.remove("mp-on"); }
+    function shutDown() { dead = true; ashoreNow(); if (opening && opening.stop) opening.stop(); clearTimeout(toastT); ends.forEach((f) => f()); if (P) { P.stop(); P = null; } root.remove(); document.body.classList.remove("mp-on"); }
     document.body.classList.add("mp-on"); document.body.append(root); open();
     return { close() { if (dead) return; endStop(); shutDown(); }, sync() { if (dead || !v) return; look(); nextCard(); tidy(); }, get busy() { return !dead && !!stop && !stop.over && shown === "stop"; }, root };
 }
