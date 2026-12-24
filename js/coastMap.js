@@ -19,17 +19,7 @@ export const ASHORE = { x: 0, z: -690, yaw: 0 }, OUTSIDE = { x: 0, z: -505, yaw:
 /** What nobody walks through here: the gateway's posts, the bollards. [[x, z, r]] */
 export const POSTS = [...[1, -1].map((k) => [GATE.x + k * (GATE.half + 26), GATE.z, 14]), ...BOLLARDS.map(([x, z]) => [x, z, 8])];
 
-/** The way the ferry comes in, on this map: the last of js/ride.js's crossing. at(k), k 0 to 1: [x, z, yaw]. It ends alongside with its bow to the lighthouse, and it never turns sharply. */
-export const COURSE = (() => {
-    const P = [[470, -3150], [430, -2450], [300, -1750], [128, -1250], [MOORED.x, MOORED.z]], c = (a, b, d, e, u) => 0.5 * (2 * b + (d - a) * u + (2 * a - 5 * b + 4 * d - e) * u * u + (3 * b - a - 3 * d + e) * u * u * u), end = [MOORED.x, 2 * MOORED.z - P[3][1]];
-    const raw = (t) => { const u = Math.min(1, Math.max(0, t)) * (P.length - 1), i = Math.min(P.length - 2, Math.floor(u)), q = [P[i - 1] || [2 * P[0][0] - P[1][0], 2 * P[0][1] - P[1][1]], P[i], P[i + 1], P[i + 2] || end]; return [0, 1].map((k) => c(q[0][k], q[1][k], q[2][k], q[3][k], u - i)); };
-    const T = [[0, 0]]; let l = 0, p = raw(0); for (let i = 1; i <= 400; i++) { const q = raw(i / 400); l += Math.hypot(q[0] - p[0], q[1] - p[1]); T.push([i / 400, l]); p = q; }
-    const place = (s) => { const v = Math.min(l, Math.max(0, s)); let a = 0, b = 400; while (b - a > 1) { const m = (a + b) >> 1; if (T[m][1] <= v) a = m; else b = m; } const w = (v - T[a][1]) / (T[b][1] - T[a][1] || 1); return raw(T[a][0] + (T[b][0] - T[a][0]) * w); };
-    /** s along it, in steps of the map; before its start it goes on straight back, for the wake. */
-    const along = (s) => { const [x, z] = place(s), a = place(Math.max(0, s - 6)), b = place(Math.min(l, s + 6)), yaw = s >= l - 2 ? 0 : Math.atan2(b[0] - a[0], b[1] - a[1]); return s < 0 ? [x + Math.sin(yaw) * s, z + Math.cos(yaw) * s, yaw] : [x, z, yaw]; };
-    return { long: l, along, at: (k) => along(k * l) };
-})();
-/** The lit posts that mark the deep water between here and town: [x, z, side]. side 1 is on the right as you go out to the lighthouse (red, pointed), -1 on the left (green, square). Clear of every class's islands and of COURSE. */
+/** The lit posts that mark the deep water between here and town: [x, z, side]. side 1 is on the right as you go out to the lighthouse (red, pointed), -1 on the left (green, square). Clear of every class's islands and of the ferry's way (js/rideCourse.js). */
 export const MARKS = [[-1500, 215], [-2300, 420], [-3200, 470], [-4150, 420], [-5000, 300]].flatMap(([z, x], i) => [[x + 210, z, -1], [x - 210 - (i ? 0 : 40), z, 1]]);
 
 /** For My Path's own ground (js/pathMap.js groundOf, more): the landing. The stage's spot is where you step aboard; its line is the way there from the deck. */
