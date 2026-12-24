@@ -77,7 +77,7 @@
        bellAns {s, id, y, date}   -> { ok, m, left } | { off } | { new }      one answer; the page never gets the right one
        tBell {per, on | x, date}  -> { on, x }                                 the teacher's switch, and Time's up for today
        tHub {per, cls, who}        -> { d, all, lv, ag: { h, q } | null, kids?: [{ nm, seen }] }   the Remote's Student hub card (Dec 23). who: with the class list
-       tDoors {per, arc?, mp?, wd?, pk?} or {per, all}   the doors (pk: Harbor Park, Dec 24), changed together. all false: everyone to the lobby; all true: open them again as they were
+       tDoors {per, arc?, mp?, wd?, pk?, fr?} or {per, all}   the doors (pk: Harbor Park; fr: the fair's island, closed until it is opened, both Dec 24), changed together. all false: everyone to the lobby; all true: open them again as they were
        tBring {per, k}             Bring the class in: open pages of that period go to what is open now
        tPath {per, on}             -> { mpOff }   My Path on or off for a period (Dec 22); tLinks returns mpOff
        tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
@@ -429,7 +429,7 @@ export function makeHub(store, opts = {}) {
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
             const tk = await claimTokens(x, k, items, bd).catch((e) => (oops("tokens for work", e), Object.assign(K.tkSlim(k.tk), { got: [] })));   // a failure here never stops the page
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), ...(!L.doorsOf(tc, x.per).pk && { pk: false }), tk, now: t, lb: await labelOf(tc, x.per),
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), ...(!L.doorsOf(tc, x.per).pk && { pk: false }), ...(L.doorsOf(tc, x.per).fr && { fr: true }), tk, now: t, lb: await labelOf(tc, x.per),
                 hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until },
                 ag: await weekOf(x.uid, x.cls || "", K.localDay(d.date, t)).catch((e) => (oops("the lobby's week", e), null)), seen: (k.seen && typeof k.seen.h === "string" && k.seen.h) || "", lv: noCode(await liveOf(x.uid, x.per).catch(() => null)),
                 bl: h.open ? await bell.brief(x.uid, x.per, x.cls || "", x.nm, K.localDay(d.date, t), tc).catch((e) => (oops("the bell ringer", e), null)) : null };

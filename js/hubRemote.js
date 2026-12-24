@@ -8,10 +8,11 @@
 ========================================== */
 import { blueprintFor } from "./readiness.js?v=1";
 
-const ICON = { arc: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>', mp: '<path d="M9 21h6M10 21l.8-11h2.4l.8 11M10.5 10V6.5L12 4l1.5 2.5V10M4 7.5l3.4.9M20 7.5l-3.4.9"/>', wd: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>', pk: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6.2 5.8c3.4 3.4 3.4 9 0 12.4M17.8 5.8c-3.4 3.4-3.4 9 0 12.4"/>' };
-const DOORS = [["arc", "Arcade", "#F2B33D"], ["mp", "My Path", "#3FD6C8"], ["wd", "Wardrobe", "#A98BFF"], ["pk", "Harbor Park", "#46D08A"]];
-/** Is this door open to them? The park (Dec 24) is out past the Arcade, so it is closed whenever the Arcade is; a server from before it had a switch has it open. */
-const openTo = (d, k) => (k === "pk" ? d.pk !== false && !!d.arc : !!d[k]);
+const ICON = { arc: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>', mp: '<path d="M9 21h6M10 21l.8-11h2.4l.8 11M10.5 10V6.5L12 4l1.5 2.5V10M4 7.5l3.4.9M20 7.5l-3.4.9"/>', wd: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>', pk: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6.2 5.8c3.4 3.4 3.4 9 0 12.4M17.8 5.8c-3.4 3.4-3.4 9 0 12.4"/>', fr: '<circle cx="12" cy="10.5" r="7.5"/><path d="M12 3v15M4.5 10.5h15M6.7 5.2l10.6 10.6M17.3 5.2 6.7 15.8M8.5 21 12 10.5 15.5 21M7 21h10"/>' };
+const DOORS = [["arc", "Arcade", "#F2B33D"], ["mp", "My Path", "#3FD6C8"], ["wd", "Wardrobe", "#A98BFF"], ["pk", "Harbor Park", "#46D08A"], ["fr", "Fair island", "#FF8A80"]];
+/** Is this door open to them? The park (Dec 24) is out past the Arcade, so it is closed whenever the Arcade is; a server from before it had a switch has it open.
+    The fair's island (Dec 24, QUEUE 380) is a zip line from the town, so it is closed with the Arcade too, and it starts closed for every class. */
+const openTo = (d, k) => (k === "pk" ? d.pk !== false && !!d.arc : k === "fr" ? d.fr === true && !!d.arc : !!d[k]);
 const LIVE = { notes: "Live notes are open", room: "A review game is open", arena: "A Live Arena game is open", game: "The class game is open" };
 const FOLD = "anchor-hub-card", EVERY = 30e3, WHO = 120e3;
 let api = null, box = null, body = null, count = null, call = null, picked = "", under = "", timer = 0, tries = 0, told = "", drawn = "", armed = "";
@@ -19,7 +20,8 @@ const D = new Map();   // per -> { r, kids, at, who, err, busy, brought }
 
 const per = () => picked || under;
 const clsOf = (p) => (api.periods().find((x) => x[0] === p) || [])[1] || "";
-const doorsFor = (p) => DOORS.filter(([k]) => k !== "mp" || blueprintFor(clsOf(p)));
+/** r: what the server said. A server from before the fair says nothing about it, and there is no switch for it. */
+const doorsFor = (p, r) => DOORS.filter(([k]) => (k === "mp" ? blueprintFor(clsOf(p)) : k !== "fr" || (r && r.d && typeof r.d.fr === "boolean")));
 const words = (e) => { const c = String((e && e.code) || "").replace(/^functions\//, ""); return c === "not-found" || c === "internal" || c === "unavailable" || c === "deadline-exceeded" ? "Couldn't reach the student hub. Try again in a minute." : (e && e.message) || "Something went wrong."; };
 async function hub(data) {
     if (!call) { if (api.call) call = api.call; else { const { app } = await import("./firebase.js"), { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js"), fn = httpsCallable(getFunctions(app, "us-central1"), "hub", { timeout: 30000 }); call = async (d) => (await fn(d)).data; } }
@@ -71,10 +73,11 @@ async function save(p, data, guess) {
 }
 
 function draw() {
-    if (!body) return; const { el } = api, p = per(), d = D.get(p) || {}, r = d.r, ds = doorsFor(p), brought = d.brought && Date.now() - d.brought < 20e3, open = r ? ds.filter(([k]) => openTo(r.d, k)).length : 0;
+    if (!body) return; const { el } = api, p = per(), d = D.get(p) || {}, r = d.r, ds = doorsFor(p, r), usual = ds.filter(([k]) => k !== "fr"), up = r ? usual.filter(([k]) => openTo(r.d, k)).length : 0, brought = d.brought && Date.now() - d.brought < 20e3, open = r ? ds.filter(([k]) => openTo(r.d, k)).length : 0;
     const key = JSON.stringify([p, r, d.kids, d.err, d.busy, brought, api.periods().map((x) => x[0])]); if (key === drawn) return; drawn = key;
     const held = document.activeElement && body.contains(document.activeElement) ? document.activeElement.dataset.k : ""; const B = (cls, t, k, fn) => { const b = el("button", cls, t); b.type = "button"; b.dataset.k = k; b.onclick = fn; return b; };
-    count.textContent = !r ? "" : open === ds.length ? "Doors open" : open ? open + " of " + ds.length + " open" : "Doors closed"; count.classList.toggle("off", !!r && open < ds.length); body.replaceChildren();
+    count.textContent = !r ? "" : up === usual.length ? "Doors open" : up ? up + " of " + usual.length + " open" : "Doors closed"; count.classList.toggle("off", !!r && up < usual.length);   // the fair is a treat, closed most days: it isn't counted as a door that is missing
+    body.replaceChildren();
     const tabs = el("div", "outper"); api.periods().forEach(([x]) => { const b = B(null, x, "p" + x, () => { picked = x; draw(); tick(true); }); b.setAttribute("aria-pressed", String(x === p)); b.setAttribute("aria-label", x + " period"); tabs.appendChild(b); }); body.appendChild(tabs);
     const err = el("p", "outbad", d.err || ""); err.setAttribute("role", "status"); if (d.err) body.appendChild(err);
     if (!r) { if (!d.err) body.appendChild(el("p", "shp", "Loading\u2026")); else body.appendChild(B("shbtn", "Try again", "again", () => { d.err = ""; tick(true); })); return; }
@@ -82,11 +85,11 @@ function draw() {
     const head = (t, s) => { const h = el("h3", "shh", t); if (s) h.appendChild(el("em", null, s)); body.appendChild(h); };
     head("Doors", "My work is always open");
     for (const [k, t, c] of ds) {
-        const on = openTo(r.d, k), off = k === "pk" && !r.d.arc, row = el("div", "shrow"), ic = document.createElementNS("http://www.w3.org/2000/svg", "svg"), w = el("span"), sw = B("cdSw", null, "d" + k, () => save(p, { op: "tDoors", [k]: !on }, { d: Object.assign({}, r.d, { [k]: !on }), all: false }));
+        const on = openTo(r.d, k), off = (k === "pk" || k === "fr") && !r.d.arc, row = el("div", "shrow"), ic = document.createElementNS("http://www.w3.org/2000/svg", "svg"), w = el("span"), sw = B("cdSw", null, "d" + k, () => save(p, { op: "tDoors", [k]: !on }, { d: Object.assign({}, r.d, { [k]: !on }), all: false }));
         ic.setAttribute("viewBox", "0 0 24 24"); ic.setAttribute("aria-hidden", "true"); ic.innerHTML = ICON[k]; row.style.setProperty("--c", c); w.appendChild(el("b", null, t)); w.appendChild(el("small", null, on ? "Open" : off ? "Closed with the Arcade" : "Closed")); sw.appendChild(el("i")); sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(on)); sw.setAttribute("aria-label", t + " for " + p + " period"); sw.disabled = !!d.busy || off; row.append(ic, w, sw); body.appendChild(row);
     }
-    const all = B("shbtn", !open ? "Open the doors again" : "Everyone to the lobby", "all", () => save(p, { op: "tDoors", all: !open }, open ? { d: { arc: false, mp: false, wd: false, pk: false }, all: true } : {})); all.disabled = !!d.busy; body.appendChild(all);
-    body.appendChild(el("p", "shp", open ? "Closing a door sends anyone behind it back to the lobby within about half a minute, or out of the park and back to the town. What they finished is kept." : "Students are in the lobby with the week's board, My work and the Join button."));
+    const all = B("shbtn", !open ? "Open the doors again" : "Everyone to the lobby", "all", () => save(p, { op: "tDoors", all: !open }, open ? { d: Object.fromEntries(Object.keys(r.d).map((k) => [k, false])), all: true } : {})); all.disabled = !!d.busy; body.appendChild(all);
+    body.appendChild(el("p", "shp", open ? "Closing a door sends anyone behind it back to the lobby within about half a minute, or out of the park or the fair and back to the town. What they finished is kept." + (ds.length > usual.length ? " The fair island stays closed until you open it. Students ride there on the zip line in town." : "") : "Students are in the lobby with the week's board, My work and the Join button."));
     bellEl(head, B, p, r, d);
     head("Happening now");
     if (r.lv) {
