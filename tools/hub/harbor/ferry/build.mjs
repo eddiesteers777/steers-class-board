@@ -1,0 +1,9 @@
+/* The harbor and ferry bench as one page that needs nothing else (for a private preview). Needs esbuild: ESBUILD=/path/to/esbuild/lib/main.js node tools/hub/harbor/ferry/build.mjs out.html */
+import fs from "node:fs"; import path from "node:path"; import { fileURLToPath, pathToFileURL } from "node:url";
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, "../../../.."), { build } = await import(process.env.ESBUILD ? pathToFileURL(process.env.ESBUILD).href : "esbuild");
+const r = await build({ entryPoints: [here + "/bench.js"], bundle: true, format: "esm", minify: true, write: false, legalComments: "none", target: "es2022", plugins: [{ name: "site", setup(b) {
+    b.onResolve({ filter: /\.js\?v=\d+$/ }, (a) => { const p = path.resolve(a.resolveDir, a.path.replace(/\?v=\d+$/, "")); return fs.existsSync(p) ? { path: p } : { path: p, namespace: "none" }; }); b.onLoad({ filter: /.*/, namespace: "none" }, () => ({ contents: "throw new Error('not here yet')" }));
+    b.onLoad({ filter: /\.js$/ }, (a) => ({ loader: "js", contents: fs.readFileSync(a.path, "utf8").replace(/"\.\.\/art\/([\w/.-]+\.webp)\?v=\d+"/g, (m, f) => (a.path.includes("coastLight") || a.path.includes("coastSkin") ? JSON.stringify("data:image/webp;base64," + fs.readFileSync(root + "/art/" + f).toString("base64")) : m)) }));
+} }] });
+const js = r.outputFiles[0].text.replace(/<\/script/gi, "<\\/script"), css = fs.readFileSync(root + "/css/ride.css", "utf8");
+fs.writeFileSync(process.argv[2] || "ferry.html", fs.readFileSync(here + "/index.html", "utf8").replace("<!--ride.css-->", () => `<style data-css="ride">${css}</style>`).replace('<script type="module" src="bench.js"></script>', () => `<script type="module">${js}</script>`)); console.log((js.length / 1e6).toFixed(2) + " MB");

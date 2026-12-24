@@ -6,10 +6,11 @@
    await openRide(box, o) -> ride, once its first picture is up (it fills box). It throws when there is no 3D here: go on without it.
      o: { way: "out" | "home", look (the student's look string), cls ("7th" | "8th"), lamps ({ code: 0 to 3 }), next ({ code, name } or null: the stop shown on the way out),
           ready (a promise: the ferry doesn't come in before it is settled; left out: nothing to wait for), skip (true: the Skip button shows; js/ride.js rode() says when),
+          hold (true: made and drawn once, but unseen and standing still until start(). So it can be made while they walk to the gangway, and nobody waits at the dock),
           calm (less motion: one still picture and a button; left out: the device's own setting), on: { done(why) }, parts (left out: ["cross"]; "leave" before it or "arrive"
           after it plays that part out here too, for when the place itself can't: js/rideCourse.js has the three), manual (a test calls frame(ms, step) itself) }
-     done(why): "there" it came across, "skip" they skipped it, "slow" too slow to be worth watching. Once. The last picture stays up until end().
-     ride: { end(), skip(), pause(on) (another window is over it), breathe() (a promise for after the next picture: give it to whatever is being made meanwhile, so it takes turns
+     done(why): "there" it came across, "skip" they skipped it, "slow" too slow to be worth watching. Once. The picture stays up, the water moving, until end().
+     ride: { start() (after hold), end(), skip(), pause(on) (another window is over it), breathe() (a promise for after the next picture: give it to whatever is being made meanwhile, so it takes turns
           with the ride), canvas, info(), ... }
    rode(who, set) -> has this student (any short id) ridden today on this device? set: true marks it. Kept on the device only: a day and a scrambled number, never a name.
 ========================================== */
@@ -45,7 +46,7 @@ const ICON = { skip: '<path d="M5 5l8 7-8 7zM17 5v14"/>', light: '<path d="M9 21
 const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
 /** The words and the button. o as openRide's. -> { box, wait(on), go(k), skip (the button) } */
 export function overlay(o, press) {
-    if (document.querySelector && !document.querySelector('link[href*="css/ride.css"]')) { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("../css/ride.css?v=1", import.meta.url).href; document.head.append(l); }
+    if (document.querySelector && !document.querySelector('link[href*="css/ride.css"],style[data-css="ride"]')) { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("../css/ride.css?v=1", import.meta.url).href; document.head.append(l); }
     const out = o.way !== "home", box = el("div", "rd-ui"), card = el("div", "rd-card"), top = el("div", "rd-kick", out ? "Next stop" : "Ferry home"), name = el("div", "rd-name"), way = el("div", "rd-way"), dot = el("i", "rd-dot"), note = el("div", "rd-note"), n = o.next;
     if (out && n && n.code) name.append(el("b", null, n.code), " " + (n.name || "")); else name.textContent = out ? "The lighthouse. You pick the way from there." : "Back to the harbor";
     const line = el("span", "rd-line"); dot.append(icon("boat")); line.append(dot); way.append(...(out ? [icon("town"), line, icon("light")] : [icon("light"), line, icon("town")])); way.setAttribute("aria-hidden", "true"); note.setAttribute("role", "status"); card.append(top, name, way, note);
@@ -64,7 +65,7 @@ const less = () => { try { return matchMedia("(prefers-reduced-motion: reduce)")
 const HOLD = 0.93, TAKES = { leave: LEAVE, cross: CROSS, arrive: ARRIVE };
 export async function openRide(box, o = {}) {
     const way = o.way === "home" ? "home" : "out", calm = o.calm != null ? !!o.calm : less(), on = o.on || {}, parts = o.parts && !calm ? o.parts : ["cross"], canvas = document.createElement("canvas"), ends = []; canvas.className = "rd-c"; canvas.setAttribute("aria-hidden", "true");
-    let dead = false, told = false, raf = 0, last = 0, t = 0, k = calm ? 0.8 : 0, part = parts[0], rate = 1, settled = !o.ready, waited = 0, paused = false, W = 2, H = 2, poor = 0, breaths = [], since = 0;
+    let dead = false, told = false, raf = 0, last = 0, t = 0, k = calm ? 0.8 : 0, part = parts[0], rate = 1, settled = !o.ready, waited = 0, paused = !!o.hold, W = 2, H = 2, poor = 0, breaths = [], since = 0;
     const end = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); breaths.splice(0).forEach((f) => f()); ends.reverse().forEach((f) => { try { f(); } catch { /* already gone */ } }); }, rest = () => (dead ? Promise.reject(new Error("stopped")) : o.manual ? Promise.resolve() : new Promise((go) => setTimeout(go, 0)));
     const done = (why) => { if (told || dead) return; told = true; if (on.done) try { on.done(why); } catch (e) { console.error(e); } }, skip = () => done(calm && settled ? "there" : "skip");
     if (o.ready) Promise.resolve(o.ready).then(() => { settled = true; }, () => { settled = true; });
@@ -72,8 +73,8 @@ export async function openRide(box, o = {}) {
     try {
         const S0 = makeStage(T, canvas, { shadows: false }), { renderer: ren, scene: lit } = S0, scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, 8, 24000), lost = canvas.getContext("webgl2"); ends.push(() => { ren.dispose(); const x = lost && lost.getExtension && lost.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); canvas.remove(); });
         const level = makeLevel({ gl: ren.getContext() }), rank = o.level != null ? o.level : level.k; ends.push(level.end); if (o.level != null) level.set(o.level);
-        const words = overlay({ ...o, calm }, skip); box.append(words.box); ends.push(() => words.box.remove());
-        const keys = (e) => { if (e.key === "Escape" && !words.skip.hidden) { e.preventDefault(); skip(); } }; addEventListener("keydown", keys); ends.push(() => removeEventListener("keydown", keys));
+        const words = overlay({ ...o, calm }, skip); box.append(words.box); ends.push(() => words.box.remove()); const seen = (y) => { canvas.style.visibility = words.box.style.visibility = y ? "" : "hidden"; }; if (o.hold) seen(false);
+        const keys = (e) => { if (e.key === "Escape" && !words.skip.hidden && !paused) { e.preventDefault(); skip(); } }; addEventListener("keydown", keys); ends.push(() => removeEventListener("keydown", keys));
         /* the light, the sky, the ferry and the sea */
         const map = mapFor(o.cls), codes = map ? map.isles.map((i) => i.code) : [], lamps = o.lamps || {}, dawn = 0.35 + 0.55 * (codes.reduce((n, c) => n + clamp(+lamps[c] || 0, 0, 3), 0) / Math.max(1, codes.length * 3));
         const A = await makeLight(T, M, dawn, { flat: true }); ends.push(() => A.end()); A.lvl.value = rank; A.haze.value = 8200; await rest(); const S = await skins(T, M, A, rest); ends.push(() => S.end()); S.tier(rank); await rest();
@@ -107,13 +108,13 @@ export async function openRide(box, o = {}) {
             if (calm) { if (settled && since > 4) done("there"); } else if (k >= 1) { const next = parts[parts.indexOf(part) + 1]; if (next) { k = 0; part = next; } else { k = 1; done("there"); } }
         }
         function frame(ts, by) {
-            if (dead) return; const dt = by != null ? by : last ? Math.min(0.06, (ts - last) / 1000) : 0; last = ts; if (!told) step(dt); if (!calm || since === 0 || by != null || frame.again) { frame.again = false; draw(); } breaths.splice(0).forEach((f) => f());
+            if (dead) return; const dt = by != null ? by : last ? Math.min(0.06, (ts - last) / 1000) : 0; last = ts; if (told) t += dt; else step(dt); if (!calm || since === 0 || by != null || frame.again) { frame.again = false; draw(); } breaths.splice(0).forEach((f) => f());
         }
         ends.push(level.on((n) => { size(); if (n !== rank) { A.lvl.value = n; S.tier(n); sea.tier(n); boat.tier(n); } })); size(); const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { size(); frame.again = true; if (o.manual) draw(); }) : null; if (ro) { ro.observe(box); ends.push(() => ro.disconnect()); }
         // every shape and program goes to the graphics chip before the first picture shows, both ends of the way with it
         { const was = k; for (const q of calm ? [0.8] : [0, TURN + 0.01]) { part = "cross"; k = q; draw(); await rest(); } k = was; part = parts[0]; draw(); } box.prepend(canvas);
         const loop = (ts) => { if (dead) return; raf = requestAnimationFrame(loop); if (paused || document.hidden) { last = 0; level.pause(); breaths.splice(0).forEach((f) => f()); return; } const gap = last ? ts - last : 0; frame(ts); if (gap && !calm && settled) { if (!level.frame(gap, ts)) poor++; if (poor > 1) done("slow"); } };   // only judged once nothing else is being made beside it
         if (!o.manual) raf = requestAnimationFrame(loop);
-        return { end, skip, frame, canvas, pause(yes) { paused = !!yes; }, breathe: () => (dead || document.hidden ? new Promise((f) => setTimeout(f, 0)) : new Promise((f) => breaths.push(f))), info: () => ({ part, k, rate, settled, level: level.k, calls: ren.info.render.calls, tris: ren.info.render.triangles }), debug: { scene, cam, ren, set(q) { part = q.part || part; k = q.k != null ? q.k : k; t = q.t != null ? q.t : t; rate = q.rate != null ? q.rate : rate; draw(); }, words } };
+        return { end, skip, frame, canvas, start() { seen(true); paused = false; last = 0; size(); draw(); }, pause(yes) { paused = !!yes; }, breathe: () => (dead || paused || document.hidden ? new Promise((f) => setTimeout(f, 0)) : new Promise((f) => breaths.push(f))), info: () => ({ part, k, rate, settled, level: level.k, calls: ren.info.render.calls, tris: ren.info.render.triangles }), debug: { scene, cam, ren, set(q) { part = q.part || part; k = q.k != null ? q.k : k; t = q.t != null ? q.t : t; rate = q.rate != null ? q.rate : rate; draw(); }, words } };
     } catch (e) { end(); throw e; }
 }

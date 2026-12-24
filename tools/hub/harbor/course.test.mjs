@@ -1,7 +1,7 @@
 /* The ferry's way over the water (js/rideCourse.js), and the crossing's own rules (js/ride.js), in plain node.
    Run: node tools/hub/harbor/course.test.mjs */
 import assert from "node:assert/strict"; import fs from "node:fs";
-import * as R from "../../../js/rideCourse.js"; import { BERTH, MOORED, LANDED, LIGHT, DOCK, SEA, fromPath, landD, toTown, LANDING } from "../../../js/harborPlan.js"; import * as C from "../../../js/coastMap.js"; import { POSTS } from "../../../js/rideFar.js"; import { ferry } from "../../../js/ferry3d.js";
+import * as R from "../../../js/rideCourse.js"; import { BERTH, MOORED, LANDED, LIGHT, DOCK, SEA, fromPath, landD, toTown, LANDING } from "../../../js/harborPlan.js"; import * as C from "../../../js/coastMap.js"; import { POSTS, posts, skyline, lightland } from "../../../js/rideFar.js"; import { mapFor } from "../../../js/pathMap.js"; import { ferry } from "../../../js/ferry3d.js";
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok  " + name); }, near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m || ""} ${a} is not ${b}`), PARTS = [["leave", R.LEAVE], ["cross", R.CROSS], ["arrive", R.ARRIVE]], turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const all = (way, step = 0.02) => PARTS.flatMap(([p, s], i) => { const out = []; for (let k = 0; k < 1 - 1e-9; k += step / s) out.push({ part: p, k, ...R.at(way, p, k) }); if (i === 2) out.push({ part: p, k: 1, ...R.at(way, p, 1) }); return out; });
 const SRC = fs.readFileSync(new URL("../../../js/ride.js", import.meta.url), "utf8");
@@ -18,6 +18,10 @@ t("it keeps off the dock, the beach and the lighthouse's own landing", () => {
 t("it passes between the lit posts, and lies at the landing exactly where My Path ties it up", () => {
     const P = POSTS.map(([x, z]) => fromPath(x, z)); for (const way of ["out", "home"]) for (const q of all(way, 0.01)) for (const [x, z] of P) { const dx = x - q.x, dz = z - q.z, s = Math.sin(q.yaw), k = Math.cos(q.yaw), a = k * dx - s * dz, c = s * dx + k * dz; assert.ok(!(Math.abs(a) < 44 + 26 && Math.abs(c) < 150 + 20), `${way} ${q.part} ${q.k.toFixed(2)} into the post at ${x}, ${z}`); }
     for (const k of ["x", "z", "yaw"]) assert.equal(MOORED[k], C.MOORED[k]); assert.ok(C.STAGE.z0 === LANDING.stage.z0 && C.STAGE.z1 === LANDING.stage.z1 && C.STAGE.half === LANDING.stage.half);
+});
+t("the two far shores build for every class and level, and are light", () => {
+    const tris = (g) => g.i.length / 3, town = skyline().b, sum = (b) => tris(b.solid()) + tris(b.lamp()), far = sum(posts().b); assert.ok(sum(town) + far < 20000, "the town " + sum(town));
+    for (const cls of ["7th", "8th", "8th-acc"]) for (const level of [0, 1, 2]) { const map = mapFor(cls), q = lightland({ map, lamps: { [map.isles[0].code]: 3 }, level }), n = sum(q.b) + far; console.log(`      ${cls} ${["High", "Medium", "Low"][level]}: ${n}`); assert.ok(n < [140000, 115000, 95000][level], n); assert.ok(q.b.solid().p.every(Number.isFinite)); }
 });
 t("My Path can take the ferry as a kit", () => { const f = ferry(); assert.ok(f.b.solid().p.length && f.b.lamp().p.length && f.flags[0].p.length); assert.equal(f.deck.y, 30); assert.equal(f.long, 300); assert.ok(f.half(0.5) > 40 && f.Z(1) === 150); });
 t("the camera never goes under the water, and on the way home it lands where you stand, looking at the town", () => {
