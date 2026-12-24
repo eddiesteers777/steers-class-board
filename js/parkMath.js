@@ -16,8 +16,8 @@
    Places: the court is x −6 to 6, y −4 to 10 in meters, (0, 0) the center circle and the hoop at (0, 8). The field is x −8 to 8, y −5 to 5, (0, 0) the center spot.
 ========================================== */
 import { rnd } from "./arenaCore.js?v=8";
-import { MORE, USES2, judgeMore } from "./parkMore.js?v=6";   // Pace Light and Paint the Key
-import { AIM, USES3, judgeAim } from "./parkAim.js?v=3";   // Thread the Serve and Stripe Pass
+import { MORE, USES2, judgeMore } from "./parkMore.js?v=7";   // Pace Light and Paint the Key
+import { AIM, USES3, judgeAim } from "./parkAim.js?v=4";   // Thread the Serve and Stripe Pass
 import { climbStep, cleanCl } from "./climbCore.js?v=2";
 
 export const HOOP = [0, 8], COURT = { x: [-6, 6], y: [-4, 10] }, FIELD = { x: [-8, 8], y: [-5, 5] }, SET = 5;

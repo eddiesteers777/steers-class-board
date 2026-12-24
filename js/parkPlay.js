@@ -12,10 +12,10 @@
    mountPark(U, m) -> { el, state(), view(), stop() }. U and m: js/soloPage.js. Nothing here saves to the network: S is kept on this Chromebook (U.store), and U.answered() hands each first
    try to the Arcade, whose one save carries it.
 ========================================== */
-import * as R from "./parkMath.js?v=9";
-import { typedMore } from "./parkMore.js?v=6";
-import { typedAim } from "./parkAim.js?v=3";
-import { SHOWS, tableOf } from "./parkShows.js?v=6";
+import * as R from "./parkMath.js?v=10";
+import { typedMore } from "./parkMore.js?v=7";
+import { typedAim } from "./parkAim.js?v=4";
+import { SHOWS, tableOf } from "./parkShows.js?v=7";
 import * as Buddy from "./buddy.js?v=2";
 import { can } from "./char3d.js?v=4";
 import { calm } from "./playKit.js?v=4";
@@ -72,14 +72,14 @@ export function mountPark(U, m) {
 
     /* ---------- the page's size: what nothing covers is where the place goes ---------- */
     function free() { const W = root_.clientWidth || innerWidth, H = root_.clientHeight || innerHeight, c = card.getBoundingClientRect(), r = root_.getBoundingClientRect(), b = bar.getBoundingClientRect(), top = b.bottom - r.top + 6; return root_.classList.contains("tall") ? { x0: 6, y0: top, x1: W - 6, y1: c.top - r.top - 6 } : { x0: 12, y0: top, x1: c.left - r.left - 12, y1: H - 10 }; }
-    function fit() { if (dead) return; const W = root_.clientWidth || innerWidth, H = root_.clientHeight || innerHeight; root_.classList.toggle("tall", W < 820 && H > W * 0.9); root_.classList.toggle("low", H < 600); snug(); room = free(); if (!stage) return; const f = { ...room }; if (g === "pace" && root_.classList.contains("tall")) f.y0 += Math.min(96, (f.y1 - f.y0) * 0.42);   /* on a phone its graph is over the track, not on it */ stage.size(W, H, Math.min(1.5, window.devicePixelRatio || 1), f); draw(); }
+    function fit() { if (dead) return; const W = root_.clientWidth || innerWidth, H = root_.clientHeight || innerHeight; root_.classList.toggle("tall", W < 820 && H > W * 0.9); root_.classList.toggle("low", H < 600); snug(); room = free(); if (!stage) return; const f = { ...room }; if (g === "pace" && root_.classList.contains("tall")) f.y0 += Math.min(96, (f.y1 - f.y0) * 0.42);   /* on a phone its graph is over the track, not on it */ stage.size(W, H, Math.min(1.5, window.devicePixelRatio || 1), f); if (show && show.refit) show.refit(); draw(); }
     /** A long problem on a short screen: smaller words before anything has to be scrolled to. */
     function snug() { card.classList.remove("snug", "tight"); const b = card.querySelector(".pkbody"); if (!b) return; for (const c of ["snug", "tight"]) if (b.scrollHeight > b.clientHeight + 2) card.classList.add(c); }
 
     async function open(flat) {
         const c = canvas = el("canvas", "pkcanvas"); c.tabIndex = g === "field" ? 0 : -1; if (g === "field") { c.setAttribute("role", "application"); c.setAttribute("aria-label", "The field. Arrow keys move the marker, Enter sends the runner there."); field(c); } else c.setAttribute("aria-hidden", "true"); view.querySelectorAll("canvas").forEach((x) => x.remove()); view.prepend(c);
         const lost = () => { if (dead || shut) return; const x = stage; stage = null; people.clear(); if (x) try { x.end(); } catch (e) { /* gone */ } turn++; jobs.clear(); open(true); };
-        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=10"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=8"); s = X.openPark(c, g); }
+        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=11"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=9"); s = X.openPark(c, g); }
         if (dead) { if (s) s.end(); return; } stage = s; root_.classList.remove("wait"); root_.classList.toggle("flat", s.kind === "2d"); fit(); ticks(); set();
     }
 

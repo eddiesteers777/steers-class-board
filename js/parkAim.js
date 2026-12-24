@@ -13,7 +13,7 @@
                       kicks [{ box, at, ref, sgn (the ball leaves at ref + sgn × what they typed), want, to, who }], start (where the ball is), chain (each kick starts where the last one ended).
 ========================================== */
 import { rnd } from "./arenaCore.js?v=8";
-import { num, U1, tidy, plain, no } from "./parkMore.js?v=6";
+import { num, U1, tidy, plain, no } from "./parkMore.js?v=7";
 const ri = (o, a, b) => a + Math.floor(rnd(o) * (b - a + 1)), one = (o, l) => l[Math.floor(rnd(o) * l.length)], r2 = (v) => Math.round(v * 1e4 + (v < 0 ? -1e-7 : 1e-7)) / 1e4, M = (n) => U1(n, "meter"), nudge = (say) => ({ ok: false, nudge: true, say });
 const MATES = ["Kai", "Mina", "Omar", "Theo", "Ana", "Ivy", "Leo", "Nia"], signed = (v) => (v < 0 ? " − " + -v : " + " + v);
 
@@ -227,7 +227,7 @@ function judgeStripe(t, r) {
     const p = String(r).split(","), a = p.map((x) => plain(String(x).replace(/°/g, ""))), w = t.want.split(",").map(Number); if (p.length !== w.length || a.some((x) => x == null)) return nudge(w.length > 2 ? "Fill in all three first." : w.length > 1 ? "Fill in both first." : "Type the angle first."); const hit = a.map((x, i) => Math.abs(x - w[i]) < 1e-6); if (hit.every(Boolean)) return { ok: true, say: "" };
     const i = hit.indexOf(false), good2 = t.boxes && t.boxes.filter((_, j) => hit[j]).map((b) => b[1].replace(/ =$/, "").replace(/^Angle /, "")), back = (say) => ({ ...no((good2 && good2.length && !t.xs ? good2.join(" and ") + (good2.length > 1 ? " are" : " is") + " right. " : "") + say, w.length > 1 ? i : null), ...(w.length > 1 && { redo: hit.flatMap((x, j) => (x ? [] : [j])) }) });
     const s = t.slips.find(([v, , j]) => j === i && Math.abs(v - a[i]) < 0.006); if (s) return back(s[1]); const k = t.kicks.find((q) => q.box === i);
-    if (t.xs && i === 0) { const [u, v, T] = t.xs, at = (e) => r2(e[0] * a[0] + e[1]), A = at(u), B = at(v); return back("Put " + num(a[0]) + " in for x: the two sides come to " + (T == null ? num(A) + " and " + num(B) + ", and they should be equal." : num(A) + " and " + num(B) + ", and they should add to " + T + ".")); }
+    if (t.xs && i === 0) { const [u, v, T] = t.xs, at = (e) => r2(e[0] * a[0] + e[1]), A = at(u), B = at(v); return back("Put " + num(a[0]) + " in for x: " + (T == null ? "the two sides come to " + num(A) + " and " + num(B) + ", and they should be equal." : "the angles add to " + num(r2(A + B)) + ", and they should add to " + T + ".")); }
     if (k && a[i] >= 180) return back("That is a straight line or more. This angle is smaller."); return back((t.boxes ? t.boxes[i][1].replace(/ =$/, "") : "Angle A") + " isn't " + num(a[i]) + "°. " + (k && k.who ? "The ball goes wide of " + k.who + ". " : "") + (t.xs ? "Put x into the expression for it." : "Look at which angles it makes a line, a corner or a match with."));
 }
 
