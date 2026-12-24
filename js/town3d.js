@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the town of Anchor Harbor (Dec 24 2026, QUEUE 374): the room between the buildings. The Main Lobby with its clock tower, the Arcade and the Wardrobe as
+   Anchor Board — the town of Anchor Harbor (Dec 24 2026, QUEUE 375): the room between the buildings. The Main Lobby with its clock tower, the Arcade and the Wardrobe as
    they really are inside, the round square, the seaside walk, and the way down to the ferry, with the lighthouse far out ahead. js/hall3d.js walks, looks and draws in it
    with the hall's own code, as it did on the way to the lighthouse (js/coast3d.js, which this is put together like).
      the island, the square, the walk, the hedges, what grows   js/townSquare.js

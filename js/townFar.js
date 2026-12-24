@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the town, far off across the water (Dec 24 2026, QUEUE 374): Anchor Harbor as you see it from the lighthouse, a low skyline of warm lights at the very
+   Anchor Board — the town, far off across the water (Dec 24 2026, QUEUE 375): Anchor Harbor as you see it from the lighthouse, a low skyline of warm lights at the very
    place the ferry comes from. Every wall stands where js/townMap.js has it, so what you see from here is what you walk round over there: the Arcade on the left with its
    sign glowing on the square, the main lobby with its bowed front and clock tower in the middle, the Wardrobe's violet roof on the right, the beach, the dock and its lamps.
    It is never nearer than about 4,000 (a student is 97 tall), so it is plain shapes with no small parts: one draw for what is solid, one for what shines.

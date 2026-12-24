@@ -69,6 +69,14 @@ export function demoHub() {
     };
 }
 
+/** The bell ringer on the made-up page (js/bellPage.js): three problems and one for paper, marked right here. op start: { n already done }. */
+const BELL = [["What is the unit rate? 150 miles in 3 hours", "50", []], ["Which one has the lowest price per ounce?", "12 oz for $3.00", ["8 oz for $2.40", "12 oz for $3.00", "16 oz for $4.80", "20 oz for $5.60"]], ["A table shows 4 tickets for $26. How much is 1 ticket, in dollars?", "6.50", []], ["Draw a table for y = 3x with x = 1, 2 and 3. Label what the 3 means.", "", []]], bellM = [null, null, null, null];
+export function demoBell(d) {
+    const own = (i) => !BELL[i][1], over = (m) => !!m && (m[2] === 1 || m[1] > 1), num = (s) => +String(s).replace(/[^\d.]/g, "");
+    if (d.op === "start") { for (let i = 0; i < BELL.length; i++) bellM[i] = i < d.n ? (i === 1 ? [0, 2, 1] : [1, 1, 1]) : null; return { n: 4, done: bellM.filter(over).length, first: bellM.filter((m, i) => m && m[0] && !own(i)).length, of: 3 }; }
+    if (d.op === "bell") return { day: "", items: BELL.map((x, i) => ({ id: "b" + i, n: i + 1, q: x[0], ch: x[2], own: own(i), m: bellM[i] })) };
+    const i = +d.id.slice(1), x = BELL[i], ok = own(i) || (x[2].length ? d.y === x[1] : num(d.y) === num(x[1])), o = bellM[i]; bellM[i] = o ? [o[0], o[1] + 1, ok ? 1 : 0] : [ok ? 1 : 0, 1, ok ? 1 : 0]; return { ok, m: bellM[i], left: over(bellM[i]) ? 0 : 1 };
+}
 /** Dec 17: the Store on the made-up page: buy and wear change only this page (the same rules as the server). */
 export async function demoStore(tk, d, lv) {
     const SC = await import("./storeCore.js?v=2"), it = SC.item(d.id), k = { n: tk.n, e: tk.e, own: tk.own.slice(), on: Object.assign({}, tk.on), h: tk.h };

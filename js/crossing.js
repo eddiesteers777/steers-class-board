@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — from one place of the Student hub's world to the next (Dec 24 2026, QUEUE 374). The town and My Path are pages of their own, each with its own 3D, so between them the
+   Anchor Board — from one place of the Student hub's world to the next (Dec 24 2026, QUEUE 375). The town and My Path are pages of their own, each with its own 3D, so between them the
    ferry really crosses (js/ride.js), and the place it goes to is made while it does. Before the ferry's first picture, after Skip, and where there is no ride (less motion, no 3D), a
    picture of the ferry and a few words stand there instead: never an empty screen.
 

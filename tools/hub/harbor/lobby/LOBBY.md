@@ -1,0 +1,44 @@
+# Piece 3: the inside of the main lobby, and how to join it
+
+Branch `harbor-lobby`, made from `claude/project-thread-4nsajh` 04433c88. It is a preview: nothing here is on `main`, and no `?v=` number was raised. New files are `?v=1`.
+
+| File | What it is |
+| --- | --- |
+| js/lobbyRoom.js | the room, made again from js/townMap.js: BAYS, LOBBY, CORNER, SIDE, COLUMNS |
+| js/lobbyDesk.js (new) | the My work desk, against the wall that has the brass letter slot outside |
+| js/lobbyView.js (new) | what the windows look out on, and where the sun falls on the floor |
+| art/harbor/lobbyview.webp (new, 130 KB) | a picture of the real town, all the way round, from inside the lobby |
+| tools/hub/harbor/lobby/ | this note, the test, the picture scripts, the trial page |
+
+js/lobbyPage.js, js/hub.js, hub.html, css/lobby.css, js/lobbyBoard.js and js/townMap.js were not touched.
+
+## What js/lobbyPage.js gets
+`openLobby(canvas, o)` as before, with the door ids `ward`, `work`, `ferry`, `arcade` and `board`.
+- `o.from` or `enter(id)`: they come in at that door (or at the desk) and turn round to where `look()` last said.
+- `through("work", done)` goes up to the desk. It never closes, whatever `shut` says.
+- `path: false`: a plain wall where the Ferry door is. Checked, as is changing it while the room is open.
+- `shut`: ward, ferry, arcade. `mypath` is ignored, so the page can stop sending it, and the `at.mypath` and `"mypath"` fallbacks can go.
+- The room moves every place you stand 28 back (NEARER in js/lobbyRoom.js), because the wall is nearer than in the old room. If the page gets places of its own for this room, take NEARER out.
+
+## To do when it is joined
+1. **The self-start bell ringer is live on `main` (539f1eb3).** It changed js/lobbyPage.js, js/hub.js and one line of css/lobby.css (`.lb-today .lb-bell`). The room itself has nothing to do for it: it only gets `live` words. Merge `main` under the page here and keep `now.live.self`, `now.bell` and `ctx.join`.
+2. Take the window picture again if the look of the town changes: `KIT=folder node tools/hub/harbor/lobby/view.mjs` (js/lobbyView.js VIEW is where it is taken from). It works in a throwaway copy and stops if js/town3d.js no longer reads as it did.
+3. js/townLobby.js `floor` paints boards; the floor inside is navy tiles with a gold ring. The ceiling inside is now the honey squares that `ceil` paints. Changing `floor` to navy would finish the match.
+4. Run the tests that need a browser. They were **not** run here: tools/hub/lobby-e2e.mjs (the room) and tools/hub/harbor/tour.mjs (the whole trip). lobby-e2e may name the old doors.
+
+## What it costs
+| | Before (live) | After |
+| --- | --- | --- |
+| Draws, room view | 61 | 55 |
+| Triangles, room view | 101,910 | 130,918 |
+| Texture memory | 65 MB | 70 MB |
+
+Exact counts, from software drawing. Speed on a real Chromebook was not measured. If moving is slow the room first draws softer, then drops the reflections, then gives way to Simple view, as before.
+
+## Checked
+- `node --test tools/hub/harbor/lobby/lobby.test.mjs` (8), tools/hub/lobby.test.mjs, tools/hub/hub-style.test.mjs, tools/hub/town-map.test.mjs.
+- The real page with this room in a pretend browser (jsdom): the question, a wrong and a right answer, a closed door, live notes, the board up close, a class without My Path, out by the Arcade door and back in, the desk, Simple view and back. No errors.
+- Pictures at 1366x650, 1920x960 and 390x760, and going through each door.
+
+## Not checked
+A real browser, a real Chromebook, the Promethean or a phone; signed in; the join with the bell ringer.

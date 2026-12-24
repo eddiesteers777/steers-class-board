@@ -2,7 +2,7 @@
    Anchor Board — the Arcade hall's sound (Dec 23 2026, QUEUE 355). Eddie: "Make it more immersive ... the sounds".
    Footsteps that sound like what is underfoot (tile in the hall, wood on the dock, stone on the square, sand on the beach), and outside the front door: waves that swell
    and fall back, wind that comes in gusts, a gull now and then, a far buoy bell, a fish's splash, and a soft chime as each arch lantern lights. Heard a little through
-   a door to the square when it is open, all of it when you are out there; the waves grow as you walk down to the dock (Dec 24, QUEUE 374).
+   a door to the square when it is open, all of it when you are out there; the waves grow as you walk down to the dock (Dec 24, QUEUE 375).
 
    All of it is made here with Web Audio from noise and a few tones, the way games make procedural sound: no sound files, nothing to download.
    It follows the site's one sound switch (soundOn / setSound in js/hubCelebrate.js, also in the hall's Comfort sheet). While it is off there is no AudioContext at

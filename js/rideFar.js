@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the two ends of the ferry's way as they look from the water (Dec 24 2026, QUEUE 374, Anchor Harbor piece 2). Low, joined shapes, never seen from nearer than
+   Anchor Board — the two ends of the ferry's way as they look from the water (Dec 24 2026, QUEUE 375, Anchor Harbor piece 2). Low, joined shapes, never seen from nearer than
    a few hundred steps: the real town is js/town3d.js, the real lighthouse and its islands js/path3d.js.
    skyline() -> { b (a js/coastSkin.js bag), shines, tower ([x, y, z], the light over the clock) }: the town, on the town's own map. Every place in it is js/townMap.js's.
    lightland({ map, lamps, level }) -> { b, shines, face, beam ([x, y, z]) }: the lighthouse, its landing and the class's islands, on My Path's map. map: js/pathMap.js mapFor(class).

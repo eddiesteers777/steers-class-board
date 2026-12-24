@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the ferry's way between the town and the lighthouse, in numbers (Dec 24 2026, QUEUE 374, Anchor Harbor piece 2). Where the ferry is at every moment, which
+   Anchor Board — the ferry's way between the town and the lighthouse, in numbers (Dec 24 2026, QUEUE 375, Anchor Harbor piece 2). Where the ferry is at every moment, which
    way it points, and where the picture is taken from. No page and no 3D: tools/hub/harbor/course.test.mjs runs it in node.
 
    A ride has three parts, one for each place that draws it, and takes about 10 seconds:

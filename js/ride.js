@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the crossing (Dec 24 2026, QUEUE 374, Anchor Harbor piece 2): open water between the town and the lighthouse, with the student at the ferry's bow. A small
+   Anchor Board — the crossing (Dec 24 2026, QUEUE 375, Anchor Harbor piece 2): open water between the town and the lighthouse, with the student at the ferry's bow. A small
    world of its own: the ferry, its wake, the sea and the sky, and the two ends of the way as low shapes (js/rideFar.js). So neither the town nor My Path is ever drawn along
    with it, and My Path can be made while it plays: if that takes longer, the ferry eases off on the open water and waits. Nothing here saves or fetches anything.
 

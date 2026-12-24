@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what the ferry does to the water, and the water to the ferry (Dec 24 2026, QUEUE 374, Anchor Harbor piece 2). One place for both, so the town, the open
+   Anchor Board — what the ferry does to the water, and the water to the ferry (Dec 24 2026, QUEUE 375, Anchor Harbor piece 2). One place for both, so the town, the open
    water and the lighthouse all float it the same way.
    float(sea, q, t, calm) -> q with { y, pitch, roll }: how it rides js/seaWater.js's own swell at q { x, z, yaw, speed } (on the map the sea is on). set(group, q) puts it there.
    makeWake(T, FERRY, level) -> { strip (goes in the group that holds the sea's map), ring (goes in the ferry's group), set(sea, back, k, fast), end }

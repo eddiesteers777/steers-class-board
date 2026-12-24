@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the lighthouse's own landing, where the ferry from town ties up (Dec 24 2026, QUEUE 374). Eddie: "when they walk out of the lobby there is a boat that takes
+   Anchor Board — the lighthouse's own landing, where the ferry from town ties up (Dec 24 2026, QUEUE 375). Eddie: "when they walk out of the lobby there is a boat that takes
    them to the lighthouse". The Arcade stood here on its own island until then; now it is in town (js/townMap.js), 6,200 across the water, and this side of the
    lighthouse, which js/pathMap.js keeps free of islands, is where you come ashore: a short boardwalk from the island, a round deck, and a landing stage with the ferry along it.
    Numbers only: tools/hub/coast-map.test.mjs runs this in node. js/coast3d.js draws it, js/path3d.js walks on it.
@@ -20,7 +20,7 @@ export const ASHORE = { x: 0, z: -690, yaw: 0 }, OUTSIDE = { x: 0, z: -505, yaw:
 export const POSTS = [...[1, -1].map((k) => [GATE.x + k * (GATE.half + 26), GATE.z, 14]), ...BOLLARDS.map(([x, z]) => [x, z, 8])];
 
 /** The lit posts that mark the deep water between here and town: [x, z, side]. side 1 is on the right as you go out to the lighthouse (red, pointed), -1 on the left (green, square). Clear of every class's islands and of the ferry's way (js/rideCourse.js). */
-export const MARKS = [[-1500, 215], [-2300, 420], [-3200, 470], [-4150, 420], [-4700, 340]].flatMap(([z, x], i) => [[x + 210, z, -1], [x - 210 - (i ? 0 : 40), z, 1]]);
+export const MARKS = [[-1500, 215], [-2300, 420], [-3200, 470], [-4150, 420], [-4700, 420]].flatMap(([z, x], i) => [[x + 210, z, -1], [x - 210 - (i ? 0 : 40), z, 1]]);
 
 /** For My Path's own ground (js/pathMap.js groundOf, more): the landing. The stage's spot is where you step aboard; its line is the way there from the deck. */
 export const BACK = {

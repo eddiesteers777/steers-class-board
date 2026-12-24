@@ -1,4 +1,4 @@
-// The town's outside, checked without a screen: node tools/hub/harbor/town/town.test.mjs   (QUEUE 374, Dec 24 2026)
+// The town's outside, checked without a screen: node tools/hub/harbor/town/town.test.mjs   (QUEUE 375, Dec 24 2026)
 // Every shape is sound, the buildings' openings are the ones they have inside, every door can be walked to, the size stays small, and no sign says what it shouldn't.
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs";
 const said = [], ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === "measureText" ? (s) => { said.push(String(s)); return { width: String(s).length * 8, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }; } : k === "fillText" ? (s) => { said.push(String(s)); } : /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });

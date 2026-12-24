@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the lighthouse's world (Dec 23 2026, QUEUE 347; its own again since Dec 24, QUEUE 374). The sea far out, My Path's lighthouse on its island, and the landing
+   Anchor Board — the lighthouse's world (Dec 23 2026, QUEUE 347; its own again since Dec 24, QUEUE 375). The sea far out, My Path's lighthouse on its island, and the landing
    where the ferry from town ties up: a short boardwalk, a round deck and a stage, with the ferry lying along it. A line of lit posts in the water shows the way back, and at the end
    of it, low on the water, stands the town (js/townFar.js), where it really is. The sky, the sea, the light and what everything is made of: js/coastLight.js, js/seaWater.js, js/coastSkin.js.
    Where everything stands: js/coastMap.js.

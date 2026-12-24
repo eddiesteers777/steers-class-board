@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the outsides of the Arcade and the Wardrobe on the town square (Dec 24 2026, QUEUE 374). Asked for: "be detail. Make it great", and "the inside of where
+   Anchor Board — the outsides of the Arcade and the Wardrobe on the town square (Dec 24 2026, QUEUE 375). Asked for: "be detail. Make it great", and "the inside of where
    doors and such should make sense to the exterior. It should all make sense." So each building is exactly its inside: the hall and its two game rooms (js/townMap.js
    ARCADEBOX, BAYBOX), the Wardrobe (WARDBOX), one front door each (ARCADEDOOR, WARDDOOR) with a real hole through the wall, pillars where the hall's are (RIB), and
    windows only where js/hallWins.js lists them. A wall with no window inside has none here: it has pilasters, panels, lit poster cases and bulbs instead.

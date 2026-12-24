@@ -3,7 +3,7 @@
    Built on the class waiting room's code (its floor is js/lobby3d.js's) and the Student hub's 3D shapes. What stands where:
    js/hallStops.js. The page around it (panels, prompt, Game list): js/hallPage.js. Nothing in here saves or fetches.
 
-   The rooms (Dec 24, QUEUE 374): this hall, the town's square outside its front door (js/town3d.js), and the Wardrobe across the square (js/ward3d.js). They stand on one
+   The rooms (Dec 24, QUEUE 375): this hall, the town's square outside its front door (js/town3d.js), and the Wardrobe across the square (js/ward3d.js). They stand on one
    map, js/hallStops.js WAYS says which doors join them, and a room is made the first time somebody comes near it. My Path is its own page: the ferry goes there.
 
    openHall(box, o) -> the hall, or an error: 3D won't start, the graphics were taken away while it opened, or quit() turned true. An error leaves

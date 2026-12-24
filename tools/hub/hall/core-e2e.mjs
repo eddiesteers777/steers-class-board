@@ -251,7 +251,7 @@ job(async ({ page, clean }) => {
     });
     assert.deepEqual(r, []); clean("nothing twice"); ok("nothing is in both rooms: no stand, no Store, no character, one pet (it goes where you go), and never two of them in the mirror"); await ctx.close();
 });
-/* ---------- the town's square, between the hall and the Wardrobe (QUEUE 374). It is the stand-in square (tools/hub/harbor/engine/town.js): what is tested here is the walking, the
+/* ---------- the town's square, between the hall and the Wardrobe (QUEUE 375). It is the stand-in square (tools/hub/harbor/engine/town.js): what is tested here is the walking, the
    doors, the ferry and what is drawn behind a door, never how js/town3d.js looks or how heavy it is ---------- */
 job(async ({ page, clean }) => {
     const { ctx, p } = await page(), start = await p.evaluate(async () => { await import("/js/buddy3d.js?v=4"); return left(); });

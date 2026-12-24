@@ -1,5 +1,5 @@
 /* Where the hall's pillars stand along its long walls (z), its high windows in the left wall between them, and the Wardrobe's two windows by its door (Dec 23 2026,
-   QUEUE 355). Eddie: "When you look outside ... outside a window inside the arcade, you can see the lighthouse". One list for both sides of each wall (QUEUE 374: "the
+   QUEUE 355). Eddie: "When you look outside ... outside a window inside the arcade, you can see the lighthouse". One list for both sides of each wall (QUEUE 375: "the
    inside of where doors and such should make sense to the exterior"): inside, js/hallPlace.js and js/wardRoom.js make the windows here; outside, js/townFronts.js makes the
    very same ones in the buildings' walls. A wall with no window in this list has none on either side. Numbers only, on the hall's map. */
 import { NZ, Z } from "./hallStops.js?v=8";

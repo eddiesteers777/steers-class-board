@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the Wardrobe (Dec 22 2026, QUEUE 346): its own building, across the square from the Arcade (Dec 24, QUEUE 374). Your character on a turning stage,
+   Anchor Board — the Wardrobe (Dec 22 2026, QUEUE 346): its own building, across the square from the Arcade (Dec 24, QUEUE 375). Your character on a turning stage,
    a mirror with you in it, racks with the real pieces, and the Store. Trying on is the page's own Make it yours and Store (js/hubStyle.js,
    js/hubStore.js) beside this room instead of beside js/char3d.js's: nothing in here saves or fetches.
 

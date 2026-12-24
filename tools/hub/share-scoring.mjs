@@ -11,7 +11,9 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.
 // Dec 22: a js/ file may also import a file from data/ (js/readiness.js reads data/acap.js). It goes in functions-hub/data/, so
 // "../data/acap.js" means the same thing there as it does on the site.
 const from = (f) => (f.startsWith("data/") ? path.join(ROOT, f) : path.join(ROOT, "js", f)), HUB = path.join(ROOT, "functions-hub"), to = (f) => (f.startsWith("data/") ? path.join(HUB, f) : path.join(HUB, "shared", f));
-export const ENTRY = ["assignCore.js", "extTest.js", "carry.js", "pathScores.js"];   // Dec 17: carry.js for op carry (carryAhead.js). Dec 22: pathScores.js for op mypath (myPath.js)
+export const ENTRY = ["assignCore.js", "extTest.js", "carry.js", "pathScores.js", "bellScores.js"];   // Dec 17: carry.js for op carry (carryAhead.js). Dec 22: pathScores.js for op mypath (myPath.js). Dec 23: bellScores.js for the bell ringer students start themselves (bell.js)
+/** The bank files whose choices that bell ringer shows (functions-hub/bell.js bankOf), one per course. */
+export const BANKS = ["g6", "g7", "g8", "alg1", "alg2", "geo", "afm", "mm", "precalc"].map((n) => "data/stdbank/" + n + ".js");
 
 /** Every file the entry files import, following relative imports ("./x.js?v=3" is x.js). */
 export function closure(entry = ENTRY) {
@@ -32,7 +34,7 @@ export function closure(entry = ENTRY) {
     return [...seen].sort();
 }
 
-const files = closure();
+const files = closure().concat(BANKS);
 if (process.argv.includes("--check")) {
     const stale = files.filter((f) => { try { return fs.readFileSync(to(f), "utf8") !== fs.readFileSync(from(f), "utf8"); } catch (e) { return true; } });
     if (stale.length) { console.error("functions-hub/shared is out of date: " + stale.join(", ") + ". Run node tools/hub/share-scoring.mjs"); process.exit(1); }
@@ -44,10 +46,12 @@ if (process.argv.includes("--check")) {
     const CY = await load("carry.js"), PS = await load("pathScores.js");
     if (typeof CY.carryFor !== "function") need.push("carry.carryFor");
     ["periodLines", "startedOf", "sign", "hasMap"].forEach((k) => { if (typeof PS[k] !== "function") need.push("pathScores." + k); });
+    const BS = await load("bellScores.js"); ["stdOf", "lineFor", "setId", "putSets"].forEach((k) => { if (typeof BS[k] !== "function") need.push("bellScores." + k); });
+    for (const b of BANKS) if (!Array.isArray(((await load(b)).default || {}).items)) need.push(b);
     if (need.length) { console.error("functions-hub/shared does not have " + need.join(", ") + " (functions-hub/fixAhead.js, carryAhead.js, workDone.js and myPath.js need them)"); process.exit(1); }
     console.log("functions-hub/shared is up to date (" + files.length + " files) and loads");
 } else {
     ["shared", "data"].forEach((d) => { fs.rmSync(path.join(HUB, d), { recursive: true, force: true }); fs.mkdirSync(path.join(HUB, d), { recursive: true }); });
-    files.forEach((f) => fs.copyFileSync(from(f), to(f)));
+    fs.mkdirSync(path.join(HUB, "data/stdbank"), { recursive: true }); files.forEach((f) => fs.copyFileSync(from(f), to(f)));
     console.log("copied " + files.length + " files to functions-hub/shared: " + files.join(", "));
 }

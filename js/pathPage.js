@@ -14,7 +14,7 @@
    makeMyPath(o) -> { close(), sync() }
    o: { nm, per, cls, sample, lk() their character, load() -> Promise({ me, t, off }), lamps() -> { code: 0-3 } with rounds still waiting,
         add(round) -> XP it earned, flush(), left(why),
-        ferry() -> true when the ferry goes back to town (Dec 24 2026, QUEUE 374; without it there is only Leave), arrive: true to come in on it,
+        ferry() -> true when the ferry goes back to town (Dec 24 2026, QUEUE 375; without it there is only Leave), arrive: true to come in on it,
         over: the ferry's crossing that is on while this page is made (js/crossing.js), or nothing }
    left why: "" they left, "off" the teacher turned it off, "ferry" they took the ferry back to town
    The ride in and out saves nothing. With less motion there is no ride: it opens in the lighthouse's room, as it does without `arrive`.
