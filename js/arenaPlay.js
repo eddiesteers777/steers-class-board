@@ -24,7 +24,7 @@ const OWN = {
     wick: { load: () => import("./wickPlay.js?v=9"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
     mast: { load: () => import("./mastPlay.js?v=9"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
     glass: { load: () => import("./glassPlay.js?v=9"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
-    stead: { load: () => import("./steadPlay.js?v=11"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
+    stead: { load: () => import("./steadPlay.js?v=12"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
     cove: { load: () => import("./covePlay.js?v=3"), mount: (x, m) => x.mountCove(U, m), wait: "Lighting the lamp…" },
 };
 let WK = null;

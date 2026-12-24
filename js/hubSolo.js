@@ -15,7 +15,7 @@
 import { el, btn } from "./hubClimb.js?v=21";
 import { makeFull } from "./hubDepth.js?v=20";
 import { cabCard } from "./cabCard.js?v=16";
-import { SOLO } from "./soloGames.js?v=20";
+import { SOLO } from "./soloGames.js?v=21";
 
 export const LIVE_MS = 20e3, ASK_MS = 10e3, HOT_MS = 25e3, HOT_ASK = 2500, LONG_ASK = 4e3, REST_ASK = 15e3;   // hot: a Big Question was just answered, so for a little while the room hears and is asked sooner
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;background:#081B45;display:grid;place-items:center;color:#F4F7FB";
