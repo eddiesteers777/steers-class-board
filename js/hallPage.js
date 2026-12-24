@@ -38,7 +38,7 @@ const FONTS = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=s
 /** Where they begin when it isn't in the hall (js/hall3d.js start), or null. The way to look, yaw, is in degrees on the hall's map. */
 const startOf = (at) => {
     const on = (room, x, z, yaw) => ({ room, x, z, yaw: (yaw * Math.PI) / 180 + Math.PI }), before = (s, d) => { const a = (s.yaw * Math.PI) / 180; return on("town", s.x + d * Math.sin(a), s.z + d * Math.cos(a), s.yaw + 180); };
-    if (at === "in:dock") return on("town", ...toHall(LANDED.x, LANDED.z), toHallYaw(LANDED.yaw)); if (at === "in:town") { const d = outside("ferry"), a = (d.yaw * Math.PI) / 180; return on("town", ...toHall(d.x + 130 * Math.sin(a), d.z + 130 * Math.cos(a)), toHallYaw(0)); }
+    if (at === "in:dock") return on("town", ...toHall(LANDED.x, LANDED.z), toHallYaw(LANDED.yaw)); if (at === "in:town") { const d = outside("ferry"), a = (d.yaw * Math.PI) / 180; return on("town", ...toHall(d.x + 190 * Math.sin(a), d.z + 190 * Math.cos(a)), toHallYaw(0)); }
     if (at === "ward" || inWard(at)) return on("ward", 0, WARDROOM.N + 92, 0); return inTown(at) ? before(stop(at), 130) : null;
 };
 const comfort = { look: 1, wide: 66, jump: null, bob: null, tier: 0 };   // kept only while this page is open. tier: how plain this Chromebook needed the picture, so the next visit starts there
