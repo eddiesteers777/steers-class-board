@@ -5,10 +5,10 @@
 
    makeLobby(ctx) -> { sync(), note(title, words), leaving(words), close() }
    ctx.now() -> what to show: { nm, per, pet, ag (the week, functions-hub/lobby.js agendaOf, or null), day "YYYY-MM-DD", seen (the week they answered for),
-        live: { go: "Join live notes", t: "Live notes are open" } | null, todo: "2 to do", path: is there a My Path door,
+        live: { go: "Join live notes", t: "Live notes are open", self: true for the bell ringer they start themselves } | null, bell: how that went, once it is done, todo: "2 to do", path: is there a My Path door,
         doors: { arcade, mypath, ward: "" or why it is closed } }
    ctx.pick(id)  they went through a door: "arcade" "work" "mypath" "ward"
-   ctx.join()    the one Join button      ctx.seen(h)  they answered the question for week h      ctx.out()  Not you?
+   ctx.join()    the one big button (Join, or Start the bell ringer)      ctx.seen(h)  they answered the question for week h      ctx.out()  Not you?
 
    One set of words and buttons. First it shows as a plain page, so nobody waits for the 3D; when the room (js/lobbyRoom.js) is up the same buttons lie
    over its doors. Simple view stays on the plain page, and so does a device that can't do 3D. The room is let go before anything else opens.
@@ -56,7 +56,7 @@ export function makeLobby(ctx) {
         const d = ag.days[today], ul = el("ul", "lb-wk"), hd = el("p", "hl-tag", "This week, " + Q.weekWords(ag));
         ag.days.forEach((x, i) => { const li = el("li", (i === today ? "on" : i < today ? "past" : "") + (x.off ? " none" : "")); li.append(el("b", null, x.d), el("span", null, x.l)); if (x.tag) li.append(el("span", "lb-tag", x.tag)); if (i === today) li.setAttribute("aria-current", "date"); ul.append(li); });
         const w = el("div", "lb-wkb"); w.append(hd, ul); out.push(w);
-        if (d) { const t = el("div", "lb-today"); t.append(el("p", "hl-tag", "Today, " + Q.fullDay(d.d)), el("h2", null, d.off ? "No school today" : d.lt || d.l)); if (!d.off && d.steps.length) { const ol = el("ol"); d.steps.forEach((s) => ol.append(el("li", null, s))); t.append(ol); } if (!d.off && d.note) t.append(el("p", "lb-note", d.note)); out.push(t); }
+        if (d) { const t = el("div", "lb-today"); t.append(el("p", "hl-tag", "Today, " + Q.fullDay(d.d)), el("h2", null, d.off ? "No school today" : d.lt || d.l)); if (!d.off && d.steps.length) { const ol = el("ol"); d.steps.forEach((s) => ol.append(el("li", null, s))); t.append(ol); } if (!d.off && d.note) t.append(el("p", "lb-note", d.note)); if (now.bell) { const p = el("p", "lb-bell"); p.append(icon("check"), el("span", null, now.bell)); t.append(p); } out.push(t); }
         const more = btn("lb-more", null, () => { whole = !whole; paint(); }); more.append(icon("cal"), el("span", null, whole ? "Hide the week" : "See the whole week")); more.setAttribute("aria-expanded", String(whole)); out.push(more); return out;
     }
     function askEl() {
@@ -73,7 +73,7 @@ export function makeLobby(ctx) {
         const shut = now.doors; who.textContent = [now.nm, now.per ? now.per + " period" : ""].filter(Boolean).join(", "); root.classList.toggle("three", up && !plain); root.classList.toggle("flat", !(up && !plain)); root.dataset.mode = mode; root.classList.toggle("whole", whole); root.classList.toggle("live", !!now.live); root.classList.toggle("calm", less.matches);
         plainB.textContent = plain ? "3D lobby" : "Simple view"; plainB.hidden = plain && !C3.can(); week.replaceChildren(...weekEl());
         const a = mode === "ask" && due(), key = a ? now.ag.h + ":" + today : ""; ask.hidden = !a && !(mode === "ask"); if (mode === "ask" && a && ask.dataset.k !== key) { ask.dataset.k = key; ask.replaceChildren(...askEl()); }
-        join.hidden = !now.live; if (now.live) { jt.textContent = now.live.go; join.setAttribute("aria-label", now.live.go + ". " + now.live.t + "."); }
+        join.hidden = !now.live || (now.live.self && mode === "ask"); if (now.live) { jt.textContent = now.live.go; join.setAttribute("aria-label", now.live.go + ". " + now.live.t + "."); }
         doors.hidden = mode !== "room"; back.hidden = !(mode === "board" && up && !plain); boardB.hidden = !now.ag;
         for (const id in D) { const d = D[id], why = shut[id] || ""; d.b.hidden = id === "mypath" && !now.path; d.b.classList.toggle("shut", !!why); d.b.setAttribute("aria-disabled", String(!!why)); const k = why ? "lock" : id; if (d.ic !== k) { d.ic = k; d.b.firstChild.replaceWith(icon(k)); } d.sm.textContent = why ? "Closed for now" : id === "work" && now.todo ? now.todo : d.s; }
         lay();
@@ -114,10 +114,10 @@ export function makeLobby(ctx) {
     }
 
     function sync() {
-        if (dead) return; const was = now; now = ctx.now(); today = Q.todayAt(now.ag, now.day); const s = JSON.stringify([now.doors, now.live, now.todo, now.path, now.ag && now.ag.h, now.day, now.seen, now.nm]); if (s === sig) return; const first = !sig; sig = s;
+        if (dead) return; const was = now; now = ctx.now(); today = Q.todayAt(now.ag, now.day); const s = JSON.stringify([now.doors, now.live, now.bell, now.todo, now.path, now.ag && now.ag.h, now.day, now.seen, now.nm]); if (s === sig) return; const first = !sig; sig = s;
         if (now.path !== was.path && room) { const p = plain; drop(); plain = p; raise(); }   // the wall itself changes: the room is made again
         else if (room) room.set({ agenda: Q.boardOf(now.ag, today), shut: now.doors, live: now.live ? now.live.t : "", todo: now.todo || "" });
-        if (first) mode = due() && !now.live ? "ask" : "room"; else if (mode === "ask" && !due()) mode = "room"; paint(); if (!first && mode !== root.dataset.was && room && up) room.look(VIEW()); root.dataset.was = mode;
+        if (first) mode = due() && (!now.live || now.live.self) ? "ask" : "room"; else if (mode === "ask" && !due()) mode = "room"; paint(); if (!first && mode !== root.dataset.was && room && up) room.look(VIEW()); root.dataset.was = mode;
         if (!first && now.live && !was.live) say(now.live.t + ". " + now.live.go + " is at the bottom.");
     }
     function close() { if (dead) return; dead = true; clearTimeout(toasting); if (ro) ro.disconnect(); ends.forEach((f) => f()); drop(); root.remove(); if (!document.querySelector("body>.hl:not(.lb)")) body.classList.remove("hl-on"); if (window.__lobby) window.__lobby = null; }

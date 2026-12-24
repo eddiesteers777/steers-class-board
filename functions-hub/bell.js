@@ -126,11 +126,11 @@ export function makeBell(store, opts) {
             return { out: { ok: r.m[2] === 1, m: r.m, left: overFor(r.m) ? 0 : TRIES - r.m[1] }, after: () => settle(x.uid, x.per, r.doc, day, all) };
         },
         /** The teacher's card: { on, x, n, kids: [{ nm, done, first }], ps: [{ n, right, of }] }. */
-        async card(uid, per, cls, day, teach, names, who) {
+        async card(uid, per, cls, day, teach, names) {
             const b = bellSet(teach, per, day), items = await itemsOf(uid, cls, day), out = { on: b.on, x: b.x, n: items.length }; if (!b.on || !items.length) return { out };
             const doc = await cached(at(uid, per), 5e3), rec = dayIn(doc, day), T = names.map((nm) => Object.assign({ nm }, tally(items, mineIn(rec, nm))));
             out.fin = T.filter((q) => q.done === q.n).length; out.going = T.filter((q) => q.done > 0 && q.done < q.n).length; out.of = names.length;
-            if (who) { out.not = T.filter((q) => q.done < q.n).map((q) => q.nm); out.ps = items.map((x) => { const v = Object.values((rec && rec.kids) || {}).map((m) => m[x.id]).filter(Boolean); return { n: x.n, own: x.own, right: v.filter((r) => r[0] === 1).length, of: v.length }; }); }
+            out.not = T.filter((q) => q.done < q.n).map((q) => q.nm); out.ps = items.map((x) => { const v = Object.values((rec && rec.kids) || {}).map((m) => m[x.id]).filter(Boolean); return { n: x.n, own: x.own, right: v.filter((r) => r[0] === 1).length, of: v.length }; });
             return { out, after: () => settle(uid, per, doc, day, false) };
         },
     };

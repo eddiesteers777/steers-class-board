@@ -11,6 +11,7 @@
 .lb-today{border:2px solid rgba(242,179,61,.65);border-radius:18px;padding:14px 18px;background:rgba(5,15,42,.55)}
 .lb-today h2{font-size:1.45rem;font-weight:800;margin:4px 0 8px}.lb-today ol{margin:0;padding-left:22px;color:#E4ECF8;display:grid;gap:3px}
 .lb-today .lb-note{margin-top:10px;font-weight:700;color:var(--am)}
+.lb-today .lb-bell{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700;color:#8FE8B8}
 .lb-week{display:grid;gap:var(--gap);align-content:start}.lb-wkb{display:grid;gap:8px}
 .lb .lb-wk{display:grid;gap:6px}.lb-wk li{display:grid;grid-template-columns:50px 1fr auto;gap:10px;align-items:center;min-height:46px;padding:5px 14px;border-radius:12px;background:rgba(5,15,42,.6);border:1px solid transparent;font-weight:600;line-height:1.2}
 .lb-wk li b{font:800 1.05rem/1 var(--show);color:var(--sky)}.lb-wk li.on{background:rgba(242,179,61,.16);border-color:rgba(242,179,61,.75)}.lb-wk li.on b{color:var(--am)}.lb-wk li.past{opacity:.72}.lb-wk li.none span{color:var(--soft)}

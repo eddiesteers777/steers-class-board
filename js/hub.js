@@ -175,7 +175,7 @@ function draw() {
     if (S.lob && !(home && S.view === "lobby" && !S.teach)) { S.lob.close(); S.lob = null; }
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
     if (S.arcade && !(S.step === "home" && S.view === "arcade")) S.arcade.shut();   // Dec 22: the 3D hall never stays up over another page (their code was reset, for one)
-    if (S.mypath && S.step !== "home") shutMyPath();
+    if (S.mypath && S.step !== "home") shutMyPath(); if (S.bell && !(home && S.view === "bell")) { S.bell.close(); S.bell = null; }
     const main = $("main"), me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
     if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", S.teach ? "Sign out" : "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
@@ -543,16 +543,31 @@ const hoursShort = () => (noSchoolToday() ? "No school today." : "Open " + hm(S.
 const lobbyCtx = {
     now() {
         const n = S.items.filter((x) => x.st !== "done").length, h = extrasOpen() ? "" : hoursShort(), g = S.lv && GO_WORDS[S.lv.k];
-        return { nm: S.nm, per: S.per, pet: (S.tk && S.tk.on && S.tk.on.pe) || "", ag: S.ag, day: S.today || localDay(), seen: S.seen, live: g && (extrasOpen() || S.lv.k !== "game") ? { go: g[0], t: g[1] } : null, todo: n ? n + " to do" : "", path: hasPath(),
-            doors: { arcade: h || (S.arc ? "" : TEACHER), work: "", mypath: h || (S.mp ? "" : TEACHER), ward: h || (S.wd !== false ? "" : TEACHER) } };
+        return { nm: S.nm, per: S.per, pet: (S.tk && S.tk.on && S.tk.on.pe) || "", ag: S.ag, day: S.today || localDay(), seen: S.seen, live: g && (extrasOpen() || S.lv.k !== "game") ? { go: g[0], t: g[1] } : bellNow() ? { go: S.bl.done ? "Finish the bell ringer" : "Start the bell ringer", t: S.bl.done ? S.bl.done + " of " + S.bl.n + " done" : "The bell ringer is ready", self: true } : null, todo: n ? n + " to do" : "", path: hasPath(),
+            ...bellWords(), doors: { arcade: h || (S.arc ? "" : TEACHER), work: "", mypath: h || (S.mp ? "" : TEACHER), ward: h || (S.wd !== false ? "" : TEACHER) } };
     },
-    pick: (id) => goDoor(id), join: () => goLive(),
+    pick: (id) => goDoor(id), join: () => (S.lv && GO_WORDS[S.lv.k] ? goLive() : bellNow() ? openBell() : goLive()),
     async seen(h) { S.seen = h; setTimeout(() => celebrate("While you were away"), 1600); if (DEMO) return; const sv = saved.get(); if (sv) for (let i = 0; i < 3; i++) { try { await call({ op: "seen", s: sv.s, h }); return; } catch (e) { if (e.code !== "net") return; await new Promise((ok) => setTimeout(ok, 4e3)); } } },
     out: PREVIEW ? null : () => signOut(),
 };
+/* The bell ringer they start themselves (Dec 23, js/bellPage.js): S.bl = { n, done, first, of } while the teacher has it on and there is one today, else null. */
+const bellNow = () => !!(S.bl && S.bl.done < S.bl.n && extrasOpen());
+const bellWords = () => (S.bl && S.bl.n && S.bl.done >= S.bl.n ? { bell: S.bl.of ? "Bell ringer done: " + S.bl.first + " of " + S.bl.of + " right the first time" : "Bell ringer done" } : {});
+async function openBell() {
+    if (S.bell || S.lobGo || !S.lob) return; const L = S.lob, nm = S.nm; S.lobGo = true; S.lob = null; S.view = "bell"; const bye = L.leaving("Opening the bell ringer"); let m = null;
+    try { [m] = await Promise.all([import("./bellPage.js?v=1"), new Promise((ok) => { if (document.querySelector("link[data-bell]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/bell.css?v=1"; l.dataset.bell = "1"; l.onload = l.onerror = () => ok(); document.head.append(l); })]); } catch (e) { m = null; }
+    S.lobGo = false; if (S.step !== "home" || S.nm !== nm || S.view !== "bell") { bye(); return; } if (!m) { bye(); toLobby("The bell ringer didn't open", "Check the wifi and try again."); return; }
+    const ask = async (d) => { if (DEMO) return (await import("./hubDemo.js?v=9")).demoBell(d); const sv = saved.get(); if (!sv) throw { message: "Sign in again." }; return call(Object.assign({ s: sv.s, date: localDay() }, d)); };
+    S.bell = m.makeBellPage({
+        nm, per: S.per, load: () => ask({ op: "bell" }), join: () => goLive(), live() { const g = S.lv && GO_WORDS[S.lv.k]; return g ? { go: g[0] } : null; },
+        async answer(id, y, own) { const b = await ask({ op: "bellAns", id, y }); if (b.m && S.bl) { const fin = b.ok || b.left === 0; if (fin) { S.bl = Object.assign({}, S.bl, { done: Math.min(S.bl.n, S.bl.done + 1), first: S.bl.first + (b.m[0] && !own ? 1 : 0) }); } } return b; },
+        left(why) { S.bell = null; if (why === "off") S.bl = null; toLobby(why === "off" ? "Time's up for the bell ringer" : why === "done" ? "Bell ringer done" : "", why === "off" ? "Everything you answered is saved." : why === "done" && S.bl && S.bl.of ? S.bl.first + " of " + S.bl.of + " right the first time." : ""); if (!DEMO && why !== "off") loadWork(); },
+    });
+    bye(); if (S.view === "bell") draw();
+}
 /** Back to the main lobby from anywhere. What they were doing is finished off and sent first. t, s: a word on why. */
 function toLobby(t, s) {
-    const was = S.view; S.view = "lobby"; S.hallAt = ""; S.clsGame = S.joining = false; S.mpMsg = ""; if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); if (S.mypath) { const a = arcade(); shutMyPath(); a.path.flush(); }
+    const was = S.view; S.view = "lobby"; S.hallAt = ""; S.clsGame = S.joining = false; S.mpMsg = ""; if (S.bell) { S.bell.close(); S.bell = null; } if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); if (S.mypath) { const a = arcade(); shutMyPath(); a.path.flush(); }
     if (was === "arcade" && S.arcade) S.arcade.leave(); draw(); window.scrollTo(0, 0); if (t && S.lob) S.lob.note(t, s); setTimeout(() => celebrate("Nice playing"), 500);
 }
 /** The 3D characters come with the hall's parts; the wait is behind the lobby's own card. */
@@ -595,7 +610,7 @@ async function joinClassGame() {
 let lobT = 0, lobAt = 0;
 async function askLobby() {
     clearTimeout(lobT); if (DEMO || S.teach || S.step !== "home") return;
-    if (document.visibilityState === "visible") { lobAt = Date.now(); const nm = S.nm; try { const r = await call({ op: "lobby", k: link }); if (S.step === "home" && S.nm === nm) takeLobby(r); } catch (e) { /* asked again soon */ } }
+    if (document.visibilityState === "visible") { lobAt = Date.now(); const nm = S.nm; try { const r = await call({ op: "lobby", k: link, date: localDay() }); if (S.step === "home" && S.nm === nm) takeLobby(r); } catch (e) { /* asked again soon */ } }
     clearTimeout(lobT); lobT = setTimeout(askLobby, (extrasOpen() ? 18e3 : 45e3) + Math.random() * 4e3);
 }
 function takeLobby(r) {
@@ -606,7 +621,9 @@ function takeLobby(r) {
         if (m0 !== mp) pathDoor();
         takeWd(d.wd !== false);
     }
-    if (S.lob) S.lob.sync();
+    if (typeof r.bl === "boolean" && !r.bl && S.bl) { S.bl = null; if (S.bell && !S.bell.busy) toLobby("Time's up for the bell ringer", "Everything you answered is saved."); } else if (r.bl === true && !S.bl && !S.blAsk && S.view === "lobby") { S.blAsk = Date.now(); loadWork(); }   // it was just opened: how many problems there are comes with their work
+    if (r.bl === false) S.blAsk = 0;
+    if (S.lob) S.lob.sync(); if (S.bell) S.bell.sync();
     if (r.b && r.lv) bringIn(r.b);
 }
 /** My Path's door closed while they are in it: the question they are on is theirs to finish first. */
@@ -852,6 +869,7 @@ async function loadWork(shown) {
     try {
         const r = await call({ op: "work", s: sv.s, date: localDay() });
         if (+r.now) S.skew = +r.now - Date.now();
+        const b0 = r.nm === S.nm ? S.bl : null, bl = r.bl || null; if (S.view !== "bell") S.bl = b0 && bl && b0.n === bl.n && b0.done > bl.done ? b0 : bl;   // a server that hasn't heard the last answer yet doesn't take it back
         if (r.nm !== S.nm) S.hallAt = "";   // another student signed in from a second tab: no way back to a hall they were never in
         Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, lb: r.lb || "", uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, mp: r.mp === true, at: Date.now(), err: "", hrs: r.hrs || null, wd: r.wd !== false, ag: r.ag || null, seen: r.seen || "", lv: r.lv || null, today: localDay() });
         hoursTimer(); if (!S.teach && Date.now() - lobAt > 15e3) askLobby();
@@ -863,7 +881,7 @@ async function loadWork(shown) {
         // the student opened the Arcade again and left it)
         if ((S.arc || canWalk()) && !S.teach && extrasOpen() && !S.mypath && S.view !== "arcade" && !(S.arcade && S.arcade.inGame())) arcade().retry();
     } catch (e) {
-        if (e.code === "unauthenticated") { S.hallAt = ""; S.view = "lobby"; S.ag = null; S.seen = ""; S.clsGame = false; saved.drop(); if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop(); S.heroEl = null; setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
+        if (e.code === "unauthenticated") { S.hallAt = ""; S.view = "lobby"; S.ag = null; S.bl = null; S.seen = ""; S.clsGame = false; saved.drop(); if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop(); S.heroEl = null; setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
         else if (S.step !== "home") { S.step = "err"; S.err = e.message; }
     }
     draw();
@@ -891,6 +909,7 @@ async function start() {
         if (q.has("noschool")) S.hrs = { on: true, open: false, why: "off", s: "08:00", e: "15:30", until: 0 };
         S.view = q.get("view") || "lobby"; S.today = S.ag ? S.ag.demoDay : ""; if (S.ag && q.has("seen")) S.seen = S.ag.h; if (q.has("noweek")) S.ag = null;   // ?demo&seen: the week's question answered; &noweek: nothing posted
         if (GO_WORDS[q.get("live")]) S.lv = { k: q.get("live"), t: "" };   // ?demo&live=notes, room, arena or game: something is open right now
+        if (q.has("bell")) { const { demoBell } = await import("./hubDemo.js?v=9"), n = +q.get("bell") || 0; S.bl = demoBell({ op: "start", n }); if (q.has("up")) setTimeout(() => takeLobby({ bl: false, lv: S.lv }), +q.get("up") || 0); }   // ?demo&bell: there is one to start; &bell=2: two done; &up=4000: time's up after that
         if (q.has("shut")) { const t = q.get("shut"); setTimeout(() => takeLobby({ d: { arc: !/arcade|all/.test(t), mp: !/path|all/.test(t), wd: !/ward|all/.test(t) }, lv: S.lv, b: null }), +q.get("in") || 0); }   // ?demo&shut=arcade&in=4000: that door closes while they are here
         if (PREVIEW) {   // one strip at the top; the rest is the student's page as it is
             const pv = el("div", "hb-pv"); pv.setAttribute("role", "note"); pv.append(svg("eye"), el("b", null, "Teacher preview: nothing saves."), el("span", null, "A made-up student, so you can open everything."));
