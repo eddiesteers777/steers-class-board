@@ -10,10 +10,11 @@ import { bag, flat, tube, lathe, ell, surf } from "./coastSkin.js?v=2";
 import { dice, WARM, CREAM, POST, IRON } from "./coastWalk.js?v=4";
 import { tower } from "./coastTower.js?v=4";
 import { farIsle } from "./coastIsles.js?v=4";
-import { guess } from "./coastSkin.js?v=2";
+import { marks } from "./townFar.js?v=1";
+import { MARKS } from "./coastMap.js?v=8";
 import { way, fork } from "./pathLand.js?v=1";
 import { onWalk, WALK_W } from "./pathMap.js?v=2";
-import { SEA, DOCK, BOOTH, ARCHWAYS, PROMENADE, SQUARE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, ISLE, landD, heightAt, LANDING } from "./harborPlan.js?v=1";
+import { SEA, DOCK, BOOTH, ARCHWAYS, PROMENADE, SQUARE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, ISLE, landD, heightAt, fromPath, LANDING } from "./harborPlan.js?v=1";
 const { rgb, mul, light, dark, tint, mixN, TAU, D2R } = G;
 const NAVY = rgb("#1E3E7E"), WHITE = rgb("#ECE7DD"), SLATE = rgb("#3A4458"), BLUE = rgb("#2F5296"), PURPLE = rgb("#5A3E9A"), SAND = rgb("#D3B88C"), GRASS = rgb("#5B7A38"), STONE = rgb("#B4AA98"), WOOD = rgb("#8A6A4C"), LEAF = rgb("#3E6A2C"), GOLD = rgb("#F2B33D"), LIT = rgb("#FFB55A");
 /** A thin surface seen from both sides. */
@@ -66,3 +67,6 @@ export function lightland({ map, lamps = {}, level = 0 }) {
     b.by.lamp.push(...lampB.by.lamp); return { b, shines, beam: [0, 676, 0] };
 }
 void DOCK;
+/** The lit posts that show the way across (js/coastMap.js MARKS), on My Path's map, as both ends of the ride have them. */
+export const POSTS = MARKS.filter(([x, z]) => fromPath(x, z)[1] > DOCK.z1 + 200);   // not the pair nearest to town: one of them would stand in front of the ferry at its berth
+export function posts() { const b = bag(), m = marks(b, POSTS); return { b, shines: m.shines }; }

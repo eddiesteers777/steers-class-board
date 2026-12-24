@@ -14,10 +14,14 @@
    makeFerry(T, S, { names, level }) -> { group, name, sign(material), tier(k), end() }: S is skins() of js/coastSkin.js; names a sheet() of js/hallKit.js, which the caller paints; then
      sign(S.paint(names.tex())) hangs the two name boards. 4 draws at most: solid, lamp, pennant, name boards. tier(k) only swaps shapes, nothing new to compile.
      It moves, so leave its group out of bake(); the darkness under the awning and inside the sides is in its own colors instead.
+   ferry(level) -> the same ferry as a js/townKit.js kit, for js/coast3d.js, which floats it itself (tools/hub/harbor/BUILD.md): b with solid() and lamp(), flags, shines (its lantern),
+     deck (where a passenger stands), gang (the side you step aboard on: both, so 1), long, and half(t), sheer(t), Z(t).
+   makeWake(T, sea, fer) -> { strip, ring, set(back, len, k, bow), fade(far), end }: js/ferryWake.js's foam, asked for the way js/coast3d.js does. back(s): s behind the STERN.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { bag, flat, tube, lathe, ell, ring, surf } from "./coastSkin.js?v=2";
 import { CEDAR, IRON, BRASS, ROPE, lantern } from "./coastWalk.js?v=4";
+import { makeWake as foam } from "./ferryWake.js?v=1";
 const { rgb, light, mul, dot, unit, WORLD, TAU, mixN, clamp, smooth } = G;
 
 /* ---------- the numbers ---------- */
@@ -204,3 +208,10 @@ export function makeFerry(T3, S, { names, level = 0 } = {}) {
         end() { group.removeFromParent(); geo.forEach((l) => l && l.forEach((g) => g.dispose())); if (board) board.geometry.dispose(); },
     };
 }
+
+/* ---------- the same two for js/coast3d.js ---------- */
+export function ferry(level = 1) {
+    const g = ferryShapes(level); return { b: { by: { solid: [g.solid], lamp: [g.lamp] }, solid: () => g.solid, lamp: () => g.lamp }, faces: [], flags: [g.flag], rooms: [], shines: [[0, sheer(1) + 26, L - 2, 60, mul(rgb("#FFC766"), 0.4), 10]], lights: [], solid: [],
+        deck: { x: 0, y: DECK, z: 96 }, gang: 1, long: 2 * L, half, sheer, Z };
+}
+export function makeWake(T, sea, fer, level = 1) { void fer; const w = foam(T, FERRY, level); return { strip: w.strip, ring: w.ring, set(back, len, k = 1) { w.set(sea, (d) => back(Math.max(0, d - L + 6)), k, Math.max(80, len)); }, fade() {}, end: w.end }; }

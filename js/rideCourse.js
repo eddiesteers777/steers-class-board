@@ -50,17 +50,17 @@ const inBoat = (q, [a, y, c]) => { const s = Math.sin(q.yaw), k = Math.cos(q.yaw
 const lerp3 = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
 /** Across: first from ahead, back over the ferry at the place it leaves, getting smaller; then over the student's shoulder at the place it goes to. TURN: when the first ends, as k. */
 export const TURN = 0.42;
-const LOOKBACK = [[[150, 118, 300], [-6, 62, -40]], [[112, 132, 350], [-6, 66, -40]]], AHEAD = [[[-176, 186, -84], [26, 70, 600]], [[-146, 168, -40], [34, 72, 600]]];
+const LOOKBACK = [[[150, 118, 300], [-6, 62, -40]], [[112, 132, 350], [-6, 66, -40]]], AHEAD = [[[-176, 186, -84], [26, 70, 600]], [[-146, 168, -40], [34, 72, 600]]], AHEAD_TALL = [[[-52, 226, -26], [38, 84, 560]], [[-50, 216, -18], [40, 176, 560]]];
 /** At its rail, about to step aboard; amidships; at the bow. */
 const BOW = [0, 30 + 90, 70];
 export function camera(way, part, k, q, o = {}) {
     const tall = !!o.tall, wide = (f) => (tall ? f + 16 : f);
-    if (part === "cross") { const first = k < TURN, [a, b] = first ? LOOKBACK : AHEAD, u = first ? k / TURN : soft((k - TURN) / (1 - TURN)), p = lerp3(a[0], b[0], u), t = lerp3(a[1], b[1], u); if (tall) { p[0] *= first ? 0.55 : 0.62; p[1] += 14; t[0] *= 0.3; } return { p: inBoat(q, p), t: inBoat(q, t), fov: wide(first ? 48 : 52) }; }
+    if (part === "cross") { const first = k < TURN, [a, b] = first ? LOOKBACK : tall ? AHEAD_TALL : AHEAD, u = first ? k / TURN : soft((k - TURN) / (1 - TURN)), p = lerp3(a[0], b[0], u), t = lerp3(a[1], b[1], u); if (tall && first) { p[0] *= 0.55; p[1] += 14; t[0] *= 0.3; } return { p: inBoat(q, p), t: inBoat(q, t), fov: wide(first ? 48 : tall ? 60 : 52) }; }
     if (part === "leave" && way === "out") {   // from where you stood on the dock, over the gangway and up to the bow, as you would see it yourself; the ferry sets off as you get there
-        const from = o.from || { p: [BERTH.x - 84, 97, BERTH.z], t: [BERTH.x + 60, 60, BERTH.z + 40] }, u = soft(k / 0.34), v = soft((k - 0.2) / 0.5), mid = inBoat(q, [0, 122, 6]), p = lerp3(lerp3(from.p, mid, u), inBoat(q, BOW), v), t = lerp3(lerp3(from.t, inBoat(q, [120, 100, 420]), u), [LIGHT.x, 210, LIGHT.z], v), d = Math.hypot(t[0] - p[0], t[1] - p[1], t[2] - p[2]); return { p, t: p.map((c, i) => c + ((t[i] - c) / d) * 300), fov: wide(50) };
+        const from = o.from || { p: [BERTH.x - 84, 97, BERTH.z], t: [BERTH.x + 60, 60, BERTH.z + 40] }, u = soft(k / 0.34), v = soft((k - 0.2) / 0.5), mid = inBoat(q, [0, 121, 4]), on = lerp3(from.p, mid, u), p = lerp3([on[0], mix(from.p[1], mid[1], soft(k / 0.15)), on[2]], inBoat(q, BOW), v), t = lerp3(lerp3(from.t, inBoat(q, [120, 100, 420]), u), [LIGHT.x, 210, LIGHT.z], v), d = Math.hypot(t[0] - p[0], t[1] - p[1], t[2] - p[2]); return { p, t: p.map((c, i) => c + ((t[i] - c) / d) * 300), fov: wide(50) };
     }
     if (part === "leave") { const c = camera(way, "cross", 1, q, o), e = o.from ? soft(k / 0.6) : 1, f = { p: inBoat(q, [-120, 176, -190]), t: inBoat(q, [20, 60, 240]) }; void c; return o.from ? { p: lerp3(o.from.p, f.p, e), t: lerp3(o.from.t, f.t, e), fov: wide(50) } : { ...f, fov: wide(50) }; }
-    const c = camera(way, "cross", 1, q, o), e = soft((k - 0.45) / 0.55); return o.to ? { p: lerp3(c.p, o.to.p, e), t: lerp3(c.t, o.to.t, e), fov: mix(c.fov, o.to.fov || c.fov, e) } : c;   // coming in: over the shoulder till it is alongside, then to where you will stand (o.to)
+    const c = camera(way, "cross", 1, q, o), e = soft((k - 0.45) / 0.55); if (!o.to) return c; const via = o.via || lerp3(c.p, o.to.p, 0.5); return { p: c.p.map((v, i) => (i === 1 ? mix(v, o.to.p[1], e) + 42 * Math.sin(Math.PI * e) * (1 - e) : (1 - e) * (1 - e) * v + 2 * e * (1 - e) * via[i] + e * e * o.to.p[i])), t: lerp3(c.t, o.to.t, e), fov: mix(c.fov, o.to.fov || c.fov, e) };   // coming in: over the shoulder till it is alongside, then round by o.via, a place to steer by, to where you will stand (o.to)
 }
 export const toLight = (v) => (Array.isArray(v) ? [v[0] - LIGHT.x, v[1], v[2] - LIGHT.z] : { ...v, x: v.x - LIGHT.x, z: v.z - LIGHT.z });
 export function toHallView(c) { const [ax, az] = toHall(c.p[0], c.p[2]), [bx, bz] = toHall(c.t[0], c.t[2]), dx = bx - ax, dz = bz - az, dy = c.t[1] - c.p[1]; return { x: ax, y: c.p[1], z: az, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), fov: c.fov }; }
