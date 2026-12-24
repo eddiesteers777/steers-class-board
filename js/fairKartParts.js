@@ -6,11 +6,11 @@
      tire(k, at, r, h, color, top)               a tire lying flat, for barriers and stacks
      numberArt(names)                            the number discs (call it once, from art())
    Its own frame: facing +z, on the ground at y 0, 115 long and 69 wide. A student is 97 tall (js/buddy.js). */
-import * as G from "/js/shape3d.js?v=2";
-import * as Buddy from "/js/buddy.js?v=3";
-import { bones, headPt } from "/js/kid3d.js?v=5";
-import { flat, tube, lathe, ell, ring, surf, place } from "/js/coastSkin.js?v=4";
-import { kit, IRON, BRASS, ROPE, CREAM, FT } from "/js/townKit.js?v=3";
+import * as G from "./shape3d.js?v=2";
+import * as Buddy from "./buddy.js?v=3";
+import { bones, headPt } from "./kid3d.js?v=5";
+import { flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=4";
+import { kit, IRON, BRASS, ROPE, CREAM, FT } from "./townKit.js?v=3";
 const { rgb, mul, tint: mix, turned, WORLD, TAU, D2R, clamp, mixN, smooth, unit, at } = G;
 const RUBBER = rgb("#24262B"), DARK = rgb("#2A2E38"), IVORY = rgb("#F1E8D3"), GOLD = rgb("#F2B33D"), NAVY = rgb("#1E3E7E"), INK = rgb("#081B45"), VARNISH = rgb("#A8622E");
 /** The color ways: hull, stripe, seat, engine cover. */

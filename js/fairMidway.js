@@ -1,11 +1,11 @@
 /* Mock-up only (Dec 24 2026, not hosted): Fairwinds' midway, eight games down both sides of the walk, each on one shared booth frame (midwayParts.js booth()) with its own roof, sign and insides.
    Every one is a game of skill where the student's move can be the math later: rows and columns to throw at, a scale to climb, numbered ducks to add. The back walls keep a clean panel for numbers.
    Two carts, picnic tables and a prize stand (for show, no prices) stand between them. POND: the numbered ducks' places, for a game screen drawn over midwayPond. */
-import * as G from "/js/shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring } from "/js/coastSkin.js?v=4";
-import { kit, into, pic, timber, bunting, dice, FT, IRON, BRASS, CEDAR, POST, ROPE } from "/js/townKit.js?v=3";
-import * as Buddy from "/js/buddy.js?v=3";
-import { HUE, HEX, BULB, bulbRow, line, cloth, fairSign, backArt, booth, lit, box, buoy, hoop, bottle, beanBag, balloon, bunch, duck, tagOf, plush, PLUSH, barrel, crate, bin, planter, table, cart, cone, cup, FLOOR, COUNTER } from "./midwayParts.js";
+import * as G from "./shape3d.js?v=2";
+import { flat, tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { kit, into, pic, timber, bunting, dice, FT, IRON, BRASS, CEDAR, POST, ROPE } from "./townKit.js?v=3";
+import * as Buddy from "./buddy.js?v=3";
+import { HUE, HEX, BULB, bulbRow, line, cloth, fairSign, backArt, booth, lit, box, buoy, hoop, bottle, beanBag, balloon, bunch, duck, tagOf, plush, PLUSH, barrel, crate, bin, planter, table, cart, cone, cup, FLOOR, COUNTER } from "./fairMidwayParts.js?v=1";
 const { rgb, mul, tint, light, WORLD, TAU, D2R, mixN, turned } = G, { navy, ink, gold, cream, sky, coral, green, violet } = HUE;
 /* Where each stands: x of its front, z of its middle, w along the walk, d deep. The four by the carousel's plaza stand further back, clear of the benches and lamps there. */
 const FULL = { x: 197, w: 250, d: 180 }, NEAR = { x: 222, d: 153 };

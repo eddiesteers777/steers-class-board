@@ -3,11 +3,11 @@
      HOLES  in playing order: { n, name, about, tee: [x, z], cup: [x, z], edge: [[x, z], ...] (the green's outline, rounded ends in few points), rail: (the same with every point), big }  all on the fair's map
      BANK   hole 4, 11 by 5 squares of 44: { o: [x, z] of (0, 0), u, ax, ay, tee, cup, box: [x0, y0, x1, y1] the low box in the way, path: the bank shot, all in squares }
    To check: ./shoot.sh OUT "only=putt" 1280 720 puttWide puttEye puttAim puttClose puttFalls */
-import * as G from "/js/shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, ground } from "/js/coastSkin.js?v=4";
-import { kit, into, pic, wall, lapped, signArt, marquee, lampPost, bench, timber, bent, sag, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, POST, ROPE, FT } from "/js/townKit.js?v=3";
-import { SHAPE, FY, RAIL, FELT, CORAL, GREEN, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, offset, ccw, sheetOf, rails, corners, sights, cup, flag, ball, tee, teeSign, barrel, coil, windmill, whale, clock, crab, rowboat, buoy, lighthouse, drawbridge, chest, warm, bulbs, slabStone, footbridge, lowLamp, falls, boulder } from "./puttParts.js";
-import { ZONES } from "./plan.js";
+import * as G from "./shape3d.js?v=2";
+import { flat, tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=4";
+import { kit, into, pic, wall, lapped, signArt, marquee, lampPost, bench, timber, bent, sag, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, POST, ROPE, FT } from "./townKit.js?v=3";
+import { SHAPE, FY, RAIL, FELT, CORAL, GREEN, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, offset, ccw, sheetOf, rails, corners, sights, cup, flag, ball, tee, teeSign, barrel, coil, windmill, whale, clock, crab, rowboat, buoy, lighthouse, drawbridge, chest, warm, bulbs, slabStone, footbridge, lowLamp, falls, boulder } from "./fairPuttParts.js?v=1";
+import { ZONES } from "./fairPlan.js?v=1";
 const { rgb, tint, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G, Z = ZONES.putt;
 
 /* ---------- where the nine holes are: o the tee end's middle, yaw which way the ball sets off (0 south, 90 east, 180 north), shape from puttParts.js ---------- */

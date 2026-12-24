@@ -4,10 +4,10 @@ import * as G from "/js/shape3d.js?v=2";
 import { flat, tube, ell, lathe, ring } from "/js/coastSkin.js?v=4";
 import { kit } from "/js/townKit.js?v=3";
 import { NUM as N } from "./numbers.js";
-import { BANK } from "./putt.js";
-import { TRACK, driver } from "./kart.js";
-import { kart } from "./kartParts.js";
-import { POND } from "./midway.js";
+import { BANK } from "/js/fairPutt.js?v=1";
+import { TRACK, driver } from "/js/fairKart.js?v=1";
+import { kart } from "/js/fairKartParts.js?v=1";
+import { POND } from "/js/fairMidway.js?v=1";
 const { rgb, mul, WORLD, turned, D2R } = G, AMBER = rgb("#F2B33D"), GOOD = rgb("#46D08A"), BAD = rgb("#FF6B5E"), SKY = rgb("#8FD0FF"), WHITE = rgb("#FFFFFF"), num = (n) => String(n).replace("-", "−");
 
 /* ---------- the bank shot ---------- */

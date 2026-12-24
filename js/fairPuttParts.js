@@ -1,9 +1,9 @@
 /* Mock-up only (Dec 24 2026, not hosted): what the mini golf course (putt.js) is made of. Exact outlines first (plain numbers, no pictures), then the makers: felt, rails, cups, flags,
    and one landmark for each hole. Every hole is made in its own frame: the lane's middle is x = 0, its tee end is z = 0, the ball goes toward +z; putt.js says where it stands and how far it is turned. */
-import * as G from "/js/shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, place } from "/js/coastSkin.js?v=4";
-import { kit, into, pic, timber, lantern, bent, sag, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, IRON, WARM, CREAM, CEDAR, POST, ROPE, worn, FT } from "/js/townKit.js?v=3";
-import { boulder } from "/js/coastTower.js?v=6";
+import * as G from "./shape3d.js?v=2";
+import { flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=4";
+import { kit, into, pic, timber, lantern, bent, sag, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, IRON, WARM, CREAM, CEDAR, POST, ROPE, worn, FT } from "./townKit.js?v=3";
+import { boulder } from "./coastTower.js?v=6";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G;
 export const FELT = rgb("#36B25C"), CORAL = rgb("#E2584C"), GREEN = rgb("#3DB277"), VIOLET = rgb("#8F74E0"), SKY = rgb("#B9D3EE"), AMBER = rgb("#F2B33D"), HONEY = rgb("#C99255"), INKY = rgb("#101A33"), SHELL = rgb("#DCCFB4");
 /** How high the felt lies, how wide and high a rail is, how wide a cup is (a real one is 6.7 across, a real ball 2.6: both are drawn bigger so they can be seen). */

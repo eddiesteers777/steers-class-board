@@ -1,11 +1,11 @@
 /* Mock-up only (Dec 24 2026, not hosted): the big wheel at the north end of the midway and the sea carousel on its round plaza. The contract is scene.js's.
    Built to turn later: wheelRim() is everything that goes round, made round its own hub at 0, 0, 0 (turn it about z); gondola(i) hangs from its own pivot at 0, 0, 0 and stays level, and pivotOf(i, turn)
    says where that pivot is; wheelFrame() stands still. carouselTop(turn) is all of the carousel that goes round, about y; carouselBase() stands still; riderOf(slot, turn) says where a creature and its rider are. */
-import * as G from "/js/shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf } from "/js/coastSkin.js?v=4";
-import { kit, into, signArt, post, lapped, timber, pic, NAVY, BRASS, WARM, CREAM, STONE, CEDAR, IRON, dice, worn } from "/js/townKit.js?v=3";
-import { WHEEL, CAROUSEL } from "./plan.js";
-import { HUE, AMBERLIT, MILK, mood, setIn, bead, dot, stud, beads, litSign, bar, mast, canopy, twist, pickets, tub, sit, astride, SEAT, RIDE, CREATURE, boatBench, board, tall, panel } from "./wheelParts.js";
+import * as G from "./shape3d.js?v=2";
+import { flat, tube, lathe, ell, ring, surf } from "./coastSkin.js?v=4";
+import { kit, into, signArt, post, lapped, timber, pic, NAVY, BRASS, WARM, CREAM, STONE, CEDAR, IRON, dice, worn } from "./townKit.js?v=3";
+import { WHEEL, CAROUSEL } from "./fairPlan.js?v=1";
+import { HUE, AMBERLIT, MILK, mood, setIn, bead, dot, stud, beads, litSign, bar, mast, canopy, twist, pickets, tub, sit, astride, SEAT, RIDE, CREATURE, boatBench, board, tall, panel } from "./fairWheelParts.js?v=1";
 const { rgb, tint, light, mul, turned, WORLD, TAU, D2R, mixN } = G;
 
 export const art = (names) => ({

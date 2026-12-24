@@ -1,8 +1,8 @@
 /* Mock-up only (Dec 24 2026, not hosted): what the big wheel, the carousel (wheel.js) and the ride corner (rides.js) share: striped canopies, lattice trusses, rows of bulbs, turning a kit any way,
    how a student sits, the painted sea creatures to ride (dolphin, seahorse, turtle), the little boat, and the painted panels. Shapes only, each in its own frame; our own designs. */
-import * as G from "/js/shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, place } from "/js/coastSkin.js?v=4";
-import { kit, pic, BRASS, WARM, CREAM, NAVY, dice } from "/js/townKit.js?v=3";
+import * as G from "./shape3d.js?v=2";
+import { flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=4";
+import { kit, pic, BRASS, WARM, CREAM, NAVY, dice } from "./townKit.js?v=3";
 const { rgb, tint, light, mul, turned, WORLD, TAU, D2R, mixN } = G;
 export const HUE = { navy: mul(NAVY, 0.94), amber: rgb("#EFA92E"), coral: rgb("#DE5043"), green: rgb("#35A06C"), teal: rgb("#1F8C8A"), violet: rgb("#7D64CF"), sky: rgb("#8DB9E2"), cream: rgb("#F1E7D2"), steel: rgb("#ECE9E2"), ink: rgb("#10203F") };
 export const AMBERLIT = mul(WARM, 1.04), MILK = mul(rgb("#FFEBC0"), 1.12);

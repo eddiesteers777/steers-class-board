@@ -3,14 +3,14 @@
      TRACK  { at(t) -> [x, y, z] the middle of the road, dir(t) -> [dx, dz], length, half, along(d) -> t (d units past the start line, measured along the middle), start,
               up(t) how high above the ground, pitch(t) radians, place(t, a) -> [x, y, z] a units left of the middle (minus: right) }     t: 0 to 1 once round, in driving direction
    Everything (surface, lines, curbs, barriers, bridge) follows that curve: change CP and it all moves. Sizes: a real rental track is 16 to 25 feet wide, about 3.5 karts; ours is 180 wide for karts 69 wide. */
-import * as G from "/js/shape3d.js?v=2";
-import * as Buddy from "/js/buddy.js?v=3";
-import { flat, tube, lathe, ell, ring, surf, ground } from "/js/coastSkin.js?v=4";
-import { kit, into, wall, lapped, pic, wpic, signArt, flagpole, bunting, post, sag, worn, dice, bulbs, timber, bent, lantern, STONE, SAND, NAVY, IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, WHITE, FT } from "/js/townKit.js?v=3";
-import { steps } from "/js/parkCourts.js?v=3";
-import { rowboat } from "/js/coastWalk.js?v=6";
-import { boulder } from "/js/coastTower.js?v=6";
-import { kart, DRIVE, helmet, helmetAt, numberArt, tire, WAYS } from "./kartParts.js";
+import * as G from "./shape3d.js?v=2";
+import * as Buddy from "./buddy.js?v=3";
+import { flat, tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=4";
+import { kit, into, wall, lapped, pic, wpic, signArt, flagpole, bunting, post, sag, worn, dice, bulbs, timber, bent, lantern, STONE, SAND, NAVY, IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, WHITE, FT } from "./townKit.js?v=3";
+import { steps } from "./parkCourts.js?v=3";
+import { rowboat } from "./coastWalk.js?v=6";
+import { boulder } from "./coastTower.js?v=6";
+import { kart, DRIVE, helmet, helmetAt, numberArt, tire, WAYS } from "./fairKartParts.js?v=1";
 const { rgb, mul, tint, dark, light, turned, WORLD, TAU, D2R, clamp, mixN, smooth, unit, cross } = G;
 const ASPHALT = rgb("#545862"), LINE = rgb("#F1E9D6"), NV = rgb("#1C3C7C"), GOLD = rgb("#F0AC2E"), IVORY = rgb("#EFE5CF"), STEEL = rgb("#2A4E93"), BED = rgb("#C9AE84"), CONCRETE = rgb("#B4ADA0");
 

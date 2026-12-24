@@ -3,10 +3,10 @@
    station(uv, o) -> kit in its own frame: 0, 0 is its middle on the ground, +z points at the other station. o: { base (how far its posts go down), long (draw the lines too, that many units to the other end) }.
    line(way, u) -> [x, y, z] on the fair's map: way "out" (town to fair) or "home", u 0 at the launch to 1 at the landing. rider(k, way, u, col): the trolley, ropes and seat there; it returns where the student sits.
    In the fair (scene.js) this is one more piece; town.mjs puts the same station in the real town. */
-import * as G from "/js/shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring } from "/js/coastSkin.js?v=4";
-import { kit, into, signArt, pic, post, worn, dice, bulbs, timber, flagpole, bunting, CEDAR, POST, ROPE, IRON, BRASS, WARM, CREAM, WHITE, NAVY } from "/js/townKit.js?v=3";
-import { ZIP } from "./plan.js";
+import * as G from "./shape3d.js?v=2";
+import { flat, tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { kit, into, signArt, pic, post, worn, dice, bulbs, timber, flagpole, bunting, CEDAR, POST, ROPE, IRON, BRASS, WARM, CREAM, WHITE, NAVY } from "./townKit.js?v=3";
+import { ZIP } from "./fairPlan.js?v=1";
 const { rgb, mul, light, dark, turned, WORLD, TAU, D2R, mixN } = G, CORAL = rgb("#E2584C"), GOLD = rgb("#F2B33D"), STEEL = rgb("#8D97A8"), H = ZIP.high, Z = ZIP, HALF = 50, ROOF = H + Z.hang + 26;
 const LONG = Z.far - Z.z;
 /** Along the line: from the launch (0) to the landing (1), as steps toward the other station: [along, y]. */
@@ -32,6 +32,9 @@ function seat(k, at, dir, col, tilt = 0) {
 }
 /** The seat at u on a line, and where its student sits: { x, y, z, yaw }. */
 export function rider(k, way, u, col) { const at = line(way, u), dir = way === "out" ? -1 : 1, tilt = u > 0.02 && u < 0.97 ? -7 : 0, yaw = dir > 0 ? 0 : Math.PI, p = G.at(at, turned(turned(WORLD, [0, yaw / D2R, 0]), [tilt, 0, 0]), 0, -Z.hang - 1, 0); seat(k, at, dir, col, tilt); return { x: p[0], y: p[1], z: p[2], yaw, tilt: tilt * D2R }; }
+
+/** One seat by itself, to move along the line (js/fairRide.js seat): 0, 0, 0 is the line's own point and it flies toward +z. Its student's feet are ZIP.hang + 1 under that, sitting in the pose SIT. */
+export function swing(col = GOLD) { const k = kit(); seat(k, [0, 0, 0], 1, col, 0); return k; }
 
 export function station(uv, { name = "z-town", base = 24, long = 0 } = {}) {
     const k = Object.assign(kit(), { plants: [] }), r = dice(23), w = flat(), p = flat(), c = Z.off, box = (f, x0, y0, z0, x1, y1, z1, col, e = 0.8) => f.beam([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], WORLD, [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], col, e), wood = () => mul(worn(r), 0.96), LEG = mul(POST, 1.02);
