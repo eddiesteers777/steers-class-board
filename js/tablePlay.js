@@ -78,7 +78,7 @@ export function mountTable(U, m0) {
     function tell() { if (!vs || !U.live) return; const k = S0().a + "|" + (my() ? 0 : 1) + (S0().ov ? "x" : ""); if (k === told) return; told = k; U.live(); }
     function onBoard(d) {
         const r = d.kd.find((x) => x[0] !== m().no); if (!vs || !r) return; heardAt = Date.now(); foe = { nm: r[1], lk: r[2] || foe.lk }; if (!S0().ov && r[7] && G.happen(["o", r[7]])) { foeAt = Date.now(); if (my() && G.asking) say("Your move, when you're done here."); else if (my()) U.sfx("start"); pump(); tell(); }
-        if (r[8] && !S0().ov) { out = true; G.happen(["e", "left"]); tell(); if (G.asking) G.close(); pump(); } paint();
+        if (r[8] && !S0().ov) { out = true; G.happen(["e", r[9] === 0 ? "away" : "left"]); tell(); if (G.asking) G.close(); pump(); } paint();
     }
     /** Seconds to move, or null. A classmate shouldn't sit across from an empty chair. */
     const secs = () => (!vs || S0().ov || !my() || busy ? null : Math.max(0, (S0().tu > 0 ? R.SECS : R.THINK_SECS) - (Date.now() - moved) / 1000));

@@ -60,7 +60,7 @@ const settle = (s, o) => { s.ov = { win: o.win < 0 ? -1 : o.win === s.me ? 1 : 0
  *   ["o", text]     everything my classmate has moved          { k: "o", n: how many new, over }
  *   ["h"]           a hint used                                { k: "h", i: the move }
  *   ["n"]           another game against the computer          { k: "n" }
- *   ["e", what]     it ends here: "time", "left" (they went)   { k: "e", over }
+ *   ["e", what]     it ends here: "time", "left" (they went), "away" (I was gone, and the room already gave it to them)   { k: "e", over }
  */
 export function apply(s, ev, qs) {
     if (!Array.isArray(ev)) return null; const [k, x, y] = ev;
@@ -76,6 +76,7 @@ export function apply(s, ev, qs) {
     if (k === "h") { if (s.ht < 1 || g.pos.turn !== s.me) return null; s.en++; s.ht--; return { k, i: G.think(g.pos, 3, dice(s.en + s.sd), 500) }; }
     if (k === "e") {
         if (x === "left") return s.en++, { k, over: settle(s, { win: s.me, why: "They left the game" }) };
+        if (x === "away") return s.en++, { k, over: settle(s, { win: 1 - s.me, why: "You were away too long" }) };
         const a = G.lead(g.pos, s.me), b = G.lead(g.pos, 1 - s.me); s.en++; return { k, over: settle(s, { win: a === b ? -1 : a > b ? s.me : 1 - s.me, why: s.g === "eights" ? "Time ran out. Fewer cards wins" : s.g === "four" ? "Time ran out" : "Time ran out. More pieces on the board wins" }) };
     }
     return null;

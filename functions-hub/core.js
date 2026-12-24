@@ -365,20 +365,22 @@ export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcO
     period with the Wardrobe (the Store and Make it yours) closed. Open unless the teacher closed it. */
 export const wardOn = (teach, per) => !(teach && teach.wardOff && typeof teach.wardOff === "object" && teach.wardOff[per] === true);
 export const wardOffOf = (teach) => { const o = {}; const a = teach && teach.wardOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
-export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path", "mast", "glass", "stead", "cove", "hoop", "field", "pace", "key"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
+export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path", "mast", "glass", "stead", "cove", "hoop", "field", "pace", "key", "chess", "checkers", "four", "eights"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
 /** Dec 18: the board games and the most each board's best can be (rows on one 10 × 16 grid, kept to 99; a 4 × 4 merge
     board's biggest tile is 2^17; an 8 × 8 Safe Grid has 54 safe squares). GAME_PRACTICE earns the full 5 a right answer. */
 export const BOARDS = { drop: 99, merge: 17, grid: 54 };
 export const GAME_PRACTICE = ["golf", "bridge"];
 /** Dec 22: games that send a log of what each question was on (cleanClimbLog) and keep a record by standard (kids[key].cl). */
-export const LOGGED = ["climb", "signal", "slip", "depth", "path", "mast", "glass", "stead", "cove", "hoop", "field", "pace", "key"];
+export const LOGGED = ["climb", "signal", "slip", "depth", "path", "mast", "glass", "stead", "cove", "hoop", "field", "pace", "key", "chess", "checkers", "four", "eights"];
 /** Dec 24: the games of Harbor Park (js/soloGames.js park). The teacher can close the park for a period (lobby.js pk). */
 export const PARK = ["hoop", "field", "pace", "key"];
 /** Dec 23 (Eddie: "I want this game to also be in the arcade as well so players can play it individually or vs"): the class games
     a student can also play on their own (js/soloGames.js has the same keys). Each needs its key in ARCADE.games and LOGGED, and a line here:
     max: the best score one visit can have; run: how long a race lasts; per, free: the most points one right answer can be worth, and
     what they start with (Crow's Nest: 9 jumps at up to 40 feet each, and the pearls and bells on the way; Harbor Glass: 16 at the most with a streak, 5 for a spare pick, and a third of a fired window; Cloudstead: 23 blocks at the most, and 16 to begin with; Countdown Cove: 16 at the most with a streak, 15 for the wave it opens, and its share of a level or a Big Question). */
-export const SOLO = { mast: { max: 20000, run: 4 * 60e3, per: 450, free: 500 }, glass: { max: 20000, run: 5 * 60e3, per: 28, free: 0 }, stead: { max: 20000, run: 4 * 60e3, per: 23, free: 16 }, cove: { max: 20000, run: 5 * 60e3, per: 40, free: 0, side: 113 }, hoop: { max: 999, run: 0, per: 0, free: 0 }, field: { max: 999, run: 0, per: 0, free: 0 }, pace: { max: 999, run: 0, per: 0, free: 0 }, key: { max: 999, run: 0, per: 0, free: 0 } };   // run 0: never a race (Dec 24: Harbor Park's games have no clock; their best is right first tries in a row). side: the longest short text the others in the race may see (Countdown Cove: your towers, for the classmate across from you)
+export const SOLO = { mast: { max: 20000, run: 4 * 60e3, per: 450, free: 500 }, glass: { max: 20000, run: 5 * 60e3, per: 28, free: 0 }, stead: { max: 20000, run: 4 * 60e3, per: 23, free: 16 }, cove: { max: 20000, run: 5 * 60e3, per: 40, free: 0, side: 113 }, hoop: { max: 999, run: 0, per: 0, free: 0 }, field: { max: 999, run: 0, per: 0, free: 0 }, pace: { max: 999, run: 0, per: 0, free: 0 }, key: { max: 999, run: 0, per: 0, free: 0 }, ...Object.fromEntries(["chess", "checkers", "four", "eights"].map((g) => [g, { max: 100, run: 20 * 60e3, per: 0, free: 100, side: 240, turns: true }])) };   // run 0: never a race (Dec 24: Harbor Park's games have no clock; their best is right first tries in a row). side: the longest short text the others in the race may see (Countdown Cove: your towers, for the classmate across from you)
+/* turns (Dec 24, the Game Table: js/tableCore.js): a game of turns for two. The side text is every move that player has made, so it only ever grows; both pages play both lists through the
+   same rules. A win is 100, a draw 50. The room is done as soon as both scores are in, and the first score to arrive settles both (fo: the other player's). */
 export const isSolo = (g) => typeof g === "string" && Object.prototype.hasOwnProperty.call(SOLO, g);
 /** The most a race score can be: what their right answers could buy. q: the log of what they answered. */
 export const soloCap = (g, q) => Math.min(SOLO[g].max, SOLO[g].free + SOLO[g].per * (Array.isArray(q) ? q : []).slice(0, 200).filter((x) => x === 1).length);
@@ -972,6 +974,9 @@ export function tgJoin(doc, nm, t, teach) {
    hubRooms/{host's kidDocId} = { uid, per, code, host, cap, set, o: opened ms, at: start ms or 0, in: [names], sc: { name: right } }
    A room in the lobby closes itself after 10 minutes. ---------- */
 export const ROOM = { life: 10 * 60e3, run: 60e3, tail: 45e3, lead: 8e3, caps: [2, 6], scoreMax: 200 };
+/** A game of turns with no move for this long has nobody at it, so its host can start another. */
+export const TURN_IDLE = 5 * 60e3;
+export const isTurns = (g) => isSolo(g) && !!SOLO[g].turns;
 export const okCap = (n) => ROOM.caps.includes(n);
 /** What a room can play: a Fact Blitz set, or (Dec 23) a game from the Arcade raced on the same clock. */
 export const okRoomSet = (s) => BLITZ_SETS.includes(s) || (isSolo(s) && SOLO[s].run > 0);
@@ -984,13 +989,14 @@ export function roomState(doc, t) {
     const d = doc && typeof doc === "object" ? doc : {}, o = +d.o || 0, at = +d.at || 0, cap = okCap(d.cap) ? d.cap : 0;
     const set = okRoomSet(d.set) ? d.set : "", RUN = roomRun(set), host = okName(d.host) ? d.host : "", code = okCode(d.code) ? d.code : "";
     if (!o || !set || !cap || !host || !code || t < o - 60e3 || t > o + ROOM.life + (at ? RUN + ROOM.tail : 0)) return NO_ROOM;
-    const st = !at ? "lobby" : t < at ? "count" : t < at + RUN ? "run" : t < at + RUN + ROOM.tail ? "done" : "none";
+    let st = !at ? "lobby" : t < at ? "count" : t < at + RUN ? "run" : t < at + RUN + ROOM.tail ? "done" : "none";
     if (st === "none") return NO_ROOM;
     const nms = (Array.isArray(d.in) ? d.in : []).filter(okName).slice(0, cap), sc = {};
     const raw = d.sc && typeof d.sc === "object" ? d.sc : {};
     nms.forEach((n) => { const v = Math.floor(+raw[n]); if (Object.prototype.hasOwnProperty.call(raw, n) && isFinite(v) && v >= 0) sc[n] = Math.min(isSolo(set) ? SOLO[set].max : ROOM.scoreMax, v); });
     const lv = {}, rl = isSolo(set) && d.lv && typeof d.lv === "object" ? d.lv : {}; nms.forEach((n) => { const x = Object.prototype.hasOwnProperty.call(rl, n) ? rl[n] : null; if (Array.isArray(x)) lv[n] = [int(x[0], SOLO[set].max), int(x[1], SOLO[set].max), int(x[2], 99), typeof x[3] === "string" ? x[3].slice(0, 90) : "", ...(SOLO[set].side ? [sideText(x[4], SOLO[set].side)] : [])]; });
     const tch = okName(d.tch) && nms.includes(d.tch) ? d.tch : "";   // Dec 18: the teacher's name, when the teacher is in
+    if (st === "run" && isTurns(set)) { if (nms.every((n) => Object.prototype.hasOwnProperty.call(sc, n))) st = "done"; else if (t > Math.max(at, +d.mt || 0) + TURN_IDLE) return NO_ROOM; }
     return { st, set, at, o, cap, host, code, nms, sc, lv, tch };
 }
 /** A new room. -> the document to write */
@@ -1015,6 +1021,7 @@ export function roomLeave(doc, nm, t) {
     const s = roomState(doc, t);
     if (s.st === "none" || !s.nms.includes(nm)) return {};
     const has = (n) => Object.prototype.hasOwnProperty.call(s.sc, n);
+    if (isTurns(s.set) && s.st !== "lobby") return has(nm) ? {} : { doc: Object.assign({}, doc, { sc: Object.assign(Object.fromEntries(s.nms.map((n) => [n, SOLO[s.set].max])), s.sc, { [nm]: 0 }) }) };   // walking away from the table: the other player wins. The room stays, because they may not have seen the last move yet
     if (s.st !== "lobby" && !has(nm)) return { doc: Object.assign({}, doc, { sc: Object.assign({}, s.sc, { [nm]: 0 }) }) };
     if (nm === s.host) return s.st === "lobby" || (s.st === "done" && s.nms.every(has)) ? { close: true } : {};
     return s.st === "lobby" ? { doc: Object.assign({}, doc, { in: s.nms.filter((x) => x !== nm) }) } : {};
@@ -1028,16 +1035,18 @@ export function roomStart(doc, nm, t) {
 /** A player's right answers, once, after the run has ended (5 seconds' slack for a slow clock). ms: the time their
  *  answers took, added up; a player who stopped early posts right away, as long as that much time has passed (Dec 21;
  *  before, their score was refused and everyone else waited). -> the new doc or null */
-export function roomScore(doc, nm, right, t, ms) {
+export function roomScore(doc, nm, right, t, ms, x) {
     const s = roomState(doc, t), RUN = roomRun(s.set); if (ms == null) ms = RUN;
     if (!(s.st === "run" || s.st === "done") || t < s.at + Math.min(RUN, Math.max(0, +ms || 0)) - 5e3 || !s.nms.includes(nm) || Object.prototype.hasOwnProperty.call(s.sc, nm)) return null;
     const r = Math.max(0, Math.min(isSolo(s.set) ? SOLO[s.set].max : ROOM.scoreMax, Math.floor(+right || 0)));
+    if (isTurns(s.set)) { const m = SOLO[s.set].max, was = s.lv[nm] || [0, 0, 0, "", ""], b = sideText(x && x.b, SOLO[s.set].side); return Object.assign({}, doc, { lv: Object.assign({}, s.lv, { [nm]: [r, was[1], was[2], was[3], b.startsWith(was[4]) ? b : was[4]] }), sc: Object.assign(Object.fromEntries(s.nms.map((n) => [n, int(x && x.fo, m)])), s.sc, { [nm]: r }) }); }
     return Object.assign({}, doc, { sc: Object.assign({}, s.sc, { [nm]: r }) });
 }
 /** Dec 23: where a racer is now (a game from the Arcade): points, how far along, which lap, their look. Only while the race is on, and never backwards. -> the new doc or null */
 export function roomLive(doc, nm, x, t) {
     const s = roomState(doc, t); if (s.st !== "run" || !isSolo(s.set) || !s.nms.includes(nm) || !x || typeof x !== "object") return null;
     const m = SOLO[s.set].max, was = s.lv[nm] || [0, 0, 0, ""], v = [int(x.v, m), int(x.h, m), int(x.l, 99), typeof x.lk === "string" ? x.lk.slice(0, 90) : was[3], ...(SOLO[s.set].side ? [x.b == null ? was[4] || "" : sideText(x.b, SOLO[s.set].side)] : [])]; if (v[0] < was[0]) return null;
+    if (isTurns(s.set)) { if (!v[4].startsWith(was[4] || "")) v[4] = was[4] || ""; if (v[4] === (was[4] || "") && s.lv[nm]) return null; return Object.assign({}, doc, { mt: t, lv: Object.assign({}, s.lv, { [nm]: v }) }); }   // a move, or their look when they sit down; nothing new, nothing saved
     return Object.assign({}, doc, { lv: Object.assign({}, s.lv, { [nm]: v }) });
 }
 /** What a player's page sees: names in the room and, once the run ends, the right answers. */

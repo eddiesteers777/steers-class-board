@@ -74,7 +74,7 @@ export function makeRooms(ctx) {
             if (r.st !== "lobby" && !r.in) { D.step = ""; D.code = ""; D.msg = "That game started without you."; return; }
             if ((r.st === "count" || r.st === "run") && r.at && !D.armed && r.at > Date.now() + D.off - 5e3) {
                 D.armed = true;
-                if (isSolo(r.set) && ctx.solos) ctx.solos[r.set].race(local(r.at), { sd: (Math.floor(r.at / 1000) % 2147483646) + 1, live: (x) => ctx.call("rLive", Object.assign({ code: D.code }, x)), ask: () => ctx.call("room", { code: D.code }) }, done);
+                if (isSolo(r.set) && ctx.solos) ctx.solos[r.set].race(local(r.at), { sd: (Math.floor(r.at / 1000) % 2147483646) + 1, live: (x) => ctx.call("rLive", Object.assign({ code: D.code }, x)), ask: () => ctx.call("room", { code: D.code }), nms: (r.nms || []).slice() }, done);
                 else ctx.blitz.duel(r.set, local(r.at), done);
             }
         }
@@ -84,7 +84,7 @@ export function makeRooms(ctx) {
         if (!run) { leave(true); return; }   // Dec 21: left before answering anything; the room counts it as 0 so nobody waits
         D.step = "results"; D.armed = false; D.mine = run; D.closed = false;
         const t0 = Date.now();
-        try { const r = await ctx.call("rScore", isSolo((D.r || {}).set) ? { code: D.code, v: run.v, q: run.q, ...(run.early ? { early: 1 } : {}) } : { code: D.code, lg: run.lg, r: run.r }); take(r, t0); } catch (e) { D.msg = "Your score didn't send. It still counts for your XP."; }
+        try { const r = await ctx.call("rScore", isSolo((D.r || {}).set) ? { code: D.code, v: run.v, q: run.q, ...(run.early ? { early: 1 } : {}), ...(run.b != null ? { b: run.b, fo: run.fo } : {}) } : { code: D.code, lg: run.lg, r: run.r }); take(r, t0); } catch (e) { D.msg = "Your score didn't send. It still counts for your XP."; }
         ctx.redraw(); schedule();
     }
 
@@ -111,7 +111,7 @@ export function makeRooms(ctx) {
     function card() {
         const c = el("article", "ar-tg ar-rm"), t = el("div", "ar-tgt");
         t.append(el("span", "ar-tag", "Challenge"), el("h3", null, "Play a classmate"),
-            el("p", null, "Race " + Object.values(SOLO).filter((x) => x.race).map((x) => x.t).join(", ") + " or Fact Blitz, 1v1 or a group of up to 6. Classmates in your class join with your code."));
+            el("p", null, "Race " + Object.values(SOLO).filter((x) => x.race && !x.turns).map((x) => x.t).join(", ") + " or Fact Blitz, 1v1 or a group of up to 6. Or sit down one on one: " + Object.values(SOLO).filter((x) => x.turns).map((x) => x.t).join(", ").replace(/, ([^,]+)$/, " or $1") + ". Classmates in your class join with your code."));
         if (D.msg && !D.step) t.append(el("p", "ar-tgmsg", D.msg));
         const f = el("div", "ar-rmbtns");
         const a = btn("ar-play", null, () => { D.step = "make"; D.msg = ""; ctx.redraw(); }); a.append(icon("plus"), el("span", null, "Start a room"));
@@ -131,14 +131,14 @@ export function makeRooms(ctx) {
         const g1 = el("div", "fbz-group"); g1.append(el("h3", null, "Who plays"));
         const sz = el("div", "ar-rmsize"); sz.setAttribute("role", "group"); sz.setAttribute("aria-label", "Room size");
         [[2, "1v1", "You and one classmate"], [6, "Group", "Up to 6 players"]].forEach(([n, k, d]) => {
-            const b = btn("ar-rmopt" + (D.cap === n ? " on" : ""), null, () => { D.cap = n; ctx.redraw(); });
+            const b = btn("ar-rmopt" + (D.cap === n ? " on" : ""), null, () => { D.cap = n; if (n > 2 && isSolo(D.set) && SOLO[D.set].turns) D.set = "mul"; ctx.redraw(); });
             b.append(icon(n === 2 ? "duel" : "users"), el("b", null, k), el("small", null, d)); b.setAttribute("aria-pressed", String(D.cap === n)); sz.append(b);
         });
         g1.append(sz); w.append(g1);
-        const games = Object.keys(SOLO).filter((k) => SOLO[k].race && ctx.solos && ctx.solos[k].words({}));   // only the ones this class has questions for
-        if (games.length) {
-            const g = el("div", "fbz-group"), row = el("div", "ar-rmsize"); g.append(el("h3", null, "Race in a game")); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Race in a game");
-            games.forEach((k) => { const b = btn("ar-rmopt" + (D.set === k ? " on" : ""), null, () => { D.set = k; ctx.redraw(); }); b.append(icon("play"), el("b", null, SOLO[k].t), el("small", null, SOLO[k].race)); b.setAttribute("aria-pressed", String(D.set === k)); row.append(b); });
+        const all = Object.keys(SOLO).filter((k) => SOLO[k].race && ctx.solos && ctx.solos[k].words({}));   // only the ones this class has questions for
+        for (const [name, games] of [["Board and card games, 1v1", all.filter((k) => SOLO[k].turns)], ["Race in a game", all.filter((k) => !SOLO[k].turns)]]) {
+            if (!games.length) continue; const g = el("div", "fbz-group"), row = el("div", "ar-rmsize"); g.append(el("h3", null, name)); row.setAttribute("role", "group"); row.setAttribute("aria-label", name);
+            games.forEach((k) => { const two = SOLO[k].turns, b = btn("ar-rmopt" + (D.set === k ? " on" : ""), null, () => { D.set = k; if (two) D.cap = 2; ctx.redraw(); }); b.append(icon(two ? "duel" : "play"), el("b", null, SOLO[k].t), el("small", null, two ? SOLO[k].short : SOLO[k].race)); b.setAttribute("aria-pressed", String(D.set === k)); row.append(b); });
             g.append(row); w.append(g);
         }
         GROUPS.forEach(([title, sets]) => {
@@ -197,7 +197,7 @@ export function makeRooms(ctx) {
         setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: all && winners.includes(ctx.nm) ? "dance" : "cheer" }); }, 30);
         c.append(ch, el("span", "ar-tag", (r.cap === 2 ? "1v1" : "Group") + " · " + setName(r.set)), el("h2", null, head));
         const ol = el("ol", "ar-rmlist ar-rmrank");
-        rows.forEach((x, i) => { const li = el("li", "ar-rmp" + (x.n === ctx.nm ? " mine" : "") + (all && x.v === top ? " win" : "")); li.append(el("i", null, String(i + 1)), el("span", null, x.n + (x.n === ctx.nm ? " (you)" : "") + (x.n === r.tch ? " · Teacher" : "")), el("b", null, x.v == null ? (D.closed ? "didn't finish" : "playing…") : isSolo(r.set) ? SOLO[r.set].unit(x.v) : x.v + " right")); ol.append(li); });
+        rows.forEach((x, i) => { const li = el("li", "ar-rmp" + (x.n === ctx.nm ? " mine" : "") + (all && x.v === top ? " win" : "")); li.append(el("i", null, String(i + 1)), el("span", null, x.n + (x.n === ctx.nm ? " (you)" : "") + (x.n === r.tch ? " · Teacher" : "")), el("b", null, x.v == null ? (D.closed ? "didn't finish" : "playing…") : isSolo(r.set) ? (SOLO[r.set].result || SOLO[r.set].unit)(x.v) : x.v + " right")); ol.append(li); });
         c.append(ol);
         if (D.msg) c.append(el("p", "ar-tgmsg", D.msg));
         c.append(el("p", "ar-overnote", isSolo(r.set) ? "Every right answer earned Arcade XP." : "Your right answers earn XP like any Fact Blitz run."));
@@ -212,7 +212,7 @@ export function makeRooms(ctx) {
         view: () => (D.step === "make" ? makeView() : D.step === "join" ? joinView() : D.step === "room" ? roomView() : D.step === "results" ? resultsView() : null),
         active: () => !!D.step,
         /** Dec 22: straight to "make" or "join" (the 3D hall's machine for two). note: what the card would say, "The room closed." */
-        open(step, set) { if (D.step) return; D.step = step; if (set) D.set = set; D.msg = ""; D.typed = ""; ctx.redraw(); }, note: () => (D.step ? "" : D.msg),
+        open(step, set) { if (D.step) return; D.step = step; if (set) { D.set = set; if (isSolo(set) && SOLO[set].turns) D.cap = 2; } D.msg = ""; D.typed = ""; ctx.redraw(); }, note: () => (D.step ? "" : D.msg),
         busy: () => D.step === "room" || D.armed,
         leave: () => { if (D.step === "room" && !D.armed) leave(true); else if (D.step && D.step !== "room") { clearTimeout(D.timer); D.step = ""; } },
     };

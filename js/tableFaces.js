@@ -7,22 +7,14 @@
 ========================================== */
 import * as G from "./tableGames.js?v=1";
 import { sqName, cardName, suitName } from "./tableCore.js?v=1";
+import { FOOT, MAN, CROWN, SUIT } from "./tableArt.js?v=1";
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const svg = (box, h, cls) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", box); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = h; return s; };
 
-/* ---------- chess pieces: one shape each, on a 45 by 45 square ---------- */
-const FOOT = '<path d="M10.500 40.500h24v-2.700c0-1.700-1.300-2.800-3-2.800h-18c-1.700 0-3 1.100-3 2.800z"/>';
-const MAN = [null,
-    '<path d="M16.500 35c.9-6.500 3.200-9 3.700-13.500h4.600c.5 4.500 2.800 7 3.700 13.500z"/><path d="M16.800 21.800c0-1.200 1.200-2 2.500-2h6.400c1.300 0 2.500.8 2.500 2s-1.200 2-2.500 2h-6.400c-1.300 0-2.500-.8-2.500-2z"/><circle cx="22.500" cy="14" r="6"/>',
-    '<path d="M14.300 35c-.3-7 5.400-9.800 6.200-14.600-1.900 1.900-4.300 2.200-5.700 3.500-1 .9-1.500 2.400-2.900 2.500-1.700.1-3.100-1.700-3.100-3.400 0-2.300 3.200-5.200 4.400-8 .9-2 .6-3.700 1.600-5.400l2.200 2.500c.9-1 1.300-2.500 2.500-3.700l1.800 3.300c8.400 1.300 12.100 8.900 11.900 23.300z"/><circle cx="17.300" cy="16" r="1.300" class="cut"/><path d="M25.500 15.500c3 2.500 4.300 7 4.300 13" class="line"/>',
-    '<path d="M16.200 35c.8-4 2.700-5.500 3-8.500h6.600c.3 3 2.200 4.500 3 8.500z"/><path d="M22.500 9c5 3.800 7.600 7.400 7.600 11 0 3.200-2 5.300-4.300 6.500h-6.600c-2.300-1.200-4.300-3.300-4.300-6.500 0-3.600 2.600-7.200 7.600-11z"/><circle cx="22.500" cy="6.800" r="2.500"/><path d="M22.500 14.500v8M18.700 18h7.600" class="line"/>',
-    '<path d="M14.500 35 16 19.500h13L30.500 35z"/><path d="M12.500 8.500h4.700v3h3.100v-3h4.400v3h3.100v-3h4.700v8.300c0 1.500-1.200 2.700-2.700 2.700H15.200c-1.500 0-2.700-1.200-2.700-2.700z"/><path d="M16.200 23.500h12.600" class="line"/>',
-    '<path d="M15 35c.5-3.500 1.800-5 1.800-8h11.400c0 3 1.300 4.500 1.800 8z"/><path d="m10.500 14 5.300 13h13.400l5.300-13-6.600 6-1.900-9.500-3.500 8.500-3.500-8.500-1.900 9.500z"/><circle cx="10.300" cy="12.300" r="2.100"/><circle cx="18.600" cy="8.700" r="2.100"/><circle cx="26.400" cy="8.700" r="2.100"/><circle cx="34.700" cy="12.300" r="2.100"/>',
-    '<path d="M15 35c.4-3.300 1.500-4.500 1.500-7h12c0 2.500 1.100 3.700 1.500 7z"/><path d="M22.500 14.500c2-2.300 11.500-2.600 11.500 4.500 0 4.200-3.500 6.500-5.500 9h-12c-2-2.500-5.500-4.800-5.500-9 0-7.100 9.500-6.800 11.500-4.500z"/><path d="M21 4.500h3v2.700h2.800v2.900H24v4.200h-3v-4.200h-2.800V7.200H21z"/><path d="M22.500 16v10" class="line"/>'];
+/* ---------- chess pieces ---------- */
 export const chessPiece = (v) => svg("4 1 37 41.500", FOOT + MAN[Math.abs(v)], "tbman " + (v > 0 ? "lt" : "dk"));
 const NAME = ["", "pawn", "knight", "bishop", "rook", "queen", "king"];
-const CROWN = '<path d="m11 29-2.200-13 7 5.200L20 12l4.200 9.200 7-5.200L29 29z"/><path d="M11.500 31.500h17"/>';
 
 /* ---------- chess and checkers: 64 squares, and the pieces over them ---------- */
 export function gridFace(o, chess) {
@@ -91,7 +83,6 @@ export function fourFace(o) {
 }
 
 /* ---------- cards ---------- */
-const SUIT = ['<path d="M12 2.500a4.400 4.400 0 0 1 3.500 7.100 4.400 4.400 0 1 1-2.300 7.300c.2 1.700.9 3.200 2.200 4.600H8.600c1.300-1.400 2-2.900 2.200-4.600a4.400 4.400 0 1 1-2.300-7.300A4.400 4.400 0 0 1 12 2.500z"/>', '<path d="M12 2 19.500 12 12 22 4.500 12z"/>', '<path d="M12 21.500C5 16 2 12.500 2 8.500c0-3 2.200-5 4.800-5 2.200 0 4 1.200 5.200 3.300 1.200-2.100 3-3.300 5.200-3.300 2.600 0 4.800 2 4.800 5 0 4-3 7.500-10 13z"/>', '<path d="M12 2c4.500 5 9 8 9 12.300 0 2.700-2 4.400-4.300 4.400-1.500 0-2.700-.6-3.500-1.700.2 1.900.9 3.300 2.200 4.500H8.600c1.300-1.200 2-2.600 2.200-4.500-.8 1.100-2 1.700-3.500 1.700C5 18.700 3 17 3 14.300 3 10 7.500 7 12 2z"/>'];
 export const suitPic = (n, cls) => svg("0 0 24 24", SUIT[n], "tbsuit " + (n === 1 || n === 2 ? "red" : "ink") + (cls ? " " + cls : ""));
 /** The face of a card. An eight wears a gold edge, because it goes on anything. */
 export function cardEl(el, c, tag = "div") { const e = el(tag, "tbcard" + (G.rankOf(c) === G.EIGHT ? " wild" : "") + (G.rankOf(c) > 9 ? " court" : "") + (G.suitOf(c) === 1 || G.suitOf(c) === 2 ? " red" : "")), k = el("span", "tbk"), r = G.RANKS[G.rankOf(c)]; k.append(el("b", null, r), suitPic(G.suitOf(c))); const mid = el("span", "tbmid"); if (G.rankOf(c) > 9) mid.append(el("b", null, r)); mid.append(suitPic(G.suitOf(c))); e.append(k, mid); return e; }

@@ -61,6 +61,7 @@ import { makeClimb } from "./hubClimb.js?v=21";   // Dec 22: The Climb, fresh qu
 import { makeHunt } from "./hubHunt.js?v=18";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
 import { makeDepth } from "./hubDepth.js?v=20";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
+import { tableRoom } from "./tableCards.js?v=1";   // Dec 24: chess, checkers, four in a row, Crazy Eights
 import { SOLO } from "./soloGames.js?v=20";   // Dec 23: class games played alone or raced (Crow's Nest)
 import { makeSolo } from "./hubSolo.js?v=22";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
@@ -353,7 +354,7 @@ export function makeArcade(ctx) {
                 const s = solos[id], w = s.words(best(id)), park = !!s.def.park; if (park && s.closed()) return { tag: "Harbor Park", d: "Your teacher closed Harbor Park for now. It opens again when they say.", facts: [], go: [] }; if (park && !w) return { tag: "Harbor Park", d: s.def.d + " It opens when your class gets to its math.", facts: [], go: [] };   // its stand is out there for every class (js/parkMap.js PLAY)
                 return { tag: w ? w.tag : "", d: w ? w.d : "", facts: [["Your best", (w && w.best) || "New"]], go: [["Play", () => s.open()]].concat(rooms && s.def.race ? [["Race a classmate", () => rooms.open("make", id)]] : []) };   // Dec 23
             }
-            const w = boards.words(id); return { tag: "Board game", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
+            const w = boards.words(id); return { tag: "Puzzle", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
         },
         left(why) {
             hall = null; earned = 0; hallMsg = HALL_LEFT[why] || ""; if (why === "slow") ls.set(HALL_REST, Date.now()); if (over) return; if (!why && ctx.out && !api.inGame()) { ctx.out(); return; }   // Dec 23: out of the hall is back in the main lobby
@@ -365,7 +366,9 @@ export function makeArcade(ctx) {
     /** Signal Finder and Spot the Slip: their cabinets, for a class they have something for. */
     const newCabs = () => [signal.card(best("signal")), slip.card(best("slip"))].filter(Boolean);
     /** Dec 23: class games played alone (js/soloGames.js), for a class with standards marked. */
-    const soloCabs = () => Object.values(solos).map((s) => s.card(best(s.id))).filter(Boolean);
+    const soloCabs = () => Object.values(solos).filter((s) => !s.def.table).map((s) => s.card(best(s.id))).filter(Boolean);
+    /** Dec 24: the board and card games, at a table of their own. */
+    const tables = () => tableRoom(Object.values(solos).filter((s) => s.def.table).map((s) => ({ s, w: s.words(best(s.id)) })).filter((x) => x.w).map(({ s, w }) => ({ id: s.id, t: s.def.t, d: s.def.short, best: w.best, open: () => s.open(), mate: rooms ? () => rooms.open("make", s.id) : null })));
 
     /* ---------- the lobby ---------- */
     function lobby() {
@@ -399,7 +402,7 @@ export function makeArcade(ctx) {
             const b = best(x.g); cabs.append(cabCard({ id: x.g, t: x.t, tag: x.tag, d: x.d, best: b.n ? "Best: " + b.b + " in a row" : "", art: ART[x.g], hot: x.g === pickG, ribbon: x.g === pickG ? "Today's pick" : "", open: () => startGame(x.g) }));
         });
         cabs.append(blitzCab(), ...boardCabs());
-        box.append(cabs); setTimeout(() => { if (box.isConnected) dressCabs(box); });
+        box.append(cabs); { const t = tables(); if (t) box.append(t); } setTimeout(() => { if (box.isConnected) dressCabs(box); });
         if (ctx.board) box.append(boardBox());
         return box;
     }
@@ -428,7 +431,7 @@ export function makeArcade(ctx) {
     /* The three board games (js/hubBoards.js), a machine each since Dec 22: it opens on that board, ready to pick what to practise */
     const BOARDS = [["drop", "Block Drop", "Right answers bring in pieces. Clear the rows."], ["merge", "Number Merge", "Right answers earn slides. Join matching tiles."], ["grid", "Safe Grid", "Right answers open squares. Read the numbers."]];
     function boardCabs() {
-        return BOARDS.map(([m, t, d]) => { const w = boards.words(m); return cabCard({ id: m, cls: "ar-cabbd ar-cab-" + m, t, tag: "Board game", d, best: w.yours ? "Your board: " + w.yours : w.best ? "Best: " + w.best : "", play: w.yours ? "Keep going" : "Play", say: (w.yours ? "Keep playing " : "Play ") + t, art: boardArt(m), open: () => boards.open(m) }); });
+        return BOARDS.map(([m, t, d]) => { const w = boards.words(m); return cabCard({ id: m, cls: "ar-cabbd ar-cab-" + m, t, tag: "Puzzle", d, best: w.yours ? "Your board: " + w.yours : w.best ? "Best: " + w.best : "", play: w.yours ? "Keep going" : "Play", say: (w.yours ? "Keep playing " : "Play ") + t, art: boardArt(m), open: () => boards.open(m) }); });
     }
 
     /* ---------- the leaderboards ---------- */
