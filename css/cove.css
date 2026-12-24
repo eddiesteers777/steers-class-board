@@ -78,7 +78,7 @@
 .coveg.duel .cvfields{grid-template-columns:1fr 1fr}
 .coveg.duel .cvtray{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:8px 14px;padding:10px 12px}
 .coveg.duel .cvnext{grid-column:1;display:flex;align-items:center;gap:10px;min-height:34px}.coveg.duel .cvnext .cvh{flex:none}.coveg.duel .cvnums{margin:0;flex-wrap:nowrap;max-height:none;min-height:0;align-items:center}
-.coveg.duel .cvshop{grid-column:1;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:auto}.coveg.duel .cvbuy{max-height:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;justify-items:center;padding:2px 2px 6px;row-gap:0}.coveg.duel .cvbuy b{display:none}.coveg.duel .cvpic,.coveg.duel .cvbuy .cvcost{grid-row:auto}.coveg.duel .cvpic{width:62px;height:62px}
+.coveg.duel .cvshop{grid-column:1;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:auto}.coveg.duel .cvbuy{max-height:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;justify-items:center;padding:2px 2px 6px;row-gap:0}.coveg.duel .cvbuy{grid-template-rows:auto auto auto}.coveg.duel .cvbuy b{grid-row:auto;align-self:auto;font-size:.8rem;white-space:nowrap}.coveg.duel .cvpic,.coveg.duel .cvbuy .cvcost{grid-row:auto}.coveg.duel .cvpic{width:52px;height:52px}
 .coveg.duel .cvacts{grid-column:2;grid-row:1/3;width:clamp(250px,23vw,340px);justify-content:center;gap:6px}.coveg.duel .cvacts .pbtn{min-height:42px;padding:4px 10px;font-size:1rem}.coveg.duel .cvpow{min-height:38px;font-size:.95rem}
 .coveg.duel .cvinfo{grid-column:1;grid-row:1/3;display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.2fr) auto;align-items:center;gap:6px 14px}.coveg.duel .cvups{display:grid;grid-template-columns:1fr 1fr}.coveg.duel .cvfoot{margin:0;width:190px}
 /* a narrow or upright screen: the cove on top, the tray under it */
@@ -88,7 +88,7 @@
 .coveg.slim .cvlamp .wktrack{flex:none;width:90px}
 .coveg.slim .cvtray{padding:10px;gap:8px;border-radius:18px}
 .coveg.slim .cvshop{flex:none;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:auto;gap:6px}
-.coveg.slim .cvbuy{max-height:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;justify-items:center;padding:0 2px 4px;row-gap:0}.coveg.slim .cvbuy b{display:none}.coveg.slim .cvpic,.coveg.slim .cvbuy .cvcost{grid-row:auto}.coveg.slim .cvpic{width:54px;height:54px}.coveg.slim .cvbuy .cvcost{font-size:.95rem}
+.coveg.slim .cvbuy{max-height:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;justify-items:center;padding:0 2px 4px;row-gap:0}.coveg.slim .cvbuy b{display:none}@media (min-height:780px){.coveg.slim:not(.duel) .cvbuy{grid-template-rows:auto auto auto}.coveg.slim:not(.duel) .cvbuy b{display:block;grid-row:auto;align-self:auto;font-size:.74rem;letter-spacing:-.01em;white-space:nowrap}}.coveg.slim .cvpic,.coveg.slim .cvbuy .cvcost{grid-row:auto}.coveg.slim .cvpic{width:54px;height:54px}.coveg.slim .cvbuy .cvcost{font-size:.95rem}
 .coveg.slim .cvih .cvpic{width:58px;height:58px}.coveg.slim .cvacts{margin-top:auto;gap:6px}.coveg.slim .cvacts .pbtn{padding:5px 8px;gap:8px;font-size:1rem;min-height:44px}.coveg.slim .cvacts kbd{display:none}.coveg.slim .cvpow{min-height:40px;font-size:.95rem}
 .coveg.slim .cvups{display:grid;grid-template-columns:1fr 1fr;gap:8px}.coveg.slim .cvup{padding:6px 8px;grid-template-columns:minmax(0,1fr);gap:2px}.coveg.slim .cvup b{font-size:1rem}.coveg.slim .cvup small{font-size:.82rem}.coveg.slim .cvfoot{flex-direction:row}.coveg.slim .cvback{flex:1;font-size:.88rem;padding:4px 6px}.coveg.slim .cvtop{font-size:.85rem}
 .coveg.slim .cvnums{max-height:44px;min-height:0;margin-top:2px;flex-wrap:nowrap}.coveg.slim .cvchipb canvas{width:36px!important;height:36px!important}
@@ -115,3 +115,5 @@
 .cvstbig{position:absolute;inset:0;border-radius:1em;background:color-mix(in srgb,var(--navy,#081B45) 95%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7em;text-align:center;padding:1.4em;z-index:2}.cvstbig[hidden]{display:none}
 .cvstbig h2{font-family:var(--display,inherit);font-size:2.2em;font-weight:800;color:#FFE3A3;margin:0}.cvstbig p{font-size:2.4em;font-weight:700;margin:0;max-width:24em;text-wrap:balance}.cvstbig small{font-size:1.4em;color:var(--soft,#B9D3EE)}.cvstbig ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,auto);justify-content:center;text-align:left;gap:.4em 2.4em;font-size:1.5em;font-weight:700}
 @media (max-width:699px){body:has(.coveg) .ptoast{width:max-content;max-width:92vw}}   /* on a phone a message gets the whole width, so it covers less of the cove */
+
+.coveg .cvlamp.up{animation:cvhurt .45s ease-out}@keyframes cvhurt{30%{filter:brightness(1.9) saturate(1.6)}}

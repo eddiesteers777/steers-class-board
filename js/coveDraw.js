@@ -87,7 +87,7 @@ export function makeField(cv) {
             else if (e.k === "rip") spray(e.x, e.y, 4, ["#D9B577", "#C98A4B", "#FFF4DF"], 110, { size: 6, life: 0.5, k: 1 });
             else if (e.k === "flip") { ring(e.x, e.y, 34, "#FFFFFF", 4, 3); word(e.x, e.y - 20, "Flip!", "#FFFFFF", 15); }
             else if (e.k === "puff") word(e.x + 12, e.y - 14, "+1", "#CFF7FF", 11);
-            else if (e.k === "leak") { dim = 1; const [lx, ly] = MAP.MAPS[F.m || 0].lamp; word(lx, ly - 70, "−" + e.b, "#FF8A7A", 24); }
+            else if (e.k === "leak") { dim = 1; const [lx, ly] = MAP.MAPS[F.m || 0].lamp; const w = words.find((q) => q.lk && q.t < 0.45); if (w) { w.lk += e.b; w.s = "−" + w.lk; w.t = 0; } else { word(lx, ly - 70, "−" + e.b, "#FF8A7A", 24); words[words.length - 1].lk = e.b; } }
             else if (e.k === "boom") { flashes.push({ x: e.x, y: e.y, r: e.r * 1.1, t: 0, c: e.t === "p" ? "190,255,190" : "255,214,150", v: 3.4 }); ring(e.x, e.y, e.r, e.t === "p" ? "#A9F28C" : "#FFC27A", 6, 3); spray(e.x, e.y, 7, ["#FFF4DF", "#C9CEDA", "#FFB04A"], e.r * 3, { size: 6, g: -20, life: 0.5, k: 2 }); }
             else if (e.k === "burst") { bursts.push({ x: e.x, y: e.y, r: e.r, h: e.h, t: 0, n: calm() ? 12 : 20 }); flashes.push({ x: e.x, y: e.y, r: e.r * 0.8, t: 0, c: "255,250,220", v: 4 }); }
             else if (e.k === "ring") { ring(e.x, e.y, e.r, "#FFD978", 7, 1.9); ring(e.x, e.y, e.r * 0.7, "#FFF1C2", 4, 2.4); kick[e.i] = 1; }
