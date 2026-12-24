@@ -13,8 +13,9 @@
    lighthouse at 0, 0: fromPath() and toPath(). Directions: a yaw y in degrees looks along (sin y, cos y) on its own map; toHallYaw() turns the town's into the hall's.
    A student stands 97 tall.
 ========================================== */
-import { X, Z, EAST, WALL, W, ROOMS } from "./hallStops.js?v=8";
+import { X, Z, EAST, WALL, W, ROOMS } from "./hallStops.js?v=9";
 import { stride } from "./hallKit.js?v=5";
+import { joined, WALLS, POSTS, YARDS } from "./parkMap.js?v=3";
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ---------- the lobby: a room with a bowed front. You start looking out of the front, toward the harbor, so what is on your right inside is to the west outside ---------- */
@@ -69,11 +70,13 @@ export const PAVED = { apron: { x: BOWED.x, z: BOWED.z, r: BOWED.r + 170 }, roun
 export const PROMENADE = { x0: -1500, x1: 1240, z0: 684, z1: 768 };
 /** The dock: a straight pier on the square's middle line. The ferry lies along its east side with its bow to the sea; you step aboard at z = BERTH.z. */
 export const DOCK = { x: 0, w: 62, z0: 740, z1: 1180, gate: 800 }, BERTH = { x: 122, z: 1080, yaw: 0 };
-/** The island: a long rounded block. landD: how far (x, z) is from its shore, under 0 on it. */
+/** The island: a long rounded block, with Harbor Park's joined to it at the back (js/parkMap.js). landD: how far (x, z) is from its shore, under 0 on it. townD: the same for the town's block alone. */
 export const ISLE = { x: -300, z: -90, hx: 1810, hz: 950, r: 300 };
-export function landD(x, z) {
+const wave = (x, z) => 13 * Math.sin(x * 0.0067 + z * 0.005) + 7 * Math.sin(x * 0.019 - z * 0.015 + 1.3);
+export const landD = (x, z) => joined(townD(x, z) - wave(x, z), x, z) + wave(x, z);
+export function townD(x, z) {
     const qx = Math.abs(x - ISLE.x) - (ISLE.hx - ISLE.r), qz = Math.abs(z - ISLE.z) - (ISLE.hz - ISLE.r), b = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - ISLE.r;
-    return b + 13 * Math.sin(x * 0.0067 + z * 0.005) + 7 * Math.sin(x * 0.019 - z * 0.015 + 1.3);
+    return b + wave(x, z);
 }
 /** How high the ground is that far from the shore: flat, a beach, then down under the water (the sea is at -46). */
 export const FLAT = -78, heightAt = (d) => (d < FLAT ? 0 : d < 34 ? -58 * Math.pow((d - FLAT) / 112, 1.6) : -58 - (d - 34) * 0.9);
@@ -96,24 +99,25 @@ ROOMS.town.stops.splice(0, 99, ...TOWN);   // js/hallStops.js stop("in"), stop("
 export const LANDED = { x: 0, z: BERTH.z - 60, yaw: 180 };
 
 /* ---------- where you can walk ---------- */
-/** The open part of town: in front of the buildings and along the water. What is behind them is garden, and hedges close it off. */
-export const YARD = [{ x0: -FRONT, x1: FRONT, z0: -330, z1: 800 }, { x0: PROMENADE.x0, x1: PROMENADE.x1, z0: 600, z1: 800 }];
+/** The open part of town: in front of the buildings and along the water. What is behind them is garden, and hedges close it off; two lanes beside the lobby go through it to Harbor Park (js/parkMap.js YARDS). */
+export const YARD = [{ x0: -FRONT, x1: FRONT, z0: -330, z1: 800 }, { x0: PROMENADE.x0, x1: PROMENADE.x1, z0: 600, z1: 800 }], GROUNDS = [...YARD, ...YARDS];
 /**
  * The floor out here, for js/hall3d.js (the same calls as js/hallKit.js ground), on the hall's map. solid: [[x, z, r]] on the town's, what can't be walked through.
  * me: how far from a wall your eyes stay. Doors: right up to them (BY) in front of a doorway.
  */
 export function floor(solid = [], me = 20) {
-    const boxes = [ARCADEBOX, WARDBOX, LOBBYBOX].map((b) => ({ x0: b.x0 - me, x1: b.x1 + me, z0: b.z0 - me, z1: b.z1 + me })), Q = [...solid, [BOWED.x, BOWED.z, BOWED.r], ...COLUMNS.at.map((a) => [BOWED.x - COLUMNS.r * Math.sin(a * D2R), BOWED.z + COLUMNS.r * Math.cos(a * D2R), COLUMNS.thick])].map(([x, z, r]) => [x, z, r + me]);
+    const boxes = [ARCADEBOX, WARDBOX, LOBBYBOX, BAYBOX, ...WALLS].map((b) => ({ x0: b.x0 - me, x1: b.x1 + me, z0: b.z0 - me, z1: b.z1 + me })), Q = [...solid, ...POSTS, [BOWED.x, BOWED.z, BOWED.r], ...COLUMNS.at.map((a) => [BOWED.x - COLUMNS.r * Math.sin(a * D2R), BOWED.z + COLUMNS.r * Math.cos(a * D2R), COLUMNS.thick])].map(([x, z, r]) => [x, z, r + me]);
+    const C = 130, bins = new Map(), NONE = [], bin = (i, j) => i * 4096 + j, by = (x, z) => bins.get(bin(Math.floor(x / C), Math.floor(z / C))) || NONE; for (const q of Q) for (let i = Math.floor((q[0] - q[2] - 2) / C); i <= Math.floor((q[0] + q[2] + 2) / C); i++) for (let j = Math.floor((q[1] - q[2] - 2) / C); j <= Math.floor((q[1] + q[2] + 2) / C); j++) { const k = bin(i, j); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(q); }   // what stands near each place, so a step asks about a few of them, not all
     const pier = { x0: DOCK.x - DOCK.w + me, x1: DOCK.x + DOCK.w - me, z0: DOCK.z0 - 40, z1: DOCK.z1 - me }, within = (r, x, z, s = 0) => x >= r.x0 - s && x <= r.x1 + s && z >= r.z0 - s && z <= r.z1 + s;
-    const ground = (x, z, s = 0) => within(pier, x, z, s) || (YARD.some((r) => within(r, x, z, s)) && landD(x, z) <= FLAT + s * 2), clearOf = (x, z, s = 0) => !boxes.some((b) => within(b, x, z, -s - 1e-6)) && Q.every(([a, b, r]) => Math.hypot(x - a, z - b) >= r - s), ok = (x, z, s = 0.3) => ground(x, z, s) && clearOf(x, z, s);
+    const ground = (x, z, s = 0) => within(pier, x, z, s) || (GROUNDS.some((r) => within(r, x, z, s)) && landD(x, z) <= FLAT + s * 2), clearOf = (x, z, s = 0) => !boxes.some((b) => within(b, x, z, -s - 1e-6)) && by(x, z).every(([a, b, r]) => Math.hypot(x - a, z - b) >= r - s), ok = (x, z, s = 0.3) => ground(x, z, s) && clearOf(x, z, s);
     /** Out of whatever p is in, and onto the ground. False if there is no place right there. */
     function settle(p) {
         for (let i = 0; i < 8; i++) {
             if (ok(p.x, p.z, 0.05)) return true;
             for (const b of boxes) if (within(b, p.x, p.z)) { const d = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], k = d.indexOf(Math.min(...d)); if (k < 2) p.x = k ? b.x1 : b.x0; else p.z = k > 2 ? b.z1 : b.z0; }
-            for (const [x, z, r] of Q) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const k = r / Math.max(d, 0.01); p.x = x + dx * k; p.z = z + (d < 0.01 ? r : dz * k); } }
+            for (const [x, z, r] of by(p.x, p.z)) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const k = r / Math.max(d, 0.01); p.x = x + dx * k; p.z = z + (d < 0.01 ? r : dz * k); } }
             if (!ground(p.x, p.z)) {   // the nearest of the places there are
-                let bx = p.x, bz = p.z, bd = Infinity; for (const r of [pier, ...YARD]) { let x = clamp(p.x, r.x0, r.x1), z = clamp(p.z, r.z0, r.z1); if (r !== pier) for (let k = 0; k < 6 && landD(x, z) > FLAT; k++) z -= landD(x, z) - FLAT + 0.5; const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; bx = x; bz = z; } }
+                let bx = p.x, bz = p.z, bd = Infinity; for (const r of [pier, ...GROUNDS]) { let x = clamp(p.x, r.x0, r.x1), z = clamp(p.z, r.z0, r.z1); if (r !== pier) for (let k = 0; k < 6 && landD(x, z) > FLAT; k++) { const d = landD(x, z), a = landD(x + 1, z) - d, b = landD(x, z + 1) - d, q = (d - FLAT + 0.5) / (Math.hypot(a, b) || 1); x -= a * q; z -= b * q; } const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; bx = x; bz = z; } }
                 p.x = bx; p.z = bz;
             }
         }
@@ -123,7 +127,7 @@ export function floor(solid = [], me = 20) {
     function stand(x, z) { const p = { x, z }; if (settle(p)) return p; for (let r = 14; r < 900; r += 14) for (let k = 0, n = Math.max(8, Math.round(r / 6)); k < n; k++) { const a = (k / n) * Math.PI * 2, q = { x: x + r * Math.sin(a), z: z + r * Math.cos(a) }; if (ok(q.x, q.z)) return q; } return { x: SQUARE.x, z: SQUARE.z }; }
     const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9); for (let i = 0; i <= n; i++) if (!ok(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, 1.2)) return false; return true; };
     // the way round things: a net of places 26 apart, and the shortest walk over it, pulled tight
-    const S = 26, X0 = -1560, Z0 = -390, NX = 110, NZ = 62; let net = null; const at = (i) => [X0 + (i % NX) * S, Z0 + Math.floor(i / NX) * S];
+    const S = 26, X0 = -1872, Z0 = -2730, NX = 144, NZ = 152; let net = null; const at = (i) => [X0 + (i % NX) * S, Z0 + Math.floor(i / NX) * S];
     const open = () => net || (net = Uint8Array.from({ length: NX * NZ }, (_, i) => (ok(...at(i), 0) ? 1 : 0))), near = (x, z) => { const N = open(); let b = -1, bd = Infinity; for (let i = 0; i < N.length; i++) if (N[i]) { const [a, c] = at(i), d = Math.hypot(a - x, c - z); if (d < bd && (d < S * 1.5 || bd === Infinity || d < bd - S)) { bd = d; b = i; } } return b; };
     function route(a, b) {
         if (clear(a, b)) return [a, b]; const N = open(), from = near(...a), to = near(...b), G = new Float32Array(N.length).fill(Infinity), up = new Int32Array(N.length).fill(-1), [tx, tz] = at(to), heap = [[0, from]]; G[from] = 0;

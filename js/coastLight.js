@@ -50,11 +50,13 @@ export async function makeLight(T, M, dawn, { flat = false, box = BOX, ao = 1024
     let kept = [];
     /**
      * Shadows, and how much sky the ground sees, each drawn once. world: the group on the lighthouse's own map. hide: what casts nothing (the sky, the water, light in the air).
-     * how: { box: a smaller place to cover, roof: meshes that are left out when it looks down from above, more: keep what was drawn before }. Gives back what use() puts on.
+     * how: { box: a smaller place to cover, roof: meshes that are left out when it looks down from above, more: keep what was drawn before,
+     *   into(set): hand the new pictures over here and leave the ones in use alone; then around(on) shows only what is to be drawn, once before and once after every few shapes,
+     *   so a place can be made ready while they walk about beside it (js/park3d.js). Use it with more: true }
      * Everything is drawn with its own material, so leaves cast the shadow of leaves. A few shapes at a time, with a rest between, since the first drawing also sends each one to the card.
      */
-    async function bake(ren, scene, world, hide = [], rest = async () => {}, { box: B = box, roof = [], more = false } = {}) {
-        if (!more) { kept.forEach((q) => q.dispose()); kept = []; } const was = hide.map((x) => x.visible); hide.forEach((x) => { x.visible = false; }); world.updateMatrixWorld(true); A.shT.value = empty; A.aoT.value = white; A.shK.value = 0;
+    async function bake(ren, scene, world, hide = [], rest = async () => {}, { box: B = box, roof = [], more = false, into = null, around = () => {} } = {}) {
+        if (!more) { kept.forEach((q) => q.dispose()); kept = []; } const was = hide.map((x) => x.visible); hide.forEach((x) => { x.visible = false; }); world.updateMatrixWorld(true); if (!into) { A.shT.value = empty; A.aoT.value = white; A.shK.value = 0; }
         const cam = new T.PerspectiveCamera(), W = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(world.matrixWorld), pts = []; for (const x of [B[0][0], B[1][0]]) for (const y of [B[0][1], B[1][1]]) for (const z of [B[0][2], B[1][2]]) pts.push([x, y, z]);
         const all = [], sets = []; world.traverseVisible((x) => { if (x.isMesh) all.push(x); }); { let set = [], n = 0; for (const x of all) { const p = x.geometry.attributes.position.count; if (set.length && n + p > 24000) { sets.push(set); set = []; n = 0; } set.push(x); n += p; } sets.push(set); }
         const shoot = async (dir, up, pick, w, h, compare, skip = []) => {   // look along dir at all of it, and keep how far away each place is
@@ -63,12 +65,12 @@ export async function makeLight(T, M, dawn, { flat = false, box = BOX, ao = 1024
             const dt = new M.DepthTexture(w, h, M.UnsignedIntType); if (compare) { dt.compareFunction = M.LessEqualCompare; dt.magFilter = dt.minFilter = T.LinearFilter; } const rt = new M.WebGLRenderTarget(w, h, { depthTexture: dt, generateMipmaps: false, format: 1028 }); kept.push(rt, dt); rt.isXRRenderTarget = true; rt.texture.colorSpace = ren.outputColorSpace;   // three.js then uses the very programs that draw to the screen, and doesn't make a second set only for this
             for (const set of sets) {
                 const auto = ren.shadowMap.autoUpdate, need = ren.shadowMap.needsUpdate, clear = ren.autoClear; all.forEach((x) => { x.visible = false; }); set.forEach((x) => { x.visible = !skip.includes(x); });
-                ren.shadowMap.needsUpdate = false; ren.setScissorTest(false); ren.setRenderTarget(rt); if (set === sets[0]) ren.clear(); ren.autoClear = false; ren.render(scene, cam); ren.setRenderTarget(null); ren.autoClear = clear; ren.shadowMap.autoUpdate = auto; ren.shadowMap.needsUpdate = need; all.forEach((x) => { x.visible = true; });
+                ren.shadowMap.needsUpdate = false; ren.setScissorTest(false); ren.setRenderTarget(rt); if (set === sets[0]) ren.clear(); ren.autoClear = false; around(true); ren.render(scene, cam); around(false); ren.setRenderTarget(null); ren.autoClear = clear; ren.shadowMap.autoUpdate = auto; ren.shadowMap.needsUpdate = need; all.forEach((x) => { x.visible = true; });
                 await rest();
             }
             return { dt, m: new T.Matrix4().multiplyMatrices(cam.projectionMatrix, inv), span: hi[2] - lo[2] + 40 };
         };
-        const half = A.lvl.value ? 2 : 1; A.shS.value.set(half / SHW, half / SHH);   // 24 MB less on the card below High, and one channel is plenty for a picture nobody looks at
+        const half = into ? Math.round(A.shS.value.x * SHW) : A.lvl.value ? 2 : 1; A.shS.value.set(half / SHW, half / SHH);   // 24 MB less on the card below High, and one channel is plenty for a picture nobody looks at
         const s = await shoot(dir, [0, 1, 0], pts, SHW / half, SHH / half, true), top = pts.map(([x, y, z]) => [x, clamp(y, -60, 420), z]), o = await shoot([0, 1, 0], [1, 0, 0], top, AOW, AOH, false, roof);
         // the ground's share of the sky: for each place, how much stands round it, near and further off
         const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const im = o.m.clone().invert();
@@ -78,7 +80,7 @@ void main(){vec3 w=(im*vec4(q*2.-1.,0.,1.)).xyz;float s=0.,n=0.;float j=fract(si
 for(int r=0;r<5;r++){float R=6.+float(r*r)*9.;for(int i=0;i<10;i++){float a=j+float(i)*.628+float(r)*1.3;vec4 p=m*vec4(w.x+cos(a)*R,0.,w.z+sin(a)*R,1.);float h=max(0.,up(p.xy*.5+.5)-1.5);s+=h/sqrt(h*h+R*R);n+=1.;}}
 float o=1.-s/n;gl_FragColor=vec4(o*o,0.,0.,1.);}` });
         const rt = new M.WebGLRenderTarget(AOW, AOH, { depthBuffer: false, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }), sc = new T.Scene(), tri = new T.Mesh(g, m); tri.frustumCulled = false; sc.add(tri); kept.push(rt); ren.setRenderTarget(rt); ren.render(sc, cam); ren.setRenderTarget(null); g.dispose(); m.dispose();
-        const set = { shT: s.dt, shM: s.m, aoT: rt.texture, aoM: o.m.clone() }; use(set); hide.forEach((x, i) => { x.visible = was[i]; }); return set;
+        const set = { shT: s.dt, shM: s.m, aoT: rt.texture, aoM: o.m.clone() }; if (into) into(set); else use(set); hide.forEach((x, i) => { x.visible = was[i]; }); return set;
     }
     /** Put on what a bake() drew. */
     function use(q) { A.shT.value = q.shT; A.shM.value.copy(q.shM); A.shK.value = 1; A.aoT.value = q.aoT; A.aoM.value.copy(q.aoM); }

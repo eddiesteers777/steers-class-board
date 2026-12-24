@@ -8,9 +8,9 @@
    marks(b, list) -> { shines } : the lit posts in the water that show the way there (js/coastMap.js MARKS).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, surf } from "./coastSkin.js?v=2";
+import { flat, tube, lathe, ell, surf } from "./coastSkin.js?v=4";
 import { SEA } from "./pathIsles.js?v=4";
-import { ISLE, landD, heightAt, FLAT, LOBBYBOX, BOWED, COLUMNS, ARCADEBOX, BAYBOX, WARDBOX, ARCADEDOOR, WARDDOOR, PROMENADE, DOCK, SQUARE, toPath } from "./townMap.js?v=1";
+import { ISLE, landD, heightAt, FLAT, LOBBYBOX, BOWED, COLUMNS, ARCADEBOX, BAYBOX, WARDBOX, ARCADEDOOR, WARDDOOR, PROMENADE, DOCK, SQUARE, toPath } from "./townMap.js?v=3";
 const { rgb, mul, light, dark, mixN, TAU, WORLD } = G;
 const NAVY = rgb("#1E3E7E"), WHITE = rgb("#EDE8DE"), SLATE = rgb("#3A4458"), BLUE = rgb("#2F5296"), PLUM = rgb("#5A3E9A"), PLUMROOF = rgb("#4A3488"), SAND = rgb("#D3B88C"), GRASS = rgb("#5B7A38"), STONE = rgb("#B4AA98"), WOOD = rgb("#8A6A4C"), LEAF = rgb("#3E6A2C"), WARM = rgb("#FFC766"), LAMP = rgb("#FFB55A"), GOLD = rgb("#F2B33D"), VIOLET = rgb("#C9B6FF");
 
@@ -26,7 +26,7 @@ export function townFar(b) {
     const row = (axis, s, a0, a1, wall, y0, h, n, w, k = 0.85, halo = 0) => { for (let i = 0; i < n; i++) { const m = mixN(a0, a1, (i + 0.5) / n), o = wall + s * 1.5, P = (u, y) => (axis === "z" ? at(u, y, o) : at(o, y, u)); glow.quad(P(m - w / 2, y0), P(m + w / 2, y0), P(m + w / 2, y0 + h), P(m - w / 2, y0 + h), mul(LAMP, k), { out: axis === "z" ? [0, 0, s] : [s, 0, 0] }); if (halo) { const [x, z] = axis === "z" ? [m, o + s * 8] : [o + s * 8, m]; shine(x, y0 + h / 2, z, halo, 0.2); } } };
 
     /* the island: its real shore (landD), a beach, grass on top */
-    { const nu = 120, rim = (a, d) => { const dx = Math.cos(a), dz = Math.sin(a); let lo = 0, hi = 2600; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (landD(ISLE.x + dx * m, ISLE.z + dz * m) < d) lo = m; else hi = m; } return [ISLE.x + dx * lo, ISLE.z + dz * lo]; }, rows = [60, 26, -12, -44, FLAT];
+    { const nu = 120, rim = (a, d) => { const dx = Math.cos(a), dz = Math.sin(a); let lo = 0, hi = 3900; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (landD(ISLE.x + dx * m, ISLE.z + dz * m) < d) lo = m; else hi = m; } return [ISLE.x + dx * lo, ISLE.z + dz * lo]; }, rows = [60, 26, -12, -44, FLAT];
         b.put("sand", surf(nu, 4, (u, v) => { const d = rows[Math.round(v * 4)], [x, z] = rim(TAU * u, d); return at(x, heightAt(d), z); }, (u, v) => mul(SAND, 0.78 + 0.22 * v), { round: true, flip: false, keep: "all" }), surf(nu, 4, (u, v) => { const d = rows[Math.round(v * 4)], [x, z] = rim(TAU * u, d); return at(x, heightAt(d), z); }, (u, v) => mul(SAND, 0.78 + 0.22 * v), { round: true, flip: true, keep: "all" }));
         for (const flip of [false, true]) b.put("turf", surf(nu, 1, (u, v) => { const [x, z] = rim(TAU * u, FLAT); return at(mixN(x, ISLE.x, v), 0.5, mixN(z, ISLE.z, v)); }, mul(GRASS, 0.95), { round: true, flip, keep: "all" })); }
     box(PROMENADE.x0, PROMENADE.x1, PROMENADE.z0, PROMENADE.z1, -30, 3, STONE); b.put("stone", lathe(at(SQUARE.x, 0, SQUARE.z), [[SQUARE.r, 0], [SQUARE.r, 3], [0, 3]], mul(STONE, 0.95), { nu: 24 }));

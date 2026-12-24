@@ -6,7 +6,7 @@
 
    One map, My Path's own (js/pathMap.js): the lighthouse at 0, 0 with its big doors toward -z. The town is the same way, straight ahead: js/townMap.js toPath().
 ========================================== */
-import { onWalk, HOME_R } from "./pathMap.js?v=3";
+import { onWalk, HOME_R } from "./pathMap.js?v=4";
 
 /** WAY: from the lighthouse's island to the round deck (js/pathMap.js's kind of boardwalk, 2 * half wide). DECK. STAGE: straight on from the deck, open on its right (east), where the ferry lies. */
 export const DECK = { x: 0, z: -640, r: 84 }, WAY = { a: [0, -414], mid: [0, -492], b: [0, DECK.z + DECK.r - 14], half: 50, cat: "landing", codes: [] }, STAGE = { x: 0, z0: -712, z1: -960, half: 40 };

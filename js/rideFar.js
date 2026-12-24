@@ -6,15 +6,15 @@
      lamps: { [code]: 0 to 3 }, what this student has lit. Both are pure shapes: tools/hub/harbor/course.test.mjs runs them in node.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { bag, flat, tube, lathe, ell, surf, guess } from "./coastSkin.js?v=2";
-import { dice, WARM, CREAM, POST, IRON } from "./coastWalk.js?v=5";
-import { tower } from "./coastTower.js?v=5";
-import { farIsle } from "./coastIsles.js?v=5";
-import { marks } from "./townFar.js?v=1";
-import { MARKS } from "./coastMap.js?v=9";
-import { way, fork } from "./pathLand.js?v=2";
-import { onWalk, WALK_W } from "./pathMap.js?v=3";
-import { SEA, DOCK, BOOTH, ARCHWAYS, PROMENADE, SQUARE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, ISLE, landD, heightAt, fromPath, LANDING } from "./harborPlan.js?v=1";
+import { bag, flat, tube, lathe, ell, surf, guess } from "./coastSkin.js?v=4";
+import { dice, WARM, CREAM, POST, IRON } from "./coastWalk.js?v=6";
+import { tower } from "./coastTower.js?v=6";
+import { farIsle } from "./coastIsles.js?v=6";
+import { marks } from "./townFar.js?v=3";
+import { MARKS } from "./coastMap.js?v=10";
+import { way, fork } from "./pathLand.js?v=3";
+import { onWalk, WALK_W } from "./pathMap.js?v=4";
+import { SEA, DOCK, BOOTH, ARCHWAYS, PROMENADE, SQUARE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, ISLE, landD, heightAt, fromPath, LANDING } from "./harborPlan.js?v=3";
 const { rgb, mul, light, dark, tint, mixN, TAU, D2R } = G;
 const NAVY = rgb("#1E3E7E"), WHITE = rgb("#ECE7DD"), SLATE = rgb("#3A4458"), BLUE = rgb("#2F5296"), PURPLE = rgb("#5A3E9A"), SAND = rgb("#D3B88C"), GRASS = rgb("#5B7A38"), STONE = rgb("#B4AA98"), WOOD = rgb("#8A6A4C"), LEAF = rgb("#3E6A2C"), GOLD = rgb("#F2B33D"), LIT = rgb("#FFB55A");
 /** A thin surface seen from both sides. */
@@ -26,7 +26,7 @@ export function skyline() {
     /** Lit windows in a wall that faces the water (axis z) or the square (axis x, side s). */
     const row = (axis, s, a0, a1, wall, y0, h, n, w, k = 0.9, halo = 0) => { for (let i = 0; i < n; i++) { const m = mixN(a0, a1, (i + 0.5) / n), q = (g, e, o, c) => (axis === "z" ? g.quad([m - w / 2 - e, y0 - e, wall + s * o], [m + w / 2 + e, y0 - e, wall + s * o], [m + w / 2 + e, y0 + h + e, wall + s * o], [m - w / 2 - e, y0 + h + e, wall + s * o], c, { out: [0, 0, s] }) : g.quad([wall + s * o, y0 - e, m + w / 2 + e], [wall + s * o, y0 - e, m - w / 2 - e], [wall + s * o, y0 + h + e, m - w / 2 - e], [wall + s * o, y0 + h + e, m + w / 2 + e], c, { out: [s, 0, 0] })); q(f, 5, 0.6, mul(WHITE, 0.92)); q(glow, 0, 1.4, mul(LIT, k * 0.85)); if (halo) shine(axis === "z" ? m : wall + s * 8, y0 + h / 2, axis === "z" ? wall + s * 8 : m, halo, 0.22); } };
     /* the island: its real shore (js/townMap.js landD), a beach, grass */
-    { const edge = (a, d) => { let lo = 100, hi = 2600; const s = Math.sin(a), c = Math.cos(a); for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (landD(ISLE.x + s * m, ISLE.z + c * m) < d) lo = m; else hi = m; } return [ISLE.x + s * lo, ISLE.z + c * lo]; }, D = [-150, -78, -30, 10, 60], N = 96;
+    { const edge = (a, d) => { let lo = 100, hi = 3900; const s = Math.sin(a), c = Math.cos(a); for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (landD(ISLE.x + s * m, ISLE.z + c * m) < d) lo = m; else hi = m; } return [ISLE.x + s * lo, ISLE.z + c * lo]; }, D = [-150, -78, -30, 10, 60], N = 96;
         b.put("sand", surf(N, D.length - 1, (u, v) => { const d = D[Math.round(v * (D.length - 1))], [x, z] = edge(u * TAU, d); return [x, heightAt(d) - 1, z]; }, (u, v) => mul(SAND, 1 - 0.25 * v), { flip: true, keep: "all" })); b.put("turf", surf(N, 1, (u, v) => { const [x, z] = v ? edge(u * TAU, -130) : [ISLE.x, ISLE.z]; return [x, 1, z]; }, (u, v) => mul(GRASS, 1 - 0.15 * v), { flip: true, keep: "all" })); }
     b.put("stone", lathe([SQUARE.x, 0, SQUARE.z], [[SQUARE.r, 0], [SQUARE.r, 3], [0, 3]], STONE, { nu: 36 })); box(PROMENADE.x0, PROMENADE.x1, PROMENADE.z0, PROMENADE.z1, -6, 3, mul(STONE, 0.95));
     for (let x = PROMENADE.x0 + 70; x < PROMENADE.x1; x += 170) { if (Math.abs(x) < 90) continue; b.put("metal", tube([[x, 0, 760], [x, 118, 760]], 2.6, IRON, { nu: 5, nv: 1 })); b.put("lamp", ell([x, 126, 760], [8, 10, 8], WARM, { nu: 6, nv: 5 })); shine(x, 126, 760, 50, 0.42); }

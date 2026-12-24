@@ -1,8 +1,8 @@
 /* Small builders for the town round the main lobby (js/town3d.js, Dec 23 2026, QUEUE 375): what js/townLand.js, js/townLobby.js, js/townFronts.js and js/ferry.js share.
    js/coastSkin.js and js/coastWalk.js make the shapes; here are lapped boards, framed pictures, signs, and the town's lamps, benches, flags and arches. */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=2";
-import { IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, dice, lantern, lights as bulbs, timber, bent } from "./coastWalk.js?v=5";
+import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=4";
+import { IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, dice, lantern, lights as bulbs, timber, bent } from "./coastWalk.js?v=6";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, lerp } = G;
 export const WHITE = rgb("#EDE8DE"), STONE = rgb("#A9A294"), COOL = rgb("#8D929C"), SAND = rgb("#D3B88C"), NAVY = rgb("#1E3E7E"), GOLD = rgb("#F2B33D"), INK = rgb("#081B45");
 export { IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, dice, lantern, bulbs, timber, bent };
@@ -113,3 +113,9 @@ export function arch(k, x0, z0, yaw, w, glassOut, seed = 0) {
     const g = y.done(); for (let i = 0; i < g.t.length / 8; i++) { const r = i % 3; for (let j = 0; j < 4; j++) { const low = g.p[(i * 4 + j) * 3 + 1], ys = [0, 1, 2, 3].map((q) => g.p[(i * 4 + q) * 3 + 1]), mid = ys.reduce((s, v) => s + v, 0) / 4; g.t[(i * 4 + j) * 2] = j * 0.2 + i * 0.37; g.t[(i * 4 + j) * 2 + 1] = ((low < mid ? r + 1 : r) / 3) * 0.55; } } k.flags.push(g);
 }
 void surf; void lerp; void dice;
+
+/** A joined shape in n parts, each triangle where pick(x, y, z, top) of its middle, and of its highest point, says. */
+export function cut(g, n, pick) {
+    const V = g.p.length / 3, to = Array.from({ length: n }, () => ({ i: [], at: new Map() })); for (let t = 0; t < g.i.length; t += 3) { const m = [0, 0, 0, -Infinity]; for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) m[a] += g.p[g.i[t + k] * 3 + a] / 3; for (let k = 0; k < 3; k++) m[3] = Math.max(m[3], g.p[g.i[t + k] * 3 + 1]); const q = to[pick(...m)]; for (let k = 0; k < 3; k++) { const v = g.i[t + k]; let at = q.at.get(v); if (at === undefined) q.at.set(v, (at = q.at.size)); q.i.push(at); } }
+    return to.map((q, part) => ({ ...q, part })).filter((q) => q.i.length).map((q) => { const o = { ...g, part: q.part, i: new Uint32Array(q.i) }, from = [...q.at.keys()]; for (const key of Object.keys(g)) { const a = g[key]; if (key === "i" || !ArrayBuffer.isView(a) || a.length % V) continue; const w = a.length / V, b = new a.constructor(from.length * w); from.forEach((v, j) => { for (let c = 0; c < w; c++) b[j * w + c] = a[v * w + c]; }); o[key] = b; } return o; });
+}

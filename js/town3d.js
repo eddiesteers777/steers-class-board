@@ -6,6 +6,7 @@
      the Main Lobby from outside                                js/townLobby.js
      the Arcade and the Wardrobe from outside                   js/townFronts.js
      the dock, the kiosk and the ferry                          js/harborFerry.js
+     Harbor Park behind the lobby, its two lanes and six places  js/park3d.js (js/parkMap.js), made once they stand in the town
      where everything stands                                    js/townMap.js, on the town's own map; a group turned a quarter puts it on the hall's
 
    openTown(T, o) -> the room, everything it says and is told on the HALL's map:
@@ -13,7 +14,7 @@
      o: { ren, rank (0 High, 1 Medium, 2 Low), C (colors), calm, you, ink(sheet) (paint a picture sheet a little at a time), hear(name, loud),
           rest() (let the page breathe), home (they are coming back on the ferry: it lies bow to the land), now() (the time on the clock; left out: this device's) }
      o.you: live (words for the banner under the lobby's name while the class is doing something, or ""), walk (falsy: no ferry today), sea (false: this class has no My Path: no dock, no ferry door, nothing that points to one), and what js/hallCrew.js wants for the pet
-     at:    { here (they stand in the town), open: ids in js/hallStops.js WAYS whose doors are open now ("town": the Arcade's, "ward"), aspect, inside, dock }
+     at:    { here (they stand in the town), all (draw all of it, seen or not: tests), open: ids in js/hallStops.js WAYS whose doors are open now ("town": the Arcade's, "ward"), aspect, inside, dock }
    While at.here is false only what can show through an open door is drawn; js/hall3d.js narrows the view to the doorway, so js/onlySeen.js leaves out the rest.
    The Arcade's and the Wardrobe's doors are the engine's (js/hallDoors.js, one pair for both sides). The Wardrobe's have their own name and lights on this side, and their
    "Closed for now"; the Arcade's have theirs inside, so what is over that door out here is in here, and so are the lobby's three pairs, which never open.
@@ -22,28 +23,32 @@
 import * as M from "./vendor/three.more.min.js?v=1";
 import * as G from "./shape3d.js?v=2";
 import { sheet, halos } from "./hallKit.js?v=5";
-import { makeLight, heaven3, AIR, SUNNY, SUN, LAMPS } from "./coastLight.js?v=2";
-import { skins, bag, flat, lathe, KINDS } from "./coastSkin.js?v=2";
+import { makeLight, heaven3, AIR, SUN, LAMPS } from "./coastLight.js?v=4";
+import { skins, bag, flat, lathe, KINDS } from "./coastSkin.js?v=4";
 import { SEA } from "./pathIsles.js?v=4";
-import { makeSea } from "./seaWater.js?v=2";
-import { createPlants } from "./outsidePlants.js?v=2";
+import { makeSea } from "./seaWater.js?v=3";
+import { createPlants } from "./outsidePlants.js?v=4";
 import { onlySeen } from "./onlySeen.js?v=1";
-import { makeLife } from "./coastLife.js?v=5";
-import { ROOMS } from "./hallStops.js?v=8";
-import { HALF, HIGH, pairOf } from "./hallDoors.js?v=7";
+import { makeLife } from "./coastLife.js?v=7";
+import { ROOMS } from "./hallStops.js?v=9";
+import { HALF, HIGH, pairOf } from "./hallDoors.js?v=8";
 import { makeCrew } from "./hallCrew.js?v=5";
-import { makePort } from "./harborFerry.js?v=1";
-import { blocks, onDock } from "./harbor.js?v=1";
-import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, landD, outside, floor, toHall, toTown } from "./townMap.js?v=1";
-import * as Q from "./townSquare.js?v=1";
-import * as L from "./townLobby.js?v=1";
-import * as B from "./townFronts.js?v=1";
-import { WARM, NAVY } from "./townKit.js?v=1";
+import { makePort } from "./harborFerry.js?v=3";
+import { blocks, onDock } from "./harbor.js?v=3";
+import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, landD, outside, floor, toHall, toTown } from "./townMap.js?v=3";
+import * as Q from "./townSquare.js?v=3";
+import * as L from "./townLobby.js?v=3";
+import * as B from "./townFronts.js?v=3";
+import { WARM, NAVY, cut } from "./townKit.js?v=3";
+import { SUNNY2, second } from "./parkLight.js?v=3";
+import { makePark } from "./park3d.js?v=3";
+import { plants as grown } from "./parkLand.js?v=3";
+import { LANES } from "./parkMap.js?v=3";
 const { rgb, light, dark, mul, turned, WORLD, TAU, clamp } = G;
 /** Where the gulls circle and the buoys ride: js/coastLife.js has them round 0, 0; here that is a place out in the harbor. */
 const OUT = 2100;
 /** What the shadows cover: the town, up to the vane on the clock tower. */
-const BOX = [[-1520, -60, -880], [1340, 1110, 1240]];
+const BOX = [[-1520, -60, -1040], [1340, 1110, 1240]];
 
 /** The lighthouse and My Path's islands as they look from here: small, low and hazy. My Path has them in full. */
 function faraway() {
@@ -62,7 +67,7 @@ export async function openTown(T, o) {
     const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); }; { const [x, z] = toHall(0, 0); world.position.set(x, 0, z); world.rotation.y = -Math.PI / 2; } scene.add(world);
     const facing = (P) => Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0));   // the way they look, on the town's map
     try {
-        const A = await makeLight(T, M, 0.7, { box: BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
+        const A = await makeLight(T, M, 0.7, { box: BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const two = second(T, M); Object.assign(A, two.own); ends.push(() => two.end()); const S = await skins(T, M, A, rest, SUNNY2); ends.push(() => S.end()); await rest();
         const still = (x, cull = true) => { x.frustumCulled = cull; x.updateMatrix(); x.matrixAutoUpdate = false; world.add(x); return x; }, add = (g, m, cull) => (g ? still(S.mesh(g, m), cull) : null);
 
         /* ---------- the pictures: one sheet for everything painted, and a small one for what changes (the clock's faces and the banner) ---------- */
@@ -75,16 +80,16 @@ export async function openTown(T, o) {
         const square = made(() => Q.townSquare(uv, { sea })), lobby = made(() => L.townLobby(uv, { sea })); await rest(); const fronts = made(() => B.townFronts(uv)); await rest(); const lobbyDoors = ["arcade", "ferry", "ward"].filter((id) => sea || id !== "ferry"); made(() => {
         Q.doorFace(fronts.arcade, uv, ARCADEDOOR, "arcade"); for (const id of lobbyDoors) Q.doorFace(lobby, uv, outside(id), "lobby"); });
         const own = [square, lobby], all = [...own, fronts.arcade, fronts.ward], solid = all.flatMap((k) => k.solid), shines = all.flatMap((k) => k.shines).concat(port ? port.shines : []), lights = all.flatMap((k) => k.lights).concat(port ? port.lights : []), matS = S.paint(names.tex(), 0.95), matL = S.paint(live.tex(), 0.95); names.tex().anisotropy = live.tex().anisotropy = 8;
-        const small = [KINDS.rope, KINDS.metal].map((q) => Object.values(KINDS).indexOf(q)), fine = bag(), stood = [], put = (list, m = S.solid) => { const b = bag(); for (const k of list) b.by[m === S.solid ? "solid" : "lamp"].push(...k.b.by[m === S.solid ? "solid" : "lamp"]); const g = b.by.solid.length ? b.solid() : b.by.lamp.length ? b.lamp() : null; return g ? add(g, m) : null; };
+        const south = [], yard = [], hid = (x, tall = false) => { if (!x) return x; x.geometry.computeBoundingBox(); const { min: a, max: b } = x.geometry.boundingBox; south.push([x, { x0: a.x, x1: b.x, z0: a.z, z1: b.z }, tall]); return x; }, small = [KINDS.rope, KINDS.metal].map((q) => Object.values(KINDS).indexOf(q)), fine = bag(), stood = [], put = (list, m = S.solid) => { const b = bag(); for (const k of list) b.by[m === S.solid ? "solid" : "lamp"].push(...k.b.by[m === S.solid ? "solid" : "lamp"]); const g = b.by.solid.length ? b.solid() : b.by.lamp.length ? b.lamp() : null; return g ? add(g, m) : null; };
         for (const k of own) k.b.by.solid = k.b.by.solid.filter((q) => { const yes = q.k && small.includes(Math.round(q.k[2])) && Math.max(...size(q)) < 44; if (yes) fine.by.solid.push(q); return !yes; });   // rope, brass and iron fittings: nobody can make them out from across the square
         // each in a few parts, so what a door or a corner hides isn't drawn (a few more draws, far fewer triangles through a doorway): the seaside walk, the square, the gardens; the lobby's tower, its porch, its walls
-        { const g = square.b.solid(); stood.push(g); cut(g, 9, (x, y, z) => (z > 612 ? (x < -420 ? 0 : x < 420 ? 1 : 2) : z < -338 || Math.abs(x) > 776 ? 3 : z < 330 ? (x < 0 ? 4 : 5) : x < -300 ? 6 : x < 300 ? 7 : 8)).forEach((q) => add(q, S.solid)); } await rest(); cut(lobby.b.solid(), 8, (x, y) => (y > 470 ? 0 : (y > 252 ? 1 : 4) + (x < -190 ? 0 : x < 190 ? 1 : 2))).forEach((q) => add(q, S.solid)); await rest(); if (port) stood.push(...port.foam); if (fine.by.solid.length) cut(fine.solid(), 3, (x) => (x < -300 ? 0 : x < 300 ? 1 : 2)).forEach((q) => { add(q, S.solid).userData.reach = 1000; }); put(own, S.lamp); await rest();
+        { const g = square.b.solid(); stood.push(g); cut(g, 10, (x, y, z) => (z < -1030 ? 9 : z > 612 ? (x < -420 ? 0 : x < 420 ? 1 : 2) : z < -338 || Math.abs(x) > 776 || (z < -90 && Math.abs(x) > 600) ? 3 : z < 330 ? (x < 0 ? 4 : 5) : x < -300 ? 6 : x < 300 ? 7 : 8)).forEach((q) => { const x = add(q, S.solid); if (q.part === 9) yard.push(x); else if (q.part !== 3) hid(x); }); } await rest(); cut(lobby.b.solid(), 9, (x, y, z) => (y > 470 ? 0 : z < -340 ? (y > 252 ? 1 : 2) : (y > 252 ? 3 : 6) + (x < -190 ? 0 : x < 190 ? 1 : 2))).forEach((q) => { const x = add(q, S.solid); if (q.part) hid(x, q.part > 2 || null); }); await rest(); if (port) stood.push(...port.foam); if (fine.by.solid.length) cut(fine.solid(), 3, (x) => (x < -300 ? 0 : x < 300 ? 1 : 2)).forEach((q) => { const x = add(q, S.solid); x.userData.reach = 1000; hid(x); }); put(own, S.lamp); await rest();
         const cloth = all.flatMap((k) => k.flags); if (cloth.length) add(G.merge(cloth), S.flag); add(G.merge([...own.flatMap((k) => k.faces), ...fronts.ward.faces, ...fronts.arcade.faces]), matS); await rest();
         // the two buildings apart, so either can be left out while they look out of it. arcade[], ward[]
-        const house = {}; for (const id of ["arcade", "ward"]) { house[id] = [...cut(fronts[id].b.solid(), 2, (x) => (Math.abs(x) < 850 ? 0 : 1)).map((q) => add(q, S.solid)), put([fronts[id]], S.lamp)].filter(Boolean); await rest(); }
+        const house = {}; for (const id of ["arcade", "ward"]) { house[id] = [...cut(fronts[id].b.solid(), 4, (x, y, z) => (y > 300 ? 0 : z < -60 ? 1 : Math.abs(x) < 850 ? 2 : 3)).map((q) => { const x = add(q, S.solid); if (q.part) hid(x, q.part > 1 || null); return x; }), put([fronts[id]], S.lamp)].filter(Boolean); await rest(); }   // its top, its back, its front, its far side
         { const seen = await photo(T, "../art/hall/windows.webp?v=1"), rooms = [...fronts.arcade.rooms, ...fronts.ward.rooms]; if (seen) { ends.push(() => seen.dispose()); const x = S.rooms(seen, rooms); x.frustumCulled = false; world.add(x); } }
         // the lobby's own doors, shut: the lobby is a page of its own, so nothing is ever seen through them. Painted, not lit, like every pair (js/hallDoors.js)
-        { const m = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); ends.push(() => m.dispose()); const list = lobbyDoors.flatMap((id) => { const d = outside(id), F = turned(WORLD, [0, d.yaw, 0]), at = (a, y, c) => G.at([d.x, 0.6, d.z], F, a, y, c), f = flat(), nv = mul(NAVY, 0.3); f.quad(at(-HALF - 2, 0, -10.6), at(HALF + 2, 0, -10.6), at(HALF + 2, HIGH + 2, -10.6), at(-HALF - 2, HIGH + 2, -10.6), nv, { out: F[2] }); for (const s of [1, -1]) f.quad(at(s * HALF, 0, -10.6), at(s * HALF, 0, 0.4), at(s * HALF, HIGH, 0.4), at(s * HALF, HIGH, -10.6), mul(NAVY, 0.55), { out: F[0].map((v) => -s * v) }); f.quad(at(-HALF, HIGH, -10.6), at(HALF, HIGH, -10.6), at(HALF, HIGH, 0.4), at(-HALF, HIGH, 0.4), mul(NAVY, 0.4), { out: [0, -1, 0] }); return [G.place(pairOf(C, id), at(0, 0, -8), F), f.done()]; }); add(plain(G.merge(list.map(plain))), m); }
+        { const m = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); ends.push(() => m.dispose()); const list = lobbyDoors.flatMap((id) => { const d = outside(id), F = turned(WORLD, [0, d.yaw, 0]), at = (a, y, c) => G.at([d.x, 0.6, d.z], F, a, y, c), f = flat(), nv = mul(NAVY, 0.3); f.quad(at(-HALF - 2, 0, -10.6), at(HALF + 2, 0, -10.6), at(HALF + 2, HIGH + 2, -10.6), at(-HALF - 2, HIGH + 2, -10.6), nv, { out: F[2] }); for (const s of [1, -1]) f.quad(at(s * HALF, 0, -10.6), at(s * HALF, 0, 0.4), at(s * HALF, HIGH, 0.4), at(s * HALF, HIGH, -10.6), mul(NAVY, 0.55), { out: F[0].map((v) => -s * v) }); f.quad(at(-HALF, HIGH, -10.6), at(HALF, HIGH, -10.6), at(HALF, HIGH, 0.4), at(-HALF, HIGH, 0.4), mul(NAVY, 0.4), { out: [0, -1, 0] }); return [G.place(pairOf(C, id), at(0, 0, -8), F), f.done()]; }); hid(add(plain(G.merge(list.map(plain))), m), true); }
         // the clock, right to the minute, and the banner that says what the class is doing now
         const clock = add(G.merge(lobby.live.clock), matL), sign = lobby.live.banner, banner = [add(G.merge(sign.faces), matL), put([sign]), put([sign], S.lamp)].filter(Boolean); let said = null, told = -1;
         const keep = () => { const d = o.now ? o.now() : new Date(), m = d.getHours() * 60 + d.getMinutes(); if (m === told) return; told = m; L.paintClock(live, uv, d.getHours(), d.getMinutes()); live.work(); }, say = (w) => { w = String(w || "").trim(); if (w === said) return; said = w; banner.forEach((x) => { x.visible = !!w; }); if (w) { L.paintBanner(live, uv, w); live.work(); } next = 0; };
@@ -94,53 +99,56 @@ export async function openTown(T, o) {
 
         /* ---------- the sky, the sea, what lies far out ---------- */
         const sky = heaven3(T, A); scene.add(sky.x); ends.push(sky.end); const off = faraway(), away = [add(off.solid(), S.solid), add(off.lamp(), S.lamp)]; await rest();
-        const water = await makeSea(T, A, { y: SEA, rest, shapes: stood, calm, tier: rank, air: { AIR, SUNNY }, close: [DOCK.x - 260, DOCK.z0 + 40, DOCK.x + 330, DOCK.z1 + 130], deck: dark(rgb("#A8845E"), 0.8), sand: rgb("#C9AE84"), leaf: rgb("#3C5A2A"), towers: [{ x: LIGHT.x, z: LIGHT.z, top: 790, r0: 140, r1: 84, wall: rgb("#EDE6DA"), band: rgb("#16306E"), bands: [[124, 260], [400, 530]], lamp: light(rgb("#F2B33D"), 0.4), lampY: 676 }],
+        const water = await makeSea(T, A, { y: SEA, rest, shapes: stood, calm, tier: rank, air: { AIR, SUNNY: SUNNY2 }, close: [DOCK.x - 260, DOCK.z0 + 40, DOCK.x + 330, DOCK.z1 + 130], deck: dark(rgb("#A8845E"), 0.8), sand: rgb("#C9AE84"), leaf: rgb("#3C5A2A"), towers: [{ x: LIGHT.x, z: LIGHT.z, top: 790, r0: 140, r1: 84, wall: rgb("#EDE6DA"), band: rgb("#16306E"), bands: [[124, 260], [400, 530]], lamp: light(rgb("#F2B33D"), 0.4), lampY: 676 }],
             blocks: [{ x: [ARCADEBOX.x0, ARCADEBOX.x1], z: [ARCADEBOX.z0, ARCADEBOX.z1], top: 336, wall: rgb("#2F5296"), glass: rgb("#FFC470"), panes: [214, 281], every: 170 }, { x: [WARDBOX.x0, WARDBOX.x1], z: [WARDBOX.z0, WARDBOX.z1], top: 300, wall: rgb("#5A3E9A"), glass: rgb("#5A3E9A"), panes: [30, 165], every: 248 }, { x: [LOBBYBOX.x0, LOBBYBOX.x1], z: [LOBBYBOX.z0, -40], top: 420, wall: rgb("#D9D3C6"), glass: rgb("#FFC470"), panes: [262, 356], every: 120 }] }); world.add(water.x); ends.push(water.end); if (port) port.water(water);
 
+        /* ---------- Harbor Park: the gates of its lanes now, the rest once they walk about (js/park3d.js). front, back: which plants of the town, and of the park, can be seen from where they stand ---------- */
+        let glints = null, every = false; const front = { near: true, shows: (x, z) => every || park.townShows({ x0: x - 70, x1: x + 70, z0: z, z1: z }, true) }, back = { near: false, shows: (x, z) => every || park.parkShows(x, z) }, park = makePark(T, { S, A, two, rank, rest, ink: o.ink, ren: o.ren, scene, others: () => [...scene.children.filter((x) => x !== world && !x.isLight), ...world.children.filter((x) => x !== park.group && x !== plants.group)], trees: (on) => { back.near = every = on; plants.again(); if (on) plants.update(0, { x: 0, z: 1500 }); }, done: () => { back.near = false; redo = true; glints = halos(park.shines.length); world.add(glints.x); ends.push(glints.end); lay(); } }); world.add(park.group, park.gates); ends.push(park.end);
+
         /* ---------- what grows ---------- */
-        const KIND = { pine: "oval", bush: "shrub", flowers: "flower" }, TALL = { palm: 1.25, tree: 1.2, pine: 1.15 }, part = (x, z) => (((x * 0.317 + z * 0.771) % 1) + 1) % 1, inDoor = (x, z) => Math.abs(x) < 740 && z > -300 && z < 800, spots = all.flatMap((k) => k.plants || []).map(([k, x, z, h, y = 0, lean]) => ({ kind: KIND[k] || k, x, y, z, h: h * (TALL[k] || 1), turn: lean == null || !lean ? part(x, z) * TAU : lean, hue: part(z, x), door: inDoor(x, z) }));
-        const REACH = [1, 0.7, 0.45], LV = ["high", "medium", "low"], none = { group: new T.Group(), update() {}, through() {}, setQuality() {}, info: () => ({}), dispose() {} }, plants = await createPlants(T, { spots, lawn: Q.lawn, air: A, look: { AIR, SUNNY }, quality: LV[rank], calm }).catch((e) => { console.warn("No plants in town:", e); return none; }); world.add(plants.group); ends.push(() => plants.dispose()); await rest();
+        const tall = (k) => k !== "bush" && k !== "flowers", KIND = { pine: "oval", bush: "shrub", flowers: "flower" }, TALL = { palm: 1.25, tree: 1.2, pine: 1.15 }, part = (x, z) => (((x * 0.317 + z * 0.771) % 1) + 1) % 1, inDoor = (x, z) => Math.abs(x) < 740 && z > -300 && z < 800, spots = all.flatMap((k) => k.plants || []).map(([k, x, z, h, y = 0, lean]) => ({ kind: KIND[k] || k, x, y, z, h: h * (TALL[k] || 1), turn: lean == null || !lean ? part(x, z) * TAU : lean, hue: part(z, x), door: inDoor(x, z), on: z > -300 ? front : undefined })).concat(grown.map(([k, x, z, h, y = 0, lean]) => ({ kind: KIND[k] || k, x, y, z, h: h * (TALL[k] || 1), turn: lean == null || !lean ? part(x, z) * TAU : lean, hue: part(z, x), door: false, on: back })));
+        const REACH = [1, 0.7, 0.45], LV = ["high", "medium", "low"], none = { group: new T.Group(), update() {}, through() {}, setQuality() {}, info: () => ({}), dispose() {} }, plants = await createPlants(T, { spots, lawn: Q.lawn, air: A, look: { AIR, SUNNY: SUNNY2 }, quality: LV[rank], calm }).catch((e) => { console.warn("No plants in town:", e); return none; }); world.add(plants.group); ends.push(() => plants.dispose()); await rest();
         const life = makeLife(T, A, { calm, water: (x, z) => landD(x, z + OUT) > 90 && !(Math.abs(x - BERTH.x) < 190 && z + OUT < 2400), pool() {} }); life.group.position.z = OUT; world.add(life.group); ends.push(life.end);
         const shine = halos(shines.length + sign.shines.length + 2), S0 = shines.length, S1 = S0 + sign.shines.length; world.add(shine.x); ends.push(shine.end);
 
         /* ---------- the student's pet comes along: the hall's own (js/hallCrew.js) ---------- */
         const key = new T.DirectionalLight("#FFD2A0", 3), fill = new T.HemisphereLight("#B9CBF2", "#8A6A5C", 1.5); key.position.set(SUN[0] * 500, SUN[1] * 500 + 120, SUN[2] * 500); scene.add(key, fill);
-        let F = null; const lay = () => { F = floor([...solid, ...(port ? blocks(running()) : [[DOCK.x, DOCK.z0 + 90, 76]])]); }, land = { open: (...a) => F.open(...a), stand: (...a) => F.stand(...a), slide: (...a) => F.slide(...a), way: (...a) => F.way(...a) }; lay();   // no walking past the chain on a day without a ferry, so the floor is laid again when that changes
+        let F = null; const trees = grown.filter(([k]) => tall(k)).map(([, x, z]) => [x, z, 13]), shut = LANES.flatMap((l) => [1, -1].map((s) => [l.x + s * 27, l.mouth, 30])), lay = () => { F = floor([...solid, ...(park.ready ? trees : shut), ...(port ? blocks(running()) : [[DOCK.x, DOCK.z0 + 90, 76]])]); }, land = { open: (...a) => F.open(...a), stand: (...a) => F.stand(...a), slide: (...a) => F.slide(...a), way: (...a) => F.way(...a) }; lay();   // no walking past the chain on a day without a ferry, so the floor is laid again when that changes, and when the lanes to the park open
         const home = toHall(-600, 170), crew = o.you ? makeCrew(T, { scene, calm, land, home: { x: home[0], z: home[1] }, C }) : null; if (crew) { ends.push(() => crew.end()); crew.shine(false); crew.dress(Object.assign({}, you, { sign: "" })); }
 
         /* ---------- one moment ---------- */
         let next = 0, minute = 0, was = null;
-        const near = (x, z) => { const l = [...lights, ...(said ? sign.lights : [])].map((q) => [...q, Math.hypot(q[0] - x, q[2] - z)]).sort((a, b) => a[4] - b[4]); for (let i = 0; i < LAMPS; i++) { const q = l[i]; if (q) { const [a, b] = toHall(q[0], q[2]); A.lampP.value[i].set(a, q[1], b); A.lampK.value[i] = q[3]; } else A.lampK.value[i] = 0; } };
+        const near = (x, z) => { const l = [...lights, ...park.lights, ...(said ? sign.lights : [])].map((q) => [...q, Math.hypot(q[0] - x, q[2] - z)]).sort((a, b) => a[4] - b[4]); for (let i = 0; i < LAMPS; i++) { const q = l[i]; if (q) { const [a, b] = toHall(q[0], q[2]); A.lampP.value[i].set(a, q[1], b); A.lampK.value[i] = q[3]; } else A.lampK.value[i] = 0; } };
         /** The soft lights in the air, seen from here. Right beside one it steps back, so it never washes the view out; and it stands a little nearer than its glass (the sixth number), so what it lights shines too. */
-        const glow = (x, y, z, t) => { const one = (i, a, b, c, s, v, off = 0) => { const d = Math.hypot(a - x, b - y, c - z) || 1, k = clamp((d - 30) / (s * 1.5), 0.1, 1), n = Math.min(off, d * 0.5) / d; shine.put(i, a + (x - a) * n, b + (y - b) * n, c + (z - c) * n, s * (0.35 + 0.65 * k), k < 1 ? mul(v, k) : v); }; shines.forEach((q, i) => one(i, ...q)); sign.shines.forEach((q, i) => (said ? one(S0 + i, ...q) : shine.put(S0 + i, 0, -9999, 0, 0, [0, 0, 0]))); const turn = calm ? 0.6 : 0.35 + 0.65 * Math.pow(Math.max(0, Math.cos(t * 0.35)), 8); one(S1, LIGHT.x, 679, LIGHT.z, 900 + 900 * turn, mul(WARM, 0.25 + 0.4 * turn), 60); if (port) { const [a, b, c, s, v] = port.lamp(); one(S1 + 1, a, b, c, s, v, 8); } };
+        const glow = (x, y, z, t) => { let put = shine.put; const one = (i, a, b, c, s, v, off = 0) => { const d = Math.hypot(a - x, b - y, c - z) || 1, k = clamp((d - 30) / (s * 1.5), 0.1, 1), n = Math.min(off, d * 0.5) / d; put(i, a + (x - a) * n, b + (y - b) * n, c + (z - c) * n, s * (0.35 + 0.65 * k), k < 1 ? mul(v, k) : v); }; shines.forEach((q, i) => one(i, ...q)); sign.shines.forEach((q, i) => (said ? one(S0 + i, ...q) : shine.put(S0 + i, 0, -9999, 0, 0, [0, 0, 0]))); const turn = calm ? 0.6 : 0.35 + 0.65 * Math.pow(Math.max(0, Math.cos(t * 0.35)), 8); one(S1, LIGHT.x, 679, LIGHT.z, 900 + 900 * turn, mul(WARM, 0.25 + 0.4 * turn), 60); if (port) { const [a, b, c, s, v] = port.lamp(); one(S1 + 1, a, b, c, s, v, 8); } if (glints && park.sight.park) { put = glints.put; park.shines.forEach((q, i) => one(i, ...q)); glints.done(); } };
         const opened = (at, id) => (Array.isArray(at.open) ? at.open.includes(id) : !!at.open && id === "town");
+        /** Behind the buildings only the park is drawn, in front of them only the town; at the lanes, and through them, some of both. */
+        const gone = {}; let soon = 0.6, from = true, redo = false; const sights = (x, z, here, above) => {
+            if (!park.look(x, z, here, above) && !redo) return; redo = false; const { town, park: p } = park.sight, b = p && park.ready; for (const [m, box, tall] of south) m.visible = town || park.townShows(box, tall); for (const m of yard) m.visible = p; if (port) port.group.visible = town; if (glints) glints.x.visible = b;
+            if (back.near !== b || from !== town) { back.near = b; from = town; plants.again(); }
+        };
         function tick(dt, t, P, at) {
-            const [x, z] = toTown(P.x, P.z), y = calm ? 0 : t, yaw = facing(P); next -= dt; if (next <= 0) { next = 0.12; near(x, z); } minute -= dt; if (minute <= 0) { minute = 1; keep(); }
-            glow(x, P.y, z, t); shine.done(); water.tick(dt, y, P, at); if (port) { port.tall(at.aspect < 1); port.tick(dt, y); } plants.through(!at.here); plants.update(y, { x, z, yaw }); S.flag.uniforms.wt.value = rank < 2 ? y : 0;
+            const [x, z] = toTown(P.x, P.z), y = calm ? 0 : t, yaw = facing(P); sights(x, z, !!at.here, P.y > 400 || !!at.all); park.tick(dt, calm); if (at.here && park.state === "" && (soon -= dt) <= 0) park.build(); next -= dt; if (next <= 0) { next = 0.12; near(x, z); } minute -= dt; if (minute <= 0) { minute = 1; keep(); }
+            glow(x, P.y, z, t); shine.done(); water.tick(dt, y, P, at); if (port) { port.tall(at.aspect < 1); port.tick(dt, y); } plants.through(!at.here); plants.update(y, P.y > 400 ? { x, z } : { x, z, yaw }); S.flag.uniforms.wt.value = rank < 2 ? y : 0;
             life.group.visible = !!at.here; if (at.here) { life.tick(dt, t, { x, z: z - OUT }, yaw); if (o.hear) for (const [sx, sz] of life.splashes()) o.hear("splash", clamp(1 - Math.hypot(sx - x, sz + OUT - z) / 700, 0.15, 1)); }
-            for (const id in holes) holes[id].visible = !!at.here && opened(at, id); house.arcade.forEach((m) => { m.visible = !!at.here || !opened(at, "town"); }); house.ward.forEach((m) => { m.visible = !!at.here || !opened(at, "ward"); });   // the building they look out of is not in the picture
+            for (const id in holes) holes[id].visible = !!at.here && opened(at, id); for (const [id, l] of [["town", house.arcade], ["ward", house.ward]]) { const no = !at.here && opened(at, id); if (no || gone[id]) l.forEach((m) => { m.visible = !no; }); if (gone[id] && !no) redo = true; gone[id] = no; }   // the building they look out of is not in the picture
             if (was !== !!at.here) { was = !!at.here; only.near(REACH[rank] * (was ? 1 : 0.4)); }   // through a doorway nobody makes out the brass and the rope
             if (crew) crew.step(dt, t, P, at.aspect, !at.here || !!at.inside || !!at.dock, { on: false, k: 0, len: 0, at: null }, null);
         }
         const dress = (q) => { const was = running(); you = Object.assign({}, you, q); if (crew) crew.dress(Object.assign({}, you, { sign: "" })); say(you.live); if (port && was !== running()) { port.set({ running: running() }); lay(); } };
         keep(); dress(o.you); banner.forEach((x) => { x.visible = !!said; });
-        const air = [sky.x, water.x, shine.x, life.group, ...away, ...banner, ...(port ? port.hide : [])]; await A.bake(o.ren, scene, world, air, rest);
-        const moves = new Set([life.group, water.x, sky.x, shine.x, plants.group, ...(port ? port.moves : [])]), only = onlySeen(T, { round: [SQUARE.x, SQUARE.z], cells: 64, grow: 6 }), below = (x) => { for (let q = x; q; q = q.parent) if (moves.has(q)) return true; return false; }; only.all(world, (x) => below(x) || Object.values(holes).includes(x)); only.near(REACH[rank]); ends.push(only.end);
+        const air = [park.gates, sky.x, water.x, shine.x, life.group, ...away, ...banner, ...(port ? port.hide : [])]; await A.bake(o.ren, scene, world, air, rest);
+        const moves = new Set([park.group, park.gates, life.group, water.x, sky.x, shine.x, plants.group, ...(port ? port.moves : [])]), only = onlySeen(T, { round: [SQUARE.x, SQUARE.z], cells: 64, grow: 6 }), below = (x) => { for (let q = x; q; q = q.parent) if (moves.has(q)) return true; return false; }; only.all(world, (x) => below(x) || Object.values(holes).includes(x)); only.near(REACH[rank]); ends.push(only.end);
         return {
-            scene, only, land, crew, tick, end, dress, port, sea: water, plants, /** The camera as the ferry leaves with them, k from 0 to 1, on the hall's map; null: all back at the dock. */ board: (k) => (port ? port.board(k) : null), stops: ROOMS.town.stops.filter((s) => sea || (s.id !== "ferry" && s.id !== "lob-ferry")),
+            scene, only, park, land, crew, tick, end, dress, port, sea: water, plants, /** The camera as the ferry leaves with them, k from 0 to 1, on the hall's map; null: all back at the dock. */ board: (k) => (port ? port.board(k) : null), stops: ROOMS.town.stops.filter((s) => sea || (s.id !== "ferry" && s.id !== "lob-ferry")),
             tier(k) { if (k === rank) return; rank = k; A.lvl.value = k; S.tier(k); was = null; water.tier(k); plants.setQuality(LV[k]); if (port) port.tier(k); },
             /** How far the light is down, for the walk in at a door. */
             dim(k) { A.dim.value = 1 - 0.55 * k; }, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
             under(hx, hz) { const [x, z] = toTown(hx, hz); return port && onDock(x, z) && z > DOCK.z0 + 30 ? "wood" : Q.underfoot(x, z); },
-            info: () => ({ live: said, minute: told, walk: running(), solids: solid.length, pet: crew ? crew.info() : null }),
+            info: () => ({ live: said, minute: told, walk: running(), solids: solid.length, pet: crew ? crew.info() : null, park: park.info() }),
         };
     } catch (e) { end(); throw e; }
 }
 /** Only what a painted shape needs, so shapes from both kits of tools can be joined. */
 const plain = (g) => ({ p: g.p, n: g.n, c: g.c, t: g.t, i: g.i });
-/** A joined shape in n parts, each triangle where pick(x, y, z) of its middle says. */
-function cut(g, n, pick) {
-    const V = g.p.length / 3, to = Array.from({ length: n }, () => ({ i: [], at: new Map() })); for (let t = 0; t < g.i.length; t += 3) { const m = [0, 0, 0]; for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) m[a] += g.p[g.i[t + k] * 3 + a] / 3; const q = to[pick(...m)]; for (let k = 0; k < 3; k++) { const v = g.i[t + k]; let at = q.at.get(v); if (at === undefined) q.at.set(v, (at = q.at.size)); q.i.push(at); } }
-    return to.filter((q) => q.i.length).map((q) => { const o = { ...g, i: new Uint32Array(q.i) }, from = [...q.at.keys()]; for (const key of Object.keys(g)) { const a = g[key]; if (key === "i" || !ArrayBuffer.isView(a) || a.length % V) continue; const w = a.length / V, b = new a.constructor(from.length * w); from.forEach((v, j) => { for (let c = 0; c < w; c++) b[j * w + c] = a[v * w + c]; }); o[key] = b; } return o; });
-}
 const size = ({ p }) => { const a = [Infinity, Infinity, Infinity], b = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < p.length; i++) { a[i % 3] = Math.min(a[i % 3], p[i]); b[i % 3] = Math.max(b[i % 3], p[i]); } return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
