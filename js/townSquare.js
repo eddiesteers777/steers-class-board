@@ -49,8 +49,8 @@ export function art(names, { sea = true } = {}) {
         g.fillStyle = "#8A6A48"; if (sea) g.fillRect(X(-DOCK.w), Y(DOCK.z0), DOCK.w * 2 * k, (DOCK.z1 - DOCK.z0) * k);
         box({ ...BAYBOX, z1: ARCADEBOX.z0 + 20 }, "#2F5CA8"); box(ARCADEBOX, "#2F5CA8"); box(WARDBOX, "#7B5BD0"); g.fillStyle = "#081B45"; g.beginPath(); g.arc(X(BOWED.x), Y(BOWED.z), BOWED.r * k, 0, TAU); g.fill(); g.strokeStyle = "#FFF6DF"; g.lineWidth = 2; g.stroke();
         g.textAlign = "center"; g.textBaseline = "middle"; const say = (t, x, z, s = 21, c = "#FFFFFF") => { g.font = "800 " + s + "px " + FT; g.lineJoin = "round"; g.strokeStyle = "rgba(8,27,69,.85)"; g.lineWidth = 5; g.strokeText(t, X(x), Y(z)); g.fillStyle = c; g.fillText(t, X(x), Y(z)); };
-        say("Arcade", (ARCADEBOX.x0 + ARCADEBOX.x1) / 2, 170, 38); say("Wardrobe", 1000, 570, 32); say("Main", 0, -620, 34); say("Lobby", 0, -370, 34); if (sea) say("Ferry", 330, 1060, 32);
-        { const x = X(MAPPOST.x), y = Y(MAPPOST.z); g.fillStyle = "#E2432F"; g.strokeStyle = "#FFFFFF"; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y - 13, 9, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(x, y + 4); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(x, y - 13, 3.4, 0, TAU); g.fill(); say("You are here", 0, 480, 30, "#FFE08A"); }
+        say("Arcade", (ARCADEBOX.x0 + ARCADEBOX.x1) / 2, 170, 38); say("Wardrobe", 1010, WARDBOX.z0 - 100, 25); say("Main", 0, -620, 34); say("Lobby", 0, -370, 34); if (sea) say("Ferry", 330, 1060, 32);
+        { const x = X(MAPPOST.x), y = Y(MAPPOST.z); g.fillStyle = "#E2432F"; g.strokeStyle = "#FFFFFF"; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y - 13, 9, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(x, y + 4); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(x, y - 13, 3.4, 0, TAU); g.fill(); say("You are here", 0, 480, 28, "#FFE08A"); }
     });
     uv.title = signArt(names, 420, 74, "Town map", { glow: null, ink: "#F2B33D", size: 0.74 });
     // the arms of the way sign: which way each points is worked out from where it stands
