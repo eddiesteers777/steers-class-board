@@ -22,28 +22,28 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, place, bag } from "./coastSkin.js?v=2";
 import { CEDAR, GREY, POST, IRON, BRASS, ROPE, WARM, CREAM, dice, timber, bent, lights as bulbs, lantern, gateway } from "./coastWalk.js?v=4";
-import { DOCK, BERTH, SEA } from "./harborPlan.js?v=1";
+import { DOCK, BERTH, SEA, BOOTH, ARCHWAYS, CHAINED } from "./harborPlan.js?v=1";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN } = G;
 const WHITE = rgb("#EDE8DE"), NAVY = mul(rgb("#1E3E7E"), 0.85), INK = mul(rgb("#1E3E7E"), 0.5), AMBER = rgb("#E3A32B"), ROOF = rgb("#4A5470"), GOLD = rgb("#F2B33D"), GLASSY = tint(WARM, CREAM, 0.4);
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', CLOTH = ["#E3A32B", "#5FA4DC", "#E2584C", "#3DB277", "#8F74E0", "#F4F1EA"].map(rgb);
 
 /* ---------- places ---------- */
-const HW = DOCK.w / 2, Z0 = DOCK.from.z, Z1 = DOCK.to.z, SIDE = { x0: -158, x1: -HW, z0: 930, z1: 1030 };   // the kiosk's own deck
+const HW = DOCK.w, Z0 = DOCK.z0, Z1 = DOCK.z1, KZ = BOOTH.z, SIDE = { x0: -HW - 98, x1: -HW, z0: KZ - 50, z1: KZ + 50 };   // the kiosk's own deck
 /** The arches stand on the boards, not beside them: the ferry lies too close on that side for a post out there. */
-const ARCH = { z: [1046, 1140], w: 53 };
-const YAW = 125, KF = turned(WORLD, [0, YAW, 0]), KO = [DOCK.kiosk.x, 0, DOCK.kiosk.z];
+const ARCH = { z: ARCHWAYS, w: HW - 7 };
+const YAW = 125, KF = turned(WORLD, [0, YAW, 0]), KO = [BOOTH.x, 0, BOOTH.z];
 export const KIOSK = { x: KO[0], z: KO[2], yaw: YAW * D2R, at: { x: KO[0] + KF[2][0] * 60, z: KO[2] + KF[2][2] * 60 } };
 /** The gangway: from the dock's edge down onto the ferry's deck (30 above its waterline), through the gate in its rail. */
 export const GANG = { x0: HW - 3, y0: 1.6, x1: BERTH.x - 17, y1: SEA + 30 + 1.8, z: BERTH.z, half: 15 };
-export const BOARD = { x: 38, z: BERTH.z, r: 26 }, CHAIN = { z: ARCH.z[1] };
+export const BOARD = { x: 38, z: BERTH.z, r: 26 }, CHAIN = { z: CHAINED };
 
 export const onDock = (x, z, pad = 0) => (Math.abs(x) <= HW + 3 + pad && z >= Z0 - pad && z <= Z1 + 6 + pad) || (x >= SIDE.x0 - 4 - pad && x <= SIDE.x1 + pad && z >= SIDE.z0 - 4 - pad && z <= SIDE.z1 + 4 + pad);
 export function walls(running = true) {
     const by = 14, end = running ? Z1 - by - 4 : CHAIN.z - 26;
     return { floors: [{ x0: -HW + by, x1: HW - by, z0: Z0, z1: end }, { x0: SIDE.x0 + by + 4, x1: -HW + by, z0: SIDE.z0 + by + 4, z1: SIDE.z1 - by - 4 }],
-        solids: [[KIOSK.x, KIOSK.z, 40], ...ARCH.z.flatMap((z) => [[ARCH.w, z, 9], [-ARCH.w, z, 9]]), ...BITTS.map(([x, z]) => [x, z, 8]), [DOCK.gate.x + HW + 32, DOCK.gate.z, 13], [DOCK.gate.x - HW - 32, DOCK.gate.z, 13]] };
+        solids: [[KIOSK.x, KIOSK.z, 40], ...ARCH.z.flatMap((z) => [[ARCH.w, z, 9], [-ARCH.w, z, 9]]), ...BITTS.map(([x, z]) => [x, z, 8]), [DOCK.x + HW + 32, DOCK.gate, 13], [DOCK.x - HW - 32, DOCK.gate, 13]] };
 }
-const BITTS = [[HW - 9, 1168]];
+const BITTS = [[HW - 11, BERTH.z + 46], [HW - 11, BERTH.z - 116]];
 export function open(x, z, running = true, me = 14) { const w = walls(running); return w.floors.some((f) => x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1) && w.solids.every(([a, b, r]) => Math.hypot(x - a, z - b) >= r + me); }
 
 /* ---------- small makers ---------- */
@@ -88,16 +88,16 @@ function build(level, uv) {
     /* the dock: boards, the long timbers under them, pilings with braces between, a face along each edge */
     boards(-HW, HW, Z0, Z1); for (const s of [1, 0, -1]) timber(f, [s * (HW - 9), -9.4, Z0], [s * (HW - 9), -9.4, Z1], 3.4, 5.6, mul(POST, 0.7), 0, { ends: false });
     for (const s of [1, -1]) timber(f, [s * (HW - 1), -7, Z0 + 20], [s * (HW - 1), -7, Z1], 1.6, 3.6, mul(POST, 0.92), 0, { ends: false });
-    for (let i = 0; i < 6; i++) { const z = 936 + i * 59.6; for (const s of [1, -1]) piling(s * (HW - 9), z, -13); timber(f, [HW - 9, -17, z], [9 - HW, -17, z], 3.4, 3.4, mul(POST, 0.66), 0); timber(f, [HW - 9, -18, z + 3], [9 - HW, SEA + 5, z + 3], 1.6, 3, mul(POST, 0.62), 0); timber(f, [9 - HW, -18, z - 3], [HW - 9, SEA + 5, z - 3], 1.6, 3, mul(POST, 0.56), 0); }
+    for (let i = 0; i < 8; i++) { const z = Z0 + 26 + i * 58; for (const s of [1, -1]) piling(s * (HW - 9), z, -13); timber(f, [HW - 9, -17, z], [9 - HW, -17, z], 3.4, 3.4, mul(POST, 0.66), 0); timber(f, [HW - 9, -18, z + 3], [9 - HW, SEA + 5, z + 3], 1.6, 3, mul(POST, 0.62), 0); timber(f, [9 - HW, -18, z - 3], [HW - 9, SEA + 5, z - 3], 1.6, 3, mul(POST, 0.56), 0); }
     f.beam([0, -4.5, Z1 + 3], WORLD, [HW + 2, 4.5, 3], mul(POST, 0.86), low ? 0 : 0.6);
     /* the kiosk's deck */
-    boards(SIDE.x0, SIDE.x1 - 3.4, SIDE.z0, SIDE.z1, true); for (const z of [SIDE.z0 + 7, 980, SIDE.z1 - 7]) { timber(f, [SIDE.x0 + 2, -7.6, z], [SIDE.x1, -7.6, z], 3.2, 4.2, mul(POST, 0.72), 0); for (const x of z === 980 ? [SIDE.x0 + 9] : [SIDE.x0 + 9, SIDE.x1 - 18]) piling(x, z, -11, 5.2); }
-    for (const z of [SIDE.z0 - 1.6, SIDE.z1 + 1.6]) f.beam([(SIDE.x0 + SIDE.x1) / 2, -4.6, z], WORLD, [(SIDE.x1 - SIDE.x0) / 2, 4.4, 1.6], mul(POST, 0.88), low ? 0 : 0.5); f.beam([SIDE.x0 - 1.6, -4.6, 980], WORLD, [1.6, 4.4, 53], mul(POST, 0.88), low ? 0 : 0.5);
+    boards(SIDE.x0, SIDE.x1 - 3.4, SIDE.z0, SIDE.z1, true); for (const z of [SIDE.z0 + 7, KZ, SIDE.z1 - 7]) { timber(f, [SIDE.x0 + 2, -7.6, z], [SIDE.x1, -7.6, z], 3.2, 4.2, mul(POST, 0.72), 0); for (const x of z === KZ ? [SIDE.x0 + 9] : [SIDE.x0 + 9, SIDE.x1 - 18]) piling(x, z, -11, 5.2); }
+    for (const z of [SIDE.z0 - 1.6, SIDE.z1 + 1.6]) f.beam([(SIDE.x0 + SIDE.x1) / 2, -4.6, z], WORLD, [(SIDE.x1 - SIDE.x0) / 2, 4.4, 1.6], mul(POST, 0.88), low ? 0 : 0.5); f.beam([SIDE.x0 - 1.6, -4.6, KZ], WORLD, [1.6, 4.4, 53], mul(POST, 0.88), low ? 0 : 0.5);
     /* rails: open at the gangway and where the kiosk's deck joins on, and swung out to the gateway's posts at the land end */
-    const X = HW + 1, xr = 90, SW = SIDE.x0 + 3; rail([xr, 902], [X, 934], { light: false, ends: [false, true] }); rail([X, 934], [X, GANG.z - 21], { ends: [false, true] }); rail([X, Z1], [-X, Z1]); rail([-X, Z1], [-X, SIDE.z1 - 2], { ends: [false, true] });
-    rail([-X, SIDE.z1 - 2], [SW, SIDE.z1 - 2], { light: false, ends: [false, true], gap: 48 }); rail([SW, SIDE.z1 - 2], [SW, SIDE.z0 + 2], { light: false, ends: [false, true], gap: 50 }); rail([SW, SIDE.z0 + 2], [-xr, SIDE.z0 + 2], { light: false, ends: [false, true], gap: 76 }); rail([-xr, SIDE.z0 + 2], [-xr, 902], { light: false, ends: [false, false] });
+    const X = HW + 1, xr = 90, SW = SIDE.x0 + 3; rail([xr, DOCK.gate + 2], [X, DOCK.gate + 34], { light: false, ends: [false, true] }); rail([X, DOCK.gate + 34], [X, GANG.z - 21], { ends: [false, true] }); rail([X, GANG.z + 21], [X, Z1], { gap: 40, ends: [true, false] }); rail([X, Z1], [-X, Z1]); rail([-X, Z1], [-X, SIDE.z1 - 2], { ends: [false, true] });
+    rail([-X, SIDE.z1 - 2], [SW, SIDE.z1 - 2], { light: false, ends: [false, true], gap: 48 }); rail([SW, SIDE.z1 - 2], [SW, SIDE.z0 + 2], { light: false, ends: [false, true], gap: 50 }); rail([SW, SIDE.z0 + 2], [-xr, SIDE.z0 + 2], { light: false, ends: [false, true], gap: 76 }); rail([-xr, SIDE.z0 + 2], [-xr, DOCK.gate + 2], { light: false, ends: [false, false] });
     /* the gateway: the way out on the side a student sees from town, the way home on the other */
-    { const g = bag(), gw = gateway(g, NONE, HW + 6), o = [DOCK.gate.x, 0, DOCK.gate.z]; [uv.home, uv.out].forEach((u, s) => [[u.u0, u.v0], [u.u1, u.v0], [u.u1, u.v1], [u.u0, u.v1]].forEach((p, j) => { gw.face.t[(s * 4 + j) * 2] = p[0]; gw.face.t[(s * 4 + j) * 2 + 1] = p[1]; }));
+    { const g = bag(), gw = gateway(g, NONE, HW + 6), o = [DOCK.x, 0, DOCK.gate]; [uv.home, uv.out].forEach((u, s) => [[u.u0, u.v0], [u.u1, u.v0], [u.u1, u.v1], [u.u0, u.v1]].forEach((p, j) => { gw.face.t[(s * 4 + j) * 2] = p[0]; gw.face.t[(s * 4 + j) * 2 + 1] = p[1]; }));
         // gateway() makes its bulbs' wire and brass in the same bag as its timbers: rope and metal go with the fine things
         for (const x of g.by.solid) (Math.round(x.k[2]) === 9 ? fine : b).by.solid.push(place(x, o)); g.by.lamp.forEach((x) => { const pane = x.c[0] === 1 && x.c[2] === 1; b.by.lamp.push(G.place(pane ? warm(x) : x, o)); }); faces.push(place(gw.face, o)); gw.lamps.forEach(([x, y, z]) => shines.push([o[0] + x, y, o[2] + z, 60, mul(GOLD, 0.26), 27])); lit.push([o[0], 118, o[2] + 14, 0.4]);
         foam.push(...[1, -1].map((s) => tube([[s * (HW + 32), SEA - 30, o[2]], [s * (HW + 32), SEA + 30, o[2]]], 9, POST, { nu: 8, nv: 3, caps: false }))); }
@@ -119,7 +119,7 @@ function build(level, uv) {
 
     /* the berth: an iron bollard, a coil of rope, a life ring on the far rail */
     for (const [x, z] of BITTS) b.put("metal", round(() => lathe([x, 0, z], [[7, 0], [7, 2.4], [5.2, 4], [4.6, 13], [7.6, 16], [7.8, 19], [6, 21], [0, 21.8]], mul(IRON, 1.1), { nu: low ? 9 : 14 })));
-    for (let i = 0; i < (low ? 2 : 4); i++) fine.put("rope", ring([-40, 1.6 + i * 2.4, 1204], WORLD, 10.5 - i * 0.9, 1.5, ROPE, { nu: 5, nv: 20 })); { const o = [-HW + 5.5, 24, 1098], F = [[0, 0, 1], [1, 0, 0], [0, 1, 0]]; b.put("paint", round(() => ring(o, F, 10.4, 3, (u, v) => (Math.floor(v * 8 + 0.001) % 2 ? rgb("#D8492F") : rgb("#F4F7FB")), { nu: low ? 5 : 7, nv: low ? 16 : 24 }))); fine.put("rope", ring(o, F, 14, 0.6, ROPE, { nu: 4, nv: 20 })); }
+    for (let i = 0; i < (low ? 2 : 4); i++) fine.put("rope", ring([-40, 1.6 + i * 2.4, Z1 - 30], WORLD, 10.5 - i * 0.9, 1.5, ROPE, { nu: 5, nv: 20 })); { const o = [-HW + 5.5, 24, BERTH.z + 40], F = [[0, 0, 1], [1, 0, 0], [0, 1, 0]]; b.put("paint", round(() => ring(o, F, 10.4, 3, (u, v) => (Math.floor(v * 8 + 0.001) % 2 ? rgb("#D8492F") : rgb("#F4F7FB")), { nu: low ? 5 : 7, nv: low ? 16 : 24 }))); fine.put("rope", ring(o, F, 14, 0.6, ROPE, { nu: 4, nv: 20 })); }
 
     /* the ticket kiosk, made facing +z with its middle at 0, 0, then turned and stood on its deck */
     const k = bag(), kf = bag(), kfaces = [], K = (list) => list.map((g) => place(g, KO, KF)), W = 32, D = 26, H = 132, Y = 58;
@@ -147,8 +147,8 @@ function build(level, uv) {
         k.put("paint", p); k.put("wood", wood); b.by.solid.push(...K(k.by.solid)); b.by.lamp.push(...k.by.lamp.map((g) => G.place(g, KO, KF))); fine.by.solid.push(...K(kf.by.solid)); faces.push(...kfaces.map((g) => place(g, KO, KF)));
         const P = (x, y, z) => G.at(KO, KF, x, y, z); shines.push([...P(0, 170, 34), 150, mul(GOLD, 0.15), 0], [...P(0, 92, 24), 90, mul(WARM, 0.16), 6], ...[1, -1].map((s) => [...P(s * (W + 7), 111, D + 8), 44, mul(WARM, 0.28), 20])); lit.push([...P(0, 100, 44), 0.6]); }
 
-    /* the mooring lines, over the ferry's side and down to its deck: from the bollard, and from the dock's corner post. Tied up whether it is running or not */
-    const lines = () => [[...BITTS[0], [74, 3.6, BERTH.z - 84], [80, -14.6, BERTH.z - 82], 11], [HW + 1, Z1, [78, 6, BERTH.z + 72], [90, -12, BERTH.z + 74], 14.4]].flatMap(([x, z, cap, end, y]) => [tube(sag([x + 4, y + 5, z], cap, 1.2), 1.2, ROPE, { nu: 5, nv: 8, caps: false }), tube([cap, [cap[0] + 3, cap[1] - 1, cap[2]], end], 1.2, ROPE, { nu: 5, nv: 7, caps: false }), ...[0, 1, 2].map((j) => ring([x, y + j * 2.4, z], WORLD, 5.9, 1.2, ROPE, { nu: 5, nv: 14 }))]);
+    /* the mooring lines, over the ferry's side and down to its deck: from the two bollards. Tied up whether it is running or not */
+    const lines = () => [[...BITTS[0], [BERTH.x - 37, 5, BERTH.z + 72], [BERTH.x - 27, -13, BERTH.z + 74], 11], [...BITTS[1], [BERTH.x - 41, 3.6, BERTH.z - 84], [BERTH.x - 35, -14.6, BERTH.z - 82], 11]].flatMap(([x, z, cap, end, y]) => [tube(sag([x + 4, y + 5, z], cap, 1.2), 1.2, ROPE, { nu: 5, nv: 8, caps: false }), tube([cap, [cap[0] + 3, cap[1] - 1, cap[2]], end], 1.2, ROPE, { nu: 5, nv: 7, caps: false }), ...[0, 1, 2].map((j) => ring([x, y + j * 2.4, z], WORLD, 5.9, 1.2, ROPE, { nu: 5, nv: 14 }))]);
     /* the gangway: a ramp with cleats to walk on, brass posts, rope to hold */
     const go = bag(); { const g = flat(), A = [GANG.x0, GANG.y0, GANG.z], B = [GANG.x1, GANG.y1, GANG.z], at = (t, y, z) => [mixN(A[0], B[0], t), mixN(A[1], B[1], t) + y, GANG.z + z], n = 5, w = (2 * GANG.half) / n; for (let i = 0; i < n; i++) timber(g, at(0, 0, -GANG.half + (i + 0.5) * w), at(1, 0, -GANG.half + (i + 0.5) * w), w / 2 - 0.2, 1, mul(worn(r), 1.08), low ? 0 : 0.4); for (const s of [1, -1]) timber(g, at(0, -0.2, s * (GANG.half + 1)), at(1, -0.2, s * (GANG.half + 1)), 1.2, 2.1, mul(POST, 0.95), low ? 0 : 0.4);
         const slope = Math.atan2(A[1] - B[1], B[0] - A[0]) / D2R, F = turned(WORLD, [0, 0, -slope]); for (let i = 0; i < 6; i++) g.beam(at((i + 0.8) / 6.6, 1.5, 0), F, [0.9, 0.7, GANG.half - 1], mul(CEDAR, 0.62), 0); go.put("wood", g); const m = flat(); m.beam([GANG.x0 - 3.4, 0.55, GANG.z], WORLD, [4.4, 0.45, GANG.half], mul(IRON, 1.4), 0); go.put("metal", m);
