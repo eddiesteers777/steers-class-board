@@ -57,7 +57,7 @@ export function mountTable(U, m0) {
         const k = R.game(S0()); dv = k.plies.length; requestAnimationFrame(() => face && face.jump(k.pos)); last = dv ? line(k.plies[dv - 1], dv > 1 ? k.plies[dv - 2].pos : k.start) : ""; thS.dataset.k = "";
         for (const [e, s] of [[meD, S0().me], [thD, 1 - S0().me]]) e.className = "tbdot " + g + " s" + s;
     }
-    const line = (p, was) => (p.seat === S0().me ? "You: " : foe.nm + ": ") + R.words(g, was, p.m).replace(/^./, (c) => c.toLowerCase());
+    const line = (p, was) => { const own = p.seat === S0().me, w = R.words(g, was, p.m).replace(/^./, (c) => c.toLowerCase()), verb = /^(castles|jumps|moves|drops|draws|passes|plays)/.test(w); return (own ? "You" : foe.nm) + (verb ? " " : ": ") + (own && verb ? w.replace(/\bpasses\b/, "pass").replace(/\b(castle|jump|move|drop|draw|play|name)s\b/g, "$1") : w); };
 
     /* ---------- moves, one after another ---------- */
     async function pump() {
@@ -71,7 +71,7 @@ export function mountTable(U, m0) {
         if (!vs && !aiT) aiT = setTimeout(() => { aiT = 0; if (dead || S0().ov || my()) return; const i = R.answer(S0()); G.happen(["c", i]); pump(); }, quiet ? 250 : 550);
     }
     function play(i) { if (busy || G.over || G.paused() || !my()) return; const r = G.happen(["t", i]); if (!r) { if (S0().tu < 1) { U.sfx("tap"); say("Answer one to earn " + turns(R.PER) + "."); bump(ask); face.let(Z.moves(R.game(S0()).pos)); } return; } tell(); pump(); }
-    function clue() { if (!my() || busy || G.asking || S0().ht < 1) return; const r = G.happen(["h"]); if (!r) return; const mv = Z.moves(R.game(S0()).pos)[r.i]; face.hint(mv); U.sfx("bonus"); say("Try this: " + R.words(g, R.game(S0()).pos, mv).replace(/^./, (c) => c.toLowerCase()) + "."); paint(); }
+    function clue() { if (!my() || busy || G.asking || S0().ht < 1) return; const r = G.happen(["h"]); if (!r) return; const mv = Z.moves(R.game(S0()).pos)[r.i]; face.hint(mv); U.sfx("bonus"); say("Try this: " + (R.words(g, R.game(S0()).pos, mv).replace(/^./, (c) => c.toLowerCase())).replace(/^passes/, "pass").replace(/\b(castle|jump|move|drop|draw|play|name)s\b/g, "$1") + "."); paint(); }
 
     /* ---------- a classmate ---------- */
     /** What the room should hear: my list, and whether I am waiting for theirs. */
