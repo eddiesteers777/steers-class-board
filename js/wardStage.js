@@ -5,7 +5,7 @@ import * as G from "./shape3d.js?v=2";
 import { geo, starPts } from "./kid3d.js?v=5";
 import { bulb } from "./hallShapes.js?v=3";
 import { neon } from "./hallSigns.js?v=13";
-import { shade } from "./hallPlace.js?v=18";
+import { shade } from "./hallPlace.js?v=19";
 import { W, GLASS } from "./hallStops.js?v=13";
 const { D2R, TAU, WORLD, rgb, tint, mul, light, lathe, ring, tube, surf, frameOf, mixN, smooth } = G, ST = W.STAGE;
 /** How far out the turning plate goes, and the step round the stage. LAMP: how high the ring of bulbs hangs, over everybody's head from every side. */

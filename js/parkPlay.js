@@ -74,7 +74,7 @@ export function mountPark(U, m) {
     async function open(flat) {
         const c = canvas = el("canvas", "pkcanvas"); c.tabIndex = g === "field" ? 0 : -1; if (g === "field") { c.setAttribute("role", "application"); c.setAttribute("aria-label", "The field. Arrow keys move the marker, Enter sends the runner there."); field(c); } else c.setAttribute("aria-hidden", "true"); view.querySelectorAll("canvas").forEach((x) => x.remove()); view.prepend(c);
         const lost = () => { if (dead || shut) return; const x = stage; stage = null; people.clear(); if (x) try { x.end(); } catch (e) { /* gone */ } turn++; jobs.clear(); open(true); };
-        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=8"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=6"); s = X.openPark(c, g); }
+        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=9"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=6"); s = X.openPark(c, g); }
         if (dead) { if (s) s.end(); return; } stage = s; root_.classList.remove("wait"); root_.classList.toggle("flat", s.kind === "2d"); fit(); ticks(); set();
     }
 

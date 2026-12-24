@@ -24,10 +24,10 @@ import { flat, sheet, stand } from "./hallKit.js?v=5";
 import { sweep, face, edge, along, bulb } from "./hallShapes.js?v=3";
 import { makeDoors, porch, HALF, HIGH } from "./hallDoors.js?v=12";
 import { neonLogo, lights } from "./hallSigns.js?v=13";
-import { grid, shade } from "./hallPlace.js?v=18";
+import { grid, shade } from "./hallPlace.js?v=19";
 import { makeThing } from "./pets3d.js?v=4";
-import { BAYS, LOBBY, COLUMNS, SIDE, CORNER, outside } from "./townMap.js?v=7";
-import { VIEW, SUNWAY, townShape, sunOn } from "./lobbyView.js?v=7";
+import { BAYS, LOBBY, COLUMNS, SIDE, CORNER, outside } from "./townMap.js?v=8";
+import { VIEW, SUNWAY, townShape, sunOn } from "./lobbyView.js?v=8";
 import { makeDesk } from "./lobbyDesk.js?v=7";
 import { paintAgenda, AW, AH } from "./lobbyBoard.js?v=1";
 const { rgb, tint, light, dark, tube, lathe, mul, merge, D2R, TAU, smooth, clamp, mixN } = G;
@@ -129,7 +129,7 @@ export async function openLobby(canvas, o) {
     { const pale = rgb("#E6DECB"); for (const d of COLUMNS.at) { const a = d * D2R, x = COLUMNS.r * Math.sin(a), z = -COLUMNS.r * Math.cos(a), t = COLUMNS.thick; put("cloth", lathe([x, 0, z], [[t + 6, 0], [t + 6, 10], [t, 16], [t * 0.86, 388], [t + 5, 396], [t + 5, 410]], pale, { nu: 12 })); }
         const f = flat(), n = 28, e = 74, P = (d, r, y) => [r * Math.sin(d * D2R), y, -r * Math.cos(d * D2R)]; for (let i = 0; i < n; i++) { const a = -e + (2 * e * i) / n, b = -e + (2 * e * (i + 1)) / n, m = ((a + b) / 2) * D2R; f.quad(P(a, 540, 410), P(b, 540, 410), P(b, 662, 410), P(a, 662, 410), rgb("#A9C8E2"), { out: [0, -1, 0] }); f.quad(P(a, 652, 398), P(b, 652, 398), P(b, 652, 424), P(a, 652, 424), pale, { out: [-Math.sin(m), 0, Math.cos(m)] }); } put("cloth", f);
         for (const b of BAYS) if (isDoor(b)) { const K = kit(b), q = flat(); q.quad([-78, -0.6, -150], [78, -0.6, -150], [78, -0.6, IN + 0.5], [-78, -0.6, IN + 0.5], rgb("#A79C88"), { out: [0, 1, 0] }); K.put("cloth", q); } }
-    const town = await (async () => { const g = geo(T, townShape()); let m; try { const im = new Image(); im.src = new URL("../art/harbor/lobbyview.webp?v=1", import.meta.url).href; await im.decode(); const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; ends.push(() => t.dispose()); m = new T.MeshBasicMaterial({ map: t, toneMapped: false, side: T.DoubleSide }); } catch (e) { m = new T.MeshBasicMaterial({ color: 0x8fb4de, side: T.DoubleSide }); }   // no picture: a plain evening sky
+    const town = await (async () => { const g = geo(T, townShape()); let m; try { const im = new Image(); im.src = new URL("../art/harbor/lobbyview.webp?v=2", import.meta.url).href; await im.decode(); const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; ends.push(() => t.dispose()); m = new T.MeshBasicMaterial({ map: t, toneMapped: false, side: T.DoubleSide }); } catch (e) { m = new T.MeshBasicMaterial({ color: 0x8fb4de, side: T.DoubleSide }); }   // no picture: a plain evening sky
         const q = new T.Mesh(g, m); q.frustumCulled = false; q.renderOrder = -5; scene.add(q); return q; })(); await breathe();
     // the sun comes in through the window that faces it, bars and all
     for (const b of BAYS) if (b.kind === "window") { const K = kit(b), [y0, y1, w] = TALL, h = w / 2, X = [-h, -h / 3, h / 3, h], Y = [y0, y0 + (y1 - y0) * 0.3, y0 + (y1 - y0) * 0.72, y1], panes = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) panes.push([X[i] + 1.4, X[i + 1] - 1.4, Y[j] + 1.5, Y[j + 1] - 1.5]);
