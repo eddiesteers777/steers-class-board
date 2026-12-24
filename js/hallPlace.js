@@ -160,7 +160,7 @@ export function makePlaces(T, o) {
         /** The right wall, with the openings into the rooms (js/hallStops.js BAYS), and the rooms themselves: each with its own color round the opening, along its walls, over its lamp and round its rug. */
         function bays() {
             const W0 = X + WALL; for (const [lo, hi] of rightWall()) {
-                if (hi - lo >= 90) { wall((u, y, d) => [X - d, y, u], lo, hi, RIB.filter((z) => z > lo + 30 && z < hi - 30)); continue; }
+                if (hi - lo >= 90) { wall((u, y, d) => [X - d, y, u], lo, hi, hi - lo < 150 ? [] : RIB.filter((z) => z > lo + 30 && z < hi - 30)); continue; }
                 const f = flat(); f.box(X, 0, lo, W0, TOP, hi, [dark(face, 0.7), face]); f.box(X - 5, 0, lo, X, 13, hi, trim); put("cloth", f.done());   // the pier between two openings
             }
             for (const b of BAYS) {
