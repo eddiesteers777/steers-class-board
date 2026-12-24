@@ -4,9 +4,9 @@
    A Big Question fills the screen while it is on; then the answer, and how many got it. Never who missed.
    js/arenaLive.js loads it only for a Lighthouse Defense game and hands it the scoreboard. Nothing is asked of the database.
 ========================================== */
-import * as R from "./coveCore.js?v=1";
-import * as S from "./coveSim.js?v=1";
-import * as D from "./coveDraw.js?v=1";
+import * as R from "./coveCore.js?v=2";
+import * as S from "./coveSim.js?v=2";
+import * as D from "./coveDraw.js?v=2";
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, SHOT_S = 16;
 let V = null;   // the picture, kept while the board redraws round it

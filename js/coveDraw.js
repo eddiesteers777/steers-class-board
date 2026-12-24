@@ -6,9 +6,9 @@
    Green balloons are above zero and wear stripes that run up; red ones are below, wear bands that run across, and keep their minus
    sign: color is never the only clue.
 ========================================== */
-import * as MAP from "./coveMap.js?v=1";
-import { THINGS, FLY } from "./coveArt.js?v=1";
-import { TOWERS, statOf, numText, sizeOf, RAD } from "./coveSim.js?v=1";
+import * as MAP from "./coveMap.js?v=2";
+import { THINGS, FLY } from "./coveArt.js?v=2";
+import { TOWERS, statOf, numText, sizeOf, RAD } from "./coveSim.js?v=2";
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), FONT = '"Instrument Sans",system-ui,sans-serif', EX = 220, EY = 80;
 export const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

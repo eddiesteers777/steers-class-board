@@ -24,14 +24,14 @@
    Rounds (Dec 23, js/steadRounds.js): any of these three as one round of a longer game. The game plays the same; its score is out of
    100 (s.of, s.ct), and what a right answer builds on the class tower (gain) stays as it was.
 ========================================== */
-import * as K from "./wickCore.js?v=5";
-import { rnd } from "./arenaCore.js?v=7";
+import * as K from "./wickCore.js?v=6";
+import { rnd } from "./arenaCore.js?v=8";
 import { ID, BLOCKS } from "./steadBlocks.js?v=2";
-import * as BP from "./steadPrints.js?v=7";
-import * as BT from "./steadBattle.js?v=6";
-import * as RD from "./steadRounds.js?v=5";
-export { KINDS, KEYS, kindsFor, kindsOf, stdOf, task, inWords, asks } from "./steadPrints.js?v=7";
-export { hide, show, nowQ, pack, unpack, answersBy, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=5";
+import * as BP from "./steadPrints.js?v=8";
+import * as BT from "./steadBattle.js?v=7";
+import * as RD from "./steadRounds.js?v=6";
+export { KINDS, KEYS, kindsFor, kindsOf, stdOf, task, inWords, asks } from "./steadPrints.js?v=8";
+export { hide, show, nowQ, pack, unpack, answersBy, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=6";
 
 export const SIZE = [24, 28, 34, 42], AGAIN = 12;          // blocks in a crate: a right answer; 3, 6 and 10 in a row; and a question they had missed before
 export const PLAN_START = 16, PLAN_ADD = 14, PLAN_AGAIN = 7;   // the race: blocks to begin with, for a right answer (and 3 more for each streak step), for one they had missed

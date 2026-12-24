@@ -4,7 +4,7 @@
    around(T, q): the shape as one or two shapes: what lies near the middle of the room, and the rest sorted round it like a clock.
    through(T, q, eyes): the shape for the mirror: only the triangles somebody could see in it from anywhere they can stand, sorted round the mirror.
    look(cam, ring, glass, on): just before a picture is made: choose the run of each shape in `ring` and of each child of `glass`. on: may the mirror show at all? */
-import { W, GLASS } from "./hallStops.js?v=11";
+import { W, GLASS } from "./hallStops.js?v=12";
 const A = GLASS.x - GLASS.w - 2, B = GLASS.x + GLASS.w + 2, NEAR = 24, BINS = 24, MID = 150;   // the opening, left to right; nobody stands closer to it than NEAR; slices of the clock; how far the middle of the room goes
 const box = () => ({ n: 0, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }), P6 = Array.from({ length: 5 }, () => [0, 0, 0, 0]);
 const grow = (f, p, i, j, k) => { f.x0 = Math.min(f.x0, p[i], p[j], p[k]); f.x1 = Math.max(f.x1, p[i], p[j], p[k]); f.y0 = Math.min(f.y0, p[i + 1], p[j + 1], p[k + 1]); f.y1 = Math.max(f.y1, p[i + 1], p[j + 1], p[k + 1]); f.z0 = Math.min(f.z0, p[i + 2], p[j + 2], p[k + 2]); f.z1 = Math.max(f.z1, p[i + 2], p[j + 2], p[k + 2]); };

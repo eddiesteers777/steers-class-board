@@ -3,7 +3,7 @@
    white, sign and lamp (the gate's); paint(name, v): paint one again with new numbers }.
    Only what is standing gets a picture; with nothing standing the sheet stays empty. yourLights(ns, has) -> soft lights and glass, on the sheet for light.
    Everything here is the student's real data: it can be long, empty, zero or huge, so every line of words is made to fit before it is drawn. */
-import { fits } from "./hallSigns.js?v=11";
+import { fits } from "./hallSigns.js?v=12";
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2;
 const LT = "#B9D3EE", AM = "#F2B33D", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DEEP = "#0B2559", SOFT = "#4A5B7C";
 const part = (r, W, H, x, y, w, h) => { const u = (r.u1 - r.u0) / W, v = (r.v1 - r.v0) / H; return { u0: r.u0 + x * u, u1: r.u0 + (x + w) * u, v1: r.v1 - y * v, v0: r.v1 - (y + h) * v }; };

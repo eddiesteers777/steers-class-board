@@ -23,19 +23,19 @@ let CV = null;   // Lighthouse Defense's rules, once they are loaded
 export const SOLO = {
     mast: {
         t: "Crow's Nest", tag: "What you're learning", c: "#FF9F4A", d: "Jump block to block up a tall ship. Right answers earn your jumps.", race: "Four minutes. The most points wins.", secs: 240, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./mastCore.js?v=4"), import("./mastPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
+        load: () => Promise.all([import("./mastCore.js?v=5"), import("./mastPlay.js?v=9")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
         art: ["art/mast/things.webp?v=1", "art/mast/walls.webp?v=1", "art/modes/storm.webp", "art/modes/arm.webp"],
         now: (S) => ({ v: S.sc, h: S.hi, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     glass: {
         t: "Harbor Glass", tag: "Draw", c: "#54C8FF", d: "Draw a stained glass window. Right answers win powers, colors and brushes.", race: "Five minutes. Right answers and lit windows score.", secs: 300, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./glassCore.js?v=3"), import("./glassPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
+        load: () => Promise.all([import("./glassCore.js?v=4"), import("./glassPlay.js?v=9")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
         art: ["art/glass/ring.webp?v=1", "art/glass/wall.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.wn, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     stead: {
         t: "Cloudstead", tag: "What you're learning", c: "#9BE26B", d: "Build anything on your own island in the sky. Right answers bring crates of blocks.", race: "Four minutes, one plan. The most blocks in place wins.", secs: 240, unit: (n) => n0(n) + " blocks",
-        load: () => Promise.all([import("./steadCore.js?v=10"), import("./steadPlay.js?v=10")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
+        load: () => Promise.all([import("./steadCore.js?v=11"), import("./steadPlay.js?v=11")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
         art: ["art/stead/tiles.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.pd, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
         fresh: (R, nq, seed, race, way) => R.fresh(nq, seed, race ? { md: "plan" } : way && way.k === "print" ? { md: "print", ks: way.ks, lv: way.lv } : null),   // a race: the same plan for everyone
@@ -49,7 +49,7 @@ export const SOLO = {
     },
     cove: {
         t: "Lighthouse Defense", tag: "What you're learning", c: "#FF7A62", d: "Balloons are coming. Build defenses, upgrade them two ways, and pop every one.", race: "Five minutes, side by side, with two Big Questions. The most points wins.", secs: 300, unit: (n) => n0(n) + " points", big: 2,
-        load: () => Promise.all([import("./coveCore.js?v=1"), import("./covePlay.js?v=2")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
+        load: () => Promise.all([import("./coveCore.js?v=2"), import("./covePlay.js?v=3")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
         art: ["art/cove/defense.webp?v=1", "art/cove/balloons.webp?v=1", "art/cove/maps.webp?v=1", "art/cove/map1.webp?v=2"],
         now: (S) => ({ v: S.sc, h: S.lb, l: Math.min(99, S.wv), b: CV ? CV.writeCove(S) : "" }), row: (p) => [p.no, p.nm, p.lk, p.v, p.l, p.h, p.en, p.b || ""],
         fresh: (R, nq, seed, race, way, o) => R.fresh(nq, seed, { neg: !youngOnly(o), big: race ? 2 : 0, own: true, secs: race ? 300 : 0 }),   // a class still in grade 5 or below gets no numbers below zero
@@ -68,7 +68,7 @@ function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
     return Object.assign({
         park: true, tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
-        load: () => Promise.all([import("./parkMath.js?v=6"), import("./parkPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        load: () => Promise.all([import("./parkMath.js?v=7"), import("./parkPlay.js?v=9")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
         /** What this class can play: one line of questions for each kind of problem, or null. */
         built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
         fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },

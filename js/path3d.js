@@ -15,11 +15,11 @@ import { makeCrowd, jog } from "./crowd3d.js?v=3";
 import { halos, sheet } from "./hallKit.js?v=5";
 import { mapFor, groundOf, HOME_R } from "./pathMap.js?v=4";
 import { BACK, DECK, STAGE, MOORED, GANG, ASHORE, OUTSIDE, NEAR } from "./coastMap.js?v=10";
-import { at as course, behind as wakeOf, toLight, LEAVE, ARRIVE } from "./rideCourse.js?v=5";
-import { LIGHT } from "./townMap.js?v=5";
+import { at as course, behind as wakeOf, toLight, LEAVE, ARRIVE } from "./rideCourse.js?v=6";
+import { LIGHT } from "./townMap.js?v=6";
 import { SUN2 } from "./coastLight.js?v=4";
 import { makeLevel } from "./outLevel.js?v=1";
-import { openWorld } from "./pathWorld.js?v=6";
+import { openWorld } from "./pathWorld.js?v=7";
 import { makeRoom, K, LIFT } from "./pathRoom.js?v=7";
 const { rgb, clamp, mixN, smooth, TAU } = G;
 

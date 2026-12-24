@@ -15,13 +15,13 @@
    ru: which rules a saved game is on. One from before Dec 24 is brought over by up(), the same way on both sides.
    Tested by tools/arena/cove.test.mjs; waves kept fair with tools/arena/cove-sim.mjs.
 ========================================== */
-import * as K from "./wickCore.js?v=5";
+import * as K from "./wickCore.js?v=6";
 import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
-import * as MAP from "./coveMap.js?v=1";
-import { TOWERS, KEYS, LEVEL, canUp, purse } from "./coveSim.js?v=1";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, LOOK_S, COOL_S } from "./wickCore.js?v=5";
-export { LEVEL } from "./coveSim.js?v=1";
+import * as MAP from "./coveMap.js?v=2";
+import { TOWERS, KEYS, LEVEL, canUp, purse } from "./coveSim.js?v=2";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, LOOK_S, COOL_S } from "./wickCore.js?v=6";
+export { LEVEL } from "./coveSim.js?v=2";
 
 export const RU = 2;
 export const RIGHT = 10, AGAIN = 4;                        // points: a right answer, one they had missed before

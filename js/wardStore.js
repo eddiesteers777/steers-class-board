@@ -6,7 +6,7 @@ import { makeThing } from "./pets3d.js?v=4";
 import { item } from "./storeCore.js?v=2";
 import { flat } from "./hallKit.js?v=5";
 import { pieces } from "./wardShape.js?v=2";
-import { fits } from "./hallSigns.js?v=11";
+import { fits } from "./hallSigns.js?v=12";
 import { UP, OUT, sweep, slab, face, edge, block, bulb } from "./hallShapes.js?v=3";
 const { rgb, tint, light, surf, ell, tube, lathe, ring, plate, place, turned, WORLD, mul, cross, unit, D2R, TAU, smooth, mixN, clamp } = G;
 const AM = "#F2B33D", INK = "#1B1300";

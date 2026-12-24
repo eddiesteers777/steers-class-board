@@ -8,7 +8,7 @@
    What makes placing, two upgrade paths, layers and steady coins feel good was studied from the tower defense games people love.
    Every defense, balloon, name, number and picture here is Anchor Board's own.
 ========================================== */
-import { lane, at } from "./coveMap.js?v=1";
+import { lane, at } from "./coveMap.js?v=2";
 
 export const DT = 1 / 30, SHOT = 560, UP = 17;   // UP: how high over the water a balloon floats
 const M = "−";

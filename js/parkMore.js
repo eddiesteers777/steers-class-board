@@ -11,7 +11,7 @@
      pace: who, seen [[seconds, meters]...], rule [m, b], goal (meters), table, graph.
      key:  shape { k, ... } (js/parkShows.js draws it), tape (true: along the edge, not over the floor), full (exactly how much, with 3.14).
 ========================================== */
-import { rnd } from "./arenaCore.js?v=7";
+import { rnd } from "./arenaCore.js?v=8";
 export const TRACK_M = 25, LANE = -0.61, PI = 3.14;
 const MATES = ["Kai", "Mina", "Omar", "Theo", "Ana", "Ivy", "Leo", "Nia"];
 const num = (n) => (n < 0 ? "−" + -n : String(n)), ri = (o, a, b) => a + Math.floor(rnd(o) * (b - a + 1)), one = (o, l) => l[Math.floor(rnd(o) * l.length)], r2 = (v) => Math.round(v * 1e4 + 1e-7) / 1e4;

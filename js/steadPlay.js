@@ -23,17 +23,17 @@
    Dec 23, Build Battle (war, js/steadRules.js): the teacher's theme, built with every block there is, and math rules to make true on
    the way. Nothing runs out, one tap digs, nothing has to be picked up. Everyone's island is sent once when time is up.
 ========================================== */
-import * as R from "./steadCore.js?v=10";
+import * as R from "./steadCore.js?v=11";
 import * as B from "./steadBlocks.js?v=2";
-import * as RD from "./steadRounds.js?v=5";
-import * as TE from "./steadTeach.js?v=4";
-import * as BP from "./steadPrints.js?v=7";
+import * as RD from "./steadRounds.js?v=6";
+import * as TE from "./steadTeach.js?v=5";
+import * as BP from "./steadPrints.js?v=8";
 import * as P from "./steadPlans.js?v=2";
 import * as Q from "./steadWalk.js?v=2";
 import * as Y from "./steadLife.js?v=2";
-import { soloGame, lineIcon } from "./soloGame.js?v=7";
-import { drafting } from "./steadDraft.js?v=8";
-import { ruling, colorsOf } from "./steadRules.js?v=7";
+import { soloGame, lineIcon } from "./soloGame.js?v=8";
+import { drafting } from "./steadDraft.js?v=9";
+import { ruling, colorsOf } from "./steadRules.js?v=8";
 
 const { W, H, ID, BLOCKS, OPAQUE, SOLID, at, inside, MID, GROUND } = B, LAB = typeof window !== "undefined" && (!!window.__wickLab || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 const SLOTS = 8, REACH = 7, SEND_GAP = 60000, SLOP = 6, WATER = ID.water, LAYER = W * W, CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

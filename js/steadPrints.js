@@ -20,7 +20,7 @@
      draws the first three when a blueprint is finished, never before.)
      free  blocks inside one or two outlined areas. Reading: whatever that kind reads (a size, a shape, how many of each color).
 ========================================== */
-import { rnd } from "./arenaCore.js?v=7";
+import { rnd } from "./arenaCore.js?v=8";
 import { ID as I } from "./steadBlocks.js?v=2";
 
 export const TOP = 17, LOW = -5, SHEET = 13, HALF = 6;   // the tallest tower, the deepest hole, the blueprint's size, how far the plane goes each way

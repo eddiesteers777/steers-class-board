@@ -12,7 +12,7 @@
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { whirl } from "./lobby3d.js?v=5";
-import { STOPS, DRESS, MATH, BAYS, GROUPS, RINGS, facing, isCab, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL } from "./hallStops.js?v=11";
+import { STOPS, DRESS, MATH, BAYS, GROUPS, RINGS, facing, isCab, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL } from "./hallStops.js?v=12";
 const { rgb, light, mixN, clamp, smooth } = G;
 /** Half as wide as a machine is. */
 const halfOf = (s) => (s.wide || 64) / 2;

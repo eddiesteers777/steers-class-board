@@ -7,7 +7,7 @@
    It reads the answers the Remote already keeps (js/arenaLive.js wickHear): { i: which kind, ok, y: in words, t: [kind, level,
    number], b: the build, fx: right on the second try }. Nothing extra is saved.
 ========================================== */
-import * as BP from "./steadPrints.js?v=7";
+import * as BP from "./steadPrints.js?v=8";
 
 const NS = "http://www.w3.org/2000/svg";
 const S = (tag, at, text) => { const e = document.createElementNS(NS, tag); Object.entries(at || {}).forEach(([k, v]) => e.setAttribute(k, v)); if (text != null) e.textContent = text; return e; };

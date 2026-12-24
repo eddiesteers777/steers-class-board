@@ -13,11 +13,11 @@
    Big Question).
    js/arenaPlay.js or js/soloPage.js hands over the screen and lends U.
 ========================================== */
-import * as R from "./coveCore.js?v=1";
-import * as S from "./coveSim.js?v=1";
-import * as MAP from "./coveMap.js?v=1";
-import * as D from "./coveDraw.js?v=1";
-import { soloGame, lineIcon } from "./soloGame.js?v=7";
+import * as R from "./coveCore.js?v=2";
+import * as S from "./coveSim.js?v=2";
+import * as MAP from "./coveMap.js?v=2";
+import * as D from "./coveDraw.js?v=2";
+import { soloGame, lineIcon } from "./soloGame.js?v=8";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), WARN_S = 3, WAIT_S = 7, PICK_S = 15, BOOST_S = 15, AUTO_S = 3, POWERS = { g: { n: "Gust", need: 45, say: "Blows every balloon back" }, n: { n: "Pin rain", need: 60, say: "Every number closer to 0" } };
 const ICON = {

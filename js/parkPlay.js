@@ -11,12 +11,12 @@
    mountPark(U, m) -> { el, state(), view(), stop() }. U and m: js/soloPage.js. Nothing here saves to the network: S is kept on this Chromebook (U.store), and U.answered() hands each first
    try to the Arcade, whose one save carries it.
 ========================================== */
-import * as R from "./parkMath.js?v=6";
-import { typedMore } from "./parkMore.js?v=3";
-import { SHOWS, tableOf } from "./parkShows.js?v=3";
+import * as R from "./parkMath.js?v=7";
+import { typedMore } from "./parkMore.js?v=4";
+import { SHOWS, tableOf } from "./parkShows.js?v=4";
 import * as Buddy from "./buddy.js?v=2";
 import { can } from "./char3d.js?v=4";
-import { calm } from "./playKit.js?v=3";
+import { calm } from "./playKit.js?v=4";
 
 const GAME = {
     hoop: { t: "Shot Range", at: "Basketball court", how: ["Work out how far the shot is. The ball flies exactly as far as you say.", "Two tries at each one. A miss never takes anything away.", "Right on the first try earns XP. There is no clock."] },
