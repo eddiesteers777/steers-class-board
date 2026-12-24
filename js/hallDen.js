@@ -12,7 +12,7 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, stand } from "./hallKit.js?v=5";
 import { UP, slab, edge, pad, block } from "./hallShapes.js?v=3";
-import { STOPS, X, EAST, WALL, TOP, OPEN_Y, TABLE_Y } from "./hallStops.js?v=12";
+import { STOPS, X, EAST, WALL, TOP, OPEN_Y, TABLE_Y } from "./hallStops.js?v=13";
 import { FOOT, MAN, SUIT } from "./tableArt.js?v=1";
 const { rgb, tint, light, tube, lathe, ring, place, turned, WORLD, mul, D2R, TAU, smooth } = G;
 

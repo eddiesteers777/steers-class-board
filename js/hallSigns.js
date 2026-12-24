@@ -3,7 +3,7 @@
    front), left, right, up, down (its button tops) }; D.games: [{ id, t, c }] in the order they stand. posters(sh) -> nine posters. neon, neonLogo and
    lights go on the sheet for light. Drawn once, on two picture sheets: sheet.put(w, h, draw) -> where it is; part() -> a piece of it. */
 import { FOOT, MAN, SUIT } from "./tableArt.js?v=1";
-import { STOPS, BAYS, GROUPS, isCab, isTable, X, Z, NZ, EAST } from "./hallStops.js?v=12";
+import { STOPS, BAYS, GROUPS, isCab, isTable, X, Z, NZ, EAST } from "./hallStops.js?v=13";
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2;
 const NV = "#081B45", LT = "#B9D3EE", AM = "#F2B33D", CR = "#FFF6DF", GR = "#46D08A", SKY = "#7FC4FF", INK = "#1B1300", DARK = "#050E28";
 const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };

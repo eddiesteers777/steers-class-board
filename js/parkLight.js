@@ -6,7 +6,7 @@
      second(T, M) -> { own, use(set), end() }   the second map's uniforms: put own into the light (Object.assign(A, own)) before any material is made. use(): what bake() drew
 ========================================== */
 import { SUNNY } from "./coastLight.js?v=4";
-import { toHall } from "./townMap.js?v=6";
+import { toHall } from "./townMap.js?v=7";
 import { SIDE_X, LINE } from "./parkMap.js?v=5";
 /** How wide the band is where the town's shade goes over into the park's sun. */
 const FADE = 190, F = (v) => Number(v).toFixed(2), [HX, HZ] = toHall(0, 0);   // the hall's x is HX - z, its z is x + HZ

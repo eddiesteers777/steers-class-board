@@ -10,8 +10,8 @@
 import * as G from "./shape3d.js?v=2";
 import { flat } from "./hallKit.js?v=5";
 import { face, along, bulb } from "./hallShapes.js?v=3";
-import { neon } from "./hallSigns.js?v=12";
-import { HALF, HIGH, porch, round } from "./hallDoors.js?v=11";
+import { neon } from "./hallSigns.js?v=13";
+import { HALF, HIGH, porch, round } from "./hallDoors.js?v=12";
 const { rgb, tint, mul, light, tube, lathe } = G;
 const FT = '"Bricolage Grotesque"', GREEN = rgb("#46D08A"), OAK = rgb("#8A5A34"), PAPER = rgb("#A89B82"), BRASS = rgb("#A06A20");
 /** The pigeonholes: six across, two rows, over the letter slot. */
