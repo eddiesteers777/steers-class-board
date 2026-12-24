@@ -9,7 +9,8 @@
 import * as G from "./shape3d.js?v=2";
 import * as Buddy from "./buddy.js?v=3";
 import { bones, headPt } from "./kid3d.js?v=5";
-import { flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=4";
+import { tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=4";
+import { flat } from "./fairSkin.js?v=1";
 import { kit, IRON, BRASS, ROPE, CREAM, FT } from "./townKit.js?v=3";
 const { rgb, mul, tint: mix, turned, WORLD, TAU, D2R, clamp, mixN, smooth, unit, at } = G;
 const RUBBER = rgb("#24262B"), DARK = rgb("#2A2E38"), IVORY = rgb("#F1E8D3"), GOLD = rgb("#F2B33D"), NAVY = rgb("#1E3E7E"), INK = rgb("#081B45"), VARNISH = rgb("#A8622E");
@@ -72,7 +73,7 @@ function build(way, number, steer) {
 }
 const made = new Map();
 /** One kart into kit k. yaw and pitch in radians, tint a name in WAYS, steer: how far its wheel is turned (degrees), fine: 1, or 0.6 for one seen from far. */
-export function kart(k, x, y, z, yaw, tint, number, pitch = 0, steer = 0, fine = 1) { const id = tint + number + "/" + steer + "/" + fine; if (!made.has(id)) { const was = G.detail(fine); try { made.set(id, build(tint, number, steer)); } finally { G.detail(was); } } set(k, made.get(id), [x, y, z], turned(WORLD, [-pitch / D2R, yaw / D2R, 0])); }
+export function kart(k, x, y, z, yaw, tint, number, pitch = 0, steer = 0, fine = 1) { fine *= Math.max(0.45, G.detail(0)); const id = tint + number + "/" + steer + "/" + fine; if (!made.has(id)) { const was = G.detail(fine); try { made.set(id, build(tint, number, steer)); } finally { G.detail(was); } } set(k, made.get(id), [x, y, z], turned(WORLD, [-pitch / D2R, yaw / D2R, 0])); }
 
 /* ---------- its driver ---------- */
 const SIT = { pos: [0, -18.3, -15], root: [0, 0, 0], spine: [-7, 0, 0], neck: [5, 0, 0], shr: 0, sq: 0, lFt: [3.6, 12.5, 11], rFt: [-3.6, 12.5, 11], lToe: -18, rToe: -18, blink: 0, mouth: 1, eyes: -1, brow: 0.3, worried: 0, look: [0, 0] };
@@ -87,10 +88,10 @@ export const DRIVE = {
 export function helmet(k, P, { x = 0, y = 0, z = 0, yaw = 0, pitch = 0 } = {}, color = NAVY, stripe = IVORY, room = 4.4, N = 32) { const W = turned(WORLD, [-pitch / D2R, yaw / D2R, 0]), b = bones(P); helmetAt(k, at([x, y, z], W, ...b.head), b.N.map((v) => at([0, 0, 0], W, ...v)), color, stripe, 1, N, room); }
 /** A helmet by itself: o its middle, F which way it looks, size (1: on a head), N how round, L how far off the head (4.4, or 7 over long hair with a fringe). */
 export function helmetAt(k, o, F, color = NAVY, stripe = IVORY, size = 1, N = 32, L = 4.4) {
-    const q = kit(), edge = (p) => { const a = Math.abs(p) / D2R; return (61 + 63 * smooth((a - 50) / 26) - 6 * smooth((a - 120) / 50)) * D2R; }, dir = (p, t) => [Math.sin(t) * Math.sin(p), Math.cos(t), Math.sin(t) * Math.cos(p)], on = (p, t, l) => { const v = headPt(dir(p, t), l); return [v[0], v[1] + 0.4, v[2] - 0.4]; }, M = Math.round(N / 4);
+    const q = kit(), edge = (p) => { const a = Math.abs(p) / D2R; return (61 + 63 * smooth((a - 50) / 26) - 6 * smooth((a - 120) / 50)) * D2R; }, dir = (p, t) => [Math.sin(t) * Math.sin(p), Math.cos(t), Math.sin(t) * Math.cos(p)], on = (p, t, l) => { const v = headPt(dir(p, t), l); return [v[0], v[1] + 0.4, v[2] - 0.4]; }, M = Math.round(N / 4), proud = G.detail(0) < 0.6 ? 1.3 : 0.5;   // where the shell has fewer sides the stripe stands off it more, or it would sink into it
     for (const [l, c, flip] of [[L, color, null], [L - 1.7, mul(DARK, 0.8), 1]]) q.b.put("smooth", surf(N, flip ? 3 : M, (u, v) => { const p = TAU * (u - 0.5); return on(p, edge(p) * v * (flip ? 0.975 : 1), l); }, c, { flip: flip ? false : null }));
     q.b.put("smooth", tube((t) => { const p = TAU * ((t % 1) - 0.5); return on(p, edge(p), L - 0.8); }, 1.35, mul(stripe, 0.96), { nu: 5, nv: N + 8, loop: true, hint: [0, 1, 0] }));
-    q.b.put("smooth", surf(2, M + 6, (u, v) => { const t = mixN(-edge(0) * 0.97, edge(Math.PI) * 0.97, v), s = (u - 0.5) * 8.6, r = headPt(unit([s, 24 * Math.cos(t), -24 * Math.sin(t)]), L + 0.4); return [r[0], r[1] + 0.4, r[2] - 0.4]; }, stripe, { round: false, flip: null }));
+    q.b.put("smooth", surf(2, M + 6, (u, v) => { const t = mixN(-edge(0) * 0.97, edge(Math.PI) * 0.97, v), s = (u - 0.5) * 8.6, r = headPt(unit([s, 24 * Math.cos(t), -24 * Math.sin(t)]), L + proud); return [r[0], r[1] + 0.4, r[2] - 0.4]; }, stripe, { round: false, flip: null }));
     const peak = (up) => (u, v) => { const a = (u - 0.5) * 1.9, e = on(a, edge(a) - 0.06, L + 0.2), w = 8.5 * v * Math.pow(Math.cos((u - 0.5) * Math.PI), 0.5); return [e[0] * (1 + 0.02 * w), e[1] + up + 0.05 * w, e[2] + w]; }; q.b.put("smooth", surf(10, 2, peak(0.5), mul(color, 0.9), { round: false, flip: true }), surf(10, 2, peak(-0.4), mul(color, 0.5), { round: false, flip: false }));
     for (const s of [1, -1]) q.b.put("metal", ell(on(s * 82 * D2R, 88 * D2R, L + 0.4), [1.4, 1.4, 1.4], BRASS, { nu: 7, nv: 5 })); if (size === 1) q.b.put("cloth", tube((t) => { const a = (t - 0.5) * 2; return on(a * 78 * D2R, (112 + 40 * (1 - a * a)) * D2R, 1.2); }, [1.1, 0.5], mul(DARK, 0.9), { nu: 5, nv: 12, caps: false }));
     set(k, q, o, F.map((v) => mul(v, size)));

@@ -2,7 +2,8 @@
    Built to turn later: wheelRim() is everything that goes round, made round its own hub at 0, 0, 0 (turn it about z); gondola(i) hangs from its own pivot at 0, 0, 0 and stays level, and pivotOf(i, turn)
    says where that pivot is; wheelFrame() stands still. carouselTop(turn) is all of the carousel that goes round, about y; carouselBase() stands still; riderOf(slot, turn) says where a creature and its rider are. */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf } from "./coastSkin.js?v=4";
+import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=4";
+import { flat, atOnce } from "./fairSkin.js?v=1";
 import { kit, into, signArt, post, lapped, timber, pic, NAVY, BRASS, WARM, CREAM, STONE, CEDAR, IRON, dice, worn } from "./townKit.js?v=3";
 import { WHEEL, CAROUSEL } from "./fairPlan.js?v=1";
 import { HUE, AMBERLIT, MILK, mood, setIn, bead, dot, stud, beads, litSign, bar, mast, canopy, twist, pickets, tub, sit, astride, SEAT, RIDE, CREATURE, boatBench, board, tall, panel } from "./fairWheelParts.js?v=1";
@@ -19,7 +20,8 @@ const HUB = WHEEL.hub, OUT = WHEEL.r, IN = 304, PIV = 316, ZF = -12, ZB = -56, G
 const W = (a, r, z, w = 0) => [r * Math.sin(a) + w * Math.cos(a), r * Math.cos(a) - w * Math.sin(a), z], angle = (i) => ((i + N / 2) * TAU) / N;
 /** Where gondola i's pivot is, on the wheel's own ground (its middle at 0, 0), when the wheel has turned that far. */
 export const pivotOf = (i, turn = TURN) => { const p = W(angle(i) + turn, PIV, GZ); return [p[0], HUB + p[1], p[2]]; };
-export function wheelRim() {
+export const wheelRim = () => atOnce(rimOf());
+function* rimOf() {
     const k = kit(), b = k.b, M = N * 4, step = TAU / M;
     for (const z of [ZF, ZB]) {
         b.put("paint", ring([0, 0, z], UP, OUT, 3, STEEL, { nu: 6, nv: 84 }), ring([0, 0, z], UP, IN, 2.3, STEEL, { nu: 5, nv: 84 }), ring([0, 0, z], UP, 174, 1.7, STEEL, { nu: 4, nv: M }));
@@ -27,8 +29,8 @@ export function wheelRim() {
     }
     for (let i = 0; i < M; i++) { const a = i * step; bar(b, W(a, OUT, ZF), W(a, OUT, ZB), 1.3); bar(b, W(a, OUT, i % 2 ? ZF : ZB), W(a + step, OUT, i % 2 ? ZB : ZF), 0.8); if (i % 2) bar(b, W(a, IN, ZF), W(a, IN, ZB), 1); }
     const wide = (r) => mixN(4, 10, (r - 40) / (IN - 40)), n = 9;
-    for (let i = 0; i < N; i++) {
-        const a = angle(i), a2 = a + TAU / N; for (const z of [ZF, ZB]) {
+    yield; for (let i = 0; i < N; i++) {
+        if (i === 5 || i === 10) yield; const a = angle(i), a2 = a + TAU / N; for (const z of [ZF, ZB]) {
             for (const s of [1, -1]) bar(b, W(a, 40, z, s * wide(40)), W(a, IN, z, s * wide(IN)), 1.8, STEEL, 5); for (let j = 0; j < n; j++) { const r0 = mixN(48, IN, j / n), r1 = mixN(48, IN, (j + 1) / n), s = j % 2 ? 1 : -1; bar(b, W(a, r0, z, s * wide(r0)), W(a, r1, z, -s * wide(r1)), 0.9, STEEL, 4); }
             bar(b, W(a, 46, z), W(a2, IN, z), 0.6, mul(STEEL, 0.9), 3); bar(b, W(a2, 46, z), W(a, IN, z), 0.6, mul(STEEL, 0.9), 3);
         }
@@ -38,7 +40,7 @@ export function wheelRim() {
         // bulbs down the spoke, thicker toward the rim, and a string swinging from spoke to spoke like petals
         for (let j = 0; j < 13; j++) { const p = W(a, mixN(66, 290, j / 12), ZF + 4); dot(b, p, j % 4 === 3 ? AMBERLIT : MILK, 2.3 + 0.06 * j); } const petal = (t) => W(a + (TAU / N) * t, 292 - 92 * Math.sin(Math.PI * t), ZF + 2.5); b.put("metal", tube(petal, 0.55, IRON, { nu: 3, nv: 10, caps: false })); for (let j = 1; j < 10; j++) dot(b, petal(j / 10), j === 5 ? WARM : AMBERLIT, j === 5 ? 3.2 : 2.2);
     }
-    beads(b, (t) => W(t * TAU, OUT, ZF + 5), M * 2, 3, { far: true }); beads(b, (t) => W(t * TAU, IN, ZF + 4), M, 2.2, { far: true }); beads(b, (t) => W(t * TAU, OUT + 1, ZB - 4), M, 3, { far: true }); beads(b, (t) => W(t * TAU, 174, ZF + 3), M, 2.2, { far: true });
+    yield; beads(b, (t) => W(t * TAU, OUT, ZF + 5), M * 2, 3, { far: true }); beads(b, (t) => W(t * TAU, IN, ZF + 4), M, 2.2, { far: true }); beads(b, (t) => W(t * TAU, OUT + 1, ZB - 4), M, 3, { far: true }); beads(b, (t) => W(t * TAU, 174, ZF + 3), M, 2.2, { far: true });
     // the hub: a navy drum between two gold-edged plates the spokes are bolted to
     b.put("smooth", lathe([0, 0, 0], [[30, ZB - 8], [30, ZF + 8]], HUE.navy, { nu: 28, F: FRONT })); for (const z of [ZF, ZB]) b.put("smooth", lathe([0, 0, z], [[24, -5], [48, -5], [50, -3], [50, 3], [48, 5], [24, 5]], mul(HUE.navy, 1.15), { nu: 36, F: FRONT })); for (const z of [ZF + 5, ZB - 5]) b.put("metal", ring([0, 0, z], UP, 47.6, 1.5, BRASS, { nu: 5, nv: 30 })); for (let i = 0; i < N; i++) for (const s of [1, -1]) b.put("metal", stud(W(angle(i), 40, ZF + 5.4, s * 4), [1.7, 1.7, 1.2], BRASS));
     b.put("metal", lathe([0, 0, 0], [[12, -112], [12, 104]], mul(IRON, 1.3), { nu: 16, F: FRONT })); const D = mood.dusk, m = D ? N * 4 : N * 2; for (let i = 0; i < m; i++) k.shines.push([...W((i * TAU) / m, OUT, ZF + 9), D ? 50 : 58, mul(WARM, D ? 0.17 : 0.09)]); if (D) for (let i = 0; i < N; i++) { const a = angle(i); for (const r of [110, 174, 236]) k.shines.push([...W(a, r, ZF + 9), 44, mul(WARM, 0.11)]); k.shines.push([...W(a + TAU / N / 2, 200, ZF + 8), 40, mul(WARM, 0.15)]); } return k;
@@ -102,7 +104,8 @@ const LOW = { dolphin: 42, seahorse: 53, turtle: 40, boat: DY + 0.4 }, slotAngle
 /** Slot i when the carousel has turned that far: { o: its middle, F: its frame, s: its size, seat: the saddle's top, yaw: the way it faces }, all on the carousel's own ground. */
 export function riderOf(i, turn = SPIN) { const [row, kind] = SLOTS[i], a = slotAngle(i) + turn, r = R[row], s = kind === "boat" ? 1 : row === "in" ? 0.76 : 0.86, yaw = a + Math.PI / 2, F = turned(WORLD, [0, yaw / D2R, 0]), y = LOW[kind] + (kind === "boat" ? 0 : (kind === "seahorse" ? 3 : 6.5) * Math.sin(i * 2.3 + turn * 3)), q = RIDE[kind], o = G.at([r * Math.sin(a), y, r * Math.cos(a)], F, 0, 0, q ? -q.pole * s : 0), seat = q ? G.at(o, F, ...G.mul(q.seat, s)) : G.at(o, F, 0, 16.5, -16); return { o, F, s, seat, yaw, a, r, y }; }
 export function carouselBase() { const k = kit(), rnd = dice(19), f = flat(), n = 44; k.b.put("stone", lathe([0, 0, 0], [[176, -2], [176, 5], [174, 6.6], [150, 6.6]], mul(STONE, 0.7), { nu: 56 })); for (let i = 0; i < n; i++) { const a = (i * TAU) / n + 0.004, c = ((i + 1) * TAU) / n - 0.004, P = (q, r, y) => [r * Math.sin(q), y, r * Math.cos(q)]; f.quad(P(a, 154, 7.2), P(c, 154, 7.2), P(c, 175, 7.2), P(a, 175, 7.2), mul(STONE, 0.86 + 0.24 * rnd()), { out: [0, 1, 0] }); } k.b.put("stone", f); for (const a of [0.6, 2.1, 3.7, 5.2]) k.lights.push([100 * Math.sin(a), 112, 100 * Math.cos(a), 0.62]); for (const a of [28, -28, 152, 208]) tub(k, 208 * Math.sin(a * D2R), 208 * Math.cos(a * D2R), 13); k.solid.push([0, 0, 176]); return k; }
-export function carouselTop(uv, turn = SPIN) {
+export const carouselTop = (uv, turn) => atOnce(topOf(uv, turn));
+function* topOf(uv, turn = SPIN) {
     const k = kit(), b = k.b, rnd = dice(5), P = (a, r, y) => [r * Math.sin(a), y, r * Math.cos(a)], S = 16, half = TAU / S / 2, w = 2 * R.board * Math.tan(half);
     { const f = flat(); for (const [r0, r1, n] of [[38, 76, 26], [76, 114, 40], [114, 150.4, 52]]) for (let i = 0; i < n; i++) { const a = turn + (i * TAU) / n + 0.3 / r1, c = turn + ((i + 1) * TAU) / n - 0.3 / r1; f.quad(P(a, r0 + 0.3, DY), P(c, r0 + 0.3, DY), P(c, r1 - 0.3, DY), P(a, r1 - 0.3, DY), worn(rnd), { out: [0, 1, 0] }); } b.put("wood", f, lathe([0, 0, 0], [[150, DY - 0.7], [0, DY - 0.7]], mul(CEDAR, 0.4), { nu: 48 })); }
     b.put("smooth", lathe([0, 0, 0], [[146, 7.4], [150.5, 8], [150.5, 12.6]], HUE.navy, { nu: 64 })); b.put("metal", ring([0, 12.9, 0], WORLD, 150.4, 1.3, BRASS, { nu: 5, nv: 64 }));
@@ -111,6 +114,7 @@ export function carouselTop(uv, turn = SPIN) {
     for (let i = 0; i < 10; i++) { const a = turn + (i * TAU) / 10, ww = 2 * 40 * Math.tan(Math.PI / 10) - 3.4, F = turned(WORLD, [0, a / D2R, 0]); if (i % 2) { panel(k, null, a, 40, ww, 25, 115, { back: HUE.navy, e: 0.4 }); const m = flat(), Q = (x, y) => G.at(P(a, 41.2, 0), F, x, y, 0), c = rgb("#C6D6E4"); m.quad(Q(-ww / 2 + 2, 28), Q(ww / 2 - 2, 28), Q(ww / 2 - 2, 112), Q(-ww / 2 + 2, 112), [mul(c, 0.55), mul(c, 0.7), c, mul(c, 0.85)], { out: F[2] }); b.put("glass", m); } else panel(k, uv["d" + ((i / 2) % 3)], a, 40, ww, 25, 115); b.put("metal", tube([P(a + Math.PI / 10, 42.8, 20), P(a + Math.PI / 10, 42.8, 120)], 1.6, BRASS, { nu: 6, nv: 1 })); } beads(b, (t) => P(turn + t * TAU, 57.4, 137.6), 32, 2);
     // the ceiling, its sweeps with bulbs under them
     b.put("paint", lathe([0, 0, 0], [[48, CEIL], [100, CEIL + 1], [152, CEIL]], (u) => (Math.floor(u * 32 + 0.01) % 2 ? tint(HUE.cream, HUE.teal, 0.35) : HUE.cream), { nu: 64 })); { const f = flat(); for (let i = 0; i < S; i++) { const a = turn + (i + 0.5) * 2 * half, F = turned(WORLD, [0, a / D2R, 0]); f.beam(P(a, 101, CEIL - 2.6), F, [2, 2.4, 50], i % 2 ? HUE.navy : HUE.coral, 0.6); for (let j = 0; j < 4; j++) bead(b, P(a, 74 + j * 22, CEIL - 6.4), j % 2 ? CREAM : AMBERLIT, 1.8); } b.put("paint", f); }
+    yield;
     // the rounding board: painted boards leaning out a little, and the name twice; gold posts and shells between, bulbs above and below, scallops under it
     const y0 = 134, y1 = 161, rr = R.board / Math.cos(half); for (let i = 0; i < S; i++) {
         const a = turn + i * 2 * half, j = a + half, F = turned(WORLD, [0, j / D2R, 0]), G0 = turned(WORLD, [0, a / D2R, 0]), named = NAME.some((m) => Math.abs(i - m) < 2), Q = (x, y, d = 0) => G.at(P(a, R.board, 0), G0, x, y, d + (4 * (y - y0)) / (y1 - y0)); if (!named) panel(k, uv["b" + (i % 4)], a, R.board, w - 3, y0, y1, { tip: 4, back: HUE.teal, fw: 1.5 });
@@ -118,10 +122,11 @@ export function carouselTop(uv, turn = SPIN) {
         if (!NAME.some((m) => i === m || i === m - 1)) { b.put("metal", tube([P(j, rr + 0.6, y0 - 4), P(j, rr + 5, y1 + 2)], 2.5, BRASS, { nu: 7, nv: 1, caps: false }), ell(P(j, rr + 0.4, y0 - 5.4), [3.4, 3.8, 3.4], BRASS, { nu: 8, nv: 5 })); for (let n = 0; n < 5; n++) { const q = (n - 2) * 0.52; b.put("smooth", ell(G.at(P(j, rr + 4.6, y1 + 6), F, 6 * Math.sin(q), 6 * Math.cos(q), 0), [2.5, 6.4, 1.9], n % 2 ? HUE.coral : light(HUE.coral, 0.28), { nu: 6, nv: 4, F: turned(F, [0, 0, -q / D2R]) })); } b.put("metal", ell(P(j, rr + 6, y1 + 4.4), [3.2, 3.2, 3.2], BRASS, { nu: 7, nv: 5 })); }
         for (const s of [0, 1]) { const x0 = (s - 1) * (w / 2), low = (u) => y0 - 1.6 - 8 * (0.3 + 0.7 * Math.sin(Math.PI * u)), c = (i * 2 + s) % 2 ? HUE.teal : HUE.cream; for (const [d, flip, m] of [[-0.6, false, 1], [-1.6, true, 0.6]]) b.put("cloth", surf(6, 1, (u, v) => Q(x0 + (u * w) / 2, v ? y0 - 0.4 : low(u), d), mul(c, m), { round: false, flip })); b.put("rope", tube((t) => Q(x0 + (t * w) / 2, low(t), -0.4), 0.7, BRASS, { nu: 4, nv: 6, caps: false })); }
     }
-    for (const m of NAME) nameBoard(k, uv.sea, turn + m * 2 * half, y0, y1, half);
+    yield; for (const m of NAME) nameBoard(k, uv.sea, turn + m * 2 * half, y0, y1, half);
     canopy(k, { F: turned(WORLD, [0, turn / D2R, 0]), r: 157, y0: y1 + 3.4, y1: 236, r1: 10, gores: 32, cols: [HUE.teal, HUE.cream], hang: 3, draw: 0.5, nv: 6 }); b.put("smooth", lathe([0, 0, 0], [[13, 232], [14, 235], [11, 238], [11, 240], [13, 242], [5, 244]], HUE.navy, { nu: 18 })); b.put("metal", ring([0, 241.6, 0], WORLD, 12.6, 1, BRASS, { nu: 4, nv: 18 }), lathe([0, 0, 0], [[3, 243.6], [4.2, 245.2], [4.2, 246.8], [1.2, 248], [0, 249.6]], BRASS, { nu: 10 }));
+    yield;
     // whoever is riding, each on its twisted brass pole
-    SLOTS.forEach(([, kind, coat], i) => { const q = riderOf(i, turn); const was = G.detail(SLOTS[i][0] === "in" ? 0.62 : 0.82), body = kind === "boat" ? boatBench(coat) : CREATURE[kind](coat); G.detail(was); setIn(k, body, q.o, q.F, q.s); if (kind === "boat") { for (const z of [34, -34]) { const p = G.at(q.o, q.F, 0, 0, z); twist(b, p[0], p[2], q.o[1] + 28, CEIL - 0.4, 1.7); } return; } const x = q.r * Math.sin(q.a), z = q.r * Math.cos(q.a); twist(b, x, z, DY, CEIL - 0.4, 1.9); b.put("metal", lathe([x, DY, z], [[5, 0], [5, 1], [2.6, 2.4], [2, 4]], BRASS, { nu: 10 })); });
+    for (const [i, [, kind, coat]] of SLOTS.entries()) { if (i % 3 === 2) yield; const q = riderOf(i, turn); const now = G.detail(0), was = G.detail((SLOTS[i][0] === "in" ? 0.62 : 0.82) * Math.max(0.5, now)), body = kind === "boat" ? boatBench(coat) : CREATURE[kind](coat); G.detail(was); setIn(k, body, q.o, q.F, q.s); if (kind === "boat") { for (const z of [34, -34]) { const p = G.at(q.o, q.F, 0, 0, z); twist(b, p[0], p[2], q.o[1] + 28, CEIL - 0.4, 1.7); } continue; } const x = q.r * Math.sin(q.a), z = q.r * Math.cos(q.a); twist(b, x, z, DY, CEIL - 0.4, 1.9); b.put("metal", lathe([x, DY, z], [[5, 0], [5, 1], [2.6, 2.4], [2, 4]], BRASS, { nu: 10 })); }
     for (let i = 0; i < 8; i++) k.shines.push([...P((i * TAU) / 8, 150, 150), 90, mul(WARM, 0.1)]); k.shines.push([0, 118, 0, 220, mul(WARM, 0.14)]); return k;
 }
 /** The name on a curved board in front of three of the painted ones, its middle at angle m. */
@@ -131,11 +136,13 @@ function nameBoard(k, uv, m, y0, y1, half) {
 }
 
 /* ==================== in their places ==================== */
-export function build(uv, o = {}) {
-    mood.dusk = !!o.dusk;
+/** Built a piece at a time (js/fairWorld.js lets the page breathe at every yield); build() does it at once. o.moves: a list to put what turns in, each round its own middle: { id, k } rim, cars (one kit for each gondola), top; left out, they stand still in their places. */
+export function* pieces(uv, o = {}) {
+    mood.dusk = !!o.dusk; if (o.moves) { const w = kit(), c = kit(); setIn(w, wheelFrame(uv), [WHEEL.x, 0, WHEEL.z]); yield; o.moves.push({ id: "rim", k: yield* rimOf() }); yield; const cars = []; for (let i = 0; i < N; i++) cars.push(gondola(i)); o.moves.push({ id: "cars", k: cars }); yield; setIn(c, carouselBase(), [CAROUSEL.x, 0, CAROUSEL.z]); yield; o.moves.push({ id: "top", k: yield* topOf(uv, 0) }); return [w, c]; }
     const wheel = kit(), wood = [WHEEL.x, 0, WHEEL.z]; setIn(wheel, wheelRim(), [WHEEL.x, HUB, WHEEL.z], turned(WORLD, [0, 0, -TURN / D2R])); for (let i = 0; i < N; i++) { const p = pivotOf(i); setIn(wheel, gondola(i), [WHEEL.x + p[0], p[1], WHEEL.z + p[2]]); } setIn(wheel, wheelFrame(uv), wood);
     const car = kit(), at = [CAROUSEL.x, 0, CAROUSEL.z]; setIn(car, carouselBase(), at); setIn(car, carouselTop(uv), at); return [wheel, car];
 }
+export const build = (uv, o) => atOnce(pieces(uv, o));
 export const covers = (x, z, p = 0) => (Math.abs(x - WHEEL.x) < 272 + p && Math.abs(z - WHEEL.z) < 214 + p) || Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < 222 + p;
 /** Students: Avery and Maya in the gondola just leaving, Leo next in line, Zoe on the blue dolphin, Sam on the turtle behind. */
 export function life(L) {

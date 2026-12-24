@@ -1,7 +1,8 @@
 /* Anchor Board (Dec 24 2026, QUEUE 383): the way in to Fairwinds, at the top of the pier. Two striped towers with canvas caps, a bowed sign between them in letters of bulbs, a compass star with the
    ring anchor at its crown, low painted wings, a greeter's hut and a board with the map. The canvas, bulbs and small things are the midway's (js/fairMidwayParts.js). The middle 240 is clear to walk. */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { flat, atOnce } from "./fairSkin.js?v=1";
 import { kit, into, pic, timber, bunting, flagpole, anchorMark, dice, FT, IRON, BRASS, CEDAR, STONE, WARM } from "./townKit.js?v=3";
 import * as Buddy from "./buddy.js?v=3";
 import { HUE, BULB, bulbRow, bulbAt, line, cloth, valance, ROOFS, fairSign, disc, box, lit, planter, plush } from "./fairMidwayParts.js?v=1";
@@ -76,8 +77,10 @@ function tower(k, X, s, dusk) {
     for (let i = 0; i < n; i++) if (side(i)[2] < 0.99) { const a = at(i, R + 12, h + 3), b = at(i + 1, R + 12, h + 3); bulbRow(k, line(G.lerp(a, b, 0.17), G.lerp(a, b, 0.83)), 3, 2.3, i, G.frameOf(side(i), [0, 1, 0])); } k.b.put("paint", f); k.solid.push([X, Z, TR + 6]);
 }
 
-export function build(uv, { dusk } = {}) {
+/** Built a piece at a time (js/fairWorld.js lets the page breathe at every yield); build() does it at once. */
+export function* pieces(uv, { dusk } = {}) {
     const k = kit(); k.plants = []; for (const s of [1, -1]) tower(k, s * TX, s, dusk);
+    yield;
     /* the bowed sign: a deep board, gold rails with bulbs above and below, the name in front, "Zip line to town" on the inside */
     {
         const N = 28, f = flat(), B = BOW, at = (i, d, z) => { const p = bow(mixN(-B.w, B.w, i / N), d); return [p[0], p[1], z]; }, board = mul(rgb("#12307A"), 0.9);
@@ -94,18 +97,21 @@ export function build(uv, { dusk } = {}) {
         for (const d of [-20, 22]) k.b.put("paint", tube((t) => { const p = bow(mixN(-TX, TX, t), d); return [p[0], p[1], B.z - 20]; }, 3.4, navy, { nu: 8, nv: 14, caps: false }));
         k.lights.push([0, 190, B.z + 40, 1]); for (const x of [-70, 70]) { const p = bow(x, -B.h - 10); k.b.put("metal", tube([[p[0], p[1], B.z - 4], [p[0], p[1] - 9, B.z - 4]], 0.7, IRON, { nu: 4, nv: 1 }), lathe([p[0], p[1] - 19, B.z - 4], [[9, 0], [8, 2], [3, 9], [0, 11]], navy, { nu: 12 })); k.b.put("lamp", ell([p[0], p[1] - 19, B.z - 4], [4.4, 3.8, 4.4], BULB[0], { nu: 9, nv: 6 })); k.shines.push([p[0], p[1] - 22, B.z - 4, 70, mul(BULB[0], 0.25), 8]); }
     }
+    yield;
     /* the crown: a compass star with the ring anchor in it, on both sides */
     {
         const o = [0, BOW.y + BOW.rise + BOW.h + 44, BOW.z - 5], f = flat(), p = (a, r, z) => [o[0] + Math.sin(a) * r, o[1] + Math.cos(a) * r, o[2] + z]; for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8, L = i % 2 ? 47 : 58, d = 0.3; for (const e of [1, -1]) for (const s of [1, -1]) f.quad(p(a, 26, e * 7), p(a + s * d, 32, 0), p(a, L, 0), p(a, L, 0), mul(i % 2 ? coral : gold, s > 0 ? 1.05 : 0.72), { out: [0, 0, e] }); }
         k.b.put("paint", f, lathe([o[0], o[1], o[2]], [[37, -7], [39, -5], [39, 5], [37, 7], [34, 7.4]], gold, { nu: 36, F: turned(WORLD, [90, 0, 0]) }), lathe(o, [[37, -7], [34, -7.4], [0, -7.4]].reverse(), gold, { nu: 36, F: turned(WORLD, [90, 0, 0]) }));
         disc(k.faces, uv.mark, [o[0], o[1], o[2] + 7.7], [1, 0, 0], [0, 1, 0], 34, 32); disc(k.faces, uv.mark, [o[0], o[1], o[2] - 8.4], [-1, 0, 0], [0, 1, 0], 34, 32); for (let i = 0; i < 18; i++) { const a = (i * TAU) / 18; bulbAt(k, p(a, 36.6, 7), 2.6, i); } const s2 = flat(); for (const s of [1, -1]) timber(s2, [s * 30, BOW.y + BOW.rise + BOW.h - 2, o[2] - 4], [s * 22, o[1] - 24, o[2] - 4], 3, 3, navy, 0.5); k.b.put("paint", s2); k.shines.push([o[0], o[1], o[2] + 20, 150, mul(BULB[0], 0.16), 14]);
     }
+    yield;
     /* low wings: painted boards, planters, a pole with the brand's flag at each end */
     for (const s of [1, -1]) {
         const f = flat(), x0 = TX + TR + 4, x1 = 372, n = 11, pt = (u) => [s * mixN(x0, x1, u), Z + 26 * u * u]; for (let i = 0; i < n; i++) { const a = pt(i / n), b = pt((i + 1) / n), m = G.lerp(a, b, 0.5), ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]) / D2R, h = 58 - 14 * Math.sin((Math.PI * (i + 0.5)) / n); f.beam([m[0], h / 2 + 3, m[1]], turned(WORLD, [0, ang, 0]), [Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 - 0.4, h / 2, 2], i % 2 ? cream : navy, 0.5); f.beam([m[0], h + 4.6, m[1]], turned(WORLD, [0, ang, 0]), [Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 0.2, 1.8, 4], gold, 0.4); }
         const e = pt(1); f.beam([e[0], 40, e[1]], WORLD, [6, 42, 6], cream, 1); f.beam([e[0], 83, e[1]], WORLD, [8, 2.4, 8], gold, 0.8); k.b.put("paint", f); k.b.put("lamp", ell([e[0], 93, e[1]], [7.6, 7.6, 7.6], WARM, { nu: 12, nv: 8 })); k.shines.push([e[0], 93, e[1], 60, mul(WARM, 0.26), 9]); for (const u of [0.2, 0.55]) { const q = pt(u); planter(k, q[0], q[1] + 22, 1, u > 0.4 ? "bush" : "flowers"); } bunting(k, [s * (TX + TR + 8), 236, Z], [e[0], 86, e[1]], 12, 20, s > 0 ? 0 : 3); planter(k, s * 134, Z + 62, 1.05, "flowers"); planter(k, s * 134, Z - 66, 1.05, "flowers");
     }
     flagpole(k, 400, 1010, 250, 0); flagpole(k, -400, 1010, 250, 1);
+    yield;
     /* the greeter's hut */
     {
         const q = kit(), w = 84, d = 70, W = w / 2, f = flat(), g = flat(), cols = [coral, cream]; box(g, -W, 0, -d, W, 5, 4, mul(CEDAR, 0.85), 0.8); for (const s of [1, -1]) for (const z of [-4, -d + 4]) box(f, s * W - 3.6 * (1 + s), 0, z - 3.6, s * W + 3.6 * (1 - s), 124, z + 3.6, cream, 0.8); for (let i = 0; i < 7; i++) { const a = -W + 7.4 + (i * (w - 14.8)) / 7; box(f, a + 0.2, 5, -6, a + (w - 14.8) / 7 - 0.2, 44, -2.6, i % 2 ? cream : coral, 0.4); } box(g, -W - 3, 44, -20, W + 3, 47.4, 4, mul(CEDAR, 1.1), 0.9);
@@ -115,12 +121,14 @@ export function build(uv, { dusk } = {}) {
         // boards from the walk to the hut and to the map
         const r = dice(77), b = flat(); for (const [x0, x1, z0, z1] of [[120, 372, 1052, 1100], [-352, -120, 1052, 1100]]) for (let x = x0; x < x1; x += 13) b.beam([x + 6.5, -1.6 + 0.3 * r(), (z0 + z1) / 2 + (r() - 0.5) * 3], WORLD, [6.1, 1.8, (z1 - z0) / 2], mul(CEDAR, 0.75 + 0.3 * r()), 0.4, { low: false }); k.b.put("wood", b);
     }
+    yield;
     { // the map on its stand
         const q = kit(), f = flat(), h = 62, w = h * (520 / 420); for (const s of [1, -1]) { box(f, s * (w / 2 + 4) - 3, 0, -4, s * (w / 2 + 4) + 3, 118, 2, navy, 0.8); q.b.put("metal", ell([s * (w / 2 + 4), 122, -1], [4.6, 4.6, 4.6], BRASS, { nu: 10, nv: 7 })); } box(f, -w / 2 - 3, 40, -3, w / 2 + 3, 46 + h + 4, 0.4, gold, 1); pic(q.faces, uv.map, [-w / 2, 44, 1.2], [w / 2, 44, 1.2], [w / 2, 44 + h, 1.2], [-w / 2, 44 + h, 1.2], [0, 0, 1]); for (let i = 0; i < 7; i++) f.quad([mixN(-w / 2 - 1, w / 2 + 1, i / 7), 42, -3.6], [mixN(-w / 2 - 1, w / 2 + 1, (i + 1) / 7), 42, -3.6], [mixN(-w / 2 - 1, w / 2 + 1, (i + 1) / 7), 108, -3.6], [mixN(-w / 2 - 1, w / 2 + 1, i / 7), 108, -3.6], i % 2 ? cream : navy, { out: [0, 0, -1] });
         const c = cloth(); c.drape((u, v) => [mixN(-w / 2 - 12, w / 2 + 12, u), mixN(116, 136, v), mixN(18, -2, v)], 7, 2, [navy, cream]); c.drape((u, v) => [mixN(-w / 2 - 12, w / 2 + 12, u), mixN(136, 118, v), mixN(-2, -16, v)], 7, 2, [navy, cream]); q.flags.push(c.done()); valance(q, [-w / 2 - 12, 116, 18], [w / 2 + 12, 116, 18], { n: 7, h: 4, s: 5, cols: [navy, cream] }); for (const s of [1, -1]) timber(f, [s * (w / 2 + 4), 112, 0], [s * (w / 2 + 4), 117, 16], 1.4, 1.4, gold, 0.3); bulbRow(q, line([-w / 2, 113.4, 2], [w / 2, 113.4, 2]), 9, 1.8); q.b.put("paint", f); q.shines.push([0, 104, 14, 56, mul(BULB[1], 0.14), 8]); into(k, q, [MAP.x, 0, MAP.z], MAP.yaw);
     }
     return k;
 }
+export const build = (uv, o) => atOnce(pieces(uv, o));
 const disc3 = (k, o, r, c) => k.b.put("paint", lathe(o, [[r, 0], [r * 0.8, 2.4], [0, 3]], c, { nu: 14, F: turned(WORLD, [90, 0, 0]) }));
 export const covers = (x, z, p = 0) => (Math.abs(Math.abs(x) - TX) < TR + 10 + p && Math.abs(z - Z) < TR + 10 + p) || (Math.abs(x) < 416 + p && Math.abs(x) > 110 && z > 940 - p && z < 1106 + p);
 export function life(L) {

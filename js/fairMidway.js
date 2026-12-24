@@ -2,7 +2,8 @@
    Every one is a game of skill where the student's move can be the math later: rows and columns to throw at, a scale to climb, numbered ducks to add. The back walls keep a clean panel for numbers.
    Two carts, picnic tables and a prize stand (for show, no prices) stand between them. POND: the numbered ducks' places, for a game screen drawn over midwayPond. */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { flat, atOnce } from "./fairSkin.js?v=1";
 import { kit, into, pic, timber, bunting, dice, FT, IRON, BRASS, CEDAR, POST, ROPE } from "./townKit.js?v=3";
 import * as Buddy from "./buddy.js?v=3";
 import { HUE, HEX, BULB, bulbRow, line, cloth, fairSign, backArt, booth, lit, box, buoy, hoop, bottle, beanBag, balloon, bunch, duck, tagOf, plush, PLUSH, barrel, crate, bin, planter, table, cart, cone, cup, FLOOR, COUNTER } from "./fairMidwayParts.js?v=1";
@@ -114,29 +115,33 @@ const TOPS = {
     pond(k, y) { const q = kit(); duck(q, [0, 0, 0], { s: 1.9, body: cream, scarf: navy }); into(k, q, [-2, y - 6, 0], -140); },
     roll(k, y) { k.b.put("smooth", ell([0, y + 13, -22], [13, 13, 13], coral, { nu: 18, nv: 12 })); k.b.put("paint", ring([0, y + 4, -22], WORLD, 14, 2.4, gold, { nu: 6, nv: 22 }), ring([0, y + 13, -22], turned(WORLD, [0, 0, 18]), 13.2, 1.4, cream, { nu: 5, nv: 24 })); },
 };
-export function build(uv, { dusk } = {}) {
+/** Built a piece at a time (js/fairWorld.js lets the page breathe at every yield); build() does it at once. */
+export function* pieces(uv, { dusk } = {}) {
     const k = kit(); k.plants = []; const rnd = dice(17);
     const put = (id, q) => { const a = AT[id]; into(k, q, [a.side * a.x, 0, a.z], a.side < 0 ? 90 : -90); (q.plants || []).forEach(([kd, x, z, h, y]) => { const p = placeIn(a, [x, 0, z]); k.plants.push([kd, p[0], p[2], h, y]); }); };
     const make = (id, o) => { const q = kit(), a = AT[id], R = booth(q, { w: a.w, d: a.d, dusk, sign: uv[id], seed: a.z + a.side * 3, inside: (i, m) => GAMES[id](i, m, uv), ...o }); if (TOPS[id]) { const t = kit(); TOPS[id](t, R.y1); const mid = o.roof.kind === "tent" ? -a.d / 2 : 0; into(q, t, [0, 0, mid]); } put(id, q); };
     make("ring", { cols: [navy, cream], back: uv.bRing, roof: { kind: "pitched", rise: 72, n: [9, 8] } });
-    make("port", { cols: [coral, cream], back: uv.bPort, roof: { kind: "barrel", rise: 66, n: [9, 9] } });
-    make("tide", { cols: [green, cream], back: uv.bTide, roof: { kind: "tent", rise: 88, n: [9, 7] } });
-    make("jugs", { cols: [coral, cream], back: uv.bJugs, roof: { kind: "pitched", rise: 64, n: [9, 7] } });
-    make("pop", { cols: [violet, cream], back: uv.bPop, roof: { kind: "tent", rise: 82, n: [9, 7] } });
-    make("pond", { cols: [gold, cream], back: uv.bPond, eave: 186, counter: false, roof: { kind: "tent", rise: 78, n: [11, 9], trim: navy, pow: 1.4 } });
-    make("roll", { cols: [navy, cream], back: uv.bRoll, roof: { kind: "barrel", rise: 60, n: [9, 9] } });
+    yield; make("port", { cols: [coral, cream], back: uv.bPort, roof: { kind: "barrel", rise: 66, n: [9, 9] } });
+    yield; make("tide", { cols: [green, cream], back: uv.bTide, roof: { kind: "tent", rise: 88, n: [9, 7] } });
+    yield; make("jugs", { cols: [coral, cream], back: uv.bJugs, roof: { kind: "pitched", rise: 64, n: [9, 7] } });
+    yield; make("pop", { cols: [violet, cream], back: uv.bPop, roof: { kind: "tent", rise: 82, n: [9, 7] } });
+    yield; make("pond", { cols: [gold, cream], back: uv.bPond, eave: 186, counter: false, roof: { kind: "tent", rise: 78, n: [11, 9], trim: navy, pow: 1.4 } });
+    yield; make("roll", { cols: [navy, cream], back: uv.bRoll, roof: { kind: "barrel", rise: 60, n: [9, 9] } });
+    yield;
     { // the prize stand: shelves of plush, for show
         const q = kit(), a = AT.prize; booth(q, { w: a.w, d: a.d, dusk, sign: uv.prize, signH: 15, signW: 0.86, seed: 5, cols: [gold, cream], curtain: false, roof: { kind: "tent", rise: 74, n: [5, 5], trim: navy }, inside(i, { W, zs }) { const f = flat(); [[44, -92], [74, -96], [104, -100]].forEach(([y, z], r) => { box(f, -W + 6, y - 3, zs, W - 6, y, z + 12, mul(CEDAR, 1.05), 0.6); for (let j = 0; j < 4; j++) plush(i, PLUSH[(j * 5 + r * 3 + 1) % 6], [(j - 1.5) * 22, y, z], 0.86, [coral, sky, violet, green, gold][(j * 2 + r) % 5], (j - 1.5) * -8); }); i.b.put("wood", f); plush(i, "whale", [-22, COUNTER, -13], 0.8, sky, 20); plush(i, "octopus", [20, COUNTER, -13], 0.84, coral, -15); } }); const t = kit(); star(t, [0, 246, 0], 13, gold); into(q, t, [0, 0, -a.d / 2]); put("prize", q);
     }
-    { const q = kit(); bell(q, uv, dusk); into(k, q, [BELL.x, 0, BELL.z], BELL.yaw); }
+    yield; { const q = kit(); bell(q, uv, dusk); into(k, q, [BELL.x, 0, BELL.z], BELL.yaw); }
     { // a canvas screen behind the bell, so the kart side sees something finished
         const f = flat(), c = cloth(), x = -371, zz = [510, 554, 598, 640]; for (const z of zz) { box(f, x - 2.4, 0, z - 2.4, x + 2.4, 116, z + 2.4, cream, 0.8); k.b.put("metal", ell([x, 120, z], [4, 4, 4], gold, { nu: 9, nv: 6 })); } for (let i = 0; i < 3; i++) { c.drape((u, v) => [x + 2.6 * Math.sin(Math.PI * u) * (1 - v), mixN(8, 108, v), mixN(zz[i] + 3, zz[i + 1] - 3, u)], 4, 3, [navy, cream], 2); for (const y of [8, 109]) box(f, x - 1.6, y - 1.6, zz[i], x + 1.6, y + 1.6, zz[i + 1], navy, 0.4); } k.flags.push(c.done()); k.b.put("paint", f);
     }
-    CARTS.forEach(([kd, x, z, yaw]) => { const q = kit(); cart(q, kd, uv[kd], [kd === "corn" ? coral : green, cream], dusk); into(k, q, [x, 0, z], yaw); }); bunch(k, [-152, 106, 676], 58, [coral, gold, sky, cream], 8, 11.5, 11);
+    yield; CARTS.forEach(([kd, x, z, yaw]) => { const q = kit(); cart(q, kd, uv[kd], [kd === "corn" ? coral : green, cream], dusk); into(k, q, [x, 0, z], yaw); }); bunch(k, [-152, 106, 676], 58, [coral, gold, sky, cream], 8, 11.5, 11);
     TABLES.forEach(([x, z, i]) => table(k, x, z, [[coral, cream], [navy, cream], [green, cream], [gold, cream]][i], 20 * i));
+    yield;
     { // boards from the walk to each counter, up to the plaza's stones
         const f = flat(), r = dice(5); for (const a of Object.values(AT)) for (let z = a.z - a.w / 2 + 7.8; z < a.z + a.w / 2; z += 15.6) { let x0 = 168.6; const dz = z - 215; while (x0 < a.x - 4 && Math.hypot(x0, Math.abs(dz) - 8) < 331) x0 += 4; if (a.x - x0 > 8) f.beam([a.side * (x0 + a.x + 1) / 2, -1.7 + 0.4 * r(), z], WORLD, [(a.x + 1 - x0) / 2, 2, 7.4], mul(CEDAR, 0.62 + 0.3 * r()), 0, { low: false }); } k.b.put("wood", f);
     }
+    yield;
     // barrels, crates, bins and flowers where the booths meet
     for (const [x, z, s] of [[396, 690, 1], [-398, 860, 1], [-396, -40, 0.9], [398, -250, 1], [-262, 352, 0]]) if (s) { barrel(k, x, z, 0, s); barrel(k, x + 6, z + 31, 0, s * 0.9); crate(k, x + 30, z + 8, crate(k, x + 30, z + 8, 0, 26, 12), 18, 34); } for (const [x, z] of [[398, 860], [-398, 700], [396, -30], [-398, -380]]) { crate(k, x, z, 0, 28, 8); crate(k, x + 3, z + 31, 0, 24, 40, mul(CEDAR, 1.1)); }
     for (const [x, z, c] of [[-203, 645, navy], [230, 404, coral], [-232, 34, coral], [209, -184, navy]]) bin(k, x, z, c); for (const [x, z, s] of [[240, 380, 1], [-244, 498, 0.9], [238, 36, 1], [-206, 1, 0], [262, 28, 0.8], [-262, 38, 0.8], [205, 644, 0.9]]) if (s) planter(k, x, z, s, rnd() > 0.35 ? "flowers" : "bush");
@@ -145,6 +150,7 @@ export function build(uv, { dusk } = {}) {
     bunting(k, [-226, 158, 494], [-262, 196, 556], 6, 18, 2); void lit; void timber;
     return k;
 }
+export const build = (uv, o) => atOnce(pieces(uv, o));
 export const covers = (x, z, p = 0) => Object.values(AT).some((a) => { const s = x * a.side; return s > 165 - p && s < a.x + a.d + 8 + p && Math.abs(z - a.z) < a.w / 2 + 8 + p; }) || Math.hypot(x - BELL.x, z - BELL.z) < 70 + p || (x < -364 + p && x > -378 - p && z > 500 - p && z < 648 + p) || TABLES.some(([a, b]) => Math.hypot(x - a, z - b) < 54 + p) || (Math.abs(x) > 372 - p && Math.abs(x) < 440 + p && [690, 860, 700, -40, -30, -250, -380].some((q) => Math.abs(z - q - 14) < 34 + p)) || (Math.abs(x) < 280 + p && Math.abs(x) > 160 && z > 370 - p && z < 650);
 
 /* ---------- students (made-up first names), and what is in their hands ---------- */

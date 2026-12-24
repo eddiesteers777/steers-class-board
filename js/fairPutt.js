@@ -4,7 +4,8 @@
      BANK   hole 4, 11 by 5 squares of 44: { o: [x, z] of (0, 0), u, ax, ay, tee, cup, box: [x0, y0, x1, y1] the low box in the way, path: the bank shot, all in squares }
    To check: ./shoot.sh OUT "only=putt" 1280 720 puttWide puttEye puttAim puttClose puttFalls */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=4";
+import { tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=4";
+import { flat, atOnce } from "./fairSkin.js?v=1";
 import { kit, into, pic, wall, lapped, signArt, marquee, lampPost, bench, timber, bent, sag, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, POST, ROPE, FT } from "./townKit.js?v=3";
 import { SHAPE, FY, RAIL, FELT, CORAL, GREEN, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, offset, ccw, sheetOf, rails, corners, sights, cup, flag, ball, tee, teeSign, barrel, coil, windmill, whale, clock, crab, rowboat, buoy, lighthouse, drawbridge, chest, warm, bulbs, slabStone, footbridge, lowLamp, falls, boulder } from "./fairPuttParts.js?v=1";
 import { ZONES } from "./fairPlan.js?v=1";
@@ -45,10 +46,12 @@ const BRIDGES = [[[1186, 258], [1181, 380], 25, 15], [[770, 402], [826, 470], 17
 const S = 5, NX = Math.ceil((Z.x[1] - Z.x[0]) / S) + 1, NZ = Math.ceil((Z.z[1] - Z.z[0]) / S) + 1;
 const poly = (p, x, z) => { let d = 1e9, inside = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, e] = p[j]; d = Math.min(d, seg(x, z, a, b, c, e)[0]); if (b > z !== e > z && x < ((c - a) * (z - b)) / (e - b) + a) inside = !inside; } return inside ? -d : d; };
 let MAPS = null;
-function maps() {
-    if (MAPS) return MAPS; const F = new Float32Array(NX * NZ), P = new Float32Array(NX * NZ), R = HOLES.map((h) => offset(h.rail, RAIL.w)), box = R.map((p) => [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))]), ch = Math.cos(HUT.yaw * D2R), sh = Math.sin(HUT.yaw * D2R);
-    for (let j = 0, k = 0; j < NZ; j++) for (let i = 0; i < NX; i++, k++) { const x = Z.x[0] + i * S, z = Z.z[0] + j * S; let f = 99; R.forEach((p, n) => { const b = box[n]; if (x > b[0] - 60 && x < b[1] + 60 && z > b[2] - 60 && z < b[3] + 60) f = Math.min(f, poly(p, x, z)); }); { const u = (x - HUT.x) * ch - (z - HUT.z) * sh, v = (x - HUT.x) * sh + (z - HUT.z) * ch; f = Math.min(f, Math.max(Math.abs(u) - 84, Math.abs(v) - 48)); } F[k] = f; let p = Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r; for (const [w, l] of PATHS) for (let q = 1; q < l.length; q++) p = Math.min(p, seg(x, z, ...l[q - 1], ...l[q])[0] - w); P[k] = p + 2.2 * Math.sin(x * 0.09 + 1.3 * Math.sin(z * 0.06)) * Math.sin(z * 0.083); }
-    return (MAPS = { F, P });
+const maps = () => { if (!MAPS) atOnce(measure()); return MAPS; };
+/** Works the two maps out a few rows at a time (js/fairWorld.js does this first; whoever asks sooner gets them at once). */
+export function* measure() {
+    if (MAPS) return; const F = new Float32Array(NX * NZ), P = new Float32Array(NX * NZ), R = HOLES.map((h) => offset(h.rail, RAIL.w)), box = R.map((p) => [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))]), ch = Math.cos(HUT.yaw * D2R), sh = Math.sin(HUT.yaw * D2R);
+    for (let j = 0, k = 0; j < NZ; j++) { if (j % 10 === 9) yield; for (let i = 0; i < NX; i++, k++) { const x = Z.x[0] + i * S, z = Z.z[0] + j * S; let f = 99; R.forEach((p, n) => { const b = box[n]; if (x > b[0] - 60 && x < b[1] + 60 && z > b[2] - 60 && z < b[3] + 60) f = Math.min(f, poly(p, x, z)); }); { const u = (x - HUT.x) * ch - (z - HUT.z) * sh, v = (x - HUT.x) * sh + (z - HUT.z) * ch; f = Math.min(f, Math.max(Math.abs(u) - 84, Math.abs(v) - 48)); } F[k] = f; let p = Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r; for (const [w, l] of PATHS) for (let q = 1; q < l.length; q++) p = Math.min(p, seg(x, z, ...l[q - 1], ...l[q])[0] - w); P[k] = p + 2.2 * Math.sin(x * 0.09 + 1.3 * Math.sin(z * 0.06)) * Math.sin(z * 0.083); } }
+    MAPS = { F, P };
 }
 const look = (M, x, z) => { const u = clamp((x - Z.x[0]) / S, 0, NX - 1.001), v = clamp((z - Z.z[0]) / S, 0, NZ - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * NX + i; return (M[k] * (1 - a) + M[k + 1] * a) * (1 - b) + (M[k + NX] * (1 - a) + M[k + NX + 1] * a) * b; };
 const inZone = (x, z, p = 0) => x > Z.x[0] - p && x < Z.x[1] + p && z > Z.z[0] - p && z < Z.z[1] + p;
@@ -108,22 +111,25 @@ function bankHole(k, uv) {
 }
 
 /* ---------- the ground and the water ---------- */
-function groundOf(k) {
-    const nu = 92, nv = 104, g = ground(nu, nv, (u, v) => { const x = mixN(Z.x[0], Z.x[1], u), z = mixN(Z.z[0], Z.z[1], v); return [x, high(x, z), z]; }, (u, v, p) => { const w = wd(p[0], p[2]), a = tint(SHELL, SAND, 0.35); return w < 10 ? mul(tint(a, rgb("#A08D6C"), 0.5), w < 0 ? 0.5 : 0.95) : a; }, { round: false, flip: true, keep: "all" }); g.b = new Float32Array(g.p.length / 3).map((_, i) => bare(g.p[i * 3], g.p[i * 3 + 2])); { const keep = [], { F } = maps(); for (let i = 0; i < g.i.length; i += 3) if (![0, 1, 2].every((j) => look(F, g.p[g.i[i + j] * 3], g.p[g.i[i + j] * 3 + 2]) < -13)) keep.push(g.i[i], g.i[i + 1], g.i[i + 2]); g.i = new Uint32Array(keep); } k.b.put("land", g);
+function* groundOf(k) {
+    const nu = 92, nv = 104, g = ground(nu, nv, (u, v) => { const x = mixN(Z.x[0], Z.x[1], u), z = mixN(Z.z[0], Z.z[1], v); return [x, high(x, z), z]; }, (u, v, p) => { const w = wd(p[0], p[2]), a = tint(SHELL, SAND, 0.35); return w < 10 ? mul(tint(a, rgb("#A08D6C"), 0.5), w < 0 ? 0.5 : 0.95) : a; }, { round: false, flip: true, keep: "all" }); g.b = new Float32Array(g.p.length / 3).map((_, i) => bare(g.p[i * 3], g.p[i * 3 + 2])); { const keep = [], { F } = maps(); for (let i = 0; i < g.i.length; i += 6) if (![0, 1, 2, 5].every((j) => look(F, g.p[g.i[i + j] * 3], g.p[g.i[i + j] * 3 + 2]) < -13)) keep.push(...g.i.subarray(i, i + 6)); g.i = new Uint32Array(keep); } k.b.put("land", g);
+    yield;
     // the water: one still sheet, light at its edge and deep teal further out, with small swells in how it catches the sky
     { const st = 11, P = [], N = [], C = [], Q = [], I = [], at = new Map(), edge = rgb("#5FB9B4"), mid = rgb("#1C7F88"), deep = rgb("#0B4F60"), v = (i, j) => { const key = i * 1000 + j; if (at.has(key)) return at.get(key); const x = 690 + i * st, z = 190 + j * st, d = -wd(x, z), n = G.unit([0.05 * Math.sin(x * 0.07 + z * 0.05) + 0.035 * Math.sin(x * 0.17 - z * 0.13), 1, 0.05 * Math.cos(z * 0.08 - x * 0.03) + 0.035 * Math.sin(z * 0.19 + x * 0.11)]); at.set(key, P.length / 3); P.push(x, WY, z); N.push(...n); C.push(...(d < 16 ? G.lerp(edge, mid, smooth(d / 16)) : G.lerp(mid, deep, smooth((d - 16) / 26)))); Q.push(x, z); return P.length / 3 - 1; }; for (let i = 0; i < 56; i++) for (let j = 0; j < 30; j++) { const x = 690 + (i + 0.5) * st, z = 190 + (j + 0.5) * st; if (wd(x, z) > 15) continue; const a = v(i, j), b = v(i + 1, j), c = v(i + 1, j + 1), d = v(i, j + 1); I.push(a, d, b, b, d, c); } k.b.put("glass", { p: new Float32Array(P), n: new Float32Array(N), c: new Float32Array(C), t: new Float32Array(Q.length), i: new Uint32Array(I), q: new Float32Array(Q) }); }
+    yield;
     // stones along its edge, a few lily pads, the two sand traps
     const rnd = dice(61), clear = (x, z) => BRIDGES.every(([a, b, w]) => seg(x, z, ...a, ...b)[0] > w + 7) && look(maps().F, x, z) > 5; let n = 0; for (let i = 0; i < 2600 && n < 114; i++) { const x = 700 + rnd() * 560, z = 190 + rnd() * 300, d = wd(x, z); if (d < -5 || d > 7 || !clear(x, z)) continue; const r = 5 + 8.5 * rnd() ** 2; k.b.put("rock", boulder(x, WY + r * 0.1 + d * 0.3, z, r, rnd, tint(rgb("#8C857A"), SAND, 0.3 * rnd()), [8, 5])); n++; }
     for (const [x, z, r] of [[752, 450, 8], [742, 458, 6], [764, 446, 6.6], [858, 392, 7], [846, 404, 8.5], [868, 404, 6], [1062, 420, 8], [1078, 414, 6.4], [1048, 428, 6], [900, 236, 7], [914, 230, 6]]) { k.b.put("smooth", lathe([x, WY + 0.8, z], [[r, 0], [r * 0.96, 0.7], [0, 0.5]], mul(rgb("#3F8F4C"), 0.8 + 0.3 * rnd()), { nu: 12, wav: (a) => (Math.abs(a - 0.6) < 0.26 ? 0.25 : 1) })); if (r > 6.8) k.b.put("smooth", ...[0, 1, 2, 3, 4].map((i) => ell([x + 1.8 * Math.sin(i * 1.257), WY + 3, z + 1.8 * Math.cos(i * 1.257)], [1.5, 2.6, 1.5], rgb("#F3C4D3"), { nu: 6, nv: 5 }))); }
     trap.forEach((t) => { const c = t.reduce((s, q) => [s[0] + q[0] / t.length, s[1] + q[1] / t.length], [0, 0]); k.b.put("sand", surf(t.length, 5, (u, v) => { const q = t[Math.round(u * t.length) % t.length]; return [mixN(q[0], c[0], v), 2.2 - 2.4 * smooth(v * 1.4) + (v < 0.01 ? -3.4 : 0), mixN(q[1], c[1], v)]; }, mul(rgb("#F0E3C4"), 1.02), { flip: false, keep: "all" })); });
 }
-function pathsOf(k) {
+function* pathsOf(k) {
     const f = flat(), rnd = dice(88), put = (x, z, r) => slabStone(f, x, z, r, 1.5 + 0.5 * rnd(), rnd, mul(tint(STONE, rnd() > 0.5 ? SAND : COOL, 0.6 * rnd()), 0.88 + 0.3 * rnd()));
     for (const [w, l] of PATHS.slice(1)) { let left = 14; for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; for (; left < L; left += w > 13 ? 27 : 23) { const x = a[0] + d[0] * left, z = a[1] + d[1] * left, o = (rnd() - 0.5) * w * 0.7; if (wd(x, z) < 12 || Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 14 || BRIDGES.some(([p, q]) => seg(x, z, ...p, ...q)[0] < 16) || look(maps().F, x, z) < 8) continue; put(x - d[1] * o, z + d[0] * o, w > 13 ? 11 + 2.6 * rnd() : 8 + 1.6 * rnd()); } left -= L; } } k.b.put("stone", f);
+    yield;
     // the round court inside the gate: rings of cut stone round a compass
     { const q = flat(), P = (a, r, y) => [PLAZA.x + r * Math.sin(a), y, PLAZA.z + r * Math.cos(a)]; k.b.put("stone", lathe([PLAZA.x, 0, PLAZA.z], [[PLAZA.r, -9], [PLAZA.r, 0.3], [0, 0.3]], mul(STONE, 0.6), { nu: 48 })); for (const [r0, r1, n, c] of [[25, 43, 14, null], [43.6, 57, 20, NAVY], [57.6, PLAZA.r - 0.4, 24, null]]) for (let i = 0; i < n; i++) { const a0 = (i * TAU) / n + 0.5 / r1, a1 = ((i + 1) * TAU) / n - 0.5 / r1, m = c ? tint(STONE, c, 0.5) : tint(STONE, rnd() > 0.5 ? SAND : COOL, 0.5 * rnd()), y = 1.4 + 0.4 * rnd(); q.quad(P(a0, r0, y), P(a1, r0, y), P(a1, r1, y), P(a0, r1, y), mul(m, 0.86 + 0.28 * rnd()), { out: [0, 1, 0] }); } k.b.put("stone", q); k.b.put("stone", lathe([PLAZA.x, 0, PLAZA.z], [[24.4, 0.3], [24.4, 1.6], [0, 1.6]], mul(WHITE, 0.9), { nu: 32 })); const s = flat(); for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8, L = i % 2 ? 13 : 22.6; for (const e of [1, -1]) s.quad([PLAZA.x, 2.3, PLAZA.z], P(a + (e * TAU) / 16, 5.4, 2.3), P(a, L, 2.3), P(a, L, 2.3), e > 0 ? (i % 2 ? CORAL : AMBER) : mul(i % 2 ? CORAL : AMBER, 0.62), { out: [0, 1, 0] }); } k.b.put("smooth", s);
         const e = flat(); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = 499 + i * 13, z = 215 - 44 + (j + 0.5) * 22 + (i % 2 ? 5 : -5); e.beam([x, -0.4, z], WORLD, [6, 1.5 + 0.3 * rnd(), 10.4], mul(tint(STONE, rnd() > 0.5 ? SAND : COOL, 0.5 * rnd()), 0.84 + 0.3 * rnd()), 0.6, { low: false }); } k.b.put("stone", e); }
-    for (const [i, [a, b, w, r]] of BRIDGES.entries()) footbridge(k, a, b, w, r, 3 + i);
+    yield; for (const [i, [a, b, w, r]] of BRIDGES.entries()) footbridge(k, a, b, w, r, 3 + i);
 }
 
 /* ---------- the gate, the hut and what stands by it ---------- */
@@ -157,7 +163,7 @@ function hut(k, uv) {
 }
 /** Lamps, strings of bulbs, benches, low lanterns, and what grows. */
 function dress(k) {
-    for (const [x, z] of [[706, 142], [1060, 122], [1158, 192], [690, 338], [706, 640]]) if (look(maps().F, x, z) > 10) lampPost(k, x, z); else console.log("lamp in the way", x, z);
+    for (const [x, z] of [[706, 142], [1060, 122], [1158, 192], [690, 338], [706, 640]]) if (look(maps().F, x, z) > 10) lampPost(k, x, z);
     const pole = (x, z, h = 168) => { k.b.put("metal", lathe([x, 0, z], [[6, 0], [6, 4], [2.8, 8], [2.2, h - 4], [3.6, h - 2], [0, h + 4]], mul(rgb("#2B3A57"), 0.8), { nu: 10 })); k.solid.push([x, z, 8]); }; const A = [516, 128], B = [508, 308], C = [664, 316], E = [676, 158]; for (const p of [A, B, C, E]) pole(...p); for (const [p, q] of [[A, C], [B, E], [A, E], [B, C]]) bulbs(k.b, [p[0], 166, p[1]], [q[0], 166, q[1]], 15, 17); { const D1 = [1146, 230], D2 = [1130, 442]; pole(...D1); pole(...D2); for (const [a, b] of [[[793, 158, 262], [D1[0], 166, D1[1]]], [[793, 158, 392], [D2[0], 166, D2[1]]], [[793, 158, 262], [D2[0], 166, D2[1]]]]) { bulbs(k.b, a, b, 26, 23); for (const t of [0.25, 0.5, 0.75]) k.shines.push([mixN(a[0], b[0], t), mixN(a[1], b[1], t) - 104 * t * (1 - t) - 4, mixN(a[2], b[2], t), 44, mul(WARM, 0.1), 0]); } for (const [x, z] of [[900, 300], [1000, 350], [1080, 380]]) k.lights.push([x, 130, z, 0.4]); }
     k.shines.push([590, 148, 216, 60, mul(WARM, 0.12)]); k.lights.push([590, 130, 215, 0.5]);
     bench(k, 540, 316, 172, 56); bench(k, 1106, 134, 180, 56);
@@ -166,11 +172,13 @@ function dress(k) {
     for (const [x, z, h] of [[1056, 66, 96], [1398, 208, 100]]) put("tree", x, z, h); for (const [x, z, h, l] of [[1084, 294, 116, 2.4], [984, 192, 128, 3.4]]) k.plants.push(["palm", x, z, h, 0, l]); for (const [x, z, h] of [[1394, 262, 92], [1404, 366, 96]]) put("pine", x, z, h, Math.max(0.1, rise(x, z) - 3)); for (const [x, z, h] of [[1300, 236, 17], [1330, 424, 18], [1290, 408, 15], [1352, 222, 18], [1396, 312, 20]]) put("bush", x, z, h, Math.max(0.1, rise(x, z)));
     for (let i = 0, n = 0; i < 4000 && n < 150; i++) { const x = mixN(Z.x[0], Z.x[1], r()), z = mixN(Z.z[0], Z.z[1], r()), o = open(x, z), fl = r() < (o ? 0.8 : 0.5); if (!fine(x, z, fl ? 9 : 13)) continue; put(fl ? "flowers" : "bush", x, z, fl ? 11 + 6 * r() : o ? 8 + 3 * r() : 11 + 8 * r()); n++; }
 }
-export function build(uv) {
-    const k = kit(); groundOf(k); pathsOf(k); for (const h of LAID) if (h.big) bankHole(k, uv); else hole(k, uv, h);
+/** Built a piece at a time (js/fairWorld.js lets the page breathe at every yield); build() does it at once. */
+export function* pieces(uv) {
+    const k = kit(); yield* groundOf(k); yield; yield* pathsOf(k); for (const h of LAID) { yield; if (h.big) bankHole(k, uv); else hole(k, uv, h); } yield;
     { const a = [[2, 34, -68], [3, -40, -20], [5, 62, 24], [6, -70, 34], [7, 72, 12], [8, 78, 34], [9, -84, 4], [1, 66, 12]]; for (const [n, x, z] of a) { const h = LAID[n - 1], p = out(h, [x, z]); if (n === 2) { p[0] = 874; p[1] = -30; } if (n === 3) { p[0] = 1236; p[1] = -128; } if (n === 6) { p[0] = 566; p[1] = 660; } const face = { 1: 0, 2: 0, 3: -90, 5: 180, 6: 20, 7: 60, 8: -90, 9: -100 }[n]; teeSign(k, uv["t" + n], p[0], p[1], face); } teeSign(k, uv.t4, 903, 800, -90); }
-    falls(k, FALLS.x, FALLS.z, WY); chest(k, 1090, 0.6, 327, -90); gate(k, uv); hut(k, uv); for (const [x, z, r, h] of [[700, 706, 12, 30], [686, 722, 11, 28], [776, 884, 12, 30]]) if (look(maps().F, x, z) > r) barrel(k, x, 0, z, r, h); dress(k); return k;
+    falls(k, FALLS.x, FALLS.z, WY); chest(k, 1090, 0.6, 327, -90); yield; gate(k, uv); hut(k, uv); yield; for (const [x, z, r, h] of [[700, 706, 12, 30], [686, 722, 11, 28], [776, 884, 12, 30]]) if (look(maps().F, x, z) > r) barrel(k, x, 0, z, r, h); dress(k); return k;
 }
+export const build = (uv) => atOnce(pieces(uv));
 
 /* ---------- students ---------- */
 const HANDS = {

@@ -2,7 +2,8 @@
    What each place gives is in js/fairWorld.js. Built to turn later: swinger(uv, turn) is everything on the swings that goes round, made round its own middle at 0, 0, 0, and swingAt(i, turn) says where seat i and whoever is
    in it are; the column under it stands still. slideAt(t) says where a mat is, 0 at the top to 1 at the landing. */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf } from "./coastSkin.js?v=4";
+import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=4";
+import { flat, atOnce } from "./fairSkin.js?v=1";
 import { kit, into, signArt, lampPost, bench, bunting, post, timber, flagpole, NAVY, BRASS, WARM, STONE, COOL, SAND, CEDAR, POST, IRON, dice, worn, FT } from "./townKit.js?v=3";
 import { DOORS } from "./fairPlan.js?v=1";
 import { HUE, AMBERLIT, MILK, mood, setIn, bead, dot, stud, beads, bar, litSign, canopy, pickets, tub, sit, SEAT, board, tall, panel } from "./fairWheelParts.js?v=1";
@@ -126,7 +127,12 @@ const near = (x, z, c, p) => Math.hypot(x - c.x, z - c.z) < c.r + p, onWay = (x,
 function paved(x, z, p = 0) { return near(x, z, { ...SWINGS, r: RING }, p) || near(x, z, COURT, p) || near(x, z, STALLS, p) || near(x, z, BAND, p + 4); }
 
 export const PARTS = { slide, swinger, column, bandstand, grounds };
-export function build(uv, o = {}) { mood.dusk = !!o.dusk; const a = kit(), b = kit(); setIn(a, slide(uv), [SLIDE.x, 0, SLIDE.z]); setIn(a, grounds(uv), [0, 0, 0]); setIn(b, column(uv), [SWINGS.x, 0, SWINGS.z]); setIn(b, swinger(uv), [SWINGS.x, 0, SWINGS.z]); setIn(b, bandstand(uv), [BAND.x, 0, BAND.z], turned(WORLD, [0, BAND.yaw, 0])); return [a, b]; }
+/** Built a piece at a time (js/fairWorld.js lets the page breathe at every yield); build() does it at once. o.moves: a list to put the swings in, { id: "swings", k }, round their own middle; left out, they stand still in their place. */
+export function* pieces(uv, o = {}) {
+    mood.dusk = !!o.dusk; const a = kit(), b = kit(); setIn(a, slide(uv), [SLIDE.x, 0, SLIDE.z]); yield; setIn(a, grounds(uv), [0, 0, 0]); yield; setIn(b, column(uv), [SWINGS.x, 0, SWINGS.z]); yield;
+    if (o.moves) o.moves.push({ id: "swings", k: swinger(uv, 0) }); else setIn(b, swinger(uv), [SWINGS.x, 0, SWINGS.z]); yield; setIn(b, bandstand(uv), [BAND.x, 0, BAND.z], turned(WORLD, [0, BAND.yaw, 0])); return [a, b];
+}
+export const build = (uv, o) => atOnce(pieces(uv, o));
 export const covers = (x, z, p = 0) => paved(x, z, p) || onWay(x, z, p) || near(x, z, SLIDE, p + 4) || (Math.abs(z - (SLIDE.z + SR)) < 34 + p && x > SLIDE.x - RUN - 100 - p && x < SLIDE.x);
 /** Students: Noah just off the slide with both arms up, Priya and Cole flying round on the swings. */
 export function life(L) {

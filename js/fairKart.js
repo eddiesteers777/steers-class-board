@@ -5,7 +5,8 @@
    Everything (surface, lines, curbs, barriers, bridge) follows that curve: change CP and it all moves. Sizes: a real rental track is 16 to 25 feet wide, about 3.5 karts; ours is 180 wide for karts 69 wide. */
 import * as G from "./shape3d.js?v=2";
 import * as Buddy from "./buddy.js?v=3";
-import { flat, tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=4";
+import { tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=4";
+import { flat, atOnce } from "./fairSkin.js?v=1";
 import { kit, into, wall, lapped, pic, wpic, signArt, flagpole, bunting, post, sag, worn, dice, bulbs, timber, bent, lantern, STONE, SAND, NAVY, IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, WHITE, FT } from "./townKit.js?v=3";
 import { steps } from "./parkCourts.js?v=5";
 import { rowboat } from "./coastWalk.js?v=6";
@@ -49,7 +50,7 @@ const board = (names, w, h, text, bg = "#F3EAD6", ink = "#0C2456", bar = "#F2B33
 export const art = (names) => ({
     num: numberArt(names), check: signArt(names, 960, 150, "CHECK THE SIGN", { size: 0.7, edge: "#F2B33D", glow: null }), start: signArt(names, 960, 150, "START + FINISH", { size: 0.66, bg: ["#F6EFDD", "#E9DEC4"], ink: "#0C2456", glow: null, edge: "#1E3E7E" }), gate: signArt(names, 960, 150, "CROSSTIDE KART TRACK", { size: 0.7 }), pit: signArt(names, 620, 92, "KART GARAGE", { size: 0.7 }),
     work: board(names, 620, 124, "Show your work"), units: board(names, 620, 124, "Label your units", "#1D3F80", "#FFF3D6"), sign: board(names, 620, 124, "Check the sign"), est: board(names, 620, 124, "Estimate first", "#1D3F80", "#FFF3D6"), hat: board(names, 420, 70, "Helmet on first", "#F3EAD6"),
-    laps: names.put(420, 330, (g, W, H) => { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, "#123066"); q.addColorStop(1, "#081B45"); g.fillStyle = q; g.fillRect(0, 0, W, H); g.strokeStyle = "#F2B33D"; g.lineWidth = 8; g.strokeRect(12, 12, W - 24, H - 24); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#F2B33D"; g.font = "800 50px " + FT; g.fillText("LAPS DONE", W / 2, 58); g.fillStyle = "#FFF3D6"; g.font = "800 124px " + FT; g.fillText("6 of 8", W / 2, 150); g.fillStyle = "#1E3E7E"; g.fillRect(44, 232, W - 88, 34); g.fillStyle = "#F2B33D"; g.fillRect(44, 232, (W - 88) * 0.75, 34); g.fillStyle = "#B9D3EE"; g.font = "700 34px " + FT; g.fillText("75%", W / 2, 292); }),
+    laps: names.put(420, 330, (g, W, H) => { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, "#123066"); q.addColorStop(1, "#081B45"); g.fillStyle = q; g.fillRect(0, 0, W, H); g.strokeStyle = "#F2B33D"; g.lineWidth = 8; g.strokeRect(12, 12, W - 24, H - 24); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#F2B33D"; g.font = "800 50px " + FT; g.fillText("LAPS DONE", W / 2, 58); g.fillStyle = "#FFF3D6"; g.font = "800 124px " + FT; g.fillText("0 of 8", W / 2, 150); g.fillStyle = "#1E3E7E"; g.fillRect(44, 232, W - 88, 34); g.fillStyle = "#B9D3EE"; g.font = "700 34px " + FT; g.fillText("0%", W / 2, 292); }),
 });
 
 /* ---------- lighter makers than the town's (there are hundreds of these) ---------- */
@@ -156,10 +157,10 @@ function chequer(q, [x, y, z], s = 1, L = 58) { q.b.put("metal", tube([[x, y, z]
 
 /* ---------- the pit: floor, garage, rack of helmets, tools, tires, fence and gate ---------- */
 const PARKED = [{ x: -580, z: -166, yaw: -1.57, way: "sky", n: 9, fine: 0.45 }, { x: -580, z: 6, yaw: -1.57, way: "violet", n: 11, fine: 0.5 }, { x: -668, z: 112, yaw: -1.05, way: "amber", n: 4, fine: 0.85 }, { x: -574, z: 268, yaw: -2.5, way: "cream", n: 12, fine: 0.85 }];
-function pit(k, uv) {
+function* pit(k, uv) {
     const r = dice(77), f = flat(), T = 40; for (let i = 0; i < 9; i++) for (let j = 0; j < 14; j++) { const x = EAST - (i + 0.5) * T, z = -228 + (j + 0.5) * T; if (!onPit(x, z, -4) && !(onPit(x, z, 16) && near(x, z, LOW)[2] > 70 && near(x, z, LOW)[1] > 20)) continue; if (x > -500 && z > 300) continue; f.beam([x, -1.7 + 0.2 * r(), z], WORLD, [T / 2 - 0.5, 2.4, T / 2 - 0.5], mul(tint(CONCRETE, SAND, 0.25 * r()), 0.86 + 0.16 * r()), 0.6, { low: false }); } k.b.put("stone", f);
     { const p = flat(); mark(p, 106, 90, 250, 90, 4, GOLD, 0.8); const arrow = (x, z, yaw) => { const F = turned(WORLD, [0, yaw / D2R, 0]), P = (a, b) => G.at([x, 1.7, z], F, a, 0, b); p.quad(P(-3, -24), P(3, -24), P(3, 6), P(-3, 6), GOLD, { out: [0, 1, 0] }).quad(P(-11, 6), P(11, 6), P(0, 24), P(0, 24), GOLD, { out: [0, 1, 0] }); }; const a = pg(276, 112), b = pg(84, 112); arrow(a[0], a[2], yawAt(276) + 1.1); arrow(b[0], b[2], yawAt(84) - 0.7); k.b.put("paint", p); }
-    garage(k, uv);
+    yield; garage(k, uv); yield;
     // the pit wall: a low plank wall between the road and the pit, open at both ends
     { const w = flat(), foam = flat(), s0 = 122, s1 = 236, n = 4; for (let i = 0; i <= n; i++) { const q = pg(mixN(s0, s1, i / n), 108); stake(k, w, q[0], q[2], -6, 40, yawAt(180)); } const F = frame(180, true); for (let j = 0; j < 3; j++) { const q = pg((s0 + s1) / 2, 108, 8 + j * 10.4); w.beam(q, F, [1.6, 4.9, (s1 - s0) / 2], mul(worn(r), 0.96), 0.6); } w.beam(pg((s0 + s1) / 2, 108, 39), F, [6.4, 1.4, (s1 - s0) / 2 + 4], mul(CEDAR, 1), 0.6); for (let i = 0; i < 4; i++) foam.beam(pg(mixN(s0, s1, (i + 0.5) / 4), 101.6, 12), F, [3, 6.4, (s1 - s0) / 8 - 0.3], i % 2 ? IVORY : NV, 1.6); k.b.put("wood", w); k.b.put("paint", foam); }
     // small striped cones where karts turn in and out
@@ -224,18 +225,23 @@ function pond(k) {
     { const q = kit(); q.b.add(rowboat()); const w = flat(), hw = (z) => 13.2 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(z / 56), 2.5)), 0.68); for (let i = 0; i < 9; i++) { const a = -47 + i * 10.4, b = a + 10.1; w.quad([-hw(a), -1.4, a], [hw(a), -1.4, a], [hw(b), -1.4, b], [-hw(b), -1.4, b], mul(CEDAR, 0.72 + 0.1 * (i % 3)), { out: [0, 1, 0], grain: "u" }); } q.b.put("wood", w); into(k, q, [POND.x + 22, 1.6, POND.z - 6], 118); }
     for (const a of [0.7, 0.95, 3.6, 3.9, 4.2, 2.2]) for (let j = 0; j < 5; j++) { const p = P(a + 0.05 * j, 0.96 + 0.05 * r(), -2), h = 26 + 20 * r(), l = (r() - 0.5) * 9; k.b.put("cloth", tube([p, [p[0] + l * 0.3, h * 0.6, p[2]], [p[0] + l, h, p[2] + 2]], (t) => 1.1 - 0.7 * t, rgb("#6E8E45"), { nu: 4, nv: 3, caps: false })); if (j % 2) k.b.put("cloth", tube([[p[0] + l, h - 2, p[2] + 2], [p[0] + l * 1.1, h + 9, p[2] + 2.4]], 1.9, rgb("#6A4326"), { nu: 5, nv: 1 })); }
 }
-export function build(uv) {
-    const k = kit(); k.plants = []; const t = () => k.b.by.solid.reduce((m, g) => m + g.i.length / 3, 0) + k.b.by.lamp.reduce((m, g) => m + g.i.length / 3, 0), log = []; let was = 0; const part = (id, f, fine = 1) => { const d = G.detail(fine); try { f(); } finally { G.detail(d); } const n = t(); log.push(id + " " + (n - was)); was = n; };
-    part("road", () => road(k)); part("curbs", () => curbs(k)); part("barriers", () => barriers(k)); part("bridge", () => bridge(k, uv)); part("gantry", () => gantry(k, uv)); part("pit", () => pit(k, uv)); part("stand", () => stand(k)); part("tower", () => towerOf(k, uv)); part("pond", () => pond(k), 0.6);
-    part("masts", () => { for (const [x, z, a] of [[-926, -612, 0.6], [-560, -262, -1.9], [-1086, 590, 0.7], [-1398, -330, 1.5]]) mast(k, x, z, a); });
-    part("boards", () => { const side = (u, s, a, w, h) => { const p = pg(s, a), F = frame(s, true)[0], e = a > 0 ? -1 : 1; hoarding(k, u, p, Math.atan2(F[0] * e, F[2] * e), w, h); }; side(uv.units, 600, -150); side(uv.work, 985, -150); side(uv.sign, 3060, -146); side(uv.est, 3260, -146); });
-    part("karts", () => { for (const p of PARKED) kart(k, p.x, 1.2, p.z, p.yaw, p.way, p.n, 0, 0, p.fine || 0.6); for (const d of DRIVERS) { const p = pt(d.s, d.a); kart(k, p[0], p[1] + 0.2, p[2], yawAt(d.s) + (d.turn || 0), d.way, d.n, Math.atan(rise(d.s)), d.steer || 0, d.far ? 0.6 : d.fine || 1); } });
+/** Built a piece at a time (js/fairWorld.js lets the page breathe at every yield); build() does it at once. */
+export function* pieces(uv, { empty = false } = {}) {
+    const k = kit(); k.plants = []; const part = (id, f, fine = 1) => { const d = G.detail(0); G.detail(d * fine); try { f(); } finally { G.detail(d); } };
+    part("road", () => road(k)); yield; part("curbs", () => curbs(k)); yield; part("barriers", () => barriers(k)); yield; part("bridge", () => bridge(k, uv)); yield; part("gantry", () => gantry(k, uv)); yield; yield* pit(k, uv); yield; part("stand", () => stand(k)); yield; part("tower", () => towerOf(k, uv)); yield; part("pond", () => pond(k), 0.6);
+    yield; part("masts", () => { for (const [x, z, a] of [[-926, -612, 0.6], [-560, -262, -1.9], [-1086, 590, 0.7], [-1398, -330, 1.5]]) mast(k, x, z, a); });
+    yield; part("boards", () => { const side = (u, s, a, w, h) => { const p = pg(s, a), F = frame(s, true)[0], e = a > 0 ? -1 : 1; hoarding(k, u, p, Math.atan2(F[0] * e, F[2] * e), w, h); }; side(uv.units, 600, -150); side(uv.work, 985, -150); side(uv.sign, 3060, -146); side(uv.est, 3260, -146); });
+    yield; part("karts", () => { for (const p of PARKED) kart(k, p.x, 1.2, p.z, p.yaw, p.way, p.n, 0, 0, p.fine || 0.6); });
+    // the six for the track: empty, they wait in twos behind the start line; for the pictures they are where their drivers are
+    for (const [i, d] of DRIVERS.entries()) { yield; part("kart", () => { if (empty) { const s = -46 - 84 * Math.floor(i / 2) - (i % 2) * 26, p = pt(s, i % 2 ? -40 : 40); kart(k, p[0], p[1] + 0.2, p[2], yawAt(s), d.way, d.n, 0, 0, 0.85); k.solid.push([p[0], p[2], 26]); return; } const p = pt(d.s, d.a); kart(k, p[0], p[1] + 0.2, p[2], yawAt(d.s) + (d.turn || 0), d.way, d.n, Math.atan(rise(d.s)), d.steer || 0, d.far ? 0.6 : d.fine || 1); }); }
     { const p = flat(); void p; const q = standAt(), g = pg(0, 128, 236), F = turned(WORLD, [0, q.yaw / D2R, 0]), s = G.at(q.o, F, -STAND.w / 2, 168, 20); void s; bulbRow(k, g, [SHED.x0 - 4, SHED.h + 24, SHED.z1 - 6], 26, 20); bunting(k, [GATE.x - 4, 158, GATE.z - GATE.half], [SHED.x1 - 40, SHED.h + 46, SHED.z1 + 12], 12, 22, 1); flagpole(k, -510, -246, 262); }
+    yield;
     // trees and flowers where nobody drives
     const r = dice(63); for (const [x, z, h, kind = "tree"] of [[-880, -520, 130], [-800, -640, 112], [-1060, -600, 104], [-960, -480, 92], [-1010, -640, 88], [-880, -400, 96], [-1180, -300, 118], [-1230, -200, 100], [-1290, -330, 126], [-1330, -120, 180, "palm"], [-1250, -40, 170, "palm"], [-1378, 60, 190, "palm"], [-1220, 40, 112], [-1390, -470, 170, "palm"], [-600, -300, 120], [-640, -286, 96], [-520, -420, 130], [-505, -560, 110], [-1130, 520, 96], [-498, 860, 160, "palm"], [-1330, 780, 176, "palm"], [-1392, 700, 160, "palm"], [-1395, 560, 180, "palm"], [-505, 420, 60, "tree"]]) if (!covers(x, z, 8)) k.plants.push([kind, x, z, h, 0]);
     for (let i = 0, n = 0; n < 130 && i < 3000; i++) { const x = mixN(-1410, -490, r()), z = mixN(-890, 890, r()); if (covers(x, z, 9)) continue; k.plants.push([r() > 0.45 ? "flowers" : "bush", x, z, 11 + r() * 11, 0]); n++; }
-    console.log("kart parts: " + log.join(", ") + "; road " + Math.round(LEN) + " long, crosses at " + Math.round(OVER) + " / " + Math.round(UNDER)); return k;
+    return k;
 }
+export const build = (uv, o) => atOnce(pieces(uv, o));
 
 /* ---------- students ---------- */
 export const DRIVERS = [

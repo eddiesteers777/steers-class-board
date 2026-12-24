@@ -4,7 +4,8 @@
    line(way, u) -> [x, y, z] on the fair's map: way "out" (town to fair) or "home", u 0 at the launch to 1 at the landing. rider(k, way, u, col): the trolley, ropes and seat there; it returns where the student sits.
    js/fairWorld.js puts it on the island, and the town (js/town3d.js) has the same station at the end of its seaside walk while the fair is open. */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { flat, atOnce } from "./fairSkin.js?v=1";
 import { kit, into, signArt, pic, post, worn, dice, bulbs, timber, flagpole, bunting, CEDAR, POST, ROPE, IRON, BRASS, WARM, CREAM, WHITE, NAVY } from "./townKit.js?v=3";
 import { ZIP } from "./fairPlan.js?v=1";
 const { rgb, mul, light, dark, turned, WORLD, TAU, D2R, mixN } = G, CORAL = rgb("#E2584C"), GOLD = rgb("#F2B33D"), STEEL = rgb("#8D97A8"), H = ZIP.high, Z = ZIP, HALF = 50, ROOF = H + Z.hang + 26;
@@ -85,7 +86,9 @@ export function station(uv, { name = "z-town", base = 24, long = 0 } = {}) {
 }
 
 /** The fair's own piece: its station, the lines, and the station in town across the water. */
-export function build(uv) { const k = station(uv, { name: "z-town", base: 74, long: LONG }), all = Object.assign(kit(), { plants: [] }); into(all, k, [Z.x, 0, Z.z], 0); into(all, station(uv, { name: "z-fair", base: 30 }), [Z.x, 0, Z.far], 180); return all; }
+/** Built a piece at a time (js/fairWorld.js lets the page breathe at every yield); build() does it at once. */
+export function* pieces(uv) { const k = station(uv, { name: "z-town", base: 74, long: LONG }), all = Object.assign(kit(), { plants: [] }); into(all, k, [Z.x, 0, Z.z], 0); yield; into(all, station(uv, { name: "z-fair", base: 30 }), [Z.x, 0, Z.far], 180); return all; }
+export const build = (uv) => atOnce(pieces(uv));
 const LOOKS = [["out", 0.36, "Maya", GOLD], ["out", 0.72, "Theo", CORAL], ["home", 0.2, "Wren", rgb("#3DB277")]];
 export const SIT = { pos: [0, 3.6, -3], root: [0, 0, 0], spine: [-4, 0, 0], lFt: [5.2, 23.5, 17], rFt: [-5.2, 25, 16], lToe: 12, rToe: 12, lSh: [-30, 0, 45], rSh: [-30, 0, -45], lEl: [0, 0, 95], rEl: [0, 0, -95], neck: [4, 0, 0], mouth: 1, brow: 0.7 };
 export function life(L) {

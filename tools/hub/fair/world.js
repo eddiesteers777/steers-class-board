@@ -16,16 +16,16 @@ try {
     await Promise.all(['800 40px "Bricolage Grotesque"', '700 30px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"'].map((x) => document.fonts.load(x, "A")));
     const S = makeStage(T, document.getElementById("c"), { shadows: false }), ren = S.renderer, cam = new T.PerspectiveCamera(50, 1, 4, 26000), steps = []; ren.setPixelRatio(1); ren.setSize(1280, 720, false);
     // the time each step takes, from one rest to the next: a step is what the page cannot do anything else during
-    let at = performance.now(); const first = at, rest = async () => { const now = performance.now(), l = (new Error().stack || "").split("\n").find((x) => /fair\w*\.js|coast\w+\.js|sea\w+\.js|world\.js/.test(x) && !/rest/.test(x.split("@")[0])) || ""; steps.push([Math.round(now - at), l.trim().replace(/^.*\/js\//, "").replace(/\?v=\d+/, "").replace(/\)$/, "")]); await new Promise((r) => setTimeout(r, 0)); at = performance.now(); };
+    const waits = []; let at = performance.now(); const first = at, rest = async () => { const now = performance.now(), l = (new Error().stack || "").split("\n").filter((x) => /\/js\/\w+\.js|world\.js/.test(x) && !/\b(rest|breathe)\b/.test(x.split("(")[0]))[1] || ""; steps.push([Math.round(now - at), l.trim().replace(/^.*\/js\//, "").replace(/\?v=\d+/, "").replace(/\)$/, "")]); const t0 = performance.now(); await new Promise((r) => setTimeout(r, 0)); at = performance.now(); if (at - t0 > 25) waits.push([Math.round(at - t0), steps[steps.length - 1][1]]); };
     const w = await openFairWorld(T, { ren, calm: !q.has("move"), rank, rest, ink: async (s) => { while (!s.work(8)) await rest(); } }); await rest();
-    const build = { ms: Math.round(performance.now() - first), work: steps.reduce((n, s) => n + s[0], 0), steps: steps.length, slow: steps.slice().sort((a, b) => b[0] - a[0]).slice(0, 14) };
+    const build = { ms: Math.round(performance.now() - first), work: steps.reduce((n, s) => n + s[0], 0), steps: steps.length, slow: steps.slice().sort((a, b) => b[0] - a[0]).slice(0, 14), waited: waits.sort((a, b) => b[0] - a[0]).slice(0, 8) };
     const gl = ren.getContext(), draws = { drawElements: gl.drawElements, drawElementsInstanced: gl.drawElementsInstanced, drawArrays: gl.drawArrays, drawArraysInstanced: gl.drawArraysInstanced }; let t = 0;
     /** Counting only: three.js does all it does for a picture, and the drawing itself is left out, so a thousand views take seconds. */
     const quiet = (on) => { for (const k of Object.keys(draws)) gl[k] = on ? () => {} : draws[k].bind(gl); };
     const SHAPES = { wide: [512, 256, 54], tall: [180, 390, 64] };
     /** One view: triangles and draws. */
     function look(p, to, fov, aspect) { cam.fov = fov; cam.aspect = aspect; cam.position.set(...p); cam.up.set(0, 1, 0); cam.lookAt(...to); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); t += 0.02; w.tick(0.02, t, { x: p[0], y: p[1], z: p[2], look: Math.atan2(to[0] - p[0], to[2] - p[2]), inside: false }); ren.render(w.scene, cam); return [ren.info.render.triangles, ren.info.render.calls]; }
-    const add = (r, k, n, c, where) => { if (n > r.tris[0]) r.tris = [n, c, where]; if (c > r.draws[0]) r.draws = [c, n, where]; (r.top ||= []).push([n, c, where]); void k; };
+    const add = (r, k, n, c, where) => { if (n > r.tris[0]) r.tris = [n, c, where]; if (c > r.draws[0]) r.draws = [c, n, where]; (r.top ||= []).push([n, c, where]); r.eased = Math.max(r.eased || 0, w.info().eased); r.often = (r.often || 0) + (w.info().eased > 0); r.all = (r.all || 0) + 1; void k; };
     const none = () => ({ tris: [0, 0, ""], draws: [0, 0, ""] });
     /** Every place a student can stand, `step` apart, looking 8 ways, eyes at 92 and (as the picture over their shoulder is taken) at 150. */
     function walk(step = 130) {

@@ -1,0 +1,92 @@
+/* Anchor Board — Fairwinds, the fair's page (js/fairPage.js), Dec 24 2026 (QUEUE 383). Loaded only when a student rides out to it. The same solid navy boards in brass as My Path (css/mypath.css), the same in
+   light and dark. Every name starts with fw-. */
+.fw{--deep:#0B2150;--sky:#B9D3EE;--am:#F2B33D;--ink:#F8F6F0;--soft:#C6D6EC;--line:rgba(185,211,238,.26);--face:linear-gradient(180deg,#17357F,#0E2560);--foot:#0E2560;--gold:linear-gradient(180deg,#FFE7B0,#F2B33D 34%,#C27E1C 74%,#7C4A0B);--plate:#0A1B49;--edge:#2D4B92;--c:#F2B33D;--show:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;--out:cubic-bezier(.2,.8,.2,1);
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:max(16px,env(safe-area-inset-left,0px));--sr:max(16px,env(safe-area-inset-right,0px));--hd:58px;
+position:fixed;inset:0;z-index:55;color-scheme:dark;background:var(--deep);color:var(--ink);font:500 1rem/1.45 "Instrument Sans",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;text-align:left}
+.fw *{box-sizing:border-box;min-width:0}.fw [hidden]{display:none!important}
+.fw h1,.fw h2,.fw h3{font-family:var(--show);margin:0;line-height:1.1;text-wrap:balance;color:inherit}
+.fw p,.fw ul{margin:0;padding:0}.fw ul{list-style:none}.fw :is(i,em){font-style:normal}
+.fw button{font:inherit;color:inherit;cursor:pointer;border:0;min-height:44px;min-width:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.fw :focus-visible{outline:3px solid #fff;outline-offset:2px}.fw-panel:focus{outline:none}
+.fw-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.fw-i{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+body.fw-on{overflow:hidden}body.fw-on>.pbar,body.fw-on>#main{visibility:hidden}
+
+.fw-stage{position:absolute;inset:0;touch-action:none;outline:none}
+.fw-stage:focus-visible::after{content:"";position:absolute;inset:0;border:3px solid rgba(185,211,238,.55);pointer-events:none}
+.fw .fw-3d{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}.fw .fw-3d:active{cursor:grabbing}
+.fw-blink{position:absolute;inset:0;background:#071537;opacity:0;pointer-events:none}.fw-blink.go{animation:fw-blink .5s ease-in-out}
+@keyframes fw-blink{0%,100%{opacity:0}30%,55%{opacity:1}}
+.fw-ui{position:absolute;inset:0;pointer-events:none}.fw-ui>*{pointer-events:auto}
+.fw.ready:not(.flat) .fw-ui::before{content:"";position:absolute;inset:0 0 auto;height:calc(108px + var(--st));background:linear-gradient(rgba(5,15,42,.72),rgba(5,15,42,.36) 50%,transparent);pointer-events:none}
+.fw-pop{transition:opacity .24s var(--out),transform .32s var(--out),visibility 0s}
+.fw-pop.off{opacity:0;visibility:hidden;pointer-events:none!important;transform:var(--from,translateY(10px));transition:opacity .15s ease-in,transform .15s ease-in,visibility 0s .15s}
+.fw.calm *{transition:none!important;animation:none!important}
+
+.fw-top{position:relative;z-index:2;display:flex;gap:10px 12px;align-items:center;padding:calc(10px + var(--st)) var(--sr) 0 var(--sl);pointer-events:none!important}.fw-top>*>*{pointer-events:auto}
+.fw-brand{display:flex;align-items:center;gap:10px;margin-right:auto;text-shadow:0 1px 6px rgba(5,15,42,.9)}
+.fw-brand img{width:38px;height:38px;flex:none;border-radius:9px}.fw-brand h1{font-size:1.25rem;font-weight:700;white-space:nowrap}
+.fw-brand span{display:block;font-size:.875rem;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fw-tools{display:flex;gap:8px;flex:none;align-items:center}
+.fw .fw-tool{display:flex;align-items:center;justify-content:center;gap:7px;background:var(--face) padding-box,var(--gold) border-box;border:2px solid transparent;border-radius:11px;box-shadow:0 0 0 1px #2F1B02,0 4px 12px rgba(3,9,26,.45);padding:0 15px 0 12px;font-weight:600;white-space:nowrap}
+.fw .fw-tool[aria-expanded=true]{background:linear-gradient(180deg,#3A62BC,#1F4392) padding-box,linear-gradient(#fff,#FFE7B0) border-box}
+.fw .fw-skip{position:absolute;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);min-height:52px;padding:0 22px 0 16px;font-size:1.0625rem}
+
+/* what you are standing at: the way home is a button, a place that isn't open yet is a sign */
+.fw :is(.fw-prompt,.fw-card){--from:translate(-50%,10px);position:absolute;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);background:var(--face) padding-box,var(--gold) border-box;border:3px solid transparent;border-radius:12px;width:max-content;max-width:calc(100% - 32px);box-shadow:0 0 0 1px #2F1B02,inset 0 0 0 1px rgba(5,13,40,.8),0 10px 30px rgba(3,9,26,.5)}
+.fw .fw-prompt{display:flex;align-items:center;gap:14px;padding:9px 20px 9px 11px;text-align:left}
+.fw .fw-prompt.off,.fw .fw-card.off{transform:var(--from)}
+.fw kbd{font:700 .9375rem/1 var(--show);border-radius:7px;background:rgba(185,211,238,.16);border:1px solid var(--line);border-bottom-width:3px;padding:5px 8px 4px;white-space:nowrap}
+.fw .fw-prompt kbd{font-size:1.25rem;display:grid;place-content:center;width:44px;height:44px;padding:0;border:0;border-bottom:4px solid rgba(5,11,31,.35);border-radius:11px;background:var(--c);color:#050B1F;flex:none}
+.fw :is(.fw-prompt,.fw-card) b{display:block;font:700 1.2rem/1.15 var(--show)}.fw-prompt span span{font-size:.9375rem;color:var(--soft)}.fw-prompt:active{translate:0 2px}
+.fw .fw-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 18px;align-items:center;padding:12px 14px 13px 18px;max-width:min(34rem,calc(100% - 32px));background:linear-gradient(180deg,var(--c) 3px,transparent 3px) padding-box,var(--face) padding-box,var(--gold) border-box}.fw-card p{font-size:.9375rem;color:var(--soft);line-height:1.35;text-wrap:pretty}
+.fw-card em{grid-column:2;grid-row:1/3;font-weight:700;font-size:.9375rem;line-height:1.2;color:var(--ink);background:var(--plate);border:1px solid var(--edge);border-radius:8px;padding:8px 12px}
+.fw-card.nod{animation:fw-nod .3s ease-out}@keyframes fw-nod{40%{translate:0 -5px}}
+
+.fw-tip{position:absolute;right:var(--sr);bottom:calc(24px + var(--sb));background:var(--face) padding-box,var(--gold) border-box;border:3px solid transparent;border-radius:12px;box-shadow:0 0 0 1px #2F1B02,0 8px 22px rgba(3,9,26,.45);display:flex;padding:9px 6px!important;pointer-events:none!important}
+.fw-tip li{display:grid;justify-items:center;gap:5px;padding:0 15px;color:var(--soft);font-size:.9375rem;line-height:1.2}.fw-tip li+li{border-left:1px solid var(--line)}.fw-tip kbd{color:var(--ink)}.fw-tip li div{display:flex;gap:3px}
+.fw-toast{--from:translate(-50%,-12px);position:absolute;left:50%;top:calc(var(--hd) + 14px + var(--st));transform:translateX(-50%);z-index:3;max-width:min(34rem,calc(100% - 32px));width:max-content;background:var(--face) padding-box,var(--gold) border-box;border:3px solid transparent;border-radius:12px;padding:11px 18px;font-weight:600;text-align:center;box-shadow:0 12px 34px rgba(3,9,26,.55);pointer-events:none!important}
+.fw.paneled:not(.flat) :is(.fw-tip,.fw-toast),.fw.riding .fw-tip{display:none}
+
+/* ---------- the map and the list ---------- */
+.fw-panel{--k:1;--from:translate(-50%,16px);position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--hd) + 14px + var(--st));bottom:calc(18px + var(--sb));margin-block:auto;height:fit-content;max-height:calc(100% - var(--hd) - 32px - var(--st) - var(--sb));width:min(64rem,calc(100% - 44px));display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;
+border:solid transparent;border-width:calc(18px*var(--k)) calc(15px*var(--k)) calc(15px*var(--k));border-image:url(../site/img/board-frame.svg) 26 22 22/calc(26px*var(--k)) calc(22px*var(--k)) calc(22px*var(--k))/calc(8px*var(--k)) calc(7px*var(--k)) calc(7px*var(--k)) stretch;background:var(--face) padding-box;box-shadow:inset 0 3px 0 var(--am),0 18px 44px rgba(3,9,26,.6)}
+.fw-panel.off{transform:var(--from)}
+.fw-shead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 8px 6px 18px}.fw-shead h2{font-size:1.75rem;font-weight:800}
+.fw .fw-x{display:flex;align-items:center;gap:7px;background:none;border-radius:12px;padding:0 12px;font-weight:600;color:var(--sky)}
+.fw-body{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:16px;padding:4px 16px 14px 18px;min-height:0}.fw-shead[hidden]+.fw-body{padding-top:16px;grid-row:1/3}
+.fw-mapside{display:grid;gap:10px;align-content:start}
+.fw-map{position:relative;aspect-ratio:354/310;width:100%;max-width:calc((100dvh - var(--hd) - 164px)*1.142);margin-inline:auto;background:var(--plate);border-radius:8px;box-shadow:inset 0 2px 6px rgba(2,6,20,.6),0 1px 0 rgba(185,211,238,.16);overflow:hidden;cursor:pointer}
+.fw-map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fw-map svg :is(path,circle,rect){stroke-linejoin:round;stroke-linecap:round}.fw-map .s2{fill:#0E2560}.fw-map .s1{fill:#B9D3EE}.fw-map .g{fill:#24468F}.fw-map .w{fill:#C6D6EC}.fw-map .p{fill:none;stroke:#4A6CB8}.fw-map .q{fill:#4A6CB8}.fw-map .b{fill:#0E2560;stroke:#B9D3EE;stroke-width:9}.fw-map .k{fill:none;stroke:#2D4B92}.fw-map .z{fill:#17357F}
+.fw-map .r{fill:none;stroke:#0A1B49}.fw-map .l2o{fill:none;stroke:#B9D3EE}.fw-map .d{fill:none;stroke:#4A6CB8;stroke-dasharray:40 52}.fw-map .o{fill:#17357F;stroke:#B9D3EE;stroke-width:9}.fw-map .l{fill:none;stroke:#F2B33D}.fw-map .l2{fill:#0E2560;stroke:#F2B33D;stroke-width:14}.fw-map .a{fill:#F2B33D}
+.fw-pin{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#050B1F;font:800 .8125rem/1 var(--show);box-shadow:0 0 0 2px #050D28,0 2px 6px rgba(2,6,20,.6);transition:scale .16s var(--out)}
+.fw-pin.on{scale:1.42;z-index:2;box-shadow:0 0 0 2px #fff,0 2px 8px rgba(2,6,20,.7)}
+/* where you are: a white arrowhead */
+.fw-me{position:absolute;z-index:1;width:20px;height:24px;margin:-13px 0 0 -10px;background:#fff;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%)}
+.fw-note{color:#E4ECF8;font-size:.9375rem;line-height:1.35;min-height:2.7em;text-wrap:pretty}.fw-note b{font:700 1.05rem/1.2 var(--show)}.fw-note em,.fw-row em{color:var(--sky);font-weight:600;font-size:.875rem;white-space:nowrap}
+.fw-list{overflow:auto;overscroll-behavior:contain;max-height:calc(100dvh - var(--hd) - 132px);padding:2px 6px 4px 3px;scrollbar-width:thin;scrollbar-color:#4A6CB8 transparent}
+.fw-list h3{font:700 .9375rem/1.2 "Instrument Sans",system-ui,sans-serif;color:var(--soft);margin:12px 0 7px}.fw-list h3:first-child{margin-top:0}.fw-list ul{display:grid;gap:6px}
+.fw .fw-row{width:100%;display:flex;align-items:center;gap:11px;text-align:left;background:var(--plate);border:1px solid var(--edge);border-radius:8px;padding:7px 12px 8px 10px;min-height:52px}
+.fw-row i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#050B1F;font:800 .8125rem/1 var(--show)}
+.fw-row em{flex:none}.fw-row span{flex:1 1 0;line-height:1.25}.fw-row b{display:block;font-weight:700}.fw-row small{display:block;color:var(--soft);font-size:.875rem;text-wrap:pretty}
+.fw .fw-row[aria-current=true]{border-color:var(--am)}
+.fw .fw-ghost{display:inline-flex;align-items:center;justify-content:center;gap:7px;justify-self:start;background:#1D3C84;border:1px solid #4A6CB8;border-radius:9px;padding:0 16px;font-weight:600;min-height:48px}
+@media(hover:hover){.fw :is(.fw-row,.fw-ghost,.fw-x):hover{border-color:rgba(185,211,238,.75)}}
+
+/* getting ready: under the buttons, so the way out is always there */
+.fw-wait{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,#1B3E86,#0B2150 60%);display:grid;place-content:center;padding:24px;font-weight:600;font-size:1.1rem}.fw-waitc{display:grid;justify-items:center;gap:18px;text-align:center}.fw-waitc .fw-ghost{justify-self:center}
+.fw-spin{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle,#FFE9BE 0 22%,rgba(242,179,61,.75) 34%,transparent 68%);animation:fw-glow 1.6s ease-in-out infinite}@keyframes fw-glow{50%{scale:1.35;opacity:.65}}
+
+/* no 3D: the map and the list are the page */
+.fw.flat .fw-stage{display:none}.fw.flat .fw-panel{margin-block:0}
+
+@media(max-width:62rem){.fw-row{flex-wrap:wrap}.fw-row em{flex:1 0 100%;padding-left:37px;margin-top:-5px}}
+@media(max-width:52rem){.fw .fw-tool:not(.fw-skip){padding:0 11px}.fw-tool:not(.fw-skip) span{display:none}.fw-brand h1{font-size:1.1rem}.fw-tip{display:none}}
+/* taller than wide: the map on top, the list under it, and all of it scrolls */
+@media(max-aspect-ratio:1/1),(max-width:46rem){.fw-panel{--k:.74;width:min(44rem,calc(100% - 24px));grid-template-rows:auto auto;overflow:auto;overscroll-behavior:contain}.fw-shead{position:sticky;top:0;z-index:3;background:#17357F;box-shadow:inset 0 3px 0 var(--am)}.fw-body{grid-template-columns:minmax(0,1fr);gap:14px;padding:4px 12px 14px}.fw-map{max-width:none}.fw-pin{width:21px;height:21px;margin:-10.5px 0 0 -10.5px;font-size:.75rem}.fw-list{max-height:none;overflow:visible;padding:0}.fw-note{min-height:0}.fw-row em{display:inline}
+.fw .fw-card{grid-template-columns:minmax(0,1fr);width:min(24rem,calc(100% - 32px));gap:3px;padding:12px 16px 14px}.fw-card em{grid-column:1;grid-row:auto;justify-self:start;margin-top:7px;padding:6px 11px}}
+/* nothing to press E on: say tap */
+@media(hover:none){.fw .fw-prompt kbd{font-size:0}.fw-prompt kbd::before{content:"Tap";font-size:1rem}}
+@media(max-height:36rem) and (min-aspect-ratio:1/1){.fw-pin{width:21px;height:21px;margin:-10.5px 0 0 -10.5px;font-size:.75rem}}
+@media(max-height:44rem) and (min-aspect-ratio:1/1){.fw .fw-row{min-height:46px;padding-block:5px 6px}.fw-shead h2{font-size:1.5rem}}

@@ -754,7 +754,7 @@ async function openFair(over) {
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== "fair") { over.end(); return; }
     if (!m) { over.end(); toLobby("The fair didn't open", "Check the wifi and try again."); return; }
     if (!canFair()) { over.end(); fairDoor(); return; }   // it closed on the way
-    S.fair = m.makeFair({ nm, per: S.per, cls: S.cls, over, arrive: rides(), lk: savedLk, left(why) { S.fair = null; if (why === "zip") fairHome(); else toLobby(); } }); draw();
+    S.fair = m.makeFair({ nm, per: S.per, cls: S.cls, sample: DEMO, over, arrive: rides(), lk: savedLk, left(why) { S.fair = null; if (why === "zip") fairHome(); else toLobby(); } }); draw();
 }
 /** Back to town along the line, to the lobby when the town can't open. words: why, when it wasn't their idea. */
 function fairHome(words) {

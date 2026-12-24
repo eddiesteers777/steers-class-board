@@ -2,7 +2,8 @@
    back walls, and small things: buoys, bottles, ducks, plush, balloons, carts, tables.
    A booth's own map: x along its counter (left to right as the player sees it), y up, z out toward the player; the counter's face is z = 0 and its back wall z = -d. */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { tube, lathe, ell, ring } from "./coastSkin.js?v=4";
+import { flat, striped } from "./fairSkin.js?v=1";
 import { kit, into, pic, lapped, wall, timber, dice, FT, IRON, BRASS, CEDAR, POST } from "./townKit.js?v=3";
 const { rgb, mul, tint, light, sub, unit, cross, len, WORLD, TAU, D2R, mixN, turned } = G;
 export const HUE = { navy: rgb("#1E3E7E"), ink: rgb("#081B45"), gold: rgb("#F2B33D"), cream: rgb("#EDE8DE"), sky: rgb("#8FBCE6"), coral: rgb("#E2584C"), green: rgb("#3DB277"), violet: rgb("#8F74E0") };
@@ -18,18 +19,20 @@ export const line = (a, b) => (t) => [mixN(a[0], b[0], t), mixN(a[1], b[1], t), 
 
 /* ---------- canvas: the site's flag cloth, so both sides show and the sun comes through it. h: how much the wind moves a corner ---------- */
 export function cloth() {
-    const P = [], N = [], C = [], T = [], I = [];
+    const P = [], N = [], C = [], T = [], I = [], runs = [];   // runs: which pieces are one stripe, for its simpler versions (js/fairSkin.js striped)
     const me = {
         quad(a, b, c, d, col, { n, h = [0, 0, 0, 0] } = {}) { let m = cross(sub(b, a), sub(d, a)); if (len(m) < 1e-5) m = cross(sub(c, a), sub(d, a)); m = unit(m); const k = P.length / 3; [a, b, c, d].forEach((v, j) => { P.push(...v); N.push(...(n ? n[j] : m)); C.push(...col); T.push((v[0] + v[2] * 0.7) / 55, h[j]); }); I.push(k, k + 1, k + 2, k, k + 2, k + 3); return me; },
         /** Stripes: P(u, v) a surface, n stripes along u, nv steps along v, m steps across each stripe. */
-        drape(S, n, nv, cols, m = 1) { const e = 1e-3, nm = (u, v) => { const a = S(Math.min(1, u + e), v), b = S(Math.max(0, u - e), v), c = S(u, Math.min(1, v + e)), d = S(u, Math.max(0, v - e)), q = cross(sub(a, b), sub(c, d)); return len(q) < 1e-9 ? [0, 1, 0] : unit(q); }; for (let i = 0; i < n * m; i++) for (let j = 0; j < nv; j++) { const u0 = i / (n * m), u1 = (i + 1) / (n * m), v0 = j / nv, v1 = (j + 1) / nv; me.quad(S(u0, v0), S(u1, v0), S(u1, v1), S(u0, v1), cols[Math.floor(i / m) % cols.length], { n: [nm(u0, v0), nm(u1, v0), nm(u1, v1), nm(u0, v1)] }); } return me; },
-        done: () => ({ p: new Float32Array(P), n: new Float32Array(N), c: new Float32Array(C), t: new Float32Array(T), i: new Uint32Array(I) }),
+        drape(S, n, nv, cols, m = 1) { const e = 1e-3, nm = (u, v) => { const a = S(Math.min(1, u + e), v), b = S(Math.max(0, u - e), v), c = S(u, Math.min(1, v + e)), d = S(u, Math.max(0, v - e)), q = cross(sub(a, b), sub(c, d)); return len(q) < 1e-9 ? [0, 1, 0] : unit(q); }; for (let i = 0; i < n; i++) runs.push([P.length / 12 + i * m * nv, m, nv]); for (let i = 0; i < n * m; i++) for (let j = 0; j < nv; j++) { const u0 = i / (n * m), u1 = (i + 1) / (n * m), v0 = j / nv, v1 = (j + 1) / nv; me.quad(S(u0, v0), S(u1, v0), S(u1, v1), S(u0, v1), cols[Math.floor(i / m) % cols.length], { n: [nm(u0, v0), nm(u1, v0), nm(u1, v1), nm(u0, v1)] }); } return me; },
+        /** The last n pieces, side by side, are one stripe. */
+        stripe(n) { runs.push([P.length / 12 - n, n, 1]); return me; },
+        done: () => ({ p: new Float32Array(P), n: new Float32Array(N), c: new Float32Array(C), t: new Float32Array(T), i: striped(P, new Uint32Array(I), runs) }),
     };
     return me;
 }
 /** A scalloped valance hanging from a to b: n scallops, h deep where they meet and s more in their middles, an edge in trim. */
 export function valance(k, a, b, { n = 12, h = 9, s = 7, cols, trim = HUE.gold, wind = 0.1 }) {
-    const c = cloth(), P = line(a, b), m = 4, drop = (t) => h + s * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const t0 = j / m, t1 = (j + 1) / m, p = P((i + t0) / n), q = P((i + t1) / n), y0 = drop(t0), y1 = drop(t1), dn = (v, y) => [v[0], v[1] - y, v[2]]; c.quad(dn(p, y0 - 2), dn(q, y1 - 2), q, p, cols[i % cols.length], { h: [wind, wind, 0, 0] }); c.quad(dn(p, y0), dn(q, y1), dn(q, y1 - 2), dn(p, y0 - 2), trim, { h: [wind, wind, wind, wind] }); } k.flags.push(c.done());
+    const c = cloth(), P = line(a, b), m = 4, drop = (t) => h + s * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)); for (let i = 0; i < n; i++) for (const edge of [false, true]) { for (let j = 0; j < m; j++) { const t0 = j / m, t1 = (j + 1) / m, p = P((i + t0) / n), q = P((i + t1) / n), y0 = drop(t0), y1 = drop(t1), dn = (v, y) => [v[0], v[1] - y, v[2]]; if (edge) c.quad(dn(p, y0), dn(q, y1), dn(q, y1 - 2), dn(p, y0 - 2), trim, { h: [wind, wind, wind, wind] }); else c.quad(dn(p, y0 - 2), dn(q, y1 - 2), q, p, cols[i % cols.length], { h: [wind, wind, 0, 0] }); } c.stripe(m); } k.flags.push(c.done());
 }
 /* ---------- roofs, over x0..x1, z0..z1 from y0 up to y1 ---------- */
 const rail = (k, pts, r, c, o = {}) => k.b.put("paint", tube(pts, r, c, { nu: 6, nv: 1, caps: false, ...o }));
