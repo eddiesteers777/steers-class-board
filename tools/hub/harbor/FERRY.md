@@ -1,6 +1,6 @@
 # Piece 2: the harbor and the ferry, and how to join them
 
-Branch `harbor-ferry`, on top of `claude/project-thread-4nsajh` b6c76932. Nothing here is on any page yet, and no `?v=` number was raised: every new file is `?v=1`.
+Branch `harbor-ferry`, with `claude/project-thread-4nsajh` 0ce0045c merged in. **0ce0045c took this branch at b455beac, where js/rideFar.js is missing an import, so the ride never opens there. Merge this branch again.** Nothing here is on any page yet, and no `?v=` number was raised: every new file is `?v=1`.
 
 | File | What it is |
 | --- | --- |
@@ -44,6 +44,7 @@ function done() { rode(who, true); /* show My Path */ r.end(); }        // "ther
 - My Path closed while they are at sea: nothing special happens in js/ride.js. Let it end and do as when My Path closes today.
 
 ## Asked of the other pieces
+- js/crossing.js: `skip: true` shows Skip on the first ride too. The pick was Skip after the first ride each day: `skip: rode(who)` before, `rode(who, true)` after (js/ride.js). And `hold: true` with `r.start()` lets the ride be made while the ferry leaves, so the picture card is hardly seen.
 - js/coastMap.js MARKS: the pair of lit posts nearest to town (z -5000) puts one post at 90, 1200 on the town's map, 30 in front of the ferry's bow at its berth. Move the pair to z -4700 or take it out. js/rideFar.js leaves it out for now.
 - js/coast3d.js: the real ferry is narrower (44 to each side, not 60) and its deck is higher (30, not 16). The gangplank still meets it; its foot would look better at SEA + 32.
 - js/townMap.js needed no change.
