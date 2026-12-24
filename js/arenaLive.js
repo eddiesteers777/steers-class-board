@@ -138,12 +138,14 @@ function watchHb(code) {
 /* Dec 24: a Remote that slept or lost the Wi-Fi may wake up to a game another Remote has taken over. Until it hears so, it
    used to go on refereeing from its old copy: students' points dropped for a moment and the old copy was saved over the
    good one. Now nothing is checked, sent or saved until the server has answered and the game is still this Remote's. */
-let beat = 0, asking = false, askAt = 0, owed = false, unsubMine = null, lostTk = 0;
+let beat = 0, asking = false, askAt = 0, owed = false, unsubMine = null, lostTk = 0, flagWrong = false;
+/** The browser says "offline" the moment the Wi-Fi drops, the database only up to a minute later. The browser can also be wrong, so once the server has answered anyway (ask), its word is ignored until it changes. */
+const navOff = () => { const off = typeof navigator !== "undefined" && navigator.onLine === false; if (!off) flagWrong = false; return off && !flagWrong; };
 /** This Remote runs the game and has been awake and connected all along. If not, it asks first (and this says no). */
 function awake() {
     if (!hosting || !G || asking) return false;
     const now = Date.now();
-    if (!own() && !online()) { beat = 0; return false; }   // Wickwood and the like have their own way of being offline (finish)
+    if (!own() && (net.on === false || navOff())) { beat = 0; if (net.on !== false) ask(); return false; }   // Wickwood and the like have their own way of being offline (finish)
     if (now - beat > NAP_MS) { ask(); return false; }
     beat = now; return true;
 }
@@ -159,7 +161,7 @@ async function ask() {
         const room = await Promise.race([L.RT().get("rooms/" + g.code), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 6000))]);
         if (G !== g || !hosting) return;
         if (!room) { stopHost(); G = null; panel(); A().redraw(); return; }   // closed from the other Remote
-        beat = Date.now(); asking = false;
+        flagWrong = typeof navigator !== "undefined" && navigator.onLine === false; beat = Date.now(); asking = false;
         const all = owed; owed = false; if (all) send(everyone());
         listenFor = ""; listen(); if (hostDirty) { hostDirty = false; saveHost(false); } if (stageDirty) flushStage(false); if (own() && G.status === "play") wickSave();   // hear everything that came in meanwhile
     } catch (e) { /* not reachable yet: asked again in a second */ }

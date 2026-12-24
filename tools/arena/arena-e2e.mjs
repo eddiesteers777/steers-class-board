@@ -74,7 +74,10 @@ assert.equal(P0.kind, "arena"); assert.equal(P0.game, GAME); assert.equal(P0.fmt
 { const q = await rtj("rooms/" + code + "/s/_qs"); assert.ok(q && q.qs.length === 15, "questions saved for the teacher only"); }
 
 // ---- the board: the stage follows rooms/{code}/v
-const B = await ctx.newPage(); watch(B, "board");
+// Dec 24: in a browser of its own, like the Promethean. As a second tab beside the Remote it could sign the Remote out for a moment (QUEUE 369).
+const bctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); await prep(bctx);
+{ const p = await bctx.newPage(); await p.goto(BASE + "/__t.html?emu&pack=calera"); await p.evaluate(async () => { const { auth } = await import("/js/firebase.js"), A = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js"); await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: "teacharena", email: "teacher@example.com", email_verified: true, name: "Test Teacher" }))); }); await sleep(800); await p.close(); }
+const B = await bctx.newPage(); watch(B, "board");
 await B.goto(BASE + "/board.html?emu&screen=live&period=1st");
 
 // ---- students
@@ -175,7 +178,8 @@ for (let i = 0; i < KIDS; i++) {
   const g = await host(), ps = Object.values(g.players);
   console.log(tag, "scores", ps.map((p) => p.nm + " " + p.sc + " tk" + p.tk + " mn" + p.mn).join(" · "));
   assert.ok(ps.every((p) => p.r >= 2), "answers checked");
-  if (GAME !== "grid") assert.ok(ps.every((p) => p.sc > 0), "every student scored");
+  // Dec 24: a few swipes can join nothing (about 1 student in 40), and 0 is the right score then: no tile bigger than a 4
+  if (GAME !== "grid") assert.ok(ps.every((p) => p.sc > 0 || (GAME === "merge" && p.mn > 0 && p.b && !/[3-9a-z]/.test(p.b.c))), "every student scored");
   if (AC_shared()) assert.ok(Object.keys(g.tb || {}).length >= 2, "a shared board per team");
   if (GAME === "grid") {
     const boards = AC_shared() ? Object.values(g.tb) : ps.map((p) => p.b);

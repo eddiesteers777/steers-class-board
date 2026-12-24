@@ -126,7 +126,8 @@ async function realKid(pg) {
       realLate.push(Date.now() - s0);
       if (GAME === "drop") { if (await pg.$("#ardropbtn:not([disabled])")) await pg.click("#ardropbtn"); }
       else if (GAME === "merge") { for (const d of ["Slide left", "Slide down", "Slide right"]) { await pg.click(".arctl button[aria-label='" + d + "']"); await sleep(300); } }
-      else { const cells = await pg.$$("#arboard button.cv:not(.dig)"); for (let k = 0; k < 2 && cells.length > k; k++) { await cells[Math.floor(Math.random() * cells.length)].click(); await sleep(300); } }
+      // a square a teammate has just opened can't be tapped: go on, as a student would
+      else { const cells = await pg.$$("#arboard button.cv:not(.dig)"); for (let k = 0; k < 2 && cells.length > k; k++) { await cells[Math.floor(Math.random() * cells.length)].click({ timeout: 700 }).catch(() => {}); await sleep(300); } }
       await sleep(2500 + Math.random() * 2500);
     } catch (e) { logs.push("real kid: " + String(e.message).slice(0, 120)); await sleep(1000); }
   }
