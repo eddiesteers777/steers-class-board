@@ -74,9 +74,10 @@
 .lb-doors{grid-template-columns:1fr 1fr}.lb .lb-door{padding:8px 10px;gap:9px;min-height:60px;border-left-width:5px}.lb-door b{font-size:1.04rem}.lb-door small{font-size:.84rem}.lb-door svg{width:22px;height:22px}
 .lb-today h2{font-size:1.22rem}.lb-today{padding:11px 14px}
 .lb.flat .lb-in{padding-top:14px;gap:12px}
-.lb .hl-tools .hl-tool{padding:0 13px;font-size:.9375rem}.lb .lb-near{display:none}@media(max-width:36em){.lb .lb-far{display:none}.lb .lb-near{display:inline}}
+.lb .hl-tools .hl-tool{padding:0 13px;font-size:.9375rem}.lb .lb-far{display:none}.lb .lb-near{display:inline}
 .lb .hl-brand span{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}
 
+.lb-near{display:none}
 /* ---------- on the way out ---------- */
 .lb.going .lb-in,.lb.going .hl-top,.lb.going .lb-back{opacity:0;transition:opacity .25s;pointer-events:none}
 .lb.three.fade .lb-stage{opacity:0;transition:opacity .42s}

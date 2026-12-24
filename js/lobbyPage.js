@@ -89,7 +89,7 @@ export function makeLobby(ctx) {
 
     /* ---------- the room ---------- */
     const VIEW = () => { const t = tall.matches, W = stage.clientWidth || 1, H = stage.clientHeight || 1; if (t) { const ph = mode === "ask" || mode === "board"; return ph ? { x: 0, y: 190, z: 190, pitch: 0.02, fov: 76, off: [0, 0.29] } : { z: 262, fov: 74, off: [0, 0.17] }; }
-        if (mode === "ask") return { x: 0, y: 214, z: -112 + Math.max(0, 1.6 - W / H) * 260, fov: 47, off: [0.165, -0.035] }; if (mode === "board") return { x: 0, y: 214, z: -96 + Math.max(0, 1.5 - W / H) * 220, fov: 49, off: [0, 0] }; return { z: 262, fov: Math.min(88, 66 * Math.max(1, 1.72 / (W / H))) }; };
+        if (mode === "ask") return { x: 0, y: 214, z: -88 + Math.max(0, 1.6 - W / H) * 260, fov: 47, off: [0.165, -0.035] }; if (mode === "board") return { x: 0, y: 214, z: -96 + Math.max(0, 1.5 - W / H) * 220, fov: 49, off: [0, 0] }; return { z: 262, fov: Math.min(88, 66 * Math.max(1, 1.72 / (W / H))) }; };
     let cv = null, ro = null, came = ctx.from || ""; const fit = () => { if (!room || !up) return; room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); room.look(VIEW(), true); lay(); };
     async function raise() {
         if (room || dead || plain) return; const my = ++making; root.classList.add("making");
