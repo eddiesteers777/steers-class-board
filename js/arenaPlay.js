@@ -363,7 +363,9 @@ function board(m) {
         : g === "merge" ? "Best tile " + AC.tileOf(AC.bestTile(s.c)) + (m.me.lm && m.fmt === "teams" ? " · last swipe: " + m.me.lm.nm : "")
         : (m.me.bc ? m.me.bc + (m.me.bc === 1 ? " grid cleared" : " grids cleared") : (s.c.match(/[0-8]/g) || []).length + " open") + (m.me.lm && m.fmt === "teams" ? " · last dig: " + m.me.lm.nm : "");
     bd.classList.toggle("empty", !tk);
-    bd.textContent = "";
+    // Dec 24: Safe Grid keeps its 64 squares and changes only what is new. Building them again on every update lost a tap that
+    // was under way when it came (a teammate's dig, or the answer to the last one).
+    const keep = g === "grid" && bd.children.length === AC.GN; if (!keep) bd.textContent = "";
     if (g === "drop") {
         const p = s.nx[0] || "";
         if (p !== S.piece) { S.piece = p; S.r = 0; S.x = p ? AC.spawnX(p, 0) : -99; }
@@ -376,11 +378,12 @@ function board(m) {
     } else {
         const digging = new Set(S.pend.filter((x) => x.m.a === "d").map((x) => x.m.i));
         for (let i = 0; i < AC.GN; i++) {
-            const ch = s.c[i], cov = ch === "." || ch === "f";
-            const b = U.el("button", ch === "." ? "cv" + (digging.has(i) ? " dig" : "") : ch === "f" ? "fl" : ch === "x" ? "mx" : "op n" + ch, ch === "f" ? "⚑" : ch === "x" ? "✸" : /[1-8]/.test(ch) ? ch : "");
-            b.type = "button"; b.dataset.i = String(i); b.tabIndex = -1; if (!cov) b.disabled = true;
+            const ch = s.c[i], cov = ch === "." || ch === "f", cl = ch === "." ? "cv" + (digging.has(i) ? " dig" : "") : ch === "f" ? "fl" : ch === "x" ? "mx" : "op n" + ch;
+            const b = keep ? bd.children[i] : U.el("button"); if (keep && b.className === cl) continue;
+            b.className = cl; b.textContent = ch === "f" ? "⚑" : ch === "x" ? "✸" : /[1-8]/.test(ch) ? ch : "";
+            b.type = "button"; b.dataset.i = String(i); b.tabIndex = -1; b.disabled = !cov;
             b.setAttribute("aria-label", "Row " + (Math.floor(i / AC.GW) + 1) + ", column " + (i % AC.GW + 1) + ": " + (ch === "." ? "covered" : ch === "f" ? "flagged" : ch === "x" ? "mine" : ch + " mines around"));
-            bd.append(b);
+            if (!keep) bd.append(b);
         }
         const fl = document.getElementById("arflagbtn"); if (fl) { fl.textContent = S.flagMode ? "⚑ Flagging: on" : "⚑ Flag mode"; fl.classList.toggle("on", S.flagMode); fl.setAttribute("aria-pressed", String(S.flagMode)); }
     }

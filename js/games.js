@@ -1268,7 +1268,9 @@ function teamRows(p, each) { const box = el("div", "gprows"); G.teams.forEach((t
 export function drawPanel() {
     if (!A) return;
     const show = A.mode() === "remote" && onGame() && A.signedIn();
-    document.body.classList.toggle("gaming", show);
+    // Dec 18: the live screen sets "gaming" itself (js/liveRoom.js drawLivePanel). Taking it off here and putting it back
+    // there on every redraw made the Remote recheck its whole page on every student answer.
+    if (A.S.screen !== "live") document.body.classList.toggle("gaming", show);
     if (!show) { const old = document.getElementById("gamePanel"); if (old) old.hidden = true; panelSig = ""; return; }
     const p = panelEl(); p.hidden = false;
     const sig = gameSig() + "|" + (SETS ? SETS.length + ":" + SETS.map((s) => s.id + s.at).join(",") : "x") + "|" + starting + "|" + panelNote + "|" + (endArm ? 1 : 0);

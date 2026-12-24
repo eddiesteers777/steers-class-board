@@ -42,6 +42,7 @@ import { makeTeach } from "./steadTeachDesk.js?v=4";
 import { withFigures } from "./figures.js?v=4";
 import { makeDesk } from "./glassDesk.js?v=1";   // the windows waiting for the teacher's OK
 import * as Buddy from "./buddy.js?v=2";
+import { keptOf, useKept } from "./arenaKept.js?v=1";   // Dec 24: so a Remote that takes over loses nothing
 import { rtdb } from "./roomsRt.js?v=4";   // Dec 22: only to hear whether this Remote is connected (Wickwood's last scores)
 import * as TJ from "./teachJoin.js?v=2";   // Dec 18: Teacher sign-in
 import { loadKids, credit as creditProfiles } from "./profiles.js?v=3";
@@ -56,6 +57,7 @@ const why = (e) => (e && e.code) || "connection";
 const STALE = 20000;         // a referee that hasn't checked in for this long can be taken over
 const HB_MS = 8000;          // the referee checks in this often (its saved copy, in the Realtime Database)
 const HOST_MS = 4000;        // changes to the saved copy are bundled this long
+const NAP_MS = 12000;        // this Remote did nothing for this long (asleep, a hidden tab): before it goes on, it asks whether the game is still its own
 const STAGE_MS = 1000;       // the board's scoreboard changes at most once a second
 const WICK_MS = 10000, WICK_WRAP = 6000;   // Wickwood: everything this Remote saves goes in one save this often; how long it waits for the last drop-offs when time is up
 const LEFT_OPEN = 24 * 3600 * 1000;
@@ -90,6 +92,10 @@ export const arenaPanelSig = () => arenaStageSig() + "#" + rev + "#" + note + "#
 const running = (d) => !!d && (d.status === "lobby" || d.status === "play" || d.status === "rest");   // rest: between two rounds
 const judging = (d) => !!d && d.status === "done" && (d.way === "battle" || d.game === "stead");   // Build Battle: the stars come after time is up, so a reloaded Remote carries on. Dec 24: any Cloudstead game, since the teacher can go over a missed one from the final scores
 function bump() { rev++; if (!L) return; A().redraw(); L.redrawPanel(false); }
+/** After students' answers and moves: only the game panel (it waits about 0.7 s between redraws). The board preview
+    follows the scoreboard (flushStage redraws it, at most once a second). Dec 18: a whole-Remote redraw on every answer
+    rebuilt the dock, the attendance list and the music panel each time and kept a slow Chromebook busy. */
+function soon() { rev++; if (L) L.redrawPanel(false); }
 function panel() { rev++; if (L) L.redrawPanel(true); }
 
 /* ---------- following the game ---------- */
@@ -107,7 +113,7 @@ export function syncArena() {
         if (L.isRemote()) {
             // Another Remote took the game over: stop refereeing here.
             if (hosting && G && d.host && d.host !== L.page && (+d.tk || 0) > (+G.tk || 0)) { stopHost(); G = null; note = "This game is running from another Remote now."; }
-            else if (!hosting && (running(d) || judging(d)) && d.host === L.page) resume();   // this tab ran it before a reload
+            else if (!hosting && (running(d) || judging(d)) && d.host === L.page && (+d.tk || 0) >= lostTk) resume();   // this tab ran it before a reload
             watchHb(!hosting && running(d) ? d.code : "");
         }
         bump();
@@ -129,14 +135,53 @@ function watchHb(code) {
     if (!code) return;
     unsubHb = L.RT().watch("rooms/" + code + "/s/_hb", (snap) => { const v = snap.exists && snap.data ? String(snap.data.hb) : ""; if (v !== hbVal) { hbVal = v; hbSeen = Date.now(); } }, () => {});
 }
+/* Dec 24: a Remote that slept or lost the Wi-Fi may wake up to a game another Remote has taken over. Until it hears so, it
+   used to go on refereeing from its old copy: students' points dropped for a moment and the old copy was saved over the
+   good one. Now nothing is checked, sent or saved until the server has answered and the game is still this Remote's. */
+let beat = 0, asking = false, askAt = 0, owed = false, unsubMine = null, lostTk = 0, flagWrong = false;
+/** The browser says "offline" the moment the Wi-Fi drops, the database only up to a minute later. The browser can also be wrong, so once the server has answered anyway (ask), its word is ignored until it changes. */
+const navOff = () => { const off = typeof navigator !== "undefined" && navigator.onLine === false; if (!off) flagWrong = false; return off && !flagWrong; };
+/** This Remote runs the game and has been awake and connected all along. If not, it asks first (and this says no). */
+function awake() {
+    if (!hosting || !G || asking) return false;
+    const now = Date.now();
+    if (!own() && (net.on === false || navOff())) { beat = 0; if (net.on !== false) ask(); return false; }   // Wickwood and the like have their own way of being offline (finish)
+    if (now - beat > NAP_MS) { ask(); return false; }
+    beat = now; return true;
+}
+/** Another Remote runs this game now (its check-in carries a higher tk): stop here at once. */
+const replaced = (v) => !!(v && G && v.host !== L.page && (+v.tk || 0) > (+G.tk || 0));
+function standDown(v) { lostTk = +v.tk || 0; const code = G.code; stopHost(); G = null; note = "This game is running from another Remote now."; watchHb(code); panel(); A().redraw(); }
+async function ask() {
+    if (asking || Date.now() - askAt < 1000) return;
+    asking = true; askAt = Date.now(); const g = G;
+    try {
+        // Read the room itself, which nothing here listens to, so the answer comes from the server (a path that is listened to is
+        // answered from this device's own copy). Anything new on the check-in is heard before that answer, and listen() stands down.
+        const room = await Promise.race([L.RT().get("rooms/" + g.code), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 6000))]);
+        if (G !== g || !hosting) return;
+        if (!room) { stopHost(); G = null; panel(); A().redraw(); return; }   // closed from the other Remote
+        flagWrong = typeof navigator !== "undefined" && navigator.onLine === false; beat = Date.now(); asking = false;
+        const all = owed; owed = false; if (all) send(everyone());
+        listenFor = ""; listen(); if (hostDirty) { hostDirty = false; saveHost(false); } if (stageDirty) flushStage(false); if (own() && G.status === "play") wickSave();   // hear everything that came in meanwhile
+    } catch (e) { /* not reachable yet: asked again in a second */ }
+    finally { asking = false; }
+}
 async function resume() {
     if (resuming || !PT) return;
     resuming = true; const code = PT.code; note = "";
     try {
-        const R = L.RT(), [g, qd] = await Promise.all([R.get("rooms/" + code + "/s/_host"), R.get("rooms/" + code + "/s/_qs")]);
+        const R = L.RT();
+        let tk = Math.max(Date.now(), (+PT.tk || 0) + 1);   // tk always goes up, even if this Remote's clock is behind the last one's
+        if (PT.host !== L.page) { await R.save("rooms/" + code + "/s/_hb", { hb: Date.now(), host: L.page, tk }); await new Promise((ok) => setTimeout(ok, 400)); }   // tell the other Remote first, so it has stopped before its copy is read
+        const [g, qd] = await Promise.all([R.get("rooms/" + code + "/s/_host"), R.get("rooms/" + code + "/s/_qs")]);
         if (!PT || PT.code !== code) return;
         if (!g || !qd || !Array.isArray(qd.qs)) { note = "This game's saved copy is missing. Close the room and open a new one."; return; }
-        G = Object.assign(g, { qs: qd.qs }); G.rs = Date.now(); L.p0 = performance.now(); G.host = L.page; G.tk = Date.now(); delete G.pfBusy; hosting = true; watchHb("");
+        if (!OWN[g.game] && g.status === "play") {   // Dec 24: anything newer than the saved copy (it is up to 4 seconds old)
+            const ids = Object.keys(g.players), recs = await Promise.all(ids.map((id) => R.get("rooms/" + code + "/s/_p_" + id))), by = {}; ids.forEach((id, i) => { by[id] = recs[i]; }); useKept(g, by);
+            if (!PT || PT.code !== code) return;
+        }
+        G = Object.assign(g, { qs: qd.qs }); G.rs = Date.now(); L.p0 = performance.now(); G.host = L.page; G.tk = tk = Math.max(tk, (+g.tk || 0) + 1); delete G.pfBusy; hosting = true; beat = Date.now(); owed = false; watchHb("");
         if (deskNow()) await deskNow().load((n) => R.get("rooms/" + code + "/s/" + n), G);
         await savePtr();
         if (G.opts.prof !== false) loadPf();
@@ -145,7 +190,7 @@ async function resume() {
     finally { resuming = false; panel(); A().redraw(); }
 }
 function stopHost() {
-    hosting = false; if (unsubP) { unsubP(); unsubP = null; } listenFor = "";
+    hosting = false; if (unsubP) { unsubP(); unsubP = null; } if (unsubMine) { unsubMine(); unsubMine = null; } listenFor = "";
     clearTimeout(hostT); hostT = 0; clearTimeout(stageT); stageT = 0; clearTimeout(wickT); wickT = 0; hostDirty = stageDirty = false;
     if (PT) { const c = vFor; vFor = ""; watchStage(c); }   // follow the scoreboard again
 }
@@ -157,9 +202,12 @@ function listen() {
     if (unsubP && listenFor === G.code) return;
     if (unsubP) unsubP();
     listenFor = G.code;
-    if (own()) hearNet();
+    hearNet();
+    if (unsubMine) unsubMine();
+    unsubMine = L.RT().watch("rooms/" + G.code + "/s/_hb", (snap) => { if (hosting && snap.exists && replaced(snap.data)) standDown(snap.data); }, () => {});   // Dec 24: another Remote says it is taking over
     unsubP = L.RT().watchAll("rooms/" + G.code + "/p", (docs, changed) => {
-        if (!hosting || !G) return;
+        if (!hosting || !G || !awake()) return;   // not sure yet: ask() listens again, and every entry is heard then
+        if (!own() && Date.now() - lastHb > HB_MS) checkIn();   // a hidden tab's own timer runs only once a minute
         const PL = {}; docs.forEach((d) => { PL[d.id] = d.data; }); PL0 = PL;
         const out = new Set();
         changed.forEach((id) => { if (!PL[id]) return; try { handle(id, PL[id], out); } catch (e) { console.warn("Live Arena: one student's entry couldn't be read.", e); } });   // Dec 22: one bad entry never holds up the rest of the class
@@ -179,7 +227,7 @@ function saveHost(now) {
     if (!now && hostT) return;
     clearTimeout(hostT); hostT = 0;
     const go = () => {
-        hostT = 0; if (!hosting || !G || !hostDirty) return; hostDirty = false; lastHost = Date.now();
+        hostT = 0; if (!hosting || !G || !hostDirty || !awake()) return; hostDirty = false; lastHost = Date.now();
         L.RT().save("rooms/" + G.code + "/s/_host", hostCopy()).catch((e) => { note = "Could not save the game's backup copy (" + why(e) + ")."; panel(); });
     };
     if (now) go(); else hostT = setTimeout(go, Math.max(0, HOST_MS - (Date.now() - lastHost)));
@@ -229,7 +277,7 @@ function wickSave(soon) {
     if (soon) { clearTimeout(wickT); wickT = 0; }
     if (wickT) return;
     wickT = setTimeout(() => {
-        wickT = 0; if (!hosting || !own() || G.status !== "play") return; lastWick = lastHb = lastHost = lastStage = Date.now(); SV = stageDoc();
+        wickT = 0; if (!hosting || !own() || G.status !== "play" || !awake()) return; lastWick = lastHb = lastHost = lastStage = Date.now(); SV = stageDoc();
         L.RT().many([{ path: "rooms/" + G.code + "/v", data: SV }, { path: "rooms/" + G.code + "/s/_host", data: hostCopy() }, { path: "rooms/" + G.code + "/s/_hb", data: { hb: lastHb, host: G.host, tk: +G.tk || 0 } }, ...deskOut()]).catch((e) => { if (deskNow()) deskNow().again(); note = "Could not save the game (" + why(e) + ")."; panel(); });
         A().redraw();
     }, Math.max(0, (soon ? 1200 : WICK_MS) - (Date.now() - lastWick)));
@@ -244,7 +292,7 @@ function flushStage(now) {
     if (!now && stageT) return;
     clearTimeout(stageT); stageT = 0;
     const go = () => {
-        stageT = 0; if (!hosting || !G || !stageDirty) return; stageDirty = false; lastStage = Date.now();
+        stageT = 0; if (!hosting || !G || !stageDirty || !awake()) return; stageDirty = false; lastStage = Date.now();
         SV = stageDoc(); L.RT().save("rooms/" + G.code + "/v", SV).catch(() => {}); A().redraw();
     };
     if (now) go(); else stageT = setTimeout(go, Math.max(0, STAGE_MS - (Date.now() - lastStage)));
@@ -260,6 +308,7 @@ let joinT = 0, joinOut = new Set();
 /** Send the room and each named student's view, then mark the copies to save. */
 function send(out, now) {
     if (!G || !hosting) return;
+    if (!awake()) { owed = true; return; }
     if (own() && G.status === "lobby" && !now) {   // Dec 21: a class joining Wickwood: everyone who came in within the same second is answered in one save
         out.forEach((x) => joinOut.add(x)); if (!joinT) joinT = setTimeout(() => { joinT = 0; const o = joinOut; joinOut = new Set(); if (hosting && G) send(o, true); }, 1000); bump(); return;
     }
@@ -267,12 +316,13 @@ function send(out, now) {
         const ord = rankedIds(), list = [], named = [];
         if (out.has("room")) list.push({ path: "rooms/" + G.code, data: roomDoc() });
         out.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + G.code + "/s/" + id, data: view(id, ord) }); });
+        if (!own() && G.status === "play") { G.sv = (+G.sv || 0) + 1; out.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + G.code + "/s/_p_" + id, data: keptOf(P(id), G.sv, sh() ? boardOf(P(id)) : null) }); }); }   // Dec 24: the referee's record, for a Remote that takes over (only the teacher can read it)
         // Dec 18: the class waiting room shows only names on rooms/{code}/roster, and only this screen writes it (js/buddyLobby.js).
         Object.keys(G.players).forEach((id) => { const p = P(id); if (p.rn !== p.nm) { p.rn = p.nm; named.push(p); list.push({ path: "rooms/" + G.code + "/roster/" + id, data: p.nm }); } });
         L.RT().many(list).catch((e) => { named.forEach((p) => { p.rn = ""; });   // Dec 21: not saved, so the next send tries those names again
             note = "Could not reach the students' devices (" + why(e) + ")."; panel(); });
     }
-    saveHost(false); flushStage(false); bump();
+    saveHost(!own() && G.status === "play" && out.has("room")); flushStage(false); if (out.has("room")) bump(); else soon();   // someone joined, left or moved during play: in the saved copy at once
 }
 function sendErr(id, msg) { L.RT().save("rooms/" + G.code + "/s/" + id, { n: Date.now(), err: msg, status: G.status }).catch(() => {}); }
 
@@ -541,7 +591,7 @@ function view(id, ord) {
     const p = P(id), rank = ord.findIndex((x) => x.id === id) + 1, q = G.status === "play" ? qOf(p) : null;
     p.sk = sumKey(id);
     p.sn = (+p.sn || 0) + 1;
-    const v = { n: p.sn, k: "arena", status: G.status, title: G.title, game: G.game, fmt: G.fmt, nm: p.nm, av: p.av, ends: G.ends || 0, paused: +G.paused || 0,
+    const v = { n: p.sn, k: "arena", hk: +G.tk || 0, status: G.status, title: G.title, game: G.game, fmt: G.fmt, nm: p.nm, av: p.av, ends: G.ends || 0, paused: +G.paused || 0,
         sc: p.sc, r: p.r, of: p.n, st: p.st, best: p.best, rank, players: ord.length, tk: p.tk, cd: +p.cd || 0, mn: p.mn, ko: p.ko, ln: p.ln, to: p.to,
         q: q ? { n: p.qn, c: q.c, t: q.q, f: F.formOf(q), ch: q.ch || null } : null, fb: p.fb || null, ev: p.ev || null, me: boardView(boardOf(p)), opp: null, tm: null };
     if (own()) { v.no = p.no; v.lk = p.lk || ""; v.rank = 1 + ord.filter((x) => x.sc > p.sc).length; v.rz = +p.rz || 0; v.q = null; if (print() || war()) v.way = G.opts.way; if (rounds()) { v.rn = G.rd; v.rd = { ...roundDoc(), was: p.o ? p.o.sc : 0, s: RD.scores(p), ...(G.status === "done" ? { fin: finalUp() ? 1 : 0 } : {}) }; if (resting()) v.wt = p.jr ? { jr: 1 } : { way: G.opts.way, ct: p.b.ct, sc: p.b.sc }; } if (cove() && G.fmt === "duel") v.rv = (AC.matchOf(G.matches, id) || []).filter((x) => x !== id && P(x)).map((x) => P(x).no); if (G.status === "play") { v.wk = p.b; if (stead()) { v.mins = +G.opts.mins || 0; v.build = G.opts.build || ""; } v.qs = nowQs().map((x, i) => rulesOf().hide(x, i, F.formOf(x))); } else if (G.status === "done") v.wt = cove() ? { wv: p.b.wv, all: +G.tot || 0 } : G.game === "glass" ? { wn: p.b.wn, all: +G.tot || 0 } : G.game === "stead" ? { ...(war() ? { bt: judge.mine(G, id), build: G.opts.build || "" } : { op: p.b.op }), pc: Math.min(100, Math.floor((100 * (+G.tot || 0)) / Math.max(1, +G.goal || 1))) } : G.game === "mast" ? { ft: p.b.all, hi: p.b.hi, lap: p.b.lap, np: p.b.np, lit: +G.lit || 0, all: +G.tot || 0 } : { tot: p.b.tot, dr: p.b.dr, up: p.b.up, lit: +G.lit || 0, all: +G.tot || 0 }; }
@@ -633,7 +683,7 @@ async function open() {
         if (rr) { G.rds = rds; G.rd = 0; G.gr = gradeNow(); useRound(); }
         await R.save("rooms/" + code, roomDoc());
         await R.save("rooms/" + code + "/s/_qs", { qs });
-        hosting = true; PF = null; desk.clear(); islands.clear(); builds.clear(); judge.clear();
+        hosting = true; beat = Date.now(); owed = false; PF = null; desk.clear(); islands.clear(); builds.clear(); judge.clear();
         if (G.opts.prof !== false) { try { PF = await loadKids(a.store().rooms, per); } catch (e) { PF = {}; } }
         await savePtr(); if (!bp && !rr) L.keepSet(per, meta.id); L.fbOff();
         watchStage(code); listen(); saveHost(true); flushStage(true); checkIn(); tab = "players"; sel = "";
@@ -800,7 +850,7 @@ function clockText(d) {
 export function tickArena() {
     if (!L) return;
     const now = Date.now();
-    if (hosting && G) {
+    if (hosting && G && awake()) {
         if (G.status === "play" && G.wrap) { if (!online()) { G.wrap = now; if (!wrapNote) { wrapNote = true; note = "Time is up. This Remote is offline: the final scores come in as soon as the Wi-Fi is back."; panel(); } } else { if (wrapNote) { wrapNote = false; note = ""; panel(); } if (now - G.wrap > WICK_WRAP) end(); } }
         else if (G.status === "play" && G.ends && !G.paused && now >= G.ends) end();
         coveTick();
@@ -816,8 +866,10 @@ export function tickArena() {
     const d = hosting && G ? G : SV, c = document.getElementById("arenaClock"), pc = document.getElementById("arenaPClock");
     if (d && (c || pc)) {
         const t = clockText(d), left = clockLeft(d);
-        if (c) { c.textContent = t.replace("Paused · ", ""); c.classList.toggle("hot", left >= 0 && left < 30000 && !d.paused); c.classList.toggle("paused", !!d.paused); }
-        if (pc) { pc.textContent = t; pc.classList.toggle("long", t.length > 5); }
+        // Dec 24: write the time only when it changes. This runs 4 times a second, and each write made the browser recheck every square of the boards on the page.
+        const put = (e, x) => { if (e.textContent !== x) e.textContent = x; };
+        if (c) { put(c, t.replace("Paused · ", "")); c.classList.toggle("hot", left >= 0 && left < 30000 && !d.paused); c.classList.toggle("paused", !!d.paused); }
+        if (pc) { put(pc, t); pc.classList.toggle("long", t.length > 5); }
     }
 }
 
@@ -914,6 +966,26 @@ function feedBox(d) {
     if (!(d.feed || []).length) fd.append(el("p", "vrf", OWN[d.game] ? "The big moments show here." : "Rows, KOs and big moves show here."));
     return fd;
 }
+/** Every matchup fits on the board (Dec 18: a class of 25 on a 1920 x 1080 board cut off the last two rows). The cards'
+    text shrinks step by step, down to under half size; the cards move to three columns on their own once they fit.
+    The size found is used again at once on the next redraw (the board redraws about once a second), so it doesn't flicker. */
+let duelFit = { k: "", f: 1 };
+function fitDuels(cards, n) {
+    const key = n + "@" + window.innerWidth + "x" + window.innerHeight;
+    if (duelFit.k === key) cards.style.fontSize = duelFit.f + "em";
+    let busy = false;
+    const go = () => {
+        if (!cards.isConnected) { if (ro) ro.disconnect(); return; }
+        if (busy) return; busy = true;
+        const over = () => cards.scrollHeight > cards.clientHeight + 1;
+        let lo = 0.45, hi = 1, f = 1; cards.style.fontSize = "1em";
+        if (over()) { for (let i = 0; i < 7; i++) { f = (lo + hi) / 2; cards.style.fontSize = f + "em"; if (over()) hi = f; else lo = f; } f = lo; cards.style.fontSize = f + "em"; }
+        duelFit = { k: key, f };
+        busy = false;
+    };
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => requestAnimationFrame(go)) : null;
+    if (ro) ro.observe(cards); else requestAnimationFrame(go);
+}
 let WS = null, wsLoading = null;
 /** The board's Wickwood picture, loaded the first time it's needed. */
 function wickPlayStage(body, d) {
@@ -968,7 +1040,7 @@ function playStage(body, d) {
             cards.append(card);
         });
         if (!(d.duels || []).length) cards.append(el("p", "vrwait", "Waiting for players."));
-        main.append(cards);
+        main.append(cards); fitDuels(cards, (d.duels || []).length);
     } else if (d.fmt === "teams") {
         const ts = d.teams || [], wall = el("div", "arteams n" + Math.min(4, ts.length) + (ts.some((t) => t.b) ? " boards" : ""));
         ts.forEach((t, i) => {

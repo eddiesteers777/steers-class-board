@@ -191,7 +191,7 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=20").then((m) => {
+    import("./arenaPlay.js?v=21").then((m) => {
         m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard, clock: hearClock, pad, fitQ });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
@@ -237,7 +237,7 @@ async function join(code, same) {
         draw(); return;
     }
     if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe();
-    ST.code = code; if (!same) { ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false; MP.reset(); ST.be = await whereIs(code); }
+    ST.code = code; if (!same) { ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false; ST.hk = 0; MP.reset(); ST.be = await whereIs(code); }
     if (ST.code !== code) return;   // another code was typed meanwhile
     unsubRoom = listenTo("room", code, ST.uid, (s) => {
         ST.busy = false;
@@ -280,6 +280,9 @@ async function join(code, same) {
             return;
         }
         const d = s.data();
+        // Dec 24: Live Arena says which Remote sent this (hk goes up each time another one takes over). A Chromebook that slept through a
+        // takeover can still send the last thing it was saving when it wakes; that is older than what is on this screen.
+        if (d.hk) { if (d.hk < (ST.hk || 0)) return; ST.hk = d.hk; }
         if (d.err) { ST.err = d.err; ST.step = "name"; ST.pick = null; ST.busy = false; draw(); return; }
         if (ST.pick && ST.pick.tp && d.nm && !ST.tpGone) { ST.tpGone = true; writeMine({ tp: null }).catch(() => {}); }   // Dec 18: the teacher is in; the PIN leaves the join entry
         // Dec 1 audit: Send it back and the exit ticket open on their question, not behind an old screen (a cracked vault,
