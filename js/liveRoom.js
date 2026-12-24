@@ -39,7 +39,7 @@ import { weekSets } from "./weekSets.js?v=4";
 import { morph } from "./morph.js?v=2";
 import { makeRoomsRt } from "./roomsRt.js?v=4";
 import * as TJ from "./teachJoin.js?v=2";   // Dec 18: Teacher sign-in (the teacher joins as a player with their own PIN)
-import * as AL from "./arenaLive.js?v=21";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
+import * as AL from "./arenaLive.js?v=22";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
@@ -2200,7 +2200,7 @@ function dock(p, b) { const d = el("div", "vrdock"); d.append(b); p.append(d); r
 export function drawLivePanel(force) {
     if (!A) return;
     const show = isRemote() && onLive() && A.signedIn();
-    if (show) document.body.classList.add("gaming");
+    if (onLive()) document.body.classList.toggle("gaming", show);   // Dec 18: only a real change (js/games.js leaves it alone on this screen)
     if (!show) { const old = document.getElementById("livePanel"); if (old) old.hidden = true; panelSig = ""; return; }
     checkRt();
     const p = panelEl(); p.hidden = false;
