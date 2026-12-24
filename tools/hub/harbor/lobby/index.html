@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Main lobby preview</title>
+<meta name="claude:search" content="A try-out page for a 3D school hub lobby: a curved room with a week board, a My work desk, doors to a wardrobe, a ferry and an arcade, and windows that look out on the town. Tap a door to glide through it. Switches along the bottom close doors, open live notes and ask the week's question again.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="css/hall.css"><link rel="stylesheet" href="css/lobby.css">
+<style>
+:root{color-scheme:dark}html,body{height:100%;margin:0}body{background:#050C1F;color:#fff;font:500 16px/1.4 "Instrument Sans",system-ui,sans-serif;overflow:hidden}
+body>.hl.lb{bottom:58px;height:auto;min-height:0}
+#set{position:fixed;left:0;right:0;bottom:0;height:58px;z-index:90;display:flex;gap:20px;align-items:center;padding:0 18px;background:#081B45;border-top:1px solid rgba(185,211,238,.35);overflow-x:auto;white-space:nowrap;box-sizing:border-box}
+#set label{display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer;flex:none}#set input{width:20px;height:20px;margin:0;accent-color:#F2B33D}
+#set button{font:600 16px/1 "Instrument Sans",system-ui,sans-serif;color:#fff;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(185,211,238,.45);background:#12295C;cursor:pointer;flex:none}#set p{margin:0 0 0 auto;color:#B9D3EE;flex:none}
+#set :focus-visible,#out :focus-visible{outline:3px solid #fff;outline-offset:2px}
+#out{position:fixed;inset:0 0 58px;z-index:80;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px;background:#0A1838 center/cover}#out[hidden]{display:none}#out::before{content:"";position:absolute;inset:0;background:rgba(5,12,31,.55)}#out>*{position:relative}
+#out h1{font:800 clamp(1.7rem,4vw,2.6rem)/1.1 "Bricolage Grotesque",sans-serif;margin:0}#out p{margin:0;max-width:34em}#out button{border:0;border-radius:18px;background:#F2B33D;color:#1B1300;font:800 1.2rem/1 "Bricolage Grotesque",sans-serif;padding:18px 28px;cursor:pointer}
+</style></head><body>
+<div id="out" hidden><h1></h1><p>This page is only the lobby, so the trip stops here. Go back and you come in by the same door.</p><button type="button">Back to the lobby</button></div>
+<div id="set" role="group" aria-label="Try it as the teacher"><label><input type="checkbox" id="ward">Close Wardrobe</label><label><input type="checkbox" id="ferry">Close My Path</label><label><input type="checkbox" id="arcade">Close Arcade</label><label><input type="checkbox" id="live">Open live notes</label><label><input type="checkbox" id="nopath">Class without My Path</label><button type="button" id="again">Ask the week's question</button><p>Made-up student and week</p></div>
+<script type="module" src="bench.js"></script>
+</body></html>
