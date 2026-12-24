@@ -6,7 +6,8 @@
    await openRide(box, o) -> ride, once its first picture is up (it fills box). It throws when there is no 3D here: go on without it.
      o: { way: "out" | "home", look (the student's look string), cls ("7th" | "8th"), lamps ({ code: 0 to 3 }), next ({ code, name } or null: the stop shown on the way out),
           ready (a promise: the ferry doesn't come in before it is settled; left out: nothing to wait for), skip (true: the Skip button shows; js/ride.js rode() says when),
-          calm (less motion: one still picture and a button; left out: the device's own setting), on: { done(why) }, manual (a test calls frame(ms, step) itself) }
+          calm (less motion: one still picture and a button; left out: the device's own setting), on: { done(why) }, parts (left out: ["cross"]; "leave" before it or "arrive"
+          after it plays that part out here too, for when the place itself can't: js/rideCourse.js has the three), manual (a test calls frame(ms, step) itself) }
      done(why): "there" it came across, "skip" they skipped it, "slow" too slow to be worth watching. Once. The last picture stays up until end().
      ride: { end(), skip(), pause(on) (another window is over it), breathe() (a promise for after the next picture: give it to whatever is being made meanwhile, so it takes turns
           with the ride), canvas, info(), ... }
@@ -26,7 +27,7 @@ import { makeLevel } from "./outLevel.js?v=1";
 import { mapFor } from "./pathMap.js?v=2";
 import { makeBoat } from "./ferryWake.js?v=1";
 import { skyline, lightland } from "./rideFar.js?v=1";
-import { at, camera, CROSS, TURN } from "./rideCourse.js?v=1";
+import { at, camera, LEAVE, CROSS, ARRIVE, TURN } from "./rideCourse.js?v=1";
 import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=1";
 const { rgb, mul, light, clamp } = G;
 
@@ -60,10 +61,10 @@ function ray() {
 
 const less = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 /** While My Path isn't ready the ferry goes no farther than this, slower and slower. */
-const HOLD = 0.93;
+const HOLD = 0.93, TAKES = { leave: LEAVE, cross: CROSS, arrive: ARRIVE };
 export async function openRide(box, o = {}) {
-    const way = o.way === "home" ? "home" : "out", calm = o.calm != null ? !!o.calm : less(), on = o.on || {}, canvas = document.createElement("canvas"), ends = []; canvas.className = "rd-c"; canvas.setAttribute("aria-hidden", "true");
-    let dead = false, told = false, raf = 0, last = 0, t = 0, k = calm ? 0.8 : 0, rate = 1, settled = !o.ready, waited = 0, paused = false, W = 2, H = 2, poor = 0, breaths = [], since = 0;
+    const way = o.way === "home" ? "home" : "out", calm = o.calm != null ? !!o.calm : less(), on = o.on || {}, parts = o.parts && !calm ? o.parts : ["cross"], canvas = document.createElement("canvas"), ends = []; canvas.className = "rd-c"; canvas.setAttribute("aria-hidden", "true");
+    let dead = false, told = false, raf = 0, last = 0, t = 0, k = calm ? 0.8 : 0, part = parts[0], rate = 1, settled = !o.ready, waited = 0, paused = false, W = 2, H = 2, poor = 0, breaths = [], since = 0;
     const end = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); breaths.splice(0).forEach((f) => f()); ends.reverse().forEach((f) => { try { f(); } catch { /* already gone */ } }); }, rest = () => (dead ? Promise.reject(new Error("stopped")) : o.manual ? Promise.resolve() : new Promise((go) => setTimeout(go, 0)));
     const done = (why) => { if (told || dead) return; told = true; if (on.done) try { on.done(why); } catch (e) { console.error(e); } }, skip = () => done(calm && settled ? "there" : "skip");
     if (o.ready) Promise.resolve(o.ready).then(() => { settled = true; }, () => { settled = true; });
@@ -91,9 +92,9 @@ export async function openRide(box, o = {}) {
         const size = () => { const r = box.getBoundingClientRect(); W = Math.max(2, Math.round(r.width)); H = Math.max(2, Math.round(r.height)); const px = Math.min(level.is.sharp, globalThis.devicePixelRatio || 1, Math.sqrt(level.is.dots / (W * H))); ren.setPixelRatio(1); ren.setSize(Math.round(W * px), Math.round(H * px), false); ren.setViewport(0, 0, Math.round(W * px), Math.round(H * px)); ren.setScissorTest(false); cam.aspect = W / H; };
         /** Draw the crossing k of the way through, at time t. */
         function draw() {
-            { const p = at(way, "cross", k); sea.tick(0, t, { x: p.x, y: 100, z: p.z }, { here: true }); } const q = boat.at(way, "cross", k, sea, t, 0.35 + 0.65 * rate); S.flag.uniforms.wt.value = calm ? 1.7 : t;
-            const c = camera(way, "cross", k, q, { tall: W < H }); cam.position.set(...c.p); cam.up.set(0, 1, 0); cam.lookAt(...c.t); if (cam.fov !== c.fov || cam.aspect !== W / H) cam.fov = c.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-            const ahead = (way === "out") === (k >= TURN); town.visible = !ahead; isles.visible = beam.visible = ahead; beam.rotation.y = calm ? 0.6 : 0.5 + t * 0.22;
+            { const p = at(way, part, k); sea.tick(0, t, { x: p.x, y: 100, z: p.z }, { here: true }); } const q = boat.at(way, part, k, sea, t, part === "cross" ? 0.35 + 0.65 * rate : null); S.flag.uniforms.wt.value = calm ? 1.7 : t;
+            const c = camera(way, part, k, q, { tall: W < H }); cam.position.set(...c.p); cam.up.set(0, 1, 0); cam.lookAt(...c.t); if (cam.fov !== c.fov || cam.aspect !== W / H) cam.fov = c.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+            const ahead = part === "cross" ? (way === "out") === (k >= TURN) : (way === "out") === (part === "arrive"); town.visible = !ahead; isles.visible = beam.visible = ahead; beam.rotation.y = calm ? 0.6 : 0.5 + t * 0.22;
             const l = shines[ahead ? 1 : 0]; let i = 0; for (const s of l) glow.put(i++, s[0], s[1], s[2], s[3], s[4]); const [lx, ly, lz, ...lit2] = boat.lamp(); glow.put(i++, lx, ly, lz, ...lit2); const most = Math.max(...shines.map((a) => a.length)) + 1; while (i < most) glow.put(i++, 0, 0, 0, 0, [0, 0, 0]); glow.done();
             A.lampP.value[0].set(lx, ly, lz); A.lampK.value[0] = 0.5; for (let j = 1; j < LAMPS; j++) A.lampK.value[j] = 0;
             sun.position.set(q.x + SUN2[0] * 500, SUN2[1] * 500 + 120, q.z + SUN2[2] * 500); sun.target.position.set(q.x, 60, q.z); sun.target.updateMatrixWorld(); if (kid) { const p = Buddy.poseAt("", 0, calm ? 1.2 : t); kid.set(p, calm ? 1.2 : t, [0, 0, calm ? 0 : -1.6 * rate - 0.8 * Math.sin(t * 5)]); }
@@ -101,17 +102,18 @@ export async function openRide(box, o = {}) {
         }
         /** How it goes on: at the pace of the ride, and slower and slower at HOLD while the place it goes to isn't ready. */
         function step(dt) {
-            t += dt; const to = settled ? 1 : clamp((HOLD - k) / 0.3, 0, 1); rate += (to - rate) * (1 - Math.exp(-2.4 * dt)); if (!calm) k = Math.min(settled ? 1 : HOLD, k + (dt / CROSS) * rate); else since += dt;
-            waited = !settled && (calm ? since > 3 : k > 0.72) ? waited + dt : 0; words.wait(waited > 0.8); words.go(way === "out" ? 0.12 + 0.8 * k : 0.12 + 0.8 * k); if (calm ? settled && since > 4 : k >= 1) done("there");
+            t += dt; const to = settled ? 1 : clamp((HOLD - k) / 0.3, 0, 1); rate += (to - rate) * (1 - Math.exp(-2.4 * dt)); if (calm) since += dt; else if (part === "cross") k = Math.min(settled ? 1 : HOLD, k + (dt / CROSS) * rate); else k += dt / TAKES[part];
+            waited = !settled && (calm ? since > 3 : part === "cross" && k > 0.72) ? waited + dt : 0; words.wait(waited > 0.8); words.go(part === "cross" ? 0.12 + 0.76 * k : part === "leave" ? 0.12 * k : 0.88 + 0.12 * k);
+            if (calm) { if (settled && since > 4) done("there"); } else if (k >= 1) { const next = parts[parts.indexOf(part) + 1]; if (next) { k = 0; part = next; } else { k = 1; done("there"); } }
         }
         function frame(ts, by) {
             if (dead) return; const dt = by != null ? by : last ? Math.min(0.06, (ts - last) / 1000) : 0; last = ts; if (!told) step(dt); if (!calm || since === 0 || by != null || frame.again) { frame.again = false; draw(); } breaths.splice(0).forEach((f) => f());
         }
         ends.push(level.on((n) => { size(); if (n !== rank) { A.lvl.value = n; S.tier(n); sea.tier(n); boat.tier(n); } })); size(); const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { size(); frame.again = true; if (o.manual) draw(); }) : null; if (ro) { ro.observe(box); ends.push(() => ro.disconnect()); }
         // every shape and program goes to the graphics chip before the first picture shows, both ends of the way with it
-        { const was = k; for (const q of calm ? [0.8] : [0, TURN + 0.01]) { k = q; draw(); await rest(); } k = was; draw(); } box.prepend(canvas);
+        { const was = k; for (const q of calm ? [0.8] : [0, TURN + 0.01]) { part = "cross"; k = q; draw(); await rest(); } k = was; part = parts[0]; draw(); } box.prepend(canvas);
         const loop = (ts) => { if (dead) return; raf = requestAnimationFrame(loop); if (paused || document.hidden) { last = 0; level.pause(); breaths.splice(0).forEach((f) => f()); return; } const gap = last ? ts - last : 0; frame(ts); if (gap && !calm && settled) { if (!level.frame(gap, ts)) poor++; if (poor > 1) done("slow"); } };   // only judged once nothing else is being made beside it
         if (!o.manual) raf = requestAnimationFrame(loop);
-        return { end, skip, frame, canvas, pause(yes) { paused = !!yes; }, breathe: () => (dead || document.hidden ? new Promise((f) => setTimeout(f, 0)) : new Promise((f) => breaths.push(f))), info: () => ({ k, rate, settled, level: level.k, calls: ren.info.render.calls, tris: ren.info.render.triangles }), debug: { scene, cam, ren, set(q) { k = q.k != null ? q.k : k; t = q.t != null ? q.t : t; rate = q.rate != null ? q.rate : rate; draw(); }, words } };
+        return { end, skip, frame, canvas, pause(yes) { paused = !!yes; }, breathe: () => (dead || document.hidden ? new Promise((f) => setTimeout(f, 0)) : new Promise((f) => breaths.push(f))), info: () => ({ part, k, rate, settled, level: level.k, calls: ren.info.render.calls, tris: ren.info.render.triangles }), debug: { scene, cam, ren, set(q) { part = q.part || part; k = q.k != null ? q.k : k; t = q.t != null ? q.t : t; rate = q.rate != null ? q.rate : rate; draw(); }, words } };
     } catch (e) { end(); throw e; }
 }
