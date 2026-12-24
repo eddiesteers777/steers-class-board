@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Mock-up only (Dec 24 2026, never hosted): Harbor Park with its four new places, for pictures (shoot.mjs). -->
+<html lang="en"><head><meta charset="utf-8"><title>Harbor Park courts mock</title>
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../map/fonts/bricolage.woff2") format("woff2");font-weight:200 800}
+@font-face{font-family:"Instrument Sans";src:url("../map/fonts/instrument.woff2") format("woff2");font-weight:400 700}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#081B45;overflow:hidden;font-family:"Instrument Sans",sans-serif;color:#fff}
+#c{display:none}#shot,#over{position:absolute;inset:0;width:100vw;height:100vh}#shot{object-fit:fill}
+.lb{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:800 27px "Bricolage Grotesque";text-align:center;background:rgba(8,27,69,.94);color:#fff;padding:3px 12px 4px;border-radius:11px;box-shadow:0 3px 12px rgba(4,12,34,.5)}
+.big{font-size:36px;padding:3px 14px 5px;border-radius:13px}.amb{background:#F2B33D;color:#081B45}#over svg{position:absolute;inset:0;width:100%;height:100%}#over path{stroke:#F2B33D;stroke-width:4}#over circle{fill:#F2B33D;stroke:#081B45;stroke-width:3}.sky{background:#CFE9FF;color:#081B45}
+</style></head>
+<body><canvas id="c"></canvas><img id="shot" alt=""><div id="over"></div>
+<script type="module">
+const $ = (i) => document.getElementById(i), W = innerWidth, H = innerHeight;
+await Promise.all(['800 40px "Bricolage Grotesque"', '700 30px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"'].map((x) => document.fonts.load(x, "A")));
+try {
+    const [{ buildTown }, { life }, courts] = await Promise.all([import("../town/scene.js"), import("../park/games.js"), import("./life.js").catch(() => ({}))]);
+    const town = await buildTown($("c"), { dpr: devicePixelRatio, w: W, h: H }), layer = town.layer(); life(layer); if (courts.life) courts.life(layer);
+    /** v: a view's name in town/scene.js, or a camera of its own. tags: [place, words, color, right, down]. */
+    window.place = async (v, tags) => { const i = typeof v === "string" ? town.view(v) : town.view("field", v); $("shot").src = $("c").toDataURL("image/jpeg", 0.94); await $("shot").decode(); $("over").innerHTML = (tags || []).map(([at, t, k, dx, dy]) => { const p = town.project(at); const x = p[0] + (dx || 0), y = p[1] + (dy || 0); return (Math.hypot(dx || 0, dy || 0) > 60 && k !== "sky" ? `<svg><path d="M${x},${y}L${p[0]},${p[1]}"/><circle cx="${p[0]}" cy="${p[1]}" r="8"/></svg>` : "") + `<div class="lb ${k || ""}" style="left:${x}px;top:${y}px">${t}</div>`; }).join(""); return i.tris; };
+    window.town = town; document.body.classList.add("ready");
+} catch (e) { window.failed = String((e && e.stack) || e); console.error(window.failed); document.body.classList.add("ready"); }
+</script></body></html>

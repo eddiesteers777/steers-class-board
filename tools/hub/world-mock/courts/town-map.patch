@@ -1,0 +1,147 @@
+diff -ru a/tools/hub/world-mock/map/draw.js b/tools/hub/world-mock/map/draw.js
+--- a/tools/hub/world-mock/map/draw.js	2026-12-24 05:20:09.863398330 +0000
++++ b/tools/hub/world-mock/map/draw.js	2026-12-24 05:20:09.865117208 +0000
+@@ -5,6 +5,8 @@
+ import { mapFor, HOME_R, DECK_R, WALK_W } from "/js/pathMap.js?v=2";
+ import * as C from "/js/coastMap.js?v=8";
+ import * as K from "../park/plan.js";
++import * as Q4 from "../courts/plan.js";
++import { viewCourts } from "../courts/flat.js";
+ 
+ const VIEW = new URLSearchParams(location.search).get("view") || "new";
+ const W = 1600, H = 900;
+@@ -116,11 +118,11 @@
+ const planksX = (x0, x1, z0, z1, gap = 22) => { let s = `<rect x="${x0}" y="${z0}" width="${x1 - x0}" height="${z1 - z0}" fill="${WOOD}" stroke="${WOODD}" stroke-width="7"/>`; for (let x = x0 + gap; x < x1; x += gap) s += `<path d="M${x},${z0 + 4}L${x},${z1 - 4}" stroke="${WOODD}" stroke-width="2.2" opacity=".45"/>`; return s; };
+ 
+ /* ---------- the town (layout.js), in town units ---------- */
+-const PARK = VIEW === "park", TI = PARK ? { x: L.TOWN_ISLE.x, z: [K.NORTH, L.TOWN_ISLE.z[1]], r: L.TOWN_ISLE.r } : L.TOWN_ISLE, townSdf = rbox((TI.x[0] + TI.x[1]) / 2, (TI.z[0] + TI.z[1]) / 2, (TI.x[1] - TI.x[0]) / 2, (TI.z[1] - TI.z[0]) / 2, TI.r), TCX = (TI.x[0] + TI.x[1]) / 2, TCZ = (TI.z[0] + TI.z[1]) / 2;
++const CT = VIEW === "courts", PARK = CT || VIEW === "park", TI = PARK ? { x: L.TOWN_ISLE.x, z: [K.NORTH, L.TOWN_ISLE.z[1]], r: L.TOWN_ISLE.r } : L.TOWN_ISLE, townSdf = rbox((TI.x[0] + TI.x[1]) / 2, (TI.z[0] + TI.z[1]) / 2, (TI.x[1] - TI.x[0]) / 2, (TI.z[1] - TI.z[0]) / 2, TI.r), TCX = (TI.x[0] + TI.x[1]) / 2, TCZ = (TI.z[0] + TI.z[1]) / 2;
+ function townGround() {
+-    const land = (d) => contour((x, z) => townSdf(x, z) + wob(x, z) - d, TCX, TCZ, 140);
++    const land = (d, b = CT) => contour((x, z) => (b ? Q4.beach(townSdf(x, z), x, z) : townSdf(x, z)) + wob(x, z) - d, TCX, TCZ, CT ? 420 : 140);
+     let s = `<g filter="url(#soft)" opacity=".85"><path d="${land(260)}" fill="#5FD0CF" opacity=".55"/><path d="${land(130)}" fill="#86E0D6" opacity=".7"/><rect x="-75" y="880" width="150" height="380" fill="#7FDCD2" opacity=".5"/></g>`;
+-    s += `<path d="${land(70)}" fill="#E8CF9C"/><path d="${land(40)}" fill="${SAND}"/><path d="${land(-70)}" fill="url(#grassg)"/>`;
++    s += `<path d="${land(70)}" fill="#E8CF9C"/><path d="${land(40)}" fill="${SAND}"/><path d="${land(-70, false)}" fill="url(#grassg)"/>`;
+     const R = rnd(7); for (let i = 0; i < 26; i++) { const x = TI.x[0] + 200 + R() * (TI.x[1] - TI.x[0] - 400), z = TI.z[0] + 200 + R() * (TI.z[1] - TI.z[0] - 400); s += `<ellipse cx="${r1(x)}" cy="${r1(z)}" rx="${r1(90 + R() * 160)}" ry="${r1(60 + R() * 110)}" fill="#558F3F" opacity=".16"/>`; }
+     return s;
+ }
+@@ -189,6 +191,7 @@
+ function townTrees() {
+     const R = rnd(31), boxes = [[L.LOBBY.x[0] - 60, L.LOBBY.x[1] + 60, L.LOBBY.z[0] - 60, 200], [L.ARCADE.x[0] - 60, L.ARCADE.x[1] + 120, L.ARCADE.z[0] - 60, L.ARCADE.z[1] + 60], [L.WARDROBE.x[0] - 140, L.WARDROBE.x[1] + 60, L.WARDROBE.z[0] - 60, L.WARDROBE.z[1] + 60], [-700, 700, 330, 510], [-140, 140, 640, 2000], [-2000, 2000, 760, 2000]];
+     if (PARK) boxes.push(...[...K.PLOTS, ...K.STANDS, ...K.WALKS].map(([a, b, c, d]) => [a - 40, c + 40, b - 40, d + 40]), [-120, 200, K.LOOKOUT.z - 150, K.LOOKOUT.z + 150]);
++    if (CT) boxes.push(...[...Q4.PLOTS, ...Q4.KEEP, ...Q4.WALKS].map(([a, b, c, d]) => [a - 40, c + 40, b - 40, d + 40]));
+     const ok = (x, z) => townSdf(x, z) < -150 && !boxes.some(([a, b, c, d]) => x > a && x < b && z > c && z < d) && Math.hypot(x - L.SQUARE.x, z - L.SQUARE.z) > L.SQUARE.r + 120;
+     const spots = []; for (let i = 0; i < (PARK ? 2600 : 900) && spots.length < (PARK ? 84 : 46); i++) { const x = TI.x[0] + R() * (TI.x[1] - TI.x[0]), z = TI.z[0] + R() * (TI.z[1] - TI.z[0]); if (ok(x, z) && spots.every((q) => Math.hypot(q[0] - x, q[1] - z) > 150)) spots.push([x, z]); }
+     // a row of palms along the promenade
+@@ -505,6 +508,6 @@
+ }
+ 
+ await document.fonts.load('800 20px "Bricolage Grotesque"'); await document.fonts.load('600 14px "Instrument Sans"'); await document.fonts.load('400 14px "Instrument Sans"');
+-const body = PARK ? viewPark() : VIEW === "today" ? viewToday() : VIEW === "journey" ? viewJourney() : viewNew(VIEW === "7th" ? "7th" : "8th");
++const body = CT ? viewCourts({ W, H, L, K, NAVY, AMBER, STONE, STONED, WOOD, proj, pill, steps, titleCard, compass, curve, seaBg, finish, lamp, townGround, townPaving, parkGround, townTrees, townHarbor, townBuildings, townLamps, parkLamps }) : PARK ? viewPark() : VIEW === "today" ? viewToday() : VIEW === "journey" ? viewJourney() : viewNew(VIEW === "7th" ? "7th" : "8th");
+ document.getElementById("out").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}${body}</svg>`;
+ document.body.classList.add("ready");
+diff -ru a/tools/hub/world-mock/map/shoot.mjs b/tools/hub/world-mock/map/shoot.mjs
+--- a/tools/hub/world-mock/map/shoot.mjs	2026-12-24 05:20:09.866576291 +0000
++++ b/tools/hub/world-mock/map/shoot.mjs	2026-12-24 05:20:09.868118271 +0000
+@@ -4,7 +4,7 @@
+ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+ const server = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
+ await new Promise((r) => server.listen(0, r)); fs.mkdirSync(dir, { recursive: true });
+-const NAMES = { today: "map-1-today", new: "map-2-new", journey: "map-3-journey", "7th": "map-4-7th", park: "map-5-park" };
++const NAMES = { today: "map-1-today", new: "map-2-new", journey: "map-3-journey", "7th": "map-4-7th", park: "map-5-park", courts: "map-6-courts" };
+ const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: +sc });
+ for (const v of vs.length ? vs : Object.keys(NAMES)) {
+   const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+diff -ru a/tools/hub/world-mock/town/scene.js b/tools/hub/world-mock/town/scene.js
+--- a/tools/hub/world-mock/town/scene.js	2026-12-24 05:20:09.860546959 +0000
++++ b/tools/hub/world-mock/town/scene.js	2026-12-24 05:20:09.862079639 +0000
+@@ -27,22 +27,24 @@
+ import { ferry } from "./ferry.js";
+ import { park, parkArt } from "../park/park.js";
+ import { WALKS, PLOTS, STANDS, NORTH, LOOKOUT } from "../park/plan.js";
++import { courts, courtsArt } from "../courts/courts.js";
++import * as Q from "../courts/plan.js";
+ const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth, lerp } = G;
+ const SEA = -46, C = { nv: rgb("#081B45"), bl: rgb("#173F86"), lt: rgb("#B9D3EE"), am: rgb("#F2B33D") };
+ 
+ /* ---------- the town's island: a rounded block of land with a beach all round (js/coastMap.js landD's way, on the town's own map) ---------- */
+ const ISLE = { cx: -225, cz: (960 + NORTH) / 2, hx: 1525, hz: (960 - NORTH) / 2, r: 260 };
+-export function landD(x, z) {
++export function landD(x, z, all = true) {   // all: with the new beach (../courts/plan.js); without it, the island as it was, which says where the grass is
+     const qx = Math.abs(x - ISLE.cx) - (ISLE.hx - ISLE.r), qz = Math.abs(z - ISLE.cz) - (ISLE.hz - ISLE.r), b = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - ISLE.r, calm = 1 - 0.75 * smooth((z - 500) / 300);
+-    return b + calm * (15 * Math.sin(x * 0.0093 + z * 0.006) + 8 * Math.sin(x * 0.023 - z * 0.017 + 1.3));
++    return (all ? Q.beach(b, x, z) : b) + calm * (15 * Math.sin(x * 0.0093 + z * 0.006) + 8 * Math.sin(x * 0.023 - z * 0.017 + 1.3));
+ }
+ const floorAt = (x, z) => (landD(x, z) < -78 ? 0 : heightAt(landD(x, z)));
+ /** Paved places: the square (round) and the ways and the promenade (boxes). */
+-const PAVE = [[-260, 40, 260, 200], [ARCADE.x[1] - 4, 352, -250, 488], [250, 352, WARDROBE.x[0] + 4, 488], [-110, 700, 110, 806], [PROMENADE.x[0], PROMENADE.z[0], PROMENADE.x[1], PROMENADE.z[1]], ...WALKS];
++const PAVE = [[-260, 40, 260, 200], [ARCADE.x[1] - 4, 352, -250, 488], [250, 352, WARDROBE.x[0] + 4, 488], [-110, 700, 110, 806], [PROMENADE.x[0], PROMENADE.z[0], PROMENADE.x[1], PROMENADE.z[1]], ...WALKS, ...Q.WALKS];
+ const onSquare = (x, z, pad = 0) => Math.hypot(x - SQUARE.x, z - SQUARE.z) < SQUARE.r + 10 + pad;
+ const onPave = (x, z, pad = 0) => onSquare(x, z, pad) || PAVE.some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad);
+-const BOXES = [[LOBBY.x[0] - 20, LOBBY.z[0] - 20, LOBBY.x[1] + 20, 170], [ARCADE.x[0] - 30, ARCADE.z[0] - 30, ARCADE.x[1] + 20, ARCADE.z[1] + 30], [WARDROBE.x[0] - 20, WARDROBE.z[0] - 40, WARDROBE.x[1] + 30, WARDROBE.z[1] + 30], ...PLOTS, ...STANDS, [LOOKOUT.x - 100, LOOKOUT.z - 100, LOOKOUT.x + 100, LOOKOUT.z + 100]];
+-const onPlot = (x, z, pad = 0) => PLOTS.some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad);
++const BOXES = [[LOBBY.x[0] - 20, LOBBY.z[0] - 20, LOBBY.x[1] + 20, 170], [ARCADE.x[0] - 30, ARCADE.z[0] - 30, ARCADE.x[1] + 20, ARCADE.z[1] + 30], [WARDROBE.x[0] - 20, WARDROBE.z[0] - 40, WARDROBE.x[1] + 30, WARDROBE.z[1] + 30], ...PLOTS, ...Q.PLOTS, ...Q.KEEP, ...STANDS, [LOOKOUT.x - 100, LOOKOUT.z - 100, LOOKOUT.x + 100, LOOKOUT.z + 100]];
++const onPlot = (x, z, pad = 0) => [...PLOTS, ...Q.PLOTS].some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad);
+ const under = (x, z, pad = 0) => BOXES.some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad);
+ const onDock = (x, z, pad = 0) => (Math.abs(x) < DOCK.w / 2 + pad && z > DOCK.from.z - 10 && z < DOCK.to.z + 20 + pad) || (x > -160 - pad && x < -50 && z > 930 - pad && z < 1030 + pad);
+ 
+@@ -50,7 +52,7 @@
+     const rest = async () => {}, S0 = makeStage(T, canvas, { shadows: false }), ren = S0.renderer, scene = new T.Scene(), world = new T.Group(); scene.add(world);
+     ren.setPixelRatio(o.dpr || 1); ren.setSize(o.w || innerWidth, o.h || innerHeight, false); ren.info.autoReset = true;
+     const cam = new T.PerspectiveCamera(50, (o.w || innerWidth) / (o.h || innerHeight), 4, 24000);
+-    const A = await makeLight(T, M, 0.82, { flat: true, box: o.box || [[-1900, -70, -2700], [1500, 1000, 1450]], ao: 2048 }); A.sunD.value.set(...G.unit([0.5, 0.27, 0.82])); A.haze.value = 7600;
++    const A = await makeLight(T, M, 0.82, { flat: true, box: o.box || [[-1900, -70, -2700], [2000, 1000, 1450]], ao: 2048 }); A.sunD.value.set(...G.unit([0.5, 0.27, 0.82])); A.haze.value = 7600;
+     const S = await skins(T, M, A, rest);
+     const stood = [], seaShapes = [], all = { lights: [], shines: [] };
+     /** Draw a kit: its shapes, pictures and cloth, in group g (default: the world). */
+@@ -83,11 +85,11 @@
+         const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; })();
+ 
+     /* ---------- the ground: turf, a beach all round, wet sand at the water; paving lowered into it ---------- */
+-    Object.assign(U, parkArt(names)); const rnd = dice(31), land = kit(); land.plants = [];
++    Object.assign(U, parkArt(names), courtsArt(names)); const rnd = dice(31), land = kit(); land.plants = [];
+     {
+-        const x0 = -2150, x1 = 1700, z0 = -2950, z1 = 1500, nu = 150, nv = 190;
++        const x0 = -2150, x1 = 2230, z0 = -2950, z1 = 1500, nu = 170, nv = 190;
+         const g = ground(nu, nv, (u, v) => { const x = mixN(x0, x1, u), z = mixN(z0, z1, v), d = landD(x, z), dune = smooth(clamp((d + 150) / 60, 0, 1)) * smooth(clamp((-10 - d) / 40, 0, 1)) * (2.2 * Math.sin(x * 0.041 + 2 * Math.sin(z * 0.017)) * Math.sin(z * 0.047) + 1.5 * Math.sin(x * 0.09 - z * 0.07)), y = Math.max(-150, heightAt(d)) + dune + (d < -120 && !under(x, z, 20) && !onPave(x, z, 30) ? 2.2 * Math.sin(x * 0.023) * Math.sin(z * 0.019) : 0); return [x, onPave(x, z, 14) || onPlot(x, z, 4) ? Math.min(y, -5) : under(x, z, 6) ? Math.min(y, -0.6) : y, z]; }, SAND, { round: false, flip: true });
+-        g.b = new Float32Array(g.p.length / 3).map((_, i) => clamp((landD(g.p[i * 3], g.p[i * 3 + 2]) + 142 + 12 * Math.sin(g.p[i * 3] * 0.031) * Math.sin(g.p[i * 3 + 2] * 0.027)) / 52, 0, 1)); land.b.put("land", g);
++        g.b = new Float32Array(g.p.length / 3).map((_, i) => clamp((landD(g.p[i * 3], g.p[i * 3 + 2], false) + 142 + 12 * Math.sin(g.p[i * 3] * 0.031) * Math.sin(g.p[i * 3 + 2] * 0.027)) / 52, 0, 1)); land.b.put("land", g);
+     }
+     // the square: rings of cut stone round a brass compass, a low planted wall with four ways through it, lamps, benches
+     {
+@@ -119,13 +121,13 @@
+         land.b.put("stone", f); land.b.put("paint", rail); const lamps = []; for (let x = PROMENADE.x[0] + 60; x < PROMENADE.x[1]; x += 230) { if (Math.abs(x) < 120) continue; lampPost(land, x, z - 22); lamps.push([x, 172 - 14, z - 22]); } for (let i = 0; i < lamps.length - 1; i++) if (lamps[i + 1][0] - lamps[i][0] < 300) bunting(land, lamps[i], lamps[i + 1], 22, 26, i);
+         for (let x = PROMENADE.x[0] + 170; x < PROMENADE.x[1]; x += 230) { if (Math.abs(x) < 200) continue; bench(land, x, z - 40, 180); } }
+     // rocks along the beach, more where the waves come in, never under the dock
+-    for (let i = 0, kk = 0; i < 140 && kk < 5000; kk++) { const x = mixN(-2000, 1550, rnd()), z = mixN(-2850, 1250, rnd()), d = landD(x, z); if (d < -40 || d > 40 || onDock(x, z, 40) || (z > 700 && Math.abs(x) < 220)) continue; const n = 1 + Math.floor(rnd() * 3); for (let j = 0; j < n; j++) { const r = (7 + rnd() ** 2 * 26) * (j ? 0.55 : 1), a = rnd() * TAU, X = x + j * 20 * Math.sin(a), Z = z + j * 20 * Math.cos(a); land.b.put("rock", boulder(X, heightAt(landD(X, Z)) - r * 0.1, Z, r, rnd)); } i++; }
++    for (let i = 0, kk = 0; i < 140 && kk < 5000; kk++) { const x = mixN(-2000, 1950, rnd()), z = mixN(-2850, 1250, rnd()), d = landD(x, z); if (d < -40 || d > 40 || onDock(x, z, 40) || (z > 700 && Math.abs(x) < 220)) continue; const n = 1 + Math.floor(rnd() * 3); for (let j = 0; j < n; j++) { const r = (7 + rnd() ** 2 * 26) * (j ? 0.55 : 1), a = rnd() * TAU, X = x + j * 20 * Math.sin(a), Z = z + j * 20 * Math.cos(a); land.b.put("rock", boulder(X, heightAt(landD(X, Z)) - r * 0.1, Z, r, rnd)); } i++; }
+     // where things grow: palms near the beach, round trees and pines inland behind the buildings, bushes and flowers on the grass
+-    { const planted = [], free = (x, z, r) => planted.every(([a, b, q]) => Math.hypot(x - a, z - b) > q + r), plant = (n, lo, hi, pad, make, zMax = 2000) => { for (let i = 0, kk = 0; i < n && kk < 9000; kk++) { const x = mixN(-2000, 1550, rnd()), z = mixN(-2850, 1250, rnd()), d = landD(x, z); if (z > zMax || d < lo || d > hi || under(x, z, pad) || onPave(x, z, pad) || onDock(x, z, pad) || !free(x, z, pad)) continue; make(x, z, d); i++; } };
++    { const planted = [], free = (x, z, r) => planted.every(([a, b, q]) => Math.hypot(x - a, z - b) > q + r), plant = (n, lo, hi, pad, make, zMax = 2000) => { for (let i = 0, kk = 0; i < n && kk < 9000; kk++) { const x = mixN(-2000, 1950, rnd()), z = mixN(-2850, 1250, rnd()), d = landD(x, z, hi > -100); if (z > zMax || d < lo || d > hi || under(x, z, pad) || onPave(x, z, pad) || onDock(x, z, pad) || !free(x, z, pad)) continue; make(x, z, d); i++; } };
+         plant(56, -190, -88, 36, (x, z) => { land.plants.push(["palm", x, z, 150 + rnd() * 70, 0, Math.atan2(x - ISLE.cx, z - ISLE.cz) + (rnd() - 0.5)]); planted.push([x, z, 34]); });
+         plant(58, -900, -170, 44, (x, z) => { const h = 90 + rnd() * 70; land.plants.push(rnd() > 0.6 ? ["pine", x, z, h * 1.2, 0] : ["tree", x, z, h, 0]); planted.push([x, z, 44]); }, 660);
+         plant(150, -900, -112, 14, (x, z) => land.plants.push(["bush", x, z, 12 + rnd() * 12, 0])); plant(130, -900, -112, 8, (x, z) => land.plants.push(["flowers", x, z, 12 + rnd() * 8, 0])); }
+-    U.games = !!o.games; const parkK = park(U); draw({ ...parkK, faces: [], flags: [] }, null, world, false); keepLights(parkK); land.plants.push(...parkK.plants); for (let i = land.plants.length - 1; i >= 0; i--) { const [kd, x, z] = land.plants[i]; if (kd !== "flowers" && [[-750, -2100], [300, -2350]].some(([a, b]) => Math.abs(x - a) < 235 && z > b - 90 && z < b + 130)) land.plants.splice(i, 1); else if (U.games && kd !== "flowers" && kd !== "bush" && x > -1250 && x < 60 && z > -1010 && z < -640) land.plants.splice(i, 1); }
++    U.games = !!o.games; const parkK = park(U); draw({ ...parkK, faces: [], flags: [] }, null, world, false); keepLights(parkK); land.plants.push(...parkK.plants); land.plants = land.plants.filter(([, x, z]) => !Q.taken(x, z)); const courtK = courts(U); draw({ ...courtK, faces: [], flags: [] }, null, world, false); keepLights(courtK); land.plants.push(...courtK.plants); for (let i = land.plants.length - 1; i >= 0; i--) { const [kd, x, z] = land.plants[i]; if (kd !== "flowers" && [[-750, -2100], [300, -2350]].some(([a, b]) => Math.abs(x - a) < 235 && z > b - 90 && z < b + 130)) land.plants.splice(i, 1); else if (U.games && kd !== "flowers" && kd !== "bush" && x > -1250 && x < 60 && z > -1010 && z < -640) land.plants.splice(i, 1); }
+     draw(land, null); keepLights(land);
+ 
+     /* ---------- the dock: a boardwalk out over the water, a gateway, two arches of lanterns, the kiosk on its own deck, bollards at the berth ---------- */
+@@ -204,7 +206,7 @@
+     // now the pictures can be drawn: everything that has some
+     draw(lob, matS, world, false); if (lob.rooms.length) world.add(S.rooms(inside, lob.rooms));
+     draw(hallK, matS, hallG, false); draw(wardK, matS, wardG, false); if (winTex) { if (hallK.rooms.length) hallG.add(S.rooms(winTex, hallK.rooms)); if (wardK.rooms.length) wardG.add(S.rooms(winTex, wardK.rooms)); }
+-    draw({ ...kit(), faces: land.faces }, matS); draw({ ...kit(), faces: dock.faces }, matS); draw({ ...kit(), faces: front.faces }, matS); draw({ ...kit(), faces: parkK.faces, flags: parkK.flags }, matS);
++    draw({ ...kit(), faces: land.faces }, matS); draw({ ...kit(), faces: dock.faces }, matS); draw({ ...kit(), faces: front.faces }, matS); draw({ ...kit(), faces: parkK.faces, flags: parkK.flags }, matS); draw({ ...kit(), faces: courtK.faces, flags: courtK.flags }, matS);
+     draw(kioskK, matS, kG, false); kG.add(S.rooms(inside, kioskK.rooms)); kG.updateMatrixWorld(true); keepLights(kioskK, kG.matrixWorld);
+ 
+     /* ---------- the ferry at its berth, its gangway out (ferry.js) ---------- */
+@@ -238,7 +240,7 @@
+     /* ---------- what grows (js/outsidePlants.js) ---------- */
+     const KIND = { pine: "oval", bush: "shrub", flowers: "flower" }, part = (x, z) => (((x * 0.317 + z * 0.771) % 1) + 1) % 1;
+     const spots = land.plants.map(([kd, x, z, h, y = 0, lean]) => ({ kind: KIND[kd] || kd, x, y: y || floorAt(x, z), z, h: h * ({ palm: 1.25, tree: 1.2, pine: 1.15 }[kd] || 1), turn: lean == null ? part(x, z) * TAU : lean, hue: part(z, x), door: false }));
+-    const lawn = { soil: [0.075, 0.12, 0.03], boxes: [[-2000, -2800, 1550, 1000]], floor: floorAt, thick(x, z) { const d = landD(x, z), kk = 1 - smooth((d + 142) / 44); if (kk <= 0 || under(x, z, 6) || onPave(x, z, 16) || onDock(x, z, 10) || (Math.hypot(x - SQUARE.x, z - SQUARE.z) < SQUARE.r + 40)) return 0; if (x > LB.X0 - 30 && x < LB.X1 + 30 && z > -20 && z < 60) return 0; return kk; } };
++    const lawn = { soil: [0.075, 0.12, 0.03], boxes: [[-2000, -2800, 1550, 1000]], floor: floorAt, thick(x, z) { const d = landD(x, z, false), kk = 1 - smooth((d + 142) / 44); if (kk <= 0 || under(x, z, 6) || onPave(x, z, 16) || onDock(x, z, 10) || (Math.hypot(x - SQUARE.x, z - SQUARE.z) < SQUARE.r + 40)) return 0; if (x > LB.X0 - 30 && x < LB.X1 + 30 && z > -20 && z < 60) return 0; return kk; } };
+     const plants = await createPlants(T, { spots, lawn, air: A, look: { AIR, SUNNY }, quality: "high", calm: true }); world.add(plants.group);
+ 
+     /* ---------- the sky ---------- */
