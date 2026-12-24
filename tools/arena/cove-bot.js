@@ -10,8 +10,8 @@ export function buy(s, rnd, wise, hap, only) {
     for (let guard = 0; guard < 20; guard++) {
         const m = R.coveOf(s), kinds = R.kindsOf(s).filter((k) => !only || only.includes(k)), next = [1, 2].flatMap((i) => S.waveOf(s.wv + i, !!s.ng)), pos = next.reduce((a, c) => a + Math.max(0, c.v), 0), neg = next.reduce((a, c) => a + Math.max(0, -c.v), 0), all = pos + neg || 1, T = s.tw.filter(Boolean), pw = (k) => T.filter((q) => q[0] === k).reduce((a, q) => a + R.spent(q), 0);
         let k; if (rnd() < wise) k = kinds.map((x) => [x, (LIKE[x] * (x === "m" ? (2 * pos) / all : x === "p" ? (2 * neg) / all : x === "h" && T.length < 4 ? 0 : 1)) / (pw(x) + 1.4 * S.TOWERS[x].cost)]).sort((a, b) => b[1] - a[1])[0][0]; else k = kinds[Math.floor(rnd() * kinds.length)];
-        const ups = []; s.tw.forEach((q, i) => { if (q && q[0] === k) ["a", "b"].forEach((w) => { const n = R.nextOf(q, w); if (n) ups.push([i, w, n[2]]); }); }); ups.sort((a, b) => a[2] - b[2]); const cost = S.TOWERS[k].cost, u = ups[0];
-        if (u && (T.length >= 24 || u[2] < cost * 1.3 || rnd() < 0.55)) { if (s.co < u[2]) return; if (!hap(["u", u[0], u[1]])) return; continue; }
+        const ups = []; s.tw.forEach((q, i) => { if (q && q[0] === k) ["a", "b"].forEach((w) => { const n = R.nextOf(q, w); if (n) ups.push([i, w, n[2]]); }); }); ups.sort((a, b) => (wise > 0.6 ? b[2] - a[2] : a[2] - b[2])); /* a wise one takes the path it began to the top */ const cost = S.TOWERS[k].cost, u = ups[0];
+        if (u && (T.length >= 24 || u[2] < cost * 1.3 || T.length > 5 + s.wv / 4 || rnd() < 0.55)) { if (s.co < u[2]) return; if (!hap(["u", u[0], u[1]])) return; continue; }
         if (s.co < cost || T.length >= R.TOWERS_MAX) return; const l = spots(m, 110), at = l.find((q) => rnd() < 0.3 + 0.5 * wise && M.canStand(m, q[0], q[1], s.tw)); if (!at || !hap(["b", k, at[0], at[1]])) return;
     }
 }

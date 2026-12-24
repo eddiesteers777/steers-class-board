@@ -32,6 +32,7 @@ const put = (g, img, a, x, y, z = 1, flip = false, turn = 0) => { const k = z / 
 /** Draw one: st { aim: which way it points, or null; kick: 1 the moment it fires, then down to 0; turn: how far what turns has turned }. */
 function gun(g, A, t, a, b, x, y, z, st) {
     const l = Math.max(a, b), look = lookOf(a, b), kk = st.kick || 0;
+    z *= 1 + 0.025 * l;   // every step makes it a little bigger
     if (t === "m" || t === "p") {
         const d = st.aim == null ? 25 : (st.aim * 180) / Math.PI, up = -d, mir = Math.abs(up) > 90, u = mir ? (up > 0 ? 180 - up : -180 - up) : up, n = clamp(Math.round((90 - u) / 45), 0, 4), q = kk * 3 * z, w = st.aim == null ? 0 : st.aim;
         put(g, A.things, THINGS[t + look + "-" + n], x - Math.cos(w) * q, y - Math.sin(w) * q * 0.6, z * (1 + kk * 0.03), mir); return;
