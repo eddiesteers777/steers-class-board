@@ -30,6 +30,9 @@ const uid = await t.evaluate(async (EMAIL) => {
     const c = await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: "teachlive" + Date.now(), email: EMAIL, email_verified: true, name: "Test Teacher" })));
     const u = c.user.uid, d = (p) => F.doc(db, "teacher/" + u + "/" + p);
     await F.setDoc(d("games/room"), { v: 1, status: "none", at: Date.now() });
+    // The record exists, as on any account that has used Fact Blitz once. The Firestore emulator can lose the FIRST save of a record a page is
+    // already watching when other listeners open at the same moment (it says "up to date" before it sends the save); Google's own database can't.
+    await F.setDoc(d("games/fact"), { id: "", at: Date.now() });
     await F.setDoc(d("rosters/all"), { periods: { "1st": ["Ava Rivera", "Ben Shaw", "Cara Lee"], "2nd": ["Dev Patel"] }, at: Date.now() });
     await F.setDoc(d("flu/setup"), { xt: { "1st|Ben S.": 1.5 }, goal: 25, at: Date.now() });
     return u;
@@ -77,8 +80,12 @@ await s.click(".fbstart"); await s.waitForSelector(".fbq", { timeout: 10000 });
 for (let i = 0; i < 6; i++) {
     const q = (await s.textContent(".fbq")).replace("=", "").trim();
     const v = Math.round(Function("return (" + q.replace(/−/g, "-").replace(/×/g, "*").replace(/÷/g, "/") + ")")());
+    const last = String(v).slice(-1);
     for (const ch of String(v)) await s.keyboard.press(ch);
-    await sleep(350);
+    // Dec 24: slips that must cost nothing. A double-tap and a held key stay out of the next question; one answer faster than a person types keeps the XP.
+    if (i === 1) await s.keyboard.press(last);
+    if (i === 2) { await s.keyboard.down(last); await s.keyboard.down(last); await sleep(230); await s.keyboard.down(last); await s.keyboard.up(last); }
+    if (i !== 3) await sleep(350);
 }
 await sleep(2500);
 await b.screenshot({ path: OUT + "/live-4-board-playing.png" });
@@ -87,6 +94,7 @@ check(/1\s*playing now/.test((await b.textContent("#stage")).replace(/\s+/g, " "
 await t.close();
 await s.waitForSelector(".fbbign", { timeout: 110000 });
 const right = +(await s.textContent(".fbbign"));
+check(right === 6, "all 6 answers count, with a double-tap, a held key and a very fast answer in between (" + right + ")");
 await sleep(12000);
 const ix = await (async () => { const p = await T.newPage(); await p.goto(BASE + "/__t.html?emu"); const r = await p.evaluate(async (u) => { const { db, auth } = await import("/js/firebase.js"); await auth.authStateReady(); const F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js"); const g = async (x) => { const s = await F.getDoc(F.doc(db, "teacher/" + u + "/" + x)); return s.exists() ? s.data() : null; }; return { ix: await g("data/index"), prof: await g("profiles/1st") }; }, uid); await p.close(); return r; })();
 const imp = ix.ix && ix.ix.imports.find((x) => x.source === "Fact Blitz");
@@ -101,8 +109,8 @@ await t2.screenshot({ path: OUT + "/live-6-remote-back.png" });
 await t2.setViewportSize({ width: 390, height: 844 }); await sleep(800); await t2.screenshot({ path: OUT + "/live-7-phone.png", fullPage: true }); await t2.setViewportSize({ width: 1366, height: 900 }); await sleep(500);
 await t2.click("text=Close the check");
 await t2.waitForSelector("text=Open it and show on the board", { timeout: 20000 });
-await sleep(1500);
-check(/No student game is open/.test(await b.textContent("#stage")), "closing takes it off the board");
+const offAt = Date.now(); while (!/No student game is open/.test(await b.textContent("#stage")) && Date.now() - offAt < 10000) await sleep(100);
+check(/No student game is open/.test(await b.textContent("#stage")), "closing takes it off the board (" + ((Date.now() - offAt) / 1000).toFixed(1) + " seconds)");
 const closed = await t2.evaluate(async ([u, id]) => { const { db } = await import("/js/firebase.js"); const F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js"); return (await F.getDoc(F.doc(db, "teacher/" + u + "/flu/a_" + id))).data().status; }, [uid, fb.id]);
 check(closed === "closed", "the check is closed");
 

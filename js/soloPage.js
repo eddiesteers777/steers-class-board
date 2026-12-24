@@ -8,7 +8,7 @@
    To the hub:    { t: "ready" }, { t: "round", r } ten answers (js/climbCore.js climbRound's shape, with bt: the best score), { t: "live", v, h, l } somewhere new,
                   { t: "done", v, q } a race is over (q: 1 or 0 for each answer), { t: "leave", v, q }
 ========================================== */
-import { SOLO, isSolo } from "./soloGames.js?v=9";
+import { SOLO, isSolo } from "./soloGames.js?v=15";
 import { makeQs } from "./soloQs.js?v=1";
 import * as V from "./vaultCore.js?v=80";
 import * as Buddy from "./buddy.js?v=2";
@@ -27,14 +27,14 @@ async function begin(o) {
     if (race) me.start = Date.now() + Math.max(0, +race.at || 0);
     const store = { get: (k) => { try { return localStorage.getItem(k === "mute" ? "anchorboard-play-mute" : pre + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem(k === "mute" ? "anchorboard-play-mute" : pre + k, v); } catch (e) { /* private window */ } } };   // sound on or off is the one from class
     main.replaceChildren(Object.assign(el("section", "pcard"), { innerHTML: "" })); main.firstChild.append(el("p", "plead", "Getting your questions…"));
-    let parts; try { parts = await Promise.all([def.load(), o.sets ? null : import("./freshAll.js?v=4")]); } catch (e) { G = null; card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", "Back to the Arcade", () => say({ t: "leave", v: 0, q: [] }))); return; }
+    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./freshAll.js?v=4")]); } catch (e) { G = null; card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", "Back to the Arcade", () => say({ t: "leave", v: 0, q: [] }))); return; }
     if (G !== me) return; const [{ R, mount }, bank] = parts;
     /* Some games can be played more than one way alone: pick first. Each way keeps its own place on this Chromebook. */
-    let way = null; const ways = !race && !o.sets && def.ways ? def.ways(R, o) : null; if (ways) { way = await pickWay(me, ways); if (G !== me || !way) return; if (way.k !== "free") pre += way.k + ":"; } const built = way && way.ks ? way : null;
+    let way = null; const ways = !race && !o.sets && def.ways ? def.ways(R, o) : null; if (ways) { way = await pickWay(me, ways); if (G !== me || !way) return; if (way.k !== "free") pre += way.k + ":"; } const built = way && way.ks ? way : def.built ? def.built(R, o) : null;
     /* The visit: its questions and where the climb began. Alone, one from the last few hours goes on where it stopped. */
     let vis = null; if (!race && !o.sets) try { vis = JSON.parse(store.get("visit") || "null"); } catch (e) { vis = null; }
-    const seed = Math.floor(Math.random() * 2147483646) + 1, Q = built ? { qs: built.ks.map((k, i) => ({ q: R.KINDS[k].n, a: "", c: built.std[i], ch: null, f: "" })), next: () => null, mark: () => null } : makeQs({ now: o.now, old: o.old, cl: o.cl, sets: o.sets, bank, seed });
-    if (!Q) { card("No questions for this class yet", "Your teacher hasn't marked a standard this game can use.", btn("pbtn go", "Back to the Arcade", () => say({ t: "leave", v: 0, q: [] }))); return; }
+    const seed = Math.floor(Math.random() * 2147483646) + 1, Q = built ? { qs: built.ks.map((k, i) => ({ q: R.KINDS[k].n, a: "", c: built.std[i], ch: null, f: "" })), next: () => null, mark: () => null } : def.built ? null : makeQs({ now: o.now, old: o.old, cl: o.cl, sets: o.sets, bank, seed });   /* def.built: the game makes its own problems, so the problem templates aren't even loaded */
+    if (!Q || (def.built && !built)) { card("No questions for this class yet", "Your teacher hasn't marked a standard this game can use.", btn("pbtn go", "Back to the Arcade", () => say({ t: "leave", v: 0, q: [] }))); return; }
     const form = (q) => (q.f != null && q.f !== "" ? q.f : q.ch ? "mc" : V.answerKind(q.a) || "");
     if (!(vis && Date.now() - vis.at < REST_MS && vis.stds === String([o.now, o.old]) && vis.n === Q.qs.length)) vis = { id: "v" + seed, at: Date.now(), stds: String([o.now, o.old]), n: Q.qs.length };
     const X = race && def.big ? makeQs({ now: o.now, old: o.old, cl: Object.fromEntries([...(o.now || []), ...(o.old || [])].map((s) => [s, { lv: 2 }])), sets: o.sets, bank, seed: race.sd || 1, n: def.big }) : null, more = X ? X.qs.slice(0, def.big) : [];   // Big Questions: made from the race's own number, on level, so everyone in it gets the same ones
@@ -43,7 +43,7 @@ async function begin(o) {
     const m = { no: 0, nm: o.nm, lk: o.lk, game: o.g, status: "play", rz: 0, wk, qs: Q.qs.concat(more).map((q, i) => R.hide(q, i, form(q))) };
     let hear = null, rivals = []; const S = () => me.game.state().S, row = (p) => def.row(p);
     const news = () => { if (!hear || !me.game) return; const x = def.now(S()), kd = [row({ no: 0, nm: o.nm, lk: o.lk, v: x.v, h: x.h, l: x.l, b: x.b, en: S().en })].concat(rivals.map((r, i) => row({ no: i + 1, nm: r.nm, lk: r.lk || Buddy.seedLook(r.nm), v: +r.v || 0, h: +r.h || 0, l: +r.l || 0, b: r.b || "", en: 0 }))).sort((a, b) => b[3] - a[3]); hear({ status: "play", kd, np: kd.length, tot: 0, lit: 0, feed: [] }); };
-    const take = () => { if (!me.log.length) return null; let st = 0, c = 0; me.log.forEach((x) => { c = x[2] ? c + 1 : 0; st = Math.max(st, c); }); const r = me.log.filter((x) => x[2]).length; const x = { g: o.g, n: me.log.length, r, st, hi: r, bt: built ? 0 : Math.round(def.now(S()).v), q: me.log }; me.log = []; return x; };
+    const take = () => { if (!me.log.length) return null; let st = 0, c = 0; me.log.forEach((x) => { c = x[2] ? c + 1 : 0; st = Math.max(st, c); }); const r = me.log.filter((x) => x[2]).length; const x = { g: o.g, n: me.log.length, r, st, hi: r, bt: built && !def.built ? 0 : Math.round(def.now(S()).v), q: me.log }; me.log = []; return x; };
     const round = () => { const r = take(); if (r) say({ t: "round", r }); };
     const pad = createStudentPad({ grow: true }), sfx = makeSfx(() => store.get("mute") !== "1");
     const U = { ST, el, btn, mathEl, answerBox, sfx, toast, confetti, ordinal, store, RA, pad, fitQ, site: "", solo: true, race: !!race, myLook: (x) => (x && x.lk) || o.lk, seedLook: (n) => Buddy.seedLook(n), clock: null,

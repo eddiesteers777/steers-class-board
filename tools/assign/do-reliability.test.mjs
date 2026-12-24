@@ -17,6 +17,6 @@ assert.match(js, /ST\.rIn = ST\.rErr = true/, "a corrections listener error reac
 assert.match(js, /}, 10000\);/, "corrections loading has a ten-second deadline");
 assert.match(js, /if \(at < ST\.(?:resRAt|resKAt)\) return/, "older corrections snapshots are ignored");
 assert.match(js, /if \(ST\.rErr\) return holdPage\("Couldn't load your corrections\./, "corrections errors show a retry page");
-assert.match(html, /js\/do\.js\?v=93/, "the student page loads the revised script");
+assert.match(html, /js\/do\.js\?v=94/, "the student page loads the revised script");
 
 console.log("do reliability checks passed");

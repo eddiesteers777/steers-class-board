@@ -1,5 +1,5 @@
 // Made-up classmates' Build Battle islands: a lighthouse whose stripes, base and yard are the math rules, built from the readings the rules ask for.
-import * as BT from "../../../js/steadBattle.js?v=3"; import * as B from "../../../js/steadBlocks.js?v=2";
+import * as BT from "../../../js/steadBattle.js?v=6"; import * as B from "../../../js/steadBlocks.js?v=2";
 const { ID, MID } = B, at = B.at;
 const TREE = [ID.log, ID.leaf, ID.leafa, ID.leafb, ID.leafp];   // trees don't count as ground
 export const top = (a, x, z) => { for (let y = B.H - 1; y >= 0; y--) if (B.SOLID[a[at(x, y, z)]] && !TREE.includes(a[at(x, y, z)])) return y; return B.GROUND; };

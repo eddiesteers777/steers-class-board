@@ -15,7 +15,8 @@
 ========================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
-import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { signInAnonymously, onAuthStateChanged, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { startAuth } from "./authKeep.js?v=2";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as F from "./factCore.js?v=3";
 import * as M from "./factMemory.js?v=3";
@@ -25,14 +26,13 @@ import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for st
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(firebaseConfig, "play");
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
-const auth = getAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
+const auth = startAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing with the emulators only
     try {
         if (new URLSearchParams(location.search).has("emu")) sessionStorage.setItem("anchorboard-emu", "1");
         if (sessionStorage.getItem("anchorboard-emu")) { connectFirestoreEmulator(db, "127.0.0.1", 8080); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
     } catch (e) { /* storage blocked */ }
 }
-setPersistence(auth, browserLocalPersistence).catch(() => {});
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -378,11 +378,13 @@ function key(k) {
     if (k === "Enter") { if (ST.typed && ST.typed !== "-") submit(); return; }
     if (k === "-") { ST.typed = ST.typed.startsWith("-") ? ST.typed.slice(1) : "-" + ST.typed; paintPlay(); return; }   // before or after the digits
     if (!/^\d$/.test(k) || ST.typed.replace("-", "").length >= 4) return;
+    if (k === ST.sentBy && performance.now() - ST.shownAt < 200) return;   // Dec 24: a double-tap on the last digit used to land in the next question
     ST.typed += k; paintPlay();
-    if (!signed(ST.run) && ST.typed.length >= need) submit();   // checks itself once the answer is as long as the right one
+    if (!signed(ST.run) && ST.typed.length >= need) { ST.sentBy = k; submit(); }   // checks itself once the answer is as long as the right one
 }
 function submit() {
-    const f = ST.deck[ST.di], ms = performance.now() - ST.shownAt, ok = F.isRight(f, ST.typed);
+    const f = ST.deck[ST.di], took = performance.now() - ST.shownAt, ok = F.isRight(f, ST.typed);
+    const ms = ok ? Math.max(150, took) : took;   // Dec 24, as in the Arcade (js/hubBlitz.js): a run with a right answer under 150 ms gets no XP at all, so one quick key can't cost it
     ST.run.lg.push(F.logItem(f, ST.typed, ms));
     const fb = document.querySelector(".fbfb"), stage = document.querySelector(".fbstage");
     if (ok) {
@@ -402,6 +404,7 @@ function submit() {
 document.addEventListener("keydown", (e) => {
     if (ST.step !== "play") return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.repeat && e.key !== "Backspace") { e.preventDefault(); return; }   // Dec 24, as in the Arcade: a held key is one press
     const k = e.key === "−" || e.key === "Subtract" ? "-" : e.key;
     if (/^\d$/.test(k) || k === "-" || k === "Backspace" || k === "Enter") { e.preventDefault(); key(k); }
 });

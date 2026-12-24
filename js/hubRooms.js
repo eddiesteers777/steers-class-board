@@ -17,7 +17,7 @@
           el, btn, icon }
 ========================================== */
 import { GROUPS, shortName } from "./hubBlitz.js?v=13";
-import { SOLO, isSolo } from "./soloGames.js?v=9";   // Dec 23: a room can race a class game too (Crow's Nest)
+import { SOLO, isSolo } from "./soloGames.js?v=15";   // Dec 23: a room can race a class game too (Crow's Nest)
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=3";
 
@@ -111,7 +111,7 @@ export function makeRooms(ctx) {
     function card() {
         const c = el("article", "ar-tg ar-rm"), t = el("div", "ar-tgt");
         t.append(el("span", "ar-tag", "Challenge"), el("h3", null, "Play a classmate"),
-            el("p", null, "Race " + Object.values(SOLO).map((x) => x.t).join(", ") + " or Fact Blitz, 1v1 or a group of up to 6. Classmates in your class join with your code."));
+            el("p", null, "Race " + Object.values(SOLO).filter((x) => x.race).map((x) => x.t).join(", ") + " or Fact Blitz, 1v1 or a group of up to 6. Classmates in your class join with your code."));
         if (D.msg && !D.step) t.append(el("p", "ar-tgmsg", D.msg));
         const f = el("div", "ar-rmbtns");
         const a = btn("ar-play", null, () => { D.step = "make"; D.msg = ""; ctx.redraw(); }); a.append(icon("plus"), el("span", null, "Start a room"));
@@ -135,7 +135,7 @@ export function makeRooms(ctx) {
             b.append(icon(n === 2 ? "duel" : "users"), el("b", null, k), el("small", null, d)); b.setAttribute("aria-pressed", String(D.cap === n)); sz.append(b);
         });
         g1.append(sz); w.append(g1);
-        const games = Object.keys(SOLO).filter((k) => ctx.solos && ctx.solos[k].words({}));   // only the ones this class has questions for
+        const games = Object.keys(SOLO).filter((k) => SOLO[k].race && ctx.solos && ctx.solos[k].words({}));   // only the ones this class has questions for
         if (games.length) {
             const g = el("div", "fbz-group"), row = el("div", "ar-rmsize"); g.append(el("h3", null, "Race in a game")); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Race in a game");
             games.forEach((k) => { const b = btn("ar-rmopt" + (D.set === k ? " on" : ""), null, () => { D.set = k; ctx.redraw(); }); b.append(icon("play"), el("b", null, SOLO[k].t), el("small", null, SOLO[k].race)); b.setAttribute("aria-pressed", String(D.set === k)); row.append(b); });
