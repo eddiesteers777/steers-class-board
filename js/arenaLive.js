@@ -390,7 +390,7 @@ function wickHear(id, p, d) {
         else if (r.k === "q") { if (r.ok && !p.tc) { G.bn = G.bn || []; G.bn[r.j] = (G.bn[r.j] || 0) + 1; } p.lg = (p.lg || []).concat([r.ok ? { i: r.q, ok: 1 } : { i: r.q, ok: 0, y: String(r.typed).slice(0, 40) }]).slice(-150); }   // a Big Question counts on their profile like any other
         else if (r.k === "w") { if (r.held && !p.tc) G.tot = (+G.tot || 0) + 1; if (r.level) feed({ k: "cove", who: id, v: p.b.wv }); }
         else if (r.k === "f") { if (!p.tc) G.tot = (+G.tot || 0) + 1; desk.add(G, id, r.art); feed({ k: "win", who: id, v: r.n }); }
-        else if ((r.k === "d" || r.k === "m") && !p.tc) G.tot = (+G.tot || 0) + r.gain;   // a teacher who joins in never adds to the class's own total
+        else if ((r.k === "d" || r.k === "m") && !p.tc) G.tot = (+G.tot || 0) + (+r.gain || 0);   // a teacher who joins in never adds to the class's own total
     });
     if (rounds()) RD.sums(p); else { p.sc = p.b.sc; p.r = p.b.r; p.n = p.b.n; p.st = p.b.st; p.best = p.b.best; }
     if (nest) { if (p.b.lap * 10 + p.b.z > was && (p.b.z !== 1 || p.b.lap > Math.floor(was / 10))) feed(p.b.lap > Math.floor(was / 10) ? { k: "bell", who: id, v: p.b.lap } : { k: "deck", who: id, v: p.b.z }); }
