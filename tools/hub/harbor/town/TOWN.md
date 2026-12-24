@@ -20,7 +20,7 @@ Branch `harbor-town`, with `claude/project-thread-4nsajh` 0ce0045c and `harbor-f
 ## What it costs, all of it with the dock and the ferry in
 | | High | Medium | Low | Limit |
 | --- | --- | --- | --- | --- |
-| Most triangles at eye level | 367,744 | 268,308 | 198,842 | 420k / 320k / 220k |
+| Most triangles at eye level | 367,792 | 268,358 | 198,896 | 420k / 320k / 220k |
 | Most draws at eye level | 62 | 60 | 59 | 100 |
 | Through the open Arcade door, 320 back | 102k in 31 | 87k in 31 | 73k in 31 | 110k in 45 |
 | 150 back | 128k in 34 | 109k in 34 | 93k in 34 | |
