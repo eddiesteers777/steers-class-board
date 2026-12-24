@@ -11,7 +11,7 @@
 ========================================== */
 import { paint as A } from "./hallArt.js?v=9";
 import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=7";
-import { CABS } from "./cabCard.js?v=10";
+import { CABS } from "./cabCard.js?v=11";
 
 const { mix, fade, rr, poly, dot, seg, flag, INK, NAVY, CREAM, AMBER } = A, { px, big, say, thin, soft, sparks, pin, flat, pal, page, clear, c01, ease, back } = K, { floor, round, min, max, sin, cos, abs, PI } = Math;
 const PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
@@ -56,12 +56,21 @@ A.SCENE.glass = (g, w, h, c) => {   // a lit round window at each end, and the l
         for (let i = 0; i < 6; i++) { const a = (i * PI) / 3 + k * 0.5, P = (d, t) => [x + cos(a + t) * d * (r - 6), y + sin(a + t) * d * (r - 6)]; poly(g, [P(0.1, 0), P(0.55, 0.32), P(0.95, 0), P(0.55, -0.32)], ["#FF6B8A", "#FFC94D", "#5BE0A5"][(i + k) % 3]); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); } dot(g, x, y, 9, "#FFF3C9");
     }
 };
-Object.assign(A.STAND, { cove: (i) => [4 * sin(i * 0.9), 0], stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
-const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172, cove: 176 }, NAMES = { cove: "Countdown Cove", stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
+A.SCENE.hoop = (g, w, h, c) => {   // a right triangle on the court, from the shooter to the hoop
+    poly(g, [[0, h], [0, h - 34], [w, h - 34], [w, h]], "#2F6CA8"); for (let x = 20; x < w; x += 40) seg(g, [[x, h - 34], [x - 14, h]], "rgba(255,255,255,.3)", 2); const X = w - 40, B = [[22, h - 18], [X, h - 18], [X, 50]]; seg(g, [B[0], B[1], B[2]], INK, 13); seg(g, [B[0], B[1], B[2]], "#9BD6FF", 6); for (let i = 1; i < 9; i++) { const u = i / 9; dot(g, 22 + (X - 22) * u, h - 18 + (50 - h + 18) * u - sin(u * PI) * 46, 5, INK); dot(g, 22 + (X - 22) * u, h - 18 + (50 - h + 18) * u - sin(u * PI) * 46, 3, AMBER); }
+    rr(g, w - 34, 8, 30, 46, 4, INK); rr(g, w - 30, 12, 22, 38, 2, CREAM); seg(g, [[X - 24, 50], [X + 8, 50]], INK, 11); seg(g, [[X - 24, 50], [X + 8, 50]], "#E0561F", 6); dot(g, 34, h - 58, 20, INK); dot(g, 34, h - 58, 16, "#D9702A"); seg(g, [[19, h - 58], [49, h - 58]], INK, 3); seg(g, [[34, h - 73], [34, h - 43]], INK, 3);
+};
+A.SCENE.field = (g, w, h, c) => {   // a play and its mirror image, on a striped field
+    for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? "#3F8A46" : "#357A3D"; g.fillRect((i * w) / 9, 0, w / 9 + 1, h); } seg(g, [[w / 2, 0], [w / 2, h]], "rgba(255,255,255,.55)", 4); for (const [e, k] of [[-1, AMBER], [1, "#9BD6FF"]]) { const P = [[w / 2 + e * (w / 2 - 26), h - 24], [w / 2 + e * (w / 2 - 74), 28], [w / 2 + e * (w / 2 - 124), h - 34]]; seg(g, [...P, P[0]], INK, 11); seg(g, [...P, P[0]], k, 5); P.forEach(([x, y]) => { dot(g, x, y, 14, INK); dot(g, x, y, 10, k); }); }
+};
+Object.assign(A.STAND, { hoop: (i) => [3 * sin(i * 1.2), 0], field: (i) => [i % 2 ? 4 : -4, 0], cove: (i) => [4 * sin(i * 0.9), 0], stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
+const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172, cove: 176, hoop: 170, field: 170 }, NAMES = { hoop: "Shot Range", field: "Set the Play", cove: "Countdown Cove", stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
 
 /* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put ---------- */
 /** What the shows ask, so the test can check every one. */
 export const ASKED = {
+    hoop: [{ a: 3, b: 4, c: 5 }, { a: 6, b: 8, c: 10 }, { a: 5, b: 12, c: 13 }, { a: 8, b: 15, c: 17 }],   // how far across, how far up, how far the shot is
+    field: [{ q: ["FLIP", "Y-AXIS"], p: [3, 2], t: [-3, 2] }, { q: ["TURN", "180"], p: [-3, 1], t: [3, -1] }, { q: ["SLIDE", "-4,+1"], p: [2, 1], t: [-2, 2] }, { q: ["GROW", "*2"], p: [1, -1], t: [2, -2] }],
     cove: [{ q: "9-3", pre: "=", a: "6" }, { q: "6/2", pre: "=", a: "3" }, { q: "3-3", pre: "=", a: "0" }, { q: "-4+4", pre: "=", a: "0" }],
     glass: [{ q: "6*7", pre: "=", a: "42" }, { q: "x+9=4", pre: "x=", a: "-5" }, { q: "3/4 OF 20", pre: "=", a: "15" }, { q: "-9-(-2)", pre: "=", a: "-7" }],
     stead: [{ q: "3x=27", pre: "x=", a: "9" }, { q: "-4*6", pre: "=", a: "-24" }, { q: "25% OF 80", pre: "=", a: "20" }, { q: "x-7=5", pre: "x=", a: "12" }],
@@ -163,7 +172,26 @@ function cove(c) {
         px(g, 6, 6, 78, 46, "#0B1C44"); big(g, s.q, 10, 11, 2, WHITE); if (ok > -0.1) big(g, s.pre + s.a, 10, 31, 2, home ? LEMON : MINT);
     }, LEN * 4, 2.4);
 }
-export const SHOWS = { ...MAKERS, climb, signal, slip, mast, glass, stead, cove };
+/* ---------- Shot Range (Dec 24): the ball goes exactly as far as the number, and the number is the long side ---------- */
+function hoop(c) {
+    const LEN = 3.4, S = ASKED.hoop, ring = (g, x, y) => { px(g, x + 6, y - 20, 3, 24, CREAM); px(g, x - 8, y, 14, 2, "#FF6B3E"); for (let i = 0; i < 4; i++) px(g, x - 7 + i * 4, y + 2, 1, 7, "#DCEBFF"); }, ball = (g, x, y) => { px(g, x - 3, y - 4, 7, 9, "#D9702A"); px(g, x - 4, y - 3, 9, 7, "#D9702A"); px(g, x, y - 4, 1, 9, "#3A1A0A"); px(g, x - 4, y, 9, 1, "#3A1A0A"); };
+    return K.show(c, ["SHOT", "RANGE"], (g, x, y, u) => { const k = (u * 0.8) % 1; ring(g, x + 22, y - 4); ball(g, x - 30 + 50 * k, y + 14 - 16 * k - sin(k * PI) * 26); }, (g, u) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], X0 = 26, X1 = 122, Y0 = 98, Y1 = 40, ok = v - 1.7, k = c01((v - 1.05) / 0.65);
+        px(g, 0, 0, W, H, "#0B1C44"); px(g, 0, 90, W, 30, "#2F6CA8"); for (let x = 10; x < W; x += 16) px(g, x, 90, 1, 30, "#5B93C7"); for (let x = X0; x <= X1; x += 5) px(g, x, Y0, 3, 2, SKY); for (let y = Y1; y < Y0; y += 5) px(g, X1, y, 2, 3, SKY); for (let i = 0; i <= 24; i++) px(g, X0 + ((X1 - X0) * i) / 24, Y0 + ((Y1 - Y0) * i) / 24, 2, 2, v > 0.9 ? AMBER : "#5C7CC0");
+        big(g, String(s.a), (X0 + X1) / 2, Y0 + 6, 1, CLOUD, 0.5); big(g, String(s.b), X1 + 8, 64, 1, CLOUD); ring(g, X1 + 2, Y1 - 6); px(g, X0 - 5, Y0 - 16, 7, 7, "#C98D62"); px(g, X0 - 6, Y0 - 9, 9, 8, AMBER); px(g, X0 - 5, Y0 - 1, 3, 4, LIGHT); px(g, X0, Y0 - 1, 3, 4, LIGHT);
+        const t = String(s.c); if (v < 0.75) { big(g, "?", 40, 44, 2, LEMON, 0.5); } else big(g, t, 40, 44, 2, ok > 0 ? MINT : LEMON, 0.5); if (k < 1) ball(g, X0 + 4 + (X1 - X0 - 4) * k, Y0 - 14 + (Y1 - 12 - Y0 + 14) * k - sin(k * PI) * 34); else { ball(g, X1 + 1, Y1 - 8 + min(40, ok * 90)); sparks(g, X1, Y1 - 6, ok, AMBER, 12, 24); } if (ok > 0.15) big(g, "SWISH!", 8, 12, 1, MINT, 0, 2);
+    }, LEN * 4, 2.4);
+}
+/* ---------- Set the Play (Dec 24): do the move to the spot, and send the runner there ---------- */
+function field(c) {
+    const LEN = 3.4, S = ASKED.field, OX = 104, OY = 64, Q = 12, at = ([x, y]) => [OX + x * Q, OY - y * Q], runner = (g, [x, y], k, up) => { px(g, x - 3, y - 9 - up, 6, 5, "#C98D62"); px(g, x - 4, y - 5 - up, 8, 6, k); px(g, x - 3, y + 1 - up, 2, 3, "#fff"); px(g, x + 1, y + 1 - up, 2, 3, "#fff"); };
+    return K.show(c, ["SET THE", "PLAY"], (g, x, y, u) => { const k = c01(((u * 0.7) % 1) * 1.6); px(g, x - 34, y + 13, 68, 3, "#3F8A46"); px(g, x, y - 12, 1, 26, "#DCEBFF"); runner(g, [x - 22, y + 8], AMBER, 0); runner(g, [x - 22 + 44 * k, y + 8], "#7FAEDD", abs(sin(k * 14)) * 3); }, (g, u) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], k = c01((v - 1.1) / 0.8), ok = v - 1.9, a = at(s.p), b = at(s.t); px(g, 0, 0, W, H, "#0B1C44"); for (let i = 0; i < 8; i++) px(g, OX - 48 + i * Q, OY - 48, Q, 96, i % 2 ? "#3F8A46" : "#357A3D"); for (let i = -4; i <= 4; i++) { px(g, OX + i * Q, OY - 48, 1, 97, i ? "#5AA25F" : "#FFE3A3"); px(g, OX - 48, OY + i * Q, 97, 1, i ? "#5AA25F" : "#FFE3A3"); }
+        s.q.forEach((t, i) => big(g, t, 3, 14 + i * 14, 1, i ? LEMON : WHITE, 0, t.length > 5 ? 0 : 1)); px(g, a[0] - 2, a[1] - 2, 5, 5, AMBER); if (ok > 0) { for (let i = 1; i < 8; i++) px(g, a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8, 2, 2, "#fff"); px(g, b[0] - 3, b[1] - 3, 7, 7, SKY); sparks(g, b[0], b[1], ok, AMBER, 12, 20); }
+        runner(g, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], AMBER, k > 0 && k < 1 ? abs(sin(k * 16)) * 3 : 0); big(g, "(" + s.p + ")", 3, 62, 1, CLOUD, 0, 0); if (ok > 0) { big(g, "(" + s.t + ")", 3, 78, 1, MINT, 0, 0); if (ok > 0.2) big(g, "GOAL!", 3, 100, 1, MINT, 0, 1); }
+    }, LEN * 4, 2.4);
+}
+export const SHOWS = { ...MAKERS, hoop, field, climb, signal, slip, mast, glass, stead, cove };
 
 /* ---------- on the page ---------- */
 const CALM = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false }, kept = new Map(), PXFONT = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";

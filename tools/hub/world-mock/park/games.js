@@ -1,7 +1,7 @@
 /* Mock-up only (Dec 24 2026): six games for Harbor Park, each drawn on the real field or court. Every number in here is worked out from the others below and checked again by
    check.mjs. state: ask (what the student sees), right, wrong (a common mistake, and what it does). */
 import * as G from "/js/shape3d.js?v=2";
-import * as Buddy from "/js/buddy.js?v=2";
+import * as Buddy from "/js/buddy.js?v=3";
 import { flat, tube, ell, lathe } from "/js/coastSkin.js?v=2";
 import { kit } from "../town/bits.js";
 import { SQ, MT, FIELD, COURT, onField, onCourt } from "./plan.js";

@@ -1,0 +1,137 @@
+/* Anchor Board — Shot Range and Set the Play (js/parkPlay.js), Dec 24 2026. The place is a canvas behind everything; the problem, the answer and the button are one card. Colors come from the page's own variables. */
+.parkg{position:fixed;inset:0;z-index:40;overflow:hidden;background:#0E2A52;color:var(--on,#F4F7FB);font-family:var(--ui,"Instrument Sans",system-ui,sans-serif);--pk:#F2B33D;--gl:color-mix(in srgb,var(--navy,#081B45) 88%,transparent);--ln:color-mix(in srgb,var(--light,#B9D3EE) 34%,transparent)}
+.parkg [hidden]{display:none!important}
+.parkg *{box-sizing:border-box}
+.parkg button{font-family:inherit;cursor:pointer}
+.parkg :focus-visible{outline:3px solid var(--amber,#F2B33D);outline-offset:2px}
+.pkglass{background:var(--gl);border:1px solid var(--ln);border-radius:16px;box-shadow:0 8px 24px rgba(3,9,28,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.pkview{position:absolute;inset:0;overflow:hidden}
+.pkcanvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline-offset:-4px!important}
+.parkg.field .pkcanvas{cursor:pointer;touch-action:manipulation}
+.pkload{position:absolute;left:0;right:384px;top:46%;margin:0;text-align:center;font:700 1.4rem var(--display,sans-serif)}
+.parkg:not(.wait) .pkload{display:none}
+.pktags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pktag{position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;font-size:.95rem;line-height:1;padding:5px 9px;border-radius:999px;background:rgba(8,27,69,.88);color:#fff;border:1.5px solid rgba(255,255,255,.28);will-change:transform;font-variant-numeric:tabular-nums}
+.pktag.tick{background:none;border:0;padding:0;font-size:.82rem;text-shadow:0 0 3px #061634,0 0 3px #061634,0 1px 5px #061634}
+.pktag.you{background:#F2B33D;color:#081B45;border-color:#FFE3A3}
+.pktag.blue{background:#CFEAFF;color:#0B2B5E;border-color:#fff}
+.pktag.start{padding:4px 7px;border-radius:8px}
+.pktag.start:not(.blue){background:#0E2756}
+.pktag.miss{background:#FFE3DB;color:#7A1F0C;border-color:#fff}
+.pktag.leg{background:#CFEAFF;color:#0B2B5E;border-color:#fff}
+.pktag.hyp{background:#F2B33D;color:#081B45;border-color:#fff;font-size:1.05rem}
+.pkspot{position:absolute;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:50%;background:rgba(255,255,255,.18);pointer-events:none;box-shadow:0 0 0 1.5px rgba(8,27,69,.65)}
+.pkhover{position:absolute;transform:translate(-50%,-50%);background:#fff;color:#081B45;font-weight:800;font-size:.95rem;padding:4px 9px;border-radius:8px;pointer-events:none;font-variant-numeric:tabular-nums}
+
+.pkbar{position:absolute;left:12px;right:12px;top:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;z-index:3}
+.pkbar>*{pointer-events:auto}
+.pkname{display:flex;align-items:center;gap:11px;padding:6px 18px 6px 9px;min-height:52px}
+.pkname img{width:36px;height:36px;border-radius:10px}
+.pkname div{display:grid;line-height:1.15}
+.pkname b{font-family:var(--display,inherit);font-size:1.22rem;font-weight:800}
+.pkname span{font-size:.85rem;color:var(--light,#B9D3EE);font-weight:600}
+.pkchip{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 6px 4px 16px;width:360px;max-width:100%}
+.pkdots{display:inline-flex;gap:6px}
+.pkdots i{width:13px;height:13px;border-radius:50%;border:2px solid var(--light,#B9D3EE);opacity:.75}
+.pkdots .now{border-color:var(--amber,#F2B33D);opacity:1;box-shadow:0 0 0 3px rgba(242,179,61,.28)}
+.pkdots .full{background:var(--amber,#F2B33D);border-color:var(--amber,#F2B33D);opacity:1}
+.pkdots .half{background:linear-gradient(90deg,var(--light,#B9D3EE) 50%,transparent 50%);opacity:1}
+.pkrow{flex:1;text-align:right;font-weight:700;font-size:.92rem;white-space:nowrap;font-variant-numeric:tabular-nums;color:#FFE3A3}
+.pksnd,.pkout{appearance:none;border:0;background:none;color:var(--on,#F4F7FB);min-width:44px;height:44px;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:.98rem}
+.pkout{background:rgba(255,255,255,.12);padding:0 14px}
+.pksnd:hover,.pkout:hover{background:rgba(255,255,255,.2)}
+.pkic{width:23px;height:23px;display:block}
+.pkic svg{width:100%;height:100%;display:block}
+
+.pkcard{position:absolute;right:12px;top:72px;width:360px;max-height:calc(100% - 84px);display:flex;flex-direction:column;background:color-mix(in srgb,var(--navy,#081B45) 95%,transparent);border:1px solid var(--ln);border-top:4px solid var(--pk);border-radius:18px;box-shadow:0 12px 34px rgba(3,9,28,.45);z-index:2;overflow:hidden;transition:opacity .2s}
+.pkcard.off .pkfoot,.pkcard.off .pkboxes,.pkcard.off .pktiles{opacity:.5;pointer-events:none}
+.pkhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:11px 18px 0}
+.pklv{font-weight:800;color:var(--pk)}
+.pkhead small{color:var(--light,#B9D3EE);font-weight:600;font-size:.86rem;white-space:nowrap}
+.pkbody{padding:7px 18px 10px;overflow:auto;flex:0 1 auto;min-height:0}
+.pkbody p{margin:0}
+.pkq{display:flex;gap:8px;align-items:flex-start}
+.pkq p{flex:1;font-size:1.14rem;line-height:1.38;font-weight:600}
+.pkq .ra-say{flex:none}
+.pkbody .pkhint{margin-top:8px;color:var(--light,#B9D3EE);font-size:.98rem;line-height:1.35}
+.pkmiss{background:#FFE9E2;color:#64200F;border-radius:12px;padding:9px 13px 10px;margin:2px 0 11px;line-height:1.35}
+.pkmiss b{display:block;font-weight:800;margin-bottom:2px}
+.pkboxes{display:grid;gap:8px;margin-top:4px}
+.pkboxes label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;font-weight:700}
+.pkboxes.three{grid-template-columns:repeat(3,1fr)}
+.pkboxes.three label{grid-template-columns:1fr auto;gap:3px 5px;font-size:.88rem;align-content:end;color:var(--light,#B9D3EE)}
+.pkboxes.three label>span{grid-column:1/-1;line-height:1.15}
+.pkboxes i{font-style:normal;color:var(--light,#B9D3EE);font-weight:600}
+.pkboxes input{width:100%;min-width:0;height:48px;border-radius:12px;border:2px solid var(--light,#B9D3EE);background:#fff;color:#081B45;font:800 1.35rem var(--ui,sans-serif);text-align:center;padding:0 6px;font-variant-numeric:tabular-nums}
+.pkboxes.three input{height:46px;font-size:1.2rem}
+.pkboxes input:focus{border-color:var(--amber,#F2B33D);outline:3px solid rgba(242,179,61,.5);outline-offset:0}
+.pkfoot{padding:4px 18px 14px;flex:none}
+.pkkeys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:9px}
+.pkkey{height:42px;border:0;border-radius:11px;background:rgba(185,211,238,.18);color:#fff;font-weight:700;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.pkkey:hover{background:rgba(185,211,238,.3)}
+.pkkey:active{transform:translateY(1px)}
+.pkkey.act{background:rgba(185,211,238,.1);color:var(--light,#B9D3EE)}
+.pkkey.wide{grid-column:span 2}
+.pkkey.act{font-size:1rem}
+.pkerr{margin:8px 0 0;background:#FFF0CC;color:#5B3B00;border-radius:10px;padding:7px 12px;font-weight:600;font-size:.96rem;line-height:1.3}
+.pktools{display:flex;gap:8px;margin-top:10px}
+.pkgo{flex:1;min-height:50px;font-size:1.14rem}
+.pkgo.off{opacity:.55}
+.pkpadb,.pkagain{appearance:none;border:1.5px solid var(--ln);background:rgba(255,255,255,.08);color:var(--on,#F4F7FB);border-radius:14px;min-height:50px;padding:0 14px;font-weight:700;font-size:.98rem}
+.pkpadb:hover,.pkagain:hover{background:rgba(255,255,255,.17)}
+.pkagain{min-height:44px;margin-top:10px;width:100%}
+.pktiles{display:grid;gap:7px;margin-top:2px}
+.pktile{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:6px 14px;border-radius:12px;border:2px solid var(--ln);background:rgba(185,211,238,.1);color:var(--on,#F4F7FB);font-size:1.08rem;font-weight:600;font-variant-numeric:tabular-nums}
+.pktile b{font-weight:800;color:var(--light,#B9D3EE)}
+.pktile.set b{color:#FFD98C}
+.pktile.on{border-color:var(--amber,#F2B33D);background:rgba(242,179,61,.16)}
+
+.pkover h2{font-family:var(--display,inherit);font-weight:800;font-size:1.72rem;margin:4px 0 6px;line-height:1.12}
+.pkover.good h2{color:#8FF0C6}
+.pkover .pkwas{background:#FFE9E2;color:#64200F;border-radius:12px;padding:9px 13px;margin-bottom:9px;line-height:1.35}
+.pkover .pkhow{font-size:1.08rem;line-height:1.42;margin-top:4px;font-weight:600}
+.pkover .pknote{margin-top:12px;padding-top:10px;border-top:1px solid var(--ln);color:var(--light,#B9D3EE);line-height:1.38}
+.pkover .pkset{margin-top:8px;font-weight:800;color:#FFE3A3}
+.pkwork{position:absolute;left:12px;top:72px;right:384px;bottom:12px;z-index:3;display:flex;background:#fff;border-radius:18px;box-shadow:0 12px 34px rgba(3,9,28,.45);overflow:hidden;color:#0E1B3A}
+.pkwork .ppaper{position:relative;flex:1;min-height:0;border-radius:18px}
+.pkpadx{position:absolute;right:12px;top:10px;z-index:6;min-height:44px;padding:6px 16px;font-size:.95rem}
+.pklive{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+.pkintro{position:absolute;inset:0;z-index:5;display:grid;place-items:center;border-radius:0;border:0;background:rgba(6,18,46,.62);padding:16px}
+.pkintro>div{background:var(--navy,#081B45);border:1px solid var(--ln);border-top:5px solid var(--pk);border-radius:22px;padding:22px 28px 24px;width:min(500px,100%);box-shadow:0 18px 50px rgba(3,9,28,.6)}
+.pkintro h1{font-family:var(--display,inherit);font-weight:800;font-size:2rem;margin:0 0 8px;color:var(--pk)}
+.pkintro p{margin:0 0 9px;font-size:1.12rem;line-height:1.42}
+.pkintro .pbtn{margin-top:8px;width:100%}
+
+/* a short screen: less air, so the button is never below the edge */
+.parkg.low .pkcard{top:66px;max-height:calc(100% - 74px)}
+.parkg.low .pkq p{font-size:1.05rem}
+.parkg:is(.low,.tall) .again .pkhead{display:none}
+.parkg:is(.low,.tall) .again .pkbody{padding-top:9px}
+.parkg:is(.low,.tall) .again .pkmiss{padding:6px 11px 7px;margin-bottom:7px;font-size:.94rem;line-height:1.28}
+.parkg:is(.low,.tall) .again .pkq p{font-size:.98rem;line-height:1.28}
+.parkg.low .pkkeys{gap:5px}
+.parkg.low .pkkey{height:36px;font-size:1.08rem}
+.parkg.low .pkboxes input,.parkg.low .pktile{height:42px;min-height:42px}
+.parkg.low .pkboxes.three input{height:40px}
+.parkg.low .pktools{margin-top:7px}
+.parkg.low .pkgo,.parkg.low .pkpadb{min-height:44px}
+.parkg.low .pkfoot{padding-bottom:9px}
+
+/* a phone held upright: the card under the place */
+.parkg.tall .pkcard{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:62%}
+.parkg.tall .pkbar{left:8px;right:8px;top:8px;gap:6px}
+.parkg.tall .pkchip{width:auto;padding-left:10px;gap:5px;flex:none}
+.parkg.tall .pkdots{gap:4px}
+.parkg.tall .pkdots i{width:10px;height:10px}
+.parkg.tall .pkout{padding:0 11px}
+.parkg.tall .pkname span,.parkg.tall .pkrow{display:none}
+.parkg.tall .pkname{padding-right:12px;gap:8px;min-width:0}
+.parkg.tall .pkname img{width:32px;height:32px}
+.parkg.tall .pkname b{font-size:1rem;white-space:nowrap}
+.parkg.tall .pkkey{height:38px}
+.parkg.tall .pktag{font-size:.8rem;padding:4px 7px}
+.parkg.tall .pktag.tick{font-size:.68rem;padding:0}
+.parkg.tall .pkload{right:0;top:24%}
+.parkg.tall .pkwork{left:8px;right:8px;top:66px;bottom:auto;height:36%}
+.parkg.tall .pktile{min-height:44px}
+@media (prefers-reduced-motion:reduce){.pkcard{transition:none}}
