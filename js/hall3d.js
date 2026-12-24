@@ -73,7 +73,7 @@ async function build(box, o, way) {
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (dead) return; stopAll(); if (opened && o.gone) o.gone("lost"); });
     /** Let the page breathe between the heavy steps, so "Opening the hall" keeps moving on a slow Chromebook. k: how far along we are. ms: wait at least this long. */
     const begin = o.start && o.start.room && o.start.room !== "hall" && STOPS.some((s) => s.id === "town") && !(o.start.room === "ward" && o.data.shut && o.data.shut.ward) ? o.start : null; let share = begin ? 0.7 : 1;   // a room to make besides the hall: the bar keeps a part for it
-    let held = 0; const breathe = async (k, ms = 0) => { if (o.progress) o.progress(k * share); if (!o.manual && (ms || performance.now() - held > 16)) { await new Promise((r) => setTimeout(r, ms)); held = performance.now(); } if (dead || (o.quit && o.quit())) throw new Error(dead ? "the graphics were taken away" : "left before the hall opened"); };
+    let held = 0; const breathe = async (k, ms = 0) => { if (o.progress) o.progress(k * share); if (!o.manual && (ms || performance.now() - held > 16)) { await (o.breathe && !ms ? o.breathe() : new Promise((r) => setTimeout(r, ms))); held = performance.now(); } if (dead || (o.quit && o.quit())) throw new Error(dead ? "the graphics were taken away" : "left before the hall opened"); };
     const ink = async (sh, a, b) => { for (let i = 1; !sh.work(o.manual ? Infinity : 24); i++) await breathe(b - (b - a) / i); };   // paint a picture sheet, a little at a time
     const add = (p) => { scene.add(p.x); ends.push(p.end); return p; };
 

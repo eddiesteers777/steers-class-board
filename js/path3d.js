@@ -40,6 +40,7 @@ const sheet2 = (lie) => { const g = new T.BufferGeometry(), P = lie ? [-1, 0, 1,
  *   ready: 0-1, cats: { [id]: 0-1 }, next: code or "",
  *   where: "room" | "world" (where to start), calm,
  *   ferry: true when the ferry can be taken from here, so it is somewhere to go,
+ *   breathe(): a promise to wait for between two heavy steps, begin(): one to wait for before anything moves (the ferry's crossing is still on: js/crossing.js),
  *   arrive: true to come in on the ferry (about 4 seconds; skip() ends it) and stand on the landing, facing the lighthouse. With less motion there is no ride: it starts at `where`,
  *   on: { spot(spot|null), use(spot), label(list, map?), moved(where), home(near the lighthouse?), landed(the ride in is over), gone(why) }
  *       // spot: { kind: "isle", code } | { kind: "home" } | { kind: "door", cat } | { kind: "core" } | { kind: "out" } (the room's open doors) | { kind: "ferry" }: what the student is standing at
@@ -54,7 +55,7 @@ export async function openPath(box, o) {
     const state = (c) => Object.assign({ st: "none", lamps: 0 }, (o.isles || {})[c]), share = () => map.cats.map((c) => ({ id: c.id, yaw: c.yaw, tint: c.tint, lit: clamp(((o.cats || {})[c.id]) || 0, 0, 1) }));
     let dead = false, raf = 0, last = 0, t = 0, W = 0, H = 0, ready = clamp(+o.ready || 0, 0, 1), where = "", hidden = false, scene = null;
     /** Let the page breathe between two steps of making the world. Told to stop, or the picture gone: the rest is not made. */
-    const rest = () => (dead ? Promise.reject(new Error(lost ? "lost" : "stopped")) : o.manual ? Promise.resolve() : new Promise((go) => setTimeout(go, 0)));
+    const rest = () => (dead ? Promise.reject(new Error(lost ? "lost" : "stopped")) : o.manual ? Promise.resolve() : o.breathe ? o.breathe() : new Promise((go) => setTimeout(go, 0)));
     let lost = false, closed = null; canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost = true; if (closed) closed("lost"); else dead = true; });   // closed: the world is made, and this is how it closes
     cam.fov = 50; if (o.held) o.held(() => { dead = true; });
     try {
@@ -249,7 +250,7 @@ export async function openPath(box, o) {
 
     function quit(why) { if (dead) return; stop(); say("gone", why); }
     function stop() { if (dead) return; dead = true; cancelAnimationFrame(raf); if (ro) ro.disconnect(); ends.forEach((f) => { try { f(); } catch { /* going away */ } }); if (scene) scene.traverse((x) => { if (x.geometry) x.geometry.dispose(); }); ren.dispose(); try { ren.forceContextLoss(); } catch { /* fine */ } canvas.remove(); }
-    closed = quit; if (!o.manual) raf = requestAnimationFrame(loop);
+    closed = quit; if (o.begin) { await o.begin(); if (dead) throw new Error(lost ? "lost" : "stopped"); } if (!o.manual) raf = requestAnimationFrame(loop);
 
     const stopAt = (c) => { const i = isles.get(c), a = i.walks[0]; return [i.i.x + Math.sin(a) * 92, i.i.z + Math.cos(a) * 92]; };
     return {
