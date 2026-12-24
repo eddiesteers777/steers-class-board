@@ -10,12 +10,14 @@ import { lookOf } from "../../../../js/hubLook.js?v=4";
 import { openTown } from "../../../../js/town3d.js?v=5";
 const $ = (id) => document.getElementById(id), bar = (k, t) => { $("bar").style.setProperty("--k", k + "%"); if (t) $("told").textContent = t; };
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches; $("calm").checked = still;
+/** ?level=0 to 2: how detailed. ?fair: with the zip line to the fair (?fair=0: closed today). ?look: stand still for look.mjs, which takes pictures and counts what is drawn. */
+const ASKED = new URLSearchParams(location.search), FAIR = ASKED.has("fair") ? { fair: ASKED.get("fair") !== "0" } : {}; if (ASKED.has("level")) $("rank").value = ASKED.get("level");
 const breathe = () => new Promise((ok) => setTimeout(ok, 0));
 
 async function start() {
     bar(38); await Promise.all(["800 40px 'Bricolage Grotesque'", "700 40px 'Bricolage Grotesque'", "600 20px 'Instrument Sans'"].map((f) => document.fonts.load(f).catch(() => {}))); bar(56, "Building the square");
     const { rgb } = G, C = { nv: rgb("#081B45"), bl: rgb("#173F86"), lt: rgb("#B9D3EE"), am: rgb("#F2B33D") }, S = makeStage(T, $("see"), { shadows: false }), ren = S.renderer, { toHall, toTown, toHallYaw } = Map3, EYE = 94, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-    const level = () => +$("rank").value, you = () => ({ live: $("live").checked ? "Join live notes" : "", shut: $("shut").checked, walk: $("ferry").checked ? {} : null, pet: "pe-slime", look: lookOf("Avery") });
+    const level = () => +$("rank").value, you = () => ({ live: $("live").checked ? "Join live notes" : "", shut: $("shut").checked, walk: $("ferry").checked ? {} : null, pet: "pe-slime", look: lookOf("Avery"), ...FAIR });
     let R = await openTown(T, { ren, rank: level(), C, calm: still, you: you(), rest: breathe, ink: async (s) => { while (!s.work(12)) await breathe(); } }); bar(88, "Opening the doors");
     R.scene.environment = S.scene.environment; R.scene.environmentIntensity = 0.5;
     // the two buildings' doors, hung as js/hall3d.js hangs them: the Arcade's name is lit on its inside, the Wardrobe's out here
@@ -47,6 +49,13 @@ async function start() {
         cam.position.set(V.x, V.y, V.z); cam.rotation.set(V.pitch || 0, V.yaw, 0); cam.updateMatrixWorld(); R.tick(dt, t, V, { here: true, open: [], aspect: cam.aspect, calm: $("calm").checked }); ren.info.reset(); ren.render(R.scene, cam); draws = Math.max(draws, ren.info.render.calls); tris = Math.max(tris, ren.info.render.triangles);
         n++; sum += gap; if (sum > 1000) { $("cost").textContent = `${Math.round((1000 * n) / sum)} pictures a second. ${draws} draws, ${Math.round(tris / 1000)}k triangles.`; n = sum = draws = tris = 0; }
     };
-    put(0, 610, Math.PI, 0.14); R.tick(0.016, 0, P, { here: true, open: [], aspect: 1 }); cam.position.set(P.x, P.y, P.z); cam.rotation.set(P.pitch, P.yaw, 0); ren.render(R.scene, cam); R.only.on(true); bar(100); $("wait").style.opacity = 0; setTimeout(() => $("wait").remove(), still ? 0 : 520); see.focus({ preventScroll: true }); requestAnimationFrame((x) => { was = x; frame(x); });
+    /** One picture for look.mjs. v: { x, z (town's map), yaw or tx, tz (what to look at), y, pitch, fov, w, h, pic (give the picture too), ride: ["board" | "land", 0 to 1] (the zip line) } -> { draws, tris, pic } */
+    const look = (v) => {
+        const [x, z] = toHall(v.x || 0, v.z || 0), V = v.ride ? R.zip[v.ride[0]](v.ride[1]) : { x, z, y: v.y || EYE, yaw: (v.tx == null ? v.yaw || 0 : Math.atan2(v.x - v.tx, v.z - v.tz)) + Math.PI / 2, pitch: v.pitch || 0, fov: v.fov || 66 }; if (v.w) ren.setSize(v.w, v.h, false); cam.aspect = v.w ? v.w / v.h : cam.aspect; cam.fov = V.fov || 66; cam.updateProjectionMatrix(); cam.position.set(V.x, V.y, V.z); cam.rotation.set(V.pitch || 0, V.yaw, 0); cam.updateMatrixWorld();
+        for (let i = v.ride ? 0 : 3; i >= 0; i--) R.tick(v.dt || 0.016, v.t || 1, V, { here: true, open: [], aspect: cam.aspect, calm: true, inside: v.ride ? "in" : "" }); ren.info.reset(); ren.render(R.scene, cam); return { draws: ren.info.render.calls, tris: ren.info.render.triangles, pic: v.pic ? $("see").toDataURL("image/jpeg", 0.92) : "", by: v.by ? parts() : null };
+    };
+    /** What each shape in the last picture came to (only those with more than a few triangles). */
+    const parts = () => { const out = []; R.scene.traverse((q) => { if (!q.isMesh || !q.visible) return; for (let p = q.parent; p; p = p.parent) if (!p.visible) return; const f = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); if (q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = g.index ? g.index.count : g.attributes.position.count; out.push([q.name || q.parent.name || "", Math.round((Math.min(n - g.drawRange.start, g.drawRange.count) / 3) * (q.isInstancedMesh ? q.count : 1))]); }); return out; };
+    put(0, 610, Math.PI, 0.14); R.tick(0.016, 0, P, { here: true, open: [], aspect: 1 }); cam.position.set(P.x, P.y, P.z); cam.rotation.set(P.pitch, P.yaw, 0); ren.render(R.scene, cam); R.only.on(true); bar(100); $("wait").style.opacity = 0; setTimeout(() => $("wait").remove(), still ? 0 : 520); see.focus({ preventScroll: true }); if (ASKED.has("look")) { for (let i = 0; i < 60; i++) R.tick(0.05, 1 + i / 20, P, { here: true, open: [], aspect: 1 }); if (R.park) await R.park.build(); window.town = Object.assign(look, { R, Map3 }); return; } requestAnimationFrame((x) => { was = x; frame(x); });
 }
 start().catch((e) => { console.error(e); $("told").textContent = "The town couldn't open here. " + (e && e.message ? e.message : ""); $("bar").hidden = true; });
