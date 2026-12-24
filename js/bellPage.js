@@ -75,7 +75,7 @@ export function makeBellPage(o) {
     const sheet = (p) => new Promise((ok) => { if (document.querySelector('link[href="' + p + '"]')) { ok(); return; } const l = el("link"); l.rel = "stylesheet"; l.onload = l.onerror = () => ok(); l.href = p; document.head.append(l); }); let padLoad = null;
     async function slateOn() {
         padOn = true; root.classList.add("slated"); slate.hidden = false; penB();
-        try { padLoad = padLoad || Promise.all([import("./studentPad.js?v=10"), sheet("css/wb.css?v=13"), sheet("css/padbar.css?v=5")]); const [m] = await padLoad; if (dead || !padOn) return; if (!pad) { pad = m.createStudentPad({ grow: true, zoom: false }); const h = el("div", "wbpaper ppaper bl-paper"); slate.replaceChildren(h); pad.mount(h); padFor = at; } if (padFor !== at) { padFor = at; pad.clear(); } }
+        try { padLoad = padLoad || Promise.all([import("./studentPad.js?v=10"), sheet("css/wb.css?v=13"), sheet("css/padbar.css?v=5")]); const [m] = await padLoad; if (dead || !padOn) return; if (!pad) { pad = m.createStudentPad({ grow: true, zoom: false }); const h = el("div", "wbpaper ppaper bl-paper"); slate.replaceChildren(h); pad.mount(h); padFor = at; } if (padFor !== at) { padFor = at; pad.clear(); } slate.scrollIntoView({ block: "nearest" }); }
         catch (e) { padLoad = null; if (dead) return; putAway(); tell("The whiteboard didn't load. Check the wifi and try again."); }
     }
     function putAway() { padOn = false; root.classList.remove("slated"); slate.hidden = true; penB(); }

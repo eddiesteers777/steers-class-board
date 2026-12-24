@@ -70,7 +70,7 @@ export function demoHub() {
 }
 
 /** The bell ringer on the made-up page (js/bellPage.js): three problems and one for paper, marked right here. op start: { n already done }. */
-const BELL = [["What is the unit rate? 150 miles in 3 hours", "50", []], ["Which is the better price per ounce?", "12 oz for $3.00", ["8 oz for $2.40", "12 oz for $3.00", "16 oz for $4.80", "20 oz for $5.60"]], ["A table shows 4 tickets for $26. How much is 1 ticket, in dollars?", "6.50", []], ["Draw a table for y = 3x with x = 1, 2 and 3. Label what the 3 means.", "", []]], bellM = [null, null, null, null];
+const BELL = [["What is the unit rate? 150 miles in 3 hours", "50", []], ["Which one has the lowest price per ounce?", "12 oz for $3.00", ["8 oz for $2.40", "12 oz for $3.00", "16 oz for $4.80", "20 oz for $5.60"]], ["A table shows 4 tickets for $26. How much is 1 ticket, in dollars?", "6.50", []], ["Draw a table for y = 3x with x = 1, 2 and 3. Label what the 3 means.", "", []]], bellM = [null, null, null, null];
 export function demoBell(d) {
     const own = (i) => !BELL[i][1], over = (m) => !!m && (m[2] === 1 || m[1] > 1), num = (s) => +String(s).replace(/[^\d.]/g, "");
     if (d.op === "start") { for (let i = 0; i < BELL.length; i++) bellM[i] = i < d.n ? (i === 1 ? [0, 2, 1] : [1, 1, 1]) : null; return { n: 4, done: bellM.filter(over).length, first: bellM.filter((m, i) => m && m[0] && !own(i)).length, of: 3 }; }
