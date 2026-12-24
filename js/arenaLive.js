@@ -29,14 +29,17 @@ import * as AC from "./arenaCore.js?v=7";
 import * as WC from "./wickCore.js?v=5";   // Dec 21: Wickwood
 import * as MC from "./mastCore.js?v=4";   // Dec 23: Crow's Nest
 import * as GC from "./glassCore.js?v=3";   // Dec 23: Harbor Glass
-import * as SC from "./steadCore.js?v=7";   // Dec 23: Cloudstead
+import * as SC from "./steadCore.js?v=10";   // Dec 23: Cloudstead
 import * as VC from "./coveCore.js?v=1";   // Dec 23: Countdown Cove
 import { makeDesk as makeIslands } from "./steadDesk.js?v=4";   // the islands waiting for the teacher's OK
-import { makeBuilds } from "./steadBuilds.js?v=4";   // Blueprints: what students built, for the teacher
-import { makeJudge } from "./steadJudge.js?v=4";   // Build Battle: the math rules, the stars and the winners
-import * as RD from "./steadRounds.js?v=2";   // Rounds: up to four of Cloudstead's games in one room, each worth 100
-import { makeRounds } from "./steadRoundsDesk.js?v=2";
-import * as BTL from "./steadBattle.js?v=3";
+import { makeBuilds } from "./steadBuilds.js?v=7";   // Blueprints: what students built, for the teacher
+import { makeJudge } from "./steadJudge.js?v=7";   // Build Battle: the math rules, the stars and the winners
+import * as RD from "./steadRounds.js?v=5";   // Rounds: up to four of Cloudstead's games in one room, each worth 100
+import { makeRounds } from "./steadRoundsDesk.js?v=5";
+import * as BTL from "./steadBattle.js?v=6";
+import * as TE from "./steadTeach.js?v=4";   // Dec 24: going over a missed one with the class, between rounds and after a game
+import { makeTeach } from "./steadTeachDesk.js?v=4";
+import { withFigures } from "./figures.js?v=4";
 import { makeDesk } from "./glassDesk.js?v=1";   // the windows waiting for the teacher's OK
 import * as Buddy from "./buddy.js?v=2";
 import { rtdb } from "./roomsRt.js?v=4";   // Dec 22: only to hear whether this Remote is connected (Wickwood's last scores)
@@ -85,7 +88,7 @@ export const arenaStageSig = () => (PT ? PT.code + PT.status + (PT.host || "") :
 /** The Remote's panel: every change. */
 export const arenaPanelSig = () => arenaStageSig() + "#" + rev + "#" + note + "#" + busy + "#" + sel + "#" + endArm + "#" + closeArm + "#" + tab + "#" + JSON.stringify(draft) + "#" + (L && L.rtOk());
 const running = (d) => !!d && (d.status === "lobby" || d.status === "play" || d.status === "rest");   // rest: between two rounds
-const judging = (d) => !!d && d.status === "done" && d.way === "battle";   // Build Battle: the stars come after time is up, so a reloaded Remote carries on
+const judging = (d) => !!d && d.status === "done" && (d.way === "battle" || d.game === "stead");   // Build Battle: the stars come after time is up, so a reloaded Remote carries on. Dec 24: any Cloudstead game, since the teacher can go over a missed one from the final scores
 function bump() { rev++; if (!L) return; A().redraw(); L.redrawPanel(false); }
 function panel() { rev++; if (L) L.redrawPanel(true); }
 
@@ -211,6 +214,14 @@ const nowQs = () => (rounds() ? G.qs.slice(roundNow().from, roundNow().from + ro
 const print = () => stead() && G.opts.way === "print", builds = makeBuilds({ el, btn, mathEl: (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; } });   // Blueprints: the build is the answer (js/steadPrints.js)
 const war = () => stead() && G.opts.way === "battle", judge = makeJudge({ el, btn, name: (id) => (P(id) ? P(id).nm : ""), desk: islands, mathEl: (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; },
     changed(tell) { if (tell) send(everyone()); else flushStage(false); saveHost(true); const l = deskOut(); if (l.length) L.RT().many(l).catch(() => islands.again()); bump(); panel(); } });   // Build Battle. tell: the winners went up or came down, so each student hears about their own stars. Every star is saved at once, so a reload never loses one
+/** Cloudstead: a missed one on the board (js/steadTeach.js). G.rt is the one that is up. room: the students' pages have to hear it too. Nothing here saves to Firestore. */
+const teach = makeTeach({ el, btn, ui: () => L.ui, mathEl: (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; }, walks: walkOut,
+    changed(room) { if (!G || !hosting) return; if (room) { send(new Set(["room"])); saveHost(true); } else { flushStage(false); saveHost(false); } bump(); panel(); } });
+/** How a question from the bank is worked out, step by step (js/walkBank.js, with the teacher's own wording), or null. Loaded only when a question goes up. */
+async function walkOut({ q, a }) {
+    const wb = await import("./walkBank.js?v=16"), same = (x) => String(x == null ? "" : x).trim().replace(/\s+/g, " "), item = (await wb.loadWalkItems()).find((x) => same(x.q).slice(0, 600) === same(q) && same(x.a).slice(0, 200) === same(a)), w = item && wb.walkOf(item); if (!w || !w.ok) return null;
+    const s = wb.withEdits(w, A().walkEdits ? A().walkEdits(item.id) : null); return JSON.stringify(s.steps).length <= 24000 ? { steps: s.steps, cols: s.cols || 3 } : null;
+}
 /** The desk of the game that is on, or null: windows or islands. */
 const deskNow = () => (glass() ? desk : stead() ? islands : null);
 /** soon: the teacher just put a window up or took one down, so the board hears within a second or so. */
@@ -240,7 +251,7 @@ function flushStage(now) {
 }
 function roomDoc() {
     return { kind: "arena", owner: A().store().rooms.uid(), status: resting() ? "play" : G.status, ...(resting() ? { rest: 1 } : {}), title: G.title, per: G.per || "", mode: G.mode, names: G.mode === "roster" ? G.names : [], taken: G.taken || [],
-        game: G.game, fmt: G.fmt, ends: G.ends || 0, paused: +G.paused || 0, wrap: G.wrap ? 1 : 0, off: own() ? net.off : 0, fs: G.opts.fs !== false, snd: G.opts.snd !== false, work: own() && G.opts.work !== false, ...(G.game === "glass" ? { theme: G.opts.theme || "" } : G.game === "stead" ? { build: G.opts.build || "", ...(print() || war() ? { way: G.opts.way } : {}), ...(rounds() ? { rd: roundDoc() } : {}) } : {}), at: Date.now() };
+        game: G.game, fmt: G.fmt, ends: G.ends || 0, paused: +G.paused || 0, wrap: G.wrap ? 1 : 0, off: own() ? net.off : 0, fs: G.opts.fs !== false, snd: G.opts.snd !== false, work: own() && G.opts.work !== false, ...(G.game === "glass" ? { theme: G.opts.theme || "" } : G.game === "stead" ? { build: G.opts.build || "", ...(print() || war() ? { way: G.opts.way } : {}), ...(rounds() ? { rd: roundDoc() } : {}), ...(G.rt ? { rt: TE.roomOf(G.rt) } : {}) } : {}), at: Date.now() };
 }
 /** What every screen is told about the rounds: which one this is, how many, how many problems count in it, and the list. */
 const roundDoc = () => ({ i: G.rd, n: G.rds.length, of: roundNow().of, l: RD.brief(G.rds) });
@@ -298,7 +309,7 @@ function handle(id, d, out) {
     if (typeof d.fs === "string" && d.fs !== p.fs && FSC.parse(d.fs)) p.fs = d.fs;   // times out of full screen (teacher only)
     const a = own() ? null : d.a;   // Wickwood's answers come in its list (d.tl)
     if (a && (+a.n || 0) > (+p.sa || 0)) { p.sa = +a.n; answer(id, p, a, out); }
-    if (own()) { if (stead() && typeof d.img === "string" && (!rounds() || islandOf(d.img) === p.b.sd)) islands.hear(G, id, d.img); const had = p.b && p.b.en, news = wickHear(id, p, d); if (!fresh && !news && !(resting() && p.b.en !== had)) return; out.add(id); return; }   // Dec 21: nothing goes back for a drop-off; the scoreboard shows it
+    if (own()) { if (stead() && G.rt && G.rt.e && d.a && TE.hear(G, p, d.a)) { flushStage(false); saveHost(false); bump(); } if (stead() && typeof d.img === "string" && (!rounds() || islandOf(d.img) === p.b.sd)) islands.hear(G, id, d.img); const had = p.b && p.b.en, news = wickHear(id, p, d); if (!fresh && !news && !(resting() && p.b.en !== had)) return; out.add(id); return; }   // Dec 21: nothing goes back for a drop-off; the scoreboard shows it
     const mv = d.mv;
     if (mv && (+mv.n || 0) > (+p.mn || 0)) {
         AC.decMoves(G.game, mv.d, +mv.n).forEach((m) => { if (m.n > p.mn) { p.mn = m.n; move(id, p, m, out); } });
@@ -322,7 +333,7 @@ function wickHear(id, p, d) {
         if (r.k === "b") {   // a blueprint: the first try is the answer, and a second one that's right is a fix
             if (r.ok && !p.tc) G.tot = (+G.tot || 0) + r.gain; const l = p.lg || []; if (r.ok && war() && !p.tc && p.b.bd === p.b.ks.length) feed({ k: "rules", who: id });
             if (!r.first) { const x = war() ? l.filter((q) => q.i === r.q).pop() : l[l.length - 1]; if (x && x.i === r.q && !x.ok) x.fx = r.ok ? 1 : 0; return; }
-            p.lg = l.concat([r.ok ? { i: r.q, ok: 1, t: r.t } : { i: r.q, ok: 0, t: r.t, y: SC.wordsOf(r.t, r.typed).slice(0, 90), ...(r.typed.length <= 200 ? { b: r.typed } : {}) }]).slice(-150); return;
+            p.lg = l.concat([r.ok ? { i: r.q, ok: 1, t: r.t } : { i: r.q, ok: 0, t: r.t, y: SC.wordsOf(r.t, r.typed).slice(0, 90), ...(r.typed.length <= 200 ? { b: r.typed } : {}), ...(print() ? { m: TE.nameIt(r.t, r.typed) } : {}) }]).slice(-150); return;   // m: which of the common mistakes it was, for going over one with the class
         }
         if (r.k === "a") { if (r.ok && r.shown) return;   // they had just been shown this one's answer: it counts as right in the game, not toward their profile
             p.lg = (p.lg || []).concat([r.ok ? { i: r.q, ok: 1 } : { i: r.q, ok: 0, y: String(r.typed).slice(0, 40) }]).slice(-150); }
@@ -592,6 +603,7 @@ function stageDoc() {
     if (glass()) Object.assign(d, desk.stage(G, (id) => [boardName(id), P(id).no]));   // the windows the teacher put up: their numbers and names, never a drawing
     if (war()) Object.assign(d, judge.stage(G, (id) => (P(id) ? boardName(id) : "")), { build: G.opts.build || "", way: "battle", bd: ord.reduce((a, p) => a + (+p.b.bd || 0), 0) });   // Build Battle: nothing until the teacher starts judging
     else if (stead()) Object.assign(d, islands.stage(G, (id) => (P(id) ? boardName(id) : "")), { build: G.opts.build || "" }, print() ? { way: "print", bd: ord.reduce((a, p) => a + (+p.b.bd || 0), 0) } : {});   // the islands the teacher put up: their numbers and names, never a build
+    if (stead() && G.rt) d.rt = TE.boardOf(G);   // a missed one the teacher is going over: only what the step it is on shows
     if (rounds()) { d.rd = roundDoc(); if (finalUp()) { d.fin = 1; if (war() && G.jd.win.length) d.best = RD.bestOf(G.opts.build); } }
     if (cove() && G.status !== "lobby") { d.neg = G.opts.neg === false ? 0 : 1; const b = bigNow(); if (b) d.big = b; if (G.fmt === "duel") d.pairs = (G.matches || []).map((m) => m.filter((id) => P(id)).map((id) => P(id).no)); }
     if (G.status === "lobby" && G.opts.board && G.fmt === "ffa") d.who = ord.map((p) => p.nm);
@@ -645,7 +657,7 @@ function useRound() { const r = roundNow(); Object.assign(G.opts, { way: r.way, 
 function roundGoal() { G.goal = G.rds.reduce((a, r) => a + SC.goalFor(G.gn, r.mins, { way: r.way, n: r.ks.length }), 0); }
 /** The next round. Everyone's score so far is kept, and everyone gets a new island and new problems; nobody joins again. */
 function nextRound() {
-    if (!G || !resting() || lastRound() || nx) return; const from = roundNow().from; Object.values(G.players).forEach((p) => RD.bank(p, from));
+    if (!G || !resting() || lastRound() || nx) return; const from = roundNow().from; G.rt = null; Object.values(G.players).forEach((p) => { delete p.ty; }); Object.values(G.players).forEach((p) => RD.bank(p, from));
     G.rd++; useRound(); islands.clear(); builds.clear(); judge.clear(); G.ws = []; G.gb = G.gh = 0; delete G.jd; G.feed = [];
     Object.values(G.players).forEach((p) => { p.rg = { r: AC.seed() }; p.b = newBoard(p.rg); p.tn = ""; RD.sums(p); });
     G.status = "play"; G.t0 = Date.now(); L.p0 = performance.now(); G.rs = 0; G.wrap = 0; G.paused = 0; G.ends = G.t0 + G.opts.mins * 60000; sel = ""; tab = G.game; endArm = 0;
@@ -706,7 +718,7 @@ function end() {
     finish();
 }
 function finish() {
-    G.status = "done"; endArm = 0; feed({ k: "end" }); if (deskNow()) { tab = G.game; const l = deskOut(), k = deskNow(); if (l.length) L.RT().many(l).catch(() => k.again()); }
+    G.status = "done"; G.rt = null; endArm = 0; feed({ k: "end" }); if (deskNow()) { tab = G.game; const l = deskOut(), k = deskNow(); if (l.length) L.RT().many(l).catch(() => k.again()); }
     savePtr(); send(everyone()); saveHost(true); flushStage(true); panel();
     saveProfiles();
 }
@@ -920,11 +932,12 @@ function mastPlayStage(body, d) {
     if (!MS) { if (!msLoading) msLoading = import("./mastStage.js?v=4").then((m) => { MS = m; pics++; A().redraw(); }, () => { msLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the sails…")); body.append(e); return; }
     body.append(MS.mastStage(d, { top: [clockBox()], foot: [feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }));
 }
-let DS = null, dsLoading = null;
+let DS = null, dsLoading = null, TS = null, tsLoading = null;   // TS: js/steadTeachStage.js, the first time a missed one goes up
 /** The board's Cloudstead picture, the same way. */
 function steadPlayStage(body, d) {
-    if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=6").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
-    body.append(DS.steadStage(Object.assign({}, d, { mathText: V.mathText }), { top: [d.status === "done" ? el("p", "gwinlab", "Game over") : d.status === "rest" ? totalBox(d) : clockBox()], foot: d.status === "done" ? [] : [...(d.status === "rest" ? [] : [feedBox(d)]), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (n) => L.RT().get("rooms/" + d.code + "/s/" + n)));
+    if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=9").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
+    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=4").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
+    body.append(DS.steadStage(Object.assign({}, d, { mathText: V.mathText }), { top: [d.status === "done" ? el("p", "gwinlab", "Game over") : d.status === "rest" ? totalBox(d) : clockBox()], foot: d.status === "done" ? [] : [...(d.status === "rest" ? [] : [feedBox(d)]), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (n) => L.RT().get("rooms/" + d.code + "/s/" + n), TS));
 }
 /** Rounds, between two of them: where the clock was, how many rounds the totals are after. */
 const totalBox = (d) => { const b = el("div", "vrclockbox"), k = d.rd.i + 1; b.append(el("p", "vrlab", "Total after"), el("p", "vrclock", k + (k === 1 ? " round" : " rounds"))); return b; };
@@ -1076,7 +1089,7 @@ function setupView(p) {
 }
 function elsewhereView(p) {
     const ui = L.ui;
-    p.append(ui.hd("Live Arena"), el("p", "gpnote", resuming ? "Picking up the game…" : judging(PT) ? "This Build Battle is being judged on another Remote." : "This game is running from another Remote. Answers are checked there, so keep that one open."));
+    p.append(ui.hd("Live Arena"), el("p", "gpnote", resuming ? "Picking up the game…" : judging(PT) ? (PT.way === "battle" ? "This Build Battle is being judged on another Remote." : "This game is over. Its scores are on another Remote.") : "This game is running from another Remote. Answers are checked there, so keep that one open."));
     p.append(btn("btn ghost", "Run it from this Remote instead", () => resume()));
     p.append(closeBtn());
 }
@@ -1173,10 +1186,10 @@ function summaryRows(p) {
 }
 /** Between two rounds: what the class missed, what's next, and Start. The game waits here as long as the teacher needs. */
 function restView(p) {
-    const ui = L.ui, k = G.rd, n = Object.values(G.players).filter((x) => !x.tc).length, l = RD.firstTries(Object.values(G.players), G.rds, G.qs, k, k);
+    if (G.rt) { teach.panel(p, G); return; } const ui = L.ui, k = G.rd, n = Object.values(G.players).filter((x) => !x.tc).length, l = RD.firstTries(Object.values(G.players), G.rds, G.qs, k, k);
     ui.hero(p, "lobby", "Between rounds", { right: "Code " + G.code, title: "Round " + (k + 1) + " is done", sub: n + (n === 1 ? " student" : " students") + ". The board shows the totals so far." });
     if (nx) { const go = btn("btn go rddone", busy === "next" ? "Saving…" : "Done", keepNext); go.disabled = !!busy; rdesk.change(p, nx, k + 1, { per: A().S.period, gr: G.gr, off: draft, battle: k + 1 === G.rds.length - 1, save: () => { note = ""; }, done: go }); p.append(btn("btn ghost sdallup", "Leave it as it was", () => { nx = null; if (busy === "next") busy = ""; note = ""; panel(); })); return; }
-    p.append(ui.sec("Right the first time")); rdesk.first(p, l); p.append(el("p", "gpnote", rdesk.advice(l)));
+    p.append(ui.sec("Right the first time")); rdesk.first(p, l); p.append(el("p", "gpnote", rdesk.advice(l))); teach.button(p, G);
     if (print() && l.some((g) => g.ok < g.of)) { const d = more("What they built", "misses"); builds.panel(d, G); p.append(d); }
     if (G.opts.way === "free" && (G.ws || []).length) { const d = more("Islands (" + (islands.waiting(G) ? islands.waiting(G) + " waiting" : G.ws.length) + ")", "isl"); islands.panel(d, G); p.append(d); }
     { const d = more("Totals and players", "tot"); playerRows(d, false); p.append(d); }
@@ -1188,7 +1201,7 @@ function restView(p) {
 const openParts = new Set();
 function more(label, key) { const d = el("details", "gpopts vpmore rdmore"); d.dataset.id = "rd-" + key; d.append(el("summary", null, label)); d.open = openParts.has(key); d.ontoggle = () => { if (d.open) openParts.add(key); else openParts.delete(key); }; return d; }
 function doneView(p) {
-    const ui = L.ui, ord = rankedIds(), all = ord.reduce((a, x) => [a[0] + x.r, a[1] + x.n], [0, 0]);
+    if (stead() && G.rt) { teach.panel(p, G); return; } const ui = L.ui, ord = rankedIds(), all = ord.reduce((a, x) => [a[0] + x.r, a[1] + x.n], [0, 0]);
     ui.hero(p, "done", "Game over", { title: G.title || "Live Arena", small: true, stats: [[all[1] ? Math.round(100 * all[0] / all[1]) + "%" : "–", "class right"], [all[1], "answers"], [ord.length, "players"]] });
     if (G.opts.prof !== false) {
         const row = el("div", "vrsaved"), on = !!G.pfSaved;
@@ -1196,6 +1209,7 @@ function doneView(p) {
         if (!on && !G.pfBusy) row.append(btn("btn ghost", "Save to profiles", saveProfiles));
         p.append(row);
     }
+    if (stead()) teach.button(p, G);
     if (rounds()) { G.rds.forEach((r, k) => { const d = more("Round " + (k + 1) + ": " + RD.titled(r), "r" + k); d.append(el("p", "gpnote", "Right the first time")); rdesk.first(d, RD.firstTries(Object.values(G.players), G.rds, G.qs, k, G.rd)); if (k === G.rd && print()) builds.panel(d, G); p.append(d); }); }
     if (war()) judge.panel(p, G); else if (deskNow() && !(rounds() && (print() || !(G.ws || []).length))) { p.append(ui.sec(glass() ? "Windows" : print() ? "What they built" : "Islands")); (print() ? builds : deskNow()).panel(p, G); }
     p.append(ui.sec(G.fmt === "duel" ? "Matches" : G.fmt === "teams" ? "Teams" : "Final standings", rounds() ? "out of " + G.rds.length * RD.WORTH : undefined)); summaryRows(p);

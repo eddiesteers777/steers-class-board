@@ -6,10 +6,17 @@ import { SOLO, isSolo } from "../../js/soloGames.js"; import { makeQs, asLive } 
 let n = 0; const ok = (name) => { n++; console.log("ok " + n + " - " + name); }, read = (f) => fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8");
 
 for (const [id, g] of Object.entries(SOLO)) {
-    assert.ok(K.isSolo(id) && K.ARCADE.games.includes(id) && K.LOGGED.includes(id), id + " is on the server's lists"); assert.equal(K.SOLO[id].run, g.secs * 1000, id + ": the race is as long on the server"); assert.ok(CABS[id], id + " has a machine"); assert.ok(new RegExp("css/" + id + "(-game)?\\.css").test(read("solo.html")), id + "'s styles are on the page");
-    const { R } = await g.load(); { const { v, h, l, b } = g.now(R.fresh(12, 3)); assert.deepEqual([v, h, l], [0, 0, 0]); assert.equal(b == null, !K.SOLO[id].side, id + ": a short text for the others only where the server keeps one"); } (g.art || []).forEach((a) => assert.ok(fs.existsSync(new URL("../../" + a.split("?")[0], import.meta.url)), a));
+    assert.ok(K.isSolo(id) && K.ARCADE.games.includes(id) && K.LOGGED.includes(id), id + " is on the server's lists"); assert.equal(K.SOLO[id].run, g.secs * 1000, id + ": the race is as long on the server"); assert.ok(CABS[id], id + " has a machine"); assert.ok(new RegExp("css/" + (g.css || id) + "(-game)?\\.css").test(read("solo.html")), id + "'s styles are on the page");
+    const { R } = await g.load(); { const { v, h, l, b } = g.now(g.built ? g.fresh(R, 1, 3, false, null, { now: g.only, old: [], cl: {} }) : R.fresh(12, 3)); assert.deepEqual([v, h, l], [0, 0, 0]); assert.equal(b == null, !K.SOLO[id].side, id + ": a short text for the others only where the server keeps one"); } (g.art || []).forEach((a) => assert.ok(fs.existsSync(new URL("../../" + a.split("?")[0], import.meta.url)), a));
 }
 assert.deepEqual(Object.keys(K.SOLO).sort(), Object.keys(SOLO).sort()); assert.ok(!isSolo("constructor") && !K.isSolo("__proto__") && !K.isSolo("mul")); ok("the page's games and the server's are the same ones");
+{
+    for (const id of ["hoop", "field"]) {   // the sports park's two: no clock, so never a race; and only for a class with one of their standards
+        assert.equal(SOLO[id].race, ""); assert.ok(!K.okRoomSet(id), id + ": the server opens no room for it"); const [{ R }] = [await SOLO[id].load()];
+        assert.equal(SOLO[id].built(R, { now: ["7.4"], old: ["8.1"] }), null); for (const s of SOLO[id].only) { const b = SOLO[id].built(R, { now: [], old: [s] }); assert.ok(b.ks.length >= 3 && b.ks.length === b.std.length && b.std.every((x) => x === s), id + " " + s); }
+    } assert.ok(K.okRoomSet("mast") && K.okRoomSet("mul"));
+}
+ok("the sports park's games are never a race, and make problems only for their own standards");
 {
     let count = 0, typed = 0; const right = (q) => (q.ch ? CK.readText(CK.sendText(q.a, q.ch), q.ch) : q.a);
     for (const g of [6, 7, 8]) for (let i = 1; i < 40; i++) { const s = g + "." + i; if (!BANK.templatesFor(s).length) continue; const M = makeQs({ now: [s], old: [], bank: BANK, seed: i * 31 + g, n: 5 }); for (let k = 0; k < 3; k++) M.qs.forEach((q0, j) => { const q = k ? M.next(j) : q0; count++; assert.ok(V.checkAnswer(q, right(q)), q.q); if (!q.ch) { typed++; q.al.forEach((x) => assert.ok(V.checkAnswer(q, x), q.q + " takes " + x)); } else assert.ok(q.ch.includes(q.a)); }); }

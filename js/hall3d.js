@@ -28,7 +28,7 @@ import { STOPS, BAYS, stop, facing, isCab, inWard, bayAt, floors, wallAhead, ROO
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=6";
 import { cabinet, topper } from "./hallCabs.js?v=9";
 import { furnish } from "./hallThings.js?v=7";
-import { SHOWS } from "./cabScreens.js?v=10";   // every machine's show, and the signs of the ones the Arcade page had first
+import { SHOWS } from "./cabScreens.js?v=13";   // every machine's show, and the signs of the ones the Arcade page had first
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=7";
 import { cabArts } from "./hallArt.js?v=9";
 import { posters } from "./hallSigns.js?v=7";

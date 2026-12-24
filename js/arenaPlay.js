@@ -13,7 +13,7 @@ import * as WC from "./wickCore.js?v=5";
 import * as MC from "./mastCore.js?v=4";
 import * as GC from "./glassCore.js?v=3";
 import * as VC from "./coveCore.js?v=1";
-import * as RD from "./steadRounds.js?v=2";
+import * as RD from "./steadRounds.js?v=5";
 import * as CK from "./choiceKey.js?v=1";
 
 let U = null;   // what js/play.js lends: { ST, classRoom (Dec 18: the class waiting room), $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
@@ -24,20 +24,32 @@ const OWN = {
     wick: { load: () => import("./wickPlay.js?v=8"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
     mast: { load: () => import("./mastPlay.js?v=8"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
     glass: { load: () => import("./glassPlay.js?v=8"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
-    stead: { load: () => import("./steadPlay.js?v=7"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
+    stead: { load: () => import("./steadPlay.js?v=10"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
     cove: { load: () => import("./covePlay.js?v=2"), mount: (x, m) => x.mountCove(U, m), wait: "Lighting the lamp…" },
 };
 let WK = null;
 function stopWick() { if (WK) { WK.stop(); WK = null; } document.body.classList.remove("wkon"); }
 /** Dec 22: js/play.js took the game off the page (the name was freed, or the room closed): stop it, and give the page its scrolling back. */
-export function leaveArena() { stopWick(); S.screen = ""; }
+export function leaveArena() { stopWick(); stopTry(); S.screen = ""; }
 /** A game that runs itself: this only starts it, hands it news and stops it. */
 function ownLayout(wrap, m) {
     wrap.classList.add("arplaying"); document.body.classList.add("wkon");
     const g = OWN[m.game];
     if (g.mod) { if (!m.wk) return; stopWick(); document.body.classList.add("wkon"); WK = g.mount(g.mod, m); wrap.append(WK.el); return; }
     wrap.append(U.el("section", "pcard")); wrap.lastChild.append(U.el("h1", null, g.wait));
-    if (!g.busy) g.busy = g.load().then((x) => { g.mod = x; S.screen = ""; U.redraw(); }, () => { g.busy = null; U.ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; U.toast(U.ST.err, "bad"); });
+    fetchOwn(g);
+}
+function fetchOwn(g) { if (!g.busy) g.busy = g.load().then((x) => { g.mod = x; S.screen = ""; U.redraw(); }, () => { g.busy = null; U.ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; U.toast(U.ST.err, "bad"); }); }
+/* ---------- Cloudstead, everyone tries one (js/steadTeach.js): one build with their own numbers, for no points ----------
+   Their real island stops first, but only once every answer it still held is in. One small write a check, into the room; no Firestore. */
+let TRY = null, trySent = 0;   // { e, g }: which try, and the page it runs on
+function stopTry() { trySent++; if (TRY) { TRY.g.stop(); TRY = null; if (!WK) document.body.classList.remove("wkon"); } }
+function sendTry(e, t) { const n = ++trySent, go = () => { if (n !== trySent) return; const again = () => setTimeout(go, 3000); Promise.resolve(U.send({ a: { n: Date.now(), q: e, t } })).then((ok) => { if (ok === false) again(); }, again); }; go(); }
+function tryLayout(wrap, m, ty) {
+    const g = OWN.stead, key = U.ST.code + "-" + m.no + "-" + ty.e; let was = null; try { was = JSON.parse(U.store.get("tried") || "null"); } catch (e) { /* none */ } if (was && was.k !== key) was = null;
+    if (was) sendTry(ty.e, was.t); if (was && was.h !== 3) { eyesCard(wrap, false, was.h < 3 ? "You built it right." : "Your teacher can see what you tried."); return; }   // they reloaded after they were done
+    if (!g.mod) { wrap.append(U.el("section", "pcard")); wrap.lastChild.append(U.el("h1", null, "Getting your blueprint…")); fetchOwn(g); return; }
+    wrap.classList.add("arplaying"); document.body.classList.add("wkon"); TRY = { e: ty.e, g: g.mod.mountTry(U, m, ty, (h, t) => { U.store.set("tried", JSON.stringify({ k: key, h, t })); sendTry(ty.e, t); }) }; wrap.append(TRY.g.el);
 }
 
 const S = {
@@ -76,8 +88,11 @@ export function drawArena() {
     const status = m ? m.status : "join";
     // The waiting room and Game over are redrawn when what they show changes (a new opponent or team, the profile saved).
     const more = !m ? "" : m.status === "lobby" ? JSON.stringify([(m.opp || []).map((x) => x.nm), m.tm]) : m.status === "done" ? JSON.stringify([m.pf, (m.res || []).length, m.rank, m.tm, (m.opp || []).map((x) => x.sc), m.wt && m.wt.bt, m.rd && m.rd.fin]) : "";
-    const own = !!m && !!OWN[m.game] && ST.step === "play", rest = own && m.status === "rest", held = rest && !!WK;   // rest: between two rounds. Their island stays on the screen behind the card
-    const screen = [ST.step, held ? "play" : status, !!m, more, (m && m.rn) || 0].join("|");
+    const own = !!m && !!OWN[m.game] && ST.step === "play", rest = own && m.status === "rest", eyes = own && m.game === "stead" && m.status !== "play" && m.status !== "lobby" && R.rt ? R.rt : 0;   // eyes: the teacher is going over one with the class (js/steadTeach.js)
+    let trying = eyes && eyes.e ? eyes : 0; if (trying && WK) { if (rest && WK.owed && WK.owed()) { trying = 0; clearTimeout(S.wait); S.wait = setTimeout(() => U.redraw(), 700); } else stopWick(); } if (TRY && TRY.e !== (trying && trying.e)) stopTry();   // their own turn starts once every answer from the round is in
+    const held = rest && !!WK;
+    // rest: between two rounds. Their island stays on the screen behind the card
+    const screen = trying ? "try|" + trying.e + "|" + !!OWN.stead.mod : [ST.step, held ? "play" : status, !!m, more, (m && m.rn) || 0, eyes && !held ? "eyes" : ""].join("|");
     if (m) took(m);
     if (WK && !(own && (m.status === "play" || rest))) stopWick();
     stats(m);
@@ -88,14 +103,21 @@ export function drawArena() {
         const wrap = U.el("div", "arpage"); wrap.id = "armain"; main.append(wrap);
         if (ST.step === "vault" || !m) joinCard(wrap, R);
         else if (m.status === "lobby") lobbyCard(wrap, m);
+        else if (trying) tryLayout(wrap, m, trying);
+        else if (eyes) eyesCard(wrap, false);
         else if (m.status === "done") doneCard(wrap, m);
         else if (rest) restCard(wrap, m, false);
         else if (OWN[m.game]) ownLayout(wrap, m);
         else playLayout(wrap, m);
     }
     if (m && m.status === "play" && ST.step === "play") { if (OWN[m.game]) { if (WK) WK.view(m); } else update(m); }
-    if (held && WK) { if (WK.look) WK.look(); restCard(WK.el, m, true); }
+    if (held && WK) { if (WK.look) WK.look(); if (eyes) eyesCard(WK.el, true); else restCard(WK.el, m, true); }
     document.body.classList.toggle("vrgame", !!(m && m.status === "play"));
+}
+/** The teacher is working one out with the class. */
+function eyesCard(host, over, first) {
+    const { el } = U, old = host.querySelector(".rdcard"); if (old && old.dataset.k === "eyes") return; if (old) old.remove();
+    const box = el("div", "rdcard rteyes" + (over ? "" : " plain")), c = el("section", "rdin"); box.dataset.k = "eyes"; c.setAttribute("role", "status"); c.append(el("h2", null, "Eyes on the board"), el("p", null, first ? first + " Look up while everyone finishes." : "Your teacher is working one out with the class. Your points are safe.")); box.append(c); host.append(box);
 }
 /* ---------- Rounds: between two of them ---------- */
 /** How this round went, the total so far, and what's next. over: laid on top of their island, which they can look at. */

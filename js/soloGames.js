@@ -10,6 +10,8 @@
    race is, the same as run in functions-hub/core.js), load() -> { R: the game's rules (fresh, hide, show, apply…), mount(U, m) -> { stop(), view(m), state() } },
    fresh(R, nq, seed, race), carry(R, store, wk, code): only for a game that starts a race its own way, or keeps something from one visit to the next (Cloudstead).
    ways(R, o) -> null or [{ k, t, d, ... }]: more than one way to play it alone; the student picks first (Cloudstead: an island, or Blueprints).
+   only: the only standards it has problems for; the machine shows for a class with one of them marked.  built(R, o) -> { ks, std } or null: it makes its own problems (no bank questions), one
+   line for each kind. race "" and secs 0: it can't be raced (js/hubRooms.js and the server both leave it out).  css: its style sheet, when that isn't named after it.
    art: its pictures, to fetch while a room waits. now(S) -> { v: points, h: how far, l: lap } from the student's own copy, row(p) -> the line js/arenaLive.js would send the game for a player
    { no, nm, lk, v, h, l, en }.
    big: how many Big Questions a race has: the same ones for everyone in it, and news that must cross quickly (js/hubSolo.js). now may then also give b: a short text the others may see.
@@ -33,7 +35,7 @@ export const SOLO = {
     },
     stead: {
         t: "Cloudstead", tag: "What you're learning", c: "#9BE26B", d: "Build anything on your own island in the sky. Right answers bring crates of blocks.", race: "Four minutes, one plan. The most blocks in place wins.", secs: 240, unit: (n) => n0(n) + " blocks",
-        load: () => Promise.all([import("./steadCore.js?v=7"), import("./steadPlay.js?v=7")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
+        load: () => Promise.all([import("./steadCore.js?v=10"), import("./steadPlay.js?v=10")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
         art: ["art/stead/tiles.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.pd, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
         fresh: (R, nq, seed, race, way) => R.fresh(nq, seed, race ? { md: "plan" } : way && way.k === "print" ? { md: "print", ks: way.ks, lv: way.lv } : null),   // a race: the same plan for everyone
@@ -52,7 +54,24 @@ export const SOLO = {
         now: (S) => ({ v: S.sc, h: S.lb, l: Math.min(99, S.wv), b: CV ? CV.writeCove(S) : "" }), row: (p) => [p.no, p.nm, p.lk, p.v, p.l, p.h, p.en, p.b || ""],
         fresh: (R, nq, seed, race, way, o) => R.fresh(nq, seed, { neg: !youngOnly(o), big: race ? 2 : 0, own: true, secs: race ? 300 : 0 }),   // a class still in grade 5 or below gets no numbers below zero
     },
+    hoop: park("hoop", { t: "Shot Range", c: "#FF9F4A", d: "Work out how far the shot is. The ball flies exactly as far as you say.", only: ["8.27", "8.28"] }),
+    field: park("field", { t: "Set the Play", c: "#46D08A", d: "Slide, flip, turn and grow the play. Send each runner to the right spot.", only: ["8.23", "8.22"] }),
 };
+/**
+ * The two games of the sports park (js/parkMath.js, js/parkPlay.js; Dec 24 2026). They make their own problems, and only from the standards in only, so a class sees the machine once one
+ * of those is marked. No race: they have no clock (secs 0, race ""). One look for both: css/park.css.
+ */
+function park(g, o) {
+    const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
+    return Object.assign({
+        tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
+        load: () => Promise.all([import("./parkMath.js?v=4"), import("./parkPlay.js?v=4")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        /** What this class can play: one line of questions for each kind of problem, or null. */
+        built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
+        fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },
+        now: (S) => ({ v: S.best, h: S.r, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    }, o);
+}
 /** Are all of this class's standards from grade 5 or below? */
 const youngOnly = (o) => { const l = [...((o && o.now) || []), ...((o && o.old) || [])].map((s) => /^(K|\d+)\./.exec(String(s))); return l.length > 0 && l.every((m) => m && (m[1] === "K" || +m[1] < 6)); };
 export const isSolo = (g) => typeof g === "string" && Object.prototype.hasOwnProperty.call(SOLO, g);

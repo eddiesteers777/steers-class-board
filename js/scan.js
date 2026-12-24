@@ -337,17 +337,16 @@ const local = {
 async function net() {
     if (S.net) return S.net;
     const V = "https://www.gstatic.com/firebasejs/12.1.0/";
-    const [{ initializeApp }, { firebaseConfig }, A, F] = await Promise.all([import(V + "firebase-app.js"), import("./firebaseConfig.js?v=1"), import(V + "firebase-auth.js"), import(V + "firebase-firestore.js")]);
+    const [{ initializeApp }, { firebaseConfig }, A, F, { startAuth }] = await Promise.all([import(V + "firebase-app.js"), import("./firebaseConfig.js?v=1"), import(V + "firebase-auth.js"), import(V + "firebase-firestore.js"), import("./authKeep.js?v=2")]);
     const app = initializeApp(firebaseConfig, "play");
     const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
-    const auth = A.getAuth(app), db = F.initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
+    const auth = startAuth(app), db = F.initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
     if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing with the emulators only
         try {
             if (params.has("emu")) sessionStorage.setItem("anchorboard-emu", "1");
             if (sessionStorage.getItem("anchorboard-emu")) { F.connectFirestoreEmulator(db, "127.0.0.1", 8080); A.connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
         } catch { /* storage blocked */ }
     }
-    A.setPersistence(auth, A.browserLocalPersistence).catch(() => {});
     S.net = { A, F, auth, db };
     return S.net;
 }

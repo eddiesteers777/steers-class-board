@@ -3,19 +3,20 @@
 // ==========================================
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
-import { getAuth, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentSingleTabManager, memoryLocalCache,
   terminate, clearIndexedDbPersistence, connectFirestoreEmulator
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
+import { startAuth } from "./authKeep.js?v=2";
 
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
 // Initialize services
-const auth = getAuth(app);
+const auth = startAuth(app);   // kept in localStorage: js/authKeep.js
 
 // Firestore keeps a copy of what this account has read, and any writes
 // not yet sent, on this device (IndexedDB): pages still show the plan,
@@ -98,8 +99,8 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
 // Auth defaults to IndexedDB-backed persistence, which browsers with
 // strict tracking/storage protections (e.g. Edge's Tracking Prevention)
 // can abort mid-open -- surfacing as an uncaught AbortError on every
-// page load. Plain localStorage persistence sidesteps that entirely.
-setPersistence(auth, browserLocalPersistence).catch(() => {});
+// page load. Plain localStorage persistence sidesteps that entirely
+// (startAuth, above).
 
 // Sign-out wipes this device's offline copy of the account's Firestore
 // data (js/auth.js). Firestore can't be used again on this page after

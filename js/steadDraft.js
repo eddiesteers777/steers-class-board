@@ -7,7 +7,7 @@
    Nothing here tells a student they are getting closer. The card, the drawing and the blocks look the same for a right build and a
    wrong one until they press Check my build. The lines, corners and cuts a problem is about are drawn only once it is finished.
 ========================================== */
-import * as BP from "./steadPrints.js?v=4";
+import * as BP from "./steadPrints.js?v=7";
 import * as B from "./steadBlocks.js?v=2";
 
 const { W, ID, BLOCKS, SOLID, at, inside, MID, GROUND } = B, X0 = MID - 6, Z0 = MID + 6, Y0 = GROUND + 1, SIDE = 17, U0 = X0 - 2, V0 = Z0 + 2, HARD = 1e6;
@@ -33,6 +33,8 @@ export function drafting({ U, G, S, icon, host }) {
     function fillIn(a, c) {
         if (t.type === "tow") mySlots().forEach((s, i) => { const n = c[i] || 0; for (let h = 0; h < n; h++) a[put(s.u, s.v, h)] = t.blocks[0]; for (let h = -1; h >= n; h--) a[put(s.u, s.v, h)] = 0; }); else for (const q of c) { const [u, v, h, id] = q; if (inside(...cell(u, v, h))) a[put(u, v, h)] = id; }
     }
+    /** For the board (js/steadTeachStage.js): lay the problem out with nothing built. last: a build with a mistake in it, so the line it makes is drawn. done: the right one is going up, so the lines, corners and cuts the problem is about are drawn too. */
+    function pose(a, { last = "", done = false } = {}) { G.extra.bq = last ? { tn: S().tn, last } : null; hold = done ? { t: BP.task(S().ks[S().tk[0]], S().tk[1], S().tk[2]), until: 0 } : null; set(a); if (done && t.cut) cut(a); }
     /** What they have built: heights for towers, else their blocks. */
     function mine(a = host.a) {
         if (t.type === "tow") return mySlots().map((s) => { let h = 0; while (h < BP.TOP && a[put(s.u, s.v, h)]) h++; if (!h && t.dig) while (h > BP.LOW && !a[put(s.u, s.v, h - 1)]) h--; return h || null; });
@@ -66,9 +68,9 @@ export function drafting({ U, G, S, icon, host }) {
     /* ---------- Check my build ---------- */
     function check() {
         if (hold || G.over || G.paused()) return; const r = BP.readBuild(t, mine()); if (r.no) { tell(r.no, "soft"); U.sfx("tap"); return; } if (r.r === lastR) { tell("That's the same build you just checked. Change something first.", "soft"); U.sfx("tap"); return; }
-        const was = t, v = G.happen(["b", S().tn, r.r]); if (!v) return; if (U.answered) U.answered(v.q, v.ok, { std: was.std, lv: was.lv, first: v.first });
+        const was = t, v = G.happen(["b", S().tn, r.r]); if (!v) return; if (U.answered) U.answered(v.q, v.ok, { std: was.std, lv: was.lv, first: v.first, r: r.r, t: was });
         if (!v.ok && !v.shown) { lastR = r.r; keep(); G.keep(); tell(v.say, "miss", "Not yet."); draw(); U.sfx("miss"); host.paint(); return; }
-        hold = { t: was, ok: v.ok, gain: v.gain, until: v.ok ? 0 : Date.now() + WAIT_S * 1000 }; G.extra.bq = null; G.keep(); counted(); tell(was.how, v.ok ? "yes" : "miss", v.ok ? (v.first ? "Right!" : "You fixed it!") + (!S().of ? " +" + v.gain : v.pts ? " +" + v.pts : " This one was extra practice.") : "Here's one that's right.");
+        hold = { t: was, ok: v.ok, gain: v.gain, until: v.ok ? 0 : Date.now() + WAIT_S * 1000 }; G.extra.bq = null; G.keep(); counted(); tell(was.how, v.ok ? "yes" : "miss", v.ok ? (v.first ? "Right!" : "You fixed it!") + (U.trial ? "" : !S().of ? " +" + v.gain : v.pts ? " +" + v.pts : " This one was extra practice.") : "Here's one that's right.");
         if (v.ok) { U.sfx(S().st >= 3 ? "streak" : "right"); shine(); } else { if (G.saveSoon) G.saveSoon();   /* missed twice: the teacher can see it now, not in a minute and a half */ U.sfx("miss"); host.show((a) => { clear(a); fillIn(a, was.type === "tow" ? was.want.split(",").map(Number) : was.cells); }); } if (was.cut) host.show(cut); draw(); buttons(); host.done(v.ok); host.paint();
     }
     /** Take their blocks away (and fill their holes in). */
@@ -76,7 +78,7 @@ export function drafting({ U, G, S, icon, host }) {
     /** Color the solid where the two cuts went, so they see the slices they built inside it. */
     function cut(a) { const [h, way, n] = t.cut; for (const [u, v, k] of t.given) { if (k === h) a[put(u, v, k)] = ID.orange; else if ((way === "v" ? v : u) === n) a[put(u, v, k)] = ID.yellow; } }
     const shine = () => { const l = t.type === "tow" ? mySlots().map((s, i) => [s.u, s.v, Math.max(0, mine()[i])]) : mine(); l.filter((_, i) => i % Math.ceil(l.length / 14) === 0).forEach(([u, v, h]) => { const [x, y, z] = cell(u, v, h); host.burst(x + 0.5, y + 0.8, z + 0.5, 5, [[1, 0.85, 0.4], [1, 1, 0.9], [0.55, 0.8, 1]], { up: 4, out: 1.6, life: 0.9 }); }); };
-    function next() { if (!hold || Date.now() < hold.until) return; hold = null; lastR = ""; folded = false; host.reset(); }
+    function next() { if (!hold || U.trial || Date.now() < hold.until) return; hold = null; lastR = ""; folded = false; host.reset(); }
     function wipe() { if (hold) return; const l = []; if (t.type === "tow") mySlots().forEach((s, i) => { const n = mine()[i] || 0; for (let h = 0; h < n; h++) l.push([put(s.u, s.v, h), 0]); for (let h = -1; h >= n; h--) l.push([put(s.u, s.v, h), h === -1 ? ID.turf : SOIL[(h + 20) % 2]]); }); else for (const [u, v, h] of mine()) l.push([put(u, v, h), 0]); if (l.length) host.lay(l, "crack"); }
 
     /* ---------- the card ---------- */
@@ -90,8 +92,8 @@ export function drafting({ U, G, S, icon, host }) {
         { const s = U.RA && U.RA.speakBtn(() => ({ q: t.say + (note ? " " + note : ""), choices: null })); if (s) head.append(s); } const f = btn("sdplq", null, () => { folded = !folded; box0.classList.toggle("folded", folded); f.setAttribute("aria-expanded", String(!folded)); f.setAttribute("aria-label", folded ? "Show the problem" : "Hide the problem"); }); f.append(icon("up")); f.setAttribute("aria-expanded", "true"); f.setAttribute("aria-label", "Hide the problem"); head.append(f); box0.classList.toggle("folded", folded);
         body.append(U.mathEl("p", "sdplt", t.say)); { const x = U.RA && U.RA.esLine && U.RA.esLine(t.say, (q) => U.mathEl("p", null, q)); if (x) body.append(x); } if (t.count) body.append(cnt); const finger = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches, how = finger ? HOW[kindOf()].replace(/Click/g, "Tap") : HOW[kindOf()]; if (S().n < 6) body.append(el("p", "sdplw", how)); if (lastR) tell("You checked this build already. One more try.", "soft"); buttons();
     }
-    function tell(x, cls, title) { note = x; fb.textContent = ""; fb.className = "sdplf " + cls; if (title) fb.append(el("b", null, title)); fb.append(U.mathEl("p", null, x)); if (cls === "miss" && !hold) fb.append(el("p", "sdplw", "One more try.")); if (folded) { folded = false; box0.classList.remove("folded"); } box0.scrollTop = 1e4; }
-    function buttons() { clearTimeout(waitT); clr.hidden = !!hold; if (!hold) { go.disabled = false; go.textContent = "Check my build"; return; } const n = Math.ceil((hold.until - Date.now()) / 1000); go.disabled = n > 0; go.textContent = n > 0 ? "Next blueprint in " + n : "Next blueprint"; if (n > 0) waitT = setTimeout(buttons, 250); }
+    function tell(x, cls, title) { note = x; fb.textContent = ""; fb.className = "sdplf " + cls; if (title) fb.append(el("b", null, title)); fb.append(U.mathEl("p", null, x)); if (cls === "miss" && !hold) fb.append(el("p", "sdplw", "One more try.")); if (hold && U.trial && cls !== "soft") fb.append(el("p", "sdplw", "That's all for this one. Look up when you're ready.")); if (folded) { folded = false; box0.classList.remove("folded"); } box0.scrollTop = 1e4; }
+    function buttons() { clearTimeout(waitT); clr.hidden = !!hold; foot.hidden = !!(hold && U.trial); if (foot.hidden) return; if (!hold) { go.disabled = false; go.textContent = "Check my build"; return; } const n = Math.ceil((hold.until - Date.now()) / 1000); go.disabled = n > 0; go.textContent = n > 0 ? "Next blueprint in " + n : "Next blueprint"; if (n > 0) waitT = setTimeout(buttons, 250); }
 
     /* ---------- the drawing on the grass ---------- */
     const C = 72, INK = "rgba(233,243,255,", FONT = '"Instrument Sans",system-ui,sans-serif';
@@ -140,5 +142,5 @@ export function drafting({ U, G, S, icon, host }) {
         const half = Math.tan((fov * Math.PI) / 360), wide = half * aspect * free; if (from === "top") { const low = t.extra ? 9.2 : 7.6, h = Math.max((7.5 + low) / 2 / half / Math.max(0.3, room / high), 7.7 / wide), one = high / 2 / half / h; return { x: MID + 0.5, y: Y0 + h - 1.5, z: MID + 0.5 + (low - 7.5) / 2 - (up + mid) / one + h * Math.tan(Math.PI / 2 - 1.54), yaw: 0, pitch: -1.54 }; }
         const tall = t.type === "tow" && !t.dig, box = t.type === "free" && !t.count && t.areas.some((x) => x.h > 1), q = tall ? 0.36 : box ? 0.66 : t.dig ? 0.74 : 0.8, far = Math.max(tall ? 20 : box ? 15.4 : t.dig ? 14 : 12.6, 8.2 / wide), aim = tall ? 6.4 : box ? 2 : t.dig ? 0 : 0.4; return { x: MID + 0.5, y: Y0 + aim + Math.sin(q) * far - 1.5, z: MID + (tall ? 0.5 : t.dig ? 0.8 : t.extra ? 1.6 : 0.9) + Math.cos(q) * far, yaw: 0, pitch: -q };
     }
-    return { el: box0, set, attach, light, where, click, box, tag, check, next, wipe, keep, mine, stand, draw, buttons, get t() { return t; }, get hold() { return hold; }, get fills() { return t.type === "free"; }, get flat() { return t.type === "free" && kindOf() === "flat"; }, counted, held: HARD, stop() { clearTimeout(waitT); if (plane) { plane.geometry.dispose(); plane.material.dispose(); tex.dispose(); } } };
+    return { el: box0, set, pose, fill: fillIn, attach, light, where, click, box, tag, check, next, wipe, keep, mine, stand, draw, buttons, get t() { return t; }, get hold() { return hold; }, get fills() { return t.type === "free"; }, get flat() { return t.type === "free" && kindOf() === "flat"; }, counted, held: HARD, stop() { clearTimeout(waitT); if (plane) { plane.geometry.dispose(); plane.material.dispose(); tex.dispose(); } } };
 }

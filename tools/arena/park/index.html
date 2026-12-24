@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sports park preview</title>
+<meta name="claude:search" content="A playable preview of two math games: Shot Range, on a basketball court, where the student works out how far a pass or shot is with the Pythagorean Theorem, and Set the Play, on a soccer field, where runners go where a slide, flip, turn or dilation sends them. Pick the game, the level, and 3D or seen from above.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#081B45;color:#F4F7FB;font:600 15px/1.35 "Instrument Sans",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:7px 12px;background:#050F2A}
+fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:5px}legend{float:left;margin-right:6px;color:#B9D3EE}
+button{font:inherit;color:#F4F7FB;background:rgba(185,211,238,.14);border:1.5px solid transparent;border-radius:10px;min-height:40px;padding:0 13px;cursor:pointer}
+button[aria-pressed=true]{background:#F2B33D;color:#081B45}button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+#note{margin:0;color:#B9D3EE;flex:1 1 260px;text-align:right}
+iframe{flex:1;width:100%;border:0;display:block;background:#0E2A52}
+@media(max-width:700px){#note{text-align:left;flex-basis:100%}button{padding:0 10px}}
+</style></head><body>
+<header>
+<fieldset id="game"><legend>Game</legend><button type="button" data-v="hoop">Shot Range</button><button type="button" data-v="field">Set the Play</button></fieldset>
+<fieldset id="lv"><legend>Start at level</legend><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button></fieldset>
+<fieldset id="see"><legend>View</legend><button type="button" data-v="3d">3D</button><button type="button" data-v="flat">From above</button></fieldset>
+<p id="note" role="status">Preview only. Nothing here is saved to any class.</p>
+</header>
+<iframe id="f" title="The game"></iframe>
+<script type="module">
+// The two games exactly as a student gets them (solo.html), with this page standing in for the Student hub. Nothing leaves this page.
+const $ = (i) => document.getElementById(i), pick = { game: location.hash === "#set-the-play" ? "field" : "hoop", lv: "1", see: "3d" }, STD = { hoop: ["8.27", "8.28"], field: ["8.23", "8.22"] }; let n = 0, up = 0;
+const say = (x) => { $("note").textContent = x; };
+function start() {
+    for (const k in pick) for (const b of $(k).querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.v === pick[k]));
+    try { if (pick.see === "flat") localStorage.setItem("anchor-3d", "off"); else if (localStorage.getItem("anchor-3d") === "off") localStorage.removeItem("anchor-3d"); } catch (e) { /* no storage: 3D if the device can */ }
+    n++; $("f").src = "solo.html?" + n; say("Preview only. Nothing here is saved to any class."); const my = n; setTimeout(() => { if (my === n && up !== n) say("The game hasn't started here. Reload the page, or open it in Chrome."); }, 25000);
+}
+for (const k in pick) $(k).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { pick[k] = b.dataset.v; start(); } });
+addEventListener("message", (e) => {
+    if (e.source !== $("f").contentWindow || !e.data) return; const d = e.data;
+    if (d.t === "ready") { const std = STD[pick.game]; e.source.postMessage({ t: "begin", g: pick.game, key: "try" + n, nm: "You", lk: "s2h3c4e1m1t1u2b2v0f0w3a1k1g0x1", now: std, old: [], cl: Object.fromEntries(std.map((s) => [s, { lv: +pick.lv }])), sets: null, race: null }, self.origin === "null" ? "*" : self.origin); up = n; watch(n); }
+    else if (d.t === "round") say("The Arcade would save once here: " + d.r.r + " of " + d.r.n + " right on the first try, " + 5 * d.r.r + " XP.");
+    else if (d.t === "leave") start();
+});
+/** Says which picture this device got, and how smoothly it moved while a ball was flying. */
+async function watch(my) {
+    const w = $("f").contentWindow, doc = () => { try { return $("f").contentDocument; } catch (e) { return null; } }; for (let i = 0; i < 240 && my === n; i++) { const p = doc() && doc().querySelector(".parkg:not(.wait)"); if (p) { const flat = p.classList.contains("flat"); say(flat ? (pick.see === "flat" ? "Showing: from above." : "This device got the simpler picture, from above. Same math, same XP.") : "This device is showing 3D."); break; } await new Promise((r) => setTimeout(r, 250)); }
+    if (!doc()) return; let t0 = 0, k = 0, was = 0; const tick = (t) => { if (my !== n) return; const d = doc(), on = d && d.querySelector(".pkcard.off"); if (on) { if (!t0) { t0 = t; k = 0; } else k++; was = t; } else if (t0) { if (k > 20 && was > t0) say((d.querySelector(".parkg.flat") ? "From above" : "3D") + " on this device: " + Math.round((k * 1000) / (was - t0)) + " pictures a second on that play. 24 or more looks smooth."); t0 = 0; } w.requestAnimationFrame(tick); }; w.requestAnimationFrame(tick);
+}
+start();
+</script></body></html>

@@ -11,8 +11,8 @@
    the Remote work out the same score from the same list. Build Battle always goes last, because the teacher judges it.
    Tested by tools/arena/steadRounds.test.mjs.
 ========================================== */
-import * as BP from "./steadPrints.js?v=4";
-import * as BT from "./steadBattle.js?v=3";
+import * as BP from "./steadPrints.js?v=7";
+import * as BT from "./steadBattle.js?v=6";
 
 export const MOST = 4, WORTH = 100, AGAIN = 0.4;
 /** Each round's list is counted from its own place, so a save that comes in late is never taken for the next round's.

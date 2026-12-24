@@ -23,15 +23,17 @@
    Dec 23, Build Battle (war, js/steadRules.js): the teacher's theme, built with every block there is, and math rules to make true on
    the way. Nothing runs out, one tap digs, nothing has to be picked up. Everyone's island is sent once when time is up.
 ========================================== */
-import * as R from "./steadCore.js?v=7";
+import * as R from "./steadCore.js?v=10";
 import * as B from "./steadBlocks.js?v=2";
-import * as RD from "./steadRounds.js?v=2";
+import * as RD from "./steadRounds.js?v=5";
+import * as TE from "./steadTeach.js?v=4";
+import * as BP from "./steadPrints.js?v=7";
 import * as P from "./steadPlans.js?v=2";
 import * as Q from "./steadWalk.js?v=2";
 import * as Y from "./steadLife.js?v=2";
 import { soloGame, lineIcon } from "./soloGame.js?v=7";
-import { drafting } from "./steadDraft.js?v=5";
-import { ruling, colorsOf } from "./steadRules.js?v=4";
+import { drafting } from "./steadDraft.js?v=8";
+import { ruling, colorsOf } from "./steadRules.js?v=7";
 
 const { W, H, ID, BLOCKS, OPAQUE, SOLID, at, inside, MID, GROUND } = B, LAB = typeof window !== "undefined" && (!!window.__wickLab || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 const SLOTS = 8, REACH = 7, SEND_GAP = 60000, SLOP = 6, WATER = ID.water, LAYER = W * W, CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -68,7 +70,7 @@ export function mountStead(U, m0) {
     const nBlocks = (n) => n + (n === 1 ? " block" : " blocks");
     const G = soloGame(U, m0, {
         key: "stead", rules: R, root,
-        words: { loading: "Finding your island…", back: war ? () => "Keep building" : (s) => (s.cr && s.cr.length ? "Open your crate" : "Keep building"), backTip: "Back to your island", right: (r) => (S().md === "plan" ? "Right! +" + nBlocks(r.add) : S().of ? (r.pts ? "Right! +" + r.pts + " points, and a crate is on its way" : "Right! That one was extra. A crate is on its way") : "Right! A crate of " + r.add + " blocks is on its way"), streak: (n) => n + " in a row: a bigger crate", lost: "Keep building. Your island is safe on this Chromebook.", over: "Time!", overSub: m0.rd && m0.rd.i < m0.rd.n - 1 ? "Adding up this round…" : alone ? "Adding up everyone's blocks…" : "Your island is on its way to your teacher." },
+        words: { loading: U.trial ? "Getting your blueprint…" : "Finding your island…", back: war ? () => "Keep building" : (s) => (s.cr && s.cr.length ? "Open your crate" : "Keep building"), backTip: "Back to your island", right: (r) => (S().md === "plan" ? "Right! +" + nBlocks(r.add) : S().of ? (r.pts ? "Right! +" + r.pts + " points, and a crate is on its way" : "Right! That one was extra. A crate is on its way") : "Right! A crate of " + r.add + " blocks is on its way"), streak: (n) => n + " in a row: a bigger crate", lost: "Keep building. Your island is safe on this Chromebook.", over: "Time!", overSub: m0.rd && m0.rd.i < m0.rd.n - 1 ? "Adding up this round…" : alone ? "Adding up everyone's blocks…" : "Your island is on its way to your teacher." },
         flush() { if (bp) bp.keep(); if (S().md === "plan" && plan && lap === S().lap) { const n = Math.min(done(), S().bl); if (n > S().pd) G.happen(["p", n]); } },
         reset() { G.extra.b = ""; G.extra.w = G.extra.bq = null; begin(); }, opened() { quiet(); hud(); }, closed() { last = 0; focus(); hud(); if (S().cr && S().cr.length && !told.crate) { told.crate = 1; } },
         answered(r) { if (r.ok) { if (r.gift) gift(r.gift); bump(cratesChip); } paint(); }, finish() { quiet(); closePane(); if (life) life.gather(); save3(); U.sfx("start"); if (document.pointerLockElement === canvas) document.exitPointerLock(); },
@@ -81,7 +83,7 @@ export function mountStead(U, m0) {
     const chip = (k, name, cls) => { const c = el("span", "wkchip " + (cls || "")), b = el("b", null, "0"); c.append(icon(k), b); c.title = name; c.setAttribute("role", "img"); c.val = b; c.named = name; return c; };
     const top = el("div", "wkbar"), mine = el("div", "wkglass wkmine"), cratesChip = chip(prints || war ? "sheet" : "crate", war ? "Math rules met" : prints ? "Blueprints built" : plain ? "Crates to open" : "Blocks to place", "sp"), giftT = el("span", "sdgift"); mine.append(cratesChip, giftT);
     const val = el("div", "wkglass wkval"), vt = el("span", "wkvt", ""), track = el("i", "wktrack"), fill = el("i", "wkfill"); track.append(fill); val.append(icon(war ? "star" : plain ? "tower" : "fill"), vt, track); if (war) { track.hidden = true; val.classList.add("sdtheme"); }
-    const side = el("div", "wkglass wkside"), pts = el("span", "wkpts"), tm = el("span", "wktime"), tmb = el("b", null, ""); tm.append(icon("clock"), tmb); const snd = btn("wksnd", null, () => { U.store.set("mute", U.store.get("mute") === "1" ? "" : "1"); sound(); U.sfx("tap"); }); side.append(pts, tm, snd); if (U.leave) { const x = btn("wksnd", null, () => { save3(); U.leave(); }); x.append(icon("x")); x.title = "Back to the Arcade"; x.setAttribute("aria-label", "Back to the Arcade"); side.append(x); } top.append(mine, val, side);
+    const side = el("div", "wkglass wkside"), pts = el("span", "wkpts"), tm = el("span", "wktime"), tmb = el("b", null, ""); tm.append(icon("clock"), tmb); const snd = btn("wksnd", null, () => { U.store.set("mute", U.store.get("mute") === "1" ? "" : "1"); sound(); U.sfx("tap"); }); side.append(pts, tm, snd); if (U.leave) { const x = btn("wksnd", null, () => { save3(); U.leave(); }); x.append(icon("x")); x.title = "Back to the Arcade"; x.setAttribute("aria-label", "Back to the Arcade"); side.append(x); } if (U.trial) { root.classList.add("trial"); top.append(el("div", "wkglass sdtry", "Your turn. No points.")); } top.append(mine, val, side);
     const foot = el("div", "wkfoot sdfoot"), hint = el("div", "wkhint"), acts = el("div", "sdacts"), ask = btn("pbtn go wkact", null, () => G.open()), openB = btn("pbtn go wkact sdopen", null, () => openCrate()), show = btn("pbtn ghost wkact sdshow", null, () => sendIt()); hint.setAttribute("role", "status");
     ask.append(icon("ask"), el("span", null, plain ? "Answer for a crate" : "Answer for blocks"), el("kbd", null, "E")); openB.append(icon("crate"), el("span", null, "Open crate"), el("kbd", null, "O")); show.append(icon("send"), el("span", null, war ? "I'm finished" : "Show the class")); show.title = war ? "Tell your teacher you're finished. You can still change things until time is up." : "Send your island to your teacher, who can put it on the board"; acts.append(openB, ask, show);
     const belt = el("div", "wkglass sdbelt"); belt.setAttribute("role", "toolbar"); belt.setAttribute("aria-label", "What's in your hand"); foot.append(hint, acts, belt); if (prints) root.append(hint);
@@ -365,8 +367,17 @@ export function mountStead(U, m0) {
     }, () => G.shade("The island didn't load.", "Check the Wi-Fi, then reload. Your blocks are saved.", btn("pbtn go", "Reload", () => location.reload())));
     const dead2 = () => G.shade("The picture stopped.", "Reload to carry on. Your island is saved.", btn("pbtn go", "Reload", () => location.reload()));
     const api = {
-        el: root, view: (v) => { G.view(v); }, look() { if (tour) return; tour = true; tourAt = t; root.classList.add("tour"); if (view && bp) view.cam.clearViewOffset(); }, state: () => ({ S: S() }), debug: { G, B, get a() { return a; }, get me() { return me; }, get view() { return view; }, get aim() { return aim; }, get plan() { return plan; }, get bp() { return bp; }, get rl() { return rl; }, stand, bpreset() { begin(); relight(); stand(""); paint(); }, get life() { return life; }, get things() { return things; }, get mine() { return crk; }, held, hew, toss, undoOne, frame, planned, lay, putAll, use, take, find, pick, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("x" in o) { me.x = o.x; me.y = o.y; me.z = o.z; me.vy = 0; } if ("fly" in o) me.fly = o.fly; if ("third" in o) setThird(o.third); }, relight: changedNow, now: () => ({ running, told, under: wasUnder, slot, bar, tool, mirror, corner, foot2, stage, yaw, pitch, crate: crate && crate.position.toArray(), pets: pets.length, waiting: waiting.length }) },
+        el: root, view: (v) => { G.view(v); }, owed: () => G.list.length > 0, look() { if (tour) return; tour = true; tourAt = t; root.classList.add("tour"); if (view && bp) view.cam.clearViewOffset(); }, state: () => ({ S: S() }), debug: { G, B, get a() { return a; }, get me() { return me; }, get view() { return view; }, get aim() { return aim; }, get plan() { return plan; }, get bp() { return bp; }, get rl() { return rl; }, stand, bpreset() { begin(); relight(); stand(""); paint(); }, get life() { return life; }, get things() { return things; }, get mine() { return crk; }, held, hew, toss, undoOne, frame, planned, lay, putAll, use, take, find, pick, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("x" in o) { me.x = o.x; me.y = o.y; me.z = o.z; me.vy = 0; } if ("fly" in o) me.fly = o.fly; if ("third" in o) setThird(o.third); }, relight: changedNow, now: () => ({ running, told, under: wasUnder, slot, bar, tool, mirror, corner, foot2, stage, yaw, pitch, crate: crate && crate.position.toArray(), pets: pets.length, waiting: waiting.length }) },
         stop() { if (dead) return; save3(); if (a && (S().md === "free" || war) && B.changed(a, S().sd, stage)) mineNow = B.write(a, S().sd, stage); dead = true; if (raf) cancelAnimationFrame(raf); if (ro) ro.disconnect(); if (document.pointerLockElement === canvas) document.exitPointerLock(); document.removeEventListener("keydown", onKey); document.removeEventListener("keyup", offKey); window.removeEventListener("blur", onBlur); document.removeEventListener("pointerlockchange", onLock); G.stop(); if (bp) bp.stop(); if (rl) rl.stop(); if (things) things.stop(); if (view) view.stop(); root.remove(); },
     };
     if (LAB) root.stead = api; return api;
+}
+
+/** Everyone tries one (js/steadTeach.js): a single blueprint with this student's own numbers, after the class went over one together. It is
+    the same page and the same tools with a stand-in game behind it, so nothing here can touch the real game's points or its answers.
+    ty: what the room says. tell(how, text): each check, small enough to send. how: 1 right, 2 right the second time, 3 missed once, 4 missed twice. */
+export function mountTry(U, m, ty, tell) {
+    const [k, lv, sd] = TE.ownTask(ty, m.no), wk = Object.assign(R.fresh(0, sd, { md: "print", ks: [k], lv: [lv] }), { tk: [0, lv, sd] }), me = { no: m.no, nm: m.nm, lk: m.lk, qs: [], wk, rn: "try" + ty.e, status: "play" }, name = (n) => (n === "mute" ? n : "try-" + n);
+    return mountStead(Object.assign({}, U, { trial: true, ST: { code: U.ST.code, step: "play", me, room: { snd: !(U.ST.room && U.ST.room.snd === false) } }, board: null, clock: null, leave: null, race: null, send: async () => true,
+        store: { get: (n) => U.store.get(name(n)), set: (n, v) => U.store.set(name(n), v) }, answered(q, ok, b) { const h = ok ? (b.first ? 1 : 2) : b.first ? 3 : 4; tell(h, TE.pack(h, b.r, BP.inWords(b.t, b.r))); return null; } }), me);
 }

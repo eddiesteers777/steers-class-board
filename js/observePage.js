@@ -6,7 +6,8 @@
    Reads observe/{link}. Writes only observe/{link}/o/{this guest}. Rules: js/observeCore.js and firestore.rules.
 ========================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { signInAnonymously, onAuthStateChanged, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { startAuth } from "./authKeep.js?v=2";
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as K from "./captureCore.js?v=3";
@@ -18,7 +19,7 @@ import { makeCapture } from "./evidenceCapture.js?v=3";
 const $ = (id) => document.getElementById(id), status = (t, s) => { const n = $("status"); if (n.textContent !== t) n.textContent = t; n.dataset.state = s || "wait"; };
 function stopPage(title, why) { $("obTitle").textContent = title; $("obSub").textContent = why; $("out").replaceChildren(); document.body.classList.remove("evRun"); status("Not connected", "bad"); }
 
-const app = initializeApp(firebaseConfig, "play"), auth = getAuth(app);
+const app = initializeApp(firebaseConfig, "play"), auth = startAuth(app);
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
 const db = initializeFirestore(app, apple ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing with the emulators only
@@ -27,7 +28,6 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing w
         if (sessionStorage.getItem("anchorboard-emu")) { connectFirestoreEmulator(db, "127.0.0.1", 8080); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
     } catch { /* storage blocked */ }
 }
-setPersistence(auth, browserLocalPersistence).catch(() => {});
 async function guest() {
     await new Promise((r) => { const u = onAuthStateChanged(auth, () => { setTimeout(() => u(), 0); r(); }); });
     return (auth.currentUser || (await signInAnonymously(auth)).user).uid;
