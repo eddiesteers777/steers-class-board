@@ -15,7 +15,7 @@
 ========================================== */
 import { X, Z, EAST, WALL, W, ROOMS } from "./hallStops.js?v=13";
 import { stride } from "./hallKit.js?v=5";
-import { joined, WALLS, POSTS, YARDS, PLAY, STAND, above } from "./parkMap.js?v=5";
+import { joined, WALLS, POSTS, YARDS, PLAY, STAND, above } from "./parkMap.js?v=7";
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ---------- the lobby: a room with a bowed front. You start looking out of the front, toward the harbor, so what is on your right inside is to the west outside ---------- */
@@ -97,7 +97,7 @@ export const TOWN = [
 ];
 ROOMS.town.stops.splice(0, 99, ...TOWN);   // js/hallStops.js stop("in"), stop("ferry") ... find them from now on
 /** The view from over a park game's court, looking north, on the hall's map (js/hall3d.js flies up to it from the stand as the game opens). */
-export const overCourt = (id, aspect) => { const v = above(id, aspect), [x, z] = toHall(v.x, v.z); return { x, z, y: v.y, yaw: toHallYaw(0) * D2R, pitch: -v.down, fov: v.fov, sx: v.sx, sy: v.sy }; };
+export const overCourt = (id, aspect) => { const v = above(id, aspect), [x, z] = toHall(v.x, v.z); return { x, z, y: v.y, yaw: toHallYaw(v.yaw) * D2R, pitch: -v.down, fov: v.fov, sx: v.sx, sy: v.sy }; };
 /** Where you stand when you come off the ferry, and which way you look (town). */
 export const LANDED = { x: 0, z: BERTH.z - 60, yaw: 180 };
 

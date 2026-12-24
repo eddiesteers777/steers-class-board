@@ -8,8 +8,9 @@
      SHOWS[g](c) -> { set(), act(a, values), ticks() }     c: what js/parkPlay.js hands over (stage(), t(), who, tag, untag, tween, wait, jogTo, draw, sfx, chart(svg), names...)
      chartOf(t, { mine, truth, upto }) -> an SVG: meters by seconds.     tableOf(t) -> rows for the card.
 ========================================== */
-import { LANE, TRACK_M } from "./parkMore.js?v=4";
+import { LANE, TRACK_M } from "./parkMore.js?v=6";
 import * as H from "./parkShapes.js?v=3";
+import { serve, stripe } from "./parkShots.js?v=3";   // Thread the Serve and Stripe Pass
 const AMB = "#F2B33D", SKY = "#9BD6FF", WHITE = "#FFFFFF", RED = "#E2584C", TAPE = "#2F7FD6", PAINT = "#E9A92F", INK = "#0E2756", clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, num = (v) => (v < 0 ? "−" + -v : String(v));
 const LIGHT = LANE - 0.62, last = (l) => l[l.length - 1];
 
@@ -24,7 +25,7 @@ export function chartOf(t, o = {}) {
     shown.forEach(([x, y]) => l.push('<circle cx="' + X(x) + '" cy="' + V(y) + '" r="5" fill="#2B5BA8" stroke="#fff" stroke-width="1.6"/>'));
     return '<svg viewBox="0 0 ' + W + " " + HT + '" role="img" aria-label="' + (o.label || "A graph of meters by seconds.") + '" font-family="inherit" font-size="12" font-weight="700" fill="' + INK + '"><rect width="' + W + '" height="' + HT + '" rx="10" fill="#fff"/>' + l.join("") + '<text x="' + (PL + (W - PL - PR) / 2) + '" y="' + (HT - 5) + '" text-anchor="middle">Seconds</text><text transform="translate(10 ' + (PT + (HT - PT - PB) / 2) + ') rotate(-90)" text-anchor="middle">Meters</text></svg>';
 }
-export const tableOf = (t) => [["Seconds", ...t.table.map((p) => p[0])], ["Meters", ...t.table.map((p) => p[1])]];
+export const tableOf = (t) => [[(t.heads || ["Seconds"])[0], ...t.table.map((p) => p[0])], [(t.heads || ["", "Meters"])[1], ...t.table.map((p) => p[1])]];
 
 function pace(c) {
     const at = (r, x) => r[0] * x + r[1], on = (d) => [clamp(d, -1.3, TRACK_M + 0.9), LIGHT], photo = ([x, d]) => x + " s: " + d + " m";
@@ -69,4 +70,4 @@ function key(c) {
     }
     return { set, act, ticks() {} };
 }
-export const SHOWS = { pace, key };
+export const SHOWS = { pace, key, serve, stripe };

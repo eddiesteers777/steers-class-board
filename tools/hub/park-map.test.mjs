@@ -30,6 +30,13 @@ t("a student can walk from the square to every place and to the lookout, never t
         near(was[0], g[0], 30); near(was[1], g[1], 30);
     }
 });
+t("every game's stand is clear of the goals, the nets and the benches, and nothing is between it and the student reading it", () => {
+    for (const p of P.PLAY) {
+        const a = (p.yaw * Math.PI) / 180, s = Math.sin(a), c = Math.cos(a), pts = []; for (let u = -P.STAND.w / 2 - 12; u <= P.STAND.w / 2 + 12; u += 6) for (let v = 0; v <= P.STAND.at; v += 6) if (Math.abs(u) <= (P.STAND.w / 2 + 12) * (1 - v / P.STAND.at) + 14) pts.push([p.x + u * c + v * s, p.z - u * s + v * c]);   // from the whole board to the student's two eyes
+        for (const [x, z] of pts) { for (const w of P.WALLS) assert.ok(!inBox(w, x, z, 4), p.id + ": something stands at " + [x, z].map(Math.round)); for (const [a0, b0, r] of P.POSTS) if (r !== 17) assert.ok(Math.hypot(x - a0, z - b0) > r, p.id + ": a post at " + [a0, b0].map(Math.round)); for (const h of HOUSES) assert.ok(!inBox(h, x, z, 4), p.id); }
+        assert.ok(L.open(...M.toHall(p.x + s * P.STAND.at, p.z + c * P.STAND.at)), "nowhere to stand to read " + p.id); for (const q of P.PLAY) if (q !== p) assert.ok(Math.hypot(q.x - p.x, q.z - p.z) > P.STAND.w + 30, p.id + " and " + q.id);
+    }
+});
 t("both lanes are open all the way: nothing stands where they walk", () => { for (const l of P.LANES) for (let z = l.z1 - 10; z > l.z0; z -= 10) { let free = 0; for (let x = l.x - l.w + 8; x < l.x + l.w; x += 6) if (L.open(...M.toHall(x, z))) free += 6; assert.ok(free >= 54, "only " + free + " wide at " + z); } });
 t("wherever they walk in the park they stay on land and out of the walls", () => { for (let k = 0; k < 900; k++) { const p = L.stand(...M.toHall((rnd() - 0.5) * 4200, -300 - rnd() * 2700)), [x, z] = M.toTown(p.x, p.z); assert.ok(M.landD(x, z) < 0, "in the water at " + [x, z]); for (const h of HOUSES) assert.ok(!inBox(h, x, z, -1)); for (const w of P.WALLS) assert.ok(!inBox(w, x, z, -1), "inside a wall at " + [Math.round(x), Math.round(z)]); } });
 

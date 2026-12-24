@@ -59,6 +59,8 @@ export const SOLO = {
     hoop: park("hoop", { t: "Shot Range", c: "#FF9F4A", d: "Work out how far the shot is. The ball flies exactly as far as you say.", only: ["8.27", "8.28"] }),
     field: park("field", { t: "Set the Play", c: "#46D08A", d: "Slide, flip, turn and grow the play. Send each runner to the right spot.", only: ["8.23", "8.22"] }),
     pace: park("pace", { t: "Pace Light", c: "#E2705C", d: "Work out how fast the runner goes and where they started. The lights run by your rule.", only: ["8.16"] }),
+    serve: park("serve", { t: "Thread the Serve", c: "#FFD98A", d: "Use the rule to work out how high the ball is. The hoop goes exactly as high as you say.", only: ["8.14"] }),
+    stripe: park("stripe", { t: "Stripe Pass", c: "#7FD8FF", d: "Work out the missing angle. The ball leaves at exactly the angle you say.", only: ["8.25", "7.21"] }),
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
     /* The Game Table (Dec 24 2026; Eddie: "Let's rename that room and add real board games"; "chess or checkers. Board games on another table and cards"): js/tableGames.js has the rules,
        js/tableCore.js how right answers earn turns. turns: it goes move by move, so a room is for two, and a move goes out as soon as it is made (js/hubSolo.js). */
@@ -88,7 +90,7 @@ function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
     return Object.assign({
         park: true, tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
-        load: () => Promise.all([import("./parkMath.js?v=7"), import("./parkPlay.js?v=9")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        load: () => Promise.all([import("./parkMath.js?v=9"), import("./parkPlay.js?v=11")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
         /** What this class can play: one line of questions for each kind of problem, or null. */
         built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
         fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },

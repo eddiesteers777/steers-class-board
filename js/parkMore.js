@@ -14,10 +14,10 @@
 import { rnd } from "./arenaCore.js?v=8";
 export const TRACK_M = 25, LANE = -0.61, PI = 3.14;
 const MATES = ["Kai", "Mina", "Omar", "Theo", "Ana", "Ivy", "Leo", "Nia"];
-const num = (n) => (n < 0 ? "−" + -n : String(n)), ri = (o, a, b) => a + Math.floor(rnd(o) * (b - a + 1)), one = (o, l) => l[Math.floor(rnd(o) * l.length)], r2 = (v) => Math.round(v * 1e4 + 1e-7) / 1e4;
-const U1 = (n, w) => num(n) + " " + w + (Math.abs(n) === 1 ? "" : "s"), M = (n) => U1(n, "meter"), S = (n) => U1(n, "second"), SQM = (n) => num(n) + " square meter" + (n === 1 ? "" : "s");
+export const num = (n) => (n < 0 ? "−" + -n : String(n)), ri = (o, a, b) => a + Math.floor(rnd(o) * (b - a + 1)), one = (o, l) => l[Math.floor(rnd(o) * l.length)], r2 = (v) => Math.round(v * 1e4 + 1e-7) / 1e4;
+export const U1 = (n, w) => num(n) + " " + w + (Math.abs(n) === 1 ? "" : "s"), M = (n) => U1(n, "meter"), S = (n) => U1(n, "second"), SQM = (n) => num(n) + " square meter" + (n === 1 ? "" : "s");
 /** Slips that would come out right say nothing, and neither does the same number twice. */
-const tidy = (l, want) => { const seen = new Set(); return l.filter(([v, , i = 0]) => { const k = i + ":" + r2(v), ok = isFinite(v) && Math.abs(v - want[i]) > 0.006 && !seen.has(k); seen.add(k); return ok; }).map(([v, s, i = 0]) => [r2(v), s, i]); };
+export const tidy = (l, want) => { const seen = new Set(); return l.filter(([v, , i = 0]) => { const k = i + ":" + r2(v), ok = isFinite(v) && Math.abs(v - want[i]) > 0.006 && !seen.has(k); seen.add(k); return ok; }).map(([v, s, i = 0]) => [r2(v), s, i]); };
 
 /* ---------- Pace Light ---------- */
 const at = ([m, b], x) => m * x + b, ruleOf = ([m, b]) => "y = " + num(m) + "x" + (b ? (b < 0 ? " − " + -b : " + " + b) : ""), FIT = (d) => d >= 1 && d <= TRACK_M - 1;
@@ -64,8 +64,8 @@ const PACE = {
     } },
 };
 /** "3", "2.5", "5/2", "3x" for the number with x -> a number, or null. */
-function plain(x, i = 1) { const t = String(x == null ? "" : x).replace(/[\s,]/g, "").replace(/[−–]/g, "-").replace(i ? /$^/ : /x$/i, ""); let m; if (/^-?(\d{1,4}(\.\d{0,4})?|\.\d{1,4})$/.test(t)) return +t; if ((m = /^(-?\d{1,4})\/(\d{1,3})$/.exec(t)) && +m[2]) return m[1] / m[2]; return null; }
-const no = (say, bad) => ({ ok: false, say, ...(bad != null && { bad }) }), nudge = (say) => ({ ok: false, nudge: true, say });
+export function plain(x, i = 1) { const t = String(x == null ? "" : x).replace(/[\s,]/g, "").replace(/[−–]/g, "-").replace(i ? /$^/ : /x$/i, ""); let m; if (/^-?(\d{1,4}(\.\d{0,4})?|\.\d{1,4})$/.test(t)) return +t; if ((m = /^(-?\d{1,4})\/(\d{1,3})$/.exec(t)) && +m[2]) return m[1] / m[2]; return null; }
+export const no = (say, bad) => ({ ok: false, say, ...(bad != null && { bad }) }), nudge = (say) => ({ ok: false, nudge: true, say });
 function judgePace(t, r) {
     const p = String(r).split(","), a = p.map((x, i) => plain(x, i)); if (p.length !== t.boxes.length || a.some((x) => x == null)) return nudge(t.boxes.length > 2 ? "Fill in all three first." : "Fill in both numbers first."); const w = t.want.split(",").map(Number), hit = a.map((x, i) => Math.abs(x - w[i]) < 1e-9); if (hit.every(Boolean)) return { ok: true, say: "" };
     const said = (i) => (t.slips.find(([v, , j]) => j === i && Math.abs(v - a[i]) < 0.006) || [])[1], [m, b] = a, off = t.seen.find(([x, d]) => Math.abs(m * x + b - d) > 1e-9), meet = () => "At " + S(off[0]) + " your light is at " + M(r2(Math.round((m * off[0] + b) * 10) / 10)) + ". " + t.who + " was at " + num(off[1]) + ".";
