@@ -30,7 +30,7 @@ import { BAYS, LOBBY, COLUMNS, SIDE, CORNER, outside } from "./townMap.js?v=1";
 import { VIEW, SUNWAY, townShape, sunOn } from "./lobbyView.js?v=1";
 import { makeDesk } from "./lobbyDesk.js?v=1";
 import { paintAgenda, AW, AH } from "./lobbyBoard.js?v=1";
-const { rgb, tint, light, dark, tube, lathe, mul, merge, D2R, TAU, smooth, clamp } = G;
+const { rgb, tint, light, dark, tube, lathe, mul, merge, D2R, TAU, smooth, clamp, mixN } = G;
 export { VIEW };
 const { HI, BACK } = LOBBY;
 /** The high strip of glass goes all along the front and the sides, and each window piece has a tall window in its middle: from, to, how wide (js/townLobby.js has the same three from outside). */
@@ -114,7 +114,9 @@ export async function openLobby(canvas, o) {
     await breathe();
 
     /* ---------- the ceiling: beams from over your head to where the pieces of the front meet, where the columns stand outside, and the lamps you can see from the square ---------- */
-    { const R1 = LOBBY.R + 20; for (let i = -17; i <= 17; i++) { const a = i * 5.6 * D2R, b = (i + 1) * 5.6 * D2R, q = flat(), P = (t, r) => [Math.sin(t) * r, HI - 1, -Math.cos(t) * r]; q.quad(P(a, 12), P(b, 12), P(b, R1), P(a, R1), [mul(wood, 0.34 + 0.07 * (i & 1)), mul(wood, 0.34 + 0.07 * (i & 1)), mul(wood, 0.22), mul(wood, 0.22)], { out: [0, -1, 0] }); put("glow", q); } { const q = flat(); q.quad([-SIDE - 9, HI - 1.2, BACK + 9], [SIDE + 9, HI - 1.2, BACK + 9], [SIDE + 9, HI - 1.2, 0], [-SIDE - 9, HI - 1.2, 0], mul(wood, 0.3), { out: [0, -1, 0] }); put("glow", q); }
+    // honey squares, warm in the middle, as you see it through the glass from the square: each a frame with a panel in it
+    { const R1 = LOBBY.R + 20, frame = rgb("#B98A50"), panel = rgb("#8E5A2A"), lit = rgb("#C98A42"), coffer = (c, y = HI - 1) => { const q = flat(), m = [0, 1].map((k) => c.reduce((n, p) => n + p[k], 0) / 4), at = (p, k, d) => [mixN(m[0], p[0], k), y - d, mixN(m[1], p[1], k)], ring = (a, da, b, db, co) => { for (let k = 0; k < 4; k++) { const e = c[k], f = c[(k + 1) % 4]; q.quad(at(e, a, da), at(f, a, da), at(f, b, db), at(e, b, db), co, { out: [0, -1, 0] }); } }; ring(1, 0, 0.84, 0, mul(frame, 0.72)); ring(0.84, 0, 0.76, 0.3, mul(panel, 0.5)); ring(0.76, 0.3, 0.02, 0.3, [mul(panel, 0.8), mul(panel, 0.8), mul(lit, 0.86), mul(lit, 0.86)]); put("glow", q); };
+        const W = 7.5, N = 26, P = (i, r) => { const t = (-N / 2 + i) * W * D2R; return [Math.sin(t) * r, -Math.cos(t) * r]; }, RR = [40, 150, 260, 370, 465, R1]; for (let i = 0; i < N; i++) for (let k = 0; k < RR.length - 1; k++) coffer([P(i, RR[k]), P(i + 1, RR[k]), P(i + 1, RR[k + 1]), P(i, RR[k + 1])]); for (let i = 0; i < 10; i++) for (let k = 0; k < 4; k++) { const x = (n) => -SIDE - 9 + ((2 * SIDE + 18) * n) / 10, z = (n) => ((BACK + 9) * n) / 4; coffer([[x(i), z(k)], [x(i + 1), z(k)], [x(i + 1), z(k + 1)], [x(i), z(k + 1)]], HI - 1.6); }
         for (const d of [...COLUMNS.at, 90, -90]) { const a = d * D2R, p = (r, y) => [Math.sin(a) * r, y, -Math.cos(a) * r], far = Math.min(LOBBY.R - 6, SIDE / Math.max(0.001, Math.abs(Math.sin(a)))); put("cloth", tube([p(40, HI - 8), p(far, HI - 8)], 7, mul(wood, 1.05), { nu: 4, nv: 6 })); put("glow", tube([p(150, HI - 16), p(far - 40, HI - 16)], 1.1, mul(C.lt, 0.7), { nu: 5, nv: 1 })); }
         for (const x of [-250, 0, 250]) put("cloth", tube([[x, HI - 8, 40], [x, HI - 8, BACK]], 7, mul(wood, 1.05), { nu: 4, nv: 4 }));
         for (const [r, c, y] of [[96, C.am, 322], [58, C.lt, 337]]) { put("gloss", G.ring([0, y + 3, 0], G.WORLD, r, 6, navy, { nu: 7, nv: 48 })); put("glow", G.ring([0, y - 3.4, 0], G.WORLD, r, 2.6, light(c, 0.35), { nu: 6, nv: 48 })); lamps.push({ o: [0, y - 10, 0], R: r, c, r: 60, k: 0.9 }); } for (let i = 0; i < 4; i++) { const a = ((i + 0.5) * TAU) / 4; put("metal", tube([[Math.sin(a) * 96, 325, Math.cos(a) * 96], [Math.sin(a) * 40, HI, Math.cos(a) * 40]], 0.9, steel, { nu: 5, nv: 1 })); }
