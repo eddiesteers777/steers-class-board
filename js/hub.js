@@ -892,7 +892,7 @@ async function signOut() {
     const sv = saved.get(); saved.drop();
     if (S.studio) S.studio.close(false, true);
     C3.closeRoom(); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop();
-    Object.assign(S, { step: "load", teach: false, mode: "code", nm: "", items: [], msg: "", made: false, me: null, view: "lobby", ag: null, seen: "", lv: null, clsGame: false, hallAt: "", heroEl: null, heroLk: null, pvLk: "", pvBack: false, arcade: null, arcadeFor: "", tk: null }); if (S.store) S.store.close(); setStyle(null); draw();
+    Object.assign(S, { step: "load", teach: false, mode: "code", nm: "", items: [], msg: "", made: false, me: null, view: "lobby", ag: null, bl: null, blAsk: 0, seen: "", lv: null, clsGame: false, hallAt: "", heroEl: null, heroLk: null, pvLk: "", pvBack: false, arcade: null, arcadeFor: "", tk: null }); if (S.store) S.store.close(); setStyle(null); draw();
     if (sv) call({ op: "out", s: sv.s }).catch(() => {});
     try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }
     draw();
