@@ -13,9 +13,9 @@
    lighthouse at 0, 0: fromPath() and toPath(). Directions: a yaw y in degrees looks along (sin y, cos y) on its own map; toHallYaw() turns the town's into the hall's.
    A student stands 97 tall.
 ========================================== */
-import { X, Z, EAST, WALL, W, ROOMS } from "./hallStops.js?v=8";
+import { X, Z, EAST, WALL, W, ROOMS } from "./hallStops.js?v=9";
 import { stride } from "./hallKit.js?v=5";
-import { joined, WALLS, POSTS, YARDS } from "./parkMap.js?v=2";
+import { joined, WALLS, POSTS, YARDS } from "./parkMap.js?v=3";
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ---------- the lobby: a room with a bowed front. You start looking out of the front, toward the harbor, so what is on your right inside is to the west outside ---------- */

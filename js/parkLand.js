@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the ground between the places of Harbor Park (Dec 24 2026, QUEUE 375): the two lanes past the lobby with their tall fences, the walks, the gate, the
+   Anchor Board — the ground between the places of Harbor Park (Dec 24 2026, QUEUE 376): the two lanes past the lobby with their tall fences, the walks, the gate, the
    lookout, signs, lamps and what grows. Made with the town's own makers (js/townKit.js); every number is js/parkMap.js's. The six places: js/parkPlace.js, js/parkCourts.js.
      laneArt(names), lanes(k, uv)     what can be seen from the square: goes into the town's own shapes (js/townSquare.js)
      leaves()                         the four leaves of the two low lane gates, shut until the park stands: [{ x, z, turn (how far each swings, degrees), kit }]
@@ -8,9 +8,9 @@
      sign(k, uv, x, z, yaw, w, y)     a name on two posts, the same on both sides
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell } from "./coastSkin.js?v=3";
-import { kit, into, pic, signArt, marquee, lampPost, bench, flagpole, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, WARM } from "./townKit.js?v=2";
-import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, placeOf, from, taken } from "./parkMap.js?v=2";
+import { flat, tube, lathe, ell } from "./coastSkin.js?v=4";
+import { kit, into, pic, signArt, marquee, lampPost, bench, flagpole, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, WARM } from "./townKit.js?v=3";
+import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, placeOf, from, taken } from "./parkMap.js?v=3";
 const { rgb, tint, mul, turned, WORLD, D2R, mixN } = G, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LEAF = rgb("#39532B");
 
 /* ---------- cut stone in rows, like the town's (js/townSquare.js slab()), from (x0, z0) to (x1, z1) ---------- */

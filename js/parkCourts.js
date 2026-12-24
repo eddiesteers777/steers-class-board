@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — four of Harbor Park's places (Dec 24 2026, QUEUE 375): sand volleyball, tennis, a baseball diamond and a straight of a track. From the approved mock-ups
+   Anchor Board — four of Harbor Park's places (Dec 24 2026, QUEUE 376): sand volleyball, tennis, a baseball diamond and a straight of a track. From the approved mock-ups
    (tools/hub/world-mock/courts/). Shapes only, each on its own map round its own 0, 0 (its middle; baseball: home plate): js/parkMap.js says where it stands, how far it is
    turned, and every size. Every line keeps its sport's real shape at one scale; nets, bases and posts are the students' size. The other two: js/parkPlace.js.
      COURTS: { volley, tennis, baseball, track }   each a list of small steps f(k, uv) that build it into a js/townKit.js kit, so the page can breathe between them
@@ -7,10 +7,10 @@
      steps(), shelter()                            benches and a team shelter, for the soccer field too
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, ground } from "./coastSkin.js?v=3";
-import { kit, into, pic, signArt, bench, WHITE, STONE, NAVY, IRON, CEDAR, dice, timber } from "./townKit.js?v=2";
-import { paintLine } from "./parkPlace.js?v=5";
-import { REAL, SHORT, SCALE, BODY, BODY_FT, VOLLEY, TENNIS, DIAMOND, TRACK, placeOf } from "./parkMap.js?v=2";
+import { flat, tube, lathe, ell, ring, ground } from "./coastSkin.js?v=4";
+import { kit, into, pic, signArt, bench, WHITE, STONE, NAVY, IRON, CEDAR, dice, timber } from "./townKit.js?v=3";
+import { paintLine } from "./parkPlace.js?v=6";
+import { REAL, SHORT, SCALE, BODY, BODY_FT, VOLLEY, TENNIS, DIAMOND, TRACK, placeOf } from "./parkMap.js?v=3";
 const { rgb, mul, turned, WORLD, TAU, D2R } = G;
 const LINE = rgb("#F6F4EC"), GOLDC = rgb("#E7A92F"), NV = mul(NAVY, 0.85), GRAY = rgb("#C9D1DA"), CLAY = rgb("#C87A50"), BRICK = rgb("#BE6148"), GRASS = [rgb("#6FA648"), rgb("#558C36")], EDGE = rgb("#5B9040");
 

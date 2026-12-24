@@ -1,13 +1,13 @@
 /* ==========================================
-   Anchor Board — two sets of shadows in one light (Dec 24 2026, QUEUE 375). Behind the town stands Harbor Park (js/parkMap.js), and the sun is low behind the town: with one
+   Anchor Board — two sets of shadows in one light (Dec 24 2026, QUEUE 376). Behind the town stands Harbor Park (js/parkMap.js), and the sun is low behind the town: with one
    map of shadows every court would lie in the shade of the lobby or the Wardrobe. So the ground north of parkMap's LINE looks its shadows up in a map of its own, drawn when
    the park is ready (js/park3d.js). Until then it lies in the sun.
      SUNNY2                the same two questions as js/coastLight.js SUNNY (sunAt, skyOn), asked of the map for where the point is
      second(T, M) -> { own, use(set), end() }   the second map's uniforms: put own into the light (Object.assign(A, own)) before any material is made. use(): what bake() drew
 ========================================== */
-import { SUNNY } from "./coastLight.js?v=3";
-import { toHall } from "./townMap.js?v=2";
-import { SIDE_X, LINE } from "./parkMap.js?v=2";
+import { SUNNY } from "./coastLight.js?v=4";
+import { toHall } from "./townMap.js?v=3";
+import { SIDE_X, LINE } from "./parkMap.js?v=3";
 /** How wide the band is where the town's shade goes over into the park's sun. */
 const FADE = 190, F = (v) => Number(v).toFixed(2), [HX, HZ] = toHall(0, 0);   // the hall's x is HX - z, its z is x + HZ
 const one = (s, k) => s.replace(/\b(sunAt|skyOn)\b/g, "$1" + k), two = one(SUNNY.replace(/precision [^;]*;/, "").replace("uniform vec2 shS;", ""), "2").replace(/\b(shT|shM|shK|aoT|aoM)\b/g, "$12");

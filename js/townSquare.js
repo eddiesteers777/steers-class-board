@@ -11,13 +11,13 @@
    far(k) -> shape           the island as one light shape, for seeing the town from out at sea
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ground, bag, place } from "./coastSkin.js?v=3";
-import { boulder } from "./coastTower.js?v=5";
-import { lean, HALF, HIGH } from "./hallDoors.js?v=7";
-import { SQUARE, PAVED, PROMENADE, DOCK, ISLE, YARD, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX, BOWED, SIDE, FRONT, landD, townD, heightAt, outside } from "./townMap.js?v=2";
-import { LANES, WALKS, LOOKOUT, PLOTS, inPark, parkGround, taken } from "./parkMap.js?v=2";
-import { lanes, laneArt } from "./parkLand.js?v=2";
-import { kit, pic, signArt, lampPost, bench, bunting, bulbs, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, POST, FT } from "./townKit.js?v=2";
+import { flat, tube, lathe, ell, ground, bag, place } from "./coastSkin.js?v=4";
+import { boulder } from "./coastTower.js?v=6";
+import { lean, HALF, HIGH } from "./hallDoors.js?v=8";
+import { SQUARE, PAVED, PROMENADE, DOCK, ISLE, YARD, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX, BOWED, SIDE, FRONT, landD, townD, heightAt, outside } from "./townMap.js?v=3";
+import { LANES, WALKS, LOOKOUT, PLOTS, inPark, parkGround, taken } from "./parkMap.js?v=3";
+import { lanes, laneArt } from "./parkLand.js?v=3";
+import { kit, pic, signArt, lampPost, bench, bunting, bulbs, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, POST, FT } from "./townKit.js?v=3";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G;
 const LAWN = -1.2, SOIL = rgb("#4A3A28"), LEAF = rgb("#39532B"), P = SQUARE;
 

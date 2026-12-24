@@ -26,7 +26,7 @@ test("left to right the bays are the doors as the page has them, and each opens 
     for (const b of M.BAYS) { const [x, z] = M.lobbyToTown(b.x, b.z), [q, r] = M.townToLobby(x, z); near(q, b.x, 1e-6); near(r, b.z, 1e-6); }
 });
 test("the room reads the map, not numbers of its own", () => {
-    const s = src("lobbyRoom.js"); assert.match(s, /townMap\.js\?v=1/); assert.match(s, /for \(const b of BAYS\)/); for (const w of ["size", "look", "through", "enter", "set", "spots", "end"]) assert.match(s, new RegExp("return \\{[^}]*\\b" + w + "\\b"));
+    const s = src("lobbyRoom.js"); assert.match(s, /townMap\.js\?v=\d+/); assert.match(s, /for \(const b of BAYS\)/); for (const w of ["size", "look", "through", "enter", "set", "spots", "end"]) assert.match(s, new RegExp("return \\{[^}]*\\b" + w + "\\b"));
 });
 test("each file is asked for by one number, and nothing in here belongs to one teacher or one school", () => {
     const all = fs.readdirSync(ROOT + "/js").filter((f) => /\.js$/.test(f)).map((f) => [f, src(f)]);

@@ -15,10 +15,10 @@
      far() -> shape                   all of it in one very light shape, for seeing the town from out at sea
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, place, bag } from "./coastSkin.js?v=3";
-import { kit, wall, lapped, pic, wpic, signArt, anchorMark, lampPost, flagpole, lantern, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, FT } from "./townKit.js?v=2";
-import { BAYS, outside, BOWED, LOBBYBOX, COLUMNS } from "./townMap.js?v=2";
-import { HALF, HIGH, porch } from "./hallDoors.js?v=7";
+import { flat, tube, lathe, ell, ring, place, bag } from "./coastSkin.js?v=4";
+import { kit, wall, lapped, pic, wpic, signArt, anchorMark, lampPost, flagpole, lantern, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, FT } from "./townKit.js?v=3";
+import { BAYS, outside, BOWED, LOBBYBOX, COLUMNS } from "./townMap.js?v=3";
+import { HALF, HIGH, porch } from "./hallDoors.js?v=8";
 const { rgb, tint, mul, turned, WORLD, TAU, D2R, mixN, lerp, sub, unit, dot } = G, UP = [0, 1, 0];
 const BOARDS = mul(rgb("#22427E"), 0.8), DEEP = mul(rgb("#16306A"), 0.9), SLATE = rgb("#4A5470"), IVORY = rgb("#F1E9DA"), HAINT = rgb("#A9C8E2");
 

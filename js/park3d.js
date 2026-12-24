@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Harbor Park, behind the Main Lobby (Dec 24 2026, QUEUE 375): makes the six places to play and everything between them stand in the town's own scene, a
+   Anchor Board — Harbor Park, behind the Main Lobby (Dec 24 2026, QUEUE 376): makes the six places to play and everything between them stand in the town's own scene, a
    little at a time while the student walks about on the square, and says which of it can be seen. Where things are: js/parkMap.js. What they look like: js/parkPlace.js (the
    soccer field and the basketball court, as in the two games), js/parkCourts.js (sand volleyball, tennis, baseball, the track), js/parkLand.js (lanes, walks, signs, plants).
      makePark(T, o) -> { group, ready (true once it stands), build(), tick(dt, x, z, yaw, here), gates (the lanes' leaves), lights, shines, moves, info(), end() }
@@ -9,15 +9,15 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { sheet } from "./hallKit.js?v=5";
-import { bag, KINDS } from "./coastSkin.js?v=3";
+import { bag, KINDS } from "./coastSkin.js?v=4";
 import { onlySeen } from "./onlySeen.js?v=1";
-import { kit, into, cut } from "./townKit.js?v=2";
-import * as P from "./parkMap.js?v=2";
-import { ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=2";
-import { place, art } from "./parkPlace.js?v=5";
-import { COURTS, courtArt, shelter } from "./parkCourts.js?v=2";
-import { LAND_STEPS, landArt, leaves } from "./parkLand.js?v=2";
-import { mapArt, mapBoard } from "./townSquare.js?v=2";
+import { kit, into, cut } from "./townKit.js?v=3";
+import * as P from "./parkMap.js?v=3";
+import { ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=3";
+import { place, art } from "./parkPlace.js?v=6";
+import { COURTS, courtArt, shelter } from "./parkCourts.js?v=3";
+import { LAND_STEPS, landArt, leaves } from "./parkLand.js?v=3";
+import { mapArt, mapBoard } from "./townSquare.js?v=3";
 /** What the park's shadows cover, up to the floodlights. */
 /* from the square, only what stands higher than this shows over the fences */
 const OVER = 150;

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the map of Harbor Park (Dec 24 2026, QUEUE 375): six places to play behind the Main Lobby, on the far side of the island from the dock. Eddie: "a soccer
+   Anchor Board — the map of Harbor Park (Dec 24 2026, QUEUE 376): six places to play behind the Main Lobby, on the far side of the island from the dock. Eddie: "a soccer
    field and basketball court ... on the opposite side of the dock", then sand volleyball, tennis, baseball and a track. Every number they share is here, once, and only here:
      the ground       LAND, joined(): the back of the island. js/townMap.js landD() has it, so the shore, the sand, the grass and what can be walked on all agree.
      the ways in      LANES: one down each side of the lobby, behind a tall fence, so nothing in the park is ever drawn while they stand on the square.
@@ -68,7 +68,7 @@ export const DIAMOND = { base: REAL.baseball.base * s0.baseball, pitch: REAL.bas
 export const TRACK = { x0: -647, z0: -122, lane: REAL.track.lane * s0.track, run: SHORT.run * s0.track };   // the start line and the first lane's edge; runners go east, to the lookout
 
 /** Name signs: [place, x, z, yaw (all on its own map), wide, how high its middle is]. */
-export const SIGNS = [["soccer", 446, 500, 0, 190, 104], ["hoops", -232, 676, 0, 200, 104], ["volley", -170, 494, 0, 200, 104], ["tennis", 280, 372, 90, 130, 92], ["baseball", -778, -260, 90, 170, 92], ["track", 560, 158, 0, 130, 92]];
+export const SIGNS = [["soccer", 446, 500, 0, 190, 104], ["hoops", -232, 676, 0, 200, 104], ["volley", -170, 484, 0, 200, 104], ["tennis", 280, 372, 90, 130, 92], ["baseball", -778, -260, 90, 170, 92], ["track", 560, 158, 0, 130, 92]];
 /** Lamp posts along the ways, on the town's map; floodlights: [place, x, z, yaw] on its own. */
 export const LAMPS = [...LANES.flatMap((l) => [-520, -880].map((z) => [l.x + l.side * 40, z])), [-470, -1022], [-250, -1022], [180, -1022], [500, -1022], [1000, -1128], ...[-1290, -1440, -1900, -2130, -2360].map((z) => [2, z])];
 export const FLOODS = [["soccer", -650, -500, 52], ["soccer", 650, -500, -52], ["hoops", 446, -500, -60], ["hoops", 446, 500, -120]];
@@ -124,7 +124,7 @@ export function over(x, z) {
 export function openings(x, z, tall = false) {
     if (tall && z > -400) return [{ s0: -1e6, s1: 1e6 }]; const out = tall ? [] : gaps(x, z), at = (X, Z) => (X - x) / (Z - z);
     if (tall) { const past = [NEAR, ...(z < FAR - 1 ? [FAR] : [])], e = { s0: Math.max(...past.map((q) => at(WALLX, q))), s1: at(SIDE_X, -96) }, w = { s0: at(-SIDE_X, -154), s1: Math.min(...past.map((q) => at(-WALLX, q))) }; for (const q of [e, w]) if (q.s0 < q.s1) out.push(q); }
-    out.push({ s0: Math.max(at(1312, -96), at(1312, 436)), s1: 1e6 }, { s0: -1e6, s1: Math.min(at(-1968, -154), at(-1968, 494)) }); return out;
+    out.push({ s0: at(1312, -96), s1: 1e6 }, { s0: -1e6, s1: at(-1968, -154) }); return out;
 }
 /** Standing in a lane, or north of the buildings: then the park is all round them. */
 export const within = (x, z) => z < LANES[0].mouth + 30 || inPark(x, z);

@@ -1,8 +1,8 @@
 /* Small builders for the town round the main lobby (js/town3d.js, Dec 23 2026, QUEUE 375): what js/townLand.js, js/townLobby.js, js/townFronts.js and js/ferry.js share.
    js/coastSkin.js and js/coastWalk.js make the shapes; here are lapped boards, framed pictures, signs, and the town's lamps, benches, flags and arches. */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=3";
-import { IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, dice, lantern, lights as bulbs, timber, bent } from "./coastWalk.js?v=5";
+import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=4";
+import { IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, dice, lantern, lights as bulbs, timber, bent } from "./coastWalk.js?v=6";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, lerp } = G;
 export const WHITE = rgb("#EDE8DE"), STONE = rgb("#A9A294"), COOL = rgb("#8D929C"), SAND = rgb("#D3B88C"), NAVY = rgb("#1E3E7E"), GOLD = rgb("#F2B33D"), INK = rgb("#081B45");
 export { IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, dice, lantern, bulbs, timber, bent };

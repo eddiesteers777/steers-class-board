@@ -2,7 +2,7 @@
    check.mjs. state: ask (what the student sees), right, wrong (a common mistake, and what it does). */
 import * as G from "/js/shape3d.js?v=2";
 import * as Buddy from "/js/buddy.js?v=3";
-import { flat, tube, ell, lathe } from "/js/coastSkin.js?v=3";
+import { flat, tube, ell, lathe } from "/js/coastSkin.js?v=4";
 import { kit } from "../town/bits.js";
 import { SQ, MT, FIELD, COURT, onField, onCourt } from "./plan.js";
 import { paintLine, paintArc, paintDisc, soccerBall, basketBall, RIM } from "./park.js";

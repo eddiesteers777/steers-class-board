@@ -9,8 +9,8 @@
    art(g, sheet) paints the pictures (signs, the backboard) onto a js/hallKit.js sheet.  ball(g, r) -> shapes for its ball, at 0.   lines(list) -> marks painted on the ground.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, place as moved, bag } from "./coastSkin.js?v=3";
-import { IRON, BRASS, WARM, CREAM, CEDAR, dice, timber } from "./coastWalk.js?v=5";
+import { flat, tube, lathe, ell, ring, place as moved, bag } from "./coastSkin.js?v=4";
+import { IRON, BRASS, WARM, CREAM, CEDAR, dice, timber } from "./coastWalk.js?v=6";
 const { rgb, tint, mul, turned, WORLD, TAU } = G;
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', WHITE = rgb("#EDE8DE"), STONE = rgb("#A9A294"), NAVY = rgb("#1E3E7E"), NV = mul(NAVY, 0.85), LINE = rgb("#F6F4EC"), GOLD = rgb("#E7A92F");
 export const U = { hoop: 60, field: 85 }, RIM = 183, HOOP_Y = 8, GOAL = { w: 300, h: 130, d: 88 };

@@ -10,9 +10,9 @@
      toLight: true where the map is My Path's own, with the lighthouse at 0, 0. calm: no bobbing.
      set: back(d) -> [x, z], where the ferry was d ago (js/rideCourse.js behind()); k: 0 tied up, 1 full speed; fast: how long the foam is.
 ========================================== */
-import { SEA } from "./harborPlan.js?v=2";
-import { at as pose, behind, toLight as onLight } from "./rideCourse.js?v=2";
-import { makeFerry, FERRY } from "./ferry3d.js?v=2";
+import { SEA } from "./harborPlan.js?v=3";
+import { at as pose, behind, toLight as onLight } from "./rideCourse.js?v=3";
+import { makeFerry, FERRY } from "./ferry3d.js?v=3";
 import { rgb, mul } from "./shape3d.js?v=2";
 export function float(sea, q, t, calm = false) {
     const s = Math.sin(q.yaw), c = Math.cos(q.yaw), L = 110, B = 34, h = (a, b) => sea.lift(q.x + c * a + s * b, q.z - s * a + c * b), bow = h(0, L), stern = h(0, -L), left = h(B, 0), right = h(-B, 0), v = q.speed || 0, k = calm ? 0 : 1;
