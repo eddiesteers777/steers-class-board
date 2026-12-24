@@ -33,10 +33,10 @@ import * as RD from "./steadRounds.js?v=6";
 import * as TE from "./steadTeach.js?v=5";
 import * as BP from "./steadPrints.js?v=8";
 import * as P from "./steadPlans.js?v=2";
-import * as Q from "./steadWalk.js?v=2";
+import * as Q from "./steadWalk.js?v=3";
 import * as Y from "./steadLife.js?v=2";
 import { soloGame, lineIcon } from "./soloGame.js?v=8";
-import { drafting } from "./steadDraft.js?v=9";
+import { drafting } from "./steadDraft.js?v=10";
 import { ruling, colorsOf } from "./steadRules.js?v=8";
 
 const { W, H, ID, BLOCKS, OPAQUE, SOLID, at, inside, MID, GROUND } = B, LAB = typeof window !== "undefined" && (!!window.__wickLab || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;

@@ -1,4 +1,5 @@
 // Cloudstead played like a student would, alone in the Arcade: the real pages in a real browser, no database.
+// Dec 24: the controls changed (mouse look, left click digs, right click places). The steps here that click, drag or press L are from before and need going over; tools/arena/stead/hands.mjs plays the new controls.
 //   [SITE=https://anchorboard.web.app] node tools/arena/stead-e2e.mjs [part ...]      parts: dig build bucket move keys finger keep bag calm
 import { createRequire } from "node:module"; import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import assert from "node:assert/strict"; import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = process.env.ROOT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../.."), TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".webp": "image/webp", ".json": "application/json", ".woff2": "font/woff2" };

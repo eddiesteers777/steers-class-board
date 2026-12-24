@@ -1008,7 +1008,7 @@ let DS = null, dsLoading = null, TS = null, tsLoading = null;   // TS: js/steadT
 /** The board's Cloudstead picture, the same way. */
 function steadPlayStage(body, d) {
     if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=9").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
-    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=5").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
+    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=6").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
     body.append(DS.steadStage(Object.assign({}, d, { mathText: V.mathText }), { top: [d.status === "done" ? el("p", "gwinlab", "Game over") : d.status === "rest" ? totalBox(d) : clockBox()], foot: d.status === "done" ? [] : [...(d.status === "rest" ? [] : [feedBox(d)]), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (n) => L.RT().get("rooms/" + d.code + "/s/" + n), TS));
 }
 /** Rounds, between two of them: where the clock was, how many rounds the totals are after. */

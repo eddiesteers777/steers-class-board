@@ -10,7 +10,7 @@ import * as BP from "./steadPrints.js?v=8";
 import * as TE from "./steadTeach.js?v=5";
 import * as B from "./steadBlocks.js?v=2";
 import { planIsland } from "./steadPlans.js?v=2";
-import { drafting } from "./steadDraft.js?v=9";
+import { drafting } from "./steadDraft.js?v=10";
 import { withFigures } from "./figures.js?v=4";
 import { createStepPlayer } from "./stepPlayer.js?v=6";
 
