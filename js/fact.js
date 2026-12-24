@@ -378,11 +378,13 @@ function key(k) {
     if (k === "Enter") { if (ST.typed && ST.typed !== "-") submit(); return; }
     if (k === "-") { ST.typed = ST.typed.startsWith("-") ? ST.typed.slice(1) : "-" + ST.typed; paintPlay(); return; }   // before or after the digits
     if (!/^\d$/.test(k) || ST.typed.replace("-", "").length >= 4) return;
+    if (k === ST.sentBy && performance.now() - ST.shownAt < 200) return;   // Dec 24: a double-tap on the last digit used to land in the next question
     ST.typed += k; paintPlay();
-    if (!signed(ST.run) && ST.typed.length >= need) submit();   // checks itself once the answer is as long as the right one
+    if (!signed(ST.run) && ST.typed.length >= need) { ST.sentBy = k; submit(); }   // checks itself once the answer is as long as the right one
 }
 function submit() {
-    const f = ST.deck[ST.di], ms = performance.now() - ST.shownAt, ok = F.isRight(f, ST.typed);
+    const f = ST.deck[ST.di], took = performance.now() - ST.shownAt, ok = F.isRight(f, ST.typed);
+    const ms = ok ? Math.max(150, took) : took;   // Dec 24, as in the Arcade (js/hubBlitz.js): a run with a right answer under 150 ms gets no XP at all, so one quick key can't cost it
     ST.run.lg.push(F.logItem(f, ST.typed, ms));
     const fb = document.querySelector(".fbfb"), stage = document.querySelector(".fbstage");
     if (ok) {
@@ -402,6 +404,7 @@ function submit() {
 document.addEventListener("keydown", (e) => {
     if (ST.step !== "play") return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.repeat && e.key !== "Backspace") { e.preventDefault(); return; }   // Dec 24, as in the Arcade: a held key is one press
     const k = e.key === "−" || e.key === "Subtract" ? "-" : e.key;
     if (/^\d$/.test(k) || k === "-" || k === "Backspace" || k === "Enter") { e.preventDefault(); key(k); }
 });
