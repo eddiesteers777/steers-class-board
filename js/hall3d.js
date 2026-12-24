@@ -168,7 +168,7 @@ async function build(box, o, way) {
         everything from the front of its buttons to the top of its name. */
     function spotOf(s) {
         const [a, b] = facing(s.yaw + (s.view || 0)), q = room(), wide = q.w * aspect(), half = (s.wide || 64) / 2 + 2, most = roomy(s, s.yaw + (s.view || 0), 560, 120); let d, y, up = 0, k;   // k: how much there is to see, up and down
-        if (isTable(s)) return { x: s.x + a * 63, z: s.z + b * 63, y: 84, yaw: Math.atan2(a, b), pitch: aspect() < 0.8 ? -0.42 : -0.33, fov: aspect() < 0.8 ? 74 : 60, sx: q.x, sy: q.y };   // sitting down
+        if (isTable(s)) { const tall = aspect() < 0.8, d = tall ? (s.id === "four" ? 98 : 88) : 63; return { x: s.x + a * d, z: s.z + b * d, y: tall ? 92 : 84, yaw: Math.atan2(a, b), pitch: tall ? -0.36 : -0.33, fov: tall ? 74 : 60, sx: q.x, sy: q.y }; }   // sitting down
         if (isCab(s)) { y = 106; d = 88; do { d += 4; const top = Math.atan((142 - y) / (d - 10)), low = Math.atan((y - 71) / (d - 31)); up = (top - low) / 2; k = Math.max(Math.tan((top + low) / 2) / q.h, half / (d - 31) / wide); } while (k > tanD(74) && d < most); }
         else { const out = s.kind === "board" ? 0 : 8, need = Math.max(s.fit[1] / q.h, (s.fit[0] + (sit ? 44 : 0)) / wide) / 2; y = s.fit[2]; d = clamp(need / tanD(74) + out, s.at, 560); k = need / (d - out); }
         return { x: s.x + a * d, z: s.z + b * d, y, yaw: Math.atan2(a, b), pitch: up, fov: clamp((2 * Math.atan(k)) / D2R, 20, 88), sx: q.x, sy: q.y };

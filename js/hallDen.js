@@ -117,7 +117,7 @@ export function makeDen(x) {
     if (ei) {   // a round table with a green top, four seats, a game on it
         const K = stand(ei, ei.yaw, { put, signs: art, lit: [] }), Rr = 33; K.put("cloth", lathe([0, 0, 0], [[15, 0], [15, 2.4], [6, 5], [4.4, 14], [6.6, 24], [4.6, 34], [12, Y - 4], [Rr - 2, Y - 3.6]], (u, v) => mul(mul(walnut, 1.08), 0.42 + 0.5 * v), { nu: 18 })); K.put("cloth", lathe([0, Y - 3.6, 0], [[Rr, 0], [Rr + 1.4, 1.4], [Rr + 1, 3.6], [Rr - 3.4, 3.9], [Rr - 3.4, 3.3], [0, 3.3]], (u, v, p) => (Math.hypot(p[0], p[2]) < Rr - 3 ? rgb("#1C6A64") : mul(walnut, 1.19)), { nu: 40 })); K.put("metal", ring([0, Y + 0.3, 0], WORLD, Rr - 2.6, 0.45, brass, { nu: 4, nv: 40 }));
         const y = Y - 0.2, w = 7.4, h = 10.4; [[24, 0], [24, 180]].forEach(([d0, turn], j) => { for (let i = 0; i < 5; i++) { const a = (turn + (i - 2) * 15) * D2R, px = Math.sin(a) * d0, pz = Math.cos(a) * d0; lie(K, j ? R.back : R.cards[i + 1], px, pz, w, h, y + 0.12 + i * 0.12, turn + (i - 2) * 15); } }); const p = flat(); block(p, -9.4, y, -h / 2, -2, y + 2.6, h / 2, (a, yy) => mul(rgb("#F0E8D6"), 0.75 + 0.06 * (yy - y))); K.put("cloth", p); lie(K, R.back, -5.7, 0, w, h, y + 2.66); lie(K, R.cards[5], 5.4, 0.4, w, h, y + 0.1, -9); lie(K, R.cards[0], 5.6, 0, w, h, y + 0.24, 4);
-        for (const [a, col] of [[0, "#1C6A64"], [90, "#B4482F"], [180, "#1C6A64"], [270, "#B4482F"]]) stool(K, Math.sin(a * D2R) * 45, Math.cos(a * D2R) * 45, a, rgb(col)); hang(ei.x, ei.z, 194, 25); const q2 = flat(), disc = (r0, yy, k) => { for (let i = 0; i < 40; i++) { const P = (n) => [r0 * Math.sin((n / 40) * TAU), yy, r0 * Math.cos((n / 40) * TAU)]; q2.quad([0, yy, 0], P(i), P(i + 1), [0, yy, 0], k, { out: [0, 1, 0] }); } }; disc(66, 0.6, rgb("#C98A3E")); disc(63, 0.7, rgb("#5E2A22")); disc(50, 0.8, rgb("#7A3529")); K.put("cloth", q2);
+        for (const [a, col] of [[0, "#1C6A64"], [90, "#B4482F"], [180, "#1C6A64"], [270, "#B4482F"]]) stool(K, Math.sin(a * D2R) * 45, Math.cos(a * D2R) * 45, a, rgb(col)); hang(ei.x, ei.z, 194, 25); const q2 = flat(), disc = (r0, yy, k) => { for (let i = 0; i < 40; i++) { const P = (n) => [r0 * Math.sin((n / 40) * TAU), yy, r0 * Math.cos((n / 40) * TAU)]; q2.quad(P(i), P(i + 1), [0, yy, 0], [0, yy, 0], k, { out: [0, 1, 0] }); } }; disc(66, 0.5, rgb("#C98A3E")); disc(62.5, 0.9, rgb("#8A3B2C")); disc(50, 1.3, rgb("#A8492F")); K.put("cloth", q2);
     }
 
     /* ---------- round the walls ---------- */
@@ -131,7 +131,7 @@ export function makeDen(x) {
         }
         frame(xm - 8, 132, Z0 + 2, 0, R.hands, 118, 72); lamps.push({ a: [xm - 40, 176, Z0 + 14], b: [xm + 24, 176, Z0 + 14], c: warm, r: 24, k: 0.7 }); put("metal", tube([[xm - 38, 176, Z0 + 12], [xm + 22, 176, Z0 + 12]], 1.8, brass, { nu: 6, nv: 1 }));
     }
-    const H = { x: ei ? ei.x + 4 : xm - 60, z: Z1 - 2 };
+    const H = { x: 590, z: Z1 - 2 };
     {   // the south wall: the hearth, facing whoever plays cards
         const K = stand(H, 180, { put, signs: art, lit: [] }), q = flat(), brick = (x0, y0, x1, y1, z0, z1) => { for (let y = y0, i = 0; y < y1 - 0.1; y += 7, i++) for (let a = x0 - (i % 2) * 8; a < x1; a += 16) { const p = Math.max(x0, a), e = Math.min(x1, a + 15.2); if (e - p > 1) block(q, p, y, z0, e, Math.min(y1, y + 6.3), z1, vary(rgb("#8C4A38"), 0.34)); } block(q, x0, y0, z0, x1, y1, z1 - 0.7, mul(rgb("#5B463C"), 0.6)); };
         brick(-58, 0, -34, 84, 0, 26); brick(34, 0, 58, 84, 0, 26); brick(-34, 60, 34, 84, 0, 26); block(q, -34, 0, 0, 34, 60, 1, rgb("#1A0E0A")); block(q, -66, 0, 24, 66, 3.4, 48, rgb("#5C5A60")); block(q, -66, 84, -1, 66, 91, 33, mul(walnut, 1.19)); block(q, -60, 80, -1, 60, 84, 29, walnut); brick(-40, 91, 40, 292, 0, 12); K.put("cloth", q);
@@ -141,7 +141,7 @@ export function makeDen(x) {
         for (const [a, c] of [[86, 1]]) { const q3 = flat(); for (let i = 0; i < 6; i++) block(q3, a - 12 + (i % 3) * 8, 2 + Math.floor(i / 3) * 7, 5, a - 5 + (i % 3) * 8, 8.4 + Math.floor(i / 3) * 7, 27, vary(rgb("#8A5A34"), 0.4)); K.put("cloth", q3); }
     }
     function frameOn(K, uv, a, y, w, h, z) { const q = flat(); q.box(a - w / 2 - 3, y - h / 2 - 3, z, a + w / 2 + 3, y + h / 2 + 3, z + 2, brass); K.put("cloth", q); K.pic(uv, [a, y, z + 2.4], w, h, [0.96, 0.92, 0.86]); }
-    frame(X1 - 66, 140, Z1 - 2, 180, R.queen, 50, 63); lampAt([X1 - 66, 186, Z1 - 18], 0.6, 22);
+    frame(436, 140, Z1 - 2, 180, R.queen, 50, 63); lampAt([436, 186, Z1 - 18], 0.6, 22);
     if (b.o0 - Z0 > 60) { frame(X0, 138, (Z0 + b.o0 - 7) / 2, 90, R.rules, 60, 40); lampAt([X0 + 16, 172, (Z0 + b.o0) / 2], 0.6, 22); }
     {   // a deep chair in the corner by the windows, and a lamp to read the rules by
         const K = stand({ x: X1 - 56, z: Z1 - 52 }, -132, { put, signs: art, lit: [] }), hide = rgb("#7A2F22"), soft = (k) => (a, c, z) => mul(hide, k * (0.8 + 0.05 * z)); K.put("cloth", pad(44, 40, 12, 9, soft(1)), [0, 14, 2], UP); K.put("cloth", pad(46, 46, 12, 11, soft(0.9)), [0, 40, -22], turned(WORLD, [-10, 0, 0])); for (const s of [1, -1]) { K.put("cloth", slab(9, 40, 22, 4, soft(0.72), 0.8, 3), [s * 24, 10, 2], UP); K.put("cloth", pad(13, 44, 8, 6, soft(1)), [s * 24, 31, 2], UP); } const q = flat(); block(q, -26, 0, -20, 26, 14, 20, mul(walnut, 0.7)); K.put("cloth", q);

@@ -26,7 +26,7 @@ export const X = 308, Z = 476, NZ = 700, EAST = 756, WALL = 16, OPEN_Y = 212, TO
 export const GROUPS = { skill: { t: "Skill games", c: "#F2B33D" }, table: { t: "Board games", c: "#FF9A62" }, adv: { t: "Adventure games", c: "#46D08A" }, board: { t: "Puzzle games", c: "#7FC4FF" } };   // Dec 24: board was "Board games" until there were real ones (Eddie: "Let's rename that room and add real board games")
 /** The open rooms on the right: which games, from z0 to z1, and the opening from o0 to o1 (OPEN_Y high). They run from the hall's wall (WALL thick) to EAST. layout() puts the ones with a game in them in BAYS;
     a room with none is a plain wall. den: the board game room (Dec 24, js/hallDen.js makes all of it): no machines, tables you sit down at. solid: what else you can't walk through, as js/hallKit.js ground has it. They are in order from the way in. */
-const ROOMY = [{ g: "table", den: 1, z0: 112, z1: 460, o0: 200, o1: 372, solid: [[546, 446, 40], [590, 446, 40], [634, 446, 40], [700, 408, 26, 1], [640, 286, 34, 1]] }, { g: "adv", z0: -276, z1: 96, o0: -258, o1: 74 }, { g: "board", z0: -664, z1: -292, o0: -592, o1: -310 }];
+const ROOMY = [{ g: "table", den: 1, z0: 112, z1: 460, o0: 200, o1: 372, solid: [[546, 446, 40], [590, 446, 40], [634, 446, 40], [500, 436, 32], [700, 408, 26, 1], [640, 286, 34, 1]] }, { g: "adv", z0: -276, z1: 96, o0: -258, o1: 74 }, { g: "board", z0: -664, z1: -292, o0: -592, o1: -310 }];
 export const BAYS = [];
 const ALL = [
     { id: "depth", kind: "cab", t: "Depth Finder", c: "#4C94FF", g: "skill", x: -246, z: 86, yaw: 66 },   // Dec 22: Eddie wanted it here in place of The Climb, which stays on the Arcade page
