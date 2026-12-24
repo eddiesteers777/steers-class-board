@@ -23,24 +23,24 @@ iframe{flex:1;width:100%;border:0;display:block;background:#0E2A52}
 <iframe id="f" title="The game"></iframe>
 <script type="module">
 // The two games exactly as a student gets them (solo.html), with this page standing in for the Student hub. Nothing leaves this page.
-const $ = (i) => document.getElementById(i), pick = { game: location.hash === "#set-the-play" ? "field" : "hoop", lv: "1", see: "3d" }, STD = { hoop: ["8.27", "8.28"], field: ["8.23", "8.22"] }; let n = 0, best = 0;
+const $ = (i) => document.getElementById(i), pick = { game: location.hash === "#set-the-play" ? "field" : "hoop", lv: "1", see: "3d" }, STD = { hoop: ["8.27", "8.28"], field: ["8.23", "8.22"] }; let n = 0, up = 0;
 const say = (x) => { $("note").textContent = x; };
 function start() {
     for (const k in pick) for (const b of $(k).querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.v === pick[k]));
     try { if (pick.see === "flat") localStorage.setItem("anchor-3d", "off"); else if (localStorage.getItem("anchor-3d") === "off") localStorage.removeItem("anchor-3d"); } catch (e) { /* no storage: 3D if the device can */ }
-    n++; $("f").src = "solo.html?" + n; say("Preview only. Nothing here is saved to any class.");
+    n++; $("f").src = "solo.html?" + n; say("Preview only. Nothing here is saved to any class."); const my = n; setTimeout(() => { if (my === n && up !== n) say("The game hasn't started here. Reload the page, or open it in Chrome."); }, 25000);
 }
 for (const k in pick) $(k).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { pick[k] = b.dataset.v; start(); } });
 addEventListener("message", (e) => {
     if (e.source !== $("f").contentWindow || !e.data) return; const d = e.data;
-    if (d.t === "ready") { const std = STD[pick.game]; e.source.postMessage({ t: "begin", g: pick.game, key: "try" + n, nm: "You", lk: "s2h3c4e1m1t1u2b2v0f0w3a1k1g0x1", now: std, old: [], cl: Object.fromEntries(std.map((s) => [s, { lv: +pick.lv }])), sets: null, race: null }, location.origin); watch(n); }
+    if (d.t === "ready") { const std = STD[pick.game]; e.source.postMessage({ t: "begin", g: pick.game, key: "try" + n, nm: "You", lk: "s2h3c4e1m1t1u2b2v0f0w3a1k1g0x1", now: std, old: [], cl: Object.fromEntries(std.map((s) => [s, { lv: +pick.lv }])), sets: null, race: null }, self.origin === "null" ? "*" : self.origin); up = n; watch(n); }
     else if (d.t === "round") say("The Arcade would save once here: " + d.r.r + " of " + d.r.n + " right on the first try, " + 5 * d.r.r + " XP.");
     else if (d.t === "leave") start();
 });
 /** Says which picture this device got, and how smoothly it moved while a ball was flying. */
 async function watch(my) {
     const w = $("f").contentWindow, doc = () => { try { return $("f").contentDocument; } catch (e) { return null; } }; for (let i = 0; i < 240 && my === n; i++) { const p = doc() && doc().querySelector(".parkg:not(.wait)"); if (p) { const flat = p.classList.contains("flat"); say(flat ? (pick.see === "flat" ? "Showing: from above." : "This device got the simpler picture, from above. Same math, same XP.") : "This device is showing 3D."); break; } await new Promise((r) => setTimeout(r, 250)); }
-    let t0 = 0, k = 0, was = 0; const tick = (t) => { if (my !== n) return; const d = doc(), on = d && d.querySelector(".pkcard.off"); if (on) { if (!t0) { t0 = t; k = 0; } else k++; was = t; } else if (t0) { if (k > 20 && was > t0) say((d.querySelector(".parkg.flat") ? "From above" : "3D") + " on this device: " + Math.round((k * 1000) / (was - t0)) + " pictures a second on that play. 24 or more looks smooth."); t0 = 0; } w.requestAnimationFrame(tick); }; w.requestAnimationFrame(tick);
+    if (!doc()) return; let t0 = 0, k = 0, was = 0; const tick = (t) => { if (my !== n) return; const d = doc(), on = d && d.querySelector(".pkcard.off"); if (on) { if (!t0) { t0 = t; k = 0; } else k++; was = t; } else if (t0) { if (k > 20 && was > t0) say((d.querySelector(".parkg.flat") ? "From above" : "3D") + " on this device: " + Math.round((k * 1000) / (was - t0)) + " pictures a second on that play. 24 or more looks smooth."); t0 = 0; } w.requestAnimationFrame(tick); }; w.requestAnimationFrame(tick);
 }
 start();
 </script></body></html>
