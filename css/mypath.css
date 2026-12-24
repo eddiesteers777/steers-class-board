@@ -137,6 +137,7 @@ body.mp-on{overflow:hidden}body.mp-on>.pbar,body.mp-on>#main{visibility:hidden}
 
 @media(max-width:75rem){.mp-tip{bottom:calc(118px + var(--sb))}}
 @media(max-width:70rem){.mp-brand span{display:none}}
+@media(max-width:30rem){.mp-brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.mp-carry{position:absolute;top:calc(100% + 8px);right:var(--sr)}}   /* Dec 24: with the ferry there are five buttons on a phone; what they carry goes on a line of its own */
 @media(max-width:52rem){.mp-tagb.dot .mp-pips{display:none}.mp-tagb.dot{padding:1px 4px}.mp-tagb.dot b{font-size:.78rem}.mp .mp-tool{padding:0 12px}.mp .mp-tool span{display:none}.mp-brand h1{font-size:1.1rem}.mp-tip{display:none}.mp-tagb.arch .n{font-size:.8rem}.mp-tagb.arch b{font-size:1.1rem}}
 /* taller than wide: the panel comes up from the bottom */
 @media(max-aspect-ratio:1/1){.mp:not(.flat) .mp-panel,.mp:not(.flat) .mp-panel.wide,.mp:not(.flat) .mp-panel.is-stop{--from:translateY(30px);left:0;right:0;top:auto;bottom:0;width:100%;max-height:min(66%,46rem);--k:.74;border-bottom-width:0;border-image-outset:6px 0 0;margin:0 auto;max-width:44rem;padding-bottom:var(--sb)}.mp-prompt{bottom:calc(20px + var(--sb))}.mp-next{left:50%;translate:-50% 0;width:min(24rem,calc(100% - 24px));bottom:calc(16px + var(--sb))}.mp.near .mp-next{display:none}
