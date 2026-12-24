@@ -60,7 +60,7 @@
 .coveg.full .cvmain{visibility:hidden}
 /* the Big Question, before and after */
 .cvbox{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,12,34,.6);padding:16px;outline:none}
-.cvcard{background:color-mix(in srgb,var(--navy,#081B45) 94%,transparent);border:1px solid var(--ln);border-radius:24px;padding:24px 32px 28px;width:min(620px,94vw);box-sizing:border-box;text-align:center;box-shadow:0 20px 60px rgba(3,9,28,.6),inset 0 1px 0 rgba(255,255,255,.16);display:flex;flex-direction:column;gap:12px;align-items:center;max-height:100%;overflow:auto}
+.cvcard{background:color-mix(in srgb,var(--navy,#081B45) 94%,transparent);border:1px solid var(--ln);border-radius:24px;padding:24px 32px 28px;width:min(620px,100%);box-sizing:border-box;text-align:center;box-shadow:0 20px 60px rgba(3,9,28,.6),inset 0 1px 0 rgba(255,255,255,.16);display:flex;flex-direction:column;gap:12px;align-items:center;max-height:100%;overflow:auto}
 .cvcard h2{font-family:var(--display,inherit);font-size:2.2rem;font-weight:800;color:#FFE3A3;line-height:1.1;margin:0}.cvcard>p{font-size:1.15rem;margin:0}
 .cvcard .cvcount{font-family:var(--display,inherit);font-weight:800;font-size:4.6rem;line-height:1}
 .cvcard .wkans{align-self:stretch;color:var(--navy,#081B45);background:#fff;font-size:1rem}
@@ -69,7 +69,7 @@
 .cvpick .wkic{font-size:2rem;color:var(--amber,#F2B33D)}.cvpick b{font-size:1.3rem}.cvpick span{color:var(--light,#B9D3EE);font-size:.98rem}
 .cvchip{background:var(--amber,#F2B33D)!important;color:var(--amber-ink,#2A1E00)!important;font-variant-numeric:tabular-nums}
 /* picking a cove */
-.cvcard.wide{width:min(1080px,95vw);padding:22px 24px 24px}
+.cvcard.wide{width:min(1080px,100%);padding:22px 24px 24px}
 .cvmaps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-self:stretch}
 .cvmap{appearance:none;display:flex;flex-direction:column;gap:3px;align-items:center;border-radius:18px;border:2px solid var(--ln);background:rgba(255,255,255,.08);color:inherit;font:inherit;padding:8px 8px 12px;cursor:pointer}.cvmap:hover,.cvmap:focus-visible{border-color:var(--amber,#F2B33D);background:color-mix(in srgb,var(--amber,#F2B33D) 18%,transparent)}
 .cvthumb{display:block;width:100%;aspect-ratio:320/245;border-radius:12px;background-size:100% 500%;margin-bottom:4px}.cvmap b{font-size:1.1rem;line-height:1.15}.cvmap span{font-size:.92rem;color:var(--light,#B9D3EE);line-height:1.2}.cvmap small{margin-top:auto;font-weight:800;color:var(--amber,#F2B33D);font-size:.92rem}
@@ -88,7 +88,7 @@
 .coveg.slim .cvlamp .wktrack{flex:none;width:90px}
 .coveg.slim .cvtray{padding:10px;gap:8px;border-radius:18px}
 .coveg.slim .cvshop{flex:none;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:auto;gap:6px}
-.coveg.slim .cvbuy{max-height:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;justify-items:center;padding:0 2px 4px;row-gap:0}.coveg.slim .cvbuy b{display:none}@media (min-height:780px){.coveg.slim:not(.duel) .cvbuy{grid-template-rows:auto auto auto}.coveg.slim:not(.duel) .cvbuy b{display:block;grid-row:auto;align-self:auto;font-size:min(.74rem,2.75vw);letter-spacing:-.01em;white-space:nowrap}}.coveg.slim .cvpic,.coveg.slim .cvbuy .cvcost{grid-row:auto}.coveg.slim .cvpic{width:54px;height:54px}.coveg.slim .cvbuy .cvcost{font-size:.95rem}
+.coveg.slim .cvbuy{max-height:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;justify-items:center;padding:0 2px 4px;row-gap:0}.coveg.slim .cvbuy b{display:none}@media (min-height:780px){.coveg.slim .cvbuy{grid-template-rows:auto auto auto}.coveg.slim .cvbuy b{display:block;grid-row:auto;align-self:auto;font-size:min(.74rem,2.75vw);letter-spacing:-.01em;white-space:nowrap}}.coveg.slim .cvpic,.coveg.slim .cvbuy .cvcost{grid-row:auto}.coveg.slim .cvpic{width:54px;height:54px}.coveg.slim .cvbuy .cvcost{font-size:.95rem}
 .coveg.slim .cvih .cvpic{width:58px;height:58px}.coveg.slim .cvacts{margin-top:auto;gap:6px}.coveg.slim .cvacts .pbtn{padding:5px 8px;gap:8px;font-size:1rem;min-height:44px}.coveg.slim .cvacts kbd{display:none}.coveg.slim .cvpow{min-height:40px;font-size:.95rem}
 .coveg.slim .cvups{display:grid;grid-template-columns:1fr 1fr;gap:8px}.coveg.slim .cvup{padding:6px 8px;grid-template-columns:minmax(0,1fr);gap:2px}.coveg.slim .cvup b{font-size:1rem}.coveg.slim .cvup small{font-size:.82rem}.coveg.slim .cvfoot{flex-direction:row}.coveg.slim .cvback{flex:1;font-size:.88rem;padding:4px 6px}.coveg.slim .cvtop{font-size:.85rem}
 .coveg.slim .cvnums{max-height:44px;min-height:0;margin-top:2px;flex-wrap:nowrap}.coveg.slim .cvchipb canvas{width:36px!important;height:36px!important}
