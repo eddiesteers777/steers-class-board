@@ -86,7 +86,7 @@
 .steadg.slim .sdfoot{width:100%;max-width:100vw;bottom:8px;gap:7px}
 .steadg.slim .sdbelt{max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:auto;gap:4px;padding:5px;scrollbar-width:none}.steadg.slim .sdslot.dig{order:-2}.steadg.slim .sdslot.bag{order:-1}.steadg.slim .sdslot{flex:none;width:52px;height:56px}.steadg.slim .sdslot canvas{width:38px;height:38px}
 .steadg.slim .sdacts{gap:6px}.steadg.slim .wkact{padding:6px 12px;font-size:.95rem;min-height:44px;gap:7px}
-.steadg.slim .sdstick{bottom:140px;left:12px;width:112px;height:112px}.steadg.slim .sdpr{bottom:140px;right:12px}
+.steadg.slim .sdstick{bottom:140px;left:12px;width:112px;height:112px}.steadg.slim .sdpr{bottom:140px;right:12px}.steadg.slim:not(.prints) .sdpr{flex-direction:row-reverse}
 .steadg.slim .wkhint{max-width:calc(100vw - 16px)}.steadg.touch.slim .wkhint{order:-1;margin-bottom:128px}
 .steadg.slim .sdkits{grid-template-columns:1fr;gap:9px}.steadg.slim .sdkit{padding:9px 10px;gap:4px}.steadg.slim .sdkb canvas{width:44px;height:44px}
 .steadg.slim .msign{top:23%;padding:10px 20px 12px}.steadg.slim .msign b{font-size:1.5rem}.steadg.slim .msign span{font-size:.95rem}
