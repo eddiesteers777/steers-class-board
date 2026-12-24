@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the map of Anchor Harbor, the town round the main lobby (Dec 23 2026, QUEUE 373). Eddie: "the exterior for the main lobby to be there and then
+   Anchor Board — the map of Anchor Harbor, the town round the main lobby (Dec 23 2026, QUEUE 374). Eddie: "the exterior for the main lobby to be there and then
    everything come from it and it all make sense ... when they walk out of the lobby there is a boat that takes them to the lighthouse ... the inside of where doors
    and such should make sense to the exterior". So every number that a building's inside and its outside share is here, once:
      the lobby       BAYS: what each piece of its bowed front is. js/lobbyRoom.js builds it from inside, js/townLobby.js the same bays from outside.

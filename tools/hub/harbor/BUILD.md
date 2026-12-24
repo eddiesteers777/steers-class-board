@@ -64,7 +64,7 @@ What piece 3 gives js/lobbyPage.js: `openLobby` as today with bays by townMap's 
 ## House rules
 - Edit ONLY the files you own. No edits to js/hub.js or hub.html on a piece branch.
 - Never change a `?v=` number. Import an existing module with exactly the number the rest of js/ uses for it now (`grep -rhn "name.js?v=" js`): two numbers make two copies of it. New files are `?v=1`.
-- Pure ES modules, no build step, no new libraries, no fetches, nothing saved. Match the way these files are written: dense lines, plain-word comments that say why. A header comment on each new file (date, QUEUE 373, what it is).
+- Pure ES modules, no build step, no new libraries, no fetches, nothing saved. Match the way these files are written: dense lines, plain-word comments that say why. A header comment on each new file (date, QUEUE 374, what it is).
 - Students are 11 to 14 on slow Chromebooks. Limits at eye level in the town: 100 draws, 420k triangles High, 320k Medium, 220k Low; through an open door on top of the room you're in: 45 draws, 110k triangles. My Path: no more than today + 10%.
   Merge what stands still; use js/onlySeen.js; leave out what is far (userData.reach); `rank`/`tier` for detail.
 - Words students read: short, plain, no names of other games or products, no student data. Less motion (`calm`) is honoured everywhere. Colour is never the only sign.

@@ -1,4 +1,4 @@
-/* The map of Anchor Harbor (js/townMap.js, QUEUE 373): every door and window of the three buildings is in the same place from inside and from outside, the ways between them can be
+/* The map of Anchor Harbor (js/townMap.js, QUEUE 374): every door and window of the three buildings is in the same place from inside and from outside, the ways between them can be
    walked, and the lighthouse is far out on the water. Run: node tools/hub/town-map.test.mjs */
 import assert from "node:assert/strict";
 import * as M from "../../js/townMap.js"; import { X, Z, EAST, WALL, W } from "../../js/hallStops.js"; import { mapFor } from "../../js/pathMap.js";
