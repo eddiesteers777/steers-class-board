@@ -12,10 +12,10 @@
    makeSolo(ctx, id) -> { id, def, card(best), words(best), open(), view(), active(), busy(), stop(), warm(), race(at, net, done) }
    ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number) } -> the room; done({ v, q, early } | null)
 ========================================== */
-import { el, btn } from "./hubClimb.js?v=18";
-import { makeFull } from "./hubDepth.js?v=17";
-import { cabCard } from "./cabCard.js?v=13";
-import { SOLO } from "./soloGames.js?v=17";
+import { el, btn } from "./hubClimb.js?v=19";
+import { makeFull } from "./hubDepth.js?v=18";
+import { cabCard } from "./cabCard.js?v=14";
+import { SOLO } from "./soloGames.js?v=18";
 
 export const LIVE_MS = 20e3, ASK_MS = 10e3, HOT_MS = 25e3, HOT_ASK = 2500;   // hot: a Big Question was just answered, so for a little while the room hears and is asked sooner
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;background:#081B45;display:grid;place-items:center;color:#F4F7FB";
@@ -29,6 +29,9 @@ function putAway(root) {
 export function makeSolo(ctx, id) {
     const def = SOLO[id]; let warmed = false, G = null;   // { root, frame, full, back(), race, ready }
     const stds = () => { const s = ctx.stds() || {}; return { now: s.now || [], old: s.old || [] }; };
+
+    /** A game of Harbor Park while the teacher has the park closed for this class (Dec 24). */
+    const shutNow = () => !!(def.park && ctx.noPark && ctx.noPark());
 
     function show(race) {
         if (G) return; const me = G = { root: el("div", "hsolo"), full: makeFull(), race, ready: false, scored: false }, r = me.root; me.full.enter();
@@ -71,11 +74,11 @@ export function makeSolo(ctx, id) {
     }
     function leave() { if (!shut()) return; ctx.redraw(); const p = document.querySelector('[data-cab="' + id + '"] .ar-play'); if (p) p.focus({ preventScroll: true }); }
     const me = {
-        id, def, view: () => el("section", "ar-game dp-away"), open: () => show(null), active: () => !!G, busy: () => !!G,
+        id, def, view: () => el("section", "ar-game dp-away"), open: () => { if (!shutNow()) show(null); }, closed: shutNow, active: () => !!G, busy: () => !!G,
         stop() { if (!G) return; const x = G; try { const s = x.frame.contentWindow.__soloEnd; if (typeof s === "function") { const r = s(); if (r && r.n > 0) ctx.add(r); } } catch (e) { /* it never loaded */ } if (x.race && !x.scored) { x.scored = true; const cb = x.race.done; shut(); cb(null); } else shut(); },
         /** What it is, in words, or null when the class has no standards marked. best: { bt: their best score, … } (js/hubArcade.js best). */
         words(best) { const s = stds(), all = [...s.now, ...s.old]; if (!all.length || (def.only && !all.some((x) => def.only.some((c) => String(x) === c || String(x).startsWith(c + " "))))) return null; return { tag: def.tag, d: def.d, best: best && best.bt ? def.unit(best.bt) : "" }; },
-        card(best) { const w = me.words(best); return w && cabCard({ id, t: def.t, tag: w.tag, d: w.d, best: w.best ? "Best: " + w.best : "", open: () => show(null) }); },
+        card(best) { const w = me.words(best); return w && cabCard({ id, t: def.t, tag: w.tag, d: w.d, off: shutNow() ? "Closed" : "", note: shutNow() ? "Your teacher closed Harbor Park for now." : "", best: w.best ? "Best: " + w.best : "", open: () => show(null) }); },
         /** Fetch it ahead of time (a room is open), so nobody is still loading when the race starts. */
         warm() { if (warmed) return; warmed = true; Promise.all([def.load(), import("./freshAll.js?v=4")]).catch(() => { warmed = false; }); (def.art || []).forEach((u) => { new Image().src = new URL("../" + u, import.meta.url).href; }); },
         race(at, net, done) { show({ at, net, done }); },

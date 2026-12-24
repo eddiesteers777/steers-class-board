@@ -4,9 +4,9 @@
 <style>html,body{margin:0;height:100%;background:#081B45;overflow:hidden}#stage{position:fixed;inset:0;touch-action:none}#stage canvas{display:block;width:100%;height:100%}</style></head>
 <body><div id="stage"></div>
 <script type="module">
-import { openHall } from "/js/hall3d.js?v=24";
-import { layout, STOPS } from "/js/hallStops.js?v=9";
-import { makeBoard } from "/js/hallBoard.js?v=9";
+import { openHall } from "/js/hall3d.js?v=25";
+import { layout, STOPS } from "/js/hallStops.js?v=10";
+import { makeBoard } from "/js/hallBoard.js?v=10";
 import { lookOf } from "/js/hubLook.js?v=4";
 import { demoBoard } from "/js/hubDemo.js?v=10";
 const q = new URLSearchParams(location.search), has = (k) => q.get(k) !== "0", all = has("you"), YOU = { work: [{ t: "Scientific notation check", ty: "Quiz", due: "Due tomorrow", go: "Start" }, { t: "Practice: 8.11 Multi-step equations", ty: "Practice", due: "Due Fri, Jan 8", go: "Keep going" }], n: 2,

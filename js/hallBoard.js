@@ -1,6 +1,6 @@
 /* Anchor Board — the Arcade Hall's big leaderboard (Dec 22 2026): the same boards, the same switches and the same rules as the Arcade page's
    Leaderboard card (js/hubArcade.js boardBox), painted on the big screen. It reads nothing itself: the page hands it what it already loaded. */
-import { fits } from "./hallSigns.js?v=9";
+import { fits } from "./hallSigns.js?v=10";
 export const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers\u00A0+\u00A0\u2212", imd: "Integers\u00A0\u00D7\u00A0\u00F7", int: "Integers, all", mix: "Mixed", sq: "Squares", sqr: "Square roots", cu: "Cubes", cur: "Cube roots", pct: "Percents", eq1: "Equations", fx: "Plug in", exr: "Exponents", p10: "Powers of ten" };
 const ord = (g) => g + (g % 10 === 1 && g !== 11 ? "st" : g % 10 === 2 && g !== 12 ? "nd" : g % 10 === 3 && g !== 13 ? "rd" : "th");
 /** data: what the Arcade page's leaderboard read (or null while it loads, or { off } when the class has no boards). err: words when it didn't load. */

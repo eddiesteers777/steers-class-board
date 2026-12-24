@@ -10,11 +10,11 @@
    Nothing here saves or fetches (only the arcade font, once).
 ========================================== */
 import { paint as A } from "./hallArt.js?v=9";
-import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=7";
-import { CABS } from "./cabCard.js?v=13";
+import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=8";
+import { CABS } from "./cabCard.js?v=14";
 
 const { mix, fade, rr, poly, dot, seg, flag, INK, NAVY, CREAM, AMBER } = A, { px, big, say, thin, soft, sparks, pin, flat, pal, page, clear, c01, ease, back } = K, { floor, round, min, max, sin, cos, abs, PI } = Math;
-const PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
+const MINT_ = "#7CF0A0", PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
 const WHITE = flat("#FFFFFF"), LEMON = flat(AMBER), MINT = flat(GREEN), CLOUD = flat(LIGHT), ROSE = flat("#FF8A8A"), STEP = flat(SKY);
 
 /* ---------- the three lit signs ---------- */
@@ -63,13 +63,23 @@ A.SCENE.hoop = (g, w, h, c) => {   // a right triangle on the court, from the sh
 A.SCENE.field = (g, w, h, c) => {   // a play and its mirror image, on a striped field
     for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? "#3F8A46" : "#357A3D"; g.fillRect((i * w) / 9, 0, w / 9 + 1, h); } seg(g, [[w / 2, 0], [w / 2, h]], "rgba(255,255,255,.55)", 4); for (const [e, k] of [[-1, AMBER], [1, "#9BD6FF"]]) { const P = [[w / 2 + e * (w / 2 - 26), h - 24], [w / 2 + e * (w / 2 - 74), 28], [w / 2 + e * (w / 2 - 124), h - 34]]; seg(g, [...P, P[0]], INK, 11); seg(g, [...P, P[0]], k, 5); P.forEach(([x, y]) => { dot(g, x, y, 14, INK); dot(g, x, y, 10, k); }); }
 };
-Object.assign(A.STAND, { hoop: (i) => [3 * sin(i * 1.2), 0], field: (i) => [i % 2 ? 4 : -4, 0], cove: (i) => [4 * sin(i * 0.9), 0], stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
-const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172, cove: 176, hoop: 170, field: 170 }, NAMES = { hoop: "Shot Range", field: "Set the Play", cove: "Countdown Cove", stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
+A.SCENE.pace = (g, w, h, c) => {   // a lane, a runner's marks, and the lights that keep up
+    poly(g, [[0, h], [0, h - 58], [w, h - 58], [w, h]], "#A84E3C"); for (const y of [h - 58, h - 30, h - 3]) seg(g, [[0, y], [w, y]], "rgba(255,255,255,.75)", 3); for (let i = 0; i < 9; i++) { const x = 26 + (i * (w - 52)) / 8, on = i < 6; dot(g, x, h - 16, 10, INK); dot(g, x, h - 16, 7, on ? "#7CF0A0" : "#5B2A22"); }
+    for (const [x, y, r] of [[30, 30, 13], [w - 38, 24, 19]]) { dot(g, x, y, r + 4, INK); dot(g, x, y, r, CREAM); seg(g, [[x, y], [x, y - r * 0.62]], INK, 4); seg(g, [[x, y], [x + r * 0.5, y + 2]], "#E0457F", 4); }
+};
+A.SCENE.key = (g, w, h, c) => {   // the key from above, half of it still wet, and the roller
+    const K = (x, s) => { rr(g, x - 32 * s, h - 70 * s, 64 * s, 74 * s, 2, c); g.fillStyle = c; g.beginPath(); g.arc(x, h - 70 * s, 32 * s, PI, 0); g.fill(); g.strokeStyle = CREAM; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 32 * s, h); g.lineTo(x - 32 * s, h - 70 * s); g.arc(x, h - 70 * s, 32 * s, PI, 0); g.lineTo(x + 32 * s, h); g.stroke(); seg(g, [[x - 32 * s, h - 70 * s], [x + 32 * s, h - 70 * s]], CREAM, 4); };
+    poly(g, [[0, h], [0, h - 46], [w, h - 46], [w, h]], "#2F6CA8"); K(50, 1.15); seg(g, [[w - 24, 14], [w - 52, 62]], INK, 14); seg(g, [[w - 24, 14], [w - 52, 62]], "#8A5A2B", 7); rr(g, w - 88, 56, 66, 26, 7, INK); rr(g, w - 84, 60, 58, 18, 5, AMBER); for (let i = 0; i < 4; i++) rr(g, w - 82 + i * 15, 76, 9, [30, 18, 38, 14][i], 4, AMBER);
+};
+Object.assign(A.STAND, { pace: (i, n) => [0, 0.05 * (i - (n - 1) / 2) * 0.2], key: (i) => [2 * (i % 2), 0], hoop: (i) => [3 * sin(i * 1.2), 0], field: (i) => [i % 2 ? 4 : -4, 0], cove: (i) => [4 * sin(i * 0.9), 0], stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
+const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172, cove: 176, hoop: 170, field: 170, pace: 120, key: 200 }, NAMES = { pace: "Pace Light", key: "Paint the Key", hoop: "Shot Range", field: "Set the Play", cove: "Countdown Cove", stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
 
 /* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put ---------- */
 /** What the shows ask, so the test can check every one. */
 export const ASKED = {
     hoop: [{ a: 3, b: 4, c: 5 }, { a: 6, b: 8, c: 10 }, { a: 5, b: 12, c: 13 }, { a: 8, b: 15, c: 17 }],   // how far across, how far up, how far the shot is
+    pace: [{ p: [[2, 8], [5, 17]], m: 3, b: 2 }, { p: [[1, 6], [3, 14]], m: 4, b: 2 }, { p: [[2, 9], [6, 17]], m: 2, b: 5 }, { p: [[1, 8], [4, 23]], m: 5, b: 3 }],   // two times and places, how fast, and where from
+    key: [{ w: 4, l: 6, r: 2, box: "24", half: "6.28", a: "30.28" }, { w: 6, l: 8, r: 3, box: "48", half: "14.13", a: "62.13" }, { w: 2, l: 5, r: 1, box: "10", half: "1.57", a: "11.57" }, { w: 8, l: 9, r: 4, box: "72", half: "25.12", a: "97.12" }],   // a rectangle and half a circle, with 3.14 for pi
     field: [{ q: ["FLIP", "Y-AXIS"], p: [3, 2], t: [-3, 2] }, { q: ["TURN", "180"], p: [-3, 1], t: [3, -1] }, { q: ["SLIDE", "-4,+1"], p: [2, 1], t: [-2, 2] }, { q: ["GROW", "*2"], p: [1, -1], t: [2, -2] }],
     cove: [{ q: "9-3", pre: "=", a: "6" }, { q: "6/2", pre: "=", a: "3" }, { q: "3-3", pre: "=", a: "0" }, { q: "-4+4", pre: "=", a: "0" }],
     glass: [{ q: "6*7", pre: "=", a: "42" }, { q: "x+9=4", pre: "x=", a: "-5" }, { q: "3/4 OF 20", pre: "=", a: "15" }, { q: "-9-(-2)", pre: "=", a: "-7" }],
@@ -191,7 +201,27 @@ function field(c) {
         runner(g, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], AMBER, k > 0 && k < 1 ? abs(sin(k * 16)) * 3 : 0); big(g, "(" + s.p + ")", 3, 62, 1, CLOUD, 0, 1); if (ok > 0) { big(g, "(" + s.t + ")", 3, 78, 1, MINT, 0, 1); if (ok > 0.2) big(g, "GOAL!", 3, 100, 1, MINT, 0, 1); }
     }, LEN * 4, 2.4);
 }
-export const SHOWS = { ...MAKERS, hoop, field, climb, signal, slip, mast, glass, stead, cove };
+/* ---------- Pace Light (Dec 24): two places on the lane, the rule they make, and lights that run by it ---------- */
+function pace(c) {
+    const LEN = 3.6, S = ASKED.pace, X = (m) => 12 + m * 4.6, man = (g, x, y, k) => { px(g, x - 3, y - 9, 6, 5, "#C98D62"); px(g, x - 4, y - 4, 8, 6, AMBER); px(g, x - 4 + (k ? 1 : 0), y + 2, 3, 4, LIGHT); px(g, x + 1 - (k ? 1 : 0), y + 2, 3, 4, LIGHT); };
+    return K.show(c, ["PACE", "LIGHT"], (g, x, y, u) => { const k = (u * 0.6) % 1; px(g, x - 36, y + 12, 72, 2, "#fff"); for (let i = 0; i < 9; i++) px(g, x - 34 + i * 8, y + 7, 4, 3, i / 9 < k ? MINT_ : "#5B2A22"); man(g, x - 34 + 68 * k, y - 2, floor(u * 9) % 2); }, (g, u) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], go = c01((v - 1.5) / 1.5), at = s.b + (24 - s.b) * go; px(g, 0, 0, W, H, "#0B1C44"); px(g, 0, 78, W, 34, "#A84E3C"); for (const y of [78, 95, 111]) px(g, 0, y, W, 1, "#F0D8CF"); for (let m = 0; m <= 28; m += 5) px(g, X(m), 78, 1, 34, "#E7A92F");
+        s.p.forEach(([a, b], i) => { if (v > 0.15 + i * 0.35) { px(g, X(b) - 1, 82, 3, 26, PALE); big(g, a + "S", X(b), 68, 1, CLOUD, 0.5, 1); } }); big(g, s.p.map((q) => "(" + q + ")").join(" "), 80, 12, 1, WHITE, 0.5, 1); big(g, "Y=" + (v > 0.8 ? s.m : "?") + "X+" + (v > 1.1 ? s.b : "?"), 80, 30, 2, go > 0 ? MINT : LEMON, 0.5);
+        for (let m = 1; m <= 28; m++) px(g, X(m) - 1, 89, 3, 3, go > 0 && m <= at ? MINT_ : "#5B2A22"); man(g, X(at) + 2, 102, go > 0 && go < 1 && floor(u * 10) % 2); if (go >= 1) sparks(g, X(24), 90, v - 3, AMBER, 12, 22);
+    }, LEN * 4, 2.6);
+}
+/* ---------- Paint the Key (Dec 24): the rectangle, half the circle, and just enough paint ---------- */
+function key(c) {
+    const LEN = 3.6, S = ASKED.key, shape = (g, x, y, w, l, k, col) => { const r = w / 2, all = l + r, n = round(all * k); for (let i = 0; i < n; i++) { const up = i - l, h = up < 0 ? r : Math.sqrt(max(0, r * r - up * up)); px(g, x - h, y - i, h * 2, 1, col); } }, rim = (g, x, y, w, l) => { const r = w / 2; for (let i = 0; i < l; i++) { px(g, x - r - 1, y - i, 1, 1, CREAM); px(g, x + r, y - i, 1, 1, CREAM); } for (let i = 0; i <= 40; i++) { const a = (i / 40) * PI; px(g, x + cos(a) * r - 0.5, y - l - sin(a) * r, 1, 1, CREAM); } px(g, x - r, y - l, w, 1, "#9BD6FF"); px(g, x - r, y, w, 1, CREAM); };
+    return K.show(c, ["PAINT", "THE KEY"], (g, x, y, u) => { const k = c01(((u * 0.5) % 1) * 1.3); shape(g, x, y + 16, 26, 20, k, AMBER); rim(g, x, y + 16, 26, 20); }, (g, u) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], q = min(7, 74 / (s.l + s.r)), w = s.w * q, l = s.l * q, k = c01((v - 1.7) / 1.2); px(g, 0, 0, W, H, "#2F6CA8"); for (let x = 6; x < 70; x += 10) px(g, x, 0, 1, H, "#4C86BE"); px(g, 76, 0, W, H, "#0B1C44"); shape(g, 38, 104, w, l, k, AMBER); rim(g, 38, 104, w, l);
+        big(g, s.w + "*" + s.l, 82, 12, 1, CLOUD, 0, 1); if (v > 0.3) big(g, "=" + s.box, 82, 24, 1, WHITE, 0, 1); if (v > 0.6) big(g, "1/2 CIRCLE", 82, 42, 1, CLOUD, 0, 1); if (v > 0.9) big(g, "=" + s.half, 82, 54, 1, WHITE, 0, 1); if (v > 1.3) big(g, s.a, 82, 76, 1, k >= 1 ? MINT : LEMON, 0, 2); if (k >= 1) { sparks(g, 38, 104 - l, v - 2.9, AMBER, 12, 24); big(g, "SPOT ON", 82, 98, 1, MINT, 0, 1); }
+    }, LEN * 4, 2.6);
+}
+export const SHOWS = { ...MAKERS, hoop, field, pace, key, climb, signal, slip, mast, glass, stead, cove };
+
+/** A game's lit sign, painted w by h at 0, 0: here and on its stand in Harbor Park (js/parkLand.js). */
+export const signOn = (g, w, h, id) => A.sign(g, w, h, { id, t: NAMES[id], c: CABS[id][0], room: ROOM[id] });
 
 /* ---------- on the page ---------- */
 const CALM = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false }, kept = new Map(), PXFONT = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";
@@ -201,7 +231,7 @@ const faces = () => fonts || (fonts = (() => { if (!document.querySelector("link
 const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.setAttribute("aria-hidden", "true"); return c; };
 function made(id) {
     let q = kept.get(id); if (q) return q; const c = CABS[id][0], sign = canvas(540, 166), glass = canvas(W * 2, H * 2), low = canvas(W, H), g = low.getContext("2d", { willReadFrequently: true }), run = SHOWS[id](c);
-    A.sign(sign.getContext("2d"), 540, 166, { id, t: NAMES[id], c, room: ROOM[id] }); nearBy(false, true); for (let k = 0; k <= 4; k++) run(g, k * 0.4); nearBy(false);   // already going when it lights up
+    signOn(sign.getContext("2d"), 540, 166, id); nearBy(false, true); for (let k = 0; k <= 4; k++) run(g, k * 0.4); nearBy(false);   // already going when it lights up
     q = { id, sign, glass, low, g, run, out: glass.getContext("2d"), t: 1.6 + kept.size * 0.001, at: 0 }; q.out.imageSmoothingEnabled = false; q.out.drawImage(low, 0, 0, W * 2, H * 2); kept.set(id, q);
     sign.toBlob((b) => { if (!b) return; const i = new Image(); i.alt = ""; i.onload = () => { sign.replaceWith(i); q.sign = i; }; i.src = URL.createObjectURL(b); });   // a plain picture costs the page less than ten more canvases
     return q;

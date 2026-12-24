@@ -4,6 +4,7 @@
      the ground       LAND, joined(): the back of the island. js/townMap.js landD() has it, so the shore, the sand, the grass and what can be walked on all agree.
      the ways in      LANES: one down each side of the lobby, behind a tall fence, so nothing in the park is ever drawn while they stand on the square.
      the places       PLACES: where each one's middle is, how far it is turned, and the ground it takes up. js/parkPlace.js and js/parkCourts.js build each on its own map.
+     the games        PLAY, GRID, VIEW, above(): the stand each game is played from, and how its court is looked at.
      what stops you   WALLS and POSTS: fences, nets, benches, goals.
    Numbers only: tools/hub/park-map.test.mjs runs this in node. It is the town's own map (js/townMap.js): 0, 0 is the middle of the lobby's front, x east, z south to the
    harbor, so the park is where z is far under 0. A student stands 97 tall. (js/parkMath.js, js/parkPlace.js and js/parkPlay.js are the park's games.)
@@ -67,10 +68,34 @@ export const TENNIS = { hw: (REAL.tennis.wide / 2) * s0.tennis, hs: (REAL.tennis
 export const DIAMOND = { base: REAL.baseball.base * s0.baseball, pitch: REAL.baseball.pitch * s0.baseball, mound: REAL.baseball.mound * s0.baseball, top: REAL.baseball.moundTall * BODY_FT, arc: REAL.baseball.arc * s0.baseball, round: REAL.baseball.round * s0.baseball, plate: REAL.baseball.round * s0.baseball * 1.5, fence: SHORT.fence * s0.baseball };
 export const TRACK = { x0: -647, z0: -122, lane: REAL.track.lane * s0.track, run: SHORT.run * s0.track };   // the start line and the first lane's edge; runners go east, to the lookout
 
+/* ---------- the games played out here (js/soloGames.js), each from a stand of its own beside the place (Dec 24, QUEUE 377) ---------- */
+/** id: the game. on: its place. x, z, yaw: its stand, on the town's map. ask: the line on it. */
+export const PLAY = [
+    { id: "hoop", on: "hoops", t: "Shot Range", c: "#FF9F4A", x: 176, z: -1440, yaw: -90, ask: "How far is the shot?" },
+    { id: "key", on: "hoops", t: "Paint the Key", c: "#F2B33D", x: 176, z: -1690, yaw: -90, ask: "How much paint does it take?" },
+    { id: "field", on: "soccer", t: "Set the Play", c: "#46D08A", x: -14, z: -1366, yaw: 90, ask: "Where does each runner go?" },
+    { id: "pace", on: "track", t: "Pace Light", c: "#E2705C", x: -122, z: -2338, yaw: 70, ask: "How fast, and from where?" },
+], STAND = { w: 132, h: 88, y: 98, at: 118 };
+/** Where a game's grid lies on its place: its (0, 0) and how many units one step is; y goes north. js/parkPlace.js at() is the same thing round the game's own middle. */
+export const GRID = { hoop: { x: 0, z: 0, u: SCALE.hoops }, key: { x: 0, z: 0, u: SCALE.hoops }, field: { x: 0, z: 0, u: SCALE.soccer }, pace: { x: TRACK.x0, z: TRACK.z0 + 2 * TRACK.lane, u: SCALE.track } };
+/** What must be in the picture while a game is played, on its grid [x, y, height], and from where it is looked at: degrees down, always from the south. js/parkScene.js plays it from there, and js/hall3d.js flies there from the stand. */
+export const VIEW = {
+    hoop: { pts: [[-6.4, -4.4, 0], [6.4, -4.4, 0], [-6.4, 10.6, 0], [6.4, 10.6, 0], [0, 9, 300], [-6, 9, 110], [6, 9, 110]], down: 41, fov: 30 },
+    key: { pts: [[-5.9, -0.9, 0], [5.9, -0.9, 0], [-5.9, 10.5, 0], [5.9, 10.5, 0], [0, 9, 250]], down: 52, fov: 30 },
+    field: { pts: [[-8.7, -5.3, 0], [8.7, -5.3, 0], [-8.7, 5.3, 0], [8.7, 5.3, 0], [-7, 5, 115], [7, 5, 115]], down: 54, fov: 28 },
+    pace: { pts: [[-1.8, -4.6, 0], [26, -4.6, 0], [-1.8, 3.2, 0], [26, 3.2, 0], [0, 2.6, 330], [25, 2.6, 330]], down: 25, fov: 30 },
+};
+/** The camera over a game's court, for a picture this wide for its height: where it stands on the town's map, how far it looks down (radians), and how far to move the picture so its middle is right. */
+export function above(g, aspect, fill = 0.94) {
+    const V = VIEW[g], q = GRID[g], p = placeOf(PLAY.find((s) => s.id === g).on), a = V.down * D2R, S = Math.sin(a), C = Math.cos(a), t = Math.tan((V.fov * D2R) / 2), pts = V.pts.map(([x, y, h]) => { const [X, Z] = from(p, q.x + x * q.u, q.z - y * q.u); return [X, h, Z]; }), mx = pts.reduce((s, v) => s + v[0], 0) / pts.length, mz = pts.reduce((s, v) => s + v[2], 0) / pts.length;
+    const box = (d) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const [x, h, z] of pts) { const y = h - S * d, n = z - mz - C * d, deep = -y * S - n * C, u = (x - mx) / (deep * t * aspect), v = (y * C - n * S) / (deep * t); b[0] = Math.min(b[0], u); b[1] = Math.min(b[1], v); b[2] = Math.max(b[2], u); b[3] = Math.max(b[3], v); } return b; };
+    let lo = 500, hi = 16000; for (let i = 0; i < 26; i++) { const d = (lo + hi) / 2, b = box(d); if (b[2] - b[0] <= 2 * fill && b[3] - b[1] <= 2 * fill) hi = d; else lo = d; } const b = box(hi); return { x: mx, y: S * hi, z: mz + C * hi, down: a, fov: V.fov, sx: -(b[0] + b[2]) / 2, sy: -(b[1] + b[3]) / 2 };
+}
+
 /** Name signs: [place, x, z, yaw (all on its own map), wide, how high its middle is]. */
 export const SIGNS = [["soccer", 446, 500, 0, 190, 104], ["hoops", -232, 676, 0, 200, 104], ["volley", -170, 484, 0, 200, 104], ["tennis", 280, 372, 90, 130, 92], ["baseball", -778, -260, 90, 170, 92], ["track", 560, 158, 0, 130, 92]];
 /** Lamp posts along the ways, on the town's map; floodlights: [place, x, z, yaw] on its own. */
-export const LAMPS = [...LANES.flatMap((l) => [-520, -880].map((z) => [l.x + l.side * 40, z])), [-470, -1022], [-250, -1022], [180, -1022], [500, -1022], [1000, -1128], ...[-1290, -1440, -1900, -2130, -2360].map((z) => [2, z])];
+export const LAMPS = [...LANES.flatMap((l) => [-520, -880].map((z) => [l.x + l.side * 40, z])), [-470, -1022], [-250, -1022], [180, -1022], [500, -1022], [1000, -1128], ...[-1250, -1500, -1900, -2130, -2360].map((z) => [2, z])];
 export const FLOODS = [["soccer", -650, -500, 52], ["soccer", 650, -500, -52], ["hoops", 446, -500, -60], ["hoops", 446, 500, -120]];
 
 /* ---------- what stops you. WALLS: boxes on the town's map; POSTS: [x, z, r] ---------- */
@@ -91,6 +116,7 @@ export const POSTS = [
     post("baseball", 48, 48, 30), ...Array.from({ length: 57 }, (_, i) => { const a = (i / 56) * (TAU / 4), r = DIAMOND.fence + 6; return post("baseball", -Math.sin(a) * r, -Math.cos(a) * r, 13); }),
     ...SIGNS.flatMap(([id, x, z, yaw, w]) => [1, -1].map((s) => { const a = (yaw * Math.PI) / 180, d = s * (w / 2 - 14); return post(id, x + Math.cos(a) * d, z - Math.sin(a) * d, 7); })), ...LAMPS.map(([x, z]) => [x, z, 11]), ...FLOODS.map(([id, x, z]) => post(id, x, z, 16)), [LOOKOUT.x, LOOKOUT.z - 64, 17], ...[1, 0, -1].map((s) => [BOARD.x + s * 50, BOARD.z, 17]),
     ...[1, -1].map((s) => [GATE.x + s * GATE.hw, GATE.z, 20]), ...LANES.flatMap((l) => [1, -1].map((s) => [l.x + s * 56, l.mouth, 9])),
+    ...PLAY.flatMap((p) => { const a = p.yaw * D2R; return [-1, 0, 1].map((s) => [p.x + s * (STAND.w / 2 - 14) * Math.cos(a), p.z - s * (STAND.w / 2 - 14) * Math.sin(a), 17]); }),
 ];
 
 /* ---------- where you can walk ---------- */
@@ -100,7 +126,7 @@ export const YARDS = [...LANES.map((l) => ({ x0: l.x - l.w, x1: l.x + l.w, z0: -
 export const parkGround = (x, z) => { for (const q of WALKS) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) return "stone"; for (const l of LANES) if (Math.abs(x - l.x) < l.w && z > l.z0 && z < l.z1) return "stone"; if (Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z) < LOOKOUT.r) return "stone"; for (const q of PLOTS) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) return q.ground; return null; };
 /** Is this ground taken (a place, a way, the room kept beside one), or within p of it? Nothing grows there. */
 const near = (q, x, z, p) => x > q.x0 - p && x < q.x1 + p && z > q.z0 - p && z < q.z1 + p;
-export const taken = (x, z, p = 0) => PLOTS.some((q) => near(q, x, z, p)) || KEEPS.some((q) => near(q, x, z, p)) || WALKS.some((q) => near(q, x, z, p)) || LANES.some((l) => near({ x0: l.x - l.w, x1: l.x + l.w, z0: l.z0, z1: l.z1 }, x, z, p) || near({ x0: l.fence - 10, x1: l.fence + 10, z0: FENCE.z0, z1: l.end }, x, z, p)) || Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z) < LOOKOUT.r + p || Math.hypot(x - BOARD.x, z - BOARD.z) < 70 + p;
+export const taken = (x, z, p = 0) => PLOTS.some((q) => near(q, x, z, p)) || KEEPS.some((q) => near(q, x, z, p)) || WALKS.some((q) => near(q, x, z, p)) || LANES.some((l) => near({ x0: l.x - l.w, x1: l.x + l.w, z0: l.z0, z1: l.z1 }, x, z, p) || near({ x0: l.fence - 10, x1: l.fence + 10, z0: FENCE.z0, z1: l.end }, x, z, p)) || Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z) < LOOKOUT.r + p || Math.hypot(x - BOARD.x, z - BOARD.z) < 70 + p || PLAY.some((s) => [0, STAND.at].some((d) => Math.hypot(x - s.x - d * Math.sin(s.yaw * D2R), z - s.z - d * Math.cos(s.yaw * D2R)) < 74 + p));
 
 /* ---------- what can be seen through the lanes ---------- */
 /** The lobby's walls and the two tall fences leave two gaps between the square and the park. From (x, z), what shows through them: [{ s0, s1 }], each a fan of straight looks (x goes s for every step of z). */

@@ -13,9 +13,9 @@
    lighthouse at 0, 0: fromPath() and toPath(). Directions: a yaw y in degrees looks along (sin y, cos y) on its own map; toHallYaw() turns the town's into the hall's.
    A student stands 97 tall.
 ========================================== */
-import { X, Z, EAST, WALL, W, ROOMS } from "./hallStops.js?v=9";
+import { X, Z, EAST, WALL, W, ROOMS } from "./hallStops.js?v=10";
 import { stride } from "./hallKit.js?v=5";
-import { joined, WALLS, POSTS, YARDS } from "./parkMap.js?v=3";
+import { joined, WALLS, POSTS, YARDS, PLAY, STAND, above } from "./parkMap.js?v=4";
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ---------- the lobby: a room with a bowed front. You start looking out of the front, toward the harbor, so what is on your right inside is to the west outside ---------- */
@@ -87,14 +87,17 @@ export const fromPath = (x, z) => [x + LIGHT.x, z + LIGHT.z], toPath = (x, z) =>
 
 /* ---------- what there is to do outside, as js/hall3d.js wants it: on the hall's map ---------- */
 const out = (id, kind, t, c, [x, z], yaw, more) => { const [a, b] = toHall(x, z); return { id, kind, t, c, x: a, z: b, yaw: toHallYaw(yaw), ...more }; }, spotOf = (id) => { const o = outside(id); return [[o.x, o.z], o.yaw]; };
-/** in: back into the Arcade. ward: the Wardrobe's front door. lob-*: the lobby's three doors, by the name of the bay they are in. ferry: the gangway. A "mouth" opens a page of its own. */
+/** in: back into the Arcade. ward: the Wardrobe's front door. lob-*: the lobby's three doors, by the name of the bay they are in. ferry: the gangway. The rest: the games' stands in Harbor Park. A "mouth" opens a page of its own. */
 export const TOWN = [
     out("in", "door", "Arcade", "#F2B33D", [ARCADEDOOR.x, ARCADEDOOR.z], ARCADEDOOR.yaw, { at: 128, fit: [130, 176, 92] }),
     out("ward", "door", "Wardrobe", "#A98BFF", [WARDDOOR.x, WARDDOOR.z], WARDDOOR.yaw, { at: 128, fit: [130, 176, 92] }),
     ...["arcade", "ferry", "ward"].map((id) => out("lob-" + id, "mouth", "Main Lobby", "#7FC4FF", ...spotOf(id), { bay: id, at: 150, fit: [150, 190, 92] })),
     out("ferry", "mouth", "Ferry to My Path", "#3FD6C8", [DOCK.x + DOCK.w, BERTH.z], -90, { at: 66, fit: [190, 150, 80] }),
+    ...PLAY.map((p) => out(p.id, "pitch", p.t, p.c, [p.x, p.z], p.yaw, { at: STAND.at, fit: [STAND.w + 14, STAND.h + 16, STAND.y] })),
 ];
 ROOMS.town.stops.splice(0, 99, ...TOWN);   // js/hallStops.js stop("in"), stop("ferry") ... find them from now on
+/** The view from over a park game's court, looking north, on the hall's map (js/hall3d.js flies up to it from the stand as the game opens). */
+export const overCourt = (id, aspect) => { const v = above(id, aspect), [x, z] = toHall(v.x, v.z); return { x, z, y: v.y, yaw: toHallYaw(0) * D2R, pitch: -v.down, fov: v.fov, sx: v.sx, sy: v.sy }; };
 /** Where you stand when you come off the ferry, and which way you look (town). */
 export const LANDED = { x: 0, z: BERTH.z - 60, yaw: 180 };
 

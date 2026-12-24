@@ -45,5 +45,9 @@ t("and from the park, whatever of the square can be seen is drawn", () => {
     let low = 0, tall = 0; for (let k = 0; k < 60000; k++) { const [x, z] = k % 40 ? t.at : (t.at = spot((a, c) => P.within(a, c) && !(c > P.FENCE.z0 && Math.abs(a) < P.SIDE_X))), a = (rnd() - 0.5) * 3900, b = -80 + rnd() * 1080; if (Math.abs(a) < 600 && b < 0) continue; if (clear([...HOUSES, ...FENCES], x, z, a, b)) { low++; assert.ok(P.shows(P.openings(x, z), x, z, dot(a, b)), "low, from " + [x, z].map(Math.round) + " to " + [a, b].map(Math.round)); } if (clear(HOUSES, x, z, a, b)) { tall++; assert.ok(P.shows(P.openings(x, z, true), x, z, dot(a, b)), "tall, from " + [x, z].map(Math.round) + " to " + [a, b].map(Math.round)); } }
     assert.ok(low > 300 && tall > low, low + " and " + tall);
 });
+{ // every picture in the park goes on one 2048 sheet (js/hallKit.js sheet): with no room left the park would not open at all
+    const pen = () => new Proxy({}, { get: (o, k) => (k === "measureText" ? () => ({ width: 10 }) : /^create/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}), set: () => true }); globalThis.document = { createElement: () => ({ getContext: pen }) };
+    const { sheet } = await import("../../js/hallKit.js"), { parkArt } = await import("../../js/park3d.js"); t("all of the park's pictures fit on its one sheet, with a fifth of it to spare", () => { const uv = parkArt(sheet(2048), () => {}), low = Math.min(...Object.values(uv).flat().filter((r) => r && r.box).map((r) => 2048 - r.box[1] - r.box[3])); assert.ok(low > 410, low + " left"); for (const p of P.PLAY) assert.ok(uv["g-" + p.id], p.id); });
+}
 t("nothing in the park's words belongs to one teacher or one school", () => assert.ok(!/steers|calera|shelby/i.test(JSON.stringify(P.PLACES))));
 console.log(n + " of " + n + " pass");

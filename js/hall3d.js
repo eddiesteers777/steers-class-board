@@ -16,7 +16,7 @@
         and only that one; if it can't be, they begin in the hall and stuck(room) is told. rooms: { town: loader, ward: loader } (tests: a stand-in room).
         progress(0..1), quit() (true: the student left while it was opening), tier, force, manual (tests),
         near(stop | null), leaving(id), docked(id), undocked(), diving(on), dockKey(e, id), pressed(id, k) (a click on the machine
-        in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), entered(room), opening(room | "") (they are standing at a door and what is behind it isn't ready yet), stuck(room) (it won't open), soon(e) (this click is the second half of a double
+        in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), entered(room), opening(room | "park" | "") (they are standing at a door and what is behind it isn't ready yet), stuck(room) (it won't open), soon(e) (this click is the second half of a double
         click that brought you here: it may start a look round, never a step), petted() (a tap on their pet), used(e) (this key press already did something on the page), blink(), gone("lost" | "slow") }
    Where you are: dock is the stop you stepped up to (or are walking up to), inside is "" out in the hall, "in" moving into a screen, "on" the page
    has it, "out" coming back. Every call below is safe at any moment. Whatever was asked last wins: a walk or a push that is called off never
@@ -30,20 +30,21 @@ import { makeMats, geo } from "./kid3d.js?v=5";
 import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=5";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, BAYS, stop, facing, isCab, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, EYE, WALK, TURN } from "./hallStops.js?v=9";
-import { DOCK, toTown } from "./townMap.js?v=3";   // and it puts the town's stops in ROOMS
-import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=8";
+import { STOPS, BAYS, stop, facing, isCab, isPlay, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, EYE, WALK, TURN } from "./hallStops.js?v=10";
+import { DOCK, SQUARE, toTown, toHall, overCourt } from "./townMap.js?v=4";   // and it puts the town's stops in ROOMS
+import { within as inPark } from "./parkMap.js?v=4";
+import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=9";
 import { cabinet, topper } from "./hallCabs.js?v=9";
-import { furnish } from "./hallThings.js?v=9";
-import { SHOWS } from "./cabScreens.js?v=13";   // every machine's show, and the signs of the ones the Arcade page had first
-import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=7";
+import { furnish } from "./hallThings.js?v=10";
+import { SHOWS } from "./cabScreens.js?v=14";   // every machine's show, and the signs of the ones the Arcade page had first
+import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=8";
 import { cabArts } from "./hallArt.js?v=9";
-import { posters, outBoard } from "./hallSigns.js?v=9";
-import { makePlaces } from "./hallPlace.js?v=14";
-import { makeRig } from "./hallRig.js?v=9";
-import { makeGlow } from "./hallGlow.js?v=9";
-import { makeTickets } from "./hallTickets.js?v=13";
-import { makeParty } from "./hallParty.js?v=9";
+import { posters, outBoard } from "./hallSigns.js?v=10";
+import { makePlaces } from "./hallPlace.js?v=15";
+import { makeRig } from "./hallRig.js?v=10";
+import { makeGlow } from "./hallGlow.js?v=10";
+import { makeTickets } from "./hallTickets.js?v=14";
+import { makeParty } from "./hallParty.js?v=10";
 import { makeCrew } from "./hallCrew.js?v=5";
 import { onlySeen } from "./onlySeen.js?v=1";
 import { makeLevel } from "./outLevel.js?v=1";
@@ -51,7 +52,7 @@ const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
 
 export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
 /** How long the slow push into a machine's screen takes, in seconds; into anything else; and through the class game's gate, where a game may be about to start. */
-const SLOW = 3.1, PUSH = { gate: 1.5 }, slowOf = (s) => (isCab(s) ? SLOW : PUSH[s.kind] || 2.2);
+const SLOW = 3.1, PUSH = { gate: 1.5, pitch: 2.6 }, slowOf = (s) => (isCab(s) ? SLOW : PUSH[s.kind] || 2.2);
 /** What the push ends on, for a stop that isn't a machine: how wide and tall it is, its middle, and how far out from the stop it is. */
 const INTO = { gate: [66, 66, 78, 3], show: [118, 90, 106.5, 1], store: [128, 66, 112, -14], case: [128, 66, 112, -14], easel: [84, 62, 92, 2], mouth: [90, 118, 78, 1] };
 /** How far the view reaches in each room: out on the square it goes to the horizon. How long the ferry takes to pull away, in seconds. */
@@ -135,7 +136,7 @@ async function build(box, o, way) {
 
     /* ---------- where you are ---------- */
     const P = { x: HOME.x, z: HOME.z, y: EYE, yaw: HOME.yaw, pitch: HOME.pitch, vx: 0, vz: 0, fov: 0, sx: 0, sy: 0 }, keys = new Set(), stick = { x: 0, y: 0 }, set = { look: 1, wide: 66, jump: calm, bob: !calm };   // fov 0: as wide as the student likes it
-    let go = null, dock = null, near = null, mark = null, drag = null, stand = "spot", inside = "", low = 0;   // stand: where you are at a stop, "spot" up close or "win" further back while it pays out. low: how far the lights are down
+    let noPark = !!(o.data.shut && o.data.shut.park), go = null, dock = null, near = null, mark = null, drag = null, stand = "spot", inside = "", low = 0;   // stand: where you are at a stop, "spot" up close or "win" further back while it pays out. low: how far the lights are down
     /* ---------- the rooms. All on one map; R is the one you are in. What is behind a door is made the first time you come near it (the town: js/town3d.js, the
        Wardrobe: js/ward3d.js), so nobody waits for it on the way in ---------- */
     const level = makeLevel({ gl: ren.getContext(), slot: o.force ? null : undefined, start: o.force ? o.level || 0 : null }); ends.push(level.end); let beenOut = false;   // how detailed the outside is on this device: High, Medium or Low
@@ -172,6 +173,7 @@ async function build(box, o, way) {
     function winOf(s) { const [a, b] = facing(s.yaw + (s.win || 0)), q = room(), w = (s.wide || 64) + 40, h = 196, need = Math.max(h / q.h, w / q.w / aspect()), d = roomy(s, s.yaw + (s.win || 0), clamp(need / 2 / tanD(56), 222, 340), 200); return { x: s.x + a * d, z: s.z + b * d, y: 112, yaw: Math.atan2(a, b), pitch: Math.atan2(56 - 112, d - 20), fov: clamp((2 * Math.atan(need / 2 / Math.hypot(d - 20, 56))) / D2R, 24, 74), sx: q.x, sy: q.y }; }
     /** Right up against a machine's screen (or what a stop shows), square on, so its picture fills the whole view. */
     function intoOf(s) {
+        if (isPlay(s)) return overCourt(s.id, aspect());   // a park game: up over its court, where its own camera stands
         if (inWard(s.id)) return ward.shot(view[0], view[1], room(), aspect());
         if (!isCab(s)) { const [w, h, y, f] = INTO[s.kind], [a, b] = facing(s.yaw), d = Math.max(16, Math.min(h, w / aspect()) / 2 / tanD(36)); return { x: s.x + a * (f + d), z: s.z + b * (f + d), y, yaw: Math.atan2(a, b), pitch: 0, fov: 36, sx: 0, sy: 0 }; }
         const F = 36, q = scrOf(s.id).quad, c = [0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4), e = [0, 1, 2].map((k) => q[1][k] - q[0][k]), u = [0, 1, 2].map((k) => q[3][k] - q[0][k]), w = Math.hypot(...e), h = Math.hypot(...u);
@@ -185,7 +187,7 @@ async function build(box, o, way) {
     /** Walk somewhere along the floor. pull: how fast. begun: runs once the walk is under way. */
     function travel(to, done, { pull = 330, jump = set.jump, begun } = {}) {
         keys.clear(); left = ""; P.vx = P.vz = 0; to = full(to); go = null; if (jump) { if (begun) begun(); if (o.blink) o.blink(); snap(to); if (done) done(); return; }
-        const way = R.land.way(P.x, P.z, to.x, to.z); go = { way, ex: to.x, ez: to.z, to, from: full(P), k: 0, dur: clamp(way.len / pull + 0.35, 0.5, (pull < 300 ? 4.6 : 2.4 + 0.7 * clamp((way.len - 760) / 500, 0, 1) + (R.id === "town" ? 0.9 * clamp((way.len - 1260) / 700, 0, 1) : 0)) * (R.id === "town" ? 1.25 : 1)), done, wait: 0, fast: 1, into: false }; if (begun) begun();
+        const way = R.land.way(P.x, P.z, to.x, to.z); go = { way, ex: to.x, ez: to.z, to, from: full(P), k: 0, dur: clamp(way.len / pull + 0.35, 0.5, (pull < 300 ? 4.6 : 2.4 + 0.7 * clamp((way.len - 760) / 500, 0, 1) + (R.id === "town" ? 0.9 * clamp((way.len - 1260) / 700, 0, 1) + 1.6 * clamp((way.len - 1960) / 1400, 0, 1) : 0)) * (R.id === "town" ? 1.25 : 1)), done, wait: 0, fast: 1, into: false }; if (begun) begun();
     }
     /** Move the view itself: into a screen, or back out of one. */
     function glide(to, dur, done, { wait = 0, into = false, mid } = {}) {   // mid: [is it time?, what to do then], once on the way
@@ -202,13 +204,13 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { town: () => import("./town3d.js?v=3"), ward: () => import("./ward3d.js?v=12") }, MAKE = { town: "openTown", ward: "openWard" };
+    const OPEN = { town: () => import("./town3d.js?v=4"), ward: () => import("./ward3d.js?v=13") }, MAKE = { town: "openTown", ward: "openWard" };
     /** Make a room (r: one of rooms), once. Its first pictures are drawn a few at a time inside the pictures of the room you are in (jobs), so nothing flickers. */
     function load(r) {
         return r.making || (r.making = (async () => {
             const make = (await (o.rooms && o.rooms[r.id] ? o.rooms[r.id]() : OPEN[r.id]()))[MAKE[r.id]]; if (dead) throw new Error("left"); const rest = () => (o.manual ? Promise.resolve() : (o.breathe ? o.breathe() : new Promise((r) => setTimeout(r, 0))).then(() => { if (dead) throw new Error("left"); }));
             const w = await make(T, { ren, rank: level.k, env: scene.environment, C, calm, you, home: !!o.home, store: !!you && you.tokens != null, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); }, hear: (what, k) => { if (o.hear) o.hear(what, k); } });
-            if (dead) { w.end(); throw new Error("left"); } r.built = w; w.id = r.id; w.at = atOf(w.stops);
+            if (dead) { w.end(); throw new Error("left"); } r.built = w; w.id = r.id; w.at = atOf(w.stops); if (w.shutPark) w.shutPark(noPark);
             if (!o.manual) {
                 const all = w.warm(), kinds = new Map(all.map((m) => [m.material.uuid + !!m.isInstancedMesh, m])), many = ren.getContext().getExtension("KHR_parallel_shader_compile"); for (const m of kinds.values()) { ren.compile(m, cam, w.scene); await rest(); }
                 if (many) for (let i = 0; i < 300 && [...kinds.values()].some((m) => { const p = ren.properties.get(m.material).currentProgram; return p && !p.isReady(); }); i++) { await new Promise((r) => setTimeout(r, 12)); if (dead) { w.end(); throw new Error("left"); } }
@@ -263,6 +265,18 @@ async function build(box, o, way) {
         return new Promise((res) => { go = { follow: (k) => { if (kid) kid.move(k); return port.land(k); }, settle: true, from: full(v0), to: full(v0), k: 0, dur: SAIL, wait: 0, fast: 1, done: () => { port.land(null); if (kid) { port.aboard(null); kid.dispose(); } inside = ""; snap({ x: P.x, z: P.z, yaw: P.yaw, pitch: 0 }); if (o.diving) o.diving(false); res(true); } }; });
     }
 
+    /** They asked for a game out in Harbor Park before it stands there (js/park3d.js makes it a little at a time): make it now, say so, and go when its gates open. */
+    let parking = 0; function toPark(id, how) {
+        landed(); calloff(); if (dock) undock(); const n = asked, k = ++parking, room = R, x = P.x, z = P.z, done = (ok) => { if (dead || k !== parking) return; if (o.opening) o.opening(""); if (n !== asked || R !== room || go || dock || noPark || Math.hypot(P.x - x, P.z - z) > 60) { if (!dock && o.undocked) o.undocked(); return; } if (ok) api.visit(id, how); else if (o.stuck) o.stuck("park"); };   // walked off meanwhile: they have changed their mind
+        if (o.opening) o.opening("park"); room.park.build().then(() => done(room.park.ready));
+    }
+
+    /** Harbor Park, closed by their teacher or opened again. Anyone in it, or in a lane, or on the way to a game there, is back on the square, at no stop, looking at the lobby and the gates. */
+    function shutPark(on) {
+        if (dead || noPark === on) return; noPark = on; const town = rooms.town.room; if (!town) return; town.shutPark(on); if (!on || R !== town) return;
+        const s = dock && stop(dock), there = inPark(...toTown(P.x, P.z)); if (!there && !(s && isPlay(s))) return; parking++; if (o.opening) o.opening(""); if (inside && o.diving) o.diving(false); go = null; inside = ""; mark = null; left = ""; setLow(0); undock(); const [x, z] = toHall(SQUARE.x, SQUARE.z + 40), q = R.land.stand(x, z); if (there) { if (o.blink) o.blink(); snap({ x: q.x, z: q.z, yaw: -Math.PI / 2, pitch: 0 }); } else snap({ x: P.x, z: P.z, yaw: P.yaw, pitch: 0 });
+    }
+
     const api = {
         el: canvas, P, set, STOPS, tickets,
         /** Walk up to a stop (from anywhere) and face it. how: { fast (no walking), then (instead of telling the page), lead (your pet goes first, and sits down beside it) }. */
@@ -274,6 +288,7 @@ async function build(box, o, way) {
                 if (how.fast && goal.room) { calloff(); swap(goal.room); ways.forEach((q) => { q.doors.want = 0; q.doors.quick(); }); if (open) { go = null; undock(); place0(w); } api.visit(id, how); } else cross(() => api.visit(id, how), goal); return;
             }
             if (open) { landed(); calloff(); if (how.then) how.then(); return; } const s = R.stops.find((q) => q.id === id); if (!s) return;
+            if (isPlay(s)) { if (noPark) return; if (R.park && !R.park.ready) { toPark(id, how); return; } }
             landed(); calloff(); if (dock === id && !go && stand === "spot") { if (how.then) how.then(); return; }
             dock = id; left = ""; sit = how.lead ? seatBy(s) : null; stand = "spot"; mark = null; cv.style.cursor = ""; mode("", ""); setNear(null); travel(spotOf(s), () => { if (how.then) how.then(); else if (o.docked) o.docked(id); }, { jump: how.fast || set.jump, pull: how.lead ? 205 : 330, begun() { if (o.leaving) o.leaving(id); } }); if (id === "me") ward.play("wave");
         },
@@ -284,7 +299,7 @@ async function build(box, o, way) {
         },
         /** The slow push into a machine's screen, or into whatever a stop shows, then cb. Walks there first if you are somewhere else. False when it isn't here, or there is nothing to go into. */
         dive(id, cb) {
-            const s = known(id) && stop(id), own = !!s && inWard(id) && s.kind !== "easel" && s.kind !== "door"; if (dead || !s || !(scrOf(id) || INTO[s.kind] || own) || afloat || inside === "in" || inside === "on" || shutTo(id)) return false; landed(); if (dock !== id) { api.visit(id, { then: () => api.dive(id, cb) }); return true; } if (go) { go.done = () => api.dive(id, cb); return true; } if (own) view = [s.look || "body", s.back ? 1 : 0];
+            const s = known(id) && stop(id), own = !!s && inWard(id) && s.kind !== "easel" && s.kind !== "door"; if (dead || !s || !(scrOf(id) || INTO[s.kind] || isPlay(s) || own) || afloat || inside === "in" || inside === "on" || shutTo(id)) return false; landed(); if (dock !== id) { api.visit(id, { then: () => api.dive(id, cb) }); return true; } if (go) { go.done = () => api.dive(id, cb); return true; } if (own) view = [s.look || "body", s.back ? 1 : 0];
             tickets.clear(); stand = "spot"; if (set.jump) { inside = "on"; setLow(1); if (own) { if (o.blink) o.blink(); snap(intoOf(s)); } cb(); return true; } inside = "in"; if (o.diving) o.diving(true); if (!own) { mode(id, "ready"); bump(id, -0.05); glow.flash(id, 1); }
             glide(intoOf(s), own ? 1.15 : slowOf(s), () => { inside = "on"; cb(); }, { wait: calm || own ? 0 : 0.32, into: !own }); return true;
         },
@@ -316,7 +331,7 @@ async function build(box, o, way) {
         /** Their teacher closed the Wardrobe, or opened it again. Anyone inside, or stepping through its doors, is put back in front of them out on the square (or, when there is no
             square yet, just inside the Arcade's front door), at no stop: whatever they were walking to, pushing into or trying on is called off. */
         shut(on, id = "ward") {
-            const w = ways.find((q) => q.id === id); if (dead || !w || w.doors.closed === !!on) return; const out = rooms.town.room ? w : ways[0];
+            if (id === "park") { shutPark(!!on); return; } const w = ways.find((q) => q.id === id); if (dead || !w || w.doors.closed === !!on) return; const out = rooms.town.room ? w : ways[0];
             if (on && (R === ward || (over && over.on && (over.w === w || over.to === rooms.ward)))) { if (inside && o.diving) o.diving(false); go = over = null; inside = ""; mark = null; trying = null; if (ward) ward.wear(null); setLow(0); swap(out.from.room); place0(out); undock(); if (o.blink) o.blink(); }
             else if (on && over && !over.on && path(over.goal).includes(w)) { calloff(); undock(); go = null; }
             w.doors.shut(on); if (on) w.doors.quick();
@@ -362,7 +377,7 @@ async function build(box, o, way) {
     }, up = (e) => { keys.delete(KEY[e.code]); }, blur = () => { keys.clear(); stick.x = stick.y = 0; drag = null; };
     addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", blur); ends.push(() => { removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur); });
     /* Each stop's own numbers, worked out once. a, b: which way it faces. tx, tz: the place in front of it, and near: how close to that is close enough. */
-    const BOX = { cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170], gate: [74, 0, 150], show: [68, 40, 162], store: [86, 0, 182], case: [76, 0, 208], rack: [58, 0, 176], easel: [40, 0, 140], stage: [44, 0, 146], door: [60, 0, 168], mouth: [62, 0, 150] }, FRONT = { board: [120, 170], gate: [84, 120], store: [96, 130], case: [84, 120], rack: [84, 84], easel: [72, 84], stage: [90, 74], door: [100, 130], mouth: [104, 150] };   // how far each side, from, up to; and where you would stand, and how close to that is close enough
+    const BOX = { pitch: [70, 0, 150], cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170], gate: [74, 0, 150], show: [68, 40, 162], store: [86, 0, 182], case: [76, 0, 208], rack: [58, 0, 176], easel: [40, 0, 140], stage: [44, 0, 146], door: [60, 0, 168], mouth: [62, 0, 150] }, FRONT = { pitch: [118, 150], board: [120, 170], gate: [84, 120], store: [96, 130], case: [84, 120], rack: [84, 84], easel: [72, 84], stage: [90, 74], door: [100, 130], mouth: [104, 150] };   // how far each side, from, up to; and where you would stand, and how close to that is close enough
     const atOf = (list) => list.map((s) => { const [a, b] = facing(s.yaw), [d, near] = FRONT[s.kind] || [60, 96], hit = BOX[s.kind]; return { s, a, b, tx: s.x + a * d, tz: s.z + b * d, near, hit: s.wide ? [s.wide / 2 + 6, hit[1], hit[2]] : hit }; }); HALL.at = atOf(STOPS);
     const V = new T.Vector3(), HIT = { s: null, pet: false, x: 0, z: 0, k: 0, side: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
     /** What is under the pointer: their pet (pet), a stop (s), or a place on the floor (x, z). */
@@ -420,7 +435,7 @@ async function build(box, o, way) {
         // the machines wake up as you come near, and doze off again behind you
         for (const q of screens) { const d = Math.hypot(q.s.x - P.x, q.s.z - P.z), on = dock === q.s.id || d < (q.awake ? 262 : 205); if (on !== q.awake) { q.awake = on; glow.level(q.s.id, on ? 1 : 0); if (on && drawn > 2 && !inside) { bump(q.s.id, 0.05); glow.flash(q.s.id, 0.9); } } }
         tickets.step(dt); if (tickets.fed && !dock && !inside && !tickets.busy) { const q = tickets.stop; if (Math.hypot(q.x - P.x, q.z - P.z) > 330) tickets.clear(); } party.step(dt);
-        const want = !afloat && (inside === "in" || inside === "on") ? 1 : 0; if (low !== want) setLow(want > low ? Math.min(want, low + dt / 1.6) : Math.max(want, low - dt / 0.9));
+        const want = !afloat && (inside === "in" || inside === "on") && !(dock && isPlay(stop(dock))) ? 1 : 0; if (low !== want) setLow(want > low ? Math.min(want, low + dt / 1.6) : Math.max(want, low - dt / 0.9));
     }
     cam.near = 5; cam.rotation.order = "YXZ";
     /** The body under the eyes (QUEUE 355, Eddie: "how the body moves"): walking, the view dips a little with each step and sways a little side to side, a figure 8,

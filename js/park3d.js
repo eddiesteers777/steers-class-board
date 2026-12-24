@@ -2,22 +2,26 @@
    Anchor Board — Harbor Park, behind the Main Lobby (Dec 24 2026, QUEUE 376): makes the six places to play and everything between them stand in the town's own scene, a
    little at a time while the student walks about on the square, and says which of it can be seen. Where things are: js/parkMap.js. What they look like: js/parkPlace.js (the
    soccer field and the basketball court, as in the two games), js/parkCourts.js (sand volleyball, tennis, baseball, the track), js/parkLand.js (lanes, walks, signs, plants).
-     makePark(T, o) -> { group, ready (true once it stands), build(), tick(dt, x, z, yaw, here), gates (the lanes' leaves), lights, shines, moves, info(), end() }
+     makePark(T, o) -> { group, ready (true once it stands), build(), tick(dt, x, z, yaw, here), gates (the lanes' leaves), lights, shines, moves, shut(on) (closed by their teacher), info(), end() }
        o: { S (js/coastSkin.js skins), A (the light), rank, rest, ink, ren, scene, world, others() (what else is in the scene: not drawn into the park's shadows), trees(on) (all of them stand there while the shadows are drawn), two (js/parkLight.js second()), done() }
      look(x, z, here, above) -> true when it changed; townShows(box, tall), parkShows(x, z): what of either side can be seen from there (js/parkMap.js gaps, openings).
-     build(): once. If it can't be made the lanes' gates stay shut and the town is as it was.
+     build(): once, and the promise is the same one however often it is asked. If it can't be made the lanes' gates stay shut and the town is as it was.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { sheet } from "./hallKit.js?v=5";
 import { bag, KINDS } from "./coastSkin.js?v=4";
 import { onlySeen } from "./onlySeen.js?v=1";
 import { kit, into, cut } from "./townKit.js?v=3";
-import * as P from "./parkMap.js?v=3";
-import { ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=3";
-import { place, art } from "./parkPlace.js?v=6";
-import { COURTS, courtArt, shelter } from "./parkCourts.js?v=3";
-import { LAND_STEPS, landArt, leaves } from "./parkLand.js?v=3";
-import { mapArt, mapBoard } from "./townSquare.js?v=3";
+import * as P from "./parkMap.js?v=4";
+import { ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=4";
+import { place, art } from "./parkPlace.js?v=7";
+import { COURTS, courtArt, shelter } from "./parkCourts.js?v=4";
+import { LAND_STEPS, landArt, standArt, leaves } from "./parkLand.js?v=4";
+import { signOn } from "./cabScreens.js?v=14";
+import { mapArt, mapBoard } from "./townSquare.js?v=4";
+
+/** Every picture in the park on one sheet. In this order they fill it without holes (tools/hub/park-map.test.mjs checks that there is room). */
+export function parkArt(names, paint) { const land = landArt(names), field = art("field", names), board = mapArt(names, { here: P.BOARD }); return { ...land, ...field, board, ...art("hoop", names), ...standArt(names, paint), ...courtArt(names) }; }
 /** What the park's shadows cover, up to the floodlights. */
 /* from the square, only what stands higher than this shows over the fences */
 const OVER = 150;
@@ -31,7 +35,7 @@ export const behind = (x, z, b) => HOUSES.some((q) => through(q, x, z, b.x0, b.z
 const whole = (q) => Object.assign(kit(), { b: q.b, faces: q.faces, flags: q.flags });
 
 export function makePark(T, o) {
-    const { S, A, rest } = o, group = new T.Group(), ends = [], parts = [], made = (f) => { const was = G.detail([0.8, 0.55, 0.3][o.rank]); try { return f(); } finally { G.detail(was); } }; group.visible = false; let gone = false, state = "", names = null, mat = null, only = null, lights = [], shines = [];
+    const { S, A, rest } = o, group = new T.Group(), ends = [], parts = [], made = (f) => { const was = G.detail([0.8, 0.55, 0.3][o.rank]); try { return f(); } finally { G.detail(was); } }; group.visible = false; let gone = false, closed = false, state = "", names = null, mat = null, only = null, lights = [], shines = [];
 
     /* ---------- the lanes' low gates: shut until there is a park to go to ---------- */
     const gates = new T.Group(), hung = leaves().map((l) => { const x = S.mesh(l.kit.b.solid(), S.solid); x.position.set(l.x, 0, l.z); gates.add(x); return { x, turn: (l.turn * Math.PI) / 180 }; }); let k = 0;
@@ -41,9 +45,10 @@ export function makePark(T, o) {
         const list = [], add = (g, m, far) => { if (!g) return; const x = S.mesh(g, m); x.updateMatrix(); x.matrixAutoUpdate = false; if (far) x.userData.reach = far; group.add(x); list.push(x); }, fine = bag(); q.b.by.solid = q.b.by.solid.filter((g) => { const yes = g.k && Math.round(g.k[2]) === ROPE; if (yes) fine.by.solid.push(g); return !yes; });
         if (q.b.by.solid.length) cut(q.b.solid(), 2, (x, y, z, top) => (top > OVER ? 1 : 0)).forEach((g) => add(g, S.solid)); if (fine.by.solid.length) add(fine.solid(), S.solid, 1100); if (q.b.by.lamp.length) add(q.b.lamp(), S.lamp); if (q.faces.length) add(G.merge(q.faces), mat); if (q.flags.length) add(G.merge(q.flags), S.flag); for (const m of list) { m.geometry.computeBoundingBox(); m.userData.over = m.geometry.boundingBox.max.y > OVER; } parts.push({ id, box, list }); lights.push(...q.lights); shines.push(...q.shines);
     }
-    async function build() {
-        if (state) return; state = "making"; try {
-            names = sheet(2048); ends.push(() => names.end()); const uv = { ...art("field", names), ...art("hoop", names), ...courtArt(names), ...landArt(names), board: mapArt(names, { here: P.BOARD }) }; await o.ink(names); mat = S.paint(names.tex(), 0.95); names.tex().anisotropy = 8; await rest(); if (gone) throw new Error("left");
+    let work = null; const build = () => work || (work = make());
+    async function make() {
+        state = "making"; try {
+            names = sheet(2048); ends.push(() => names.end()); const uv = parkArt(names, signOn); await o.ink(names); mat = S.paint(names.tex(), 0.95); names.tex().anisotropy = 8; await rest(); if (gone) throw new Error("left");
             const grounds = kit(); for (const f of LAND_STEPS) { made(() => f(grounds, uv)); await rest(); } made(() => mapBoard(grounds, uv.board, P.BOARD, P.BOARD.yaw)); stand("land", grounds, { x0: -1900, x1: 1900, z0: -2740, z1: -1000 }); await rest();
             for (const p of P.PLACES) {
                 const q = kit(), out = kit(); if (COURTS[p.id]) for (const f of COURTS[p.id]) { made(() => f(q, uv)); await rest(); } else { made(() => into(q, whole(place(p.id === "hoops" ? "hoop" : "field", uv, true)), [0, 0, 0])); await rest(); if (p.id === "soccer") made(() => { for (const e of [1, -1]) shelter(q, e * 250, 463, 180, 190); }); }
@@ -65,7 +70,9 @@ export function makePark(T, o) {
     const townShows = (box, tall = false) => sight.town || (!behind(...sight.at, box) && (tall === null || P.shows(tall ? sight.tall : sight.low, ...sight.at, box))), parkShows = (x, z) => sight.inside || sight.over === ALL || P.shows(sight.over, ...sight.at, { x0: x, x1: x, z0: z, z1: z }, 120);
     return {
         group, gates, sight, look, townShows, parkShows, build, get ready() { return state === "ready"; }, get state() { return state; }, get lights() { return state === "ready" ? lights : []; }, get shines() { return state === "ready" ? shines : []; },
-        tick(dt, calm) { const to = state === "ready" ? 1 : 0; if (k === to) return; k = calm ? to : Math.min(1, k + dt / 1.6); const e = k * k * (3 - 2 * k); for (const h of hung) h.x.rotation.y = h.turn * e; },
-        info: () => ({ state, sight: { park: sight.park, town: sight.town, gaps: sight.gaps.length }, parts: parts.map((p) => [p.id, p.list.reduce((s, m) => s + m.geometry.index.count / 3, 0)]) }), end() { gone = true; ends.forEach((f) => f()); },
+        /** Their teacher closed the park (or opened it): its gates swing shut, and nobody gets through them (js/town3d.js lay()). */
+        shut(on) { closed = !!on; }, get closed() { return closed; }, get open() { return state === "ready" && !closed; },
+        tick(dt, calm) { const to = state === "ready" && !closed ? 1 : 0; if (k === to) return; k = calm ? to : to ? Math.min(1, k + dt / 1.6) : Math.max(0, k - dt / 1.2); const e = k * k * (3 - 2 * k); for (const h of hung) h.x.rotation.y = h.turn * e; },
+        info: () => ({ state, closed, gate: k, sight: { park: sight.park, town: sight.town, gaps: sight.gaps.length }, parts: parts.map((p) => [p.id, p.list.reduce((s, m) => s + m.geometry.index.count / 3, 0)]) }), end() { gone = true; ends.forEach((f) => f()); },
     };
 }
