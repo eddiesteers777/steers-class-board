@@ -17,10 +17,10 @@
      free:  q, a, ch, bad, mn, mo, lines or walk (how it's worked out)
    The board is only ever sent what the step it is on shows (boardOf). Nothing here saves to Firestore or changes a score.
 ========================================== */
-import * as BP from "./steadPrints.js?v=7";
-import * as BT from "./steadBattle.js?v=6";
-import * as RD from "./steadRounds.js?v=5";
-import { rnd } from "./arenaCore.js?v=7";
+import * as BP from "./steadPrints.js?v=8";
+import * as BT from "./steadBattle.js?v=7";
+import * as RD from "./steadRounds.js?v=6";
+import { rnd } from "./arenaCore.js?v=8";
 import { ID as I } from "./steadBlocks.js?v=2";
 
 export const SAME = 3;   // a real wrong answer goes on the board only when this many gave it

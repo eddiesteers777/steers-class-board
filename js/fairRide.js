@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the zip line between the town and Fairwinds, in numbers (Dec 24 2026, QUEUE 380). Eddie: "make the way you get to it a zip line". Where the seat is at every moment and where the
+   Anchor Board — the zip line between the town and Fairwinds, in numbers (Dec 24 2026, QUEUE 383). Eddie: "make the way you get to it a zip line". Where the seat is at every moment and where the
    picture is taken from, so the town (js/hall3d.js) and the fair (js/fair3d.js) draw two halves of one ride. No page and no 3D: tools/hub/fair.test.mjs runs it in node.
 
    Everything is on the FAIR's map (js/fairPlan.js); the town turns it into its own with js/fairFar.js toTown. A ride has two parts, one for each place that draws it, and the page changes in between:

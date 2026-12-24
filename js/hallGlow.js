@@ -12,7 +12,7 @@
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { whirl } from "./lobby3d.js?v=5";
-import { STOPS, DRESS, MATH, BAYS, GROUPS, RINGS, facing, isCab, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL } from "./hallStops.js?v=11";
+import { STOPS, DRESS, MATH, BAYS, GROUPS, RINGS, facing, isCab, isTable, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL } from "./hallStops.js?v=13";
 const { rgb, light, mixN, clamp, smooth } = G;
 /** Half as wide as a machine is. */
 const halfOf = (s) => (s.wide || 64) / 2;
@@ -64,6 +64,7 @@ export function makeGlow(T, o) {
         else if (s.kind === "gate") { foot(s, 0, 0, 0, 0, 76, 26, 0.85); foot(s, 60, 50, 0, 0, 9, 12, 0.7); }   // the round steps, and the small sign beside them
         else if (s.kind === "case") foot(s, 0, 7, 67, 19, 1, 42, 0.92);   // it stands 6 out from its spot (js/hallYours.js)
         else if (s.kind === "show") { foot(s, 0, -3, 62, 1, 0, 34, 0.42); for (const q of [1, -1]) foot(s, q * 44, -3, 0, 0, 13, 14, 0.85); }   // the display is up in the air: only its two feet stand in the dark
+        else if (isTable(s)) foot(s, 0, 0, s.round ? 8 : 30, s.round ? 8 : 18, 6, 34, s.round ? 0.5 : 0.62);
         else foot(s, 0, 0, 38, 11, 4, 32, 0.92);
     });
     for (const d of DRESS) { if (d.k === "bench") under(d.x, d.z, d.yaw, d.w / 2 - 6, 9, 4, 24, 0.86); else under(d.x, d.z, 0, 0, 0, 11, 22, 0.88); }
@@ -101,7 +102,8 @@ export function makeGlow(T, o) {
         } else if (s.kind === "case") {
             const tall = 154, w = 71;
             floorFan(17, 148, 116, [0.6, 0.18, 1.7], { v: 0.48 }); lay({ m: [s.x, tall / 2, Z - 9.7], a: E1, b: up, w: 2 * (w + 48), h: 2 * (tall / 2 + 48), k: [0, w - 3, tall / 2 - 3, 3], c, s: i, v: 0.36, back: 1 });   // out from the lit shelves, and on the wall round them
-        } else if (s.kind !== "door") { floorFan(10, 130, 74, [0.6, 0.22, 1.7], { c: rich(SKY), v: 0.26 }); lay({ m: at(0, 86, -8), a: ax, b: up, w: 2 * (41 + 34), h: 2 * (85 + 34), k: [0, 35, 78, 6], c: AM, v: 0.2 }); }
+        } else if (isTable(s)) lay({ m: at(0, 1.2 + i * 0.01, 0), a: ax, b: fw, w: 250, h: 250, k: [-2, 0.1, 0.5, 0], c: AM, v: 0.3 });   // the pool of lamplight it stands in
+        else if (s.kind !== "door") { floorFan(10, 130, 74, [0.6, 0.22, 1.7], { c: rich(SKY), v: 0.26 }); lay({ m: at(0, 86, -8), a: ax, b: up, w: 2 * (41 + 34), h: 2 * (85 + 34), k: [0, 35, 78, 6], c: AM, v: 0.2 }); }
     });
     // the hall itself: the neon on the walls, the strips along them, the two ring lamps
     const onWall = (k, y, z, w, h, reach, c, v, inside = 0) => lay({ m: [k * (X - 9.6), y, z], a: [0, 0, k], b: up, w: 2 * (w + reach), h: 2 * (h + reach), k: [inside, w, h, 0], c, v });

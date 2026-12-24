@@ -11,10 +11,10 @@
    Nobody else sees a window until the teacher puts it up.
    Tested by tools/arena/glass.test.mjs.
 ========================================== */
-import * as K from "./wickCore.js?v=5";
-import { rnd } from "./arenaCore.js?v=7";
+import * as K from "./wickCore.js?v=6";
+import { rnd } from "./arenaCore.js?v=8";
 import * as A from "./glassArt.js?v=1";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, LOOK_S, COOL_S } from "./wickCore.js?v=5";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, LOOK_S, COOL_S } from "./wickCore.js?v=6";
 
 export const RIGHT = 10, AGAIN = 4, FIRE = 20, EXTRA = 5;   // points: a right answer, one they had missed before, a fired window, a spare pick once everything is won
 export const HOT = [2, 3, 4], HOT_FIRST = 3;                // right answers to fire a window: what the teacher can pick, and where it starts

@@ -116,7 +116,7 @@ const PIC = {
         poly(g, [[40, 2], [-26, -26], [-26, 22]], "rgba(255,236,170,.5)"); poly(g, [[40, 2], [108, -30], [108, 10]], "rgba(255,236,170,.35)"); poly(g, [[4, 88], [22, 70], [70, 68], [96, 84], [104, 106], [-6, 106]], INK); poly(g, [[10, 88], [26, 75], [68, 73], [90, 86], [97, 102], [2, 102]], "#7C8CA8"); poly(g, [[10, 88], [26, 75], [68, 73], [60, 82], [28, 86], [14, 100], [2, 102]], "#A9B7CD");
         poly(g, [[26, 86], [74, 86], [64, 10], [36, 10]], INK); for (let i = 0; i < 5; i++) { const y = 13 + i * 14, a = 11.6 + i * 1.75, b = a + 1.75; poly(g, [[50 - a, y], [50 + a, y], [50 + b, y + 14], [50 - b, y + 14]], i % 2 ? CREAM : "#F0573E"); poly(g, [[50 + a * 0.35, y], [50 + a, y], [50 + b, y + 14], [50 + b * 0.35, y + 14]], "rgba(3,7,22,.22)"); } rr(g, 42, 70, 16, 15, 7, INK);
         rr(g, 28, 6, 44, 8, 3, INK); rr(g, 34, -14, 32, 23, 4, INK); rr(g, 37.5, -11, 25, 17, 3, "#FFE9A8"); rr(g, 45, -9, 10, 13, 5, "#FFFFFF"); poly(g, [[30, -12], [70, -12], [50, -34]], INK); poly(g, [[36, -14.5], [64, -14.5], [50, -30]], "#2F66C4"); dot(g, 50, -35, 4, AMBER);
-        for (const [x, y, t, k, r] of [[-6, 58, "8", "#E2432B", 15], [104, 62, "\u22126", "#3D53D8", 14]]) { dot(g, x + 1.5, y + 2.5, r + 3.4, INK); dot(g, x, y, r + 2.2, "#FFFFFF"); dot(g, x, y, r, k); put(g, t, x, y, r * 1.25, "#FFFFFF"); }
+        for (const [x, y, t, k, r] of [[-6, 58, "8", "#1FA64A", 15], [104, 62, "\u22126", "#D3222A", 14]]) { dot(g, x + 1.5, y + 2.5, r + 3.4, INK); poly(g, [[x - 4, y + r + 6], [x + 4, y + r + 6], [x, y + r - 2]], k); dot(g, x, y, r + 2.2, "#FFFFFF"); dot(g, x, y, r, k); put(g, t, x, y, r * 1.25, "#FFFFFF"); }
     },
     duel(g, c) { kid(g, 18, 36, 0.96, SKY); kid(g, 82, 36, 0.96, c, 1); const p = Array.from({ length: 20 }, (_, i) => { const r = i % 2 ? 15 : 23, a = (i / 20) * TAU; return [50 + r * Math.sin(a), 38 - r * Math.cos(a)]; }); poly(g, p.map(([x, y]) => [x + 1.5, y + 2.5]), INK); poly(g, p, AMBER); put(g, "VS", 50, 38, 17, INK); },
 };
@@ -188,7 +188,7 @@ function front(g, w, h, s) {
 
 /* ---------- the small print ---------- */
 const HOW = { depth: ["Right answers take you down. Harder math goes deeper."], blitz: ["One minute. How many facts can you get right?"], golf: ["Type the slope that sends the ball to the flag."], bridge: ["Find the x that keeps both sides even."], drop: ["Right answers bring in pieces. Clear the rows."], merge: ["Right answers earn slides. Join matching tiles."], grid: ["Right answers open squares. Read the numbers."], duel: ["Start a room and share your code.", "Most facts right wins."],
-    mast: ["Right answers earn jumps. Climb to the nest."], glass: ["Draw a window. Right answers win powers."], stead: ["Right answers bring blocks. Build your island."], cove: ["Right answers buy towers. Get every number to 0."] };
+    mast: ["Right answers earn jumps. Climb to the nest."], glass: ["Draw a window. Right answers win powers."], stead: ["Right answers bring blocks. Build your island."], cove: ["Build your defense. Pop every balloon."] };
 /** How to play, printed where the sticks don't hide it. */
 function strip(g, w, h, s) {
     g.fillStyle = "#060C1E"; g.fillRect(0, 0, w, h); g.fillStyle = fade(s.c, 0.9); g.fillRect(0, h - 2.5, w, 2.5); const k = w / (s.wide ? 92.4 : 52.4), at = s.wide ? [-31, 18] : [-12];   // at: where each line starts

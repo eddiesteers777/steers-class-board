@@ -414,7 +414,7 @@ export function makeBoards(ctx) {
     /* the picker: what to practise, how to play */
     function pickView() {
         R.className = "ar-game ar-bd";
-        R.append(bar("Arcade", "Back to the Arcade", () => { B = null; ctx.redraw(); }, "Board games", "Solve to earn a move."));
+        R.append(bar("Arcade", "Back to the Arcade", () => { B = null; ctx.redraw(); }, "Puzzle games", "Solve to earn a move."));
         const wrap = el("div", "bd-pick");
         const s1 = el("section", "bd-sec"); { const h = el("h3"); h.append(el("span", "bd-num", "1. "), "What to practise"); s1.append(h); }   // on a machine in the hall this is the only step (css/cabplay.css)
         const pill = (p, sym, t, big) => {

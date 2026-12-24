@@ -55,7 +55,7 @@
        rJoin {s, code}             -> the same, or { bad }   room {k, code, nm} the waiting check (by the link, cached)
        rStart {s}, rScore {s, code, lg}, rLeave {s, code}   the host's Start, their run's right answers once, leave or close
        rLive {s, code, v, h, l, lk}   Dec 23, a race in an Arcade game: where this racer is (core.js roomLive) -> the room, with lv { name: [points, how far, lap, look] };
-                                     its rScore sends {v, q} (points, and 1 or 0 for each answer) in place of lg
+                                     its rScore sends {v, q} (points, and 1 or 0 for each answer) in place of lg; a game of turns (the Game Table) adds b (all their moves) and fo (the other player's score)
        buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy; an extra also needs its level); wear {s, kind, id|null} the same
        work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
@@ -583,6 +583,7 @@ export function makeHub(store, opts = {}) {
             const { x } = await sessionOf(d.s);
             await roomOk(x.uid, x.per, x);
             if (!K.okCap(d.cap) || !K.okRoomSet(d.set)) no("invalid-argument", "Pick 1v1 or a group, and what to play.");
+            if (K.isTurns(d.set) && d.cap !== 2) no("invalid-argument", "That one is for two players. Pick 1v1.");
             const path = "hubRooms/" + x.kid, t = now(), mine = K.roomState(await store.get(path), t);
             if (mine.st === "count" || mine.st === "run") no("failed-precondition", "Finish the game you're in first.");
             // Dec 21: classmates' scores land a second or two after the minute; a new room would wipe them
@@ -636,7 +637,7 @@ export function makeHub(store, opts = {}) {
             const r = await roomOf(x.uid, x.per, d.code, 0);
             if (!r) return { st: "none", now: now() };
             if (K.isSolo(r.data.set)) {   // Dec 23: a race in an Arcade game. Its points are kept to what their right answers could earn.
-                const set = r.data.set, v = Math.min(K.soloCap(set, d.q), Math.max(0, Math.floor(+d.v || 0))), doc = await store.tx("hubRooms/" + r.id, (cur) => { const nx = K.roomScore(cur, x.nm, v, now(), d.early ? 0 : undefined); return { data: nx, out: nx || cur }; });
+                const set = r.data.set, v = Math.min(K.soloCap(set, d.q), Math.max(0, Math.floor(+d.v || 0))), doc = await store.tx("hubRooms/" + r.id, (cur) => { const nx = K.roomScore(cur, x.nm, v, now(), d.early ? 0 : undefined, d); return { data: nx, out: nx || cur }; });
                 roomCache.delete(x.uid + "|" + x.per + "|" + d.code); return K.roomView(K.roomState(doc, now()), x.nm, now());
             }
             const [run] = K.cleanBlitz([{ set: r.data.set, id: "room" + d.code, lg: d.lg }]), sc = run ? K.scoreBlitz(run) : { ok: false, r: 0, total: 0 };

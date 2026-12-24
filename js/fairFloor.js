@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — where you can walk on Fairwinds, the fair's island (Dec 24 2026, QUEUE 380): the pier and its wide end, the gate, the midway, both plazas, the walks, the ride corner's boardwalk, the grass and
+   Anchor Board — where you can walk on Fairwinds, the fair's island (Dec 24 2026, QUEUE 383): the pier and its wide end, the gate, the midway, both plazas, the walks, the ride corner's boardwalk, the grass and
    the beach down to near the water. Not into anything that stands there, the sea, the kart road or the putt-putt course: those two aren't open, so you come up to their gate or their rail and see in.
    Numbers only (tools/hub/fair-floor.test.mjs runs it in node, and holds it against the real shapes of every place). On the fair's map (js/fairPlan.js); a student stands 97 tall.
 

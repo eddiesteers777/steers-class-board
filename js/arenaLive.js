@@ -25,20 +25,20 @@ import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=5";
 import * as PC from "./profileCore.js?v=3";
 import * as FSC from "./fsCount.js?v=1";
-import * as AC from "./arenaCore.js?v=7";
-import * as WC from "./wickCore.js?v=5";   // Dec 21: Wickwood
-import * as MC from "./mastCore.js?v=4";   // Dec 23: Crow's Nest
-import * as GC from "./glassCore.js?v=3";   // Dec 23: Harbor Glass
-import * as SC from "./steadCore.js?v=10";   // Dec 23: Cloudstead
-import * as VC from "./coveCore.js?v=1";   // Dec 23: Countdown Cove
+import * as AC from "./arenaCore.js?v=8";
+import * as WC from "./wickCore.js?v=6";   // Dec 21: Wickwood
+import * as MC from "./mastCore.js?v=5";   // Dec 23: Crow's Nest
+import * as GC from "./glassCore.js?v=4";   // Dec 23: Harbor Glass
+import * as SC from "./steadCore.js?v=11";   // Dec 23: Cloudstead
+import * as VC from "./coveCore.js?v=2";   // Dec 23: Lighthouse Defense
 import { makeDesk as makeIslands } from "./steadDesk.js?v=4";   // the islands waiting for the teacher's OK
-import { makeBuilds } from "./steadBuilds.js?v=7";   // Blueprints: what students built, for the teacher
-import { makeJudge } from "./steadJudge.js?v=7";   // Build Battle: the math rules, the stars and the winners
-import * as RD from "./steadRounds.js?v=5";   // Rounds: up to four of Cloudstead's games in one room, each worth 100
-import { makeRounds } from "./steadRoundsDesk.js?v=5";
-import * as BTL from "./steadBattle.js?v=6";
-import * as TE from "./steadTeach.js?v=4";   // Dec 24: going over a missed one with the class, between rounds and after a game
-import { makeTeach } from "./steadTeachDesk.js?v=4";
+import { makeBuilds } from "./steadBuilds.js?v=8";   // Blueprints: what students built, for the teacher
+import { makeJudge } from "./steadJudge.js?v=8";   // Build Battle: the math rules, the stars and the winners
+import * as RD from "./steadRounds.js?v=6";   // Rounds: up to four of Cloudstead's games in one room, each worth 100
+import { makeRounds } from "./steadRoundsDesk.js?v=6";
+import * as BTL from "./steadBattle.js?v=7";
+import * as TE from "./steadTeach.js?v=5";   // Dec 24: going over a missed one with the class, between rounds and after a game
+import { makeTeach } from "./steadTeachDesk.js?v=5";
 import { withFigures } from "./figures.js?v=4";
 import { makeDesk } from "./glassDesk.js?v=1";   // the windows waiting for the teacher's OK
 import * as Buddy from "./buddy.js?v=2";
@@ -246,7 +246,7 @@ const glass = () => !!G && G.game === "glass";
 /** Cloudstead: an island a student sends waits here the same way (js/steadDesk.js). An island put up is saved right away, also after the game. */
 const islands = makeIslands({ el, btn, name: (id) => (P(id) ? P(id).nm : ""), changed: () => { if (G && G.status === "play") wickSave(true); else { flushStage(false); saveHost(false); const l = deskOut(); if (l.length) L.RT().many(l).catch(() => islands.again()); } bump(); panel(); }, redraw: () => panel() });
 const stead = () => !!G && G.game === "stead";
-/** Countdown Cove: every cove stops for the same Big Questions, by the clock. What the board shows of the one that is on: the question, then its answer and how many got it. */
+/** Lighthouse Defense: every cove stops for the same Big Questions, by the clock. What the board shows of the one that is on: the question, then its answer and how many got it. */
 const cove = () => !!G && G.game === "cove", BIGS = (mins) => (mins >= 15 ? 3 : mins >= 8 ? 2 : mins >= 4 ? 1 : 0), coveOpts = () => ({ neg: G.opts.neg !== false, big: BIGS(+G.opts.mins || 0), bk: +G.code || 1, secs: (+G.opts.mins || 0) * 60 });
 let bigWas = "";
 function bigNow() {
@@ -390,7 +390,7 @@ function wickHear(id, p, d) {
         else if (r.k === "q") { if (r.ok && !p.tc) { G.bn = G.bn || []; G.bn[r.j] = (G.bn[r.j] || 0) + 1; } p.lg = (p.lg || []).concat([r.ok ? { i: r.q, ok: 1 } : { i: r.q, ok: 0, y: String(r.typed).slice(0, 40) }]).slice(-150); }   // a Big Question counts on their profile like any other
         else if (r.k === "w") { if (r.held && !p.tc) G.tot = (+G.tot || 0) + 1; if (r.level) feed({ k: "cove", who: id, v: p.b.wv }); }
         else if (r.k === "f") { if (!p.tc) G.tot = (+G.tot || 0) + 1; desk.add(G, id, r.art); feed({ k: "win", who: id, v: r.n }); }
-        else if ((r.k === "d" || r.k === "m") && !p.tc) G.tot = (+G.tot || 0) + r.gain;   // a teacher who joins in never adds to the class's own total
+        else if ((r.k === "d" || r.k === "m") && !p.tc) G.tot = (+G.tot || 0) + (+r.gain || 0);   // a teacher who joins in never adds to the class's own total
     });
     if (rounds()) RD.sums(p); else { p.sc = p.b.sc; p.r = p.b.r; p.n = p.b.n; p.st = p.b.st; p.best = p.b.best; }
     if (nest) { if (p.b.lap * 10 + p.b.z > was && (p.b.z !== 1 || p.b.lap > Math.floor(was / 10))) feed(p.b.lap > Math.floor(was / 10) ? { k: "bell", who: id, v: p.b.lap } : { k: "deck", who: id, v: p.b.z }); }
@@ -623,7 +623,7 @@ function feedText(f) {
     if (f.k === "deck") return f.v >= MC.LEVELS_N ? who + " made it to the Crow's Nest!" : who + " reached " + MC.placeName(f.v * MC.LEVEL_FT, 0).replace(/^The /, "the ");
     if (f.k === "bell") return who + " rang the bell!";
     if (f.k === "lamp" && G.game === "mast") return "Together: higher than " + MC.MARKS[Math.min(MC.MARKS.length, f.v) - 1][0] + "!";
-    if (f.k === "cove") return who + " kept all of " + VC.coveName(f.v - 1) + " safe!";
+    if (f.k === "cove") return who + " popped the Grand Balloon on wave " + f.v + "!";
     if (f.k === "lamp" && G.game === "cove") return f.v >= VC.LAMPS ? "The whole harbor is lit!" : "";
     if (f.k === "win") return who + (f.v > 1 ? " lit window " + f.v : " lit a first window");
     if (f.k === "lamp" && G.game === "stead") return f.v >= SC.LAMPS ? "The class tower is lit!" : "The class tower is " + f.v * 10 + "% built";
@@ -648,7 +648,7 @@ function stageDoc() {
     if (G.fmt === "ffa") d.lead = ord.slice(0, 10).map((p, i) => Object.assign({ nm: boardName(p.id), sc: p.sc, av: p.av }, statOf(p), i < 6 && !own() ? { b: stageBoard(p.b) } : {}));
     if (G.fmt === "duel") d.duels = (G.matches || []).map((m) => m.filter((id) => P(id)).map((id) => Object.assign({ nm: boardName(id), sc: P(id).sc, ko: P(id).ko }, statOf(P(id)), duelBoards && !own() ? { b: stageBoard(P(id).b) } : {}))).filter((m) => m.length);
     if (G.fmt === "teams") d.teams = teamRows().map((t) => Object.assign({ t: t.t, ic: t.ic, nm: t.nm, sc: t.sc, n: t.ids.length }, s ? { b: stageBoard(teamBoard(t.t)), x: G.game === "merge" ? +teamBoard(t.t).bt || 0 : +teamBoard(t.t).bc || 0 } : { x: t.ids.reduce((a, id) => a + P(id).ln, 0) }, G.status === "lobby" && G.opts.board ? { m: t.ids.map((id) => P(id).nm) } : {}));
-    // Wickwood: a short row for everyone, [number, name, look, points, area, lantern, how much of their list is in]. Both the board and the students' maps read it. Harbor Glass: windows lit and right answers toward the next one, in place of area and lantern. Crow's Nest: height and climbs done. Cloudstead: right answers and crates opened. Countdown Cove: waves held, the last Big Question, and the towers in a few letters.
+    // Wickwood: a short row for everyone, [number, name, look, points, area, lantern, how much of their list is in]. Both the board and the students' maps read it. Harbor Glass: windows lit and right answers toward the next one, in place of area and lantern. Crow's Nest: height and climbs done. Cloudstead: right answers and crates opened. Lighthouse Defense: waves held, the last Big Question, and the towers in a few letters.
     if (own() && G.status !== "lobby") { d.tot = +G.tot || 0; d.goal = +G.goal || 1; d.lit = +G.lit || 0; d.kd = ord.map((p) => (cove() ? [p.no, boardName(p.id), p.lk || "", p.sc, p.b.wv, p.b.lb, p.b.en, VC.writeCove(p.b)] : G.game === "mast" ? [p.no, boardName(p.id), p.lk || "", p.sc, p.b.hi, p.b.lap, p.b.en] : glass() ? [p.no, boardName(p.id), p.lk || "", p.sc, p.b.wn, Math.min(p.b.ht, p.b.need), p.b.en] : stead() ? [p.no, boardName(p.id), p.lk || "", p.sc, p.b.r, print() || war() ? p.b.bd : p.b.op, p.b.en] : [p.no, boardName(p.id), p.lk || "", p.sc, p.b.n || p.b.dr ? p.b.z : -1, p.b.up.l, p.b.en])); }
     if (glass()) Object.assign(d, desk.stage(G, (id) => [boardName(id), P(id).no]));   // the windows the teacher put up: their numbers and names, never a drawing
     if (war()) Object.assign(d, judge.stage(G, (id) => (P(id) ? boardName(id) : "")), { build: G.opts.build || "", way: "battle", bd: ord.reduce((a, p) => a + (+p.b.bd || 0), 0) });   // Build Battle: nothing until the teacher starts judging
@@ -924,7 +924,7 @@ const RULES = {
     wick: "Walk the dark valley. Right answers at spark stones earn sparks. Spend a spark to gather glow, carry it to the Beacon, and buy upgrades. Together you light the valley.",
     mast: "Climb the tallest ship ever built, block by block. Every right answer earns " + MC.JUMPS + " jumps. Fall and you only lose time, never points. Ring the bell at the top, then climb again.",
     stead: "Every student builds on their own 3D island. Building is free, and every right answer brings a crate of new blocks. Together the class raises a tower. You check each island before it shows here.",
-    cove: "Numbers swim toward each student's lighthouse. Towers do math to them: minus, plus, divide, or closer to zero. At exactly 0 a number swims home. Right answers are the only coins, and each wave takes one to open. Everything waits while a student answers.",
+    cove: "Balloons with numbers float toward each student's lighthouse. They build and upgrade defenses that bring every number to 0, where it pops. Popping pays coins, and one right answer opens two waves. In 1v1, both coves stop for the same Big Questions, and the quickest right answer picks an extra.",
     rounds: "Every round is a different game on your own 3D island, and every round is worth 100. Each problem counts once, so take your time and get it right. Your score carries from round to round.",
     battle: "Everyone builds the same theme on their own 3D island, and has to make the math rules true along the way. The game checks the math. Your teacher gives stars for the look. Stars never change the points.",
     print: "Solve the math by building it. Read your blueprint, build the answer on your own 3D island, then check it. Two tries at each. Every right build raises the class tower.",
@@ -1001,22 +1001,22 @@ function glassPlayStage(body, d) {
 let MS = null, msLoading = null;
 /** The board's Crow's Nest picture, the same way. */
 function mastPlayStage(body, d) {
-    if (!MS) { if (!msLoading) msLoading = import("./mastStage.js?v=4").then((m) => { MS = m; pics++; A().redraw(); }, () => { msLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the sails…")); body.append(e); return; }
+    if (!MS) { if (!msLoading) msLoading = import("./mastStage.js?v=5").then((m) => { MS = m; pics++; A().redraw(); }, () => { msLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the sails…")); body.append(e); return; }
     body.append(MS.mastStage(d, { top: [clockBox()], foot: [feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }));
 }
 let DS = null, dsLoading = null, TS = null, tsLoading = null;   // TS: js/steadTeachStage.js, the first time a missed one goes up
 /** The board's Cloudstead picture, the same way. */
 function steadPlayStage(body, d) {
     if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=9").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
-    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=4").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
+    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=6").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
     body.append(DS.steadStage(Object.assign({}, d, { mathText: V.mathText }), { top: [d.status === "done" ? el("p", "gwinlab", "Game over") : d.status === "rest" ? totalBox(d) : clockBox()], foot: d.status === "done" ? [] : [...(d.status === "rest" ? [] : [feedBox(d)]), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (n) => L.RT().get("rooms/" + d.code + "/s/" + n), TS));
 }
 /** Rounds, between two of them: where the clock was, how many rounds the totals are after. */
 const totalBox = (d) => { const b = el("div", "vrclockbox"), k = d.rd.i + 1; b.append(el("p", "vrlab", "Total after"), el("p", "vrclock", k + (k === 1 ? " round" : " rounds"))); return b; };
 let CS = null, csLoading = null;
-/** The board's Countdown Cove picture, the same way. */
+/** The board's Lighthouse Defense picture, the same way. */
 function covePlayStage(body, d) {
-    if (!CS) { if (!csLoading) csLoading = import("./coveStage.js?v=1").then((m) => { CS = m; pics++; A().redraw(); }, () => { csLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Lighting the lamp…")); body.append(e); return; }
+    if (!CS) { if (!csLoading) csLoading = import("./coveStage.js?v=2").then((m) => { CS = m; pics++; A().redraw(); }, () => { csLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Lighting the lamp…")); body.append(e); return; }
     body.append(CS.coveStage(d, { top: [clockBox()], foot: [feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (t) => V.mathText(t)));
 }
 function playStage(body, d) {
@@ -1090,7 +1090,7 @@ function doneStage(body, d) {
 }
 
 /* ---------- the Remote's panel ---------- */
-const SETUP_HOW = "Students join at " + "/join with the code and their name, no sign-in, and answer questions from your set. Right answers earn moves on their own live board: pieces in Block Drop, swipes in Number Merge, digs in Safe Grid, sparks in Wickwood, jumps in Crow's Nest, powers for a drawing in Harbor Glass, crates of blocks in Cloudstead, coins for towers in Countdown Cove. Answers are checked on this Remote. They are never sent to a student's device, except in Wickwood, Crow's Nest, Harbor Glass, Cloudstead and Countdown Cove: there the page checks answers itself so it can save less often. They are scrambled, but a student who knows how to take a web page apart could dig them out. This Remote checks every answer and point again.";
+const SETUP_HOW = "Students join at " + "/join with the code and their name, no sign-in, and answer questions from your set. Right answers earn moves on their own live board: pieces in Block Drop, swipes in Number Merge, digs in Safe Grid, sparks in Wickwood, jumps in Crow's Nest, powers for a drawing in Harbor Glass, crates of blocks in Cloudstead, coins for towers in Lighthouse Defense. Answers are checked on this Remote. They are never sent to a student's device, except in Wickwood, Crow's Nest, Harbor Glass, Cloudstead and Lighthouse Defense: there the page checks answers itself so it can save less often. They are scrambled, but a student who knows how to take a web page apart could dig them out. This Remote checks every answer and point again.";
 export function arenaPanel(p) {
     const ui = L.ui;
     if (note) p.append(el("p", "gpnote bad", note));

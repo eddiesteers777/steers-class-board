@@ -1,4 +1,5 @@
 // Cloudstead's Blueprints played like a student would, on the Arcade's own page in a real browser: real clicks, taps and keys, no database.
+// Dec 24: the controls changed (mouse look, left click digs, right click places). The steps here that click, drag or press L are from before and need going over; tools/arena/stead/hands.mjs plays the new controls.
 //   [SITE=https://anchorboard.web.app] node tools/arena/stead-prints-e2e.mjs [part ...]      parts: towers holes line fill floor cross keys finger keep pick
 import { createRequire } from "node:module"; import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import assert from "node:assert/strict"; import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = process.env.ROOT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../.."), TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".webp": "image/webp", ".json": "application/json", ".woff2": "font/woff2" };

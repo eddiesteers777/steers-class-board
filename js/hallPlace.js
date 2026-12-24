@@ -6,9 +6,10 @@
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat, halos, stand } from "./hallKit.js?v=5";
-import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=11";
-import { porch } from "./hallDoors.js?v=10";
-import { RIB, HIGH_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=7";
+import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=13";
+import { makeDen, FLAMES, flame } from "./hallDen.js?v=1";
+import { porch } from "./hallDoors.js?v=12";
+import { RIB, HIGH_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=9";
 const { rgb, tint, light, dark, tube, lathe, ring, place, turned, WORLD, mul, merge, D2R, TAU, mixN, clamp, smooth, sub, dot, cross } = G;
 
 /* ---------- small helpers ---------- */
@@ -90,9 +91,9 @@ export function skyline(T, C, far, seed, o = {}) {
 }
 
 export function makePlaces(T, o) {
-    const { scene, ren, C, mats, paint, posterRects, out: outRect, mirrorAll, calm } = o, CABS = STOPS.filter(isCab), navy = tint(C.nv, C.bl, 0.35), steel = tint(C.bl, C.lt, 0.35), warm = light(C.am, 0.3);
+    const { scene, ren, C, mats, paint, posterRects, out: outRect, mirrorAll, calm, denRects, denPaint } = o, CABS = STOPS.filter(isCab), navy = tint(C.nv, C.bl, 0.35), steel = tint(C.bl, C.lt, 0.35), warm = light(C.am, 0.3);
     const by = {}, own = [], bulbs = [], lamps = [], art = [], put = (k, g) => (by[k] = by[k] || []).push(g), hold = (p) => { scene.add(p.x); own.push(() => { scene.remove(p.x); p.end(); }); return p; }, bar = (a, b, r, c, k = "glow", nu = 6, caps = false) => put(k, tube([a, b], r, c, { nu, nv: 1, caps }));
-    const box = (k, x0, y0, z0, x1, y1, z1, col) => { const f = flat(); f.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), col); put(k, f.done()); }; let night = null;
+    const box = (k, x0, y0, z0, x1, y1, z1, col) => { const f = flat(); f.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), col); put(k, f.done()); }; let night = null, den = null, fire = null;
     /** The sky: a ball round everything, colored by which way you look. */
     function dome() {
         const g = geo(T, G.surf(32, 16, (u, v) => { const a = u * TAU, e = (v - 0.5) * Math.PI; return [1500 * Math.sin(a) * Math.cos(e), EYE + 1500 * Math.sin(e), -1500 * Math.cos(a) * Math.cos(e)]; }, [1, 1, 1], { round: false, flip: false })), N = cloudy(T), a = MOON.az * D2R, e = MOON.el * D2R, s = new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
@@ -113,7 +114,7 @@ export function makePlaces(T, o) {
         night = hold(dome()); await rest(); const round = { from: 0.9, to: 1.6, rep: 2.1 }; hold(skyline(T, C, 1, 77, { ...round, R: 2300, y0: -470, tall: 1086 })); hold(skyline(T, C, 0, 1234, { ...round, R: 1700, y0: -430, tall: 860 })); hold(seaView()); await rest(); const walls = hall(), twins = [];   // the city is not on the harbor's side: the sea is
         const show = (g, mat, twin) => { const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m); if (twin) twins.push(m); own.push(() => { scene.remove(m); g.dispose(); }); return m; };
         for (const k in by) { await rest(); const s = merge(by[k]); const flatly = k === "glow" || k === "mat"; if (!flatly) shade(s, walls, lamps); show(geo(T, s), mats(k === "mat" ? "glow" : k), k !== "metal" && k !== "mat").receiveShadow = !flatly; }   // mat: the carpet and the lamps' bright undersides, painted and left out of the shine; nobody misses the pipes in it either
-        if (art.length) show(geo(T, merge(art)), paint, true); const hl = hold(halos(bulbs.length)); bulbs.forEach((b, i) => hl.put(i, ...b)); hl.done(); ren.shadowMap.needsUpdate = true; mirrorAll(twins, own);
+        if (art.length) show(geo(T, merge(art)), paint, true); if (den) { show(geo(T, merge(den.art)), denPaint, false); fire = FLAMES.map(([a, h, r, p]) => { const m = show(geo(T, flame(h, r)), mats("glow"), false); m.position.set(den.hearth.x - a, 7, den.hearth.z - 12); m.userData.p = p; return m; }); } const hl = hold(halos(bulbs.length)); bulbs.forEach((b, i) => hl.put(i, ...b)); hl.done(); ren.shadowMap.needsUpdate = true; mirrorAll(twins, own);
     }
 
     /** A dish lamp over a machine. */
@@ -159,13 +160,14 @@ export function makePlaces(T, o) {
         /** The right wall, with the openings into the rooms (js/hallStops.js BAYS), and the rooms themselves: each with its own color round the opening, along its walls, over its lamp and round its rug. */
         function bays() {
             const W0 = X + WALL; for (const [lo, hi] of rightWall()) {
-                if (hi - lo >= 90) { wall((u, y, d) => [X - d, y, u], lo, hi, RIB.filter((z) => z > lo + 30 && z < hi - 30)); continue; }
+                if (hi - lo >= 90) { wall((u, y, d) => [X - d, y, u], lo, hi, hi - lo < 150 ? [] : RIB.filter((z) => z > lo + 30 && z < hi - 30)); continue; }
                 const f = flat(); f.box(X, 0, lo, W0, TOP, hi, [dark(face, 0.7), face]); f.box(X - 5, 0, lo, X, 13, hi, trim); put("cloth", f.done());   // the pier between two openings
             }
             for (const b of BAYS) {
                 const c = rgb(GROUPS[b.g].c), f = flat(), xm = (W0 + EAST) / 2, zm = (b.z0 + b.z1) / 2, hw = (EAST - W0) / 2, hd = (b.z1 - b.z0) / 2, edge = tint(C.nv, C.bl, 0.75);
                 f.box(X, OPEN_Y, b.o0, W0, TOP, b.o1, [tint(C.nv, C.bl, 0.24), tint(C.nv, C.bl, 0.5)]); for (const z of [b.o0, b.o1]) f.box(X - 9, 0, z - 7, W0 + 6, OPEN_Y + 7, z + 7, [tint(C.nv, C.bl, 0.3), edge]); f.box(X - 9, OPEN_Y - 5, b.o0, W0 + 6, OPEN_Y + 7, b.o1, edge); put("cloth", f.done());
                 for (const [p, q] of [[[X - 10, 6, b.o0], [X - 10, OPEN_Y, b.o0]], [[X - 10, 6, b.o1], [X - 10, OPEN_Y, b.o1]], [[X - 10, OPEN_Y, b.o0], [X - 10, OPEN_Y, b.o1]]]) { bar(p, q, 2, c); lamps.push({ a: [X - 16, p[1], p[2]], b: [X - 16, q[1], q[2]], c, r: 26, k: 0.9 }); }
+                if (b.den) { den = makeDen({ b: { ...b, c: GROUPS[b.g].c }, C, put, bar, lamps, bulbs, R: denRects }); continue; }   // Dec 24: the board game room is made of other things (js/hallDen.js)
                 face = tint(plain, c, 0.1); line = c; wall((u, y, d) => [EAST - d, y, u + zm], -hd, hd, [-hd * 0.6, hd * 0.6]); for (const s of [1, -1]) wall((u, y, d) => [u + xm, y, zm - s * (hd - d)], -hw, hw, [-hw / 3, hw / 3]);
                 const g = flat(); for (const [z0, z1] of [[b.z0, b.o0], [b.o1, b.z1]]) g.box(W0, 0, z0, W0 + 2, TOP, z1, face); put("cloth", g.done()); face = plain; line = C.am;
                 put("cloth", grid([W0, TOP, b.z0], [EAST, TOP, b.z0], [W0, TOP, b.z1], 9, 8, tint(C.nv, C.bl, 0.12), [0, -1, 0]));
@@ -177,7 +179,7 @@ export function makePlaces(T, o) {
         }
         // a line on the floor in each group's color, from the round rug at the way in to where its games are
         {
-            const q = flat(), ways = { skill: [[-34, 206], [-60, 120], [-132, 20], [-140, -140], [-140, -300], [-140, -470]] }; for (const b of BAYS) { const z = (b.o0 + b.o1) / 2; ways[b.g] = b.g === "adv" ? [[30, 205], [44, 100], [110, z + 52], [240, z + 2], [410, z]] : [[0, 200], [2, 60], [2, -120], [20, z + 131], [120, z + 11], [260, z - 25], [410, z - 27]]; }
+            const q = flat(), ways = { skill: [[-34, 206], [-60, 120], [-132, 20], [-140, -140], [-140, -300], [-140, -470]] }; for (const b of BAYS) { const z = (b.o0 + b.o1) / 2; ways[b.g] = b.den ? [[48, 204], [96, 214], [170, z - 34], [240, z - 6], [330, z]] : b.g === "adv" ? [[30, 205], [44, 100], [110, z + 52], [240, z + 2], [410, z]] : [[0, 200], [2, 60], [2, -120], [20, z + 131], [120, z + 11], [260, z - 25], [410, z - 27]]; }
             for (const [g, P] of Object.entries(ways)) {
                 const at = (t) => { const i = Math.min(P.length - 2, Math.floor(t)), f = t - i, k = (n) => P[G.clamp(n, 0, P.length - 1)]; return [0, 1].map((j) => { const [a, b, d, e] = [k(i - 1)[j], k(i)[j], k(i + 1)[j], k(i + 2)[j]]; return 0.5 * (2 * b + (d - a) * f + (2 * a - 5 * b + 4 * d - e) * f * f + (3 * b - a - 3 * d + e) * f * f * f); }); };
                 const n = (P.length - 1) * 14, pts = Array.from({ length: n + 1 }, (_, i) => at((i * (P.length - 1)) / n)), side = (i, s) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [pts[i][0] - ((b[1] - a[1]) / L) * 3.4 * s, 0.3, pts[i][1] + ((b[0] - a[0]) / L) * 3.4 * s]; }; for (let i = 0; i < n; i++) q.quad(side(i, 1), side(i + 1, 1), side(i + 1, -1), side(i, -1), mul(rgb(GROUPS[g].c), 0.5), { out: [0, 1, 0] });
@@ -232,5 +234,5 @@ export function makePlaces(T, o) {
         return [[0, X, 0.45, 26], [0, -X, 0.45, 26], [2, Z, 0.45, 26], [2, -NZ, 0.35, 26], ...(BAYS.length ? [[0, EAST, 0.45, 26]] : []), [1, 0, 0.5, 22], [1, TOP, 0.35, 16]];
     }
 
-    return { build, tick(t) { night.tick(calm ? 3 : t); }, end() { own.forEach((f) => f()); } };
+    return { build, tick(t) { night.tick(calm ? 3 : t); if (fire && !calm) for (const m of fire) { const q = t * 7 + m.userData.p; m.scale.set(1 + 0.08 * Math.sin(q * 1.7), 1 + 0.16 * Math.sin(q) + 0.09 * Math.sin(q * 2.3), 1); m.rotation.z = 0.1 * Math.sin(q * 0.9); } }, end() { own.forEach((f) => f()); } };
 }

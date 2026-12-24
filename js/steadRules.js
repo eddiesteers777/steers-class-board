@@ -6,8 +6,8 @@
    the counts come to, and a rule is checked only when they press its Check button. Something not built yet costs no try. Once a rule
    is met it stays on watch: if building on breaks it, the card says so, because it has to be true when time is up.
 ========================================== */
-import * as BT from "./steadBattle.js?v=6";
-import * as R from "./steadCore.js?v=10";
+import * as BT from "./steadBattle.js?v=7";
+import * as R from "./steadCore.js?v=11";
 import { ID, BLOCKS } from "./steadBlocks.js?v=2";
 
 const WAIT_S = 8;

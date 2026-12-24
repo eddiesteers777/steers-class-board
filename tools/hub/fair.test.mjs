@@ -1,4 +1,4 @@
-// The zip line between the town and the fair's island (js/fairRide.js, QUEUE 380), in numbers: node tools/hub/fair.test.mjs
+// The zip line between the town and the fair's island (js/fairRide.js, QUEUE 383), in numbers: node tools/hub/fair.test.mjs
 import assert from "node:assert/strict"; import * as R from "../../js/fairRide.js"; import { line as drawn } from "../../js/fairZip.js"; import { ZIP, onPier, landD } from "../../js/fairPlan.js";
 let n = 0; const ok = (name, f) => { f(); console.log("ok " + ++n + " - " + name); }, far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 ok("it only ever goes forward, from the tower to the landing", () => { let u = -1; for (const part of ["leave", "arrive"]) for (let i = 0; i <= 200; i++) { const v = R.when(part, i / 200); assert.ok(v >= u - 1e-9, part + " " + i); u = v; } assert.equal(R.when("leave", 0), 0); assert.ok(Math.abs(R.when("arrive", 1) - 1) < 1e-9); assert.equal(R.when("arrive", 7), R.when("arrive", 1)); });

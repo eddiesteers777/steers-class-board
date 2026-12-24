@@ -6,11 +6,11 @@
 
    Nobody is named here, and a build with a mistake in it is always the game's own. js/steadStage.js owns the picture and the camera.
 ========================================== */
-import * as BP from "./steadPrints.js?v=7";
-import * as TE from "./steadTeach.js?v=4";
+import * as BP from "./steadPrints.js?v=8";
+import * as TE from "./steadTeach.js?v=5";
 import * as B from "./steadBlocks.js?v=2";
 import { planIsland } from "./steadPlans.js?v=2";
-import { drafting } from "./steadDraft.js?v=8";
+import { drafting } from "./steadDraft.js?v=10";
 import { withFigures } from "./figures.js?v=4";
 import { createStepPlayer } from "./stepPlayer.js?v=6";
 

@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 380): the fair as you see it from Anchor Harbor, across the water. Plain joined shapes, for js/town3d.js faraway(): no more draws there, few triangles.
+/* Anchor Board (Dec 24 2026, QUEUE 383): the fair as you see it from Anchor Harbor, across the water. Plain joined shapes, for js/town3d.js faraway(): no more draws there, few triangles.
    AT: the island's place on the town's map (js/townMap.js) and how it is turned: the pier points at the town square, so the big wheel shows as a full circle from there.
    check.mjs measures the gaps to the town's shore, the ferry's way and the nearest My Path island. toTown(x, z): from the fair's map to the town's. */
 import * as G from "./shape3d.js?v=2";

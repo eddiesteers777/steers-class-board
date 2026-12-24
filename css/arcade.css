@@ -630,3 +630,14 @@ body.ar-ingame .hb-home{max-width:1200px}
 .sl-good{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:4px}
 .sl-good b{font-size:1rem}
 @media (max-width:980px){.sl-stage{grid-template-columns:minmax(0,1fr)}.dv-side{order:-1;padding:6px}.dv-sea svg{max-height:25vh}.dv-ex{font-size:1.6rem}}
+
+/* Dec 24: the board and card games' own table on the Arcade page (js/tableCards.js): wood and lamplight, a card for each game */
+.ar-lobby .ar-den{margin-top:38px;padding:20px 22px 24px;border-radius:20px;background:radial-gradient(ellipse 60% 90% at 50% 0,rgba(255,208,140,.34),transparent 72%),repeating-linear-gradient(90deg,rgba(0,0,0,.2) 0 1px,transparent 1px 9px),linear-gradient(180deg,#7B4625,#4A2A18);box-shadow:0 0 0 2px #E8B65A,0 0 0 9px #2B160E,0 16px 34px 8px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,226,180,.35)}
+.ar-denh{font:800 1.6rem/1.15 var(--display,inherit);color:#FFE9BE}.ar-denp{color:#FBE3C2;margin:4px 0 16px;font-size:1.02rem}
+.ar-tbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.ar-tb{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:#22120C;box-shadow:0 8px 18px rgba(10,3,2,.5),inset 0 0 0 1px rgba(255,220,170,.2)}
+.ar-tbp{aspect-ratio:240/150;cursor:pointer;background:#3B1F14}.ar-tbp svg{display:block;width:100%;height:100%}
+.ar-tbt{padding:12px 14px 4px;display:flex;flex-direction:column;gap:2px;flex:1}.ar-tbt h4{font:800 1.18rem/1.2 var(--display,inherit);color:#fff}.ar-tbt p{color:#F2D9B8;line-height:1.35}.ar-tbb{color:#FFD98A;font-weight:700;font-size:.92rem;margin-top:4px}
+.ar-tbgo{display:flex;gap:10px;padding:10px 14px 18px}.ar-tbgo .ar-play{flex:1.5}.ar-tbgo .ar-ghost{flex:1}
+@media(max-width:980px){.ar-tbs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.ar-lobby .ar-den{padding:16px 12px 18px}.ar-tbs{gap:12px}.ar-tbt{padding:10px 10px 2px}.ar-tbt p{font-size:.92rem}.ar-tbgo{flex-direction:column;padding:8px 10px 16px;gap:12px}}

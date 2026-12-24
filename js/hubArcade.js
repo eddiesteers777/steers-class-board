@@ -27,7 +27,7 @@
    and, when the teacher's classes are in more than one grade, each grade). A run of the day saves as soon as it ends,
    so it shows on today's board right away; other play still saves once, when they leave.
 
-   Board games (Dec 17, Eddie: "Solve to Earn a Move"; js/hubBoards.js): a wide cabinet under the others opens Block Drop,
+   Puzzle games (Dec 17, Eddie: "Solve to Earn a Move"; js/hubBoards.js): a wide cabinet under the others opens Block Drop,
    Number Merge and Safe Grid, played with Slope Golf, Balance Bridge or any Fact Blitz set. Every 12 questions become
    one round in the same waiting list ({ g: "drop"|"merge"|"grid", p: what they practised, ... }). A fact question earns
    1 XP (the Fact Blitz rate), a Slope Golf or Balance Bridge question 5. Dec 18 (Phase 3): they go in the same one save
@@ -55,17 +55,18 @@ import * as Buddy from "./buddy.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { meFacts } from "./hubMe.js?v=7";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=13";   // Dec 16: Fact Blitz as an Arcade game
-import { cabCard, dressCabs, CABS } from "./cabCard.js?v=15";
-import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=18";
-import { makeClimb } from "./hubClimb.js?v=20";   // Dec 22: The Climb, fresh questions on the class's standards
-import { makeHunt } from "./hubHunt.js?v=17";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=19";   // Dec 22: Depth Finder, prompts with many right answers
+import { cabCard, dressCabs, CABS } from "./cabCard.js?v=16";
+import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=19";
+import { makeClimb } from "./hubClimb.js?v=21";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=18";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
+import { makeDepth } from "./hubDepth.js?v=20";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
-import { SOLO } from "./soloGames.js?v=19";   // Dec 23: class games played alone or raced (Crow's Nest)
-import { makeSolo } from "./hubSolo.js?v=21";
+import { tableRoom } from "./tableCards.js?v=1";   // Dec 24: chess, checkers, four in a row, Crazy Eights
+import { SOLO } from "./soloGames.js?v=22";   // Dec 23: class games played alone or raced (Crow's Nest)
+import { makeSolo } from "./hubSolo.js?v=24";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
-import { makeRooms } from "./hubRooms.js?v=29";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeRooms } from "./hubRooms.js?v=32";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -313,7 +314,7 @@ export function makeArcade(ctx) {
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
             const css = Promise.all(["css/hall.css?v=6", "css/cabplay.css?v=1"].map((href) => new Promise((ok, no) => { if (document.querySelector('link[data-hall="' + href + '"]')) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.hall = href; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); })));   // the hall's looks, and the machine's round a game being played (js/cabPlay.js)
-            const [m] = await Promise.all([import("./hallPage.js?v=29"), css]); hallBusy = false;
+            const [m] = await Promise.all([import("./hallPage.js?v=31"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "", over: ride }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
@@ -351,9 +352,9 @@ export function makeArcade(ctx) {
             if (id === "blitz") { const dl = daily(), can = dl && dl.left > 0; return { tag: "Facts", d: "One minute. How many facts can you get right?", facts: (dl ? [["Today's pick", shortName(dl.set)], ["Today", dl.b ? Math.round(dl.b * 10) / 10 + " a min" + (dl.goal && dl.b >= dl.goal ? ", goal met" : "") : dailyWords(dl)]] : []).concat([["Your best", blitzBest() || "New"]]), go: dl ? [[can ? "Play today's set" : "Practice today's set", () => blitz.open(dl.set, can)], ["Pick another set", () => blitz.open()]] : [["Play", () => blitz.open()]] }; }
             if (solos[id]) {
                 const s = solos[id], w = s.words(best(id)), park = !!s.def.park; if (park && s.closed()) return { tag: "Harbor Park", d: "Your teacher closed Harbor Park for now. It opens again when they say.", facts: [], go: [] }; if (park && !w) return { tag: "Harbor Park", d: s.def.d + " It opens when your class gets to its math.", facts: [], go: [] };   // its stand is out there for every class (js/parkMap.js PLAY)
-                return { tag: w ? w.tag : "", d: w ? w.d : "", facts: [["Your best", (w && w.best) || "New"]], go: [["Play", () => s.open()]].concat(rooms && s.def.race ? [["Race a classmate", () => rooms.open("make", id)]] : []) };   // Dec 23
+                return { tag: w ? w.tag : "", d: w ? w.d : "", facts: [["Your best", (w && w.best) || "New"]], go: [[s.def.table ? "Play the computer" : "Play", () => s.open()]].concat(rooms && s.def.race ? [[s.def.table ? "Play a classmate" : "Race a classmate", () => rooms.open("make", id)]] : []) };   // Dec 23
             }
-            const w = boards.words(id); return { tag: "Board game", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
+            const w = boards.words(id); return { tag: "Puzzle", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
         },
         left(why) {
             hall = null; earned = 0; hallMsg = HALL_LEFT[why] || ""; if (why === "slow") ls.set(HALL_REST, Date.now()); if (over) return; if (!why && ctx.out && !api.inGame()) { ctx.out(); return; }   // Dec 23: out of the hall is back in the main lobby
@@ -365,7 +366,9 @@ export function makeArcade(ctx) {
     /** Signal Finder and Spot the Slip: their cabinets, for a class they have something for. */
     const newCabs = () => [signal.card(best("signal")), slip.card(best("slip"))].filter(Boolean);
     /** Dec 23: class games played alone (js/soloGames.js), for a class with standards marked. */
-    const soloCabs = () => Object.values(solos).map((s) => s.card(best(s.id))).filter(Boolean);
+    const soloCabs = () => Object.values(solos).filter((s) => !s.def.table).map((s) => s.card(best(s.id))).filter(Boolean);
+    /** Dec 24: the board and card games, at a table of their own. */
+    const tables = () => tableRoom(Object.values(solos).filter((s) => s.def.table).map((s) => ({ s, w: s.words(best(s.id)) })).filter((x) => x.w).map(({ s, w }) => ({ id: s.id, t: s.def.t, d: s.def.short, best: w.best, open: () => s.open(), mate: rooms ? () => rooms.open("make", s.id) : null })));
 
     /* ---------- the lobby ---------- */
     function lobby() {
@@ -399,7 +402,7 @@ export function makeArcade(ctx) {
             const b = best(x.g); cabs.append(cabCard({ id: x.g, t: x.t, tag: x.tag, d: x.d, best: b.n ? "Best: " + b.b + " in a row" : "", art: ART[x.g], hot: x.g === pickG, ribbon: x.g === pickG ? "Today's pick" : "", open: () => startGame(x.g) }));
         });
         cabs.append(blitzCab(), ...boardCabs());
-        box.append(cabs); setTimeout(() => { if (box.isConnected) dressCabs(box); });
+        box.append(cabs); { const t = tables(); if (t) box.append(t); } setTimeout(() => { if (box.isConnected) dressCabs(box); });
         if (ctx.board) box.append(boardBox());
         return box;
     }
@@ -428,7 +431,7 @@ export function makeArcade(ctx) {
     /* The three board games (js/hubBoards.js), a machine each since Dec 22: it opens on that board, ready to pick what to practise */
     const BOARDS = [["drop", "Block Drop", "Right answers bring in pieces. Clear the rows."], ["merge", "Number Merge", "Right answers earn slides. Join matching tiles."], ["grid", "Safe Grid", "Right answers open squares. Read the numbers."]];
     function boardCabs() {
-        return BOARDS.map(([m, t, d]) => { const w = boards.words(m); return cabCard({ id: m, cls: "ar-cabbd ar-cab-" + m, t, tag: "Board game", d, best: w.yours ? "Your board: " + w.yours : w.best ? "Best: " + w.best : "", play: w.yours ? "Keep going" : "Play", say: (w.yours ? "Keep playing " : "Play ") + t, art: boardArt(m), open: () => boards.open(m) }); });
+        return BOARDS.map(([m, t, d]) => { const w = boards.words(m); return cabCard({ id: m, cls: "ar-cabbd ar-cab-" + m, t, tag: "Puzzle", d, best: w.yours ? "Your board: " + w.yours : w.best ? "Best: " + w.best : "", play: w.yours ? "Keep going" : "Play", say: (w.yours ? "Keep playing " : "Play ") + t, art: boardArt(m), open: () => boards.open(m) }); });
     }
 
     /* ---------- the leaderboards ---------- */

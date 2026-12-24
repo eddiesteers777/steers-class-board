@@ -15,8 +15,8 @@
    The game: fresh(o) -> S, now(S) -> the problem, answer(S, r) -> what came of it. S is plain data, kept on the Chromebook by js/parkPlay.js.
    Places: the court is x −6 to 6, y −4 to 10 in meters, (0, 0) the center circle and the hoop at (0, 8). The field is x −8 to 8, y −5 to 5, (0, 0) the center spot.
 ========================================== */
-import { rnd } from "./arenaCore.js?v=7";
-import { MORE, USES2, judgeMore } from "./parkMore.js?v=3";   // Pace Light and Paint the Key
+import { rnd } from "./arenaCore.js?v=8";
+import { MORE, USES2, judgeMore } from "./parkMore.js?v=4";   // Pace Light and Paint the Key
 import { climbStep, cleanCl } from "./climbCore.js?v=2";
 
 export const HOOP = [0, 8], COURT = { x: [-6, 6], y: [-4, 10] }, FIELD = { x: [-8, 8], y: [-5, 5] }, SET = 5;

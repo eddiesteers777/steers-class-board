@@ -9,6 +9,7 @@
    Each: t (name), tag, d (the machine's words), c (its color), unit(n) (a score in words), race (what a race is, one line), secs (how long a
    race is, the same as run in functions-hub/core.js), load() -> { R: the game's rules (fresh, hide, show, apply…), mount(U, m) -> { stop(), view(m), state() } },
    fresh(R, nq, seed, race), carry(R, store, wk, code): only for a game that starts a race its own way, or keeps something from one visit to the next (Cloudstead).
+   turns, result(v): a game of turns for two (the Game Table): each move goes out at once, b carries all of them, and the room says who won in words.
    ways(R, o) -> null or [{ k, t, d, ... }]: more than one way to play it alone; the student picks first (Cloudstead: an island, or Blueprints).
    only: the only standards it has problems for; the machine shows for a class with one of them marked.  built(R, o) -> { ks, std } or null: it makes its own problems (no bank questions), one
    line for each kind. race "" and secs 0: it can't be raced (js/hubRooms.js and the server both leave it out).  css: its style sheet, when that isn't named after it.
@@ -19,23 +20,23 @@
    U.race true in a race. Nothing in this file touches the page or the network.
 ========================================== */
 const n0 = (n) => Math.round(+n || 0).toLocaleString("en-US");
-let CV = null;   // Countdown Cove's rules, once they are loaded
+let CV = null, TB = null;   // Lighthouse Defense's rules and the Game Table's, once they are loaded
 export const SOLO = {
     mast: {
         t: "Crow's Nest", tag: "What you're learning", c: "#FF9F4A", d: "Jump block to block up a tall ship. Right answers earn your jumps.", race: "Four minutes. The most points wins.", secs: 240, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./mastCore.js?v=4"), import("./mastPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
+        load: () => Promise.all([import("./mastCore.js?v=5"), import("./mastPlay.js?v=9")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
         art: ["art/mast/things.webp?v=1", "art/mast/walls.webp?v=1", "art/modes/storm.webp", "art/modes/arm.webp"],
         now: (S) => ({ v: S.sc, h: S.hi, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     glass: {
         t: "Harbor Glass", tag: "Draw", c: "#54C8FF", d: "Draw a stained glass window. Right answers win powers, colors and brushes.", race: "Five minutes. Right answers and lit windows score.", secs: 300, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./glassCore.js?v=3"), import("./glassPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
+        load: () => Promise.all([import("./glassCore.js?v=4"), import("./glassPlay.js?v=9")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
         art: ["art/glass/ring.webp?v=1", "art/glass/wall.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.wn, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     stead: {
         t: "Cloudstead", tag: "What you're learning", c: "#9BE26B", d: "Build anything on your own island in the sky. Right answers bring crates of blocks.", race: "Four minutes, one plan. The most blocks in place wins.", secs: 240, unit: (n) => n0(n) + " blocks",
-        load: () => Promise.all([import("./steadCore.js?v=10"), import("./steadPlay.js?v=10")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
+        load: () => Promise.all([import("./steadCore.js?v=11"), import("./steadPlay.js?v=12")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
         art: ["art/stead/tiles.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.pd, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
         fresh: (R, nq, seed, race, way) => R.fresh(nq, seed, race ? { md: "plan" } : way && way.k === "print" ? { md: "print", ks: way.ks, lv: way.lv } : null),   // a race: the same plan for everyone
@@ -48,9 +49,9 @@ export const SOLO = {
         carry(R, store, wk, code) { let k = null; try { k = JSON.parse(store.get("stead") || "null"); } catch (e) { /* none */ } if (!k || !k.s || k.g === code + "-0") return; R.carry(wk, k.s); store.set("stead", JSON.stringify({ g: code + "-0", tab: "", s: wk, base: 0, list: [], rz: 0, look: { until: 0, run: 0, q: -1 }, x: k.x || {} })); },
     },
     cove: {
-        t: "Countdown Cove", tag: "What you're learning", c: "#FF7A62", d: "Numbers swim in. Your towers add, subtract and divide them down to zero.", race: "Five minutes, side by side, with two Big Questions. The most points wins.", secs: 300, unit: (n) => n0(n) + " points", big: 2,
-        load: () => Promise.all([import("./coveCore.js?v=1"), import("./covePlay.js?v=2")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
-        art: ["art/cove/things.webp?v=1", "art/cove/animals.webp?v=1", "art/cove/map1.webp?v=1"],
+        t: "Lighthouse Defense", tag: "What you're learning", c: "#FF7A62", d: "Balloons are coming. Build defenses, upgrade them two ways, and pop every one.", race: "Five minutes, side by side, with two Big Questions. The most points wins.", secs: 300, unit: (n) => n0(n) + " points", big: 2,
+        load: () => Promise.all([import("./coveCore.js?v=2"), import("./covePlay.js?v=3")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
+        art: ["art/cove/defense.webp?v=1", "art/cove/balloons.webp?v=1", "art/cove/maps.webp?v=1", "art/cove/map1.webp?v=2"],
         now: (S) => ({ v: S.sc, h: S.lb, l: Math.min(99, S.wv), b: CV ? CV.writeCove(S) : "" }), row: (p) => [p.no, p.nm, p.lk, p.v, p.l, p.h, p.en, p.b || ""],
         fresh: (R, nq, seed, race, way, o) => R.fresh(nq, seed, { neg: !youngOnly(o), big: race ? 2 : 0, own: true, secs: race ? 300 : 0 }),   // a class still in grade 5 or below gets no numbers below zero
     },
@@ -59,7 +60,26 @@ export const SOLO = {
     field: park("field", { t: "Set the Play", c: "#46D08A", d: "Slide, flip, turn and grow the play. Send each runner to the right spot.", only: ["8.23", "8.22"] }),
     pace: park("pace", { t: "Pace Light", c: "#E2705C", d: "Work out how fast the runner goes and where they started. The lights run by your rule.", only: ["8.16"] }),
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
+    /* The Game Table (Dec 24 2026; Eddie: "Let's rename that room and add real board games"; "chess or checkers. Board games on another table and cards"): js/tableGames.js has the rules,
+       js/tableCore.js how right answers earn turns. turns: it goes move by move, so a room is for two, and a move goes out as soon as it is made (js/hubSolo.js). */
+    chess: table("chess", { short: "Checkmate wins.", t: "Chess", c: "#E8B65A", d: "Trap the other king. Right answers earn your moves." }),
+    checkers: table("checkers", { short: "Take every piece.", t: "Checkers", c: "#FF7A62", d: "Jump their pieces and get crowned. Right answers earn your moves." }),
+    four: table("four", { short: "Line up four.", t: "Four in a Row", c: "#2FC3AB", d: "Drop your discs and line up four. Right answers earn your turns." }),
+    eights: table("eights", { short: "First out of cards wins.", t: "Crazy Eights", c: "#F2B33D", d: "Match the suit or the number, and be first out of cards. Right answers earn your turns." }),
 };
+/** One game at the Game Table. Its score alone is the most wins in a row; against a classmate 100 for a win, 50 for a draw. */
+function table(g, o) {
+    return Object.assign({
+        turns: true, table: true, tag: "What you're learning", css: "table", secs: 1200, unit: (n) => n0(n) + (+n === 1 ? " win" : " wins") + " in a row", art: [], race: "Take turns with one classmate. Right answers earn your moves.",
+        result: (v) => (v >= 100 ? "Won" : v >= 50 ? "Draw" : "Lost"),
+        load: () => Promise.all([import("./tableCore.js?v=1"), import("./tablePlay.js?v=1")]).then(([R, P]) => { TB = R; return { R, mount: (U, m) => P.mountTable(U, m) }; }),
+        ways: (R) => R.LEVELS.slice(1),
+        fresh: (R, nq, seed, race, way, x) => R.fresh(nq, seed, race ? { g, lv: 0, me: R.seatOf(x.nm, x.race.nms || [x.nm], seed) } : { g, lv: way && way.k === "hard" ? 3 : way && way.k === "medium" ? 2 : 1 }),
+        /** b: every move I have made. w: I am waiting for theirs. fo: how it came out for them, once it is over. */
+        now: (S) => ({ v: TB.score(S), h: Math.min(99, S.pl), l: 0, b: S.lv ? "" : S.a, w: !S.lv && !S.ov && !TB.myTurn(S), over: !!S.ov, fo: TB.theirs(S) }),
+        row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en, p.b || "", !!p.out, p.fin],
+    }, o);
+}
 /**
  * The games of the sports park (js/parkMath.js, js/parkPlay.js; Dec 24 2026). They make their own problems, and only from the standards in only, so a class sees the machine once one
  * of those is marked. No race: they have no clock (secs 0, race ""). One look for all: css/park.css. park: the teacher can close them with the park (js/hub.js noPark).
@@ -68,7 +88,7 @@ function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
     return Object.assign({
         park: true, tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
-        load: () => Promise.all([import("./parkMath.js?v=6"), import("./parkPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        load: () => Promise.all([import("./parkMath.js?v=7"), import("./parkPlay.js?v=9")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
         /** What this class can play: one line of questions for each kind of problem, or null. */
         built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
         fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },

@@ -22,12 +22,12 @@ import { createPlants } from "/js/outsidePlants.js?v=4";
 import { makeCrowd } from "/js/crowd3d.js?v=3";
 import { lookOf } from "/js/hubLook.js?v=4";
 import { geo } from "/js/kid3d.js?v=5";
-import { skyline } from "/js/rideFar.js?v=5";
+import { skyline } from "/js/rideFar.js?v=7";
 import { kit, into, lampPost, bench, bunting, piling, post, worn, sag, STONE, COOL, SAND, NAVY, BRASS, WARM, CREAM, CEDAR, POST, ROPE, IRON, WHITE, dice, bulbs, timber, bent } from "/js/townKit.js?v=3";
 import * as P from "/js/fairPlan.js?v=1";
 import { openLand } from "/js/fairLand.js?v=1";
 import * as F3 from "/js/fairFar.js?v=1";
-import { LIGHT } from "/js/townMap.js?v=5";
+import { LIGHT } from "/js/townMap.js?v=7";
 const { rgb, tint, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G, SEA = -46;
 export const PIECES = ["gate", "midway", "rides", "wheel", "kart", "putt", "zip"];
 

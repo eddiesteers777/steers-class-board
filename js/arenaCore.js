@@ -21,8 +21,8 @@
 // Dec 23: Cloudstead, a 3D island for each student to build on (js/steadCore.js has its rules; js/steadPlay.js and js/steadStage.js show it).
 // Dec 23: Harbor Glass, drawing stained glass windows (js/glassCore.js has its rules; js/glassPlay.js and js/glassStage.js show it).
 // Dec 21: Wickwood, a valley to walk round (js/wickCore.js has its rules; js/wickPlay.js and js/wickStage.js draw it).
-// Dec 23: Countdown Cove, a tower defense game (js/coveCore.js has its rules; js/covePlay.js and js/coveStage.js show it).
-export const GAMES = [["drop", "Block Drop", "🧱"], ["merge", "Number Merge", "🔢"], ["grid", "Safe Grid", "💣"], ["wick", "Wickwood", "✦"], ["mast", "Crow's Nest", "▲"], ["glass", "Harbor Glass", "◈"], ["stead", "Cloudstead", "◆"], ["cove", "Countdown Cove", "≈"]];
+// Dec 23: Lighthouse Defense, a tower defense game (js/coveCore.js has its rules; js/covePlay.js and js/coveStage.js show it).
+export const GAMES = [["drop", "Block Drop", "🧱"], ["merge", "Number Merge", "🔢"], ["grid", "Safe Grid", "💣"], ["wick", "Wickwood", "✦"], ["mast", "Crow's Nest", "▲"], ["glass", "Harbor Glass", "◈"], ["stead", "Cloudstead", "◆"], ["cove", "Lighthouse Defense", "≈"]];
 export const FORMATS = [["ffa", "Free-for-All"], ["duel", "1v1"], ["teams", "Teams"]];
 /** The formats a game has: Wickwood, Crow's Nest, Harbor Glass and Cloudstead are everyone together (each student's own score, or teams), never head to head. */
 export const formatsOf = (g) => (g === "wick" || g === "mast" || g === "glass" || g === "stead" ? FORMATS.filter((f) => f[0] !== "duel") : FORMATS);
