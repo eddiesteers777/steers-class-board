@@ -1,12 +1,11 @@
 /* ==========================================
-   Anchor Board — Countdown Cove on the projected board (Dec 23 2026): one student's cove at a time, playing out with the towers
+   Anchor Board — Countdown Cove on the projected board (Dec 23 2026): one student's cove at a time, playing out with the defenses
    from their last save (in 1v1, a whole match side by side), the harbor the class lights together, and the top of the scores.
    A Big Question fills the screen while it is on; then the answer, and how many got it. Never who missed.
    js/arenaLive.js loads it only for a Countdown Cove game and hands it the scoreboard. Nothing is asked of the database.
 ========================================== */
 import * as R from "./coveCore.js?v=1";
 import * as S from "./coveSim.js?v=1";
-import * as MAP from "./coveMap.js?v=1";
 import * as D from "./coveDraw.js?v=1";
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, SHOT_S = 16;
@@ -19,12 +18,12 @@ function scene(code) {
     const at = (no) => (d && d.kd ? d.kd.find((r) => r[0] === no) : null);
     /** Whose cove is on: the matches in turn, or the leader and then others with something built. */
     function pick() {
-        const l = (d.kd || []).filter((r) => r[7] && r[7].length > 1); if (d.fmt === "duel") { const ms = (d.pairs || []).filter((p) => p.length > 1 && p.some((n) => l.some((r) => r[0] === n))); const p = ms[turn++ % Math.max(1, ms.length)]; put(A, p ? p[0] : null); put(B, p ? p[1] : null); return; }
+        const l = (d.kd || []).filter((r) => r[7] && r[7].length > 2); if (d.fmt === "duel") { const ms = (d.pairs || []).filter((p) => p.length > 1 && p.some((n) => l.some((r) => r[0] === n))); const p = ms[turn++ % Math.max(1, ms.length)]; put(A, p ? p[0] : null); put(B, p ? p[1] : null); return; }
         const r = l.length ? (turn % 2 === 0 ? l[(turn / 2) % Math.min(5, l.length)] : l[(turn * 7) % l.length]) : null; turn++; put(A, r ? r[0] : null);
     }
     function put(X, no) { X.id = no; X.sim = null; X.rest = 0.6; X.F.clear(); take(X); }
-    function take(X) { const r = X.id == null ? null : at(X.id); if (!r) { X.c = { lt: R.LIGHT, tw: [] }; X.wv = 0; X.m = 0; X.tag.textContent = ""; X.tag.hidden = true; return; } const c = R.readCove(r[7]); if (!X.sim || X.wv !== r[4]) { X.wv = +r[4] || 0; X.m = MAP.mapOf(R.levelOf(X.wv)); X.c = c; if (X.sim) { X.sim = null; X.rest = 1; X.F.clear(); } } else { X.c.lt = c.lt; X.c.tw.length = 0; X.c.tw.push(...c.tw); } X.tag.hidden = false; X.tag.textContent = r[1] + " · " + (d.fmt === "duel" ? r[3] + " · " : "") + "Wave " + (X.wv + 1); }
-    function run(X, dt, live) { if (!X.f.isConnected) return; if (!X.F.w || Math.abs(X.F.w - X.f.clientWidth) > 1) X.F.size(); if (live) { if (X.sim) { X.acc = Math.min((X.acc || 0) + dt, 0.2); while (X.acc >= S.DT) { X.acc -= S.DT; X.sim.step(); } if (X.sim.fx.length) { X.F.news(X.sim.fx, true); X.sim.fx = []; } if (X.sim.done()) { X.sim = null; X.rest = 2; } } else if (X.id != null && (X.rest -= dt) <= 0) X.sim = S.makeSim(X.m, S.waveOf(X.wv + 1, d.neg !== 0), X.c.tw); } X.F.draw({ m: X.m, tw: X.c.tw, sim: X.sim, dt: live ? dt : 0, lamp: X.c.lt / R.LIGHT, sel: -1, ghost: null, signs: true }); }
+    function take(X) { const r = X.id == null ? null : at(X.id); if (!r) { X.c = { lt: R.LIGHT, tw: [] }; X.wv = 0; X.m = 0; X.tag.textContent = ""; X.tag.hidden = true; return; } const c = R.readCove(r[7]); if (!X.sim || X.wv !== r[4]) { X.wv = +r[4] || 0; X.m = c.m; X.c = c; if (X.sim) { X.sim = null; X.rest = 1; X.F.clear(); } } else { X.c.lt = c.lt; X.c.tw.length = 0; X.c.tw.push(...c.tw); } X.tag.hidden = false; X.tag.textContent = r[1] + " · " + (d.fmt === "duel" ? r[3] + " · " : "") + "Wave " + (X.wv + 1); }
+    function run(X, dt, live) { if (!X.f.isConnected) return; if (!X.F.w || Math.abs(X.F.w - X.f.clientWidth) > 1) X.F.size(); if (live) { if (X.sim) { X.acc = Math.min((X.acc || 0) + dt, 0.2); while (X.acc >= S.DT) { X.acc -= S.DT; X.sim.step(); } if (X.sim.fx.length) { X.F.news(X.sim.fx, true); X.sim.fx = []; } if (X.sim.done()) { X.sim = null; X.rest = 2; } } else if (X.id != null && (X.rest -= dt) <= 0) X.sim = S.makeSim(X.m, S.waveOf(X.wv + 1, d.neg !== 0), X.c.tw, d.neg !== 0); } X.F.draw({ m: X.m, tw: X.c.tw, sim: X.sim, dt: live ? dt : 0, lamp: X.c.lt / R.LIGHT, sel: -1, ghost: null }); }
     const frame = (ts) => { raf = 0; if (dead) return; raf = requestAnimationFrame(frame); if (!box.isConnected || document.hidden || !d || !art) { last = 0; return; } if (last && ts - last < 15) return; const dt = last ? Math.min(0.08, (ts - last) / 1000) : 0, live = d.status === "play" && !d.paused && !d.big; last = ts; if (live && (shotT -= dt) <= 0) { shotT = SHOT_S; pick(); } if (!A.c) put(A, null); run(A, dt, live); if (!B.f.hidden) { if (!B.c) put(B, null); run(B, dt, live); } };
     D.loadArt("").then((x) => { if (dead) return; art = x; A.F.art(x); B.F.art(x); raf = requestAnimationFrame(frame); }, () => { txt.textContent = "The cove didn't load. Reload the board."; });
     return (V = { code, el: box, set(x) {

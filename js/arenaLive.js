@@ -623,7 +623,7 @@ function feedText(f) {
     if (f.k === "deck") return f.v >= MC.LEVELS_N ? who + " made it to the Crow's Nest!" : who + " reached " + MC.placeName(f.v * MC.LEVEL_FT, 0).replace(/^The /, "the ");
     if (f.k === "bell") return who + " rang the bell!";
     if (f.k === "lamp" && G.game === "mast") return "Together: higher than " + MC.MARKS[Math.min(MC.MARKS.length, f.v) - 1][0] + "!";
-    if (f.k === "cove") return who + " kept all of " + VC.coveName(f.v - 1) + " safe!";
+    if (f.k === "cove") return who + " popped the Grand Balloon on wave " + f.v + "!";
     if (f.k === "lamp" && G.game === "cove") return f.v >= VC.LAMPS ? "The whole harbor is lit!" : "";
     if (f.k === "win") return who + (f.v > 1 ? " lit window " + f.v : " lit a first window");
     if (f.k === "lamp" && G.game === "stead") return f.v >= SC.LAMPS ? "The class tower is lit!" : "The class tower is " + f.v * 10 + "% built";
