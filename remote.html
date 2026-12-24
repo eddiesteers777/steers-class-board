@@ -19,9 +19,9 @@
     <link rel="modulepreload" href="js/boardStore.js?v=63">
     <!-- Dec 17: the board code and its first imports load side by side, not one after another (keep these ?v= in step
          with the imports in js/boardApp.js and the startApp import below) -->
-    <link rel="modulepreload" href="js/boardApp.js?v=317">
-    <link rel="modulepreload" href="js/boardTools.js?v=101">
-    <link rel="modulepreload" href="js/panels.js?v=74">
+    <link rel="modulepreload" href="js/boardApp.js?v=1012">
+    <link rel="modulepreload" href="js/boardTools.js?v=102">
+    <link rel="modulepreload" href="js/panels.js?v=75">
     <link rel="modulepreload" href="data/weeks.js?v=64">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js">
@@ -32,8 +32,13 @@
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/steps.css?v=5">
     <link rel="stylesheet" href="css/boardnav.css?v=1">
-    <link rel="stylesheet" href="css/games.css?v=93">
+    <link rel="stylesheet" href="css/games.css?v=95">
     <link rel="stylesheet" href="css/arena.css?v=2">
+    <link rel="stylesheet" href="css/wick.css?v=3">
+    <link rel="stylesheet" href="css/mast.css?v=1">
+    <link rel="stylesheet" href="css/glass-game.css?v=2">
+    <link rel="stylesheet" href="css/stead.css?v=9">
+    <link rel="stylesheet" href="css/cove.css?v=1">
     <link rel="stylesheet" href="css/buddy.css?v=2">
     <link rel="stylesheet" href="css/wb.css?v=13">
     <link rel="stylesheet" href="css/panels.css?v=9">
@@ -44,20 +49,24 @@
     <link rel="stylesheet" href="css/bellplan.css?v=7">
     <link rel="stylesheet" href="css/ytmusic.css?v=3">
     <link rel="stylesheet" href="css/find.css?v=1">
-    <link rel="stylesheet" href="css/manip.css?v=35">
+    <link rel="stylesheet" href="css/manip.css?v=36">
     <link rel="stylesheet" href="css/livestatus.css?v=4">
     <meta name="theme-color" content="#081B45">
     <link rel="stylesheet" href="css/phone.css?v=12">
     <link rel="stylesheet" href="css/attendance.css?v=4">
+    <link rel="stylesheet" href="css/hubremote.css?v=2">
     <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/glass.css?v=2">
-    <link rel="stylesheet" href="css/remotebar.css?v=8">
-    <link rel="stylesheet" href="css/railtabs.css?v=6">
+    <link rel="stylesheet" href="css/remotebar.css?v=9">
+    <link rel="stylesheet" href="css/railtabs.css?v=7">
     <link rel="stylesheet" href="css/spotlight.css?v=16">
-    <link rel="stylesheet" href="css/lnpanel.css?v=7">
-    <link rel="stylesheet" href="css/topbar.css?v=4">
+    <link rel="stylesheet" href="css/lnpanel.css?v=9">
+    <link rel="stylesheet" href="css/topbar.css?v=5">
+    <link rel="stylesheet" href="css/remote.css?v=2">
 </head>
 <body class="console">
+    <!-- The phone layout from the first paint (the same rule as isPhone in js/boardApp.js), so nothing jumps when the board loads. boot: quiet shapes until the controls are real, 6 s at most -->
+    <script>(function(){document.body.classList.add("boot");setTimeout(function(){document.body.classList.remove("boot")},6000);try{var d=document.documentElement,w=d.clientWidth||innerWidth,h=d.clientHeight||innerHeight,t=Math.min(screen.width,screen.height)<600&&(matchMedia("(pointer: coarse)").matches||navigator.maxTouchPoints>0);if((Math.min(w,h)<600&&w<1000)||t){document.body.classList.add("phone");if(localStorage.getItem("anchorboard-phone-mirror")!=="off")document.body.classList.add("mirror")}}catch(e){}})()</script>
     <header class="cbar">
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <label class="field"><span>Period</span><select id="periodSel" aria-label="Period"></select></label>
@@ -68,7 +77,7 @@
         <details class="menu acct"><summary>Menu</summary><div class="pop"><a href="index.html">Home</a><a href="studio.html">Board Builder</a><a href="link.html">Show on another screen</a><a href="rosters.html">Rosters</a><a href="seats.html">Seating charts</a><button id="signOut" type="button">Sign out</button></div></details>
     </header>
     <!-- Dec 12: the Pages card on wide screens (≥1000px); on phones this page keeps its own Menu -->
-    <script src="js/topbar.js?v=7" data-wide-only></script>
+    <script src="js/topbar.js?v=9" data-wide-only></script>
     <div class="cbody">
         <nav class="rail" aria-label="Board controls">
             <p class="railh">Screens</p>
@@ -106,14 +115,14 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=317";
+        import { startApp } from "./js/boardApp.js?v=1012";
         startApp({ mode: "remote" });
         import("./js/boardStore.js?v=63").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=59")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         // Dec 17 (Gemini audit): the recorder loads the first time Record a lesson is opened, not on every page load
         { const rm = document.getElementById("recMenu"); if (rm) rm.addEventListener("toggle", function once() { if (!rm.open) return; rm.removeEventListener("toggle", once); import("./js/recorder.js?v=59").then((m) => m.mount()).catch(() => {}); }); }
     </script>
-    <script type="module" src="js/railSize.js?v=2"></script>
-    <script type="module" src="js/railTabs.js?v=3"></script>
+    <script type="module" src="js/railSize.js?v=3"></script>
+    <script type="module" src="js/railTabs.js?v=4"></script>
     <!-- Dec 17: one side drawer at a time (Class tally, Live notes, game controls) -->
     <script type="module" src="js/drawers.js?v=2"></script>
     <!-- Freeze this screen (Dec 2, 2026): a snowflake in Spotlight's top-right group, opens freeze.html (no database). -->

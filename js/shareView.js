@@ -5,7 +5,7 @@
    Brings its own styles, so either page can use it.
 ========================================== */
 import { withFigures } from "./figures.js?v=4";
-import { mathText } from "./vaultCore.js?v=79";
+import { mathText } from "./vaultCore.js?v=80";
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, mathText)); return e; };

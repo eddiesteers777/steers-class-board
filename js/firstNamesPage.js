@@ -3,7 +3,7 @@
    name for any student whose first name repeats in a period, and runs js/firstNamesRun.js once. After the switch
    (teacher/{uid}/settings/privacy firstNames) it only says it is done.
 ========================================== */
-import * as F from "./firstNames.js?v=1";
+import * as F from "./firstNames.js?v=2";
 
 export function mountFirstNames(host, { store }) {
     const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
@@ -22,7 +22,7 @@ export function mountFirstNames(host, { store }) {
             host.append(el("p", "sub", ok ? "Done. " + r.changed + " saved records now use first names only. The backup file is in your Downloads." : "Finished with problems: " + r.changed + " records changed."));
             if (r.failed.length) host.append(el("p", "count2", "Could not change: " + r.failed.slice(0, 6).join(", ") + (r.failed.length > 6 ? " and " + (r.failed.length - 6) + " more" : "")));
             if (r.left.length) host.append(el("p", "count2", "Old names still in " + r.left.length + " records. Run it again."));
-            host.append(el("p", "count2", r.hub && !r.hub.err ? "Student hub: " + r.hub.kids + " old codes cleared. Each student makes a new code the next time they open the hub." : "Student hub codes were not cleared (" + ((r.hub && r.hub.err) || "not reached") + "). Run it again later."));
+            host.append(el("p", "count2", r.hub && !r.hub.err ? "Student hub: " + (r.hub.moved || 0) + " students keep their code, tokens and Store looks under the new name." + (r.hub.kids ? " " + r.hub.kids + " old codes cleared for names no longer on a list." : "") : "Student hub records were not moved (" + ((r.hub && r.hub.err) || "not reached") + "). Run it again later."));
             if (!ok) host.append(runBtn("Run it again"));
             return;
         }
@@ -51,7 +51,7 @@ export function mountFirstNames(host, { store }) {
             if (!confirm("Change every saved name to first names only? A backup downloads first. This can't be undone from the site.")) return;
             S.busy = true; S.err = ""; draw();
             try {
-                const run = await import("./firstNamesRun.js?v=1");
+                const run = await import("./firstNamesRun.js?v=3");
                 const { app } = await import("./firebase.js");
                 const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js");
                 const fn = httpsCallable(getFunctions(app, "us-central1"), "hub", { timeout: 60000 });

@@ -12,8 +12,8 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/progress.css?v=13">
-    <link rel="stylesheet" href="css/codes.css?v=5">
+    <link rel="stylesheet" href="css/progress.css?v=20">
+    <link rel="stylesheet" href="css/codes.css?v=10">
     <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/topbar.css?v=4">
     <meta name="theme-color" content="#081B45">
@@ -33,7 +33,7 @@
         <details class="pgHow">
             <summary>How student codes work</summary>
             <ul>
-                <li><b>One link per period.</b> Post it on Schoology once. It opens a page with only that period's names (first name and last initial).</li>
+                <li><b>One link per period.</b> Post it once where your students find their work. It opens a page with only that period's names (first name and last initial).</li>
                 <li><b>Their own code.</b> The first time, a student taps their name and makes a 4-number code, typed twice. Easy codes like 1234 or 0000 are refused. After that they type it to get in, and the Chromebook remembers them for 30 days. "Not you?" signs it out.</li>
                 <li><b>Nobody can see a code.</b> The server keeps only a scrambled copy (a salted hash). You can't look one up, you can only reset it.</li>
                 <li><b>Wrong tries.</b> 5 wrong tries lock that name for 1 minute, 10 for 5 minutes, 15 for 15 minutes, 20 until you reset it. Unlock lets them try their same code again now. Reset clears the code and signs the student out everywhere.</li>
@@ -47,7 +47,7 @@
     <script type="module">
         import { mountStudentsShell } from "./js/studentsShell.js?v=21";
         mountStudentsShell("codes.html");
-        import { mountCodes } from "./js/codesPage.js?v=7";
+        import { mountCodes } from "./js/codesPage.js?v=14";
         mountCodes();
     </script>
 </body>

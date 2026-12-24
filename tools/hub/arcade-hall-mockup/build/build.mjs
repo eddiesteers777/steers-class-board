@@ -1,0 +1,7 @@
+import { bundle } from "./plug.mjs"; import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
+const D = path.dirname(fileURLToPath(import.meta.url)), S = path.join(D, "..");
+const r = await bundle(path.join(S, "src/main.js")); let js = r.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+const b64 = (f) => "data:image/jpeg;base64," + fs.readFileSync(f).toString("base64"), shots = {}; for (const k of ["today", "blitz", "golf", "bridge", "boards", "join", "room", "work", "path", "store", "me", "stats"]) shots[k] = b64(path.join(S, "shots/j-" + k + ".jpg"));
+const logo = fs.readFileSync(path.join(S, "../../../brand/logo.svg"), "utf8").replace("<svg ", '<svg aria-hidden="true" '), logo2 = logo.replace(/ab-/g, "ac-"); let n = 0; const still = path.join(S, "shots/still.jpg");
+let h = fs.readFileSync(path.join(S, "src/page.html"), "utf8").replace(/LOGO/g, () => (n++ ? logo2 : logo)).replace("STILL", () => (fs.existsSync(still) ? b64(still) : "")).replace("SHOTS_JSON", () => JSON.stringify(shots)).replace("BUNDLE", () => js);
+fs.writeFileSync(path.join(S, "arcade-hall.html"), h); fs.writeFileSync(path.join(S, "local.html"), '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>[hidden]{display:none!important}</style></head><body>' + h + "</body></html>"); console.log("page", Math.round(h.length / 1024) + " KB", "js", Math.round(js.length / 1024) + " KB");

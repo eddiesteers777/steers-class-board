@@ -8,93 +8,36 @@
 // Needs what arena-e2e.mjs needs. Run: GAME=drop FMT=duel KIDS=25 PLAY_S=90 node tools/arena/arena-load-e2e.mjs <shots dir>
 import fs from "node:fs";
 import assert from "node:assert/strict";
+import { rt, rtj, patch, sleep, until, pct, browser, ctx, logs, watch, names, solve, newDevice, REMOTE, BASE, pick, openRoom, joinKid } from "./arena-kit.mjs";
 import * as AC from "../../js/arenaCore.js";
-const pw = await import(process.env.PLAYWRIGHT || "playwright"), { chromium } = pw.default || pw;
-const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
-const GAME = process.env.GAME || "drop", FMT = process.env.FMT || "duel", KIDS = +(process.env.KIDS || 25), REAL = 2, PLAY_S = +(process.env.PLAY_S || 90);
-const THROTTLE = +(process.env.THROTTLE || 4);
-const RTDB = "http://127.0.0.1:9000", NS = "?ns=steers-class-board-default-rtdb", OWN = { Authorization: "Bearer owner" };
-const rt = async (path) => (await fetch(RTDB + "/" + path + ".json" + NS, { headers: OWN })).json();
-const rtj = async (path) => { const v = await rt(path); return v && v.j ? JSON.parse(v.j) : null; };
-const patch = (path, body) => fetch(RTDB + "/" + path + ".json" + NS, { method: "PATCH", headers: Object.assign({ "Content-Type": "application/json" }, OWN), body: JSON.stringify(body) });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (fn, ms, what) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error("timed out: " + what); await sleep(300); } };
-const pct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+const OUT = process.argv[2] || "./shots", GAME = process.env.GAME || "drop", FMT = process.env.FMT || "duel", KIDS = names.length, REAL = 2, PLAY_S = +(process.env.PLAY_S || 60);
+const THROTTLE = +(process.env.THROTTLE || 4), tag = "load-" + GAME + "-" + FMT + "-" + KIDS;
 fs.mkdirSync(OUT, { recursive: true });
-const tag = "load-" + GAME + "-" + FMT + "-" + KIDS;
-await fetch("http://127.0.0.1:8080/emulator/v1/projects/steers-class-board/databases/(default)/documents", { method: "DELETE" });
-await fetch(RTDB + "/.json" + NS, { method: "DELETE", headers: OWN });
-const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
-const prep = async (c) => {
-  await c.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
-  await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
-  await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
-};
-const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); await prep(ctx);
-const logs = [];
-const watch = (pg, t) => { pg.on("pageerror", (e) => logs.push(t + " PAGEERROR " + e.message)); };
-await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/access?documentId=teacher@example.com",
-  { method: "POST", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields: { at: { integerValue: String(Date.now()) } } }) }).catch(() => {});
-const FIRST = ["Ava", "Ben", "Cal", "Dee", "Eli", "Fay", "Gus", "Hal", "Ivy", "Jo", "Kai", "Lea", "Max", "Nia", "Oz", "Pia", "Quin", "Rae", "Sam", "Tia", "Uma", "Vic", "Wes", "Xan", "Yara", "Zed", "Abe", "Bea", "Cy", "Dot"];
-const names = FIRST.slice(0, KIDS).map((n, i) => n + " " + "RTMKPSLBCDFGHJNVWZQXYAEOUI"[i] + ".");
-const clues = Array.from({ length: 30 }, (_, i) => ({ q: "What is " + (i + 2) + " + " + (i * 3 + 1) + "?", a: String(i + 2 + i * 3 + 1) }));
-const t0 = await ctx.newPage(); watch(t0, "seed");
-await t0.goto(BASE + "/__t.html?emu&pack=calera");
-const uid = await t0.evaluate(async ({ names, clues }) => {
-  const { auth, db } = await import("/js/firebase.js");
-  const A = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js"), F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
-  const c = await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: "teacharena", email: "teacher@example.com", email_verified: true, name: "Test Teacher" })));
-  const u = c.user.uid, d = (p) => F.doc(db, "teacher/" + u + "/" + p);
-  await F.setDoc(d("settings/pack"), { pack: "calera", how: "test", at: Date.now() });
-  await F.setDoc(d("games/room"), { v: 1, status: "none", at: Date.now() });
-  await F.setDoc(d("rosters/all"), { periods: { "1st": names }, at: Date.now() });
-  await F.setDoc(d("games/s_vt1"), { title: "Bot Review", cats: [{ n: "Adding", clues }], at: Date.now() });
-  await F.setDoc(d("games/index"), { sets: [{ id: "vt1", title: "Bot Review", cats: 1, clues: clues.length, final: false, per: ["1st"], at: Date.now() }], at: Date.now() });
-  return u;
-}, { names, clues });
-await t0.close();
-assert.ok((await fetch(RTDB + "/hosts/" + uid + ".json" + NS, { method: "PUT", headers: OWN, body: "true" })).ok, "seed the host");
-const solve = (t) => { const m = /What is (\d+) \+ (\d+)/.exec(t || ""); return m ? String(+m[1] + +m[2]) : "0"; };
-const ptr = async () => {
-  const r = await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/teacher/" + uid + "/games/arena", { headers: { Authorization: "Bearer owner" } });
-  if (!r.ok) return null; const j = await r.json(); return j.fields ? Object.fromEntries(Object.entries(j.fields).map(([k, v]) => [k, v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue)])) : null;
-};
 
 // ---- the Remote, slowed to about a Chromebook's speed
 const R = await ctx.newPage(); watch(R, "remote");
 const cdp = await ctx.newCDPSession(R);
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
 await cdp.send("Performance.enable");
-await R.goto(BASE + "/remote.html?emu&screen=live&period=1st&vset=vt1");
-await R.waitForSelector("#livePanel", { timeout: 60000 });
-await R.click("#livePanel .vrgamesw button:has-text('Live Arena')");
-await R.waitForSelector("#livePanel .argamesw", { timeout: 30000 });
-const gname = { drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" }[GAME], fname = { ffa: "Free-for-All", duel: "1v1", teams: "Teams" }[FMT];
-await R.click("#livePanel .argamesw button:has-text('" + gname + "')");
-await R.click("#livePanel .arfmtsw button:has-text('" + fname + "')");
-await R.waitForSelector("#livePanel button:has-text('Open the room'):not([disabled])", { timeout: 30000 });
+await R.goto(REMOTE);
+await pick(R, GAME, FMT);
 // The Remote before any game is open (Student Game screen, arena setup): what the Remote costs on its own.
 const b0 = Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value])); await sleep(10000);
 const b1 = Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
 console.log(tag, "Remote before any game: busy", ((b1.TaskDuration - b0.TaskDuration) / 10 * 100).toFixed(0) + "% · style recalcs", ((b1.RecalcStyleCount - b0.RecalcStyleCount) / 10).toFixed(0), "a second");
-await R.click("#livePanel button:has-text('Open the room')");
-await R.waitForSelector("#livePanel button:has-text('Start the game')", { timeout: 30000 });
-const code = (await until(ptr, 15000, "the pointer")).code;
+const code = await openRoom(R);
 console.log(tag, "room", code, "Remote CPU throttle", THROTTLE + "x");
 
-// ---- the board at the Promethean's size
-const B = await ctx.newPage(); watch(B, "board"); await B.setViewportSize({ width: 1920, height: 1080 });   // the teacher's signed-in browser, like the Promethean
+// ---- the board at the Promethean's size, signed in on its own like the real one. Dec 24: it used to be a second tab of the
+// Remote's browser, and opening it could sign the Remote out for a moment (QUEUE 369), which failed 3 of 7 runs.
+const bctx = await newDevice({ width: 1920, height: 1080 });
+const B = await bctx.newPage(); watch(B, "board");
 await B.goto(BASE + "/board.html?emu&screen=live&period=1st");
 
 // ---- 2 real students
 const kids = [];
 for (let i = 0; i < REAL; i++) {
-  const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }); await prep(c);
-  const pg = await c.newPage(); watch(pg, "kid" + i); kids.push(pg);
-  await pg.goto(BASE + "/play.html?emu&code=" + code);
-  await pg.waitForSelector(".pname", { timeout: 30000 });
-  await pg.locator(".pname").nth(i).click();
-  await pg.click("button:has-text('Join the game')");
+  const pg = await joinKid(code, i); kids.push(pg);
   try { await pg.waitForSelector(".arlobby", { timeout: 30000 }); }
   catch (e) {
     await pg.screenshot({ path: OUT + "/" + tag + "-kid" + i + "-stuck.png" }); await R.screenshot({ path: OUT + "/" + tag + "-remote-stuck.png" });

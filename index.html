@@ -19,13 +19,21 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/home.css?v=74">
+    <link rel="stylesheet" href="css/home.css?v=76">
     <link rel="stylesheet" href="css/absences.css?v=6">
     <link rel="stylesheet" href="css/footer.css?v=2">
     <link rel="stylesheet" href="css/skin.css?v=4">
     <meta name="theme-color" content="#081B45">
     </head>
 <body class="console page hm-home hm-wait">
+    <!-- Dec 18 (Eddie picked "Drifting rings", moving like the Student hub's): the logo's rings turn slowly behind Home, an amber
+         arc draws in when the page opens, and two soft glows drift. Settings > Look > Home background: Moving, Still or Off (js/homeBg.js). -->
+    <div class="hm-bg" id="homeBg" aria-hidden="true">
+        <svg class="hm-rings" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" stroke-width="1"/><circle cx="100" cy="100" r="78" stroke-width="6"/><circle cx="100" cy="100" r="58" stroke-width="1"/><circle class="hm-arc" cx="100" cy="100" r="78" stroke-width="2.2" pathLength="1" stroke-dasharray=".34 1" transform="rotate(-90 100 100)"/></svg>
+        <svg class="hm-rings hm-rings-2" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" stroke-width="1"/><circle cx="100" cy="100" r="78" stroke-width="5"/><circle class="hm-arc" cx="100" cy="100" r="78" stroke-width="2" pathLength="1" stroke-dasharray=".22 1" transform="rotate(110 100 100)"/></svg>
+        <i class="hm-glow a"></i><i class="hm-glow b"></i>
+    </div>
+    <script>try { const b = localStorage.getItem("anchor-home-bg") || "move"; if (b === "move" || b === "still") document.body.classList.add("hm-bgon", "hm-bg-" + b); } catch (e) { document.body.classList.add("hm-bgon", "hm-bg-move"); }</script>
     <header class="cbar hb-bar">
         <!-- Eddie, Nov 25: a simpler bar. Pages is three lines (an X while open), Settings a gear, Sign out an icon that opens one Sign out button. The anchor sits faintly behind the bar; no logo tile, no words. -->
         <button class="hb-menu" id="sideOpen" type="button" aria-controls="side" aria-expanded="false" aria-label="Pages" data-tip="Pages"><span class="hb-lines" aria-hidden="true"><i></i><i></i><i></i></span></button>
@@ -59,6 +67,8 @@
             <a class="hm-sl" href="rosters.html" title="Rosters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="hm-slt"><b>Rosters</b><small>Names in each period</small></span></a>
             <a class="hm-sl" href="seats.html" title="Seating Charts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="3" rx="1"/><rect x="4" y="10" width="6" height="4" rx="1"/><rect x="14" y="10" width="6" height="4" rx="1"/><rect x="4" y="17" width="6" height="4" rx="1"/><rect x="14" y="17" width="6" height="4" rx="1"/></svg><span class="hm-slt"><b>Seating Charts</b><small>Where each student sits</small></span></a>
             <a class="hm-sl" href="classinfo.html" title="Class Pages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span class="hm-slt"><b>Class Pages</b><small>What families and students see</small></span></a>
+            <a class="hm-sl" href="evidence.html" title="STEM Evidence"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg><span class="hm-slt"><b>STEM Evidence</b><small>Live capture and class log</small></span></a>
+            <a class="hm-sl" href="edtpa.html" title="edTPA"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2.7 9 2.7 12 0v-5"/></svg><span class="hm-slt"><b>edTPA</b><small>Lessons, class test, focus students</small></span></a>
             <a class="hm-sl" href="sub.html" title="Sub view"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="hm-slt"><b>Sub view</b><small>The board for a guest teacher</small></span></a>
             <a class="hm-sl" href="setup.html" id="sideSetup" title="Your classes" hidden style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="hm-slt"><b>Your classes</b><small>Classes, periods and school year</small></span></a>
             <span id="st-library" hidden></span>
@@ -83,17 +93,20 @@
                 <a class="btn ghost onnavy" href="remote.html?screen=blank" id="nowBoard">Whiteboard</a>
             </div>
         </section>
+        <!-- Dec 18 Home audit: Needs you sits right under the Today card, so it is on screen without scrolling (fix 2). -->
+        <div class="hm-needs" id="needs" hidden></div>
         <section class="abs" id="absent" aria-label="Absences" hidden></section>
 
         <div class="hm-glance" id="glance" aria-live="polite"></div>
         <section class="hm-flow" id="weekflow" aria-label="This week's planning" hidden></section>
         <p class="hm-auto" id="stAuto" role="status" hidden></p>
-        <div class="hm-needs" id="needs" hidden></div>
         <h2 id="todayTitle">Today, period by period</h2>
         <p class="sub" id="todayExtra" hidden></p>
         <div class="periods" id="periods"></div>
 
-        <h2>The week</h2>
+        <!-- Dec 18 Home audit (fix 3): the week's units and standards sit with the week's lessons, one place for the week. -->
+        <h2 id="weekTitle">The week</h2>
+        <div class="hm-units" id="weekUnits" hidden></div>
         <div class="gridwrap"><table class="weekgrid" id="grid"></table></div>
 
         <!-- Settings (Eddie, Nov 26, pick 3 with gear A): a glass card that drops from the gear, like the phone Pages card.
@@ -102,10 +115,13 @@
         <div class="st" id="settings" role="dialog" aria-label="Settings" inert>
           <div class="st-in">
           <section class="st-acc open" data-k="look">
-            <button class="st-row st-head" type="button" id="stH-look" aria-expanded="true" aria-controls="stB-look"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c1 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-1 .8-1.7 1.7-1.7H17a5 5 0 0 0 5-5C22 6 17.5 2 12 2z"/></svg></span><span class="st-t"><b>Look</b><small id="stSumLook">Colors and Light or Night</small></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <button class="st-row st-head" type="button" id="stH-look" aria-expanded="true" aria-controls="stB-look"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c1 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-1 .8-1.7 1.7-1.7H17a5 5 0 0 0 5-5C22 6 17.5 2 12 2z"/></svg></span><span class="st-t"><b>Look</b><small id="stSumLook">Colors, Light or Night, Home background</small></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             <div class="st-body" id="stB-look" role="region" aria-labelledby="stH-look"><div class="st-bi">
               <div class="sk-sw" id="skSw" role="group" aria-label="Color scheme"></div>
               <div class="sk-modes" id="skModes" role="group" aria-label="Light or Night"></div>
+              <p class="st-sub">Home background</p>
+              <div class="hp" id="hbgPick" role="group" aria-label="Home background"></div>
+              <p class="sk-note st-note" id="hbgNote" role="status"></p>
               <p class="st-hint">These colors follow you to your other devices. The projected board keeps its own Board look.</p>
               <p class="sk-note st-note" id="skNote" role="status"></p>
             </div></div>
@@ -184,7 +200,7 @@
         if (PACK !== "calera") { const sl = document.getElementById("sideSetup"); if (sl) sl.hidden = false, sl.style.display = ""; }
         import { watchPrivateWeeks, savedWeeks } from "./js/weeksLive.js?v=60";
         import { closeoutItems, closeoutSummary, closeoutDue } from "./js/closeout.js?v=5";
-        import { mountWeekFlow } from "./js/weekFlow.js?v=16";
+        import { mountWeekFlow } from "./js/weekFlow.js?v=18";
         import { runAutoStandards } from "./js/autoStandards.js?v=3";
         import { homeDay, isWeekday, longDay, span } from "./js/homeDay.js?v=1";
         let WEEKS = PACK === "calera" ? savedWeeks(PUBLISHED) : PUBLISHED, ABS = null;   // Dec 7: this device's copy of the recent approved weeks, so Today starts on this week (js/weeksLive.js)
@@ -194,11 +210,12 @@
         if (PACK !== "calera") [["plan.html", "lesson.html", "Type or paste one day's lesson"], ["timeline.html?view=map", "standards.html", "Each class's standards, with what you've taught"], ["bank.html", "worksheets.html", "Worksheets and the library"]].forEach(([from, to, small]) => {
             document.querySelectorAll('a[href="' + from + '"]').forEach((a) => { a.href = to; const s = a.querySelector(".hm-slt small"); if (s) s.textContent = small; });
         });
-        if (PACK !== "calera") document.querySelectorAll(["plan", "review", "bank", "planner", "builder", "timeline"].map((p) => 'a[href="' + p + '.html"]').join(",")).forEach((a) => { a.hidden = true; a.style.display = "none"; });
+        if (PACK !== "calera") document.querySelectorAll(["plan", "review", "bank", "planner", "builder", "timeline", "edtpa", "evidence"].map((p) => 'a[href="' + p + '.html"]').join(",")).forEach((a) => { a.hidden = true; a.style.display = "none"; });
         import * as store from "./js/boardStore.js?v=63";
         import { LIBRARY } from "./data/library.js?v=57";
         import { SCHOOL_YEAR, SCHOOL_DAYS, today as todayFn, addDays, mondayOf, eventsOn, isSchoolDay as schoolDay, dayNumber, nineWeeksOf, daysLeftInNineWeeks, short, CAL_SOURCE, TERM_NAME } from "./js/schoolCal.js?v=59";
         const DAYKEYS = ["mon", "tue", "wed", "thu", "fri"], $ = (id) => document.getElementById(id);
+        const XICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';   // Dec 18 audit (fix 10): an icon, not a typed ✕
         function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
         const iso = (d) => d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
         const todayIso = iso(new Date());
@@ -265,13 +282,15 @@
                 const b = el("div", "pwhat"); b.appendChild(el("b", null, day.agendaLine)); b.appendChild(el("span", null, day.lt)); row.appendChild(b);
                 const f = el("div", "pfiles"); fileLinks(f, k.links); row.appendChild(f);
                 const sl = el("a", "sublink", "Sub link"); sl.href = "sub.html?period=" + encodeURIComponent(p) + "&day=" + DAYKEYS[di]; sl.title = "A no-sign-in view of this period for a guest teacher"; if (PACK === "calera") f.appendChild(sl);
-                const go = el("a", "btn" + (p === cur.p ? " go" : " ghost"), "Start"); go.href = startUrl(p); go.setAttribute("aria-label", "Start " + p + " period"); row.appendChild(go);
+                // Dec 18 audit (fix 9): the period in session already has the big Start on the Today card, so its row says Now instead.
+                if (p === cur.p) { const now = el("span", "pnow", "Now"); now.setAttribute("aria-label", p + " period is now: Start it on the Today card"); row.appendChild(now); }
+                else { const go = el("a", "btn ghost", "Start"); go.href = startUrl(p); go.setAttribute("aria-label", "Start " + p + " period"); row.appendChild(go); }
                 host.appendChild(row);
             });
             const g = $("grid"); g.textContent = "";
             const cap = el("caption", null, week.label + ", " + week.dates); g.appendChild(cap);
             const hr = el("tr"); hr.appendChild(el("th", null, "")); week.classes[PERIODS[0][1]].days.forEach((dd, i) => { const th = el("th", isSchoolDay && i === di ? "today" : null, dd.name); th.scope = "col"; th.appendChild(el("small", null, dd.date.replace(/^\w+ /, ""))); hr.appendChild(th); }); g.appendChild(hr);
-            Object.entries(week.classes).forEach(([id, k]) => { const tr = el("tr"), th = el("th", null, k.label); th.scope = "row"; tr.appendChild(th); k.days.forEach((dd, i) => { tr.appendChild(el("td", isSchoolDay && i === di ? "today" : null, dd.agendaLine)); }); g.appendChild(tr); });
+            Object.entries(week.classes).forEach(([id, k]) => { const tr = el("tr"), th = el("th", null, k.label); th.scope = "row"; tr.appendChild(th); k.days.forEach((dd, i) => { const td = el("td", isSchoolDay && i === di ? "today" : null, dd.agendaLine); td.dataset.d = (dd.name || "").slice(0, 3); tr.appendChild(td); }); g.appendChild(tr); });   // data-d: the day on phones, where the table stacks (fix 5)
         }
 
         const rows = $("bellRows");
@@ -283,7 +302,7 @@
             extra.forEach((x, n) => {
                 const r = el("div", "bellrow"), name = el("input"); name.type = "text"; name.maxLength = 30; name.placeholder = "Like Lunch A"; name.value = x.label || ""; name.className = "bellname"; name.setAttribute("aria-label", "Name of time " + (n + 1)); name.oninput = () => { x.label = name.value; }; r.appendChild(name);
                 ["start", "end"].forEach((k) => { const lab = el("label"); lab.appendChild(el("span", null, k === "start" ? "Starts" : "Ends")); const i = el("input"); i.type = "time"; i.value = x[k] || ""; i.setAttribute("aria-label", (x.label || "Time " + (n + 1)) + (k === "start" ? " starts" : " ends")); i.oninput = () => { x[k] = i.value; }; lab.appendChild(i); r.appendChild(lab); });
-                const del = el("button", "bx", "✕"); del.type = "button"; del.setAttribute("aria-label", "Remove " + (x.label || "this time")); del.onclick = () => { extra.splice(n, 1); extraRows(); }; r.appendChild(del);
+                const del = el("button", "bx"); del.innerHTML = XICON; del.type = "button"; del.setAttribute("aria-label", "Remove " + (x.label || "this time")); del.onclick = () => { extra.splice(n, 1); extraRows(); }; r.appendChild(del);
                 host.appendChild(r);
             });
         }
@@ -303,7 +322,7 @@
                 const r = el("div", "bellrow aheadrow"), dt = new Date(k + "T12:00:00");
                 r.appendChild(el("span", "aheaddate", dt.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + (k === todayIso ? " (today)" : "")));
                 r.appendChild(el("strong", "aheadname", schedOf(id).name));
-                const del = el("button", "bx", "✕"); del.type = "button"; del.setAttribute("aria-label", "Back to Regular on " + k);
+                const del = el("button", "bx"); del.innerHTML = XICON; del.type = "button"; del.setAttribute("aria-label", "Back to Regular on " + k);
                 del.onclick = () => { delete doc.days[k]; if (k === todayIso && doc.today && doc.today.date === todayIso) doc.today = null; aheadWrite("Back to Regular on " + dt.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }) + "."); };
                 r.appendChild(del); host.appendChild(r);
             });
@@ -484,7 +503,9 @@
             watchWeekPlan(mon);
             const wp = wkPlan.mon === mon && wkPlan.data && wkPlan.data.classes ? wkPlan.data : null, pc = (id) => (wp && wp.classes[id]) || null;
             const ahead = mon > mondayOf(t);
-            const box = el("div", "hm-week"); box.appendChild(el("h2", null, ahead ? "Next week (" + short(mon, { month: "short", day: "numeric" }) + ")" : "This week"));
+            // Dec 18 audit (fix 3): this strip now sits under "The week", above the week's lessons, instead of between the tiles.
+            const U = $("weekUnits"); U.textContent = ""; U.hidden = false;
+            const box = el("div", "hm-week"); box.appendChild(el("p", "hm-unitsh", ahead ? "Units for next week (" + short(mon, { month: "short", day: "numeric" }) + ")" : "Units and standards this week"));
             const unitOf = (id) => (plans && plans.weeks && plans.weeks[mon] && plans.weeks[mon].c && plans.weeks[mon].c[id]) || (pc(id) && String(pc(id).topic || "").trim()) || lib[id] || "";
             const stdsOf = (id) => { const c = pc(id); return c && Array.isArray(c.standards) ? c.standards.map((x) => (x && typeof x === "object" ? x.code : x)).filter(Boolean) : []; };
             const href = wp && wkPlan.id ? "plan.html?week=" + encodeURIComponent(wkPlan.id) : "planner.html?view=week&date=" + mon;
@@ -505,7 +526,7 @@
                 }
                 row.appendChild(c);
             });
-            box.appendChild(row); G.appendChild(box);
+            box.appendChild(row); U.appendChild(box);
             statuses(t);
         }
         function statuses(t) {
@@ -567,7 +588,7 @@
         else {
             waitOff();
             // The site owner manages early access on Teacher access (access.html); nobody else sees the row.
-            import("./js/auth.js").then((m) => m.waitForUser()).then((u) => import("./js/access.js?v=2").then((m) => m.checkAccess(u))).then((a) => {
+            import("./js/auth.js").then((m) => m.waitForUser()).then((u) => import("./js/access.js?v=3").then((m) => m.checkAccess(u))).then((a) => {
                 const al = document.getElementById("accessLink"); if (al && a === "owner") { al.hidden = false; al.style.display = ""; }
             }).catch(() => {});
             // Starter, but this account has real Calera work (rosters, week files, plans): offer it back instead of the sample.
@@ -581,8 +602,9 @@
                 if (PACK === "starter") hasRealWork().then((real) => { if (real) card("Restore my Calera classes", "This account has your rosters and saved weeks, but it is showing the sample class. Restore your Calera classes, Plan and weeks.", "Restore my Calera classes", async () => { await choosePack("calera", "restored from Home"); location.reload(); }); });
                 else if (info.source === "decided" && /no data found/.test(info.why)) card("New to Anchor Board?", "These are sample Calera lessons. Start with your own classes instead (you can set them up next).", "Start with my own classes", async () => { await choosePack("starter", "chosen on Home"); location.replace("setup.html"); });
             }
+            import("./js/homeBg.js?v=1").then((m) => m.mountHomeBg(store, $("hbgPick"), $("hbgNote"))).catch(() => {});   // the rings behind Home (Settings > Look)
             if (PACK === "calera") mountWeekFlow(store, $("weekflow"), PUBLISHED, todayIso);
-            if (PACK === "calera") import("./js/absenceHome.js?v=9").then((m) => { ABS = m.mountAbsences({ store, host: $("absent"), el, periods: PERIODS, today: todayIso, weeks: WEEKS, classLabel: (c) => ((WEEKS[WEEKS.length - 1] || { classes: {} }).classes[c] || {}).label || c }); }).catch(() => {});   // absences by period (Phase 2B); a failure here never blocks Home
+            if (PACK === "calera") import("./js/absenceHome.js?v=10").then((m) => { ABS = m.mountAbsences({ store, host: $("absent"), el, periods: PERIODS, today: todayIso, weeks: WEEKS, classLabel: (c) => ((WEEKS[WEEKS.length - 1] || { classes: {} }).classes[c] || {}).label || c }); }).catch(() => {});   // absences by period (Phase 2B); a failure here never blocks Home
             // Standards mark themselves from approved weeks: Teaching from Monday, Taught the day after the quiz or test.
             if (PACK === "calera") runAutoStandards(store, todayIso).then((ch) => {
                 if (!ch.length) return;

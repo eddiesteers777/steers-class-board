@@ -44,6 +44,10 @@
 .gbCard{background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 8px 32px rgba(8,27,69,.06)}
 .gbCard h2{font-family:var(--display);font-weight:800;margin:0 0 2px}
 .gbCard h3{font-family:var(--display);font-size:1.15rem;margin:0 0 4px}
+.gbMastery{border-color:var(--s-acc2,#10358A)}
+.gbMasteryRow{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;border-top:1px solid var(--c-line);padding:10px 0}
+.gbMasteryRow>span{flex:1 1 260px}
+.gbMastery .btn{min-height:44px}
 .gbForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:8px 0}
 .gbField{display:flex;flex-direction:column;gap:3px}
 .gbField span{font-size:.78rem;font-weight:700;color:var(--c-mute)}

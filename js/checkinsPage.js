@@ -1,16 +1,16 @@
 /* ==========================================
    Anchor Board — Check-ins (checkins.html, Dec 12). A family update for every student who needs one.
    Rules live in js/checkinCore.js; grades come from js/gradeCore.js (the same numbers as the gradebook).
-   Reads: rosters/all, gb/setup, gb/items, gb/s_<id>, asg/a_<id>, data/index + data/i_<id>, settings/about.
+   Reads: rosters/all, gb/setup, gb/items, gb/mastery, gb/s_<id>, asg/a_<id>, data/index + data/i_<id>, settings/about.
    Writes only gb/ci (the check-ins the teacher logged as sent, and each class's next-step line). Private, teacher/{uid}/.
    Nothing is ever sent from here: Copy puts the message on the clipboard, Email opens the teacher's own email with it.
    No parent names, emails or phone numbers are kept (first names only, CLAUDE.md).
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as G from "./gradeCore.js?v=10";
-import * as C from "./checkinCore.js?v=2";
-import { buildProgress } from "./progress.js?v=6";
+import * as G from "./gradeCore.js?v=12";
+import * as C from "./checkinCore.js?v=3";
+import { buildProgress } from "./progress.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=68";
 import { SCHOOL_YEAR, TERM_NAME } from "./schoolCal.js?v=59";
 
@@ -62,7 +62,7 @@ export async function mountCheckins() {
         tone: "", full: remember("full") !== "0", say: { missing: true, low: true, whatIf: true, skills: true },
         edited: new Map()   // key -> the teacher's own edit of a draft (kept until they reset it or leave the page)
     };
-    const D = { rosters: null, setupRaw: null, items: null, hand: new Map(), asg: new Map(), dataIndex: null, imports: new Map(), about: null, ci: null };
+    const D = { rosters: null, setupRaw: null, items: null, mastery: null, hand: new Map(), asg: new Map(), dataIndex: null, imports: new Map(), about: null, ci: null };
 
     // ---------- controls (the shell mirrors these into its hero) ----------
     let booted = false; const redraw = () => { if (booted) draw(); };
@@ -78,7 +78,7 @@ export async function mountCheckins() {
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    if (demo) { const { seedDemo } = await import("./gradesDemo.js?v=2"); await seedDemo(store); }
+    if (demo) { const { seedDemo } = await import("./gradesDemo.js?v=3"); await seedDemo(store); }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading (the same documents the gradebook reads) ----------
@@ -86,6 +86,7 @@ export async function mountCheckins() {
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => { D.rosters = {}; soon(); });
     store.watch("gb/setup", (s) => { if (s.pending) return; D.setupRaw = (s.exists && s.data) || {}; soon(); }, () => { D.setupRaw = {}; soon(); });
+    store.watch("gb/mastery", (s) => { if (s.pending) return; D.mastery = (s.exists && s.data) || {}; soon(); }, () => { status("Could not load mastery replacements", "bad"); });
     store.watch("gb/items", (s) => {
         if (s.pending) return; D.items = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id);
         D.items.forEach(watchItem); status(demo ? "Sample data" : "Live", "ok"); soon();
@@ -105,7 +106,7 @@ export async function mountCheckins() {
 
     // ---------- the numbers ----------
     const setup = () => G.cleanSetup(D.setupRaw);
-    const ctx = () => ({ asg: new Map([...D.asg].filter(([, v]) => v)), imports: new Map([...D.imports].filter(([, v]) => v)), hand: D.hand });
+    const ctx = () => ({ asg: new Map([...D.asg].filter(([, v]) => v)), imports: new Map([...D.imports].filter(([, v]) => v)), hand: D.hand, mastery: (D.mastery || {}).records || {} });
     const rosterOf = (p) => ((D.rosters || {})[p] || []).filter(Boolean);
     const aboutOf = (cls) => ((D.about && D.about.classes) || {})[cls] || {};
     const nextOf = (cls) => ((D.ci && D.ci.next) || {})[cls] || "";
@@ -148,7 +149,7 @@ export async function mountCheckins() {
 
     // ---------- drawing ----------
     function draw() {
-        if (D.rosters == null || D.items == null || D.setupRaw == null || D.ci == null || D.about == null) return;
+        if (D.rosters == null || D.items == null || D.setupRaw == null || D.mastery == null || D.ci == null || D.about == null) return;
         booted = true; syncTabs();
         const out = $("out"); const keepScroll = out.querySelector(".ciList") ? out.querySelector(".ciList").scrollTop : 0;
         out.replaceChildren();

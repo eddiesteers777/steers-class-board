@@ -55,6 +55,7 @@ export const httpsCallable = (f, name) => async (data) => {
 };` }));
 await ctx.addInitScript(() => { try { localStorage.setItem("anchorboard-codes-period", "1st"); } catch (e) { /* ok */ } });
 const page = await ctx.newPage();
+await page.addInitScript(() => { const every = window.setInterval.bind(window); window.setInterval = (f, ms, ...a) => { if (ms === 20e3) window.__every = f; return every(f, ms, ...a); }; });   // the page's own 20-second refresh, on demand
 const errs = []; page.on("pageerror", (e) => errs.push(e.message));
 await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
 const shot = async (name, el) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await (el ? page.locator(el) : page).screenshot({ path: path.join(SHOTS, name + ".png") }); };
@@ -115,7 +116,7 @@ assert.ok(/hub\.html#/.test(url2) && url2 !== url);
 await assert.rejects(hub({ op: "names", k: link }), /turned off/);
 ok("Make a new link turns the old one off");
 
-await page.locator("#sxPerBtn").scrollIntoViewIfNeeded(); await page.waitForTimeout(400);   // the menu closes on scroll: let the page settle first (Dec 16: the Arcade card made the page taller)
+await page.evaluate(() => scrollTo(0, 0)); await page.locator("#sxPerBtn").scrollIntoViewIfNeeded(); await page.waitForTimeout(400);   // the menu closes on scroll: let the page settle first (Dec 16: the Arcade card made the page taller; Dec 17: so did School hours, so start from the top)
 await page.locator("#sxPerBtn").click();
 await page.locator(".sxpgOpt", { hasText: "2nd" }).click();
 await page.waitForFunction(() => /Gia P\./.test(document.querySelector(".cdList") ? document.querySelector(".cdList").textContent : ""));
@@ -125,24 +126,12 @@ await page.waitForSelector("#qrBig[open] svg[role=img]");
 await shot("10-qr-big", "#qrBig");
 ok("the period picker switches to 2nd period's own link and names; Show QR big for the board");
 
-// Dec 16: the Arcade switch for this period, on by default
+// Dec 23: the three door switches are on the Remote (js/hubRemote.js, tools/hub/hub-remote-e2e.mjs); this page says how each stands and points there
 await page.keyboard.press("Escape"); if (await page.locator("#qrBig[open]").count()) await page.locator("#qrBig .cdX").click();
-const sw = page.locator(".cdArc > .cdSw");
-await page.waitForFunction(() => !document.querySelector(".cdArc > .cdSw").disabled);
-assert.equal(await sw.getAttribute("aria-checked"), "true");
-assert.match(await page.locator(".cdArc > .cdArcT .cdArcSt").textContent(), /On for 2nd period/);
-await sw.click();
-await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "false");
-assert.match(await page.locator(".cdArc > .cdArcT .cdArcSt").textContent(), /Off for 2nd period/);
-assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, { "2nd": true });
-assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
-await shot("9-arcade-off", ".cdArc");
-await page.reload(); await page.waitForFunction(() => /Gia P\./.test(document.querySelector(".cdList") ? document.querySelector(".cdList").textContent : ""));
-await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArc > .cdSw").disabled);
-await page.locator(".cdArc > .cdSw").click();
-await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "true");
-assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, {});
-ok("the Arcade switch turns the Arcade off and on for this period, stays after a reload, and keeps the link");
+assert.equal(await page.locator(".cdArc > .cdSw").count(), 0); assert.equal(await page.locator(".cdWard .cdSw").count(), 0); assert.equal(await page.locator(".cdWard a").getAttribute("href"), "remote.html");
+assert.match(await page.locator(".cdArc:not(.cdPath) > .cdArcT .cdArcSt").textContent(), /Open for 2nd period/); assert.match(await page.locator(".cdPath .cdArcSt").textContent(), /Open for 2nd period/); assert.equal(await page.locator(".cdPath a").getAttribute("href"), "hub.html?demo&preview&view=path");
+await hub({ op: "tDoors", per: "2nd", arc: false }, teacher); await page.reload(); await page.waitForFunction(() => /Closed for 2nd period/.test((document.querySelector(".cdArc:not(.cdPath) > .cdArcT .cdArcSt") || {}).textContent)); assert.match(await page.locator(".cdPath .cdArcSt").textContent(), /Open for 2nd period/);
+await hub({ op: "tDoors", per: "2nd", arc: true }, teacher); ok("the doors: how each stands for the period, and the way to their switches on the Remote");
 // Dec 16: the leaderboard for all classes, on by default, one switch for every period
 const sw2 = page.locator(".cdArcRow .cdSw");
 await page.waitForFunction(() => !document.querySelector(".cdArcRow .cdSw").disabled);
@@ -157,6 +146,44 @@ await page.locator(".cdArcRow .cdSw").click();
 await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw").getAttribute("aria-checked") === "true");
 assert.equal(store.docs.get("hubTeach/" + UID).arcAllOff, false);
 ok("the all-classes leaderboard switch turns off and on, stays after a reload, and keeps the links");
+
+/* ---------- Assign a dive (Dec 22): one standard for this period's Depth Finder ---------- */
+await page.waitForFunction(() => document.querySelectorAll(".cdDiveRow option").length > 5); const dvRow = page.locator(".cdDiveRow"), pick = dvRow.locator("select"), dvSt = dvRow.locator(".cdArcSt");
+assert.equal(await dvSt.textContent(), "None right now."); assert.equal(await page.locator(".cdDiveGo").isDisabled(), true);
+const offered = await pick.locator("option").evaluateAll((l) => l.map((o) => [o.value, o.textContent])); assert.ok(offered.slice(1).every(([v, t]) => v && t.startsWith(v + "  ") && t.length > v.length + 4), "every standard has its name"); const [first, second] = [offered[3][0], offered[5][0]];
+await pick.selectOption(first); assert.equal(await page.locator(".cdDiveGo").isDisabled(), false); await page.locator(".cdDiveGo").click();
+await page.waitForFunction(() => /0 of 2 have done it/.test(document.querySelector(".cdDiveRow .cdArcSt").textContent)); assert.ok((await dvSt.textContent()).startsWith(first + " ")); assert.deepEqual(store.docs.get("hubTeach/" + UID).dive["2nd"].s, first);
+const giaS = (await hub({ op: "enter", k: (await hub({ op: "tLinks", pers: [["2nd", "7th"]] }, teacher)).links["2nd"], nm: "Gia P.", code: "2580", again: "2580" })).s; assert.equal((await hub({ op: "board", s: giaS })).dive.s, first, "Gia's page is told");
+await hub({ op: "arcade", s: giaS, id: "divebatch1", runs: [{ g: "depth", st: 3, std: first, ft: 21000, q: Array.from({ length: 7 }, () => ["Depth " + first, 2, 1]) }] });
+await page.reload(); await page.waitForFunction(() => /1 of 2 have done it/.test((document.querySelector(".cdDiveRow .cdArcSt") || {}).textContent)); assert.match(await dvRow.textContent(), /Not yet: Hal R\./); await shot("10-assign-a-dive", ".cdArc:not(.cdPath)");
+await page.waitForFunction(() => document.querySelectorAll(".cdDiveRow option").length > 5); await pick.selectOption(second); await page.locator(".cdDiveGo").click(); await page.waitForFunction((s) => document.querySelector(".cdDiveRow .cdArcSt").textContent.startsWith(s + " ") && /0 of 2/.test(document.querySelector(".cdDiveRow .cdArcSt").textContent), second);
+if (SHOTS) { await page.setViewportSize({ width: 390, height: 844 }); await shot("10-assign-a-dive-phone", ".cdArc:not(.cdPath)"); assert.ok(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), "no sideways scroll on a phone"); await page.setViewportSize({ width: 1280, height: 900 }); }
+await dvRow.locator(".btn", { hasText: "Take it back" }).click(); await page.waitForFunction(() => document.querySelector(".cdDiveRow .cdArcSt").textContent === "None right now."); assert.equal((await hub({ op: "board", s: giaS })).dive, undefined);
+ok("Assign a dive: pick a standard for the period, their page is told, it says who has done it and who hasn't, change it or take it back");
+// Dec 17: School hours, off by default, one window for every period with the teacher's time zone
+const hsw = page.locator(".cdHrs > .cdSw");
+await page.waitForFunction(() => !document.querySelector(".cdHrs > .cdSw").disabled);
+assert.equal(await hsw.getAttribute("aria-checked"), "false");
+assert.match(await page.locator(".cdHrs > .cdArcT .cdArcSt").first().textContent(), /^Off/);
+assert.equal(await page.locator(".cdHrsSave").isHidden(), true);
+await page.locator(".cdHrsT input").nth(0).fill("07:45"); await page.locator(".cdHrsT input").nth(1).fill("07:00");
+assert.match(await page.locator(".cdHrsMsg").textContent(), /before the closing time/);
+assert.equal(await page.locator(".cdHrsSave").isDisabled(), true);
+await page.locator(".cdHrsT input").nth(1).fill("15:15");
+await hsw.click();
+await page.waitForFunction(() => document.querySelector(".cdHrs > .cdSw").getAttribute("aria-checked") === "true" && !document.querySelector(".cdHrs > .cdSw").disabled);
+assert.match(await page.locator(".cdHrs > .cdArcT .cdArcSt").first().textContent(), /On for every period, 7:45 AM to 3:15 PM/);
+const hr = store.docs.get("hubTeach/" + UID).hrs;
+assert.deepEqual([hr.on, hr.s, hr.e, typeof hr.tz], [true, "07:45", "15:15", "string"]);
+assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
+await shot("11-school-hours", ".cdHrs:not(.cdTp)");
+await page.reload(); await page.waitForFunction(() => document.querySelector(".cdHrs > .cdSw") && document.querySelector(".cdHrs > .cdSw").getAttribute("aria-checked") === "true" && !document.querySelector(".cdHrs > .cdSw").disabled);
+assert.equal(await page.locator(".cdHrsT input").nth(0).inputValue(), "07:45");
+await page.locator(".cdHrs > .cdSw").click();
+await page.waitForFunction(() => document.querySelector(".cdHrs > .cdSw").getAttribute("aria-checked") === "false");
+assert.equal(store.docs.get("hubTeach/" + UID).hrs.on, false);
+assert.equal(await page.locator(".cdBtns a[href='peek.html?h=1']").count(), 1);
+ok("School hours: off by default; a closing time before the opening one can't be saved; on saves the times and the time zone for every period, stays after a reload, and turns off; Preview the hub opens the Student view frame");
 assert.deepEqual(errs, []);
 ok("no page errors");
 await browser.close(); server.close();

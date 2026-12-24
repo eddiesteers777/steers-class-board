@@ -22,7 +22,7 @@ import { perKey } from "./profileCore.js?v=2";
 import { printPapers, printTagged, saveToDrive, wordFiles } from "./weekPack.js?v=13";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
-import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=12";
+import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=13";
 import { taughtDays, papersOf, keptIds, mergeWeek, redoWords, liveNotes, DAYS as RDAYS } from "./replan.js?v=1";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -539,7 +539,7 @@ async function saveWeekToDrive(groups) {
     const say = (t) => { paperNote = t; const n = document.querySelector("#paper .pk-note"); if (n) n.textContent = t; };
     drawPaper(); say("Waiting for Google…");
     try {
-        const B = await import("./backup.js?v=10");
+        const B = await import("./backup.js?v=13");
         let S = null; try { S = await B.settings(); } catch { /* asks for the account below */ }
         if (!Drive.connected()) await Drive.connect({ pick: !S || !S.account, hint: (S && S.account) || "" });
         const r = await saveToDrive(week, groups, B, say);

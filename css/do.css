@@ -551,3 +551,105 @@ body.dslim .dfocus .dfdock .dform>.pbtn{min-height:42px}
 .ddone .ddonen{margin:2px 0 0;font-weight:700;color:var(--navy)}
 .pcard.dfin>.pnote{font-size:1rem}
 .dhead .dftitle .ddue.late{color:var(--red)}
+
+/* ---------- Dec 22 (student screens audit) ---------- */
+/* the page's own "Turn it in?" (js/do.js ask) */
+.dask{z-index:60}
+.dask .dbrkbox{background-color:rgba(12,28,66,.94)}
+.daskrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
+.daskrow .pbtn{flex:1 1 150px}
+.daskrow .pbtn:focus-visible{outline:3px solid #8CC8FF;outline-offset:3px}
+/* Turn in keeps its own width, so it can't run past the edge of the screen */
+.dfbar>.dturn{flex:none}
+@media (min-width:1280px){
+  /* a Chromebook: all the choices show; on a narrower screen, where they'd cover the question, the list still scrolls */
+  .dfocus .dfdock .pachoices.mc{max-height:min(56vh,460px);max-height:min(56dvh,460px)}
+}
+@media (max-width:699px){
+  /* room to work on a phone: long choices scroll in their own list ("More choices"), so the pad keeps its height */
+  body.dfull .pcard.dfocus{grid-template-rows:auto auto minmax(170px,1fr) auto}
+  body.dfull .dfocus .dfdock .pachoices.mc{max-height:30vh;max-height:30dvh;overflow-y:auto;overscroll-behavior:contain}
+  body.dfull .dfocus .dfboard{container-type:size}
+}
+/* a short pad: the pen bar is one slim row (medium line; the sizes come back when the pad is taller) */
+@container (max-height:290px){
+  .dfpad .padbar{flex-wrap:nowrap;justify-content:space-between;gap:0;padding:3px 5px;bottom:6px;border-radius:14px}
+  .dfpad .padbar .pbsizes,.dfpad .padbar .pbsep{display:none}
+  .dfpad .padbar .pbt{flex:1 1 0;width:auto;min-width:0;max-width:40px;height:36px;padding:0}
+  .dfpad .padbar .pbink{flex:none;width:18px;height:18px;margin:0 3px}
+}
+
+/* ---------- Dec 22 (phase 3 of the student screens audit): flag, cross out, review, her own test work ---------- */
+/* flag: in the question's top line, and a small mark on its number */
+.dqflag{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:.85rem;white-space:nowrap}
+.dqflag svg{width:18px;height:18px;flex:none}
+.dfocus .dfside .dqhead .dqflag.on{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.dqflag.on svg path:last-child{fill:currentColor}
+.dqflag:focus-visible,.pacx:focus-visible,.drvq:focus-visible,.dtwp:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.dfside.folded .dqflag{display:none}
+.dnq.flag{position:relative}
+.dnq.flag::after{content:"";position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#C2410C;border:2px solid #fff}
+/* cross out a choice: the button sits on the choice's right end */
+.pachw{position:relative;display:grid;flex:1 1 0;min-width:0}
+.pachw>.pachoice,.dfocus .dfdock .pachoices.mc .pachw>.pachoice{padding-right:48px;width:100%}
+.pacx{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:38px;height:34px;padding:0;border-radius:9px;border:1.5px solid transparent;background:transparent;color:var(--mute);font-weight:800;font-size:.9rem;display:grid;place-items:center}
+.pacx[hidden]{display:none}
+.pacx:hover{border-color:var(--line);background:#F3F6FB;color:var(--navy)}
+.pacx s{text-decoration-thickness:2px}
+.pacx svg{width:19px;height:19px}
+.pachw.out>.pachoice{background:#F3F5F9;border-style:dashed;color:#5B6880}
+.pachw.out .pacht,.pachoices:not(.mc) .pachw.out>.pachoice{text-decoration:line-through;text-decoration-thickness:2px}
+.pachw.out .pachl{color:#5B6880}
+.pachw.out .pacx{color:var(--blue)}
+/* the review page */
+.pcard.drv{max-width:1040px;margin-inline:auto;gap:14px}
+.drvh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.drvh h1{margin:0;font-size:1.7rem;color:var(--navy);outline:none}
+.drvh .dclock{border-radius:14px;background:rgba(8,27,69,.92)}
+.drvs{display:flex;flex-wrap:wrap;gap:8px}
+.drvp{padding:8px 14px;border-radius:12px;font-weight:700;color:var(--navy);background:#E4EEF9;border:1.5px solid #9CC0E6}
+.drvp b{font-size:1.15rem}
+.drvp.blank{background:#fff;border:1.5px dashed #8A97AD}
+.drvp.flag{background:#FFF3D6;border-color:#E9B949}
+.drvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.drvq{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:70px;padding:8px;border-radius:14px;border:1.5px solid #9CC0E6;background:#E4EEF9;color:var(--navy)}
+.drvq b{font-size:1.3rem;line-height:1.1}
+.drvq small{font-size:.82rem;font-weight:700}
+.drvq.blank{background:#fff;border:1.5px dashed #8A97AD}
+.drvq.flag{background:#FFF3D6;border-color:#E9B949}
+.drvq svg{position:absolute;top:7px;right:7px;width:18px;height:18px;color:#A34A00}
+.drvq svg path:last-child{fill:currentColor}
+.drvq:hover:not(:disabled){border-color:var(--blue)}
+.drvq:disabled{opacity:.55}
+.drvr{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:4px}
+.drvr .pbtn{min-height:50px;padding:10px 24px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.drvr .pbtn svg{width:20px;height:20px}
+@media (max-width:560px){.drvg{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.drvr .pbtn{flex:1 1 140px;padding:10px 12px}}
+/* her own test work on corrections */
+.dwhyp{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.dwhyl{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (min-width:800px){.dwhyp:has(.dtw:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.dtw{min-width:0;padding:12px 14px;border-radius:16px;border:1.5px solid var(--line);background:#fff}
+.dtw[hidden]{display:none}
+.dtw small{display:block;margin-bottom:8px;font-size:.78rem;font-weight:800;color:var(--mute);letter-spacing:.05em;text-transform:uppercase}
+.dtw p{margin:0;color:var(--mute);font-weight:600}
+.dtwp{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:8px}
+.dtwp canvas{display:block;max-width:100%;max-height:260px;width:auto;height:auto;margin:0 auto}
+.dtwb{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:min(1100px,100%);max-height:100%;padding:18px;border-radius:20px;background:#fff}
+.dtwb canvas{display:block;min-height:0;max-width:100%;max-height:calc(100dvh - 160px);width:auto;height:auto}
+.dtwb .pbtn{flex:none;min-width:140px}
+@media (min-width:800px) and (max-height:820px){.dwhyp .dtwp canvas{max-height:160px}}   /* the Save button stays in view on a Chromebook */
+/* a phone, on a test with a time limit: the clock squeezed the question number out of the bar */
+@media (max-width:699px){
+  body.dslim .dqpick{flex:0 0 auto}
+  body.dslim .dqnow{flex:0 0 auto}
+  body.dslim .dfbar .dfturn svg,body.dslim .dfbar .dclock .dcring{display:none}
+  body.dslim .dfbar .dfturn,body.dslim .dfbar .dclock,body.dslim .dfbar .dclock.off{padding-inline:10px}
+  body.dslim .dqstep{width:34px}
+}
+@media (max-width:440px){   /* room for "26 of 26" and "1:14:58" */
+  body.dslim .dfbar:has(.dclock){gap:4px}
+  body.dslim .dfbar:has(.dclock) .dqnow svg{display:none}
+  body.dslim .dfbar:has(.dclock) .dqnow,body.dslim .dfbar:has(.dclock) .dclock,body.dslim .dfbar:has(.dclock) .dfturn{padding-inline:8px}
+  body.dslim .dfbar:has(.dclock) .dqstep{width:29px}
+}

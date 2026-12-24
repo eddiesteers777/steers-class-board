@@ -1,0 +1,21 @@
+// STEM Evidence observer links: the observe/{token} block in firestore.rules, against the Firestore emulator.
+// Run: firebase emulators:exec --only firestore "node tools/evidence/observe-rules.test.mjs" (RULES_TESTING and FIRESTORE_SDK as in tools/assign/share-rules.test.mjs)
+import fs from "node:fs";
+const RT = await import(process.env.RULES_TESTING || "@firebase/rules-unit-testing"), F = await import(process.env.FIRESTORE_SDK || "firebase/firestore");
+const { initializeTestEnvironment, assertSucceeds, assertFails } = RT, { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs } = F;
+const env = await initializeTestEnvironment({ projectId: "demo-observe", firestore: { rules: fs.readFileSync("firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } }); await env.clearFirestore();
+await env.withSecurityRulesDisabled(async (c) => { for (const e of ["t1@example.com", "t2@example.com"]) await setDoc(doc(c.firestore(), "access/" + e), { email: e }); });
+const g = (uid, email) => env.authenticatedContext(uid, { email, email_verified: true, firebase: { sign_in_provider: "google.com" } }).firestore(), an = (u) => env.authenticatedContext(u, { firebase: { sign_in_provider: "anonymous" } }).firestore();
+const t1 = g("t1", "t1@example.com"), t2 = g("t2", "t2@example.com"), o1 = an("o1"), o2 = an("o2"), out = env.unauthenticatedContext().firestore(); let n = 0; const ok = async (p) => { await assertSucceeds(p); n++; }, no = async (p) => { await assertFails(p); n++; };
+const T = "Ab3dEf6hIj9kLm2nOp5qRs8t", OLD = "Zz3dEf6hIj9kLm2nOp5qRs8t", H = 3600000, link = (o) => Object.assign({ owner: "t1", kind: "observe", v: 1, on: true, until: Date.now() + H, per: "2nd", seats: [] }, o), taps = (o) => Object.assign({ v: 1, at: Date.now(), role: "Coach", ev: { a: { k: "note" } } }, o);
+await ok(setDoc(doc(t1, "observe/" + T), link())); await no(setDoc(doc(t1, "observe/short"), link())); await no(setDoc(doc(t1, "observe/" + OLD), link({ owner: "t2" }))); await no(setDoc(doc(t1, "observe/" + OLD), link({ until: Date.now() + 40 * 24 * H }))); await no(setDoc(doc(o1, "observe/" + OLD), link({ owner: "o1" })));
+await ok(getDoc(doc(o1, "observe/" + T))); await no(getDoc(doc(out, "observe/" + T))); await no(getDocs(collection(o1, "observe"))); await no(getDocs(collection(t1, "observe"))); await no(setDoc(doc(o1, "observe/" + T), link())); await no(updateDoc(doc(t2, "observe/" + T), { on: false })); await no(updateDoc(doc(t1, "observe/" + T), { until: Date.now() + 9 * 24 * H }));
+await ok(getDoc(doc(o1, "observe/" + T + "/o/o1"))); await ok(setDoc(doc(o1, "observe/" + T + "/o/o1"), taps())); await ok(setDoc(doc(o1, "observe/" + T + "/o/o1"), taps({ ev: { b: { k: "q" } } }), { merge: true }));
+await no(setDoc(doc(o1, "observe/" + T + "/o/o2"), taps())); await no(getDoc(doc(o2, "observe/" + T + "/o/o1"))); await no(getDocs(collection(o1, "observe/" + T + "/o"))); await no(setDoc(doc(o2, "observe/" + T + "/o/o2"), taps({ extra: 1 }))); await no(setDoc(doc(o2, "observe/" + T + "/o/o2"), taps({ role: "x".repeat(61) }))); await no(setDoc(doc(o2, "observe/" + T + "/o/o2"), taps({ ev: Object.fromEntries(Array.from({ length: 501 }, (_, i) => ["k" + i, 1])) })));
+await ok(getDocs(collection(t1, "observe/" + T + "/o"))); await no(getDocs(collection(t2, "observe/" + T + "/o"))); await no(deleteDoc(doc(o1, "observe/" + T + "/o/o1")));
+for (const p of ["teacher/t1/evidence/2026-12-21", "teacher/t1/rosters/all", "teacher/t1/gb/items", "teacher/t1/data/index"]) { await no(getDoc(doc(o1, p))); await no(setDoc(doc(o1, p), { x: 1 })); }   // the link opens nothing else
+await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), "observe/" + OLD), link({ until: Date.now() - 1000 })); });
+await no(getDoc(doc(o1, "observe/" + OLD))); await no(setDoc(doc(o1, "observe/" + OLD + "/o/o1"), taps())); await ok(getDoc(doc(t1, "observe/" + OLD)));   // the day is over
+await ok(updateDoc(doc(t1, "observe/" + T), { on: false })); await no(getDoc(doc(o1, "observe/" + T))); await no(setDoc(doc(o1, "observe/" + T + "/o/o1"), taps(), { merge: true }));
+await no(deleteDoc(doc(t2, "observe/" + T))); await ok(deleteDoc(doc(t1, "observe/" + T + "/o/o1"))); await ok(deleteDoc(doc(t1, "observe/" + T)));
+await env.cleanup(); console.log("observe rules: " + n + " checks passed");

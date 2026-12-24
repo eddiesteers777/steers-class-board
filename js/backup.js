@@ -21,8 +21,8 @@ import * as Drive from "./drive.js?v=2";
 import { buildPdf } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import * as W from "./workCore.js?v=1";
-import * as G from "./gradeCore.js?v=10";
-import { shortNames } from "./vaultCore.js?v=79";
+import * as G from "./gradeCore.js?v=12";
+import { shortNames } from "./vaultCore.js?v=80";
 
 // Every top-level folder under teacher/{uid}/ (keep in step with js/accountData.js COLLECTIONS).
 export const BACKUP_COLLECTIONS = ["board", "ink", "games", "weekfiles", "pdfs", "pdfpages", "plans", "planner", "standards", "closeout",
@@ -87,7 +87,7 @@ function gradeCsvs(docs, periods) {
         else if (k.startsWith("asg/a_")) asg.set(k.slice(6), docs[k]);
         else if (k.startsWith("data/i_") && docs[k] && docs[k].rows) imports.set(k.slice(7), docs[k]);
     });
-    const ctx = { asg, imports, hand };
+    const ctx = { asg, imports, hand, mastery: (docs["gb/mastery"] || {}).records || {} };
     const rosters = ((docs["rosters/all"] || {}).periods) || {};
     const term = G.termOf(todayIso(), NW) || 1;
     const out = [];

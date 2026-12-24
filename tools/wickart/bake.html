@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Wickwood pictures</title><canvas id="c"></canvas>
+<script type="module">
+import * as T from "/js/vendor/three.min.js?v=3"; import * as G from "/js/shape3d.js"; import { makeStage } from "/js/stage3d.js"; import { makeMats, geo } from "/js/kid3d.js"; import * as M from "/js/wickMap.js"; import { thing, tuft, THINGS, FINDS } from "/tools/wickart/props.js";
+const cv = document.getElementById("c"), S = makeStage(T, cv), mats = makeMats(T), ren = S.renderer, cam = new T.PerspectiveCamera(20, 1, 1, 6000), A = 42 * Math.PI / 180;
+S.key.intensity = 2.5; S.key.color.set("#FFF0D2"); S.back.intensity = 1.0; S.warm.intensity = 0.5; S.scene.environmentIntensity = 0.5; S.key.shadow.intensity = 0.8; S.key.shadow.radius = 3; S.key.shadow.mapSize.set(4096, 4096); S.key.shadow.bias = -0.0008; S.key.shadow.normalBias = 0.8;
+cam.updateProjectionMatrix = () => { cam.projectionMatrix.makeOrthographic(cam.left, cam.right, cam.top, cam.bottom, 1, 6000, 2000, false); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); };   // flat, no vanishing point
+const aim = (x, z, half) => { S.key.target.position.set(x, 0, z); S.key.position.set(x - 420, 900, z + 330); S.back.target.position.set(x, 0, z); S.scene.add(S.back.target); S.back.position.set(x + 300, 300, z - 500); S.warm.target.position.set(x, 0, z); S.scene.add(S.warm.target); S.warm.position.set(x - 300, 200, z - 300); const c = S.key.shadow.camera; c.left = c.bottom = -half; c.right = c.top = half; c.near = 100; c.far = 2400; c.updateProjectionMatrix(); };
+const look = (x, z, w, h) => { cam.left = -w / 2; cam.right = w / 2; cam.top = h / 2; cam.bottom = -h / 2; cam.position.set(x, Math.sin(A) * 2500, z + Math.cos(A) * 2500); cam.lookAt(x, 0, z); cam.updateProjectionMatrix(); };
+const build = (parts) => { const g = new T.Group(); for (const k in parts) if (parts[k].length) { const m = new T.Mesh(geo(T, G.merge(parts[k])), mats(k, k === "cloth" ? { two: true } : {})); m.castShadow = m.receiveShadow = k !== "glow"; g.add(m); } return g; };
+const shot = (w, h) => { ren.setSize(w, h, false); ren.setViewport(0, 0, w, h); ren.setScissorTest(false); ren.render(S.scene, cam); return cv.toDataURL("image/png"); };
+const Q = 2, SS = 2;   // pictures are kept at 2x, drawn at 4x
+window.bakeThing = (k) => {
+  const g = build(thing(k)); S.scene.add(g); g.updateMatrixWorld(true); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const v = new T.Vector3();
+  g.traverse((m) => { if (!m.geometry) return; const p = m.geometry.getAttribute("position"); for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = -p.getZ(i) * Math.sin(A) + p.getY(i) * Math.cos(A); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); } });
+  x0 = Math.floor(x0 - 3); x1 = Math.ceil(x1 + 3); y0 = Math.floor(Math.min(y0, 0) - 3); y1 = Math.ceil(y1 + 3); const w = x1 - x0, h = y1 - y0; aim(0, 0, 170); look(0, 0, w, h); cam.left = x0; cam.right = x1; cam.bottom = y0; cam.top = y1; cam.updateProjectionMatrix();
+  const url = shot(w * Q * SS, h * Q * SS); S.scene.remove(g); return { url, w, h, ax: -x0, ay: y1 };
+};
+let ready = null;
+window.setGround = async () => {
+  const im = new Image(); im.src = "/paint/paint.png"; await im.decode(); const ic = document.createElement("canvas"); ic.width = im.width; ic.height = im.height; ic.getContext("2d").drawImage(im, 0, 0); const tex = new T.CanvasTexture(ic); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+  const D = M.H / M.SY, pg = geo(T, G.surf(1, 1, (u, v) => [u * M.W, 0, v * D], [1, 1, 1], { round: false, flip: true })); { const uv = pg.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); const n = pg.getAttribute("normal"); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
+  const plane = new T.Mesh(pg, new T.MeshStandardMaterial({ map: tex, roughness: 1, side: T.DoubleSide, envMapIntensity: 0.5 })); plane.receiveShadow = true; S.scene.add(plane);
+  const made = {}; for (const p of M.PROPS) { const src = made[p.k] = made[p.k] || thing(p.k); const g = new T.Group(); for (const k in src) if (src[k].length && k !== "glow" && k !== "glass") { const q = src["_" + k] = src["_" + k] || geo(T, G.merge(src[k])), m = new T.Mesh(q, ready || (ready = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }))); m.castShadow = true; g.add(m); } g.position.set(p.x, 0, p.y / M.SY); g.scale.set(p.f ? -p.s : p.s, p.s, p.s); S.scene.add(g); }
+  let r = 5; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, by = {}; const inE = (x, y, e, k = 1) => Math.hypot((x - e.x) / (e.rx * k), (y - e.y) / (e.ry * k));
+  const lib = {}; for (const k of ["moss", "grass", "sand", "dusk", "slate", "pebble"]) lib[k] = [1, 2, 3, 4, 5, 6].map((i) => { const t = tuft(k, i * 97 + 5); return G.merge(Object.values(t).filter((x) => x.length).map((x) => G.merge(x))); });
+  for (let i = 0; i < 6400; i++) { const x = rnd() * M.W, y = rnd() * M.H, z = M.zoneAt(x, y), off = M.offPath(x, y); if (Math.hypot((x - 1200) / 275, (y - 825) / 185) < 1) continue; if (z === 2 && inE(x, y, M.POND) < 1.14) continue; if (off < 52 && rnd() > 0.05) continue; const k = off < 52 || rnd() < 0.05 ? "pebble" : ["moss", "slate", "sand", "dusk"][z] || "grass"; if ((k === "slate" || k === "sand" || k === "dusk") && rnd() < 0.72) continue; if (k !== "pebble" && Math.sin(x * 0.011 + Math.sin(y * 0.017) * 2) + Math.sin(y * 0.021 + x * 0.006) < 0.25 - rnd() * 0.5) continue; const g = lib[k][Math.floor(rnd() * 6)], s = 0.7 + rnd() * 0.9; (by[k] = by[k] || []).push(G.place(g, [x, 0, y / M.SY], G.turned(G.WORLD, [0, rnd() * 360, 0]), s)); }
+  for (const k in by) { const m = new T.Mesh(geo(T, G.merge(by[k])), mats("felt", { two: true })); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; S.scene.add(m); }
+  S.scene.traverse((m) => { m.frustumCulled = false; });
+};
+window.bakeGround = (x, y, w, h) => { const cx = x + w / 2, cy = (y + h / 2) / M.SY; aim(cx, cy, Math.max(w, h / M.SY) * 0.75 + 120); look(cx, cy, w, h); return shot(w * 2, h * 2); };
+window.LIST = { THINGS, FINDS }; window.ok = true;
+</script>

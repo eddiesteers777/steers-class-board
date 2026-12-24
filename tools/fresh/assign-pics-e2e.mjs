@@ -7,7 +7,7 @@
 // Needs: firebase emulators (firestore 8080, auth 9099), the repo at 127.0.0.1:5000, FIREBASE_SDK (firebase@12.1.0).
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/fresh/assign-pics-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
-import { goDo, pickQ } from "../assign/goDo.mjs";
+import { goDo, pickQ, okAsk, quietHub } from "../assign/goDo.mjs";
 import * as C from "../../js/assignCore.js";
 import * as P from "../../js/freshPics.js";
 const require = createRequire(import.meta.url);
@@ -93,7 +93,7 @@ check(!/"a":|"st":|"al":/.test(JSON.stringify(pub)) && pub.skills.every((s) => !
 
 // --- two students ---
 async function student(name, c) {
-    const s = await ctx({ width: 1366, height: 768 }); s.on("dialog", (d) => d.accept());   // a Chromebook screen
+    const s = await ctx({ width: 1366, height: 768 }); s.on("dialog", (d) => d.accept()); okAsk(s); quietHub(s);   // a Chromebook screen
     await goDo(s, BASE, c);
     await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')");
     return s;
@@ -128,7 +128,7 @@ check(its["ava" + kG].i !== its["ben" + kG].i && its["ava" + kG].it.t === its["b
 for (const [nm, s, okG] of [["ava", ava, true], ["ben", ben, false]]) {
     await goTo(s, kG); await pick(s, its[nm + kG].it, okG);
     await goTo(s, kN); await pick(s, its[nm + kN].it, true);
-    await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 10000 });
+    await s.click(".dfturn"); await s.waitForSelector("text=Turned in", { timeout: 10000 });
 }
 check(true, "both turned in");
 // --- the teacher's results ---

@@ -152,9 +152,18 @@
         if (status && old.contains(status)) {
             mark = document.createComment("status");
             status.parentNode.insertBefore(mark, status);
-            var place = function () { if (phone.matches) $("tbLive").appendChild(status); else mark.parentNode.insertBefore(status, mark.nextSibling); };
+            // Dec 22: the Remote and the Board Builder show this bar only on a phone (body.phone), so on an upright tablet the status
+            // and the board badge (js/presence.js) stay in the page's own header, where they can be seen.
+            var inBar = function () { return wideOnly ? body.classList.contains("phone") : phone.matches; }, isIn = null;
+            var place = function () {
+                var now = inBar(); if (now === isIn) return; isIn = now;
+                var badge = $("liveStatusBtn");
+                if (now) $("tbLive").appendChild(status); else mark.parentNode.insertBefore(status, mark.nextSibling);
+                if (badge) status.after(badge);
+            };
             place();
             if (phone.addEventListener) phone.addEventListener("change", place);
+            if (wideOnly && window.MutationObserver) new MutationObserver(place).observe(body, { attributes: true, attributeFilter: ["class"] });
         }
     }
 
@@ -164,6 +173,8 @@
         if (open && stOpen) closeSettings(false);
         if (open && body.classList.contains("tb-wide")) {   // under the Pages button, wherever the page's header puts it
             var r = lines.getBoundingClientRect(), top = Math.round(r.bottom + 14);
+            // Dec 21: the Class Tracker and Card check keep their period tabs in the header, so the card starts below the whole header there
+            if (host !== old) top = Math.round(Math.max(top, old.getBoundingClientRect().bottom + 10));
             side.style.top = top + "px"; side.style.left = Math.round(Math.max(12, r.left)) + "px"; side.style.maxHeight = "calc(100dvh - " + (top + 16) + "px)";
         } else if (open) side.style.top = side.style.left = side.style.maxHeight = "";
         body.classList.toggle("tb-drawer", open); sideScrim.hidden = !open; side.inert = !open;

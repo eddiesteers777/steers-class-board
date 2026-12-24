@@ -36,7 +36,15 @@ export function shortNames(list) {
     return out.map((n) => { const k = n.toLowerCase(), c = (count.get(k) || 0) + 1; count.set(k, c); return c > 1 ? n + " " + c : n; });
 }
 export const normName = (s) => String(s || "").toLowerCase().replace(/[.]/g, "").replace(/\s+/g, " ").trim();
-export const kidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+/* Dec 22: letters of every alphabet count. Before, a name in Cyrillic, Arabic, Chinese and so on had no letters left, so
+   every such student in a period had the same key: one code, one set of tokens. Names in Latin letters keep the exact key
+   they had. oldKidKey is the key from before, to find a record saved under it (hub.js adopt). */
+export const kidKey = (nm) => normName(nm).replace(/(?:(?![\u0370-\u{10FFFF}])[^a-z0-9à-ɏ]|[^a-z0-9à-ɏ\p{L}\p{M}\p{N}])+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+export const oldKidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+/** A student's game record in a period's profiles, also when it was saved under the key from before Dec 22. */
+export const kidIn = (kids, nm) => { const c = kids && typeof kids === "object" ? kids : {}, k = kidKey(nm), o = oldKidKey(nm); return c[k] || (o && o !== k && c[o] && c[o].nm === nm ? c[o] : undefined); };
+/** A copy of a period's records with this student's under their own key (moved there from the old one if need be). */
+export const withKid = (kids, nm) => { const c = Object.assign({}, kids), k = kidKey(nm), o = oldKidKey(nm); if (!c[k] && o && o !== k && c[o] && c[o].nm === nm) { c[k] = c[o]; delete c[o]; } return c; };
 export const perKey = (per) => String(per || "").trim().replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 20) || "class";
 /** The server-only document for one student's code. */
 export const kidDocId = (uid, per, nm) => uid + "_" + perKey(per) + "_" + kidKey(nm);
@@ -83,6 +91,36 @@ export function lockWords(lock, now) {
     return "Too many wrong tries. Try again in " + (m >= 60 ? Math.round(m / 60) + (Math.round(m / 60) === 1 ? " hour" : " hours") : m + (m === 1 ? " minute" : " minutes")) + ".";
 }
 
+/* ---------- Dec 18: teacher sign-in (Eddie: "a way for me as the teacher to join any game ... a sign in for each class at
+   the bottom that say teachers sign in and I create a pin"). The teacher sets one PIN and the name students see on
+   Students > Codes (op tPin). It lives only on the server, hashed: hubTeach/{uid}.tp = { h, s, nm, gen, fails, failAt,
+   lock, setAt }. "Teacher sign-in" on any class page (op tEnter) and a Vault Raid or Live Arena join checked by the
+   teacher's own Remote (op tCheck) use the same PIN and the same wrong-try locks as a student's code. A teacher session
+   plays only: nothing it does counts toward leaderboards, XP, tokens or the class boss, and school hours never lock it. */
+export const okPin = (s) => typeof s === "string" && /^\d{4,8}$/.test(s);
+/** All one digit, or a straight run up or down (1234, 876543). */
+export function weakPin(s) {
+    if (!okPin(s)) return true;
+    const d = s.split("").map(Number);
+    if (d.every((x) => x === d[0])) return true;
+    return d.every((x, i) => i === 0 || x === d[i - 1] + 1) || d.every((x, i) => i === 0 || x === d[i - 1] - 1);
+}
+/** The name students see for the teacher in games ("Mr. Rivera", "Ms. K"): letters, spaces, periods, apostrophes and
+    hyphens, 2 to 20 characters. "" when it isn't one. */
+export function cleanTName(s) {
+    const t = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+    return t.length >= 2 && t.length <= 20 && /^[\p{L}][\p{L} .'-]*$/u.test(t) ? t : "";
+}
+/** What the Codes page sees: is a PIN set, the name, and a lock (ms, -1 = until the PIN is set again). */
+export function tpSlim(tp, now) {
+    const on = !!(tp && typeof tp.h === "string" && tp.h);
+    return { on, nm: on ? cleanTName(tp.nm) : "", lock: on && lockedNow(tp, now) ? tp.lock : 0, fails: on ? failsNow(tp, now) : 0 };
+}
+/** The teacher's session's kid-shaped id (its room is hubRooms/{this}). A student's never has "~" (kidKey). */
+export const teachDocId = (uid, per) => uid + "_" + perKey(per) + "_~teacher";
+/** Teacher words for a locked PIN. */
+export const tpLockWords = (lock, now) => (lock === -1 ? "Too many wrong tries. Set your PIN again on Students > Codes to unlock it." : lockWords(lock, now).replace(/^Too many/, "Too many wrong PIN"));
+
 /* ---------- one student's work ---------- */
 export const TYPE_WORD = { practice: "Practice", quiz: "Quiz", test: "Test", fix: "Test corrections" };
 const isTest = (t) => t === "quiz" || t === "test";
@@ -95,6 +133,11 @@ export function openFor(index, per) {
 }
 /** Is this student on the assignment's own list for the period (one-student and group assignments list only some)? */
 export const onList = (pub, per, nm) => !!pub && Array.isArray((pub.names || {})[per]) && pub.names[per].includes(nm);
+/** Dec 22: names this student had before in this period (hubKids.was, from a change on the Rosters page): [{ n, at }]. */
+export const cleanWas = (w) => (Array.isArray(w) ? w : []).filter((x) => x && okName(x.n) && +x.at > 0).slice(-4).map((x) => ({ n: x.n, at: +x.at }));
+/** Is this entry the student's own? Work under an old name counts up to the day the name changed; a new student who took
+    over a name that had left (from) doesn't get the last one's work. An entry with no time counts. */
+export const ownEntry = (data, until, from) => { const at = +(data && data.at) || 0; return !at || ((!until || at <= until) && (!from || at >= from)); };
 
 /** How much of a practice is complete (0 to 1), the same rule as the teacher's Complete column (assignCore skillState):
     each skill counts up to its Required, a capped skill counts in full. */
@@ -196,12 +239,12 @@ export function slimKid(k) {
         b: (Array.isArray(k.b) ? k.b : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20)),
         best: { c: num(k.best && k.best.c), acc: num(k.best && k.best.acc, 1), st: num(k.best && k.best.st, 1e4) },
         fd: k.fd && typeof k.fd === "object" && typeof k.fd.d === "string" ? { d: str(k.fd.d, 10), s: str(k.fd.s, 6), n: num(k.fd.n, 99), b: num(k.fd.b, 1000) } : null,
-        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar) };
+        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar), cl: cleanCl(k.cl), mp: cleanLamps(k.mp) };
     Object.entries(k.t && typeof k.t === "object" ? k.t : {}).slice(0, 80).forEach(([key, t]) => {
         if (!t || typeof t !== "object") return;
         out.t[String(key).slice(0, 40)] = { l: str(t.l, 60), a: num(t.a), r: num(t.r), h: str(t.h, 20).replace(/[^01]/g, ""), d: num(t.d, 1e4), m: str(t.m, 10) };
     });
-    Object.entries(k.fl && typeof k.fl === "object" ? k.fl : {}).slice(0, 12).forEach(([set, r]) => {
+    Object.entries(k.fl && typeof k.fl === "object" ? k.fl : {}).slice(0, 20).forEach(([set, r]) => {
         if (!r || typeof r !== "object" || !/^[a-z]{2,6}$/.test(set)) return;
         out.fl[set] = { b: num(r.b), n: num(r.n, 1e5), h: (Array.isArray(r.h) ? r.h : []).filter((h) => h && typeof h === "object").slice(-24)
             .map((h) => ({ d: str(h.d, 10), p: num(h.p, 1000), a: num(h.a, 1), c: h.c ? 1 : 0 })) };
@@ -318,11 +361,31 @@ export function cleanPath(raw, items) {
     { <period>: true } for each period with the Arcade off. On unless the teacher turned it off. */
 export const arcOn = (teach, per) => !(teach && teach.arcOff && typeof teach.arcOff === "object" && teach.arcOff[per] === true);
 export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
-export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
+/** Dec 22 (Eddie: "close that room off so kids don't get distracted"): hubTeach/{uid}.wardOff holds { <period>: true } for each
+    period with the Wardrobe (the Store and Make it yours) closed. Open unless the teacher closed it. */
+export const wardOn = (teach, per) => !(teach && teach.wardOff && typeof teach.wardOff === "object" && teach.wardOff[per] === true);
+export const wardOffOf = (teach) => { const o = {}; const a = teach && teach.wardOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
+export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "climb", "signal", "slip", "depth", "path", "mast", "glass", "stead", "cove", "hoop", "field"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
 /** Dec 18: the board games and the most each board's best can be (rows on one 10 × 16 grid, kept to 99; a 4 × 4 merge
     board's biggest tile is 2^17; an 8 × 8 Safe Grid has 54 safe squares). GAME_PRACTICE earns the full 5 a right answer. */
 export const BOARDS = { drop: 99, merge: 17, grid: 54 };
 export const GAME_PRACTICE = ["golf", "bridge"];
+/** Dec 22: games that send a log of what each question was on (cleanClimbLog) and keep a record by standard (kids[key].cl). */
+export const LOGGED = ["climb", "signal", "slip", "depth", "path", "mast", "glass", "stead", "cove", "hoop", "field"];
+/** Dec 23 (Eddie: "I want this game to also be in the arcade as well so players can play it individually or vs"): the class games
+    a student can also play on their own (js/soloGames.js has the same keys). Each needs its key in ARCADE.games and LOGGED, and a line here:
+    max: the best score one visit can have; run: how long a race lasts; per, free: the most points one right answer can be worth, and
+    what they start with (Crow's Nest: 9 jumps at up to 40 feet each, and the pearls and bells on the way; Harbor Glass: 16 at the most with a streak, 5 for a spare pick, and a third of a fired window; Cloudstead: 23 blocks at the most, and 16 to begin with; Countdown Cove: 16 at the most with a streak, 15 for the wave it opens, and its share of a level or a Big Question). */
+export const SOLO = { mast: { max: 20000, run: 4 * 60e3, per: 450, free: 500 }, glass: { max: 20000, run: 5 * 60e3, per: 28, free: 0 }, stead: { max: 20000, run: 4 * 60e3, per: 23, free: 16 }, cove: { max: 20000, run: 5 * 60e3, per: 40, free: 0, side: 113 }, hoop: { max: 999, run: 0, per: 0, free: 0 }, field: { max: 999, run: 0, per: 0, free: 0 } };   // run 0: never a race (Dec 24: Shot Range and Set the Play have no clock; their best is right first tries in a row). side: the longest short text the others in the race may see (Countdown Cove: your towers, for the classmate across from you)
+export const isSolo = (g) => typeof g === "string" && Object.prototype.hasOwnProperty.call(SOLO, g);
+/** The most a race score can be: what their right answers could buy. q: the log of what they answered. */
+export const soloCap = (g, q) => Math.min(SOLO[g].max, SOLO[g].free + SOLO[g].per * (Array.isArray(q) ? q : []).slice(0, 200).filter((x) => x === 1).length);
+/** Depth Finder (js/depthCore.js): the bottom of the ocean, and the most one prompt is worth (5,000 feet and a tenth more for a quick first try). */
+export const DIVE_MAX = 35876, DIVE_ONE = 5500;
+/** The dive a teacher gave a period (hubTeach/{uid}.dive): { s: the standard, at } or null. */
+export const diveOf = (teach, per) => { const x = teach && teach.dive && typeof teach.dive === "object" && Object.prototype.hasOwnProperty.call(teach.dive, per) ? teach.dive[per] : null; return x && okStd(x.s) && +x.at > 0 ? { s: x.s, at: Math.floor(+x.at) } : null; };
+/** Their best dive on one standard: { ft, d: the day of their last full one }. ar: their Arcade record. */
+export const diveBest = (ar, std) => { const by = (((ar || {}).g || {}).depth || {}).by, x = by && typeof by === "object" && Object.prototype.hasOwnProperty.call(by, std) ? by[std] : null; return x && typeof x === "object" ? { ft: int(x.ft, DIVE_MAX), d: isDay(x.d) ? x.d : "" } : { ft: 0, d: "" }; };
 export const dayUTC = (t) => new Date(t).toISOString().slice(0, 10);
 const int = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
 /** The week a UTC day falls in, named by its Monday ("2026-12-14"). Leaderboards count Arcade XP from Monday. */
@@ -350,11 +413,29 @@ export function boardRows(kids, names, wk, per) {
 /** Fact Blitz boards (Dec 16, Eddie: show the Fact Blitz scores "we already have"): each set's best right per minute,
     the same number the student's own Fact Blitz card shows (fl[set].b, which only goes up). Rows are { nm, pm, per? }. */
 export const BLITZ_SETS = ["mul", "div", "ias", "imd", "int", "mix", "sq", "sqr", "cu", "cur", "pct", "eq1", "fx", "exr", "p10"];
+/** Dec 21 (games audit; Eddie's rule: reward accuracy, not speed): a run counts on a leaderboard at 80% right or better.
+    rankedBest: the best such run. rec.ab keeps it once its run is older than the kept history. A record from before Dec 21
+    whose best run is no longer in the history (so its accuracy isn't known) keeps its place. The student's own best (b)
+    is never touched. */
+export const RANK_ACC = 0.8;
+const accOk = (a) => Math.round((+a || 0) * 100) >= RANK_ACC * 100;
+export function rankedBest(rec) {
+    if (!rec || typeof rec !== "object") return 0;
+    const h = (Array.isArray(rec.h) ? rec.h : []).filter((x) => x && typeof x === "object"), b = num(rec.b, 1000);
+    const seen = Math.max(0, ...h.filter((x) => accOk(x.a)).map((x) => num(x.p, 1000)));
+    if (rec.ab != null) return Math.max(num(rec.ab, 1000), seen);
+    return h.some((x) => num(x.p, 1000) >= b) ? seen : b;
+}
+/** A set a student knows cold (3 or more kept runs at 30 a minute and 90% right) earns half XP, so repeating easy facts is
+    not the fastest way up. Today's Fact Blitz always earns full. Same as js/arcadeCore.js knowsCold and factXp. */
+export const COLD = { runs: 3, pm: 30, acc: 0.9 };
+export const knowsCold = (rec) => !!rec && Array.isArray(rec.h) && rec.h.filter((h) => h && +h.p >= COLD.pm && +h.a >= COLD.acc).length >= COLD.runs;
+export const factXp = (rights, cold) => (cold ? Math.ceil((+rights || 0) / 2) : +rights || 0);
 export function blitzRows(kids, names, set, per) {
     const on = new Set(names || []), out = [];
     Object.values(kids && typeof kids === "object" ? kids : {}).forEach((k) => {
         if (!k || typeof k !== "object" || !on.has(k.nm)) return;
-        const r0 = k.fl && typeof k.fl === "object" ? k.fl[set] : null, pm = r0 && typeof r0 === "object" ? Math.round(num(r0.b, 1000) * 10) / 10 : 0;
+        const r0 = k.fl && typeof k.fl === "object" ? k.fl[set] : null, pm = Math.round(rankedBest(r0) * 10) / 10;
         if (!(pm > 0)) return;
         const r = { nm: String(k.nm).slice(0, 40), pm }; if (per) r.per = per;
         out.push(r);
@@ -373,16 +454,90 @@ export function rankBoard(rows, me, key = "wx") {
 /** Whether the teacher shows the all-classes board (on unless turned off on Students > Codes). */
 export const allBoardOn = (teach) => !(teach && teach.arcAllOff === true);
 export const okBatch = (s) => typeof s === "string" && /^[a-z0-9]{6,24}$/.test(s);
+export const BATCHES = 10;   // Dec 22: how many saved batches a student's record remembers (ls), so one sent again later, from another Chromebook, isn't counted twice
+/* ---------- The Climb (Dec 22; js/climbCore.js) ----------
+   Ten questions on the standards the class is on, mixed with older ones. The page sends which standard and level each
+   question was and whether it was right (like the other games, it is trusted); the counts, levels and feet are worked out
+   here. kids[key].cl is practice by standard: Student Progress shows it apart, and nothing else reads it. */
+export const CLIMB = { len: 10, hist: 12, ft: 100, stds: 80 };
+const climbInt = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
+const isDay = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d);
+export const okStd = (s) => typeof s === "string" && /^[A-Za-z0-9][A-Za-z0-9 .]{0,13}$/.test(s) && s !== "constructor";
+const cleanRec = (x) => {
+    const r = x && typeof x === "object" ? x : {}, n = climbInt(r.n, 1e5), out = { lv: Math.max(1, climbInt(r.lv, 3)), up: climbInt(r.up, 1), dn: climbInt(r.dn, 1), n, r: Math.min(n, climbInt(r.r, 1e5)),
+        h: typeof r.h === "string" ? r.h.replace(/[^01]/g, "").slice(-CLIMB.hist) : "", d: isDay(r.d) ? r.d : "" };
+    if (isDay(r.top)) out.top = r.top;
+    return out;
+};
+export function cleanCl(cl) {
+    const out = {};
+    Object.entries(cl && typeof cl === "object" && !Array.isArray(cl) ? cl : {}).filter(([k]) => okStd(k)).slice(0, CLIMB.stds).forEach(([k, v]) => { out[k] = cleanRec(v); });
+    return out;
+}
+/** One answer at a level: the standard's record after it. */
+export function climbStep(rec, lvl, ok, day) {
+    const r = cleanRec(rec), lv = Math.max(1, climbInt(lvl, 3));
+    r.n++; r.h = (r.h + (ok ? "1" : "0")).slice(-CLIMB.hist); r.d = day;
+    if (ok) {
+        r.r++; r.dn = 0;
+        if (lv >= r.lv) { if (++r.up >= 2) { r.up = 0; if (r.lv < 3) r.lv++; else if (!r.top) r.top = day; } }
+    } else { r.up = 0; if (++r.dn >= 2) { r.dn = 0; if (r.lv > 1) r.lv--; } }
+    return r;
+}
+/** A climb's log, made safe: [[standard, level, 1 or 0], ...]. */
+export const cleanClimbLog = (q) => (Array.isArray(q) ? q : []).slice(0, CLIMB.len).filter((x) => Array.isArray(x) && okStd(x[0]) && [1, 2, 3].includes(x[1])).map((x) => [x[0], x[1], x[2] === 1 ? 1 : 0]);
+/** Add one climb's log to a record: { cl, ft }. */
+export function climbApply(cl0, log, day) {
+    const cl = cleanCl(cl0); let ft = 0;
+    log.forEach(([std, lvl, ok]) => {
+        if (!Object.prototype.hasOwnProperty.call(cl, std) && Object.keys(cl).length >= CLIMB.stds) return;
+        cl[std] = climbStep(cl[std], lvl, ok, day); if (ok) ft += lvl * CLIMB.ft;
+    });
+    return { cl, ft };
+}
+/** The class's standards for The Climb, from the marks on the Standards page (standards/progress). now: Reteach, and the
+    ones marked Teaching most lately (within 10 days of the newest); old: every other one marked. null with no marks. */
+export function climbStds(marks, cls) {
+    const m = marks && typeof marks === "object" && typeof cls === "string" && Object.prototype.hasOwnProperty.call(marks, cls) ? marks[cls] : null;
+    if (!m || typeof m !== "object") return null;
+    const all = Object.entries(m).filter(([c, x]) => okStd(c) && x && typeof x === "object" && ["teaching", "taught", "reteach"].includes(x.s)).slice(0, CLIMB.stds).map(([c, x]) => ({ c, s: x.s, d: isDay(x.d) ? x.d : "" }));
+    if (!all.length) return null;
+    const newest = (l) => l.reduce((t, x) => (x.d > t ? x.d : t), ""), near = (l) => { const t = newest(l); return l.filter((x) => x.d === t || (x.d && Date.parse(t) - Date.parse(x.d) <= 10 * 864e5)); };
+    const teach = all.filter((x) => x.s === "teaching"), on = new Set(all.filter((x) => x.s === "reteach").concat(near(teach.length ? teach : all)).map((x) => x.c));
+    return { now: all.filter((x) => on.has(x.c)).map((x) => x.c), old: all.filter((x) => !on.has(x.c)).map((x) => x.c) };
+}
+/* ---------- My Path (Dec 22; js/pathStop.js, functions-hub/myPath.js) ----------
+   A finished stop comes with the Arcade's rounds: { g: "path", q: [[standard, level, right], ...] }. Three right at a level
+   lights that lamp on the standard's island and the easier ones under it. kids[key].mp is the lamps, { "7.1": 2 }: practice,
+   shown apart from class scores. Lamps never go out. js/pathStop.js has the same code (tools/hub/path-server.test.mjs). */
+const PATH_CODE = /^[78]\.\d{1,2}$/;
+export function cleanLamps(l) { const out = {}; Object.entries(l && typeof l === "object" && !Array.isArray(l) ? l : {}).filter(([k, v]) => PATH_CODE.test(k) && [1, 2, 3].includes(v)).slice(0, 60).forEach(([k, v]) => { out[k] = v; }); return out; }
+export function lampsAfter(l0, q) {
+    const l = cleanLamps(l0), n = {}; (Array.isArray(q) ? q : []).forEach((x) => { if (Array.isArray(x) && PATH_CODE.test(x[0]) && [1, 2, 3].includes(x[1]) && x[2] === 1) { const k = x[0] + "|" + x[1]; n[k] = (n[k] || 0) + 1; } });
+    Object.entries(n).forEach(([k, c]) => { const [code, lvl] = k.split("|"); if (c >= 3 && (l[code] || Object.keys(l).length < 60)) l[code] = Math.max(l[code] || 0, +lvl); });
+    return l;
+}
+/** One student's readiness line (hubReady), made safe: only what her lighthouse shows. */
+export function cleanReady(x) {
+    const r = x && typeof x === "object" ? x : {}, digits = (s, top) => (typeof s === "string" ? s.replace(new RegExp("[^0-" + top + "]", "g"), "").slice(0, 60) : "");
+    return { s: digits(r.s, 3), f: digits(r.f, 1), w: (Array.isArray(r.w) ? r.w : []).filter((d) => typeof d === "string" && /^\d{4}-\d\d-\d\d [0-3]{1,60}$/.test(d)).slice(-8), n: (Array.isArray(r.n) ? r.n : []).filter((c) => typeof c === "string" && PATH_CODE.test(c)).slice(0, 3) };
+}
+/** My Path is on unless the teacher turned it off for the period (hubTeach/{uid}.mpOff, like arcOff). */
+export const pathOn = (teach, per) => !(teach && teach.mpOff && typeof teach.mpOff === "object" && teach.mpOff[per] === true);
+export const pathOffOf = (teach) => { const o = {}; const a = teach && teach.mpOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
 export function cleanAr(a) {
     const out = { d: "", dx: 0, g: {} };
     if (!a || typeof a !== "object") return out;
     out.d = typeof a.d === "string" && /^\d{4}-\d\d-\d\d$/.test(a.d) ? a.d : ""; out.dx = int(a.dx, ARCADE.dayCap); out.ds = int(a.ds, ARCADE.slowCap);
     if (typeof a.wk === "string" && /^\d{4}-\d\d-\d\d$/.test(a.wk)) { out.wk = a.wk; out.wx = int(a.wx, (ARCADE.dayCap + ARCADE.slowCap) * 7); }
     if (okBatch(a.lb)) out.lb = a.lb;
+    if (Array.isArray(a.ls)) { const l = a.ls.filter(okBatch).slice(-BATCHES); if (l.length) out.ls = l; }
     ARCADE.games.forEach((g) => {
         const x = a.g && a.g[g]; if (!x || typeof x !== "object") return;
         out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) };
-        if (BOARDS[g]) out.g[g].bt = int(x.bt, BOARDS[g]);
+        if (BOARDS[g]) out.g[g].bt = int(x.bt, BOARDS[g]); if (isSolo(g)) out.g[g].bt = int(x.bt, SOLO[g].max);
+        if (g === "climb" || g === "depth") out.g[g].ft = int(x.ft, 1e8);
+        if (g === "depth" && x.by && typeof x.by === "object" && !Array.isArray(x.by)) { const by = {}; Object.keys(x.by).filter(okStd).slice(0, CLIMB.stds).forEach((s) => { const b = diveBest(a, s); if (b.ft || b.d) by[s] = b; }); if (Object.keys(by).length) out.g[g].by = by; }
     });
     return out;
 }
@@ -394,6 +549,7 @@ export const factRun = (x) => !!BOARDS[x.g] && !GAME_PRACTICE.includes(x.p);
     A board round also needs what it practised (p), and its board best (bt) is kept to what that board can hold. */
 export function cleanRuns(runs) {
     return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g) && (!BOARDS[x.g] || okPractice(x.p))).map((x) => {
+        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).filter((y) => x.g !== "path" || PATH_CODE.test(y[0])).slice(0, x.g === "depth" ? 7 : x.g === "path" ? 8 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(isSolo(x.g) ? { bt: int(x.bt, SOLO[x.g].max) } : {}), ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * DIVE_ONE)), ...(okStd(x.std) && q.every((y) => y[0] === "Depth " + x.std) ? { std: x.std } : {}) } : {}) }; }
         const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
         return BOARDS[x.g] ? { g: x.g, p: x.p, n, r, st, hi, bt: int(x.bt, BOARDS[x.g]) } : { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);
@@ -519,6 +675,12 @@ export function xpRows(kids, names, per) {
     });
     return out;
 }
+/** The teacher's own name for a class, for the student page ("Math 7"). Dec 21. */
+export const cleanLb = (s) => (typeof s === "string" ? s.replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) : "");
+/** The words to read a class's grade from: its id, or the teacher's name for it when the id is a plain c1, c2 (a new
+ *  teacher's classes; before Dec 21 those read as 1st and 2nd grade on the leaderboards). */
+export const gradeWords = (cls, lb) => (/^c\d+$/.test(String(cls || "")) ? cleanLb(lb).replace(NOT_GRADE, " ") : String(cls || ""));
+const NOT_GRADE = /\b(?:period|per|block|hour|hr|section|sec|room|rm)\.?\s*#?\d+\b|\b(?:algebra|alg|integrated(?: math)?)\.?\s*#?[1-3]\b|\b\d+(?:st|nd|rd|th)[\s-]*(?:period|per|block|hour|hr)\b(?!\.?\s*#?\d+\b)/gi;   // Dec 22: "Period 2 Math 7" is 7th grade, not 2nd
 /** A class's grade from its name ("7th" -> 7, "8th-acc" -> 8, "Math 6" -> 6), or 0 when the name has no grade in it. */
 export function gradeOf(cls) {
     const m = /(?:^|\D)(\d{1,2})(?:st|nd|rd|th)?(?!\d)/i.exec(String(cls || ""));
@@ -534,7 +696,7 @@ export function scoreBlitz(run) {
     if (items.some((x) => !x)) return { ok: false, n: 0, r: 0, pm: 0, acc: 0 };
     const n = items.length, r = items.filter((x) => x.ok).length, total = items.reduce((t, x) => t + x.ms, 0);
     const fits = total <= BLITZ.secs * 1000 + 3000 && items.every((x) => x.ms >= 150 || !x.ok);
-    return { ok: fits && n > 0, n, r, pm: Math.round((r / (BLITZ.secs / 60)) * 10) / 10, acc: n ? Math.round((r / n) * 100) / 100 : 0 };
+    return { ok: fits && n > 0, n, r, total, pm: Math.round((r / (BLITZ.secs / 60)) * 10) / 10, acc: n ? Math.round((r / n) * 100) / 100 : 0 };
 }
 /** Dec 17 2026 (Eddie picked "Keep earning, slower after 60"): XP for a batch of Arcade right answers. Up to 60 XP a day
     at the full rate (5 a game right, 1 a Fact Blitz right); after that every right answer still earns 1 XP, up to a
@@ -552,16 +714,18 @@ export function arcadeXp(gameRights, blitzRights, full, slow) {
 /** Add the rounds (and Fact Blitz runs) to a student's record. Returns { kid, xp: added now, ar, fb: { set: pm } }. Never takes anything away. */
 export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
     const kid = Object.assign({}, kidIn), ar = cleanAr(kid.ar);
-    if (okBatch(id) && kidIn && kidIn.ar && kidIn.ar.lb === id) return { kid: kidIn, xp: 0, ar: cleanAr(kidIn.ar), again: true };   // the same batch sent twice (a page that closed mid-save)
+    if (okBatch(id) && kidIn && kidIn.ar && (kidIn.ar.lb === id || (Array.isArray(kidIn.ar.ls) && kidIn.ar.ls.includes(id)))) return { kid: kidIn, xp: 0, ar: cleanAr(kidIn.ar), again: true };   // the same batch sent twice (a page that closed mid-save)
     if (ar.d !== day) { ar.d = day; ar.dx = 0; ar.ds = 0; }
     const wk = weekOf(day); if (ar.wk !== wk) { ar.wk = wk; ar.wx = 0; }
-    if (okBatch(id)) ar.lb = id;
-    let right = 0, fbRight = 0, factRight = 0;   // factRight: board rounds that practised facts (1 XP a right answer, Dec 18)
+    if (okBatch(id)) { ar.ls = (ar.ls || (ar.lb ? [ar.lb] : [])).concat([id]).slice(-BATCHES); ar.lb = id; }
+    const was = kid.fl && typeof kid.fl === "object" ? kid.fl : {}, cold = (set) => knowsCold(was[set]);   // as it was before this save, the same as the page counts it
+    let right = 0, fbRight = 0, fbXp = 0, factRight = 0;   // factRight: board rounds that practised facts (1 XP a right answer, Dec 18)
     runs.forEach((x) => {
         const g = ar.g[x.g] || (ar.g[x.g] = BOARDS[x.g] ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 });
         g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r;
-        if (BOARDS[x.g]) g.bt = Math.max(g.bt || 0, x.bt || 0);
-        if (factRun(x)) factRight += x.r; else right += x.r;
+        if (BOARDS[x.g] || isSolo(x.g)) g.bt = Math.max(g.bt || 0, x.bt || 0);
+        if (LOGGED.includes(x.g)) { const c = climbApply(kid.cl, x.q, day); kid.cl = c.cl; if (x.g === "path") kid.mp = lampsAfter(kid.mp, x.q); if (x.g === "climb") g.ft = (g.ft || 0) + c.ft; if (x.g === "depth") { g.ft = Math.max(g.ft || 0, x.ft || 0); if (x.std && ((g.by || {})[x.std] || Object.keys(g.by || {}).length < CLIMB.stds)) { const b = diveBest(ar, x.std); g.by = Object.assign({}, g.by, { [x.std]: { ft: Math.max(b.ft, x.ft || 0), d: x.n >= 7 ? day : b.d } }); } } }
+        if (factRun(x)) factRight += factXp(x.r, cold(x.p)); else right += x.r;
     });
     const fb = {};
     if (blitz && blitz.length) {
@@ -571,19 +735,21 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
             const rec = fl[x.set] && typeof fl[x.set] === "object" ? fl[x.set] : (fl[x.set] = { b: 0, n: 0, h: [] });
             rec.h = (Array.isArray(rec.h) ? rec.h : []).filter((h) => h && typeof h === "object" && !Array.isArray(h));
             const hid = "a" + x.id; if (rec.h.some((h) => h.i === hid)) return;
+            const ab = Math.max(rankedBest(rec), accOk(sc.acc) ? sc.pm : 0);   // before the history is cut to its last 24
             rec.h.push({ i: hid, d: day, p: sc.pm, a: sc.acc, c: 0, s: BLITZ.secs });
             rec.h.sort((a, b) => String(a.d).localeCompare(String(b.d))); rec.h = rec.h.slice(-BLITZ.hist);
-            rec.n = (+rec.n || 0) + 1; rec.b = Math.max(+rec.b || 0, sc.pm);
+            rec.n = (+rec.n || 0) + 1; rec.b = Math.max(+rec.b || 0, sc.pm); rec.ab = ab;
             fb[x.set] = Math.max(fb[x.set] || 0, sc.pm); fbRight += sc.r;
+            fbXp += factXp(sc.r, cold(x.set) && !(x.dy && daily && daily.set === x.set && today));
             // Fact Blitz of the day: a run started from today's card, on today's set, while tries are left
             if (x.dy && daily && daily.set === x.set && today) {
                 const mine = dailyMine(kid, daily, today);
-                if (!daily.tries || mine.n < daily.tries) kid.fd = { d: today, s: daily.set, n: mine.n + 1, b: Math.max(mine.b, sc.pm) };
+                if (!daily.tries || mine.n < daily.tries) kid.fd = { d: today, s: daily.set, n: mine.n + 1, b: accOk(sc.acc) ? Math.max(mine.b, sc.pm) : mine.b };
             }
         });
         kid.fl = fl;
     }
-    const got = arcadeXp(right, fbRight + factRight, ar.dx, ar.ds || 0), xp = got.xp;   // the class boss still counts Fact Blitz runs only (hits)
+    const got = arcadeXp(right, fbXp + factRight, ar.dx, ar.ds || 0), xp = got.xp;   // the class boss still counts Fact Blitz runs only (hits)
     ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow; ar.wx = (ar.wx || 0) + xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
     return { kid, xp, ar, fb, hits: fbRight };   // hits: right Fact Blitz answers in new runs (the class boss, Dec 16)
 }
@@ -731,7 +897,7 @@ export function tkClaim(tkIn, items, wins, t) {
 /** How many personal bests an Arcade save set: a game or Fact Blitz set they had played before, beaten. Pure. */
 export function pbCount(was, now) {
     const a0 = cleanAr(was && was.ar), a1 = cleanAr(now && now.ar); let n = 0;
-    ARCADE.games.forEach((g) => { const x = a0.g[g], y = a1.g[g]; if (x && y && ((x.b > 0 && y.b > x.b) || (x.bt > 0 && y.bt > x.bt))) n++; });   // a board: best in a row or best board, once a save
+    ARCADE.games.forEach((g) => { if (g === "path") return; const x = a0.g[g], y = a1.g[g]; if (x && y && ((x.b > 0 && y.b > x.b) || (x.bt > 0 && y.bt > x.bt))) n++; });   // a board: best in a row or best board, once a save
     const f0 = was && was.fl && typeof was.fl === "object" ? was.fl : {}, f1 = now && now.fl && typeof now.fl === "object" ? now.fl : {};
     Object.keys(f1).forEach((s) => { const b0 = +(f0[s] && f0[s].b) || 0, b1 = +(f1[s] && f1[s].b) || 0; if (b0 > 0 && b1 > b0) n++; });
     return n;
@@ -776,20 +942,174 @@ export function tkWear(tkIn, kind, id) {
    Arcade; their names pop up on the board. The teacher taps Start: everyone who joined gets the same countdown and a
    one-minute run starts on every Chromebook at once. Each run saves as soon as it ends, so the hits land on the boss
    together. One small document: teacher/{uid}/settings/go-{period} = { o: opened ms, set, at: start ms or 0, in: [names] }.
-   The teacher writes o, set and at; the hub server adds names to in. js/togetherCore.js is the board's copy of tgState. */
+   The teacher writes o, set and at; the hub server adds names to in, and wd (Dec 22: false while the Wardrobe is closed, see hub.js goOf). js/togetherCore.js is the board's copy of tgState. */
 export const TG = { life: 20 * 60e3, max: 60, run: 60e3, tail: 30e3, lead: 10e3 };
 /** Where a class game stands at time t: none | lobby | count | run | done. */
 export function tgState(doc, t) {
     const d = doc && typeof doc === "object" ? doc : {}, o = +d.o || 0, at = +d.at || 0;
     const set = BLITZ_SETS.includes(d.set) ? d.set : "";
     const nms = Array.isArray(d.in) ? d.in.filter((x) => typeof x === "string").slice(0, TG.max) : [];
-    if (!o || !set || t < o - 60e3 || t > o + TG.life + (at ? TG.run + TG.tail : 0)) return { st: "none", set: "", at: 0, o: 0, nms: [] };
+    if (!o || !set || t < o - 60e3 || t > o + TG.life + (at ? TG.run + TG.tail : 0)) return { st: "none", set: "", at: 0, o: 0, nms: [], tch: "" };
     const st = !at ? "lobby" : t < at ? "count" : t < at + TG.run ? "run" : t < at + TG.run + TG.tail ? "done" : "none";
-    return st === "none" ? { st, set: "", at: 0, o: 0, nms: [] } : { st, set, at, o, nms };
+    const tch = okName(d.tch) && nms.includes(d.tch) ? d.tch : "";   // Dec 18: the teacher's name, when the teacher joined
+    return st === "none" ? { st, set: "", at: 0, o: 0, nms: [], tch: "" } : { st, set, at, o, nms, tch };
 }
 /** A student joins: their name is added while the lobby is open or counting down. -> the new doc, or null (no change). */
-export function tgJoin(doc, nm, t) {
+export function tgJoin(doc, nm, t, teach) {
     const s = tgState(doc, t);
     if (!(s.st === "lobby" || s.st === "count") || !okName(nm) || s.nms.includes(nm) || s.nms.length >= TG.max) return null;
-    return Object.assign({}, doc, { in: s.nms.concat([nm]) });
+    return Object.assign({}, doc, { in: s.nms.concat([nm]) }, teach ? { tch: nm } : {});   // teach: the teacher's session (Dec 18)
 }
+
+/* ---------- Dec 18: kid rooms (Eddie: "Is there a way for kids to start a live game their self and play with other
+   students in that class period? 1v1 or group"). A student opens a room in the Arcade: 1v1 (2 players) or a group (up
+   to 6), and a Fact Blitz set. Classmates in the same period join with its 4-digit code. The host presses Start, every
+   Chromebook counts down to the same second, and a one-minute run starts on each. Each player's right answers post once
+   when the run ends (the server scores the log itself), and the room shows who got the most.
+   One server-only document per host, so a student has at most one room at a time:
+   hubRooms/{host's kidDocId} = { uid, per, code, host, cap, set, o: opened ms, at: start ms or 0, in: [names], sc: { name: right } }
+   A room in the lobby closes itself after 10 minutes. ---------- */
+export const ROOM = { life: 10 * 60e3, run: 60e3, tail: 45e3, lead: 8e3, caps: [2, 6], scoreMax: 200 };
+export const okCap = (n) => ROOM.caps.includes(n);
+/** What a room can play: a Fact Blitz set, or (Dec 23) a game from the Arcade raced on the same clock. */
+export const okRoomSet = (s) => BLITZ_SETS.includes(s) || (isSolo(s) && SOLO[s].run > 0);
+export const roomRun = (set) => (isSolo(set) ? SOLO[set].run : ROOM.run);
+const NO_ROOM = { st: "none", set: "", at: 0, o: 0, cap: 0, host: "", code: "", nms: [], sc: {}, lv: {}, tch: "" };
+/** Letters, digits, - and _ only, so it can never be words. */
+const sideText = (s, n) => (typeof s === "string" && /^[\w-]*$/.test(s) ? s.slice(0, n) : "");
+/** Where a room stands at time t: none | lobby | count | run | done. */
+export function roomState(doc, t) {
+    const d = doc && typeof doc === "object" ? doc : {}, o = +d.o || 0, at = +d.at || 0, cap = okCap(d.cap) ? d.cap : 0;
+    const set = okRoomSet(d.set) ? d.set : "", RUN = roomRun(set), host = okName(d.host) ? d.host : "", code = okCode(d.code) ? d.code : "";
+    if (!o || !set || !cap || !host || !code || t < o - 60e3 || t > o + ROOM.life + (at ? RUN + ROOM.tail : 0)) return NO_ROOM;
+    const st = !at ? "lobby" : t < at ? "count" : t < at + RUN ? "run" : t < at + RUN + ROOM.tail ? "done" : "none";
+    if (st === "none") return NO_ROOM;
+    const nms = (Array.isArray(d.in) ? d.in : []).filter(okName).slice(0, cap), sc = {};
+    const raw = d.sc && typeof d.sc === "object" ? d.sc : {};
+    nms.forEach((n) => { const v = Math.floor(+raw[n]); if (Object.prototype.hasOwnProperty.call(raw, n) && isFinite(v) && v >= 0) sc[n] = Math.min(isSolo(set) ? SOLO[set].max : ROOM.scoreMax, v); });
+    const lv = {}, rl = isSolo(set) && d.lv && typeof d.lv === "object" ? d.lv : {}; nms.forEach((n) => { const x = Object.prototype.hasOwnProperty.call(rl, n) ? rl[n] : null; if (Array.isArray(x)) lv[n] = [int(x[0], SOLO[set].max), int(x[1], SOLO[set].max), int(x[2], 99), typeof x[3] === "string" ? x[3].slice(0, 90) : "", ...(SOLO[set].side ? [sideText(x[4], SOLO[set].side)] : [])]; });
+    const tch = okName(d.tch) && nms.includes(d.tch) ? d.tch : "";   // Dec 18: the teacher's name, when the teacher is in
+    return { st, set, at, o, cap, host, code, nms, sc, lv, tch };
+}
+/** A new room. -> the document to write */
+export function roomNew(uid, per, host, code, cap, set, t, teach) {
+    return Object.assign({ uid, per, code, host, cap, set, o: t, at: 0, in: [host], sc: {} }, teach ? { tch: host } : {});
+}
+/** A classmate joins while the room waits in the lobby. -> { doc } (null = no change) or { why }. */
+export function roomJoin(doc, nm, t, teach) {
+    const s = roomState(doc, t);
+    if (s.st === "none") return { why: "gone" };
+    if (s.nms.includes(nm)) return { doc: null };
+    if (s.st !== "lobby") return { why: "started" };
+    if (!okName(nm)) return { why: "gone" };
+    if (s.nms.length >= s.cap) return { why: "full" };
+    return { doc: Object.assign({}, doc, { in: s.nms.concat([nm]) }, teach ? { tch: nm } : {}) };
+}
+/** Someone leaves. In the lobby a player's name comes off, and the host leaving closes the room. Once the count has
+ *  started, leaving with no score posted counts as 0, so nobody waits on them (Dec 21); a finished room is closed by its
+ *  host only when every score is in (before, the host's Back to the Arcade wiped it while classmates were still
+ *  posting). -> { doc } | { close } | {} */
+export function roomLeave(doc, nm, t) {
+    const s = roomState(doc, t);
+    if (s.st === "none" || !s.nms.includes(nm)) return {};
+    const has = (n) => Object.prototype.hasOwnProperty.call(s.sc, n);
+    if (s.st !== "lobby" && !has(nm)) return { doc: Object.assign({}, doc, { sc: Object.assign({}, s.sc, { [nm]: 0 }) }) };
+    if (nm === s.host) return s.st === "lobby" || (s.st === "done" && s.nms.every(has)) ? { close: true } : {};
+    return s.st === "lobby" ? { doc: Object.assign({}, doc, { in: s.nms.filter((x) => x !== nm) }) } : {};
+}
+/** The host starts: needs 2 or more players. -> the new doc or null */
+export function roomStart(doc, nm, t) {
+    const s = roomState(doc, t);
+    if (s.st !== "lobby" || nm !== s.host || s.nms.length < 2) return null;
+    return Object.assign({}, doc, { at: t + ROOM.lead });
+}
+/** A player's right answers, once, after the run has ended (5 seconds' slack for a slow clock). ms: the time their
+ *  answers took, added up; a player who stopped early posts right away, as long as that much time has passed (Dec 21;
+ *  before, their score was refused and everyone else waited). -> the new doc or null */
+export function roomScore(doc, nm, right, t, ms) {
+    const s = roomState(doc, t), RUN = roomRun(s.set); if (ms == null) ms = RUN;
+    if (!(s.st === "run" || s.st === "done") || t < s.at + Math.min(RUN, Math.max(0, +ms || 0)) - 5e3 || !s.nms.includes(nm) || Object.prototype.hasOwnProperty.call(s.sc, nm)) return null;
+    const r = Math.max(0, Math.min(isSolo(s.set) ? SOLO[s.set].max : ROOM.scoreMax, Math.floor(+right || 0)));
+    return Object.assign({}, doc, { sc: Object.assign({}, s.sc, { [nm]: r }) });
+}
+/** Dec 23: where a racer is now (a game from the Arcade): points, how far along, which lap, their look. Only while the race is on, and never backwards. -> the new doc or null */
+export function roomLive(doc, nm, x, t) {
+    const s = roomState(doc, t); if (s.st !== "run" || !isSolo(s.set) || !s.nms.includes(nm) || !x || typeof x !== "object") return null;
+    const m = SOLO[s.set].max, was = s.lv[nm] || [0, 0, 0, ""], v = [int(x.v, m), int(x.h, m), int(x.l, 99), typeof x.lk === "string" ? x.lk.slice(0, 90) : was[3], ...(SOLO[s.set].side ? [x.b == null ? was[4] || "" : sideText(x.b, SOLO[s.set].side)] : [])]; if (v[0] < was[0]) return null;
+    return Object.assign({}, doc, { lv: Object.assign({}, s.lv, { [nm]: v }) });
+}
+/** What a player's page sees: names in the room and, once the run ends, the right answers. */
+export function roomView(s, nm, t) {
+    return { st: s.st, set: s.set, at: s.at, cap: s.cap, code: s.code, host: s.host, nms: s.nms, sc: s.st === "done" || s.st === "run" ? s.sc : {}, ...(isSolo(s.set) ? { lv: s.lv } : {}), in: s.nms.includes(nm), me: s.host === nm, tch: s.tch || "", now: t };
+}
+
+/* ---------- Dec 17: hub hours (Eddie: "a lock on all those features other than completing assignments ... at specific
+   times of the day"; "the same across the board ... during the school day ... aligns with my planning calendar. So if
+   they're out of school that day, we would lock all those features. I wouldn't want them not to appear").
+   One window for every period, set on Students > Codes, kept on hubTeach/{uid}.hrs:
+     { on, s: "08:00", e: "15:30", tz: "America/Chicago", yr: { first, last, off: [[a, b], ...] }, at }
+   yr is the school year the teacher's own pages use (js/schoolCal.js), sent by the Codes page; days off and teacher days
+   lock all day, and so do weekends, days outside the year and a day the week's plan marks as no school.
+   Outside the window the extras (Arcade, Store, Make it yours, a class game) show but are locked; assignments always work. */
+export const HOURS = { s: "08:00", e: "15:30", grace: 15 * 60e3, offMax: 80 };
+const okHm = (s) => typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const okDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+export function okTz(tz) {
+    if (typeof tz !== "string" || !tz || tz.length > 40) return false;
+    try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch (e) { return false; }
+}
+const hmMin = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
+/** The teacher's year, cleaned: first and last student day and ranges with no students (most 80). null if unusable. */
+export function cleanYear(y) {
+    if (!y || typeof y !== "object" || !okDay(y.first) || !okDay(y.last) || y.first > y.last) return null;
+    const off = (Array.isArray(y.off) ? y.off : []).filter((r) => Array.isArray(r) && okDay(r[0]) && okDay(r[1]) && r[0] <= r[1])
+        .slice(0, HOURS.offMax).map((r) => [r[0], r[1]]);
+    return { first: y.first, last: y.last, off };
+}
+/** hubTeach.hrs cleaned, or a default that is off. Start must come before end. */
+export function cleanHours(h) {
+    const o = h && typeof h === "object" ? h : {};
+    const s = okHm(o.s) ? o.s : HOURS.s, e = okHm(o.e) ? o.e : HOURS.e;
+    const ok = hmMin(s) < hmMin(e);
+    return { on: o.on === true && ok && okTz(o.tz), s: ok ? s : HOURS.s, e: ok ? e : HOURS.e, tz: okTz(o.tz) ? o.tz : "", yr: cleanYear(o.yr) };
+}
+/** What the teacher's page shows and saves (no year list back: it has its own). */
+export const hoursSlim = (h) => { const c = cleanHours(h); return { on: c.on, s: c.s, e: c.e, tz: c.tz, yr: !!c.yr }; };
+/** The date, weekday (0 Sun) and minute of the day at t in the time zone. */
+export function zoned(t, tz) {
+    const f = new Intl.DateTimeFormat("en-US", { timeZone: tz || "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" });
+    const p = {}; f.formatToParts(new Date(t)).forEach((x) => { p[x.type] = x.value; });
+    const day = p.year + "-" + p.month + "-" + p.day, min = (+p.hour % 24) * 60 + +p.minute;
+    return { day, min, wd: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
+}
+/** Why there's no school that day ("weekend", "off", "plan"), or "" for a school day. plan: that week's saved plan. */
+export function noSchool(day, wd, yr, plan) {
+    if (wd === 0 || wd === 6) return "weekend";
+    if (yr && (day < yr.first || day > yr.last || yr.off.some((r) => day >= r[0] && day <= r[1]))) return "off";
+    if (plan && Array.isArray(plan.days)) { const d = plan.days.find((x) => x && x.date === day); if (d && d.school === false) return "plan"; }
+    return "";
+}
+/**
+ * Are the hub's extras open at t? -> { on, open, why, s, e, until }
+ *   on false: the teacher hasn't turned hours on (everything open, as before).
+ *   why: "" open | "before" | "after" | "weekend" | "off" | "plan" (no school that day).
+ *   until: when this changes today (ms), or 0 when it stays as it is for the rest of the day.
+ *   grace (ms): a game finished just after closing can still save (op arcade only).
+ */
+export function hoursNow(hrs, t, plan, grace = 0) {
+    const h = cleanHours(hrs);
+    if (!h.on) return { on: false, open: true, why: "", s: h.s, e: h.e, until: 0 };
+    const z = zoned(t, h.tz), base = { on: true, s: h.s, e: h.e };
+    const ns = noSchool(z.day, z.wd, h.yr, plan);
+    if (ns) return Object.assign(base, { open: false, why: ns, until: 0 });
+    const s = hmMin(h.s), e = hmMin(h.e), at = (m) => t + (m - z.min) * 60e3 - (t % 60e3);
+    if (z.min < s) return Object.assign(base, { open: false, why: "before", until: at(s) });
+    if (z.min >= e) return Object.assign(base, { open: grace > 0 && t < at(e) + grace, why: "after", until: 0 });
+    return Object.assign(base, { open: true, why: "", until: at(e) });
+}
+/** The day at t in the hours' time zone (for reading that week's plan). */
+export const hoursDay = (hrs, t) => zoned(t, cleanHours(hrs).tz).day;
+/** "8:00 AM" from "08:00". */
+export const hmWords = (hm) => { const m = hmMin(okHm(hm) ? hm : "00:00"), h = Math.floor(m / 60), h12 = h % 12 || 12; return h12 + ":" + String(m % 60).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+/** The server's one line when a locked extra is asked for anyway (the page shows its own words first). */
+export const closedWords = (h) => (h.why === "before" || h.why === "after" ? "This opens during school hours, " + hmWords(h.s) + " to " + hmWords(h.e) + ". Your assignments are always open." : "No school today, so this is closed. Your assignments are always open.");

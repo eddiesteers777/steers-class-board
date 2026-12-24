@@ -60,6 +60,11 @@
           "source": "/link",
           "destination": "/link.html",
           "type": 301
+        },
+        {
+          "source": "/games",
+          "destination": "/gamehome.html",
+          "type": 302
         }
       ]
     },

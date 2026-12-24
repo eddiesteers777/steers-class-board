@@ -35,7 +35,19 @@
         .rgrp h3 { margin:0 0 8px; display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
         .rgrp .cols { grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); }
         .rgrp h3 small { font-weight:500; font-size:.9rem; color:var(--k-mute,#5B6B86); }
+        /* Dec 22: the two questions before a save (js/rosterCare.js) */
+        .rcBox { margin:auto; border:0; border-radius:20px; padding:22px 22px 18px; width:min(620px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; background:var(--c-surface,#fff); color:var(--c-ink,inherit); box-shadow:0 24px 64px rgba(8,27,69,.3); }
+        .rcBox::backdrop { background:rgba(8,27,69,.45); }
+        .rcBox h2 { margin:0 0 6px; }
+        .rcRow { display:grid; grid-template-columns:minmax(0,170px) minmax(0,1fr); gap:4px 14px; align-items:center; padding:12px 0; border-top:1px solid var(--k-bd,#D5DCE9); }
+        .rcRow label { font-weight:700; overflow-wrap:anywhere; } .rcRow label small { display:block; font-weight:500; color:var(--k-mute,#5B6B86); }
+        .rcRow input, .rcRow select { font:inherit; min-height:44px; width:100%; border:1px solid var(--k-bd,#D5DCE9); border-radius:12px; padding:8px 10px; background:var(--c-surface,#fff); color:inherit; }
+        .rcNote { grid-column:2; margin:0; font-size:.9rem; color:var(--k-mute,#5B6B86); min-height:1.3em; }
+        .rcRow[data-bad="1"] .rcNote { color:#B3261E; font-weight:600; } .rcRow[data-bad="1"] input, .rcRow[data-bad="1"] select { border-color:#B3261E; }
+        .rcActs .btn:disabled { opacity:.45; cursor:default; }
+        .rcActs { display:flex; gap:10px; justify-content:flex-end; padding-top:14px; border-top:1px solid var(--k-bd,#D5DCE9); }
         @media (max-width:640px) {
+            .rcRow { grid-template-columns:1fr; } .rcNote { grid-column:1; } .rcActs .btn { flex:1; }
             .pc { grid-template-columns:84px minmax(0,1fr) 44px; }
             .pc .course { grid-column:1 / -1; margin-top:-2px; }
             .pc .rm { grid-row:1; grid-column:3; }
@@ -54,7 +66,7 @@
     <script src="js/topbar.js?v=7"></script>
     <main>
         <h1>Rosters</h1>
-        <p class="sub">One name per line for each period. Names are saved only to your private account and are never part of the site's public code. The Name picker and Group maker use them. First names are all the board needs; give a student whose first name repeats in a class a name of their own. The order here is “Roster order” on Grades and Assignments: move a name up or down, tap Save rosters, and it shows there in that spot. Grades stay with each name. If a quiz or test is open for that period, move names after it closes.</p>
+        <p class="sub">One name per line for each period. Names are saved only to your private account and are never part of the site's public code. The Name picker and Group maker use them. First names are all the board needs; give a student whose first name repeats in a class a name of their own. If a student leaves and a new one with the same name starts, take the old name off and save, then add the new one. The order here is “Roster order” on Grades and Assignments: move a name up or down, tap Save rosters, and it shows there in that spot. Grades stay with each name. If a quiz or test is open for that period, move names after it closes.</p>
         <section id="fnBox"></section>
         <section class="imp" id="pcBox" aria-labelledby="pcH">
             <h2 id="pcH">Periods and classes</h2>
@@ -88,7 +100,8 @@
         import { COURSES, NO_COURSE, guessCourse } from "./js/courseRules.js?v=1";
         import { STANDARDS } from "./data/standards.js?v=68";
         import { parseCsv, rowsToRosters, firstNames as shortNames } from "./js/rosterImport.js?v=2";   // Dec 16: first names only (a repeated first name keeps its initial)
-        import { mountFirstNames } from "./js/firstNamesPage.js?v=1";
+        import { mountFirstNames } from "./js/firstNamesPage.js?v=3";
+        import { askRoster } from "./js/rosterCare.js?v=2";   // Dec 22: each student keeps their own Student hub record when names change
         import { saveChecked } from "./js/saveCheck.js?v=3";   // Dec 11: Save rosters no longer waits forever on a stalled connection
         const KEYS = PERIODS.map((p) => p[0]), $ = (id) => document.getElementById(id), boxes = {};
         const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
@@ -192,10 +205,17 @@
         else {
             $("who").textContent = "For teachers";
             mountFirstNames($("fnBox"), { store });   // Dec 16: the one-time switch to first names only
-            let loaded = false, kept = {};
+            let loaded = false, kept = {}, base = {}, baseAt = 0;   // base: the lists as last saved, to see what changed
+            // the hub server, as the Student codes page calls it
+            let fn = null;
+            const hub = async (d) => {
+                if (!fn) { const { app } = await import("./js/firebase.js"), { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js"); fn = httpsCallable(getFunctions(app, "us-central1"), "hub", { timeout: 30000 }); }
+                return (await fn(d)).data;
+            };
             store.watch("rosters/all", (snap) => {
                 if (snap.pending || loaded) return; loaded = true; status("Live");
                 const p = (snap.exists && snap.data && snap.data.periods) || {};
+                base = p; baseAt = +(snap.exists && snap.data && snap.data.at) || 0;
                 kept = Object.fromEntries(Object.entries(p).filter(([k]) => !KEYS.includes(k)));   // Dec 12: a removed period's names are kept, not wiped
                 KEYS.forEach((k) => { boxes[k].ta.value = (p[k] || []).join("\n"); boxes[k].count(); });
             }, (e) => status("Could not load rosters (" + ((e && e.code) || "error") + ")"));
@@ -206,11 +226,22 @@
             const said = (t) => { $("saved").textContent = t; };
             const savedNote = (periods) => "Saved " + KEYS.map((k) => k + ": " + periods[k].length).join(", ");
             $("save").onclick = async () => {
-                const periods = Object.assign({}, kept); KEYS.forEach((k) => { periods[k] = clean(boxes[k].ta.value); });
+                let periods = Object.assign({}, kept); KEYS.forEach((k) => { periods[k] = clean(boxes[k].ta.value); });
                 const me = ++saveNo, btn = $("save");
-                btn.disabled = true; status("Saving…"); said("");
+                btn.disabled = true; status("Checking names…"); said("");
                 try {
-                    const r = await saveChecked("rosters/all", { periods, at: Date.now() }, { onSlow: () => { if (me === saveNo) said("Still saving. Checking the connection…"); } });
+                    // Dec 22: a name of their own for each new student, and who is who when a name changed
+                    const ask = await askRoster({ before: base, after: periods, check: async (adds) => (await hub({ op: "tRosterCheck", adds })).found });
+                    if (!ask) { status("Not saved yet"); said("Nothing was changed."); return; }
+                    periods = ask.after; KEYS.forEach((k) => { boxes[k].ta.value = (periods[k] || []).join("\n"); boxes[k].count(); });
+                    status("Saving…");
+                    if (ask.moves.length || ask.fresh.length) {   // names and records together, on the server: both or neither
+                        const r = await hub({ op: "tRoster", at: baseAt, periods, moves: ask.moves, fresh: ask.fresh });
+                        if (r.stale) { status("Not saved yet"); said("These lists changed on another screen. Reload this page, then make your change again."); return; }
+                        base = periods; baseAt = r.at; status("Saved"); said(savedNote(periods) + (r.moved ? ". " + r.moved + (r.moved === 1 ? " student’s hub record moved with them." : " students’ hub records moved with them.") : "")); return;
+                    }
+                    const at = Date.now(); base = periods; baseAt = at;
+                    const r = await saveChecked("rosters/all", { periods, at }, { onSlow: () => { if (me === saveNo) said("Still saving. Checking the connection…"); } });
                     if (me !== saveNo) return;
                     if (r === "saved") { status("Saved"); said(savedNote(periods)); }
                     else {
@@ -219,7 +250,7 @@
                         r.done.then(() => { if (me === saveNo) { status("Saved"); said(savedNote(periods)); } },
                             (e) => { if (me === saveNo) { status("Could not save (" + ((e && e.code) || "connection") + ")"); said(""); } });
                     }
-                } catch (e) { if (me === saveNo) { status("Could not save (" + ((e && e.code) || "connection") + ")"); said(""); } }
+                } catch (e) { if (me === saveNo) { const hubSaid = /^functions\//.test((e && e.code) || ""); status("Could not save (" + String((e && e.code) || "connection").replace("functions/", "") + ")"); said(hubSaid ? "Nothing was changed. Try Save rosters again in a minute." : ""); } }
                 finally { if (me === saveNo) btn.disabled = false; }
             };
         }

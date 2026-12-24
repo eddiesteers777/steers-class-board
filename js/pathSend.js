@@ -20,8 +20,8 @@
    Assignments page brings results in.
 ========================================== */
 import { forStudent } from "./pathCore.js?v=2";
-import { skillState } from "./assignCore.js?v=51";
-import { shortNames } from "./vaultCore.js?v=79";
+import { skillState } from "./assignCore.js?v=53";
+import { shortNames } from "./vaultCore.js?v=80";
 
 export const RECENT_DAYS = 3, HIST = 6, MIN_POOL = 4, LEASE_MS = 90e3;
 const str = (v, n) => String(v == null ? "" : v).slice(0, n);

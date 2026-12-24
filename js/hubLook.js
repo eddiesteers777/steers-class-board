@@ -8,9 +8,12 @@
    (functions-hub/core.js cleanLookFor) and keeps it with their game record, so Vault Raid starts in it too.
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
+import * as C3 from "./char3d.js?v=4";
 
 /** The waiting room's tabs: [name, [part keys]]. */
 export const PART_TABS = [["Hair", ["h", "c"]], ["Face", ["e", "m", "s"]], ["Top", ["t", "u"]], ["Bottoms", ["b", "v"]], ["Shoes", ["f", "w"]], ["Hat", ["a", "k"]], ["Glasses", ["g"]], ["Back", ["x"]]];
+/** What the dressing room looks closer at on each tab (js/char3d.js room). */
+export const PART_VIEW = ["head", "head", "body", "body", "feet", "head", "head", "body"];
 export const BACK_YAW = 160;   // the Back tab turns the character round
 const COLOR_PARTS = { s: Buddy.SKINS.map((c) => [c]), c: Buddy.HAIR_COLORS, u: Buddy.COLORS, v: Buddy.COLORS, w: Buddy.COLORS, k: Buddy.COLORS };
 const FACE_PARTS = new Set(["h", "e", "m", "a", "g"]);
@@ -55,7 +58,7 @@ export function charTab(box, st, ctx) {
                 b.append(d, el("span", "hs-swn", ok ? name : how));
             } else {
                 const shown = key === "h" ? Buddy.stringify(Object.assign({}, o, { h: i, a: 0 })) : next;   // hair shows with the hat off
-                const pic = el("span", "hl-pic"); pic.innerHTML = Buddy.svg(shown, { size: FACE_PARTS.has(key) ? 62 : 74, face: FACE_PARTS.has(key), still: true, yaw: back ? BACK_YAW : undefined });
+                const pic = el("span", "hl-pic"); C3.picture(pic, "look-" + key + i, 72, 76, { lk: shown, face: FACE_PARTS.has(key), yaw: back ? BACK_YAW : undefined }, () => Buddy.svg(shown, { size: FACE_PARTS.has(key) ? 62 : 74, face: FACE_PARTS.has(key), still: true, yaw: back ? BACK_YAW : undefined }));
                 if (!ok) pic.append(lockIcon());
                 b.append(pic, el("span", "hl-tn", name));
                 if (!ok) b.append(el("small", "hl-need", how));

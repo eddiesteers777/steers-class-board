@@ -1,0 +1,77 @@
+/* ==========================================
+   Anchor Board — the class games a student can also play in the Student hub's Arcade, alone or against a classmate (Dec 23 2026).
+   Eddie: "I want this game to also be in the arcade as well so players can play it individually or vs".
+
+   To add a game that already runs on js/soloGame.js (the own-pace class games):
+     1. a line here, 2. its key in ARCADE.games, LOGGED and SOLO in functions-hub/core.js, 3. its colors in js/cabCard.js CABS,
+     its sign and show in js/cabScreens.js, 4. its css link in solo.html. Then the Arcade page, the rooms, the hall's Game list, the
+     questions, XP, the one save and the race all work.
+   Each: t (name), tag, d (the machine's words), c (its color), unit(n) (a score in words), race (what a race is, one line), secs (how long a
+   race is, the same as run in functions-hub/core.js), load() -> { R: the game's rules (fresh, hide, show, apply…), mount(U, m) -> { stop(), view(m), state() } },
+   fresh(R, nq, seed, race), carry(R, store, wk, code): only for a game that starts a race its own way, or keeps something from one visit to the next (Cloudstead).
+   ways(R, o) -> null or [{ k, t, d, ... }]: more than one way to play it alone; the student picks first (Cloudstead: an island, or Blueprints).
+   only: the only standards it has problems for; the machine shows for a class with one of them marked.  built(R, o) -> { ks, std } or null: it makes its own problems (no bank questions), one
+   line for each kind. race "" and secs 0: it can't be raced (js/hubRooms.js and the server both leave it out).  css: its style sheet, when that isn't named after it.
+   art: its pictures, to fetch while a room waits. now(S) -> { v: points, h: how far, l: lap } from the student's own copy, row(p) -> the line js/arenaLive.js would send the game for a player
+   { no, nm, lk, v, h, l, en }.
+   big: how many Big Questions a race has: the same ones for everyone in it, and news that must cross quickly (js/hubSolo.js). now may then also give b: a short text the others may see.
+   U and m are what js/arenaPlay.js hands the same game in class. Extra here: U.leave() (the way out: show a button for it), U.solo true,
+   U.race true in a race. Nothing in this file touches the page or the network.
+========================================== */
+const n0 = (n) => Math.round(+n || 0).toLocaleString("en-US");
+let CV = null;   // Countdown Cove's rules, once they are loaded
+export const SOLO = {
+    mast: {
+        t: "Crow's Nest", tag: "What you're learning", c: "#FF9F4A", d: "Jump block to block up a tall ship. Right answers earn your jumps.", race: "Four minutes. The most points wins.", secs: 240, unit: (n) => n0(n) + " points",
+        load: () => Promise.all([import("./mastCore.js?v=4"), import("./mastPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
+        art: ["art/mast/things.webp?v=1", "art/mast/walls.webp?v=1", "art/modes/storm.webp", "art/modes/arm.webp"],
+        now: (S) => ({ v: S.sc, h: S.hi, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    },
+    glass: {
+        t: "Harbor Glass", tag: "Draw", c: "#54C8FF", d: "Draw a stained glass window. Right answers win powers, colors and brushes.", race: "Five minutes. Right answers and lit windows score.", secs: 300, unit: (n) => n0(n) + " points",
+        load: () => Promise.all([import("./glassCore.js?v=3"), import("./glassPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
+        art: ["art/glass/ring.webp?v=1", "art/glass/wall.webp?v=1"],
+        now: (S) => ({ v: S.sc, h: S.wn, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    },
+    stead: {
+        t: "Cloudstead", tag: "What you're learning", c: "#9BE26B", d: "Build anything on your own island in the sky. Right answers bring crates of blocks.", race: "Four minutes, one plan. The most blocks in place wins.", secs: 240, unit: (n) => n0(n) + " blocks",
+        load: () => Promise.all([import("./steadCore.js?v=10"), import("./steadPlay.js?v=10")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
+        art: ["art/stead/tiles.webp?v=1"],
+        now: (S) => ({ v: S.sc, h: S.pd, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+        fresh: (R, nq, seed, race, way) => R.fresh(nq, seed, race ? { md: "plan" } : way && way.k === "print" ? { md: "print", ks: way.ks, lv: way.lv } : null),   // a race: the same plan for everyone
+        /** Blueprints: the class's standards that can be answered by building (js/steadPrints.js), each at the student's own level. */
+        ways(R, o) {
+            const std = [...(o.now || []), ...(o.old || [])], ks = R.kindsFor(std); if (!ks.length) return null; const code = (k) => { const c = R.stdOf(k, std); return std.find((s) => String(s) === c || String(s).startsWith(c + " ")) || c; };
+            return [{ k: "free", t: "Build my island", d: "Anything you like. Right answers bring crates of blocks." }, { k: "print", t: "Blueprints", d: "Solve the math by building it. Two tries at each.", ks, std: ks.map(code), lv: ks.map((k) => ((o.cl || {})[code(k)] || {}).lv || 1) }];
+        },
+        /** Alone: a new visit asks new questions, but the island is the one they left (js/soloGame.js keeps it under this key). */
+        carry(R, store, wk, code) { let k = null; try { k = JSON.parse(store.get("stead") || "null"); } catch (e) { /* none */ } if (!k || !k.s || k.g === code + "-0") return; R.carry(wk, k.s); store.set("stead", JSON.stringify({ g: code + "-0", tab: "", s: wk, base: 0, list: [], rz: 0, look: { until: 0, run: 0, q: -1 }, x: k.x || {} })); },
+    },
+    cove: {
+        t: "Countdown Cove", tag: "What you're learning", c: "#FF7A62", d: "Numbers swim in. Your towers add, subtract and divide them down to zero.", race: "Five minutes, side by side, with two Big Questions. The most points wins.", secs: 300, unit: (n) => n0(n) + " points", big: 2,
+        load: () => Promise.all([import("./coveCore.js?v=1"), import("./covePlay.js?v=2")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
+        art: ["art/cove/things.webp?v=1", "art/cove/animals.webp?v=1", "art/cove/map1.webp?v=1"],
+        now: (S) => ({ v: S.sc, h: S.lb, l: Math.min(99, S.wv), b: CV ? CV.writeCove(S) : "" }), row: (p) => [p.no, p.nm, p.lk, p.v, p.l, p.h, p.en, p.b || ""],
+        fresh: (R, nq, seed, race, way, o) => R.fresh(nq, seed, { neg: !youngOnly(o), big: race ? 2 : 0, own: true, secs: race ? 300 : 0 }),   // a class still in grade 5 or below gets no numbers below zero
+    },
+    hoop: park("hoop", { t: "Shot Range", c: "#FF9F4A", d: "Work out how far the shot is. The ball flies exactly as far as you say.", only: ["8.27", "8.28"] }),
+    field: park("field", { t: "Set the Play", c: "#46D08A", d: "Slide, flip, turn and grow the play. Send each runner to the right spot.", only: ["8.23", "8.22"] }),
+};
+/**
+ * The two games of the sports park (js/parkMath.js, js/parkPlay.js; Dec 24 2026). They make their own problems, and only from the standards in only, so a class sees the machine once one
+ * of those is marked. No race: they have no clock (secs 0, race ""). One look for both: css/park.css.
+ */
+function park(g, o) {
+    const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
+    return Object.assign({
+        tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
+        load: () => Promise.all([import("./parkMath.js?v=4"), import("./parkPlay.js?v=4")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        /** What this class can play: one line of questions for each kind of problem, or null. */
+        built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
+        fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },
+        now: (S) => ({ v: S.best, h: S.r, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    }, o);
+}
+/** Are all of this class's standards from grade 5 or below? */
+const youngOnly = (o) => { const l = [...((o && o.now) || []), ...((o && o.old) || [])].map((s) => /^(K|\d+)\./.exec(String(s))); return l.length > 0 && l.every((m) => m && (m[1] === "K" || +m[1] < 6)); };
+export const isSolo = (g) => typeof g === "string" && Object.prototype.hasOwnProperty.call(SOLO, g);

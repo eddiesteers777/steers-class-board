@@ -1,0 +1,94 @@
+/* Anchor Board — edTPA evidence (edtpa.html, Dec 21, 2026). The printed papers use the .sheet styles in builder.css. */
+.tp{max-width:980px;margin:0 auto}
+.tpTop{display:flex;gap:16px 24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin:0 0 16px}
+.tpTop h1{margin:0}
+.tpTop .sub{margin:4px 0 0;max-width:56ch}
+.tp select{min-height:46px;font-size:16px;max-width:100%;text-overflow:ellipsis}
+.tpTabs{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:0 0 16px}
+.tpTabs button{text-align:left;min-width:0;min-height:64px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;cursor:pointer}
+.tpTabs b{display:block;font-size:1.05rem}
+.tpTabs small{display:block;font-size:.84rem;color:var(--c-mute);line-height:1.35}
+.tpTabs button[aria-pressed="true"]{border-color:var(--s-acc,#1B4FBF);box-shadow:inset 0 0 0 1.5px var(--s-acc,#1B4FBF)}
+.tpCard{background:var(--c-surface);border:1px solid var(--c-line);border-radius:18px;padding:22px 24px;margin:0 0 16px;box-shadow:0 8px 32px rgba(8,27,69,.08)}
+.tpCard h2{margin:0 0 4px;font-size:1.25rem;line-height:1.3}
+.tpCard h3{margin:18px 0 6px;font-size:1rem}
+.tpNote{margin:0 0 14px;color:var(--c-mute);font-size:.92rem;line-height:1.5}
+.tpWarn{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--k-warn-bg,#FFF8E6);color:var(--k-warn-ink,#5A4200);border:1px solid var(--k-warn-line,#F2D58A);font-size:.92rem;line-height:1.45}
+.tpWk{margin:16px 0 0}
+.tpWk>b{display:block;margin:0 0 6px;font-size:.9rem;color:var(--c-mute)}
+.tpDays{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.tpDay{text-align:left;min-height:84px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;cursor:pointer;min-width:0}
+.tpDay b{display:block;font-size:.92rem}
+.tpDay span{display:block;font-size:.84rem;line-height:1.35;color:var(--c-mute);overflow-wrap:anywhere}
+.tpDay[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.tpDay[aria-pressed="true"] span{color:#D6E3F5}
+.tpLes{padding:16px 0;border-top:1px solid var(--c-line)}
+.tpLes p{margin:2px 0;line-height:1.5}
+.tpLes .stds{font-size:.9rem;color:var(--c-mute)}
+.tpChk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;line-height:1.35}
+.tpChk input{width:20px;height:20px;flex:none}
+.tpWords{display:flex;flex-wrap:wrap;gap:8px}
+.tpWord{min-height:44px;padding:8px 16px;border-radius:22px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;cursor:pointer}
+.tpWord[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.tpQh+.tpNote{margin-top:8px}
+.tpWord:disabled{cursor:default}
+.tpAdd{display:flex;gap:10px;align-items:flex-end;margin:18px 0 0;max-width:460px}
+.tpAdd .field{flex:1;min-width:0}
+.tp input[type=text],.tp input[type=number]{padding:0 14px;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface);color:var(--c-ink);font-family:inherit;min-height:46px;width:100%;font-size:16px;box-sizing:border-box}
+.tpAdd .btn{min-height:46px}
+.tpClip{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:8px 0}
+.tpClip .field,.tpClip select{min-width:0;width:100%}
+.tpNoteRow{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:end;margin:10px 0}
+.tpNoteRow .field{min-width:0}
+.tpNoteRow .btn{min-height:46px}
+.tpWarn[hidden],.tpNote[hidden]{display:none}
+.tpFix{display:block;margin:0 0 10px}
+.tpFix textarea{width:100%;box-sizing:border-box;min-height:46px;padding:10px 14px;font:inherit;font-size:16px;line-height:1.45;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface);color:var(--c-ink);resize:vertical}
+.tp textarea:focus-visible{outline:3px solid var(--s-acc,#1B4FBF);outline-offset:2px}
+.tpLes .tpRow{margin:8px 0 4px}
+.tpRow{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin:16px 0 0}
+.tpRow .btn{min-height:46px}
+.tpRow .tpNote{margin:0}
+.tpNums{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 16px}
+.tpNum{border:1px solid var(--c-line);border-radius:14px;padding:14px 16px;background:var(--k-sub,#F6F9FD)}
+.tpNum p{margin:0;font-size:.88rem;color:var(--c-mute);line-height:1.4}
+.tpNum strong{display:block;font:700 1.8rem/1.2 "Bricolage Grotesque",sans-serif;color:var(--c-ink);margin:2px 0}
+.tpQ{padding:16px 0;border-top:1px solid var(--c-line)}
+.tpQh{display:flex;gap:8px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tpQh>b{font-variant-numeric:tabular-nums}
+.tpQt{margin:8px 0;line-height:1.55}
+.tpBar{height:8px;border-radius:4px;background:var(--c-line);overflow:hidden;margin:8px 0}
+.tpBar i{display:block;height:100%;background:var(--s-acc,#1B4FBF)}
+.tpQ ul{margin:6px 0 0;padding:0 0 0 20px;font-size:.92rem;line-height:1.55}
+.tpQ .tabs button{min-height:44px}
+.tpFb{margin:8px 0;padding:10px 14px;border-left:4px solid var(--amber);background:var(--k-sub,#F6F9FD);border-radius:0 10px 10px 0;line-height:1.5}
+.tpFb small{display:block;color:var(--c-mute)}
+.tpInk{display:block;max-width:min(100%,460px);max-height:320px;object-fit:contain;object-position:left top;border:1px solid var(--c-line);border-radius:10px;background:#fff;margin:8px 0 0}
+.tpWho{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tpWho .field,.tpWho select{min-width:0;width:100%}
+.tp button:focus-visible,.tp select:focus-visible,.tp input:focus-visible{outline:3px solid var(--s-acc,#1B4FBF);outline-offset:2px}
+#packPrint table.tpT{border-collapse:collapse;width:100%;margin:4pt 0 8pt}
+#packPrint .tpT th,#packPrint .tpT td{border:1px solid #888;padding:3pt 5pt;text-align:left;vertical-align:top;font-size:10pt}
+#packPrint .tpT tr,#packPrint .tpPq{break-inside:avoid}
+#packPrint .tpPq{margin:0 0 12pt}
+#packPrint .tpPq img{display:block;max-width:5.5in;max-height:3.6in;border:1px solid #999;margin:4pt 0}
+#packPrint .tpPfb{border-left:3pt solid #1F3864;padding-left:6pt;margin:3pt 0}
+@media (max-width:700px){
+  .tpCard{padding:16px}
+  .tpTabs{gap:6px;grid-template-columns:repeat(3,1fr)}
+  
+  
+  .tpTabs button{padding:10px}
+  .tpTabs small{display:none}
+  .tpTabs button{min-height:48px;text-align:center}
+  .tpDays,.tpWho{grid-template-columns:1fr}
+  .tpNums{grid-template-columns:1fr 1fr;gap:8px}
+  .tpNum{padding:10px 12px}
+  .tpNum strong{font-size:1.45rem}
+  .tpDay{min-height:52px}
+  .tpClip{grid-template-columns:1fr 1fr}
+  .tpClip .field:first-child{grid-column:1/-1}
+  .tpNoteRow{grid-template-columns:90px 1fr}
+  .tpNoteRow .btn{grid-column:1/-1;justify-self:start}
+}
+@media print{@page{size:letter;margin:.7in}}

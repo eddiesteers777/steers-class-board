@@ -22,31 +22,36 @@
    The Today list lives in this tab's sessionStorage only (problem text, their answer, the result; never the pictures).
 ========================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
-import { firebaseConfig } from "./firebaseConfig.js?v=1";
-import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { firebaseConfig } from "./firebaseConfig.js?v=3";
+import { signInAnonymously, onAuthStateChanged, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { startAuth } from "./authKeep.js?v=2";
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=79";
+import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
-import { createStudentPad } from "./studentPad.js?v=9";
-import * as PC from "./pushCore.js?v=21";
+import { createStudentPad } from "./studentPad.js?v=10";
+import { answerBox } from "./answerBox.js?v=14";   // Dec 22: the same answer boxes as a test (fraction, exponent, one box per number …)
+import * as W from "./padWork.js?v=5";   // the pad's work, packed small for the draft kept on this device
+import * as PC from "./pushCore.js?v=23";
 import { toolDuo } from "./followDuo.js?v=1";
-import { mountReading, esLine } from "./readAloud.js?v=4";
+import { mountReading, esLine, hdVoice } from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
+import { makeWallSend } from "./wallSend.js?v=3";   // Dec 22 (phase 4, step 2): the teacher's live wall of whiteboards
 PK.mark();
 mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
 
 const app = initializeApp(...PK.appArgs(firebaseConfig));
+hdVoice(app);   // Dec 16: Google's HD read-aloud voice (functions-voice/), see js/readAloud.js
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (see js/play.js).
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
-const auth = getAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
+const auth = startAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing with the emulators only
     try {
         if (new URLSearchParams(location.search).has("emu")) sessionStorage.setItem("focal-emu", "1");
         if (sessionStorage.getItem("focal-emu")) { connectFirestoreEmulator(db, "127.0.0.1", 8080); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
     } catch (e) { /* storage blocked */ }
 }
-setPersistence(auth, browserLocalPersistence).catch(() => {});   // Student view: the same storage as the site's own sign-in (js/firebase.js), so the teacher stays signed in
+// Student view: the same storage as the site's own sign-in (js/firebase.js), so the teacher stays signed in
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -64,7 +69,98 @@ const ST = {
     seenNew: "", sentImg: null,
 };
 let unsubRoom = null, unsubMe = null, sig = "";
-const pad = createStudentPad();
+const pad = createStudentPad({ grow: true, change: () => draftSoon() });
+
+/* ---------- the live wall (Dec 22, phase 4, step 2) ----------
+   While the teacher has the wall open (rooms/{code}.wall), the open problem's new pen lines go to it as the student writes,
+   with the answer typed so far (js/wallSend.js, the Realtime Database, which counts no saves). Off, and nothing loaded, the
+   rest of the time. The page never redraws for it. */
+const wall = PK.on || !firebaseConfig.databaseURL ? null : makeWallSend({ app, url: firebaseConfig.databaseURL,
+    emulator: (() => { try { return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !!sessionStorage.getItem("focal-emu"); } catch (e) { return false; } })(),
+    owner: () => (ST.room && ST.room.owner) || "",
+    state() {
+        const n = ST.padFor; if (!n || !ST.room || !ST.me || !ST.me.nm || !$("padhost")) return null;
+        const typed = pad.ink().texts.concat(String((typeof n === "string" ? ST.ladAns : ST.answer) || "").trim() || []);
+        return { u: ST.uid, n: -1, p: String(ST.room.per || ""), k: typeof n === "string" ? n : "c" + n, ops: pad.work(), x: typed.join(" · ") };
+    } });
+
+/* ---------- unsent work (Dec 22, student screens audit) ----------
+   A reload cleared the typed answer and the drawing, and so did the teacher moving on (Send on Next), with nothing sent.
+   Now the open problem's answer and board work are kept on this device as the student works, and put back after a reload.
+   When the teacher closes the check-in or sends the next one first, what the student had goes to the teacher once, marked
+   not finished (a.w "uf"); the Remote never counts it right or wrong. One draft at a time, and only for this student, this
+   session and today. The own-pace ladder keeps its draft too, but only for a reload: nothing there is sent on its own. */
+const UNFINISHED = "uf";
+let drT = 0;
+const today = () => new Date().toDateString();
+const sidOf = (r) => String((r && r.sid) || "");
+const whoNow = () => ST.code + "|" + ((ST.me && ST.me.nm) || "");
+function draftRead() { try { const d = JSON.parse(store.get("draft") || "null"); return d && typeof d === "object" ? d : null; } catch (e) { return null; } }
+const draftDrop = () => { clearTimeout(drT); drT = 0; store.set("draft", ""); };
+const sentAlready = (n) => !!(ST.me && ST.me.got && ST.me.got.q === n);
+function draftSoon() { clearTimeout(drT); drT = setTimeout(draftKeep, 400); }
+function draftKeep() {
+    clearTimeout(drT); drT = 0;
+    const n = ST.padFor; if (PK.on || !n || !ST.room || !ST.me || !ST.me.nm) return;
+    if (sentAlready(n) && ST.editing !== n) return;   // it's in: nothing left to lose
+    const y = String((typeof n === "string" ? ST.ladAns : ST.answer) || ""), o = pad.work(), it = pad.items(), b = ST.boxSt || null;
+    if (!y.trim() && !o.length && !it.length) { store.set("draft", ""); return; }
+    store.set("draft", JSON.stringify({ who: whoNow(), sid: sidOf(ST.room), day: today(), n, y, o: o.length ? W.encode(o).o : "", it, b, had: sentAlready(n) ? 1 : 0 }));
+}
+const draftMine = (d) => !!d && d.who === whoNow() && d.sid === sidOf(ST.room) && d.day === today();
+/** Put this problem's unsent work back on the pad, and its answer boxes as they were. Returns the answer as text. */
+function draftBack(n) {
+    ST.boxSt = null;
+    const d = PK.on ? null : draftRead(); if (!draftMine(d) || d.n !== n) return "";
+    try { const ops = d.o ? W.decode(d.o) : []; if (ops.length) pad.load(ops, W.strokesAt(ops)); if (Array.isArray(d.it) && d.it.length) pad.setItems(d.it); } catch (e) { /* the answer still comes back */ }
+    ST.boxSt = d.b && typeof d.b === "object" ? d.b : null;
+    return String(d.y || "");
+}
+/** Dec 22: the answer boxes for a problem (kind from the teacher's side: V.answerKind), put back as the student left them.
+    keep(text) runs on every change; the text of a half-filled box is what's in it so far, so nothing typed is lost. */
+function boxFor(kind, was, keep) {
+    const box = answerBox(kind || ""); if (ST.boxSt) box.restore(ST.boxSt); else if (was) box.fill(was);
+    const text = () => {
+        const r = box.read(); if (!r.err) return r.t; if (r.blank) return "";
+        const s = box.state(), j = (a, b, m) => (a || b ? a + m + b : "");
+        return s.mode === "pow" ? j(s.base, s.exp, "^") : s.mode === "sci" ? j(s.base, s.exp, " × 10^") : s.mode === "list" ? s.boxes.filter(Boolean).join(", ") : ((s.neg ? "-" : "") + (s.whole ? s.whole + " " : "") + j(s.top, s.bot, "/")).trim();
+    };
+    const note = () => { ST.boxSt = box.state(); keep(text()); syncKeys(); draftSoon(); };
+    box.el.addEventListener("input", note); box.el.addEventListener("click", note);
+    // The math keys go with the plain box; an inequality has its own signs in the box.
+    const keys = mathKeys(() => box.el.querySelector(".ptext")), syncKeys = () => { keys.hidden = !box.el.querySelector(".ptext") || !!box.el.querySelector(".pasyms"); }; syncKeys();
+    return { box, keys, put(t) { box.fill(t); note(); box.focus(); } };
+}
+/** The teacher moved on: hand in what was there, once. Runs before the page redraws, so the pad still holds the work. */
+function handIn() {
+    const r = ST.room; if (PK.on || !r || !ST.me || !ST.me.nm) return;
+    if (drT) draftKeep();
+    const d = draftRead(); if (!d || d.who !== whoNow()) return;
+    if (!draftMine(d)) { draftDrop(); return; }   // yesterday's, or a session that has ended
+    if (typeof d.n !== "number") { if (!r.lad) draftDrop(); return; }
+    if (r.ci && r.ci.n === d.n) return;           // still open
+    if (ST.sentQ === d.n) { draftDrop(); return; }   // their own Submit is already on its way
+    draftDrop(); if (d.had) return;                // changing an answer the teacher already has: that one stands
+    const go = (img) => {
+        if (!String(d.y).trim() && !img) return; const now = Date.now();
+        setDoc(doc(db, "rooms", ST.code, "p", ST.uid), Object.assign({ at: now, a: { n: now, q: d.n, t: String(d.y).trim().slice(0, 80), w: UNFINISHED } }, img ? { img, iq: d.n, it: now } : {}), { merge: true }).then(() => {
+            logNote(d.n, { y: String(d.y).trim(), uf: 1 }); keptNote();
+        }, () => {});
+    };
+    if (ST.padFor === d.n && $("padhost")) { let img = ""; try { img = pad.shown() ? pad.image() : ""; } catch (e) { img = ""; } go(img); return; }
+    // The page was reloaded after the teacher moved on: draw the kept work on a spare pad, off the screen, for its picture.
+    if (!d.o && !(Array.isArray(d.it) && d.it.length)) { go(""); return; }
+    const host = el("div", "wbpaper ppaper lnspare"), sp = createStudentPad({ grow: true }); host.setAttribute("aria-hidden", "true"); document.body.append(host);
+    try { sp.mount(host); const ops = d.o ? W.decode(d.o) : []; if (ops.length) sp.load(ops, W.strokesAt(ops)); if (d.it && d.it.length) sp.setItems(d.it); } catch (e) { host.remove(); go(""); return; }
+    setTimeout(() => { let img = ""; try { img = sp.shown() ? sp.image() : ""; } catch (e) { img = ""; } host.remove(); go(img); }, 150);
+}
+function keptNote() {
+    const old = document.querySelector(".lnkept"); if (old) old.remove();
+    const b = el("div", "lnkept", "Your teacher moved on. What you had was sent, marked not finished."); b.setAttribute("role", "status");
+    document.body.append(b); setTimeout(() => b.remove(), 6000);
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) draftKeep(); });
+window.addEventListener("pagehide", () => draftKeep());
 
 /* ---------- Today: this period's check-ins, on this tab only ---------- */
 let LOG = [];
@@ -106,12 +202,12 @@ async function join(code) {
         if (!s.exists()) {
             // The class link works every day: with no live notes open yet, wait here and join when the teacher starts.
             if (ST.hadMe || (ST.room && ST.me)) ST.gone = true;
-            ST.room = null; ST.waiting = !ST.gone; draw(true); return;
+            if (wall) wall.stop(); ST.room = null; ST.waiting = !ST.gone; draw(true); return;
         }
         const r = s.data();
         if (r.kind !== "notes") { location.replace("play.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); return; }
         if (ST.gone) { ST.gone = false; ST.me = null; ST.hadMe = false; LOG = []; logSave(); }   // a new session on the same class link
-        ST.room = r; ST.waiting = false; draw();
+        ST.room = r; ST.waiting = false; if (wall) wall.hint(code, r.wall); draw();
     }, () => { ST.busy = false; ST.err = "Couldn't open that code. Check it and try again."; ST.code = ""; stopAll(); draw(true); });
     unsubMe = onSnapshot(doc(db, "rooms", code, "s", ST.uid), (s) => {
         if (!s.exists()) {
@@ -122,13 +218,13 @@ async function join(code) {
         if (d.err) { ST.err = d.err; ST.joining = false; ST.busy = false; draw(true); return; }
         ST.me = d; ST.hadMe = true; ST.joining = false; ST.busy = false; ST.err = "";
         ST.help = !!d.help;
-        if (d.got && d.got.q === ST.sentQ) { ST.sentQ = 0; ST.editing = 0; }
+        if (d.got && d.got.q === ST.sentQ) { ST.sentQ = 0; ST.editing = 0; draftDrop(); }
         if (d.got && d.got.q) logNote(d.got.q, { y: d.got.y || "" });
         if (d.fb && d.fb.q) logNote(d.fb.q, { ok: d.fb.ok === true ? 1 : d.fb.ok === false ? -1 : 0, y: d.fb.y || "", a: d.fb.a || "" });
         draw();
     }, () => {});
 }
-function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
+function stopAll() { if (wall) wall.stop(); if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
 function send(data) {
     if (PK.on) return Promise.resolve(false);   // Student view writes nothing
     return setDoc(doc(db, "rooms", ST.code, "p", ST.uid), Object.assign({ at: Date.now() }, data), { merge: true }).then(() => true).catch((e) => {
@@ -190,7 +286,7 @@ function gate() {
     FG.arm({ key: "ln-" + ST.code + "-" + new Date().toDateString().replace(/ /g, ""), ls: PK.ls, save: (v) => (ST.me && v ? setDoc(doc(db, "rooms", ST.code, "p", ST.uid), { fs: v }, { merge: true }).catch(() => {}) : null) });
 }
 function draw(force) {
-    gate();
+    gate(); handIn();
     const r = ST.room, m = ST.me, ph = phase(), ci = mineCi();
     /* Only what this screen shows. Classmates joining (taken) and the teacher's Next (now) used to rebuild every page: a blink, a jump to the top, and a fresh tool. */
     const nameSt = ph === "name" || ph === "joining";
@@ -372,7 +468,8 @@ function todayList(card) {
         const line = (label, v, cls) => { const p = el("p", "lntirow " + (cls || "")); p.append(el("small", null, label)); p.append(v ? mathEl("b", null, v) : el("b", null, "—")); body.append(p); };
         line("You answered", x.y || "", x.ok === -1 ? "no" : x.ok === 1 ? "yes" : "");
         if (x.ok === -1 && x.a) line("The answer", x.a, "key");
-        if (!x.y) body.append(el("p", "pnote", "You didn't send this one."));
+        if (x.uf) body.append(el("p", "pnote", "Your teacher moved on before you submitted. What you had was sent."));
+        else if (!x.y) body.append(el("p", "pnote", "You didn't send this one."));
         d.append(body); list.append(d);
     });
     wrap.append(list); card.append(wrap);
@@ -419,7 +516,7 @@ function castVote(ci, c) {
 }
 const goLabel = (ci) => ci.wb ? "Send to my teacher" : "Submit";
 function checkView(card, ci) {
-    if (ST.padFor !== ci.n) { pad.clear(); ST.padFor = ci.n; ST.answer = ""; ST.help = false; }
+    if (ST.padFor !== ci.n) { pad.clear(); ST.padFor = ci.n; ST.help = false; ST.answer = draftBack(ci.n); }
     card.classList.add("qview"); document.body.classList.add("qmode");
     const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
     top.append(el("span", "pchip lnchip", ci.wb ? "Whiteboard" : "Check-in " + ci.n));
@@ -428,26 +525,32 @@ function checkView(card, ci) {
     left.append(top, ci.wb ? el("p", "plead lnwbhint", "Your whiteboard. Draw or write on it, then tap Send when your teacher asks.") : mathEl("p", "pq", ci.q));
     if (!ci.wb && ci.q) left.append(esLine(ci.q, (t) => mathEl("p", null, t)));   // Aa > Español: the problem in Spanish too
     const right = el("div", "pqright");
-    const f = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = ci.wb ? "Answer or note (optional)" : "Your answer"; inp.setAttribute("aria-label", ci.wb ? "Answer or note" : "Your answer"); inp.value = ST.answer;
-    inp.oninput = () => { ST.answer = inp.value; };
+    const f = el("form", "pform ans"), bx = ci.wb ? null : boxFor(ci.f, ST.answer, (t) => { ST.answer = t; });
+    let inp = null;
+    if (ci.wb) {   // a blank whiteboard: a plain line for a note
+        inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = "Answer or note (optional)"; inp.setAttribute("aria-label", "Answer or note"); inp.value = ST.answer;
+        inp.oninput = () => { ST.answer = inp.value; draftSoon(); };
+    }
     const go = el("button", "pbtn go", ST.sentQ === ci.n ? "Sending…" : goLabel(ci)); go.type = "submit"; go.id = "goBtn"; go.disabled = ST.sentQ === ci.n;
     f.onsubmit = (e) => {
-        e.preventDefault(); const t = inp.value.trim(), say = (msg) => { ST.err = msg; const n = $("pnote"); if (n) n.textContent = msg; };
+        e.preventDefault(); const say = (msg) => { ST.err = msg; const n = $("pnote"); if (n) n.textContent = msg; };
+        const r = bx ? bx.box.read() : { t: inp.value.trim() }; if (r.err && !r.blank) { say(r.err); return; }
+        const t = r.err ? "" : r.t;
         if (ci.work && !pad.shown()) { say("Show your work on the pad first, then submit."); return; }
-        if (!t && !pad.shown()) { say(ci.wb ? "Draw or write something on the whiteboard first." : "Type your answer or show your work first."); return; }
+        if (!t && !pad.shown()) { say(ci.wb ? "Draw or write something on the whiteboard first." : "Answer it or show your work first."); return; }
         if (ST.sentQ === ci.n) return;
         ST.sentQ = ci.n; ST.err = ""; go.disabled = true; go.textContent = "Sending…";
         const img = pad.image(); pad.sent(); ST.sentImg = img ? { n: ci.n, src: img } : null; send({ a: { n: Date.now(), q: ci.n, t: t.slice(0, 80) }, img, iq: ci.n, it: Date.now() });
         setTimeout(() => { if (ST.sentQ === ci.n) { ST.sentQ = 0; ST.err = "Your teacher's Remote didn't answer. Try Submit again, or tell your teacher."; draw(true); } }, 10000);
     };
-    f.append(inp, go); right.append(f); right.append(mathKeys(inp)); note(right);
+    f.append(bx ? bx.box.el : inp, go); right.append(f); right.append(bx ? bx.keys : mathKeys(() => inp)); note(right);
     qc.append(left, right); top.append(foldBtn(qc));
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(ci.n); host.dataset.tool = ci.tool || "";
     host.append(el("p", "ptag", ci.wb ? "Your whiteboard" : ci.work ? "Show your work here (needed to submit)" : "Show your work here"));
     if (PC.isTool(ci.tool)) {
         // The tool beside the work pad (js/followDuo.js): the student picks the bigger side; on a narrow screen, one at a time.
         const D = toolDuo({ toolName: PC.TOOL_NAMES[ci.tool], tab: ST.tab, big: store.get("big"), onTab: (v) => { ST.tab = v; }, onBig: (v) => store.set("big", v) });
-        mountTool(D.tool, ci.tool, ci.ts, "c" + ci.n + ci.tool, useAnswer);
+        mountTool(D.tool, ci.tool, ci.ts, "c" + ci.n + ci.tool, (t) => { if (bx) bx.put(String(t).slice(0, 80)); });
         card.append(qc); D.duo.append(host); card.append(D.bar, D.duo); pad.mount(host); return;
     }
     floatOn(card, host, qc);
@@ -470,7 +573,7 @@ function foldBtn(qc) {
 const RUNGS = ["On-ramp", "On level", "Stretch"];
 function ladView(card, lad, ld) {
     const key = lad.n + ":" + ld.k;
-    if (ST.padFor !== "L" + key) { pad.clear(); ST.padFor = "L" + key; ST.ladAns = ""; }
+    if (ST.padFor !== "L" + key) { pad.clear(); ST.padFor = "L" + key; ST.ladAns = draftBack(ST.padFor); }
     if (ST.ladBusy && (ST.ladBusy.key !== key || ST.ladBusy.tries !== ld.tries)) ST.ladBusy = null;
     const busy = !!ST.ladBusy;
     card.classList.add("qview", "lnlad"); document.body.classList.add("qmode");
@@ -491,34 +594,34 @@ function ladView(card, lad, ld) {
     left.append(ld.q ? mathEl("p", "pq", ld.q) : el("p", "plead", "Getting your problem…"));
     if (ld.q) left.append(esLine(ld.q, (t) => mathEl("p", null, t)));
     const right = el("div", "pqright");
-    const form = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = "Your answer"; inp.setAttribute("aria-label", "Your answer");
-    inp.value = ST.ladAns || ""; inp.oninput = () => { ST.ladAns = inp.value; };
+    const form = el("form", "pform ans"), bx = boxFor(ld.f, ST.ladAns, (t) => { ST.ladAns = t; });
     const go = el("button", "pbtn go", busy ? "Checking…" : ld.tries ? "Check again" : "Check"); go.type = "submit"; go.disabled = busy || !ld.q;
     form.onsubmit = (e) => {
-        e.preventDefault(); const t = inp.value.trim();
-        if (!t) { ST.err = "Type your answer first."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
+        e.preventDefault(); const r = bx.box.read(), t = r.err ? "" : r.t;
+        if (!t) { ST.err = r.err && !r.blank ? r.err : "Answer it first."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
         if (ST.ladBusy) return;
         ST.err = ""; ST.ladBusy = { key, tries: ld.tries }; go.disabled = true; go.textContent = "Checking…";
         send({ k: { n: Date.now(), to: "lad", g: [lad.n, ld.k, t.slice(0, 80)] } });
         setTimeout(() => { if (ST.ladBusy && ST.ladBusy.key === key) { ST.ladBusy = null; ST.err = "Your teacher's Remote didn't answer. Try Check again."; draw(true); } }, 10000);
     };
-    form.append(inp, go); right.append(form, mathKeys(inp)); note(right);
+    form.append(bx.box.el, go); right.append(form, bx.keys); note(right);
     qc.append(left, right); top.append(foldBtn(qc));
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.append(el("p", "ptag", "Work it out here"));
     floatOn(card, host, qc);
-    if (ld.q && !busy) setTimeout(() => { if (document.activeElement === document.body || !document.activeElement) inp.focus(); }, 0);
+    if (ld.q && !busy) setTimeout(() => { if (document.activeElement === document.body || !document.activeElement) bx.box.focus({ preventScroll: true }); }, 0);
 }
 /** Keys for what a Chromebook keyboard can't type easily. They go in at the cursor, and the box keeps focus. */
 const MATH_KEYS = [["−", "−"], ["²", "²"], ["³", "³"], ["√", "√"], ["π", "π"], ["/", "/"], ["(", "("], [")", ")"], ["≤", "≤"], ["≥", "≥"], ["°", "°"]];
-function mathKeys(inp) {
+function mathKeys(get) {
     const row = el("div", "lnkeys"); row.setAttribute("aria-label", "Math keys");
     MATH_KEYS.forEach(([t, v]) => {
         const b = btn("lnkey", t); b.setAttribute("aria-label", "Type " + t); b.tabIndex = -1;
         b.addEventListener("pointerdown", (e) => e.preventDefault());   // keep the answer box focused (and the phone keyboard up)
         b.onclick = () => {
+            const inp = get(); if (!inp) return;
             const a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, z = inp.selectionEnd != null ? inp.selectionEnd : a;
             const nv = (inp.value.slice(0, a) + v + inp.value.slice(z)).slice(0, inp.maxLength > 0 ? inp.maxLength : 80);
-            inp.value = nv; ST.answer = nv; const at = Math.min(a + v.length, nv.length);
+            inp.value = nv; inp.dispatchEvent(new Event("input", { bubbles: true })); const at = Math.min(a + v.length, nv.length);
             try { inp.setSelectionRange(at, at); } catch (e) { /* ok */ }
             inp.focus();
         };
@@ -530,11 +633,9 @@ function mathKeys(inp) {
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=35"); manip = import("./manipPanels.js?v=32").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=36"); manip = import("./manipPanels.js?v=33").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
-/** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */
-function useAnswer(t) { const i = document.querySelector(".pform.ans .ptext"); if (!i) return; i.value = String(t).slice(0, 80); ST.answer = i.value; i.focus(); }
 /** Put tool k in host. The student's copy hides the answer until they guess it (predict, then check). */
 function mountTool(host, k, ts, key, use) {
     if (TOOL && TOOL.key === key) { host.append(TOOL.box); return; }

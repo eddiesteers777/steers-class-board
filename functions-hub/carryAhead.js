@@ -17,7 +17,7 @@
 
    Who may ask: any signed-in Chromebook (a student's guest sign-in) that has picked a name on the code.
    Reads per ask: the public doc, her entry, the period's entries on the code (one per Chromebook), the board work of
-   each of her other Chromebooks, and this Chromebook's notes doc. Writes: at most one (her notes doc).
+   each of her other Chromebooks, their feedback docs, and this Chromebook's notes doc. Writes: at most one (her notes doc).
 ========================================== */
 import * as K from "./core.js";
 import { namesFrom } from "./fixAhead.js";
@@ -57,16 +57,29 @@ export function makeCarry(store, opts) {
         if (ids.length < 2) return { st: "one" };
         const mine = ent.filter((e) => ids.includes(e.id));
 
-        // her other Chromebooks' saved board work (the page watches these; here, one read each)
+        // her other Chromebooks' saved board work and teacher feedback
         const others = ids.filter((id) => id !== uid), wd = new Map();
-        (await Promise.all(others.map((id) => store.get("asg/" + code + "/w/" + id)))).forEach((w, j) => wd.set(others[j], w));
+        const [wDocs, fDocs] = await Promise.all([
+            Promise.all(others.map((id) => store.get("asg/" + code + "/w/" + id))),
+            Promise.all(others.map((id) => store.get("asg/" + code + "/f/" + id))),
+        ]);
+        wDocs.forEach((w, j) => wd.set(others[j], w));
         // the key her page checks against (the spot she picked there), as the teacher's page writes it
         const sk = Number.isInteger(me.sni) ? per + "|#" + me.sni : row.key;
         const cy = Object.assign({ key: sk }, CY.carryFor(mine, uid, (x) => wd.get(x) || null));
 
         const fp = "asg/" + code + "/f/" + uid, have = await store.get(fp);
-        if (have && sameCy(have.cy, cy)) return { st: "ok", n: others.length, sent: 0 };
-        await store.merge(fp, { cy: JSON.parse(JSON.stringify(Object.assign(cy, { at: now() }))) });
+        const m = {};
+        fDocs.forEach((x) => Object.entries((x && x.m) || {}).forEach(([k, v]) => { if (v && (!m[k] || (+v.at || 0) > (+m[k].at || 0))) m[k] = v; }));
+        const sb = {};
+        Object.entries(C.mergeSb(fDocs)).forEach(([k, v]) => { sb[k] = Object.assign({}, v, { off: v.off ? 1 : 0 }); });
+        const stale = (cur, want) => Object.fromEntries(Object.entries(want).filter(([k, v]) => !cur || !cur[k] || (+cur[k].at || 0) < (+v.at || 0)));
+        const mAdd = stale(have && have.m, m), sbAdd = stale(have && have.sb, sb), patch = {};
+        if (!have || !sameCy(have.cy, cy)) patch.cy = JSON.parse(JSON.stringify(Object.assign(cy, { at: now() })));
+        if (Object.keys(mAdd).length) patch.m = mAdd;
+        if (Object.keys(sbAdd).length) patch.sb = sbAdd;
+        if (!Object.keys(patch).length) return { st: "ok", n: others.length, sent: 0 };
+        await store.merge(fp, patch);
         return { st: "ok", n: others.length, sent: 1 };
     };
 }

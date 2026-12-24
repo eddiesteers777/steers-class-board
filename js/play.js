@@ -11,37 +11,41 @@
 ========================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
 import { firebaseConfig } from "./firebaseConfig.js?v=3";
-import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { signInAnonymously, onAuthStateChanged, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { startAuth } from "./authKeep.js?v=2";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=79";
+import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import { createMathPad } from "./mathPad.js?v=2";
-import { wbIcon } from "./wbIcons.js?v=2";
-import { drawInk } from "./inkSmooth.js?v=1";
+import { mountBuddyLobby } from "./buddyLobby.js?v=7";   // Dec 18: the class waiting room (walk around before the game)
+import { makeWallSend } from "./wallSend.js?v=3";   // Dec 22 (phase 4, step 3): the teacher's live wall of whiteboards
+import { createStudentPad } from "./studentPad.js?v=10";   // Dec 22: the same whiteboard as assignments and Live notes
 import { withFigures } from "./figures.js?v=4";
-import * as RA from "./readAloud.js?v=4";
+import { makeSfx, answerBox, calm, confetti, toast, ordinal, fitQ } from "./playKit.js?v=3";   // Dec 23: shared with the Arcade's own-pace games (js/soloPage.js)
+import * as RA from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
+import * as MP from "./modePlay.js?v=3";   // Dec 21: the other game modes (Island Grab, Kraken, Reef Builder, Deep or Done) on this screen
 PK.mark();
-import { inkStats } from "./padWork.js?v=3";
+import { inkStats } from "./padWork.js?v=5";
 import { inkCode } from "./guessFlags.js?v=1";   // Dec 14: what was on the pad, as three numbers, for the teacher's "Check this kid" flags
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
 const app = initializeApp(...PK.appArgs(firebaseConfig));
+RA.hdVoice(app);   // Dec 16: Google's HD read-aloud voice (functions-voice/), see js/readAloud.js
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (seen 2026-11-07 and in the
 // first live test, 2026-11-17: the first question took about 30 seconds). Those devices use plain requests.
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
-const auth = getAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
+const auth = startAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing with the emulators only
     try {
         if (new URLSearchParams(location.search).has("emu")) sessionStorage.setItem("anchorboard-emu", "1");
         if (sessionStorage.getItem("anchorboard-emu")) { connectFirestoreEmulator(db, "127.0.0.1", 8080); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
     } catch (e) { /* storage blocked */ }
 }
-setPersistence(auth, browserLocalPersistence).catch(() => {});   // Student view: the same storage as the site's own sign-in (js/firebase.js), so the teacher stays signed in
+// Student view: the same storage as the site's own sign-in (js/firebase.js), so the teacher stays signed in
 
 /* Dec 1: a game can live in the Realtime Database (js/roomsRt.js), which counts no reads on the free plan; the Remote
    picks it when the site has one. A code is looked up there first, then in Firestore as before. Same shapes either way:
@@ -70,6 +74,19 @@ function listenTo(kind, code, uid, next, err) {
     }
     return onSnapshot(kind === "room" ? doc(db, "rooms", code) : doc(db, "rooms", code, "s", uid), next, err || (() => {}));
 }
+/** Dec 21: the class scoreboard (rooms/{code}/v), which Wickwood's map follows (js/wickPlay.js). Returns stop. */
+function hearBoard(next) {
+    if (ST.be !== "rt") return null; let un = null, stopped = false, tries = 0, timer = 0; const code = ST.code;
+    /* Dec 22: a sign-in that blinked ends this listening too (see rejoin), so it starts again, slower each time */
+    const hear = () => rtdb().then((d) => { if (stopped || !d) return; un = RD.onValue(RD.ref(d, "rooms/" + code + "/v"), (s) => { tries = 0; const x = jsonSnap(s.val()); if (x.exists()) next(x.data()); }, () => { un = null; if (!stopped && tries++ < 8) timer = setTimeout(hear, 1500 * tries); }); });
+    hear(); return () => { stopped = true; clearTimeout(timer); if (un) un(); };
+}
+/** Dec 22: how far this device's clock is from the database's, in ms: next(offset). Returns stop. */
+function hearClock(next) {
+    if (ST.be !== "rt") return null; let un = null, stopped = false;
+    rtdb().then((d) => { if (stopped || !d) return; un = RD.onValue(RD.ref(d, ".info/serverTimeOffset"), (s) => next(Math.round(+s.val() || 0)), () => {}); });
+    return () => { stopped = true; if (un) un(); };
+}
 /** Add these fields to my own entry (merged). */
 async function writeMine(data) {
     if (PK.on) return;   // Student view writes nothing
@@ -78,6 +95,50 @@ async function writeMine(data) {
 }
 
 const $ = (id) => document.getElementById(id);
+/* Dec 18 (Eddie: "Build the preview"): the class waiting room. Kids walk their characters around one room until the
+   teacher starts. Realtime Database rooms only; names come from rooms/{code}/roster (the Remote writes it), my spot is
+   rooms/{code}/l/{me} (one write per tap). Kept running across redraws; stopped when the waiting room ends. */
+let LB = null, LBk = "";
+function lobbyNet(code, uid) {
+    let leave = null, spot0 = null, un = null, was = false;
+    /** Dec 21: after a Wi-Fi drop the server has already taken my character off (onDisconnect) and forgotten to do it
+        again. When the link is back: ask it to again, and put me where I was. Before, I was gone until I tapped. */
+    function backOn(d, r) {
+        if (un) return;
+        un = RD.onValue(RD.ref(d, ".info/connected"), (s) => {
+            const on = s.val() === true; if (on && was && spot0) { leave = RD.onDisconnect(r); leave.remove().catch(() => {}); RD.set(r, spot0).catch(() => {}); }
+            if (on) was = true;
+        });
+    }
+    return {
+        watch(kind, put, gone, fail) {
+            let un = [], stopped = false;
+            rtdb().then((d) => {
+                if (stopped || !d) return;
+                const r = RD.ref(d, "rooms/" + code + "/" + kind), up = (s) => put(s.key, s.val());
+                un = [RD.onChildAdded(r, up, () => fail()), RD.onChildChanged(r, up, () => {}), RD.onChildRemoved(r, (s) => gone(s.key), () => {})];
+            });
+            return () => { stopped = true; un.forEach((f) => f()); };
+        },
+        async put(spot) {
+            const d = await rtdb(), r = RD.ref(d, "rooms/" + code + "/l/" + uid);
+            if (!leave) { leave = RD.onDisconnect(r); leave.remove().catch(() => {}); }
+            spot0 = spot; backOn(d, r);
+            return RD.set(r, spot);
+        },
+        async drop() { spot0 = null; if (un) { un(); un = null; } const d = await rtdb(); if (leave) leave.cancel().catch(() => {}); return RD.remove(RD.ref(d, "rooms/" + code + "/l/" + uid)); },
+    };
+}
+/** The waiting room's element, made once per game; null where it can't run (a Firestore game, Student view). */
+function classRoom(m, onLook) {
+    if (ST.be !== "rt" || PK.on || !ST.uid || !ST.code) return null;
+    const k = ST.code + "|" + ST.uid;
+    if (LB && LBk !== k) stopLobby();
+    if (!LB) { LBk = k; LB = mountBuddyLobby({ meId: ST.uid, myName: m.nm, look: myLook(m), net: lobbyNet(ST.code, ST.uid), onLook }); }
+    else LB.setLook(myLook(m));
+    return LB.el;
+}
+function stopLobby() { if (LB) { LB.stop(); LB = null; LBk = ""; } }
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // Phase 6b: a graph or number line in a question is drawn
@@ -130,43 +191,16 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=2").then((m) => {
-        m.mountArenaPlay({ ST, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA });
+    import("./arenaPlay.js?v=21").then((m) => {
+        m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard, clock: hearClock, pad, fitQ });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
 }
 
 /* ---------- sound: short tones made right here (no sound files) ---------- */
 // The teacher can switch sound off for the whole game; each student can mute their own (kept on this device).
-let AC = null;
 const soundOn = () => store.get("mute") !== "1" && !(ST.room && ST.room.snd === false);
-const SOUNDS = {   // [frequency, start s, length s, wave, volume, slide to]
-    right: [[660, 0, .12], [880, .1, .2]],
-    streak: [[660, 0, .1], [880, .08, .1], [1175, .16, .26]],
-    miss: [[330, 0, .26, "triangle", .1, 220]],
-    box: [[1047, 0, .08], [1319, .07, .08], [1568, .14, .08], [2093, .21, .24]],
-    crack: [[523, 0, .12, "square", .05], [659, .11, .12, "square", .05], [784, .22, .12, "square", .05], [1047, .33, .4, "square", .06]],
-    hit: [[440, 0, .45, "sawtooth", .05, 130]],
-    bonus: [[220, 0, .35, "square", .04, 880], [880, .36, .18, "square", .04]],
-    start: [[523, 0, .12], [784, .12, .22]],
-    win: [[523, 0, .14], [659, .14, .14], [784, .28, .14], [1047, .42, .5]],
-    tap: [[880, 0, .06, "sine", .06]],
-};
-function sfx(k) {
-    if (!soundOn() || !SOUNDS[k]) return;
-    try {
-        AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume();
-        const t = AC.currentTime + 0.01;
-        SOUNDS[k].forEach(([f, at, len, wave, vol, to]) => {
-            const o = AC.createOscillator(), g = AC.createGain(); o.type = wave || "sine"; o.frequency.setValueAtTime(f, t + at);
-            if (to) o.frequency.exponentialRampToValueAtTime(to, t + at + len);
-            g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
-            o.connect(g).connect(AC.destination); o.start(t + at); o.stop(t + at + len + 0.03);
-        });
-    } catch (e) { /* no sound on this device */ }
-}
-// Browsers only allow sound after a tap, so wake the sound up on the first one.
-document.addEventListener("pointerdown", () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { /* ok */ } }, { once: true });
+const sfx = makeSfx(soundOn);
 
 /* ---------- vault skins ---------- */
 /** The skin this student's vault wears: their pick on this device, else what the teacher's screen has, kept to the ones they've unlocked. */
@@ -186,8 +220,16 @@ async function signIn() {
     if (auth.currentUser) return auth.currentUser.uid;
     const c = await signInAnonymously(auth); return c.user.uid;
 }
-async function join(code) {
-    ST.err = ""; ST.busy = true; draw();
+/** Dec 22: listen to the same game again, as the same guest, with this screen left as it is. */
+async function rejoin(code) {
+    for (let i = 0; i < 20 && !(auth.currentUser && auth.currentUser.uid === ST.uid); i++) await new Promise((r) => setTimeout(r, 250));
+    if (ST.code !== code) return;
+    if (LB) { stopLobby(); sig = ""; }   // the waiting room stopped hearing the class too: it opens again with the next news
+    if (auth.currentUser && auth.currentUser.uid === ST.uid) return join(code, true);
+    ST.step = "code"; ST.pick = null; ST.view = "q"; ST.sentQ = -1; ST.sentK = 0; join(code);   // another guest now: pick the name again
+}
+async function join(code, same) {
+    if (!same) { ST.err = ""; ST.busy = true; draw(); }
     try { ST.uid = await signIn(); }
     catch (e) {
         ST.busy = false;
@@ -195,13 +237,12 @@ async function join(code) {
         draw(); return;
     }
     if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe();
-    ST.code = code; ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false;
-    ST.be = await whereIs(code);
+    ST.code = code; if (!same) { ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false; ST.hk = 0; MP.reset(); ST.be = await whereIs(code); }
     if (ST.code !== code) return;   // another code was typed meanwhile
     unsubRoom = listenTo("room", code, ST.uid, (s) => {
         ST.busy = false;
         if (!s.exists()) {
-            if (ST.room) { ST.roomGone = true; draw(); return; }
+            if (ST.room) { ST.roomGone = true; if (wall) wall.stop(); draw(); return; }
             // Not a game: it may be an assignment code (do.html), so one join page works for both.
             /* Dec 12 (Eddie: "All 7", one student address): /join takes every code. A game first, then an assignment,
                then a Fact Blitz check (fact.html), then a scan space (scan.html). Each page's own address still works. */
@@ -218,7 +259,7 @@ async function join(code) {
         }
         if (s.data().kind === "notes") { stopAll(); location.replace("follow.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); return; }   // a Live notes code (js/follow.js)
         if (s.data().kind === "tot") { stopAll(); location.replace("vote.html?code=" + code); return; }   // Dec 12: a This or That vote (js/votePage.js)
-        const was = ST.room; ST.room = s.data(); store.set("code", code);
+        const was = ST.room; ST.room = s.data(); store.set("code", code); if (wall && ST.be === "rt") wall.hint(code, ST.room.wall);
         const bn = +ST.room.bonus || 0;
         if (was && bn > Date.now() && bn !== ST.lastBonus) sfx("bonus");
         ST.lastBonus = bn;
@@ -226,7 +267,12 @@ async function join(code) {
         if (!ST.me && ST.room.status === "done") { ST.err = "That game has ended."; ST.step = "code"; ST.code = ""; stopAll(); }
         else if (ST.step === "code") ST.step = "name";
         draw();
-    }, () => { ST.busy = false; ST.err = "Couldn't open that game. Check the code."; ST.step = "code"; ST.code = ""; stopAll(); draw(); });
+    }, () => {
+        /* Dec 22: opening this page in a second tab can sign the first one out for a moment (the sign-in is moved between
+           the browser's two stores), which ends its listening. A student in a game is put straight back, up to 5 times. */
+        clearTimeout(ST.agT); if (ST.hadMe && ST.code === code && (ST.again = (+ST.again || 0) + 1) <= 5) { setTimeout(() => { if (ST.code === code) rejoin(code); }, 700 * ST.again); return; }
+        ST.busy = false; ST.err = "Couldn't open that game. Check the code."; ST.step = "code"; ST.code = ""; stopAll(); draw();
+    });
     unsubMe = listenTo("me", code, ST.uid, (s) => {
         if (!s.exists()) {
             // Closing the room deletes this first and the room a moment later, so wait before saying the name was freed.
@@ -234,11 +280,16 @@ async function join(code) {
             return;
         }
         const d = s.data();
+        // Dec 24: Live Arena says which Remote sent this (hk goes up each time another one takes over). A Chromebook that slept through a
+        // takeover can still send the last thing it was saving when it wakes; that is older than what is on this screen.
+        if (d.hk) { if (d.hk < (ST.hk || 0)) return; ST.hk = d.hk; }
         if (d.err) { ST.err = d.err; ST.step = "name"; ST.pick = null; ST.busy = false; draw(); return; }
+        if (ST.pick && ST.pick.tp && d.nm && !ST.tpGone) { ST.tpGone = true; writeMine({ tp: null }).catch(() => {}); }   // Dec 18: the teacher is in; the PIN leaves the join entry
         // Dec 1 audit: Send it back and the exit ticket open on their question, not behind an old screen (a cracked vault,
         // a hack result, their last answer's result with a Hack button).
         { const ph = d.status + (d.exit ? "x" : "") + (d.redo ? "r" : ""); if (ST.phase && ph !== ST.phase && (d.exit || d.redo)) { ST.view = "q"; ST.sentQ = -1; ST.sentK = 0; ST.err = ""; if (d.hit) ST.seenHit = d.hit.at; } ST.phase = ph; }
-        ST.me = d; ST.hadMe = true; ST.busy = false; ST.err = ""; remember(d);
+        if (ST.again) { clearTimeout(ST.agT); ST.agT = setTimeout(() => { ST.again = 0; }, 30000); }   // back and steady
+        ST.me = d; ST.hadMe = true; ST.busy = false; ST.err = ""; remember(d); MP.onMe(d);
         if (ST.skinsSeen == null) ST.skinsSeen = V.skinsOpen(d.top);
         if (d.hit && d.hit.at > ST.seenHit && d.need) { ST.view = "hit"; }
         /* Student view (watching): the answer result is a screen the student's own page opens when its answer comes back.
@@ -265,7 +316,7 @@ async function join(code) {
         draw();
     }, () => {});
 }
-function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
+function stopAll() { if (wall) wall.stop(); if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
 function send(data) {
     if (data && data.a) { ST.sentN = +data.a.n; ST.nkMsg = null; }
     return writeMine(Object.assign({ at: Date.now() }, data)).catch((e) => {
@@ -275,7 +326,7 @@ function send(data) {
     }).catch((e) => {
         ST.busy = false; ST.sentQ = -1; ST.sentK = 0;
         ST.err = (e && e.code) === "permission-denied" ? "The game isn't taking answers right now." : "That didn't send. Check the Wi-Fi and try again.";
-        draw();
+        draw(); return false;
     });
 }
 
@@ -302,150 +353,43 @@ function cleanRead(raw) {
 }
 
 /* ---------- the work pad ----------
-   The same canvas-first whiteboard as the board: paper across most of the screen, a floating
-   tool rail, and the math tools (js/mathPad.js) on a layer under the ink. */
-const pad = (() => {
-    const W = 1000, PENS = { ink: ["#14213D", "Navy"], blue: ["#1552D6", "Blue"], red: ["#C62828", "Red"], green: ["#1B7F3B", "Green"] }, SIZES = [3, 6, 11];
-    let H = 600, strokes = [], items = [], hist = [], host = null, canvas = null, ctx = null, mp = null, cur = null, ro = null;
-    let tool = "pen", pen = "ink", size = 1, dirty = false, sentAt = 0;
-    // The teacher's work, sent with a question that was gone over (Send it back): a picture under the student's ink.
-    // bg = { k, src, img, box: [x, y, w, h] in pad units }. The eraser and Clear only touch the student's own work.
-    let bg = null, bgEl = null;
-    function placeBg() {
-        if (!bgEl) return; if (!bg || !host) { bgEl.remove(); return; }
-        const [x, y, w, h] = bg.box; Object.assign(bgEl.style, { left: x / W * 100 + "%", top: y / H * 100 + "%", width: w / W * 100 + "%", height: h / H * 100 + "%" });
-        if (!bgEl.isConnected) { const cv = host.querySelector(".padcv"); host.insertBefore(bgEl, cv || null); }
-    }
-    function setBg(rw) {
-        if (!rw || !rw.img) { if (bg) { bg = null; placeBg(); } return; }
-        if (bg && bg.k === rw.k) { placeBg(); return; }
-        // Fit it in the top left, past the tool rail, about as wide as it was on the board, leaving room to keep working.
-        const ar = (+rw.w || 1) / (+rw.h || 1), maxW = W - 110, maxH = H * 0.7;
-        let w = Math.min(maxW, Math.max(120, (+rw.fw || 0.5) * W)), h = w / ar; if (h > maxH) { h = maxH; w = h * ar; }
-        const img = new Image(); img.src = rw.img; img.alt = "";
-        bg = { k: rw.k, src: rw.img, img, box: [96, 14, Math.round(w), Math.round(h)] };
-        bgEl = el("img", "padbg"); bgEl.src = rw.img; bgEl.alt = "Your teacher's work"; bgEl.draggable = false; placeBg();
-    }
-    function paint() {
-        if (!ctx) return; ctx.clearRect(0, 0, W, H); ctx.lineCap = ctx.lineJoin = "round";
-        strokes.forEach((s) => {
-            ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over"; ctx.globalAlpha = s.h ? 0.35 : 1;
-            ctx.setLineDash(s.ring ? [14, 10] : []);
-            if (s.ring) { ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.beginPath(); s.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); return; }   // a dashed ring stays as it was
-            drawInk(ctx, { pts: s.p, w: s.w, kind: s.e ? "eraser" : s.h ? "hi" : "pen", done: s !== cur, color: s.c, key: s, sig: W + "x" + H + "|" + s.p.length });   // Dec 8: smooth ink (js/inkSmooth.js)
-        });
-        ctx.setLineDash([]); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
-    }
-    const at = (e) => { const r = canvas.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * W / r.width), Math.round((e.clientY - r.top) * H / r.height)]; };
-    const snap = () => { hist.push(JSON.stringify({ strokes, items: mp ? mp.items() : items })); if (hist.length > 60) hist.shift(); };
-    const saved = () => { if (mp) items = mp.items(); dirty = true; };
-    function undo() { const last = hist.pop(); if (!last) return; const d = JSON.parse(last); strokes = d.strokes || []; items = d.items || []; if (mp) mp.setItems(items); dirty = true; paint(); }
-    /** The paper's shape follows the screen: the width is always 1000, the height follows. */
-    function fit() {
-        if (!host || !host.isConnected) return; const r = host.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
-        const h = Math.max(200, Math.round(W * r.height / r.width)); if (h !== H || canvas.height !== h) { H = h; canvas.height = H; paint(); placeBg(); }
-        if (mp) mp.resize();
-    }
-    function rail() {
-        const t = el("div", "wbrail"); t.id = "padrail"; t.setAttribute("role", "toolbar"); t.setAttribute("aria-label", "Work pad tools");
-        const moving = !!(mp && mp.on);
-        const b = (name, label, on, fn, cls) => { const x = el("button", "rb" + (cls ? " " + cls : "")); x.type = "button"; x.innerHTML = wbIcon(name); x.title = label; x.setAttribute("aria-label", label); if (on != null) x.setAttribute("aria-pressed", String(on)); x.onclick = fn; t.append(x); return x; };
-        const pick = (k) => () => { tool = k; if (mp) mp.setOn(false); retool(); };
-        b("pen", "Pen", !moving && tool === "pen", pick("pen"));
-        b("hi", "Highlighter", !moving && tool === "hi", pick("hi"));
-        b("eraser", "Eraser", !moving && tool === "eraser", pick("eraser"));
-        b("move", "Move the math tools", moving, () => { if (mp) mp.setOn(!mp.on); retool(); });
-        if (CAN_READ) b("circle", "Circle your answer to put it in the answer box", !moving && tool === "circle", pick("circle"), "prb-circle" + (tool === "circle" && !moving ? " on" : ""));
-        t.append(el("i", "rsep"));
-        const sw = el("div", "rsw");
-        Object.keys(PENS).forEach((k) => { const x = el("button", "sw"); x.type = "button"; x.style.background = PENS[k][0]; x.title = PENS[k][1] + " pen"; x.setAttribute("aria-label", x.title); x.setAttribute("aria-pressed", String(pen === k)); x.onclick = () => { pen = k; if (tool !== "pen") tool = "pen"; if (mp) mp.setOn(false); retool(); }; sw.append(x); });
-        t.append(sw);
-        const sz = el("button", "rb size"); sz.type = "button"; sz.title = ["Thin", "Medium", "Thick"][size] + " line (tap to change)"; sz.setAttribute("aria-label", sz.title);
-        const dot = el("i"); dot.style.width = dot.style.height = [0.35, 0.6, 0.9][size] + "em"; dot.style.background = tool === "hi" ? "#F2B33D" : pen === "ink" ? "#F4F7FB" : PENS[pen][0]; sz.append(dot);
-        sz.onclick = () => { size = (size + 1) % 3; retool(); }; t.append(sz);
-        t.append(el("i", "rsep"));
-        b("math", "Add a math tool", null, () => { if (mp) mp.openMenu(); }, "amber");
-        b("undo", "Undo", null, undo);
-        b("trash", "Clear the pad", null, () => { if (!strokes.length && !(mp && mp.items().length)) return; snap(); strokes = []; items = []; if (mp) mp.clear(); dirty = true; paint(); });
-        return t;
-    }
-    function retool() { const old = $("padrail"); if (old) old.replaceWith(rail()); }
-    /* Circle your answer: the pen strokes inside the loop are read as handwriting (the browser's own
-       handwriting reader, which Chromebooks have) and the result goes into the answer box. The loop
-       stays on the pad as a dashed ring so the teacher can see what was circled. */
-    async function circled(ring) {
-        const poly = ring.p; strokes = strokes.filter((s) => !s.ring || s === ring);
-        if (poly.length < 6) { strokes = strokes.filter((s) => s !== ring); paint(); return; }
-        const inside = ([x, y]) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
-        const picked = strokes.filter((s) => !s.ring && !s.e && !s.h && s.p.filter(inside).length >= s.p.length * 0.6);
-        dirty = true; paint();
-        if (!picked.length) { padMsg("Circle the answer you wrote with the pen."); return; }
-        padMsg("Reading your answer…");
-        let text = "";
-        try { text = await readInk(picked); } catch (e) { text = ""; }
-        if (!text) { padMsg("Couldn't read that. Write it a little bigger, or type it in the box."); return; }
-        if (ST.box) ST.box.fill(text);
-        padMsg("Put " + text + " in the answer box. Check it, then Submit.");
-    }
-    function padMsg(t) {
-        if (!host) return; let m = host.querySelector(".pcirclemsg");
-        if (!m) { m = el("div", "pcirclemsg"); m.setAttribute("role", "status"); host.append(m); }
-        m.textContent = t; clearTimeout(padMsg.t); padMsg.t = setTimeout(() => m.remove(), 4500);
-    }
-    function mount(h) {
-        host = h; canvas = el("canvas", "padcv"); canvas.width = W; canvas.height = H; canvas.setAttribute("aria-label", "Work pad. Draw your work here."); ctx = canvas.getContext("2d");
-        host.append(canvas);
-        canvas.onpointerdown = (e) => {
-            if (e.button) return; e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
-            if (mp) mp.closeMenu();
-            if (tool === "circle") { cur = { ring: 1, c: "#F2B33D", w: 4, p: [at(e)] }; strokes.push(cur); paint(); return; }
-            snap();
-            cur = tool === "eraser" ? { e: 1, c: "#000", w: [18, 32, 56][size], p: [at(e)] } : tool === "hi" ? { h: 1, c: "#F2B33D", w: [14, 22, 34][size], p: [at(e)] } : { c: PENS[pen][0], w: SIZES[size], p: [at(e)] };
-            strokes.push(cur); paint();
-        };
-        canvas.onpointermove = (e) => { if (!cur) return; e.preventDefault(); const p = at(e), l = cur.p[cur.p.length - 1]; if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) > 2) { cur.p.push(p); paint(); } };
-        canvas.onpointerup = canvas.onpointercancel = () => {
-            if (!cur) return;
-            if (cur.ring) { const ring = cur; cur = null; circled(ring); return; }
-            cur = null; dirty = true; paint();
-        };
-        mp = createMathPad(host, canvas, { change: snap, commit: saved, onMode: () => retool() });
-        mp.setItems(items); host.append(rail());
-        if (ro) ro.disconnect();
-        if (window.ResizeObserver) { ro = new ResizeObserver(() => fit()); ro.observe(host); }
-        if (bgEl) bgEl.remove(); placeBg();
-        requestAnimationFrame(fit); paint();
-    }
-    /** A picture of the work for the teacher: the math tools under the ink, on white. */
-    function image() {
-        if (!strokes.length && !(mp ? mp.items() : items).length && !bg) return "";
-        const c = document.createElement("canvas"); c.width = 640; c.height = Math.round(640 * H / W); const x = c.getContext("2d");
-        x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
-        if (bg && bg.img.complete && bg.img.naturalWidth) { const [bx, by, bw, bh] = bg.box, sx = c.width / W, sy = c.height / H; try { x.drawImage(bg.img, bx * sx, by * sy, bw * sx, bh * sy); } catch (e) { /* the picture didn't load: send the student's own work */ } }
-        if (mp && mp.el.width) x.drawImage(mp.el, 0, 0, c.width, c.height);
-        x.drawImage(canvas, 0, 0, c.width, c.height);
-        let url = c.toDataURL("image/png"); if (url.length > 380000) url = c.toDataURL("image/jpeg", 0.7);
-        return url.length > 395000 ? c.toDataURL("image/jpeg", 0.45) : url;
-    }
-    return {
-        mount, image, setBg,
-        clear() { strokes = []; items = []; hist = []; dirty = false; bg = null; placeBg(); if (mp) mp.clear(); paint(); },
-        dirty: () => dirty, sent() { dirty = false; sentAt = Date.now(); }, sentAt: () => sentAt, has: () => strokes.length > 0,
-        /** Real work on the pad: pen strokes (not eraser) adding up to more than a quick tap, or math typed in a text box. */
-        shown() { return this.len() >= 60; },
-        /** Dec 14: the pad as three numbers (real marks, scribbles, strokes) for the teacher's "Check this kid" flags (js/guessFlags.js). */
-        inkCode() {
-            try { return inkCode(inkStats(strokes.filter((s) => !s.e && !s.h && !s.ring && Array.isArray(s.p)).map((s) => s.p), (mp ? mp.items() : items).filter((it) => it.k === "text").map((it) => String(it.txt || "")))); } catch (e) { return ""; }
-        },
-        /** How much work is on the pad: pen length in pad units, plus 40 for each character typed in a text box. */
-        len() {
-            let len = 0;
-            strokes.forEach((s) => { if (s.e || s.ring) return; for (let i = 1; i < s.p.length; i++) len += Math.hypot(s.p[i][0] - s.p[i - 1][0], s.p[i][1] - s.p[i - 1][1]); });
-            (mp ? mp.items() : items).forEach((it) => { if (it.k === "text") len += 40 * String(it.txt || "").replace(/\s/g, "").length; });
-            return len;
-        }
-    };
-})();
+   Dec 22 (one whiteboard everywhere): the same pad as assignments and Live notes (js/studentPad.js), with what a game
+   needs on top: circling an answer to read it, and the pad as numbers for the "Check this kid" flags. */
+const pad = createStudentPad({ grow: true, circle: CAN_READ ? circled : null });
+/** Real work on the pad: pen strokes (not eraser) adding up to more than a quick tap, or math typed in a text box. */
+const padShown = () => pad.len() >= 60;
+/** Dec 14: the pad as three numbers (real marks, scribbles, strokes) for the teacher's "Check this kid" flags (js/guessFlags.js). */
+function padInk() { try { const k = pad.ink(); return inkCode(inkStats(k.strokes, k.texts)); } catch (e) { return ""; } }
+/* Circle your answer: the pen strokes inside the loop are read as handwriting (the browser's own
+   handwriting reader, which Chromebooks have) and the result goes into the answer box. The loop
+   stays on the pad as a dashed ring so the teacher can see what was circled. */
+async function circled(picked) {
+    if (!picked.length) { padMsg("Circle the answer you wrote with the pen."); return; }
+    padMsg("Reading your answer…");
+    let text = "";
+    try { text = await readInk(picked); } catch (e) { text = ""; }
+    if (!text) { padMsg("Couldn't read that. Write it a little bigger, or type it in the box."); return; }
+    if (ST.box) ST.box.fill(text);
+    padMsg("Put " + text + " in the answer box. Check it, then Submit.");
+}
+function padMsg(t) {
+    const host = $("padhost"); if (!host) return; let m = host.querySelector(".pcirclemsg");
+    if (!m) { m = el("div", "pcirclemsg"); m.setAttribute("role", "status"); host.append(m); }
+    m.textContent = t; clearTimeout(padMsg.t); padMsg.t = setTimeout(() => m.remove(), 4500);
+}
+/* ---------- the live wall (Dec 22, phase 4, step 3) ----------
+   While the teacher has the wall open (rooms/{code}.wall), this question's new pen lines go to it as the student writes
+   (js/wallSend.js), over the connection the game already has. It took the place of sending the whole pad as a picture
+   every 5 seconds (ST.room.live), which stays only for a game that can't have a wall. */
+const wall = PK.on ? null : makeWallSend({ link: async () => { const d = await rtdb(); if (!d) throw new Error("none"); return { R: RD, db: d }; },
+    owner: () => (ST.room && ST.room.owner) || "",
+    state() {
+        const q = curQ(ST.me), host = $("padhost"); if (!q || !host || +host.dataset.q !== +q.n || ST.view !== "q" || ST.roomGone || !ST.room || ST.room.status !== "play" || !ST.me.nm) return null;
+        let t = ""; try { t = String((ST.box && ST.box.read().t) || ""); } catch (e) { t = ""; }
+        return { u: ST.uid, n: -1, p: String(ST.room.per || ""), k: "q" + q.n, ops: pad.work(), x: pad.ink().texts.concat(t.trim() ? plainMath(t) : []).join(" \u00b7 ") };
+    } });
+/** An answer as the wall writes it: a plain line of text ({3/4} is 3/4). */
+const plainMath = (t) => String(t).replace(/\[\[[\s\S]*?\}\]\]/g, "(picture)").replace(/\{([^{}\/]*)\/([^{}]*)\}/g, "$1/$2").trim();
 // Live work: when the teacher turns it on, the pad is sent every few seconds while it changes.
 // A student the teacher called up to the board sends it about every second, so the class watches it live.
 const calledUp = () => !!(ST.room && ST.uid && ST.room.call === ST.uid && ST.room.status === "play");
@@ -455,151 +399,6 @@ setInterval(() => {
     const img = pad.image(); pad.sent(); send({ img, iq: q.n, it: Date.now() });
 }, 300);
 
-/* ---------- the answer box ----------
-   A plain box, a fraction (top and bottom boxes over a bar) and a mixed number, plus a ready-made
-   shape when the answer needs one: tap a choice for how many solutions, a base and an exponent
-   (3³), scientific notation (8 × 10⁵) or one box per number (6 and 7). The Remote says which one
-   fits the question (V.answerKind); a student can still switch to a plain box. */
-const KINDS = [["", "Number"], ["frac", "Fraction"], ["mixed", "Mixed number"]];
-/** About how many letters a choice shows: {3/4} reads as a short fraction, a picture token counts as a long choice. */
-const plainLen = (t) => { const s = String(t || ""); return /\[\[/.test(s) ? 60 : s.replace(/\{([^{}\/]*)\/([^{}]*)\}/g, "$1$2").replace(/[§^]/g, "").length; };
-const SPECIAL = { sol: ["Choose", "✓"], mc: ["Choose", "✓"], ms: ["Select all", "✓✓"], ord: ["Order", "1 2 3"], pow: ["Exponent", "xⁿ"], sci: ["Sci. notation", "×10ⁿ"], list: ["Boxes", "□ □"] };
-const SOLS = ["One solution", "No solution", "Infinitely many solutions"];
-function answerBox(kind, options) {
-    if ((kind === "mc" || kind === "ms" || kind === "ord") && !(Array.isArray(options) && options.length >= 2)) kind = "";   // multiple choice needs its choices
-    const many = kind === "ms" || kind === "ord", tapped = [];   // ACAP formats (js/acapFormats.js): select all, or tap the steps in order
-    const ineq = kind === "ineq"; if (ineq || (kind && !SPECIAL[kind] && !/^list[2-4]$/.test(kind) && !KINDS.some((k) => k[0] === kind))) kind = "";   // an inequality (or a shape this page doesn't know) goes in the plain box
-    const lm = /^list([2-4])$/.exec(kind || ""), sk = lm ? "list" : SPECIAL[kind] ? kind : "", count = lm ? +lm[1] : 0;
-    const kinds = sk === "mc" || many ? [[sk, SPECIAL[sk][0]]] : (sk ? [[sk, SPECIAL[sk][0]]] : []).concat(KINDS);   // multiple choice: tap a choice, no other box
-    const wrap = el("div", "pabox"); let mode = kinds.some((k) => k[0] === kind || k[0] === sk) ? (sk || kind) : "", neg = false, choice = "";
-    const tabs = el("div", "patabs"); tabs.setAttribute("role", "radiogroup"); tabs.setAttribute("aria-label", "Answer type");
-    const field = el("div", "pafield");
-    const num = (label, cls) => { const i = el("input", "pnum" + (cls ? " " + cls : "")); i.inputMode = "numeric"; i.autocomplete = "off"; i.maxLength = 7; i.setAttribute("aria-label", label); i.oninput = () => { i.value = i.value.replace(/[^\d.]/g, "").slice(0, 7); }; return i; };
-    // A box in a ready-made shape: numbers with a minus sign or decimal point (and letters for a base like x).
-    const cell = (label, cls, letters) => { const i = el("input", "pnum" + (cls ? " " + cls : "")); i.autocomplete = "off"; i.maxLength = 8; i.inputMode = letters ? "text" : "decimal"; i.setAttribute("aria-label", label); i.oninput = () => { i.value = i.value.replace(/[−–]/g, "-").replace(letters ? /[^\da-zA-Z.\-]/g : /[^\d.\-]/g, "").slice(0, 8); }; return i; };
-    const text = el("input", "ptext"); text.maxLength = 80; text.autocomplete = "off"; text.placeholder = ineq ? "Like x > 3" : "Your answer"; text.setAttribute("aria-label", "Your answer");
-    // Inequality answers get buttons for the signs a Chromebook keyboard doesn't have (≤ ≥), plus the rest.
-    const syms = el("div", "pasyms"); syms.setAttribute("aria-label", "Math symbols");
-    if (ineq) ["x", "<", ">", "≤", "≥", "−", "or", "and"].forEach((sy) => {
-        const b = btn("pasym", sy, () => {
-            const put = sy === "or" || sy === "and" ? " " + sy + " " : sy === "−" ? "-" : sy, a = text.selectionStart != null ? text.selectionStart : text.value.length, z = text.selectionEnd != null ? text.selectionEnd : a;
-            text.value = (text.value.slice(0, a) + put + text.value.slice(z)).slice(0, 80); const c = Math.min(80, a + put.length); text.focus(); try { text.setSelectionRange(c, c); } catch {}
-        });
-        b.onmousedown = (e) => e.preventDefault();   // keep the cursor in the box
-        b.setAttribute("aria-label", { "<": "less than", ">": "greater than", "≤": "less than or equal to", "≥": "greater than or equal to", "−": "negative", x: "x", or: "or", and: "and" }[sy]);
-        syms.append(b);
-    });
-    const whole = num("Whole number", "whole"), top = num("Top number (numerator)"), bot = num("Bottom number (denominator)");
-    top.onkeydown = (e) => { if (e.key === "/" || (e.key === "Enter" && top.value && !bot.value)) { e.preventDefault(); bot.focus(); } };
-    whole.onkeydown = (e) => { if (e.key === " " || (e.key === "Enter" && whole.value && !top.value)) { e.preventDefault(); top.focus(); } };
-    const sign = btn("pasign", "+/−", () => { neg = !neg; sign.classList.toggle("on", neg); sign.setAttribute("aria-pressed", String(neg)); sign.textContent = neg ? "−" : "+/−"; });
-    sign.setAttribute("aria-label", "Make it negative"); sign.setAttribute("aria-pressed", "false");
-    const frac = el("span", "pafrac"); frac.append(top, el("i"), bot);
-    // The ready-made shapes.
-    const base = cell(kind === "pow" ? "Base" : "Number", "base", kind === "pow"), exp = cell("Exponent", "exp");
-    exp.maxLength = 4;
-    // Only one of these shapes is ever offered for a question, so they can share the two boxes.
-    const powEl = el("span", "papow" + (sk === "sci" ? " sci" : ""));
-    if (sk === "sci") powEl.append(base, el("span", "pax", "× 10"), exp); else powEl.append(base, exp);
-    const boxes = Array.from({ length: count }, (_, i) => cell("Answer " + (i + 1) + " of " + count, "item"));
-    const listEl = el("span", "palist"); boxes.forEach((b, i) => { if (i) listEl.append(el("span", "pajoin", i === count - 1 ? (count > 2 ? ", and" : "and") : ",")); listEl.append(b); });
-    boxes.forEach((b, i) => { b.onkeydown = (e) => { if ((e.key === "," || e.key === " " || (e.key === "Enter" && b.value)) && boxes[i + 1] && !boxes[i + 1].value) { e.preventDefault(); boxes[i + 1].focus(); } }; });
-    base.onkeydown = (e) => { if ((e.key === "^" || (e.key === "Enter" && base.value && !exp.value))) { e.preventDefault(); exp.focus(); } };
-    const listy = sk === "mc" || many;
-    const choiceEl = el("div", "pachoices" + (listy ? " mc" : "") + (many ? " " + sk : "")); choiceEl.setAttribute("role", many ? "group" : "radiogroup"); choiceEl.setAttribute("aria-label", sk === "ms" ? "Tap every true one" : sk === "ord" ? "Tap the steps, first to last" : sk === "mc" ? "Answer choices" : "How many solutions?");
-    // Order: each tapped step shows its place (1, 2, 3…); tap a step again to take it back out.
-    const marks = () => [...choiceEl.children].forEach((x, i) => { const at = tapped.indexOf(i), on = at >= 0; x.classList.toggle("on", on); x.setAttribute(sk === "ord" ? "aria-pressed" : "aria-checked", String(on)); const b = x.querySelector(".pachl"); if (b) b.textContent = sk === "ord" && on ? String(at + 1) : "ABCDE"[i]; });
-    (listy ? options : SOLS).forEach((label, k) => {
-        const c = btn("pachoice", listy ? null : label, () => {
-            if (many) { const at = tapped.indexOf(k); if (at >= 0) tapped.splice(at, 1); else tapped.push(k); marks(); return; }
-            choice = label; [...choiceEl.children].forEach((x) => { const on = x === c; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); });
-            if (sk === "mc" && mode !== "mc") { mode = "mc"; show(); }   // back from the typed box (a circled answer) to the choices
-        });
-        if (listy) { c.append(el("b", "pachl", "ABCDE"[k]), mathEl("span", "pacht", label)); c.setAttribute("aria-label", "ABCDE"[k] + ": " + label); }
-        if (sk === "ms") c.setAttribute("role", "checkbox"); else if (sk === "ord") c.setAttribute("aria-pressed", "false"); else c.setAttribute("role", "radio");
-        if (sk !== "ord") c.setAttribute("aria-checked", "false"); choiceEl.append(c);
-    });
-    // Dec 10: multiple choice sits full width under the question too, laid out by how long the choices are (fitQ picks the columns).
-    if (listy) { const len = Math.max(...options.map((o) => plainLen(o))); choiceEl.dataset.len = len <= 14 ? "s" : len <= 44 ? "m" : "l"; }
-    const help = many ? el("p", "pamany", sk === "ms" ? "Tap every one that is true. Tap again to undo." : "Tap the steps in order: first step first. Tap again to undo.") : null;
-    const first = () => mode === "" ? text : mode === "mixed" ? whole : mode === "frac" ? top : mode === "list" ? boxes[0] : mode === "sol" || mode === "mc" || mode === "ms" || mode === "ord" ? choiceEl.firstChild : base;
-    function show() {
-        field.textContent = ""; field.classList.toggle("choices", mode === "sol" || mode === "mc" || many);
-        if (mode === "") { field.append(text); if (syms.childNodes.length) field.append(syms); }
-        else if (mode === "sol") field.append(choiceEl);
-        else if (mode === "mc") { /* the choices sit under the question (wide), see box.wide */ }
-        else if (mode === "ms" || mode === "ord") field.append(help);   // the choices go under the question (wide), see box.wide
-        else if (mode === "pow" || mode === "sci") field.append(powEl);
-        else if (mode === "list") field.append(listEl);
-        else { field.append(sign); if (mode === "mixed") field.append(whole); field.append(frac); }
-        [...tabs.children].forEach((b) => { const on = b.dataset.k === mode; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
-        field.hidden = mode === "mc"; wrap.classList.toggle("mc", mode === "mc");
-    }
-    kinds.forEach(([k, n]) => {
-        const b = btn("patab", null, () => { mode = k; show(); first().focus(); });
-        b.dataset.k = k; b.setAttribute("role", "radio"); b.title = n; b.setAttribute("aria-label", n);
-        if (k === "") b.append(el("b", null, "123"));
-        else if (SPECIAL[k]) b.append(el("b", null, SPECIAL[k][1]));
-        else { const f = el("span", "frac"); f.append(el("span", null, "a"), el("span", null, "b")); if (k === "mixed") b.append(el("b", null, "1")); b.append(f); }
-        b.append(el("small", null, n.replace(" number", "").replace(" notation", ""))); tabs.append(b);   // Dec 15: short words so the tab never runs into its border; the full name stays in title and aria-label
-    });
-    if (sk === "mc" || many) tabs.hidden = true;   // only one way to answer
-    wrap.append(tabs, field); show();
-    return {
-        el: wrap,
-        wide: listy ? choiceEl : null,
-        focus() { first().focus(); },
-        /** Put an answer read from the work pad into the box: into the fraction or exponent boxes when it fits them, otherwise the plain box. */
-        fill(t) {
-            t = String(t || "").trim(); if (!t || many) return;
-            let m;
-            if (sk === "mc") {   // a circled letter or choice picks that choice
-                const norm = (x) => String(x).toLowerCase().replace(/\s+/g, "").replace(/[−–]/g, "-");
-                const k = /^[a-e]$/i.test(t) ? "ABCDE".indexOf(t.toUpperCase()) : options.findIndex((o) => norm(o) === norm(t));
-                if (k >= 0 && choiceEl.children[k]) { choiceEl.children[k].click(); return; }
-            }
-            if ((mode === "frac" || mode === "mixed") && (m = /^(-?)(?:(\d+) )?(\d+)\/(\d+)$/.exec(t))) { if (neg !== !!m[1]) sign.click(); whole.value = m[2] || ""; top.value = m[3]; bot.value = m[4]; if (m[2] && mode === "frac") { mode = "mixed"; show(); } return; }
-            if (mode === "pow" && (m = /^(-?[\da-z.]+)\^(-?\d+)$/i.exec(t))) { base.value = m[1]; exp.value = m[2]; return; }
-            if (mode === "list") { const parts = t.split(/\s*(?:,|and|&)\s*|\s+/).filter(Boolean); if (parts.length === count) { boxes.forEach((b, i) => { b.value = parts[i]; }); return; } }
-            mode = ""; text.value = t.slice(0, 80); show();
-        },
-        /** The answer as text ("3/4", "-1 1/2", "12", "3^3", "8 × 10^5", "6, 7"), or an error message to show. */
-        read() {
-            if (mode === "") return { t: text.value.trim() };
-            if (mode === "sol" || mode === "mc") return choice ? { t: choice } : { err: "Tap one of the choices." };
-            if (mode === "ms") return tapped.length ? { t: tapped.slice().sort((a, b) => a - b).map((i) => "ABCDE"[i]).join(", ") } : { err: "Tap every one that is true." };
-            if (mode === "ord") return tapped.length === options.length ? { t: tapped.map((i) => "ABCDE"[i]).join(", ") } : { err: "Tap every step, first to last (" + tapped.length + " of " + options.length + " so far)." };
-            if (mode === "pow" || mode === "sci") {
-                const x = base.value.trim(), e = exp.value.trim();
-                if (!x || !e) return { err: mode === "pow" ? "Fill in the base and the exponent." : "Fill in the number and the power of 10." };
-                return { t: mode === "pow" ? x + "^" + e : x + " × 10^" + e };
-            }
-            if (mode === "list") { const v = boxes.map((b) => b.value.trim()); if (v.some((x) => !x)) return { err: "Fill in every box." }; return { t: v.join(", ") }; }
-            const w = whole.value.trim(), a = top.value.trim(), b = bot.value.trim(), s = neg ? "-" : "";
-            if (mode === "mixed" && w && !a && !b) return { t: s + w };
-            if (!a || !b) return { err: mode === "mixed" ? "Fill in the whole number, the top and the bottom." : "Fill in the top and the bottom of the fraction." };
-            if (+b === 0) return { err: "The bottom number can't be 0." };
-            return { t: s + (mode === "mixed" && w ? w + " " : "") + a + "/" + b };
-        }
-    };
-}
-
-/* ---------- celebrations ---------- */
-const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** A burst of paper confetti from a point on the screen (x, y as 0 to 1). */
-function confetti(n, x0, y0, colors) {
-    if (calm()) return;
-    const c = el("canvas", "pconfetti"), d = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
-    c.width = W * d; c.height = H * d; document.body.append(c); const x = c.getContext("2d"); x.scale(d, d);
-    const cols = colors || ["#F2B33D", "#7FAEDD", "#1F9D61", "#FFFFFF", "#F6D58A", "#1552D6"];
-    const ps = Array.from({ length: n }, () => { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 7 + Math.random() * 9; return { x: W * x0, y: H * y0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, w: 6 + Math.random() * 6, h: 4 + Math.random() * 6, c: cols[Math.floor(Math.random() * cols.length)] }; });
-    const t0 = performance.now();
-    (function frame(t) {
-        const age = t - t0; x.clearRect(0, 0, W, H);
-        ps.forEach((p) => { p.vy += 0.32; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.globalAlpha = Math.max(0, 1 - age / 2200); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, Math.abs(Math.cos(p.r * 2)) * p.h + 1); x.restore(); });
-        if (age < 2200) requestAnimationFrame(frame); else c.remove();
-    })(t0);
-}
 /** Count a number up on screen. */
 function countUp(node, to, prefix) {
     if (calm() || to <= 0) { node.textContent = prefix + to; return; }
@@ -640,10 +439,6 @@ const STREAK_WORDS = { 2: "Two in a row!", 3: "On a roll!", 4: "Heating up!", 5:
 const RIGHT_WORDS = ["Right!", "Nailed it!", "Yes!", "Correct!", "Got it!"];
 const MISS_WORDS = ["Shake it off. The next one is yours.", "Close one. Check the answer and keep going.", "Mistakes help you learn. Keep going!"];
 
-function toast(text, cls) {
-    const t = el("div", "ptoast" + (cls ? " " + cls : ""), text); t.setAttribute("role", "status"); document.body.append(t);
-    setTimeout(() => t.classList.add("out"), 3600); setTimeout(() => t.remove(), 4200);
-}
 // The bonus round and firewall end on their own: check every second so the badges go away.
 setInterval(() => { if (ST.me && !!ST.fogOn !== fogged(ST.me)) stats(); if (ST.view === "q" && ST.me && ST.me.status === "play") { const fx = $("pfx"); if (fx) fx.replaceWith(effects(ST.me) || Object.assign(el("div", "pfx"), { id: "pfx" })); refreshTools(); } }, 1000);
 
@@ -680,11 +475,14 @@ function waitingRoom(card, m) {
     const hide = (on) => { digits.classList.toggle("hid", on); peek.textContent = on ? "Tap to see it" : "Hiding in 3 s"; peek.setAttribute("aria-pressed", String(!on)); };
     peek.setAttribute("aria-label", "Show my secret code for 3 seconds"); hide(!((ST.peekUntil || 0) > Date.now()));
     code.append(el("small", null, "Your secret code"), digits, peek);
-    head.append(me, hi, code); card.append(head);
+    const mode = MP.mode();
+    head.append(me, hi); if (!mode) head.append(code); card.append(head); if (mode) card.append(MP.howCard());
+    const room = classRoom(m, () => { const st = $("wrstudio"); if (st) st.scrollIntoView({ behavior: "smooth", block: "start" }); }); if (room) card.append(room);
     if (pf) card.append(lockerCard(pf, m, "quest"));
     card.append(el("h2", "wrh", "Your character"), studio(m));
-    card.append(el("h2", "wrh", "Your vault"), skinsGrid(m, true));
+    if (!mode) card.append(el("h2", "wrh", "Your vault"), skinsGrid(m, true));
     if (pf) card.append(lockerCard(pf, m, "badges"));
+    if (mode) return;   // the rest is Vault Raid's: a starting power-up, the comeback tools and the practice vault
     card.append(el("h2", "wrh", "Pick a power-up for the game"));
     const pus = el("div", "wrpowers"); pus.setAttribute("role", "radiogroup"); pus.setAttribute("aria-label", "Power-ups");
     V.STARTERS.forEach(([k, n, d]) => { const b = btn("wrpower" + (k === pu ? " on" : ""), null, () => pick({ pu: k })); b.dataset.k = k; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(k === pu)); b.append(powerIcon(k), el("b", null, n), el("small", null, d)); pus.append(b); });
@@ -707,6 +505,7 @@ function setLook(lk) {
     showLook(document.querySelector(".wrme"), lk, { face: true, size: 88, live: true });
     showLook(document.querySelector("#stats .pstat .bdbox"), lk, { face: true, size: 22 });
     clearTimeout(lkTimer); lkTimer = setTimeout(() => pick({ lk: ST.picks.lk }), 500);
+    if (LB) LB.setLook(lk);
 }
 function studio(m) {
     const w = el("div", "wrstudio"); w.id = "wrstudio";
@@ -874,15 +673,16 @@ POWER_ICONS.box = '<rect x="18" y="44" width="84" height="60" rx="8" fill="#1035
 const powerIcon = (k) => svg(POWER_ICONS[k] || POWER_ICONS.box, "pwicon");
 /** What's helping right now: power-ups and the bonus round. */
 function effects(m) {
-    const list = [], now = Date.now(), bonus = Math.max(+m.bonus || 0, +(ST.room && ST.room.bonus) || 0);
+    const list = [], mode = MP.mode(), now = Date.now(), bonus = Math.max(+m.bonus || 0, +(ST.room && ST.room.bonus) || 0);
     if (bonus > now) list.push(["bonus", "Bonus round ×2 · " + Math.ceil((bonus - now) / 1000) + " s", "hot"]);
     if (m.dbl > 0) list.push(["double", "Double coins: " + m.dbl + " left", ""]);
     if (m.blk) list.push(["shield", "Shield ready", ""]);
     if (m.fw > now) list.push(["firewall", "Firewall on", ""]);
     if (m.ins) list.push(["insure", "Insured", ""]);
-    if (m.cb && m.status === "play" && !m.redo && !m.exit) list.push(["comeback", "Catch-up boost: +50% coins", ""]);
+    if (m.cb && (!mode || mode === "reef" || mode === "dive") && m.status === "play" && !m.redo && !m.exit) list.push(["comeback", mode ? "Catch-up boost: +50%" : "Catch-up boost: +50% coins", ""]);
+    if (mode && m.status === "play" && !m.redo && !m.exit) list.push(...MP.fx(m));
     const lock = Math.max(+m.lock || 0, +(ST.room && ST.room.lock) || 0);
-    if (lock > now) list.push(["lock", "Lockdown · no hacking · " + Math.ceil((lock - now) / 1000) + " s", "hot"]);
+    if (lock > now) list.push(["lock", (mode ? "Truce · no attacks on teams · " : "Lockdown · no hacking · ") + Math.ceil((lock - now) / 1000) + " s", "hot"]);
     if (m.mb) list.push(["box", "Mystery drop: next right answer opens a box", ""]);
     if (m.jam > now) list.push(["jam", "Hacks jammed · " + Math.ceil((m.jam - now) / 1000) + " s", "bad"]);
     if (m.fog > now) list.push(["fog", "Fogged · " + Math.ceil((m.fog - now) / 1000) + " s", "bad"]);
@@ -915,7 +715,9 @@ function stats() {
     chip("Name", m.nm); s.lastChild.lastChild.prepend(buddyEl(myLook(m), { face: true, size: 22 })); const fog = fogged(m); ST.fogOn = fog;
     if (m.pf) chip("Level", String(m.pf.lv), "lvl");
     if (m.tm) { chip("Team", m.tm.ic + " " + m.tm.nm + (m.status !== "lobby" ? " · " + m.tm.c : ""), "team"); const c = s.lastChild; c.title = m.tm.mates.length ? "With " + m.tm.mates.join(", ") : "Just you so far"; }
-    chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h), "hk"); s.lastChild.lastChild.prepend(keyIcon()); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : "");
+    const mode = MP.mode();
+    if (mode) { MP.chips(m, chip); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby" && MP.showPlace(m)) chip("Place", m.rank + " of " + m.players); }
+    else { chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h), "hk"); s.lastChild.lastChild.prepend(keyIcon()); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : ""); }
     const t = el("span", "pstat"); t.append(el("small", null, "Time"), el("b", null, "")); t.id = "ptime"; s.append(t); tickTime();
     if (!(ST.room && ST.room.snd === false)) {
         const on = store.get("mute") !== "1", b = btn("pstat pmute" + (on ? "" : " off"), null, () => { store.set("mute", on ? "1" : ""); stats(); if (!on) sfx("tap"); });
@@ -967,14 +769,19 @@ function draw(force) {
     pauseCover(); callBanner();
     const m = ST.me;
     if (m && m.nm && ST.step !== "play") ST.step = "play";
+    if (LB && !(m && m.status === "lobby" && !m.need && !ST.roomGone)) stopLobby();
     if (ST.room && ST.room.kind === "arena" && !ST.roomGone && (ST.step === "vault" || ST.step === "play")) {
         sig = ""; lastScreen = "";
         if (AP) return AP.drawArena();
         loadArena(); const main = $("main"); main.textContent = ""; const c = el("section", "pcard"); c.append(el("h1", null, "Loading the game…")); main.append(c); return;
     }
-    if (document.body.classList.contains("argame")) { document.body.classList.remove("argame"); const a = $("armain"); if (a) a.remove(); }
+    if (document.body.classList.contains("argame")) { document.body.classList.remove("argame"); if (AP && AP.leaveArena) AP.leaveArena(); const a = $("armain"); if (a) a.remove(); }
     const k = JSON.stringify([ST.step, ST.view, ST.err, ST.busy, ST.target, ST.guess, ST.vault, ST.sabK, ST.sentS, ST.sentM, ST.mg && ST.mg.cur, ST.mg && ST.mg.hist.length, ST.roomGone, ST.room && [ST.room.status, ST.step === "name" ? [ST.room.taken, ST.room.names && ST.room.names.length] : 0, ST.room.bonus, ST.room.rw ? ST.room.rw.k : 0], m && [m.status === "lobby" ? 0 : m.n, m.status, m.need, m.tm ? [m.tm.nm, m.tm.mates.join()] : 0, m.status !== "play" && m.pf ? [m.pf.lv, m.pf.xp, m.pf.coins, m.avo, m.sko, m.bsp, m.blk, !!m.pf.saved] : 0]]);
-    if (k === sig && !force) return;
+    const mg = MP.mode() ? JSON.stringify([ST.room && ST.room.g, ST.room && ST.room.lock, m && m.gs, m && m.ga]) : "";
+    if (k === sig && !force && mg === ST.mgSig) return;
+    ST.mgSig = mg;
+    if (mg && !force && MP.update()) { sig = k; stats(); return; }   // a classmate's move, or my own: the move panel updates in place
+    if (k === sig && !force) { if (ST.view === "q") { stats(); refreshTools(); const fx = $("pfx"); if (fx) fx.replaceWith(effects(m) || Object.assign(el("div", "pfx"), { id: "pfx" })); } return; }
     // Keep the pad (and anything typed) while the same question stays on screen.
     const cq = curQ(m), sameQ = !force && ST.step === "play" && ST.view === "q" && cq && document.getElementById("padhost") && +$("padhost").dataset.q === cq.n && !ST.roomGone;
     sig = k; document.body.classList.toggle("vrgame", !!(m && m.nm && m.status === "play" && ST.step === "play" && !ST.roomGone)); stats();
@@ -991,7 +798,8 @@ function draw(force) {
     if (ST.roomGone) { card.append(el("h1", null, "The game is closed"), el("p", "plead", "Thanks for playing! Your teacher closed the game.")); return; }
     if (ST.step === "code") return codeStep(card);
     if (ST.step === "name") return nameStep(card);
-    if (ST.step === "vault") return vaultStep(card, false);
+    if (ST.step === "teach") return teachStep(card);
+    if (ST.step === "vault") return MP.mode() ? MP.join(card) : vaultStep(card, false);
     if (!m) { card.append(el("h1", null, "Joining…"), el("p", "plead", "Hang on a second.")); return; }
     if (m.status === "lobby") {
         if (m.need) return vaultStep(card, true);
@@ -1001,17 +809,20 @@ function draw(force) {
     }
     if (m.status === "done") {
         card.classList.add("done");
-        const gd = el("div", "pdonefig"); gd.append(buddyEl(myLook(m), { size: 150, move: m.rank <= 3 ? "dance" : "cheer", loop: true }), medal(m.rank));
-        card.append(el("h1", null, "Game over!"), gd, el("p", "pbig", ordinal(m.rank) + " place"));
+        const mode = MP.mode(), gd = el("div", "pdonefig"); if (!mode) gd.append(buddyEl(myLook(m), { size: 150, move: m.rank <= 3 ? "dance" : "cheer", loop: true }), medal(m.rank));
+        if (!mode) card.append(el("h1", null, "Game over!"), gd, el("p", "pbig", ordinal(m.rank) + " place"));
         const tiles = el("div", "ptiles"), tile = (v, l) => { const t = el("div", "ptile"); t.append(el("b", null, String(v)), el("small", null, l)); tiles.append(t); };
-        if (m.tm) tile(m.tm.ic + " " + ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.c + " coins");
-        tile(m.c, "coins"); tile(m.r + " of " + m.of, "right"); if (m.best != null) tile(m.best, "best streak"); if (m.cr != null) tile(m.cr, m.cr === 1 ? "vault cracked" : "vaults cracked");
+        if (mode) MP.done(card, m, tile);
+        else { if (m.tm) tile(m.tm.ic + " " + ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.c + " coins"); tile(m.c, "coins"); }
+        tile(m.r + " of " + m.of, "right"); if (m.best != null) tile(m.best, "best streak"); if (m.cr != null && !mode) tile(m.cr, m.cr === 1 ? "vault cracked" : "vaults cracked");
         if (m.of) tile(Math.round(100 * m.r / m.of) + "%", "correct");
-        card.append(tiles, el("p", "pnote", m.rank <= 3 ? "Top 3! Look at the board for the winners." : "Great work. Look at the board for the winners."));
+        const top3 = mode === "grab" ? !!m.tm && m.tm.rank === 1 : mode === "kraken" ? MP.crewWon() : m.rank <= 3;   // who gets the confetti
+        card.append(tiles); if (mode) MP.doneExtra(card, m);
+        card.append(el("p", "pnote", mode === "kraken" ? "Great work, crew. Look at the board." : mode === "grab" ? "Great work. The final map is on the board." : m.rank <= 3 ? "Top 3! Look at the board for the winners." : mode ? "Great work today." : "Great work. Look at the board for the winners."));
         if (m.pf) card.append(gameGain(m.pf));
         if (Array.isArray(m.res) && m.res.length) card.append(myResults(m.res));
-        if (!ST.endSnd) { ST.endSnd = true; setTimeout(() => sfx(m.rank <= 3 ? "win" : "start"), 80); }
-        if (m.rank <= 3) once("done", () => { confetti(160, 0.5, 0.35); setTimeout(() => confetti(90, 0.2, 0.5), 400); setTimeout(() => confetti(90, 0.8, 0.5), 700); });
+        if (!ST.endSnd) { ST.endSnd = true; setTimeout(() => sfx(top3 ? "win" : "start"), 80); }
+        if (top3) once("done", () => { confetti(160, 0.5, 0.35); setTimeout(() => confetti(90, 0.2, 0.5), 400); setTimeout(() => confetti(90, 0.8, 0.5), 700); });
         return;
     }
     if (ST.view === "hit" && m.hit) {
@@ -1021,6 +832,7 @@ function draw(force) {
     }
     if (m.need) return vaultStep(card, true);
     if (ST.view === "fb") return fbView(card);
+    if (ST.view === "mode") { if (MP.mode() && !m.redo && !m.exit) return MP.view(card); ST.view = "q"; }
     if (ST.view === "targets") return targetsView(card);
     if (ST.view === "sab") return sabView(card);
     if (ST.view === "dj") return djView(card);
@@ -1046,7 +858,7 @@ function myResults(res) {
     const box = el("div", "presults"), miss = res.filter((x) => !x.ok), got = res.filter((x) => x.ok);
     if (miss.length) {
         box.append(el("h2", "wrh", "Look at these again (" + miss.length + ")"));
-        miss.forEach((x) => { const r = el("div", "pres miss"); r.append(el("span", "presmark", "✗"), mathEl("p", "presq", x.t)); const d = el("p", "presa"); d.append(document.createTextNode("You wrote "), x.y ? V.mathText(x.y) : document.createTextNode("nothing"), document.createTextNode(" · Answer: "), V.mathText(x.a)); r.append(d); box.append(r); });
+        miss.forEach((x) => { const r = el("div", "pres miss"); r.append(el("span", "presmark", "✗"), mathEl("p", "presq", x.t)); const d = el("p", "presa"); d.append(document.createTextNode(x.b ? "You built " : "You wrote "), x.y ? V.mathText(x.y) : document.createTextNode("nothing"), document.createTextNode(x.b ? ". " : " · Answer: "), V.mathText(x.a)); r.append(d); box.append(r); });   // x.b: a Cloudstead blueprint, with how to get it right
     } else box.append(el("h2", "wrh", "You got every one right!"));
     if (got.length) {
         const det = el("details", "presgot"); det.append(el("summary", null, "You got these right (" + got.length + ")"));
@@ -1055,7 +867,6 @@ function myResults(res) {
     }
     return box;
 }
-const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 function codeShow(code) { const b = el("div", "pcodeshow"); [...String(code || "")].forEach((d) => b.append(el("span", null, d))); return b; }
 function note(card) { const n = el("p", "pnote err", ST.err); n.id = "pnote"; n.setAttribute("role", "alert"); card.append(n); }
 
@@ -1094,7 +905,25 @@ function nameStep(card) {
         f.append(inp, go); card.append(f); setTimeout(() => inp.focus(), 0);
     }
     note(card);
+    if (ST.be === "rt") card.append(btn("pbtn ghost pteachin", "Teacher sign-in", () => { ST.step = "teach"; ST.err = ""; draw(true); }));   // Dec 18
 }
+/* Dec 18 (Eddie: "a way for me as the teacher to join any game"): the teacher types their own PIN (Students > Codes).
+   The teacher's Remote asks the server whether it is right (js/teachJoin.js); the teacher then plays by their own game
+   name, and nothing they play is saved. Only in games on the live connection (the PIN goes in this device's own join
+   entry, which only the game's owner can read, and is taken out as soon as the game lets them in). */
+function teachStep(card) {
+    card.append(el("h1", null, "Teacher sign-in"), el("p", "plead", "Type your teacher PIN. You set it on Students > Codes."));
+    const f = el("form", "pform"), inp = el("input", "pcode");
+    inp.type = "password"; inp.inputMode = "numeric"; inp.autocomplete = "off"; inp.maxLength = 8; inp.placeholder = "PIN"; inp.setAttribute("aria-label", "Teacher PIN");
+    inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 8); };
+    const go = el("button", "pbtn go", "Next"); go.type = "submit";
+    f.onsubmit = (e) => { e.preventDefault(); const pin = inp.value; if (!/^\d{4,8}$/.test(pin)) { ST.err = "Your PIN is 4 to 8 numbers."; draw(true); return; }
+        ST.pick = { tp: pin, nm: "Teacher" }; ST.tpGone = false; ST.face = null; ST.step = "vault"; ST.err = ""; draw(true); };
+    f.append(inp, go); card.append(f, btn("pbtn ghost", "Back to names", () => { ST.step = "name"; ST.err = ""; draw(true); }));
+    note(card); setTimeout(() => inp.focus(), 0);
+}
+const pickEntry = (p) => (p.tp ? { tp: p.tp } : p.ni != null ? { ni: p.ni } : { nm: p.nm });
+MP.mountModePlay({ ST, btn, send, sfx, toast, confetti, once, buddyEl, myLook, pickEntry, ordinal, medal, redraw: () => draw(true) });
 function vaultStep(card, again) {
     if (!again && ST.pick) {
         // Their character, right after they pick their name: the one they used last time, or a mystery one they'll meet in the waiting room.
@@ -1109,7 +938,7 @@ function vaultStep(card, again) {
         if (!V.validCode(ST.vault)) { ST.err = "Use 3 different digits."; draw(true); return; }
         ST.busy = true; ST.err = ""; draw(true);
         if (again) await send({ code: ST.vault, cn: Date.now() });
-        else await send(Object.assign(ST.pick.ni != null ? { ni: ST.pick.ni } : { nm: ST.pick.nm }, { code: ST.vault, cn: Date.now() }));
+        else await send(Object.assign(pickEntry(ST.pick), { code: ST.vault, cn: Date.now() }));
         ST.vault = ""; if (!again) { ST.step = "play"; ST.me = null; } ST.busy = false; draw(true);
     });
     ok.disabled = ST.busy || ST.vault.length !== V.CODE_LEN; card.append(ok);
@@ -1125,6 +954,7 @@ function keypad(value, set) {
 /** The Hack and Sabotage buttons over the question. Rebuilt in place (no pad reset) when hacks, a Lockdown, a Jam or the Sabotage switch change. */
 function qTools(m) {
     const ex = m.exit, w = el("span", "pqtools"); w.id = "pqtools";
+    if (MP.mode()) { const b = MP.tool(m); if (b) w.append(b); w.dataset.k = "m|" + (b ? b.dataset.t + b.className : ""); return w; }
     if (m.h > 0 && !ex && !m.redo) { const off = hackOff(m), hb = btn("pbtn hack", off || "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }); hb.disabled = !!off; w.append(hb); }
     if (m.sab && !ex && !m.redo && m.status === "play") w.append(btn("pbtn hack sab", "Sabotage", () => { ST.view = "sab"; ST.err = ""; draw(true); }));
     if (m.djon && !ex && !m.redo && m.status === "play") { const b = btn("pbtn hack dj", "🎧 DJ" + (m.dj > 0 ? " ×" + m.dj : ""), () => { ST.view = "dj"; ST.err = ""; draw(true); }); b.title = "Pick the song"; w.append(b); }
@@ -1145,11 +975,11 @@ function hackOff(m) {
 const MEDAL = [null, ["🥉", "Bronze", "On-ramp", 0], ["🥈", "Silver", "On level", 5], ["🥇", "Gold", "Stretch", 10]];
 function medalView(card, m) {
     card.classList.add("center", "pmedals");
-    card.append(el("h1", null, "Pick your next question"), el("p", "plead", "Harder questions pay more. A miss costs nothing."));
+    card.append(el("h1", null, "Pick your next question"), el("p", "plead", MP.mode() === "dive" ? "Harder questions pay more." : "Harder questions pay more. A miss costs nothing."));
     const row = el("div", "pmedrow"), wait = ST.sentM && Date.now() - ST.sentM < 4000;
     m.mdp.forEach((lv) => {
         const md = MEDAL[lv], b = btn("pmedbtn m" + lv, null, () => { if (ST.sentM && Date.now() - ST.sentM < 4000) return; const n = ST.sentM = Date.now(); send({ sb: { n, to: "", k: "md:" + lv } }); draw(true); });
-        b.append(el("span", "pmedic", md[0]), el("b", null, md[1]), el("small", null, md[2]), el("span", "pmedc", (V.coinsFor(1) + md[3]) + " coins" + (m.st > 0 ? " + streak" : "")));
+        b.append(el("span", "pmedic", md[0]), el("b", null, md[1]), el("small", null, md[2]), el("span", "pmedc", (MP.mode() ? ["", ["3 troops", "4 troops", "5 troops"], ["Full power", "Power ×1.25", "Power ×1.5"], ["10 shells", "15 shells", "20 shells"], ["Next find", "Next find ×1.25", "Next find ×1.5"]][["", "grab", "kraken", "reef", "dive"].indexOf(MP.mode())][lv - 1] : (V.coinsFor(1) + md[3]) + " coins") + (m.st > 0 && MP.mode() !== "dive" ? " + streak" : "")));
         b.disabled = !!wait; row.append(b);
     });
     card.append(row);
@@ -1199,11 +1029,11 @@ function questionView(card) {
     f.onsubmit = (e) => {
         e.preventDefault(); const r = box.read(), t = r.t || "";
         if (r.err || !t) { ST.err = r.err || "Type your answer first."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
-        if (need && !pad.shown()) { ST.err = "Show your work on the pad first, then submit."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
+        if (need && !padShown()) { ST.err = "Show your work on the pad first, then submit."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
         if (sf && need && pad.len() - (+ST.stepInk || 0) < 40) { ST.err = (sf.sp || []).length ? "Use the step: add new work on your pad, then submit." : "Change something in your work on the pad first, then submit."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
         if (ST.sentQ === q.n || go.disabled) return;
         ST.sentQ = q.n; ST.err = ""; go.disabled = true; go.textContent = "Checking…";
-        const img = pad.image(), w = ST.noInk ? "" : pad.inkCode(), sv = ST.qShown && ST.qShown.n === q.n ? Math.max(0, Math.min(900, Math.round((Date.now() - ST.qShown.at) / 1000))) : 900;   // not known: counted as slow, never as rushed
+        const img = pad.image(), w = ST.noInk ? "" : padInk(), sv = ST.qShown && ST.qShown.n === q.n ? Math.max(0, Math.min(900, Math.round((Date.now() - ST.qShown.at) / 1000))) : 900;   // not known: counted as slow, never as rushed
         pad.sent(); send(Object.assign({ a: Object.assign({ n: Date.now(), q: q.n, t: CK.sendText(t, q.ch) }, w ? { w, sv } : {}) }, { img, iq: q.n, it: Date.now() }));
         setTimeout(() => { if (ST.sentQ === q.n && ST.view === "q") { ST.sentQ = -1; ST.err = "Your teacher's screen didn't answer. Try Submit again, or tell your teacher."; draw(true); } }, 10000);
     };
@@ -1226,49 +1056,6 @@ function questionView(card) {
     const rw = ST.room && ST.room.rw, withWork = !!(rw && q.n === 100000 + (+rw.k || 0)); pad.setBg(withWork ? rw : null);
     if (withWork) teacherTag(host, need);
 }
-/* Dec 10: the whole question fits on the screen with no scrolling: the problem, every choice and Submit.
-   The question card takes the room it needs, up to what leaves the work pad a usable strip, and its words get
-   a little smaller (to about two thirds) when that isn't enough. Choices go in as many columns as fit their length:
-   short ones side by side, long ones two across, one across on a phone. Runs again when the screen or the words change. */
-const COLW = { s: 120, m: 230, l: 330 };
-function fitQ() {
-    const card = document.querySelector(".pcard.qview"), qc = card && card.querySelector(".pqcard"); if (!qc || !qc.isConnected) return;
-    const ch = qc.querySelector(".pqleft .pachoices.mc"), left = qc.querySelector(".pqleft");
-    const cols = () => {
-        if (!ch || !left) return;
-        const n = ch.children.length, w = ch.clientWidth, gap = 6, minW = COLW[ch.dataset.len] || COLW.l;
-        let c = Math.max(1, Math.min(n, Math.floor((w + gap) / (minW * fitQ.z + gap))));
-        if (c < n && c > 1) c = Math.ceil(n / Math.ceil(n / c));   // even rows: 4 as 2 + 2, 5 as 3 + 2, never 3 + 1
-        ch.style.setProperty("--c", String(c));
-    };
-    { const dc = card.querySelector(".pvch .pachoices"); if (dc) {   // the strip's choices: all in one row when they fit, else even rows
-        const n = dc.children.length, w = dc.clientWidth, minW = COLW[dc.dataset.len] || COLW.l;
-        let c = Math.max(1, Math.min(n, Math.floor((w + 8) / (minW + 8)))); if (c < n && c > 1) c = Math.ceil(n / Math.ceil(n / c));
-        dc.style.setProperty("--c", String(c)); } }
-    // Dec 14: the problem floats over the pad (a phone stacks it above the pad), so it fits the pad's area, not the card's.
-    const stg = card.querySelector(".pvstage"), float = !!stg && window.innerWidth >= 700;
-    const room = (stg || card).clientHeight, gap = 8;
-    if (room < 50) return;
-    if (qc.classList.contains("folded")) { qc.style.maxHeight = ""; zoomTo(qc, 1); return; }
-    // The pad keeps a good strip (190 to 240 px) when it can, and never less than 150 px. Words shrink to 88% for the good
-    // strip, and to 76% (about 12 px on a phone) before the pad gives up more room. Only a question too long even then scrolls.
-    const padGood = float ? 24 : room < 480 ? 150 : room < 700 ? 190 : 240, capGood = Math.max(120, room - padGood - gap), capMost = float ? capGood : Math.max(120, room - 150 - gap);
-    const aim = Math.min(capGood, Math.round(room * (float ? 0.7 : 0.58)));
-    const fits = (h) => qc.scrollHeight <= Math.min(h, qc.clientHeight) + 1;
-    const zoom = (z) => { fitQ.z = Math.round(z * 100) / 100; qc.style.setProperty("--qz", String(fitQ.z)); cols(); };
-    qc.style.maxHeight = capGood + "px"; zoom(1);
-    while (!fits(aim) && fitQ.z > 0.88) zoom(fitQ.z - 0.04);
-    while (!fits(capGood) && fitQ.z > 0.76) zoom(fitQ.z - 0.04);
-    if (!fits(capGood)) { qc.style.maxHeight = capMost + "px"; zoom(fitQ.z); while (!fits(capMost) && fitQ.z > 0.7) zoom(fitQ.z - 0.03); }
-    if (!fitQ.ro && window.ResizeObserver) {   // the screen turned or resized, the reading font changed, a step strip came in
-        let t = 0; fitQ.ro = new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { const v = document.querySelector(".pcard.qview"), c = v && v.querySelector(".pqcard"); if (c && (c.dataset.w !== v.clientWidth + "x" + v.clientHeight || c.dataset.h !== String(c.querySelector(".pqleft").scrollHeight))) fitQ(); }); });
-    }
-    if (fitQ.ro) { fitQ.ro.disconnect(); fitQ.ro.observe(card); if (left) fitQ.ro.observe(left); }
-    qc.dataset.w = card.clientWidth + "x" + card.clientHeight; if (left) qc.dataset.h = String(left.scrollHeight);
-}
-fitQ.z = 1;
-function zoomTo(qc, z) { fitQ.z = z; qc.style.setProperty("--qz", String(z)); }
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitQ());
 /** Under the question in step help: what just happened, and what a right answer is worth now. The steps themselves pop up on the right. */
 function stepStrip(f) {
     const sp = (f.sp || []).length, fresh = ST.stepNew && Date.now() - ST.stepNew.at < 1500, b = el("div", "pstepbar" + (fresh ? " fresh" : "") + (sp ? "" : " wait"));
@@ -1277,8 +1064,8 @@ function stepStrip(f) {
         : f.kind === "auto" ? "Step " + sp + " is on the right to keep you moving. Use it and keep going."
         : (sp === 1 ? "Not quite. Step 1 is on the right. Use it and keep going." : "Still not it. Step " + sp + " is on the right.");
     b.append(el("b", null, msg));
-    const full = V.coinsFor(1), now = +f.worth || full, m = el("span", "pstepcoins"); m.append(coinPic(), document.createTextNode(now + " coins if you get it now" + (f.hack && sp ? " + a hack" : "")));
-    const bar = el("i", "pstepmeter"), fill = el("i"); fill.style.width = Math.round(100 * now / full) + "%"; bar.append(fill); m.append(bar);
+    const full = V.coinsFor(1), now = +f.worth || full, m = el("span", "pstepcoins"); m.append(coinPic(), document.createTextNode((MP.mode() ? (f.full ? "Full " : "Half ") + ({ grab: "troops", kraken: "power", reef: "shells", dive: "treasure" })[MP.mode()] : now + " coins") + " if you get it now" + (f.hack && sp ? " + a hack" : "")));
+    const bar = el("i", "pstepmeter"), fill = el("i"); fill.style.width = (MP.mode() ? (f.full ? 100 : 50) : Math.round(100 * now / full)) + "%"; bar.append(fill); m.append(bar);
     b.append(m);
     if (sp && sp >= (f.sn || 0)) b.append(el("small", null, "That's the last step. One more miss shows the answer."));
     return b;
@@ -1309,7 +1096,7 @@ function stepsCard(f, slim) {
 /** What a right answer is worth now, as a bar that shrinks with each step. */
 function stepMeter(f) {
     const full = V.coinsFor(1), now = +f.worth || full, w = el("div", "pmeter");
-    const bar = el("div", "pmbar"), fill = el("i"); fill.style.width = Math.round(100 * now / full) + "%"; bar.append(fill);
+    const bar = el("div", "pmbar"), fill = el("i"); fill.style.width = (MP.mode() ? (f.full ? 100 : 50) : Math.round(100 * now / full)) + "%"; bar.append(fill);
     const lbl = el("p", "pmlbl"); lbl.append(coinPic(), el("b", null, now + " coins"), document.createTextNode(" if you get it now"));
     w.append(lbl, bar);
     const sp = (f.sp || []).length, next = sp < (f.sn || 0) ? Math.max(2, Math.round(full * V.STEP_PAY[Math.min(sp + 1, V.STEP_PAY.length - 1)])) : 0;
@@ -1343,6 +1130,7 @@ function fbView(card) {
     const m = ST.me, f = m.fb || {}, key = "fb" + f.q + (f.t ? "_" + f.t : ""), fresh = celebrated !== key;
     if (f.step && !f.ok) { ST.view = "q"; return questionView(card); }   // step help stays on the question
     card.classList.add(f.ok ? "good" : "miss");
+    if (f.ok && MP.mode()) return MP.rightView(card, m, f, key, fresh);
     if (f.ok) {
         card.classList.add("pheist", "pwinmoment"); if (fresh) card.classList.add("pop");
         const pick = (list) => list[(f.q || 0) % list.length];
@@ -1370,14 +1158,14 @@ function fbView(card) {
             card.append(nb);
         }
     } else if (f.retry) {
-        // First miss: a hint and one more try for half coins. The answer stays hidden.
+        // First miss: a hint and one more try for half coins (in a mode, a fix after a real try pays in full). The answer stays hidden.
         if (fresh) card.classList.add("shake");
         card.append(buddyEl(myLook(m), { size: 84, move: fresh ? "oops" : "", live: true }, "pfbbuddy miss"), el("h1", null, "Not quite. Try once more!"));
         const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); if (!/[.?!]\s*$/.test(f.y || "")) y.append(document.createTextNode(".")); /* Dec 7: no ".." after an answer that ends with a period */ card.append(y);
         if (f.hint) { const h = el("div", "phint"); h.append(el("small", null, "Hint"), mathEl("p", null, f.hint)); card.append(h); }
-        once(key, () => { sfx("miss"); });
+        once(key, () => { sfx("miss"); }); MP.missLine(card, f);
         const row = el("div", "prow");
-        row.append(btn("pbtn go", "Try again (half coins)", () => { ST.view = "q"; ST.sentQ = -1; draw(true); }));
+        row.append(btn("pbtn go", MP.mode() ? (f.full ? "Fix it" : "Try again for half") : "Try again (half coins)", () => { ST.view = "q"; ST.sentQ = -1; draw(true); }));
         row.append(btn("pbtn ghost", "Skip it", () => { const q = m.q; if (!q) return; ST.sentQ = q.n; send({ a: { n: Date.now(), q: q.n, t: "" } }); ST.view = "q"; draw(true); }));
         card.append(row);
         return;
@@ -1387,6 +1175,7 @@ function fbView(card) {
         if (f.a) { const a = el("div", "pansbox"); a.append(el("small", null, "The answer was"), mathEl("p", null, f.a)); card.append(a); }
         if (f.allsteps && (f.sp || []).length) { card.append(stepsCard(f, false)); card.append(el("p", "pnote", "Look at how each step leads to the answer. You'll see this kind again.")); }
         if (!f.skip) { const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); if (!/[.?!]\s*$/.test(f.y || "")) y.append(document.createTextNode(".")); /* Dec 7: no ".." after an answer that ends with a period */ card.append(y); }
+        MP.missLine(card, f);
         card.append(el("p", "pnote", f.skip ? "Check how the answer works, then keep going." : MISS_WORDS[(f.q || 0) % MISS_WORDS.length]));
         once(key, () => { sfx("miss"); });
     }
@@ -1402,7 +1191,7 @@ function fbView(card) {
     const row = el("div", "prow");
     row.append(btn("pbtn go", f.redo ? "OK" : "Next question", () => { ST.view = "q"; draw(true); }));
     if (!pickNow && m.h > 0 && !m.redo && !m.exit && m.status === "play") row.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
-    if (!f.redo) row.append(btn("pbtn ghost", "Vault skins", () => { ST.back = "q"; ST.view = "skins"; draw(true); }));
+    if (!f.redo && !MP.mode()) row.append(btn("pbtn ghost", "Vault skins", () => { ST.back = "q"; ST.view = "skins"; draw(true); }));
     card.append(row);
 }
 /** Every vault skin: the unlocked ones to pick, the rest with the coins they need. */
@@ -1541,7 +1330,7 @@ function notices(d) {
     const first = !ST.noticed; ST.noticed = true;
     if (d.sbh && d.sbh.at > (ST.seenSbh || 0)) { ST.seenSbh = d.sbh.at; if (!first && SAB_HIT[d.sbh.k]) { toast(SAB_HIT[d.sbh.k](d.sbh.by), "bad"); sfx("hit"); } }
     if (d.djg && d.djg.at > (ST.seenDjg || 0)) { ST.seenDjg = d.djg.at; if (!first) { toast("🎧 Your teacher gave you a DJ Ticket! Tap 🎧 DJ to pick the song.", "good"); sfx("box"); } }
-    if (d.so && d.so.at > (ST.seenSo || 0)) { ST.seenSo = d.so.at; if (!first) { toast("★ Shout-out from your teacher! +" + d.so.v + " coins", "good"); sfx("box"); confetti(60, 0.5, 0.25); } }
+    if (d.so && d.so.at > (ST.seenSo || 0)) { ST.seenSo = d.so.at; if (!first) { toast("★ Shout-out from your teacher! +" + d.so.v + (MP.mode() ? "" : " coins"), "good"); sfx("box"); confetti(60, 0.5, 0.25); } }
     if (ST.sentS && d.sbr && d.sbr.n === ST.sentS) {
         ST.sentS = 0;
         if (d.sbr.ok) { ST.view = "q"; ST.err = ""; toast((SAB_DONE[d.sbr.k] || (() => "Done!"))(d.sbr), "good"); sfx("crack"); }
@@ -1550,7 +1339,7 @@ function notices(d) {
     if (ST.sentB && d.bkr && d.bkr.n === ST.sentB) { ST.sentB = 0; if (d.bkr.ok) { toast("Shield ready! It blocks the first crack on your vault.", "good"); sfx("box"); } else ST.err = d.bkr.why || "That didn't work."; }
     if (d.plk && d.plk.at > (ST.seenPlk || 0)) { ST.seenPlk = d.plk.at; if (!first) { toast("🔓 Lock cracked: " + d.plk.l + "! You're Level " + (d.pf ? d.pf.lv : "up") + ".", "good"); sfx("crack"); confetti(110, 0.5, 0.3, ["#F2B33D", "#FFE3A3", "#7FAEDD"]); } }
     const lock = +(d.lock || 0);
-    if (lock > Date.now() && lock !== ST.seenLock) { ST.seenLock = lock; if (!first) { toast("Lockdown! No hacking or sabotage for 60 seconds. Answer questions!"); sfx("bonus"); } }
+    if (lock > Date.now() && lock !== ST.seenLock) { ST.seenLock = lock; if (!first) { toast(MP.mode() ? "Truce! No attacks on teams for 60 seconds." : "Lockdown! No hacking or sabotage for 60 seconds. Answer questions!"); sfx("bonus"); } }
     if (ST.view === "sab" && (!d.sab || d.status !== "play")) ST.view = "q";
     if (ST.view === "dj" && (!d.djon || d.status !== "play")) ST.view = "q";
 }

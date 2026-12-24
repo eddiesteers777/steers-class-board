@@ -5,7 +5,7 @@
    is not touched while it runs in class every day. Styles come from css/play.css (.pabox …).
    Later, play.js can import this file instead of keeping its own copy.
 ========================================== */
-import * as V from "./vaultCore.js?v=79";
+import * as V from "./vaultCore.js?v=80";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -19,7 +19,11 @@ const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText
 const KINDS = [["", "Number"], ["frac", "Fraction"], ["mixed", "Mixed number"]];
 const SPECIAL = { sol: ["Choose", "✓"], mc: ["Choose", "✓"], pow: ["Exponent", "xⁿ"], sci: ["Sci. notation", "×10ⁿ"], list: ["Boxes", "□ □"] };
 const SOLS = ["One solution", "No solution", "Infinitely many solutions"];
-export function answerBox(kind, options) {
+/* Dec 22 (phase 3 of the student screens audit): cross: { out: [choices crossed out], change(list) } puts a small button on
+   each choice that rules it out, and brings it back. A crossed-out choice can still be picked (that brings it back), and the
+   picked one has no cross-out button, so crossing out never changes an answer. */
+const UNDO = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a5 5 0 010 10h-2"/></svg>';
+export function answerBox(kind, options, cross) {
     if (kind === "mc" && !(Array.isArray(options) && options.length >= 2)) kind = "";   // multiple choice needs its choices
     const ineq = kind === "ineq"; if (ineq || (kind && !SPECIAL[kind] && !/^list[2-4]$/.test(kind) && !KINDS.some((k) => k[0] === kind))) kind = "";   // an inequality (or a shape this page doesn't know) goes in the plain box
     const lm = /^list([2-4])$/.exec(kind || ""), sk = lm ? "list" : SPECIAL[kind] ? kind : "", count = lm ? +lm[1] : 0;
@@ -59,12 +63,24 @@ export function answerBox(kind, options) {
     boxes.forEach((b, i) => { b.onkeydown = (e) => { if ((e.key === "," || e.key === " " || (e.key === "Enter" && b.value)) && boxes[i + 1] && !boxes[i + 1].value) { e.preventDefault(); boxes[i + 1].focus(); } }; });
     base.onkeydown = (e) => { if ((e.key === "^" || (e.key === "Enter" && base.value && !exp.value))) { e.preventDefault(); exp.focus(); } };
     const choiceEl = el("div", "pachoices" + (sk === "mc" ? " mc" : "")); choiceEl.setAttribute("role", "radiogroup"); choiceEl.setAttribute("aria-label", sk === "mc" ? "Answer choices" : "How many solutions?");
+    const chs = [], out = new Set(cross && Array.isArray(cross.out) ? cross.out.map(String) : []), marks = [];   // chs: the choice buttons, in order
     (sk === "mc" ? options : SOLS).forEach((label, k) => {
-        const c = btn("pachoice", sk === "mc" ? null : label, () => { choice = label; [...choiceEl.children].forEach((x) => { const on = x === c; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); }); });
+        const c = btn("pachoice", sk === "mc" ? null : label, () => { choice = label; if (out.delete(String(label)) && cross.change) cross.change([...out]); marks.forEach((m) => m()); chs.forEach((x) => { const on = x === c; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); }); });
         if (sk === "mc") { c.append(el("b", "pachl", "ABCDE"[k]), mathEl("span", "pacht", label)); c.setAttribute("aria-label", "ABCDE"[k] + ": " + label); }
-        c.setAttribute("role", "radio"); c.setAttribute("aria-checked", "false"); choiceEl.append(c);
+        c.setAttribute("role", "radio"); c.setAttribute("aria-checked", "false"); chs.push(c);
+        if (!cross) { choiceEl.append(c); return; }
+        const w = el("div", "pachw"), name = sk === "mc" ? "ABCDE"[k] : label, x = btn("pacx", null, () => {
+            if (!out.delete(String(label))) out.add(String(label));
+            marks.forEach((m) => m()); if (cross.change) cross.change([...out]);
+        });
+        marks.push(() => {
+            const off = out.has(String(label)), words = (off ? "Bring back " : "Cross out ") + name; w.classList.toggle("out", off); x.hidden = choice === label;
+            if (off) x.innerHTML = UNDO; else { x.textContent = ""; x.append(el("s", null, sk === "mc" ? name : "abc")); }
+            x.title = words; x.setAttribute("aria-label", words);
+        });
+        w.append(c, x); choiceEl.append(w); marks[marks.length - 1]();
     });
-    const first = () => mode === "" ? text : mode === "mixed" ? whole : mode === "frac" ? top : mode === "list" ? boxes[0] : mode === "sol" || mode === "mc" ? choiceEl.firstChild : base;
+    const first = () => mode === "" ? text : mode === "mixed" ? whole : mode === "frac" ? top : mode === "list" ? boxes[0] : mode === "sol" || mode === "mc" ? chs[0] : base;
     function show() {
         field.textContent = ""; field.classList.toggle("choices", mode === "sol" || mode === "mc");
         if (mode === "") { field.append(text); if (syms.childNodes.length) field.append(syms); }
@@ -92,7 +108,7 @@ export function answerBox(kind, options) {
             t = String(t || "").trim(); if (!t) return;
             let m;
             // Dec 6 (glitch audit #3): a choice answer goes back on its choice, never into a plain box.
-            if (mode === "sol" || mode === "mc") { const k = (sk === "mc" ? options : SOLS).findIndex((x) => String(x).trim() === t); if (k >= 0) choiceEl.children[k].click(); return; }
+            if (mode === "sol" || mode === "mc") { const k = (sk === "mc" ? options : SOLS).findIndex((x) => String(x).trim() === t); if (k >= 0) chs[k].click(); return; }
             if ((mode === "frac" || mode === "mixed") && (m = /^(-?)(?:(\d+) )?(\d+)\/(\d+)$/.exec(t))) { if (neg !== !!m[1]) sign.click(); whole.value = m[2] || ""; top.value = m[3]; bot.value = m[4]; if (m[2] && mode === "frac") { mode = "mixed"; show(); } return; }
             if (mode === "pow" && (m = /^(-?[\da-z.]+)\^(-?\d+)$/i.exec(t))) { base.value = m[1]; exp.value = m[2]; return; }
             if (mode === "list") { const parts = t.split(/\s*(?:,|and|&)\s*|\s+/).filter(Boolean); if (parts.length === count) { boxes.forEach((b, i) => { b.value = parts[i]; }); return; } }
@@ -106,7 +122,7 @@ export function answerBox(kind, options) {
             if (!!s.neg !== neg) sign.click();
             text.value = s.text || ""; whole.value = s.whole || ""; top.value = s.top || ""; bot.value = s.bot || ""; base.value = s.base || ""; exp.value = s.exp || "";
             boxes.forEach((b, i) => { b.value = (s.boxes || [])[i] || ""; });
-            if (s.choice) { const k = (sk === "mc" ? options : SOLS).indexOf(s.choice); if (k >= 0) choiceEl.children[k].click(); }
+            if (s.choice) { const k = (sk === "mc" ? options : SOLS).indexOf(s.choice); if (k >= 0) chs[k].click(); }
         },
         /** The answer as text ("3/4", "-1 1/2", "12", "3^3", "8 × 10^5", "6, 7"), or an error message to show. */
         read() {

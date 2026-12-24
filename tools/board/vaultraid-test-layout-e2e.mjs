@@ -94,7 +94,7 @@ const me = async (i) => { G = await room(); return Object.entries(G.players).fin
 const box = async (pg, sel) => { const e = await pg.$(sel); return e ? await e.boundingBox() : null; };
 const overlap = (a, b) => a && b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 async function work(pg) {
-  const bb = await box(pg, "#padhost canvas"), qc = await box(pg, ".pqcard");
+  const bb = await box(pg, "#padhost"), qc = await box(pg, ".pqcard");
   const x0 = qc && qc.x + qc.width + 40 < bb.x + bb.width - 200 ? qc.x + qc.width + 40 : bb.x + 40, y0 = qc && x0 === bb.x + 40 ? bb.y + 30 : bb.y + 60;
   await pg.mouse.move(x0, y0); await pg.mouse.down(); await pg.mouse.move(x0 + 180, y0 + 50, { steps: 12 }); await pg.mouse.up();
   await pg.mouse.move(x0, y0 + 80); await pg.mouse.down(); await pg.mouse.move(x0 + 150, y0 + 120, { steps: 12 }); await pg.mouse.up();

@@ -6,6 +6,7 @@
 // Run: firebase emulators:exec --only firestore,auth,database --project steers-class-board "node tools/assign/qrow-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
+const { quietHub } = await import("./goDo.mjs");
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT);
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK, OUT = process.argv[2] || "/tmp/qrow-e2e";
@@ -18,7 +19,7 @@ async function ctx(vp, tag, dsf) {
     await c.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
     await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
     await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
-    const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message)); return p;
+    const p = await c.newPage(); await quietHub(p); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message)); return p;
 }
 const t = await ctx({ width: 1366, height: 768 }, "teacher");
 const email = "n26" + Date.now() + "@example.com";
@@ -67,7 +68,7 @@ for (const [vp, tag] of [[{ width: 1366, height: 768 }, "chromebook"], [{ width:
     console.log("  " + tag + " work area " + h + "px tall");
     await a.screenshot({ path: OUT + "/" + tag + "-q1.png" });
     // Dec 15 (Eddie: the finish screen's test name was invisible): turn it in and read the finish card
-    a.once("dialog", (d) => d.accept()); await real(a, ".dfturn"); await a.waitForSelector(".ddone", { timeout: 15000 }).catch(() => {});
+    await real(a, ".dfturn"); await a.waitForSelector(".drvgo"); await a.click(".drvgo"); await a.waitForSelector(".dask .pbtn.go", { timeout: 1500 }).then(() => a.click(".dask .pbtn.go"), () => {}); await a.waitForSelector(".ddone", { timeout: 15000 }).catch(() => {});
     const fin = await a.evaluate(() => { const h = document.querySelector(".dfin .dhead h1"), d = document.querySelector(".ddone"); return { h: h ? h.textContent : "", col: h ? getComputedStyle(h).color : "", bg: h ? getComputedStyle(h.closest(".pcard")).backgroundColor : "", done: d ? d.textContent : "" }; });
     check(fin.h === "Nine Weeks Exam - 8th" && fin.col !== "rgb(255, 255, 255)" && fin.col !== fin.bg, tag + ": the finish card shows the test name in dark text (" + fin.col + " on " + fin.bg + ")");
     check(/Turned in\. Nice work\./.test(fin.done) && /0 of 26 questions answered/.test(fin.done), tag + ": the finish card says turned in and how many were answered (" + fin.done + ")");

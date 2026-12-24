@@ -12,6 +12,7 @@
 import * as PC from "./profileCore.js?v=2";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
+import * as C3 from "./char3d.js?v=4";   // Dec 21: the character in real 3D, the drawing where a device can't
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -71,18 +72,18 @@ function bar(label, have, need) {
 }
 function card(cls, kick, title) { const c = el("section", "me-card " + cls); if (kick) c.append(el("p", "me-kick", kick)); if (title) c.append(el("h3", null, title)); return c; }
 
-/** The character on its pedestal. */
+/** The character on its pedestal. It turns when dragged; the element's _c3 (js/char3d.js) changes its look, moves and Store things. */
 export function hero(nm, lk, opts = {}) {
     const look = lk && Buddy.validLook(lk) ? lk : Buddy.seedLook(nm || "");
     const w = el("div", "me-hero" + (opts.small ? " small" : ""));
-    const stage = el("div", "me-stage"); stage.innerHTML = Buddy.svg(look, { size: opts.small ? 150 : 230 });
+    const stage = el("div", "me-stage");
     w.append(el("div", "me-glow"), stage, el("div", "me-plinth"));
-    setTimeout(() => { if (stage.isConnected) Buddy.animate(stage, { move: opts.move || "wave", delay: 0.3 }); }, 0);
+    C3.character(w, stage, look, { size: opts.small ? 150 : 230, move: opts.move || "wave", delay: 0.3, plinth: true, drag: true, high: 128, up: 49 });
     return w;
 }
 
 /** A little cheer when they open their stats. */
-export function cheer(heroEl) { const st = heroEl && heroEl.querySelector(".me-stage"); if (st) Buddy.animate(st, { move: "cheer" }); }
+export function cheer(heroEl) { if (heroEl && heroEl._c3) heroEl._c3.play("cheer"); }
 
 /** The whole "My stats" view. */
 export function meView(me, nm) {

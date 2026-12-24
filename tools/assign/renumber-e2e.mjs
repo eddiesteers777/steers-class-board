@@ -3,7 +3,7 @@
 // their own name, and corrections must reach the right Chromebook.
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/renumber-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
-import { goDo, pickQ } from "./goDo.mjs";
+import { goDo, pickQ, okAsk, quietHub } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || execSync("npm root -g").toString().trim() + "/playwright");
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
@@ -18,7 +18,7 @@ async function ctx(vp) {
     await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
     await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
     const p = await c.newPage(); p.on("console", (m) => { if (m.type() === "error" && !/PERMISSION_DENIED|permission|Failed to load resource|WebSocket|unload/i.test(m.text())) logs.push(m.text()); }); p.on("pageerror", (e) => logs.push("PAGEERROR: " + e.message));
-    p.on("dialog", (d) => d.accept());
+    p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p);
     return p;
 }
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : v.timestampValue ?? null));
@@ -74,7 +74,7 @@ async function take(nm, missK) {
     await s.waitForSelector(".dq[data-k]", { timeout: 15000 });
     for (let j = 0; j < 2; j++) { await pickQ(s, j); await s.waitForTimeout(300); const k = +(await s.getAttribute(".dq[data-k]", "data-k")), it = its[k];
         const want = k === missK ? it.ch.find((c) => c !== it.a) : it.a; await s.click(".pachoice >> nth=" + it.ch.indexOf(want)); await s.click(".dform button[type=submit]"); await s.waitForTimeout(500); }
-    await s.click(".dturn .pbtn"); await s.waitForTimeout(800);
+    await s.click(".dfturn"); await s.waitForTimeout(800);
     const b = s.locator("button:has-text('Turn it in'), button:has-text('Yes, turn it in')"); if (await b.count()) await b.first().click();
     const P = await until(async () => { const L = await list("asg/" + acode + "/p"); const c = L.find((x) => x.data.nm === nm); return c && c.data.done ? c : null; });
     check(!!P, nm + " turned in (picked spot " + (P && P.data.ni) + ")");

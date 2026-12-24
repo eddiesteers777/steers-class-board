@@ -5,7 +5,7 @@
 // Needs: firebase emulators (firestore 8080, auth 9099), the repo at 127.0.0.1:5000, FIREBASE_SDK (firebase@12.1.0).
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/fresh/test-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
-import { goDo, pickQ } from "../assign/goDo.mjs";
+import { goDo, pickQ, okAsk, quietHub } from "../assign/goDo.mjs";
 import * as C from "../../js/assignCore.js";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || execSync("npm root -g").toString().trim() + "/playwright");
@@ -96,7 +96,7 @@ check(!/"a":|"st":|"al":/.test(JSON.stringify(pub)) && pub.skills.every((s) => !
 
 // --- two students ---
 async function student(name, c) {
-    const s = await ctx({ width: 1280, height: 800 }); s.on("dialog", (d) => d.accept());
+    const s = await ctx({ width: 1280, height: 800 }); s.on("dialog", (d) => d.accept()); okAsk(s); quietHub(s);
     await goDo(s, BASE, c);
     await s.waitForSelector(".pname", { timeout: 30000 }).catch(async (e) => { console.log("student page: " + (await s.textContent("body")).replace(/\s+/g, " ").slice(0, 300) + " errors: " + logs.join(" | ")); throw e; }); await s.click(".pname:has-text('" + name + "')");
     return s;
@@ -118,7 +118,7 @@ check(flat(await ava.textContent(".dq .dqt")) === flat(itA.q) && flat(await ben.
 await ava.screenshot({ path: OUT + "/test-2-student.png" });
 await pick(ava, itA, true); await pick(ben, itB, false);
 for (const [s, right] of [[ava, true], [ben, true]]) { await goTo(s, kb); const it = def.skills[kb].pool[+(await s.getAttribute(".dq", "data-i"))]; await pick(s, it, right); }
-for (const s of [ava, ben]) { await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 10000 }); }
+for (const s of [ava, ben]) { await s.click(".dfturn"); await s.waitForSelector("text=Turned in", { timeout: 10000 }); }
 check(true, "both turned in");
 if (process.env.DEBUG) { const L = await fetch(EMU + "/asg/" + code + "/p", { headers: H }).then((r) => r.json()); for (const d of L.documents || []) { const v = unv({ mapValue: { fields: d.fields } }); console.log("DEBUG", v.ni, JSON.stringify(v.ans), "bank key:", JSON.stringify(Object.fromEntries(Object.entries(v.ans).map(([k, a]) => [k, (C.itemAt(def.skills[+k], a.i) || {}).a])))); } }
 // --- the teacher's results ---

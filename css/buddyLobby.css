@@ -1,0 +1,72 @@
+/* Anchor Board — the class waiting room (js/buddyLobby.js). Colors come from the play page's own variables (css/play.css). */
+.bl-wrap{margin:14px 0 6px;padding:14px;border-radius:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--blue,#10358A) 55%,var(--navy,#081B45)),var(--navy,#081B45));border:1px solid color-mix(in srgb,var(--light,#B9D3EE) 28%,transparent);box-shadow:0 10px 30px rgba(4,12,32,.25),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--on,#F4F7FB)}
+.bl-wrap[hidden]{display:none}
+.bl-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 10px}
+.bl-h{margin:0;font-family:var(--display,inherit);font-size:1.2rem;font-weight:800;color:var(--on,#F4F7FB)}
+.bl-count{font-size:.85rem;font-weight:700;color:var(--light,#B9D3EE);white-space:nowrap}
+.bl-stage{position:relative;height:clamp(240px,38vw,360px);border-radius:16px;overflow:hidden;cursor:pointer;touch-action:manipulation;outline:none;user-select:none;-webkit-user-select:none;
+  background:var(--deep,#0B2559);border:1px solid color-mix(in srgb,var(--light,#B9D3EE) 22%,transparent)}
+.bl-stage:focus-visible{box-shadow:0 0 0 3px var(--amber,#F2B33D)}
+.bl-wall{position:absolute;inset:0 0 auto;height:33%;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--navy,#081B45) 85%,#000),color-mix(in srgb,var(--blue,#10358A) 75%,var(--navy,#081B45)))}
+.bl-wall > i,.bl-floor > i{position:absolute;display:block;pointer-events:none}
+.bl-stars{inset:0;background:radial-gradient(1.2px 1.2px at 12px 9px,#fff 50%,transparent),radial-gradient(1px 1px at 47px 31px,#fff 50%,transparent),radial-gradient(1.4px 1.4px at 83px 14px,#fff 50%,transparent),radial-gradient(1px 1px at 121px 40px,#fff 50%,transparent);background-size:140px 52px;opacity:.75;animation:bl-twinkle 3.2s ease-in-out infinite}
+.bl-stars2{background-position:70px 22px;background-size:170px 60px;opacity:.45;animation-delay:-1.6s}
+@keyframes bl-twinkle{50%{opacity:.25}}
+.bl-glow{inset:-40% -20% 20%;background:radial-gradient(40% 60% at 30% 70%,color-mix(in srgb,var(--light,#B9D3EE) 38%,transparent),transparent 70%),radial-gradient(35% 55% at 72% 60%,color-mix(in srgb,var(--amber,#F2B33D) 26%,transparent),transparent 70%);filter:blur(8px);opacity:.8;animation:bl-drift 14s ease-in-out infinite alternate}
+@keyframes bl-drift{to{transform:translateX(12%)}}
+.bl-moon{top:14%;right:9%;width:min(34px,9%);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,color-mix(in srgb,var(--light,#B9D3EE) 80%,#fff));box-shadow:0 0 18px 4px color-mix(in srgb,var(--light,#B9D3EE) 55%,transparent)}
+.bl-city{left:0;right:0;bottom:0;height:52%;background:radial-gradient(circle,color-mix(in srgb,var(--amber,#F2B33D) 55%,transparent) 0 1.1px,transparent 1.5px) 4px 5px/15px 13px,color-mix(in srgb,var(--navy,#081B45) 92%,#000);
+  clip-path:polygon(0 100%,0 40%,5% 40%,5% 22%,11% 22%,11% 52%,15% 52%,15% 8%,21% 8%,21% 46%,26% 46%,26% 30%,33% 30%,33% 60%,37% 60%,37% 18%,41% 14%,45% 18%,45% 50%,50% 50%,50% 34%,57% 34%,57% 56%,61% 56%,61% 12%,67% 12%,67% 44%,72% 44%,72% 26%,78% 26%,78% 54%,82% 54%,82% 20%,88% 20%,88% 42%,93% 42%,93% 30%,100% 30%,100% 100%)}
+.bl-city2{height:70%;opacity:.45;background:color-mix(in srgb,var(--blue,#10358A) 60%,var(--navy,#081B45));clip-path:polygon(0 100%,0 30%,8% 30%,8% 10%,14% 10%,14% 36%,23% 36%,23% 4%,30% 4%,30% 28%,40% 28%,40% 16%,48% 16%,48% 40%,55% 40%,55% 6%,63% 6%,63% 32%,70% 32%,70% 14%,80% 14%,80% 38%,86% 38%,86% 8%,94% 8%,94% 26%,100% 26%,100% 100%)}
+.bl-floor{position:absolute;inset:33% 0 0;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--blue,#10358A) 70%,var(--navy,#081B45)),var(--navy,#081B45) 85%);border-top:2px solid color-mix(in srgb,var(--amber,#F2B33D) 85%,#fff);box-shadow:0 -6px 18px color-mix(in srgb,var(--amber,#F2B33D) 45%,transparent)}
+.bl-grid{left:-60%;right:-60%;top:0;height:240%;transform-origin:50% 0;transform:perspective(260px) rotateX(64deg);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--light,#B9D3EE) 34%,transparent) 0 2px,transparent 2px) 0 0/48px 48px,linear-gradient(0deg,color-mix(in srgb,var(--light,#B9D3EE) 34%,transparent) 0 2px,transparent 2px) 0 0/48px 48px,
+  repeating-conic-gradient(color-mix(in srgb,var(--blue,#10358A) 55%,transparent) 0 25%,transparent 0 50%) 0 0/96px 96px;
+  -webkit-mask:linear-gradient(180deg,transparent,#000 14%);mask:linear-gradient(180deg,transparent,#000 14%);animation:bl-roll 5s linear infinite}
+@keyframes bl-roll{to{background-position:0 48px,0 48px,0 96px}}
+.bl-spot{left:50%;top:38%;width:70%;height:90%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--light,#B9D3EE) 22%,transparent),transparent);animation:bl-pulse 4s ease-in-out infinite}
+@keyframes bl-pulse{50%{opacity:.55;transform:translate(-50%,-50%) scale(1.08)}}
+.bl-players{position:absolute;inset:0;pointer-events:none}
+.bl-p{position:absolute;width:76px;transform:translate(-50%,-100%) scale(var(--s,1));transform-origin:50% 100%;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.bl-char{position:relative;width:64px;height:64px;display:grid;place-items:center}
+.bl-char::after{content:"";position:absolute;bottom:-2px;left:50%;width:42px;height:9px;transform:translateX(-50%);border-radius:50%;background:rgba(0,0,0,.32);z-index:-1}
+.bl-char > svg{height:100%;width:auto;max-width:none}
+.bl-p.left .bl-char > svg{transform:scaleX(-1)}
+.bl-p.walking .bl-char > svg{animation:bl-bob .42s ease-in-out infinite}
+@keyframes bl-bob{50%{translate:0 -3px}}
+.bl-name{max-width:96px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--navy,#081B45) 82%,transparent);border:1px solid color-mix(in srgb,var(--light,#B9D3EE) 25%,transparent);font-size:.74rem;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--on,#F4F7FB)}
+.bl-name.mine{z-index:999!important}
+.bl-tags .bl-name{position:absolute;transform:translate(-50%,3px)}
+.bl-name.mine{background:var(--amber,#F2B33D);color:var(--amber-ink,#3A2A00);border-color:transparent}
+.bl-bub{min-height:0;margin-bottom:4px;padding:0;border-radius:12px;font-size:.78rem;font-weight:800;white-space:nowrap;opacity:0;transform:translateY(4px) scale(.9);transition:opacity .15s,transform .15s;background:var(--on,#F4F7FB);color:var(--navy,#081B45)}
+.bl-bub.on{opacity:1;transform:none;padding:3px 10px;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.bl-tap{position:absolute;width:26px;height:12px;border-radius:50%;border:2px solid var(--amber,#F2B33D);transform:translate(-50%,-50%);animation:bl-tap .6s ease-out forwards;pointer-events:none}
+@keyframes bl-tap{to{opacity:0;width:44px;height:20px}}
+.bl-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:10px}
+.bl-moves,.bl-says{display:flex;flex-wrap:wrap;gap:6px}
+.bl-btn{appearance:none;border:1px solid color-mix(in srgb,var(--light,#B9D3EE) 35%,transparent);background:color-mix(in srgb,var(--navy,#081B45) 55%,transparent);color:var(--on,#F4F7FB);font:inherit;font-weight:700;font-size:.9rem;line-height:1.2;padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;min-height:40px}
+.bl-btn:hover{background:color-mix(in srgb,var(--blue,#10358A) 70%,transparent)}
+.bl-btn:active{transform:scale(.97)}
+.bl-btn.bl-say{background:color-mix(in srgb,var(--amber,#F2B33D) 18%,transparent);border-color:color-mix(in srgb,var(--amber,#F2B33D) 55%,transparent)}
+.bl-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.bl-hint{display:flex;align-items:center;gap:6px;margin:0;font-size:.82rem;color:var(--light,#B9D3EE)}
+.bl-hint svg,.bl-look svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bl-look{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:560px){.bl-wrap{padding:10px;border-radius:16px}.bl-stage{height:290px}.bl-p{width:56px}.bl-char{width:44px;height:44px}.bl-char::after{width:30px;height:7px}.bl-name{font-size:.62rem;max-width:64px;padding:1px 6px}.bl-bub{font-size:.7rem}.bl-btn{padding:7px 11px;font-size:.84rem}}
+@media (prefers-reduced-motion:reduce){.bl-stars,.bl-glow,.bl-grid,.bl-spot{animation:none}.bl-p.walking .bl-char > svg{animation:none}.bl-tap{display:none}}
+.arpage > .pcard.haslobby{max-width:900px;width:100%}
+/* Dec 21: the room in real 3D (js/lobby3d.js). The scene draws the floor, sky and characters; names and lines stay page text on top, sharp at any size. */
+.bl-3d{position:absolute;inset:0;width:100%;height:100%;display:block;animation:bl-in .5s ease-out both}
+@keyframes bl-in{from{opacity:0}}
+.is3d .bl-stage{height:clamp(320px,54vh,640px);touch-action:pan-y}
+.is3d .bl-wall,.is3d .bl-floor,.is3d .bl-tap,.is3d .bl-char{display:none}
+.is3d .bl-p,.is3d .bl-tags .bl-name{left:0;top:0;width:auto;will-change:transform}
+.is3d .bl-name{max-width:130px}
+.is3d .bl-tags .bl-name.mine{z-index:999999!important}
+.is3d .bl-bub{margin:0;font-size:.95rem;position:relative}
+.is3d .bl-bub.on{padding:5px 13px}
+.is3d .bl-bub.on::after{content:"";position:absolute;left:50%;bottom:-5px;width:11px;height:11px;margin-left:-5.5px;transform:rotate(45deg);background:inherit;border-radius:2px}
+@media (max-width:560px){.is3d .bl-stage{height:clamp(320px,50vh,440px)}.is3d .bl-name{font-size:.68rem;max-width:84px}.is3d .bl-bub{font-size:.82rem}}
+@media (prefers-reduced-motion:reduce){.bl-3d{animation:none}}
+/* a big screen: a wider card, so the room has space */
+@media (min-width:1600px){.pcard.wroom,.arpage > .pcard.haslobby{max-width:1200px}}

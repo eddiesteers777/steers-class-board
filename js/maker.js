@@ -12,8 +12,8 @@
    Fresh numbers (Phase 4a, Dec 4): "Fresh numbers" adds new problems from the checked templates (js/freshGames.js),
    one category per standard, multiple choice with steps; saved as an ordinary set, so every game plays it unchanged.
 ========================================== */
-import * as V from "./vaultCore.js?v=79";
-import * as F from "./acapFormats.js?v=4";
+import * as V from "./vaultCore.js?v=80";
+import * as F from "./acapFormats.js?v=5";
 import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks } from "./weeksLive.js?v=59";
 import { extract, norm as bnorm, KINDS } from "./bank.js?v=2";
@@ -21,7 +21,7 @@ import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL a
 import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures } from "./figures.js?v=4";
-import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=6";
+import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=7";
 import { icon } from "./icons.js";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
@@ -65,7 +65,7 @@ function toDoc() {
     set.qs.filter((x) => !issues(x).some((i) => i.stop)).forEach((x) => {
         const n = (x.s || "Questions").trim().slice(0, 60), key = n.toLowerCase();
         if (!by.has(key)) { by.set(key, { n, clues: [] }); cats.push(by.get(key)); }
-        const c = by.get(key), k = { p: 100 * (c.clues.length + 1), q: x.q.trim().slice(0, 400), a: x.a.trim().slice(0, 200) };
+        const c = by.get(key), k = { p: 100 * (c.clues.length + 1), q: x.q.trim().slice(0, 600), a: x.a.trim().slice(0, 200) };
         if (x.al.length) k.al = x.al.slice(0, 8);
         if (x.h.trim()) k.h = x.h.trim().slice(0, 200);
         if (stepLines(x.st).length) k.st = stepLines(x.st);
@@ -168,7 +168,7 @@ function drawEditor() {
     box.append(field("Skill", sk, "Groups the questions in the end-of-game report. Same skill, same words."), dl);
 
     // Question with a math toolbar
-    const qa = el("textarea", "mk-in mk-q"); qa.id = "q"; qa.value = x.q; qa.maxLength = 400; qa.rows = 3; qa.placeholder = "Type the question. 3/4 shows as a stacked fraction, 2 1/2 as a mixed number, 10^4 as an exponent.";
+    const qa = el("textarea", "mk-in mk-q"); qa.id = "q"; qa.value = x.q; qa.maxLength = 600; qa.rows = 3; qa.placeholder = "Type the question. 3/4 shows as a stacked fraction, 2 1/2 as a mixed number, 10^4 as an exponent.";
     qa.oninput = () => { x.q = qa.value; touch(); drawList(); drawPhone(); drawTry(); drawIssues(); drawAutoSteps(); };
     const bar = el("div", "mk-tools"); bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Math symbols");
     TOOLS.forEach(([t, ins, label]) => { const b = btn("mk-tool", t, () => { insertAt(qa, ins); qa.dispatchEvent(new Event("input")); }, label); b.title = label; bar.appendChild(b); });
@@ -358,7 +358,7 @@ function fromBank(x) {
     if (ch && !ch.includes(a)) { const k = LET.indexOf(a.toUpperCase()); a = k >= 0 && ch[k] ? ch[k] : a; }
     if (!ch && Array.isArray(x.also)) x.also.forEach((t) => { const v = typed(t); if (v && v !== a && !al.includes(v) && al.length < 4) al.push(v); });   // the standards bank's other right answers
     const st = Array.isArray(x.steps) ? x.steps.map((t) => String(t).replace(/§/g, "$")).join("\n") : "";   // keep {3/4} so steps show real fractions   // the bank's own steps, when it has them
-    return newQ({ s: (x.skill || (x.std ? STD_PRE + x.std + (x.part || "") : "")).slice(0, 60), q: shown(x.q).slice(0, 400), a: a.slice(0, 200), al, ch, st });
+    return newQ({ s: (x.skill || (x.std ? STD_PRE + x.std + (x.part || "") : "")).slice(0, 60), q: shown(x.q).slice(0, 600), a: a.slice(0, 200), al, ch, st });
 }
 function addQs(list) {
     if (!list.length) return;
@@ -443,7 +443,7 @@ function parsePaste(text) {
         else { bad.push(i + 1); return; }
         if (ch) { const k = LET.indexOf(a.toUpperCase()); if (a.length === 1 && k >= 0 && ch[k]) a = ch[k]; if (!ch.includes(a)) ch.unshift(a); ch = ch.slice(0, 5); }
         if (!q || !a) { bad.push(i + 1); return; }
-        out.push(newQ({ s: s.slice(0, 60), q: q.slice(0, 400), a: a.slice(0, 200), al: ch ? [] : al, h, ch }));
+        out.push(newQ({ s: s.slice(0, 60), q: q.slice(0, 600), a: a.slice(0, 200), al: ch ? [] : al, h, ch }));
     });
     return { out, bad, title };
 }

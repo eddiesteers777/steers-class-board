@@ -16,12 +16,12 @@
 ========================================== */
 import * as F from "./factCore.js?v=3";
 import * as AC from "./accom.js?v=2";
-import { createKeeper } from "./fluencyKeep.js?v=8";
+import { createKeeper } from "./fluencyKeep.js?v=9";
 import * as PC from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=79";
+import { shortNames } from "./vaultCore.js?v=80";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
-import { ico } from "./asgIcons.js?v=2";   // Dec 12: the same icons as the Assignments cards
+import { ico } from "./asgIcons.js?v=3";   // Dec 12: the same icons as the Assignments cards
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";   // Dec 6 (glitch audit #12): same period as the other Students tabs
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (js/fullGate.js)
 
@@ -374,7 +374,7 @@ export async function mountFluency() {
     // Send open quizzes and tests their accommodations (on this page's changes; the Assignments page also does it)
     let syncT = 0;
     const accSync = () => { clearTimeout(syncT); syncT = setTimeout(async () => {
-        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=51"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
+        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=53"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
             await AC.syncAll({ C, store, rooms, index: idx }); } catch (e) { /* the next change, or the Assignments page, sends it */ }
     }, 800); };
     function drawExtra(out) {

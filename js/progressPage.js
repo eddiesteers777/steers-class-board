@@ -11,29 +11,30 @@
    ?demo fills a this-tab store with made-up students (js/progressDemo.js) and saves nothing.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=6";
+import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=7";
 import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=68";
 import * as R from "./readiness.js?v=1";
 import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=3";
-import * as AA from "./acapAssign.js?v=28";
-import * as K from "./checks.js?v=20";
+import * as AA from "./acapAssign.js?v=30";
+import * as K from "./checks.js?v=22";
 import * as FB from "./foundBank.js?v=2";
 import * as FT from "./foundational.js?v=2";
-import * as AF from "./acapFormats.js?v=4";
-import { catchUp } from "./asgSync.js?v=36";
-import { matchRoster } from "./progress.js?v=6";
+import * as AF from "./acapFormats.js?v=5";
+import { catchUp } from "./asgSync.js?v=38";
+import { matchRoster } from "./progress.js?v=7";
 import { perKey } from "./profileCore.js?v=2";
-import { shortNames, mathText } from "./vaultCore.js?v=79";
+import { shortNames, mathText } from "./vaultCore.js?v=80";
 import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a graph in a question or an answer is drawn, not shown as [[graph …]]
 const fig = (t) => { const s = el("span", "pgFig"); s.append(withFigures(t, mathText)); return s; };
 const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").trim() ? p : (p ? p + " (with a picture)" : "(a picture)"); };
-import { cleanItem as C_clean } from "./assignCore.js?v=51";
+import { cleanItem as C_clean } from "./assignCore.js?v=53";
 import * as AP from "./acapPrior.js?v=1";
 import * as SC from "./screeners.js?v=1";
 import * as CC from "./cardCore.js?v=3";
+import { climbOf, climbClassView, climbKidView } from "./climbView.js?v=4";   // Dec 22: The Climb's practice by standard, kept apart from scores
 import * as PC from "./pathCore.js?v=2";   // Dec 14: practice paths (the board, teacher only)
-import * as PS from "./pathSend.js?v=2";   // Dec 16 preview: steps that reach the Student hub (off until the teacher turns it on)
+import * as PS from "./pathSend.js?v=4";   // Dec 16 preview: steps that reach the Student hub (off until the teacher turns it on)
 import { needsOf, floorOf, floorName, inClass } from "./timelineLinks.js?v=2";   // Dec 9: Card check answers saved to Class Tracker (cards/{day}), kept apart from scores
 
 const DEMO_PERIODS = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
@@ -65,7 +66,7 @@ export async function mountProgress() {
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    if (demo) { const { seedDemo } = await import("./progressDemo.js?v=2"); await seedDemo(store); }
+    if (demo) { const { seedDemo } = await import("./progressDemo.js?v=5"); await seedDemo(store); }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading (each document once; the page reads, never writes) ----------
@@ -140,7 +141,7 @@ export async function mountProgress() {
             P.students.filter((r) => r.onRoster).forEach((r) => { const x = RD.get(r.s); if (x) x.ladder = FT.ladderOf(FT.placementOf(fdoc, r.s), r, trail.get(r.s)); });
             return RD;
         };
-        return { per, P, cut, cls, C, order, std, ready, bp: hasBlueprint(cls) ? R.blueprintFor(cls) : null, mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
+        return { per, P, cut, cls, C, order, std, ready, climb: () => climbOf(D.prof.get(per) || null, roster), bp: hasBlueprint(cls) ? R.blueprintFor(cls) : null, mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
     }
 
     function draw() {
@@ -148,7 +149,7 @@ export async function mountProgress() {
         [...$("views").children].forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.v === S.view)); b.setAttribute("aria-selected", String(b.dataset.v === S.view)); });
         const out = $("out");
         if (D.index == null || D.pindex == null || [...D.imports.values()].some((x) => x === null)) { out.replaceChildren(skeleton()); return; }
-        const M = model(), withData = M.P.students.filter((r) => r.sets.length || r.effort.games || r.games.played);
+        const M = model(), withData = M.P.students.filter((r) => r.sets.length || r.stds.length || r.effort.games || r.games.played);   // stds: bellringers alone are data too (Dec 22)
         out.replaceChildren();
         const oldOrder = document.getElementById("pgOrderF"); if (oldOrder) oldOrder.remove();   // Dec 5 audit: Order lives in the settings row only on Students
         if (!(D.rosters[S.period] || []).length) out.appendChild(empty("No class list for " + S.period + " period yet.", "Progress joins every score to a roster name. Add the class on the Rosters page first.", "Open Rosters", "rosters.html"));
@@ -157,7 +158,8 @@ export async function mountProgress() {
     }
     function skeleton() { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; }   // hoisted: a period or view tap during sign-in draws before this line runs
     function empty(h, p, label, href) { const box = el("div", "pgEmpty"); box.append(el("h2", null, h), el("p", null, p)); const a = el("a", "btn go", label); a.href = href; box.appendChild(a); return box; }
-    const stdLine = (M, code) => { if (FB.isFoundational(code)) return "Foundational: " + FB.nameOf(code); const s = M.std(code); return s ? s.text : ""; };   // Dec 5: the full standard, not cut mid-phrase
+    const stdLine = (M, code) => { if (FB.isFoundational(code)) return "Foundational: " + FB.nameOf(code); const s = M.std(code) || anyStd(code); return s ? s.text : ""; };   // Dec 5: the full standard, not cut mid-phrase
+    const anyStd = (code) => Object.values(STANDARDS).flatMap((c) => c.standards || []).find((s) => s.code === code);   // Dec 22: bellringers often go back a grade ("7.9" in an 8th grade class)
     const chip = (text, cls) => el("span", "pgChip " + (cls || ""), text);
     const nameBtn = (M, s) => { const b = el("button", "pgName", s); b.type = "button"; b.onclick = () => openKid(M, s); return b; };
 
@@ -247,6 +249,8 @@ export async function mountProgress() {
             const who = el("div", "pgWho"); x.low.forEach((y) => { const b = nameBtn(M, y.s); b.appendChild(el("small", null, pct(y.v))); who.appendChild(b); }); body.appendChild(who);
             row.appendChild(body); out.appendChild(row);
         });
+
+        climbClassView(out, M.climb(), M.order, (c) => stdLine(M, c), (s) => nameBtn(M, s));
 
         // Dec 5 re-audit: on a wide screen the chart and weekly practice sit side by side instead of a half-empty row each
         const duo = el("div", "pgDuo"), colA = el("section", "pgDuoA"), colB = el("section", "pgDuoB"); duo.append(colA, colB); out.appendChild(duo);
@@ -827,6 +831,8 @@ export async function mountProgress() {
             sl.appendChild(row);
         });
         dlg.appendChild(sl);
+
+        climbKidView(dlg, M.climb().get(r.s), M.order, (c) => stdLine(M, c));
 
         dlg.appendChild(el("h3", null, "Effort in Vault Raid"));
         const e = r.effort;

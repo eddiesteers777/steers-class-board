@@ -56,7 +56,9 @@ const EQ_STDS = new Set(["7.9", "7.21", "8.4", "8.9", "8.11", "8.12", "8.14", "a
 /** How a name compares: lower case, no dots, single spaces ("Ava R." and "ava r" are the same). */
 export const normName = (s) => String(s || "").toLowerCase().replace(/[.]/g, "").replace(/\s+/g, " ").trim();
 /** The profile key for a short name ("Ava R." -> "ava-r"). Stable across games; the period is the document. */
-export const kidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+export const kidKey = (nm) => normName(nm).replace(/(?:(?![\u0370-\u{10FFFF}])[^a-z0-9à-ɏ]|[^a-z0-9à-ɏ\p{L}\p{M}\p{N}])+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40);   // Dec 22: letters of every alphabet count (functions-hub/core.js); Latin names keep the same key
+/** The key from before Dec 22, to find a record saved under it. */
+export const oldKidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 /** A period label as a document id ("1st" stays "1st"; anything odd becomes safe). */
 export const perKey = (per) => String(per || "").trim().replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 20) || "class";
 /**
@@ -210,6 +212,7 @@ export function applyGain(kidIn, gain, day = dayOf()) {
     if (Number.isInteger(gain.vs) && gain.vs >= 0) kid.vs = gain.vs;
     if (typeof gain.lk === "string" && gain.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(gain.lk)) kid.lk = gain.lk;   // their character's outfit (js/buddy.js)
     kid.best.c = Math.max(+kid.best.c || 0, +gain.best.c || 0); kid.best.acc = Math.max(+kid.best.acc || 0, +gain.best.acc || 0); kid.best.st = Math.max(+kid.best.st || 0, +gain.best.st || 0);
+    if (gain.best.m) { const m = (kid.best.m = Object.assign({}, kid.best.m)); Object.entries(gain.best.m).forEach(([k, v]) => { m[k] = Math.max(+m[k] || 0, +v || 0); }); }   // the student game's modes: best score by mode and length
     const lv = levelOf(kid), has = new Set(kid.b), earned = [];
     const give = (k, ok) => { if (ok && !has.has(k)) { has.add(k); earned.push(k); } };
     give("lock1", lv >= 1);

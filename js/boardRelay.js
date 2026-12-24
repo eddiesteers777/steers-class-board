@@ -21,7 +21,7 @@
                          id: the stroke, j: the stroke as JSON, d: 1 once the pen lifted }
                        or { k, by, at, x: 1 }: drop that page's live strokes for k (Undo, Clear)
 ========================================== */
-import { rtdb } from "./roomsRt.js?v=3";
+import { rtdb } from "./roomsRt.js?v=4";
 
 const SDK = "https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js";
 export const MAX_LEN = 300000;   // the rules' cap; a board state is about 10 to 40 KB

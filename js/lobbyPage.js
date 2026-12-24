@@ -1,0 +1,132 @@
+/* ==========================================
+   Anchor Board — the Student hub's main lobby, the page round the room (Dec 23 2026). Eddie: "as soon as they click on it, it goes straight
+   into the 3D world ... a main lobby room and then everything disperses from there ... here's the agenda and what we're doing today, like
+   right in their face ... a way for them to verify that they've seen it ... it's controlled by the teacher".
+
+   makeLobby(ctx) -> { sync(), note(title, words), leaving(words), close() }
+   ctx.now() -> what to show: { nm, per, pet, ag (the week, functions-hub/lobby.js agendaOf, or null), day "YYYY-MM-DD", seen (the week they answered for),
+        live: { go: "Join live notes", t: "Live notes are open", self: true for the bell ringer they start themselves } | null, bell: how that went, once it is done, todo: "2 to do", path: is there a My Path door,
+        doors: { arcade, mypath, ward: "" or why it is closed } }
+   ctx.pick(id)  they went through a door: "arcade" "work" "mypath" "ward"
+   ctx.join()    the one big button (Join, or Start the bell ringer)      ctx.seen(h)  they answered the question for week h      ctx.out()  Not you?
+
+   One set of words and buttons. First it shows as a plain page, so nobody waits for the 3D; when the room (js/lobbyRoom.js) is up the same buttons lie
+   over its doors. Simple view stays on the plain page, and so does a device that can't do 3D. The room is let go before anything else opens.
+========================================== */
+import * as Q from "./lobbyCore.js?v=1";
+import * as C3 from "./char3d.js?v=4";
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
+const ICON = {
+    arcade: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>', work: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
+    mypath: '<path d="M9 21h6l-1-13h-4zM8 8h8M10 8V5l2-2 2 2v3M3 6l3 1M21 6l-3 1M7 21h10"/>', ward: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>',
+    lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+};
+const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
+export const DOORS = [["arcade", "Arcade", "Games for what you're learning", "#F2B33D"], ["work", "My work", "Assignments and tests", "#46D08A"], ["mypath", "My Path", "Your next skill to light up", "#3FD6C8"], ["ward", "Wardrobe", "Your character, colors and Store", "#A98BFF"]];
+const nameOf = (id) => DOORS.find((d) => d[0] === id)[1];
+const PLAIN = "anchor-lobby-plain", REST = "anchor-lobby-slow", REST_MS = 3 * 864e5;
+const mem = { get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* only for this visit */ } } };
+const can3d = () => C3.can() && !(Date.now() - (+mem.get(REST) || 0) < REST_MS);
+
+export function makeLobby(ctx) {
+    const body = document.body, root = el("div", "hl lb"), stage = el("div", "lb-stage"), ui = el("div", "hl-ui lb-ui"), top = el("div", "hl-top"), tools = el("div", "hl-tools"), scroll = el("div", "lb-in"), live = el("p", "hl-sr"), cover = el("div", "lb-cover");
+    root.setAttribute("role", "region"); root.setAttribute("aria-label", "Main lobby"); live.setAttribute("aria-live", "polite"); cover.setAttribute("role", "status"); cover.hidden = true; stage.setAttribute("aria-hidden", "true");
+    const brand = el("div", "hl-brand"), logo = el("img"), bw = el("div"), who = el("span"); logo.src = "brand/logo.svg"; logo.alt = ""; bw.append(el("h1", null, "Main lobby"), who); brand.append(logo, bw);
+    const plainB = btn("hl-tool", "", () => { const on = !plain; plain = on; mem.set(PLAIN, on ? "1" : ""); if (!on) { mem.set(REST, ""); if (!C3.can()) { plain = true; toast("The 3D lobby can't open on this device", "Everything is on this page."); } } if (plain) drop(); else raise(); paint(); say(plain ? "Simple view" : "Opening the 3D lobby"); });
+    const outB = btn("hl-tool", "Not you?", () => ctx.out()); tools.append(plainB); if (ctx.out) tools.append(outB); top.append(brand, tools);
+    const note = el("div", "hl-note hl-pop off"), nb = el("b"), ns = el("span"), np = el("p"); note.setAttribute("role", "status"); np.append(nb, ns); note.append(np);
+    const week = el("section", "lb-week"), ask = el("section", "lb-ask"), join = btn("lb-go", null, () => { if (!join.disabled) { join.disabled = true; ctx.join().finally(() => { join.disabled = false; }); } }), jt = el("span"), doors = el("nav", "lb-doors"), back = btn("hl-tool lb-back", "Back to the lobby", () => turn("room"));
+    week.setAttribute("aria-label", "This week"); doors.setAttribute("aria-label", "Doors"); ask.setAttribute("aria-labelledby", "lb-q"); join.append(icon("go"), jt);
+    scroll.append(week, ask, join, doors); ui.append(top, note, scroll, back); root.append(stage, ui, cover, live);
+
+    let now = ctx.now(), today = Q.todayAt(now.ag, now.day), plain = !!mem.get(PLAIN) || !can3d(), room = null, up = false, dead = false, mode = "room", want = "", done = "", touched = 0, making = 0, whole = false, wrong = new Set(), sig = "";
+    const less = matchMedia("(prefers-reduced-motion: reduce)"), tall = matchMedia("(max-aspect-ratio:1/1), (max-width:44em)"), ends = [], on = (t, n, f, o) => { t.addEventListener(n, f, o); ends.push(() => t.removeEventListener(n, f, o)); };
+    let saying = 0; const say = (t) => { clearTimeout(saying); live.textContent = ""; saying = setTimeout(() => { live.textContent = t; }, 40); };
+    /** Has this student still to answer for the week on the board? */
+    const due = () => !!now.ag && now.seen !== now.ag.h && done !== now.ag.h;
+
+    /* ---------- a word from the page: a door closed, or why one is ---------- */
+    let toasting = 0; function toast(t, s) { nb.textContent = t; ns.textContent = s || ""; note.classList.remove("off"); clearTimeout(toasting); toasting = setTimeout(() => note.classList.add("off"), 6500); }
+
+    /* ---------- the words and the buttons ---------- */
+    function weekEl() {
+        const ag = now.ag, out = []; if (!ag) { const p = el("div", "lb-today"); p.append(el("h2", null, "Welcome in"), el("p", null, "Your teacher hasn't posted this week yet.")); return [p]; }
+        const d = ag.days[today], ul = el("ul", "lb-wk"), hd = el("p", "hl-tag", "This week, " + Q.weekWords(ag));
+        ag.days.forEach((x, i) => { const li = el("li", (i === today ? "on" : i < today ? "past" : "") + (x.off ? " none" : "")); li.append(el("b", null, x.d), el("span", null, x.l)); if (x.tag) li.append(el("span", "lb-tag", x.tag)); if (i === today) li.setAttribute("aria-current", "date"); ul.append(li); });
+        const w = el("div", "lb-wkb"); w.append(hd, ul); out.push(w);
+        if (d) { const t = el("div", "lb-today"); t.append(el("p", "hl-tag", "Today, " + Q.fullDay(d.d)), el("h2", null, d.off ? "No school today" : d.lt || d.l)); if (!d.off && d.steps.length) { const ol = el("ol"); d.steps.forEach((s) => ol.append(el("li", null, s))); t.append(ol); } if (!d.off && d.note) t.append(el("p", "lb-note", d.note)); if (now.bell) { const p = el("p", "lb-bell"); p.append(icon("check"), el("span", null, now.bell)); t.append(p); } out.push(t); }
+        const more = btn("lb-more", null, () => { whole = !whole; paint(); }); more.append(icon("cal"), el("span", null, whole ? "Hide the week" : "See the whole week")); more.setAttribute("aria-expanded", String(whole)); out.push(more); return out;
+    }
+    function askEl() {
+        const q = Q.question(now.ag, today), h = el("h2", null, q.q), row = el("div", q.days ? "lb-days" : "lb-picks"), say1 = el("p", "lb-said", q.tip); h.id = "lb-q"; say1.setAttribute("role", "status");
+        q.picks.forEach((p) => { const b = btn(null, p.t, () => {
+            if (b.disabled) return; if (!p.ok) { wrong.add(p.t); b.disabled = true; b.classList.add("no"); say1.textContent = "Not " + p.say + ". Check the board and try again."; root.classList.remove("nope"); void ask.offsetWidth; root.classList.add("nope"); return; }
+            [...row.children].forEach((x) => { x.disabled = true; }); b.classList.add("yes"); b.prepend(icon("check")); say1.textContent = q.picks.length > 1 ? "That's it. The doors are open." : "The doors are open."; done = now.ag.h; ctx.seen(done); const go = want; want = ""; setTimeout(() => { if (dead) return; turn("room"); if (go) setTimeout(() => open(go), room && up && !less.matches ? 700 : 0); }, 750);
+        }); if (q.days) b.setAttribute("aria-label", p.say); if (wrong.has(p.t)) { b.disabled = true; b.classList.add("no"); } row.append(b); });
+        return [el("p", "hl-tag", "New this week"), h, say1, row];
+    }
+    const D = {}; for (const [id, t, s, c] of DOORS) { const b = btn("lb-door", null, () => open(id)), w = el("span"), sm = el("small"); b.style.setProperty("--c", c); w.append(el("b", null, t), sm); b.append(icon(id), w); D[id] = { b, sm, s, ic: id }; doors.append(b); }
+    const boardB = btn("lb-board", null, () => turn("board")); boardB.setAttribute("aria-label", "See the week up close"); doors.append(boardB);
+    function paint() {
+        const shut = now.doors; who.textContent = [now.nm, now.per ? now.per + " period" : ""].filter(Boolean).join(", "); root.classList.toggle("three", up && !plain); root.classList.toggle("flat", !(up && !plain)); root.dataset.mode = mode; root.classList.toggle("whole", whole); root.classList.toggle("live", !!now.live); root.classList.toggle("calm", less.matches);
+        plainB.textContent = plain ? "3D lobby" : "Simple view"; plainB.hidden = plain && !C3.can(); week.replaceChildren(...weekEl());
+        const a = mode === "ask" && due(), key = a ? now.ag.h + ":" + today : ""; ask.hidden = !a && !(mode === "ask"); if (mode === "ask" && a && ask.dataset.k !== key) { ask.dataset.k = key; ask.replaceChildren(...askEl()); }
+        join.hidden = !now.live || (now.live.self && mode === "ask"); if (now.live) { jt.textContent = now.live.go; join.setAttribute("aria-label", now.live.go + ". " + now.live.t + "."); }
+        doors.hidden = mode !== "room"; back.hidden = !(mode === "board" && up && !plain); boardB.hidden = !now.ag;
+        for (const id in D) { const d = D[id], why = shut[id] || ""; d.b.hidden = id === "mypath" && !now.path; d.b.classList.toggle("shut", !!why); d.b.setAttribute("aria-disabled", String(!!why)); const k = why ? "lock" : id; if (d.ic !== k) { d.ic = k; d.b.firstChild.replaceWith(icon(k)); } d.sm.textContent = why ? "Closed for now" : id === "work" && now.todo ? now.todo : d.s; }
+        lay();
+    }
+    /** In the room, the buttons lie right over the doors and the board. */
+    function lay() {
+        const over = up && !plain && room && !tall.matches; root.classList.toggle("over", !!over); for (const id in D) D[id].b.style.cssText = "--c:" + DOORS.find((d) => d[0] === id)[3]; boardB.style.cssText = ""; if (!over || mode !== "room" || room.moving) return;
+        const at = room.spots(), W = stage.clientWidth, H = stage.clientHeight, put = (b, r) => { if (!r) return; const x = Math.max(0, r[0] * W), y = Math.max(64, r[1] * H), x2 = Math.min(W, r[2] * W), y2 = Math.min(H, r[3] * H); Object.assign(b.style, { left: x + "px", top: y + "px", width: x2 - x + "px", height: y2 - y + "px" }); };
+        for (const id in D) put(D[id].b, at[id]); put(boardB, at.board);
+    }
+
+    /* ---------- the room ---------- */
+    const VIEW = () => { const t = tall.matches, W = stage.clientWidth || 1, H = stage.clientHeight || 1; if (t) { const ph = mode === "ask" || mode === "board"; return ph ? { x: 0, y: 190, z: 190, pitch: 0.02, fov: 76, off: [0, 0.29] } : { z: 262, fov: 74, off: [0, 0.17] }; }
+        if (mode === "ask") return { x: 0, y: 214, z: -112 + Math.max(0, 1.6 - W / H) * 260, fov: 47, off: [0.165, -0.035] }; if (mode === "board") return { x: 0, y: 214, z: -96 + Math.max(0, 1.5 - W / H) * 220, fov: 49, off: [0, 0] }; return { z: 262, fov: Math.min(88, 66 * Math.max(1, 1.72 / (W / H))) }; };
+    let cv = null, ro = null; const fit = () => { if (!room || !up) return; room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); room.look(VIEW(), true); lay(); };
+    async function raise() {
+        if (room || dead || plain) return; const my = ++making; root.classList.add("making");
+        try {
+            const [m] = await Promise.all([import("./lobbyRoom.js?v=1"), document.fonts ? Promise.all(["800 40px 'Bricolage Grotesque'", "700 40px 'Bricolage Grotesque'", "600 40px 'Instrument Sans'"].map((f) => document.fonts.load(f).catch(() => 0))) : 0]); if (dead || my !== making || plain) return;
+            cv = el("canvas", "lb-c"); const r = await m.openLobby(cv, { agenda: Q.boardOf(now.ag, today), shut: now.doors, live: now.live ? now.live.t : "", todo: now.todo || "", path: now.path, pet: now.pet || "", calm: less.matches, rest: () => new Promise((ok) => setTimeout(ok, 0)),
+                gone(why) { if (dead) return; room = null; up = false; if (cv) cv.remove(); if (why === "slow") { mem.set(REST, String(Date.now())); plain = true; toast("The 3D lobby runs slowly here", "This is the simple view. Everything is on it."); } else plain = true; paint(); } });
+            if (dead || my !== making || plain) { r.end(); return; } room = r; stage.replaceChildren(cv); room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); room.look(VIEW(), true); room.shot(); window.__lobby = room;
+            swap();
+        } catch (e) { if (dead || my !== making) return; console.warn("The 3D lobby didn't open:", e); room = null; up = false; root.classList.remove("making"); plain = true; paint(); }
+    }
+    /** The plain page gives way to the room, but never under a finger: someone in the middle of the question finishes it first. */
+    function swap() { if (dead || !room || up) return; if (mode === "ask" && Date.now() - touched < 6000 && touched) { setTimeout(swap, 1000); return; } up = true; root.classList.remove("making"); fit(); paint(); }
+    function drop() { making++; up = false; root.classList.remove("making"); if (room) { room.end(); room = null; } if (cv) { cv.remove(); cv = null; } }
+    function turn(m) {
+        if (dead) return; mode = m; paint(); if (room && !up) swap(); if (room && up) { room.look(VIEW()); const t = setInterval(() => { if (dead || !room || !room.moving) { clearInterval(t); if (!dead) lay(); } }, 60); }
+        const f = m === "ask" ? ask.querySelector("button:not(:disabled)") : m === "board" ? back : null; if (f && document.activeElement !== document.body) f.focus({ preventScroll: true }); if (m === "room") say("Main lobby. " + DOORS.filter((d) => d[0] !== "mypath" || now.path).map((d) => d[1] + (now.doors[d[0]] ? ", closed" : "")).join(". ") + "."); if (m === "board" && now.ag) say(week.textContent);
+    }
+    /** A door was tapped. */
+    function open(id) {
+        if (dead || root.classList.contains("going")) return; const why = now.doors[id]; if (why) { toast(nameOf(id) + " is closed", why); say(nameOf(id) + " is closed. " + why); return; }
+        if (id !== "work" && due()) { want = id; turn("ask"); return; }
+        root.classList.add("going"); const pass = () => { if (!dead) ctx.pick(id); }; if (!room || !up || less.matches) { pass(); return; } setTimeout(() => root.classList.add("fade"), 820); room.through(id, pass);
+    }
+
+    function sync() {
+        if (dead) return; const was = now; now = ctx.now(); today = Q.todayAt(now.ag, now.day); const s = JSON.stringify([now.doors, now.live, now.bell, now.todo, now.path, now.ag && now.ag.h, now.day, now.seen, now.nm]); if (s === sig) return; const first = !sig; sig = s;
+        if (now.path !== was.path && room) { const p = plain; drop(); plain = p; raise(); }   // the wall itself changes: the room is made again
+        else if (room) room.set({ agenda: Q.boardOf(now.ag, today), shut: now.doors, live: now.live ? now.live.t : "", todo: now.todo || "" });
+        if (first) mode = due() && (!now.live || now.live.self) ? "ask" : "room"; else if (mode === "ask" && !due()) mode = "room"; paint(); if (!first && mode !== root.dataset.was && room && up) room.look(VIEW()); root.dataset.was = mode;
+        if (!first && now.live && !was.live) say(now.live.t + ". " + now.live.go + " is at the bottom.");
+    }
+    function close() { if (dead) return; dead = true; clearTimeout(toasting); if (ro) ro.disconnect(); ends.forEach((f) => f()); drop(); root.remove(); if (!document.querySelector("body>.hl:not(.lb)")) body.classList.remove("hl-on"); if (window.__lobby) window.__lobby = null; }
+    /** The way out is loading: the room goes now (one 3D scene at a time), and a quiet card stays until the next page is up. -> a function that takes it away */
+    function leaving(words) { cover.replaceChildren(el("i", "hb-spin"), el("p", null, words)); cover.hidden = false; root.classList.add("covered"); ui.inert = true; drop(); return () => { root.classList.add("bye"); setTimeout(close, less.matches ? 0 : 240); }; }
+
+    const born = Date.now(); on(root, "click", (e) => { if (e.isTrusted && Date.now() - born < 450 && tools.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);   // the second half of a double click on the last page's Leave lands on nothing
+    on(root, "pointerdown", () => { touched = Date.now(); }, true); on(root, "keydown", (e) => { touched = Date.now(); if (e.key === "Escape" && mode === "board") turn("room"); }); on(window, "resize", fit); on(tall, "change", () => { fit(); paint(); }); on(less, "change", () => paint());
+    if (window.ResizeObserver) { ro = new ResizeObserver(() => fit()); ro.observe(stage); }
+    body.append(root); body.classList.add("hl-on"); sync(); window.scrollTo(0, 0); requestAnimationFrame(() => root.classList.add("ready")); if (!plain) raise();
+    return { sync, note: toast, leaving, close, get plain() { return plain; } };
+}

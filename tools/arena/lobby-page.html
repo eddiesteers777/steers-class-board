@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- A sample of the class waiting room with made-up students, for tools/arena/lobby3d-e2e.mjs and preview pictures. ?n=11 classmates, at=50,78 where I stand, c=navy:101010,amber:ff0000 other colors. Never published (tools/ is left out of the site). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap"><link rel="stylesheet" href="/css/wb.css"><link rel="stylesheet" href="/css/play.css"><link rel="stylesheet" href="/css/buddy.css"><link rel="stylesheet" href="/css/vaultplay.css"><link rel="stylesheet" href="/css/arena.css"><link rel="stylesheet" href="/css/buddyLobby.css"></head><body>
+<header class="pbar"><span class="pbrand"><img src="/brand/logo.svg" alt=""><b>Anchor Board</b></span></header>
+<main class="pmain" id="main"><section class="pcard lobby wide wroom" id="card"><div class="wrhead"><div class="wrme bdbox"></div><div><h1>You're in, Riley!</h1><p class="wrlv"><b>Level 4</b> · 380 XP · <span class="wrcoin">120 coins banked</span></p><p class="pwait">Waiting for your teacher to start<i></i><i></i><i></i></p></div><div class="wrcode"><small>Your secret code</small><span class="pcodeshow hid">0 0 0</span><button class="wrpeek" type="button">Tap to see it</button></div></div></section></main>
+<script type="module">
+import * as B from "/js/buddy.js?v=3"; import { mountBuddyLobby } from "/js/buddyLobby.js";
+const q = new URLSearchParams(location.search), N = +(q.get("n") || 11), scheme = q.get("c"); if (scheme) scheme.split(",").forEach((x) => { const [k, v] = x.split(":"); document.documentElement.style.setProperty("--" + k, "#" + v); });
+const ME = "s2h4c5e2m1t3u0b1v1f0w0a0k0g0x1", L = ["s1h0c1e0m0t1u0b0v3f0w0a0k0g0x0","s3h3c0e2m1t0u2b3v4f1w1a0k2g1x0","s0h1c2e0m1t3u3b1v0f4w3a0k0g0x3","s4h2c0e4m0t4u4b2v5f2w4a0k0g0x2","s2h6c3e0m1t5u6b4v7f0w6a0k3g0x4","s5h4c0e1m4t2u7b1v2f3w5a5k5g0x1","s1h8c4e3m3t0u8b3v9f0w8a1k1g2x0","s0h5c5e5m2t1u9b0v1f1w9a2k6g3x1","s3h0c0e1m1t0u1b0v8f1w3a0k0g0x0","s2h7c2e0m1t1u5b2v2f0w7a0k0g0x0","s4h3c1e2m0t5u0b0v6f1w2a6k0g0x2"];
+const NM = ["Maya","Kai","Jordan","Noah","Ella","Ava","Liam","Zoe","Leo","Sofia","Nora","Owen","Mia","Eli","Ivy","Theo","Ruby","Jack","Luna","Sam","Aria","Cole","Jade","Finn","Tess","Max","Nina","Omar","June"];
+const XY = [[18,48],[12,66],[36,74],[25,88],[44,56],[53,42],[70,58],[87,46],[62,86],[81,82],[92,68]];
+const lk = (i) => i < L.length ? L[i] : B.seedLook(NM[i % NM.length] + i * 7), P = {}; let roster, spot; window.sent = [];
+let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+const net = { watch(kind, put) { if (kind === "roster") { roster = put; put("me", "Riley"); for (let i = 0; i < N; i++) put("p" + i, NM[i % NM.length]); } else { spot = put; for (let i = 0; i < N; i++) { const [x, y] = XY[i] || [8 + rnd() * 84, 38 + rnd() * 52]; P["p" + i] = { x, y, tx: x, ty: y, d: 1, e: "", s: "", ea: 0, lk: lk(i) }; put("p" + i, P["p" + i]); } } return () => {}; }, async put(v) { window.sent.push(v); }, async drop() { window.dropped = true; } };
+window.walk = (id, tx, ty) => { P[id] = Object.assign({}, P[id], { tx, ty }); spot(id, P[id]); };
+window.act = (id, e, s) => { P[id] = Object.assign({}, P[id], { e, s, ea: Date.now() }); spot(id, P[id]); };
+const rn = Math.random; if (q.get("at")) { const [x, y] = q.get("at").split(",").map(Number), v = [(x - 30) / 40, (y - 50) / 30]; Math.random = () => (v.length ? v.shift() : rn()); }
+window.LB = mountBuddyLobby({ meId: "me", myName: "Riley", look: ME, net, onLook() {} }); Math.random = rn;
+document.querySelector(".wrme").innerHTML = B.svg(ME, { size: 88, face: true }); document.getElementById("card").append(LB.el);
+</script></body></html>

@@ -8,6 +8,7 @@
 // FIREBASE_SDK (firebase@12.1.0 folder, trailing slash), PLAYWRIGHT (path to the playwright package).
 // Run: node tools/peek/peek-e2e.mjs <shots dir>
 import fs from "node:fs"; import { createRequire } from "node:module";
+import { okAsk, quietHub } from "../assign/goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT || "playwright");
@@ -33,7 +34,7 @@ async function newCtx(vp, scale) {
 function watch(p, tag) {
     p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
-    p.on("dialog", (d) => d.accept()); return p;
+    p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p); return p;
 }
 const shot = (p, n) => p.screenshot({ path: OUT + "/" + n + ".png" });
 
@@ -116,6 +117,18 @@ await pk.click(".pkseg button[data-size=cb]");
   await shot(pk, "a4-test-question-3-chromebook");
   await sleep(2000);
   check((await list("asg/" + KT + "/p")).length === 0 && (await list("asg/" + KT + "/w")).length === 0, "the test run wrote nothing"); }
+// Corrections made ahead are private to each student, so preview must explain rather than wait for a made-up result.
+{ const KF = "82" + R, fdef = Object.assign({}, def, { id: "pf" + R, code: KF, type: "fix", title: "Test corrections",
+      fix: { auto: 1, test: "pt" + R, who: {} }, fixOf: "pt" + R });
+  const fpub = C.publicDoc(fdef, names, uid);
+  await t.evaluate(async ({ fpub, KF }) => { const { db } = await import("/js/firebase.js"); const F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js"); await F.setDoc(F.doc(db, "asg/" + KF), fpub); }, { fpub, KF });
+  await pk.goto(BASE + "/peek.html?a=" + KF);
+  const ff = pk.frameLocator("#pkFrame");
+  await ff.getByText("Student view can't show these corrections.").waitFor({ timeout: 10000 });
+  check(await ff.getByText(/doesn't use a student's identity or results/).count() === 1, "corrections preview explains why private results are unavailable");
+  await pk.click("#pkReload");
+  await ff.getByText("Student view can't show these corrections.").waitFor({ timeout: 10000 });
+  check((await list("asg/" + KF + "/p")).length === 0, "corrections preview and start over write no student entry"); }
 await pk.close();
 
 // ---- B. Vault Raid: Ava plays; the teacher watches her screen ----

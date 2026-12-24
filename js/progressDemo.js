@@ -3,6 +3,8 @@
    Every name and score here is invented. It goes only into the page's this-tab store
    (js/localStore.js) and is never saved anywhere.
 ========================================== */
+import { shortNames } from "./vaultCore.js?v=80";
+import { kidKey } from "./profileCore.js?v=2";
 const NAMES = ["Avery B.", "Jordan C.", "Riley D.", "Mason E.", "Harper F.", "Logan G.", "Quinn H.", "Parker J.", "Rowan K.", "Skyler L.", "Emerson M.", "Reese N.", "Dakota P.", "Finley S.", "Kendall T.", "Sawyer W."];
 let seed = 7;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -83,5 +85,8 @@ export async function seedDemo(store) {
     for (const g of d.details) await store.save("progress/g_" + g.id, g);
     await store.save("tally/" + d.tally.day, d.tally);
     await store.save("standards/progress", d.progress);
+    const kids = {}, H = ["110111011111", "0110111", "001010", "11011", "0100", "111011110111", "10110"];   // Dec 22: made-up practice in The Climb
+    d.roster.slice(0, 14).forEach((nm, i) => { const cl = {}; ["8.14", "8.16", "8.9", "Depth 8.14", "Signal Finder", "Slip 8.14"].forEach((c, k) => { if ((i + k) % 4 === 3) return; const h = H[(i * 3 + k) % H.length], r = [...h].filter((x) => x === "1").length; cl[c] = { lv: r / h.length > 0.75 ? 3 : r / h.length > 0.55 ? 2 : 1, up: 0, dn: 0, n: h.length, r, h, d: "2026-12-18" }; }); const s = shortNames(d.roster)[i]; kids[kidKey(s)] = { nm: s, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {}, cl }; });
+    await store.save("profiles/1st", { v: 1, per: "1st", kids });
     for (const c of d.cards) await store.save("cards/" + c.day, c);
 }

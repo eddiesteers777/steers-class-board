@@ -70,7 +70,7 @@ const link = L1.links["1st"];
 await fails(hub({ op: "names", k: "nope" }), "invalid-argument");
 await fails(hub({ op: "names", k: "a".repeat(24) }), "not-found", /turned off/);
 const N = await hub({ op: "names", k: link });
-assert.deepEqual(N, { per: "1st", cls: "8th", uid: UID, names: ["Ava R.", "Ben L.", "Cara D."] });
+assert.deepEqual(N, { per: "1st", cls: "8th", lb: "", uid: UID, names: ["Ava R.", "Ben L.", "Cara D."] });
 ok("the link shows only that period's names (first name and last initial)");
 await fails(hub({ op: "who", k: link, nm: "Zed Q." }), "not-found");
 assert.deepEqual(await hub({ op: "who", k: link, nm: "Ava R." }), { state: "new" });
@@ -297,7 +297,7 @@ const a1 = await hub({ op: "arcade", s: sA, id: "batch01", runs: [run("golf", 9,
 assert.equal(a1.ok, true); assert.equal(a1.xp, 35);
 let avaA = store.docs.get(profPath).kids["ava-r"];
 assert.equal(avaA.xp, avaPre.xp + 35);
-assert.deepEqual(avaA.ar, { d: K.dayUTC(clock), dx: 35, ds: 0, lb: "batch01", wk: K.weekOf(K.dayUTC(clock)), wx: 35, g: { golf: { b: 5, hi: 6, n: 1, r: 7 } } });
+assert.deepEqual(avaA.ar, { d: K.dayUTC(clock), dx: 35, ds: 0, lb: "batch01", ls: ["batch01"], wk: K.weekOf(K.dayUTC(clock)), wx: 35, g: { golf: { b: 5, hi: 6, n: 1, r: 7 } } });
 assert.deepEqual(Object.assign({}, avaA, { xp: avaPre.xp, ar: undefined }), Object.assign({}, avaPre, { ar: undefined }));
 assert.deepEqual(a1.me.ar, avaA.ar);
 assert.equal(a1.me.xp, avaA.xp);
@@ -446,6 +446,48 @@ for (let i = 0; i < 300; i++) {
     assert.ok(A.bridgeTry(e, x).ok, JSON.stringify(e)); assert.ok(!A.bridgeTry(e, x + 1).ok);
 }
 ok("every Slope Golf hole and Balance Bridge equation the Arcade makes has the answer it says");
+
+// ---- Dec 21: games audit fixes ----
+{
+    // Slope Golf: few slopes of 1 or -1 (was about 1 in 5), and a flipped slope is named
+    const r2 = A.rng(5); let ones = 0, N = 9000;
+    for (let i = 0; i < N; i++) { const a = A.golfAnswer(A.golfHole(i % 9, r2)); if (Math.abs(a.rise) === a.run) ones++; }
+    assert.ok(ones / N < 0.08 && ones > 0, "slopes of 1: " + (100 * ones / N).toFixed(1) + "%");
+    const h = { ball: [0, 0], hole: [8, 6] };
+    assert.match(A.golfMiss(h, 4, 3).join(" "), /rise and run are switched/); assert.match(A.golfMiss(h, 5, 4).join(" "), /Too steep/);
+    assert.match(A.golfMiss(h, 1, 2).join(" "), /Not steep enough/); assert.match(A.golfMiss(h, -3, 4).join(" "), /The hole is up/); assert.match(A.golfMiss(h, 0, 1).join(" "), /flat/);
+    assert.doesNotMatch(A.golfMiss({ ball: [0, 0], hole: [4, 4] }, -1, 1).join(" "), /switched/);
+    // Balance Bridge: each step's equation is true at x, the last one is x = the answer, and no hint gives x away
+    const r3 = A.rng(9), val = (t, x) => { const m = /^(−?\d*)x(?: ([+−]) (\d+))?$/.exec(t); if (!m) return +t.replace("−", "-"); const c = m[1] === "" ? 1 : m[1] === "−" ? -1 : +m[1].replace("−", "-"); return c * x + (m[3] ? (m[2] === "−" ? -1 : 1) * +m[3] : 0); };
+    for (let i = 0; i < 6000; i++) {
+        const e = A.bridgeEq(i % 9, r3), m = A.bridgeMoves(e), js = JSON.stringify([e, m]);
+        assert.ok(m.length >= 1 && m.length <= 3, js);
+        m.forEach((s) => { const [l, r] = s.eq.split(" = "); assert.equal(val(l, e.x), val(r, e.x), js); });
+        assert.equal(m[m.length - 1].eq, "x = " + String(e.x).replace("-", "−"), js);
+        [1, 2].forEach((t) => { const w = A.bridgeHint(e, t); assert.doesNotMatch(w, /bigger|smaller|\bx = −?\d/, js + w); assert.doesNotMatch(w, /undefined|NaN|--/, w); });
+    }
+    // the page and the server agree on what "cold" is and what it earns
+    assert.deepEqual(A.COLD, K.COLD);
+    const run3 = (p, a) => ({ h: [1, 2, 3].map(() => ({ p, a })) });
+    for (const [rec, want] of [[run3(30, 0.9), true], [run3(29, 1), false], [run3(50, 0.89), false], [{ h: run3(40, 1).h.slice(1) }, false], [null, false]]) { assert.equal(A.knowsCold(rec), want); assert.equal(K.knowsCold(rec), want); }
+    for (const r of [0, 1, 2, 7, 40]) assert.equal(A.factXp(r, true), K.factXp(r, true));
+    assert.equal(K.factXp(7, true), 4); assert.equal(K.factXp(7, false), 7);
+    // leaderboards: only runs with 80% right; an old best with no run left to check keeps its place
+    assert.equal(K.rankedBest({ b: 50, h: [{ p: 50, a: 0.5 }, { p: 20, a: 0.8 }] }), 20);
+    assert.equal(K.rankedBest({ b: 50, h: [{ p: 20, a: 0.9 }] }), 50); assert.equal(K.rankedBest({ b: 33 }), 33); assert.equal(K.rankedBest({ b: 50, h: [{ p: 50, a: 0.79 }] }), 0);
+    assert.equal(K.rankedBest({ b: 50, ab: 31, h: [] }), 31); assert.equal(A.ranks(0.8), true); assert.equal(A.ranks(0.79), false);
+    // through a save: guessing raises nothing on the board or today's score; a cold set earns half; today's pick and boss hits stay full
+    const sq = F.factsOf("sq", 12), lg = (n, wrong) => Array.from({ length: n }, (_, i) => F.logItem(sq[i % 12], i < wrong ? "0" : String(F.answerOf(sq[i % 12])), 1200)), daily = { set: "sq", goal: 10, tries: 3 };
+    let o = K.arcadeApply({ nm: "Z" }, [], "2026-12-21", "batchzz1", [{ set: "sq", id: "runzz0001", lg: lg(40, 20), dy: 1 }], daily, "2026-12-21");
+    assert.deepEqual([o.kid.fl.sq.b, o.kid.fl.sq.ab, o.kid.fd.n, o.kid.fd.b, o.xp], [20, 0, 1, 0, 20]);
+    o = K.arcadeApply(o.kid, [], "2026-12-21", "batchzz2", [1, 2, 3].map((k) => ({ set: "sq", id: "runzz001" + k, lg: lg(36, 0), dy: 0 })), daily, "2026-12-21");
+    assert.equal(o.xp, 108, "not cold until these are saved"); assert.equal(o.kid.fl.sq.ab, 36); assert.ok(K.knowsCold(o.kid.fl.sq));
+    const c1 = K.arcadeApply(o.kid, [{ g: "merge", p: "sq", n: 12, r: 11, st: 11, hi: 12, bt: 5 }], "2026-12-21", "batchzz3", [{ set: "sq", id: "runzz0020", lg: lg(30, 0), dy: 0 }], daily, "2026-12-21");
+    assert.deepEqual([c1.xp, c1.hits], [15 + 6, 30]);
+    const c2 = K.arcadeApply(o.kid, [], "2026-12-21", "batchzz4", [{ set: "sq", id: "runzz0021", lg: lg(30, 0), dy: 1 }], daily, "2026-12-21");
+    assert.deepEqual([c2.xp, c2.kid.fd.b], [30, 30]);
+}
+ok("games audit fixes: few slopes of 1, flipped slopes named, Balance Bridge hints name true steps and never x, leaderboards need 80% right, a set known cold earns half XP (today's Fact Blitz full), the page and server agree");
 
 // ---- Dec 16: Fact Blitz in the Arcade (scored by the server from the log; saved into the same fl record) ----
 import * as F from "../../js/factCore.js";
@@ -769,5 +811,375 @@ ok("class game through the server: the check reads by the link with no session a
     r = await hub({ op: "wear", s: sA, kind: "hn", id: null }); assert.equal(r.tk.on.hn, undefined);
 }
 ok("more pets and Store-only extras: every pet and extra is drawn; extras cost more than any pet and need a level, the crown the highest; the server checks the level from locks cracked before the price; a head and a hand extra are separate slots");
+/* ---------- Dec 17: hub hours. Outside the teacher's window, and all day with no school, the extras are closed ---------- */
+{
+    const yr = { first: "2026-08-06", last: "2027-05-21", off: [["2026-12-21", "2027-01-04"]] };
+    const hrs = { on: true, s: "08:00", e: "15:30", tz: "America/Chicago", yr };
+    const at = (s) => Date.parse(s);
+    assert.equal(K.hoursNow(null, at("2027-01-13T02:00:00Z")).open, true);                       // never turned on: open, as before
+    assert.equal(K.hoursNow(Object.assign({}, hrs, { on: false }), at("2027-01-13T02:00:00Z")).open, true);
+    let h = K.hoursNow(hrs, at("2027-01-13T13:14:00Z"));                                         // Wed 7:14 AM Chicago
+    assert.deepEqual([h.open, h.why, h.until], [false, "before", at("2027-01-13T14:00:00Z")]);
+    h = K.hoursNow(hrs, at("2027-01-13T14:05:00Z")); assert.deepEqual([h.open, h.until], [true, at("2027-01-13T21:30:00Z")]);
+    assert.deepEqual([K.hoursNow(hrs, at("2027-01-13T21:29:00Z")).open, K.hoursNow(hrs, at("2027-01-13T21:30:00Z")).why], [true, "after"]);
+    assert.equal(K.hoursNow(hrs, at("2027-01-13T21:35:00Z"), null, K.HOURS.grace).open, true);   // a game finished just after closing still saves
+    assert.equal(K.hoursNow(hrs, at("2027-01-16T16:00:00Z")).why, "weekend");
+    assert.equal(K.hoursNow(hrs, at("2026-12-22T16:00:00Z")).why, "off");                         // winter break on the school year
+    assert.equal(K.hoursNow(hrs, at("2027-06-02T16:00:00Z")).why, "off");                         // after the last day
+    assert.equal(K.hoursNow(hrs, at("2027-01-13T16:00:00Z"), { days: [{ date: "2027-01-13", school: false }] }).why, "plan");   // marked no school on the week plan
+    assert.equal(K.hoursNow(Object.assign({}, hrs, { yr: null }), at("2026-12-22T16:00:00Z")).open, true);   // no school year sent: only weekends and the week plan
+    assert.equal(K.hoursNow(hrs, at("2027-01-14T03:00:00Z")).why, "after");                        // 9 PM Wednesday in Chicago is still Wednesday there
+    assert.equal(K.cleanHours({ on: true, s: "15:30", e: "08:00", tz: "America/Chicago" }).on, false);
+    assert.equal(K.cleanHours({ on: true, s: "08:00", e: "15:30", tz: "Mars/Base" }).on, false);
+    assert.match(K.closedWords({ why: "after", s: "08:00", e: "15:30" }), /8:00 AM to 3:30 PM/); assert.match(K.closedWords({ why: "off" }), /No school today/);
+    ok("hours: before, during and after the window in the teacher's time zone; weekends, days off on the school year and no-school days on the week plan; 15 minutes' grace for a game's save");
+
+    // the teacher's switch: theirs only, a start before the end, a real time zone
+    const set = (o) => Object.assign({ op: "tHours", on: true, s: "08:00", e: "15:30", tz: "America/Chicago", yr }, o);
+    await fails(hub(set(), null), "permission-denied");
+    await fails(hub(set({ on: "yes" }), teacher), "invalid-argument");
+    await fails(hub(set({ s: "15:30", e: "08:00" }), teacher), "invalid-argument");
+    await fails(hub(set({ s: "8am" }), teacher), "invalid-argument");
+    await fails(hub(set({ tz: "Mars/Base" }), teacher), "invalid-argument");
+    let r = await hub(set({ yr: { first: "2026-08-06", last: "2027-05-21", off: [["2026-12-21", "2027-01-04"], ["bad"], "x"] } }), teacher);
+    assert.deepEqual(r.hrs, { on: true, s: "08:00", e: "15:30", tz: "America/Chicago", yr: true });
+    assert.deepEqual(store.docs.get("hubTeach/" + UID).hrs.yr.off, [["2026-12-21", "2027-01-04"]]);
+    assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).hrs, r.hrs);
+
+    // a school day before the window: assignments work, every extra is refused, nothing is written
+    const base = new Date(clock + 864e5); while (base.getUTCDay() !== 3) base.setTime(base.getTime() + 864e5);
+    const wed = base.toISOString().slice(0, 10), ct = (hm) => Date.parse(wed + "T" + hm + ":00-06:00");
+    assert.ok(wed > yr.first && wed < yr.last && wed < "2027-03-14", wed);   // standard time, in the school year
+    clock = ct("07:10");
+    const sH = (await hub({ op: "enter", k: L1st, nm: "Ava R.", code: "2580", again: "2580" })).s;
+    let w = await hub({ op: "work", s: sH });
+    assert.deepEqual([w.hrs.on, w.hrs.open, w.hrs.why, w.hrs.until], [true, false, "before", ct("08:00")]);
+    assert.ok(Array.isArray(w.items));
+    const prof0 = JSON.stringify(store.docs.get(profPath)), kids0 = JSON.stringify([...store.docs.entries()].filter(([k]) => k.startsWith("hubKids/")));
+    await fails(hub({ op: "style", s: sH, style: look }), "failed-precondition", /school hours, 8:00 AM to 3:30 PM/);
+    await fails(hub({ op: "look", s: sH, lk: "x" }), "failed-precondition");
+    await fails(hub({ op: "buy", s: sH, id: "ti-ninja" }), "failed-precondition");
+    await fails(hub({ op: "wear", s: sH, id: "ti-ninja" }), "failed-precondition");
+    await fails(hub({ op: "arcade", s: sH, id: "batchhr1", runs: [run("golf", 9, 7, 5, 6)] }), "failed-precondition");
+    assert.deepEqual(await hub({ op: "board", s: sH, date: wed }), { off: true, closed: true });
+    assert.equal((await hub({ op: "join", s: sH })).closed, true);
+    assert.equal(JSON.stringify(store.docs.get(profPath)), prof0, "nothing saved to the profile");
+    assert.equal(JSON.stringify([...store.docs.entries()].filter(([k]) => k.startsWith("hubKids/"))), kids0, "no tokens or looks saved");
+
+    // in the window: open; just after it the Arcade save still counts for 15 minutes, the Store does not
+    clock = ct("09:00"); w = await hub({ op: "work", s: sH }); assert.deepEqual([w.hrs.open, w.hrs.until], [true, ct("15:30")]);
+    assert.ok((await hub({ op: "style", s: sH, style: look })).style);
+    clock = ct("15:40");
+    assert.ok((await hub({ op: "arcade", s: sH, id: "batchhr2", runs: [run("golf", 9, 7, 5, 6)] })).ok);
+    await fails(hub({ op: "style", s: sH, style: look }), "failed-precondition");
+    clock = ct("15:50"); await fails(hub({ op: "arcade", s: sH, id: "batchhr3", runs: [run("golf", 9, 7, 5, 6)] }), "failed-precondition");
+
+    // the next day marked no school on the week plan: closed all day
+    const thu = new Date(Date.parse(wed + "T12:00:00Z") + 864e5).toISOString().slice(0, 10);
+    const pm = K.mondayOfDay(wed), pd = [0, 1, 2, 3, 4].map((i) => new Date(Date.parse(pm + "T00:00:00Z") + i * 864e5).toISOString().slice(0, 10));
+    store.docs.set("teacher/" + UID + "/plans/wk-hrs", { id: "wk-hrs", monday: pm, days: pd.map((date) => ({ date, school: date !== thu })), classes: {}, at: 9 });
+    clock = Date.parse(thu + "T10:00:00-06:00");
+    w = await hub({ op: "work", s: sH }); assert.deepEqual([w.hrs.open, w.hrs.why], [false, "plan"]);
+    await fails(hub({ op: "buy", s: sH, id: "ti-ninja" }), "failed-precondition", /No school today/);
+    store.docs.delete("teacher/" + UID + "/plans/wk-hrs");
+
+    // off again: everything open at any hour
+    r = await hub(set({ on: false }), teacher); assert.equal(r.hrs.on, false);
+    clock = Date.parse(thu + "T22:00:00-06:00"); w = await hub({ op: "work", s: sH }); assert.equal(w.hrs.open, true);
+    assert.ok((await hub({ op: "style", s: sH, style: look })).style);
+}
+ok("hours through the server: the teacher's switch (theirs only, checked), work says when it opens and closes, outside the window style, look, buy, wear, the Arcade save, the boards and Join are refused with nothing written; the Arcade gets 15 minutes' grace; a no-school day on the week plan locks all day; off opens everything");
+
+/* ---------- Dec 18: kid rooms (a student opens a 1v1 or group Fact Blitz room; classmates join with a code) ---------- */
+{
+    const t0 = clock, R = (o) => Object.assign({ uid: UID, per: "1st", code: "4321", host: "Ava R.", cap: 2, set: "mul", o: t0, at: 0, in: ["Ava R."], sc: {} }, o);
+    assert.equal(K.roomState(null, t0).st, "none");
+    assert.equal(K.roomState(R(), t0).st, "lobby");
+    assert.equal(K.roomState(R({ cap: 3 }), t0).st, "none");          // 2 or 6 only
+    assert.equal(K.roomState(R({ code: "12" }), t0).st, "none");
+    assert.equal(K.roomState(R(), t0 + K.ROOM.life + 1).st, "none");   // a waiting room closes itself after 10 minutes
+    const j = K.roomJoin(R(), "Ben L.", t0).doc; assert.deepEqual(j.in, ["Ava R.", "Ben L."]);
+    assert.deepEqual(K.roomJoin(j, "Cara D.", t0), { why: "full" });   // 1v1 holds 2
+    assert.deepEqual(K.roomJoin(j, "Ben L.", t0), { doc: null });      // already in
+    assert.equal(K.roomStart(R(), "Ava R.", t0), null);                 // needs 2 players
+    assert.equal(K.roomStart(j, "Ben L.", t0), null);                   // only the host starts
+    const go = K.roomStart(j, "Ava R.", t0); assert.equal(go.at, t0 + K.ROOM.lead);
+    assert.deepEqual(K.roomJoin(go, "Cara D.", t0 + 1e3), { why: "started" });
+    assert.deepEqual([K.roomState(go, t0 + 5e3).st, K.roomState(go, go.at + 10e3).st, K.roomState(go, go.at + 70e3).st, K.roomState(go, go.at + K.ROOM.run + K.ROOM.tail + 1).st], ["count", "run", "done", "none"]);
+    assert.equal(K.roomScore(go, "Ava R.", 20, go.at + 30e3), null);    // not before the run ends
+    const s1 = K.roomScore(go, "Ava R.", 20, go.at + 61e3); assert.deepEqual(s1.sc, { "Ava R.": 20 });
+    assert.equal(K.roomScore(s1, "Ava R.", 40, go.at + 62e3), null);    // once each
+    assert.equal(K.roomScore(s1, "Cara D.", 9, go.at + 62e3), null);    // only players in the room
+    assert.deepEqual(K.roomScore(s1, "Ben L.", 9999, go.at + 62e3).sc["Ben L."], K.ROOM.scoreMax);
+    assert.deepEqual(K.roomLeave(R(), "Ava R.", t0), { close: true });  // the host leaving closes it
+    assert.deepEqual(K.roomLeave(j, "Ben L.", t0).doc.in, ["Ava R."]);
+    assert.deepEqual(K.roomLeave(go, "Ben L.", go.at + 10e3).doc.sc, { "Ben L.": 0 });   // Dec 21: leaving mid-run counts as 0, so nobody waits on them
+    assert.deepEqual(K.roomLeave(go, "Ava R.", go.at - 2e3).doc.sc, { "Ava R.": 0 });    // the host too, during the count
+    assert.deepEqual(K.roomLeave(s1, "Ava R.", go.at + 62e3), {});       // the host can't wipe the room while a score is still coming
+    assert.deepEqual(K.roomLeave(K.roomScore(s1, "Ben L.", 9, go.at + 62e3), "Ava R.", go.at + 63e3), { close: true });
+    assert.deepEqual(K.roomScore(go, "Ben L.", 6, go.at + 12e3, 11e3).sc, { "Ben L.": 6 });   // stopped early: 11 seconds of answers, 12 have passed
+    assert.equal(K.roomScore(go, "Ben L.", 6, go.at + 2e3, 11e3), null);                      // more answers than time: not yet
+    assert.deepEqual(K.roomView(K.roomState(go, t0), "Ben L.", t0).sc, {});   // scores show only once the run starts
+}
+ok("kid rooms: 1v1 holds 2 and a group 6; only the host starts, with 2 or more; no joining after the start; each player's right answers post once, after the run; the host leaving closes the room; a waiting room closes itself after 10 minutes");
+{
+    const L1st = (await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).links["1st"], L5 = (await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).links["5th"];
+    const signIn = async (k, per, nm) => { await hub({ op: "tReset", per, nm }, teacher); return (await hub({ op: "enter", k, nm, code: "4680", again: "4680" })).s; };
+    const sA = await signIn(L1st, "1st", "Ava R."), sB = await signIn(L1st, "1st", "Ben L."), sC = await signIn(L1st, "1st", "Cara D."), sE = await signIn(L5, "5th", "Eve H.");
+    const path = "hubRooms/" + K.kidDocId(UID, "1st", "Ava R.");
+    await fails(hub({ op: "rOpen", s: sA, cap: 3, set: "mul" }), "invalid-argument");
+    let r = await hub({ op: "rOpen", s: sA, cap: 2, set: "mul" });
+    assert.deepEqual([r.st, r.cap, r.set, r.nms, r.me], ["lobby", 2, "mul", ["Ava R."], true]); assert.ok(K.okCode(r.code));
+    const code = r.code; assert.equal(store.docs.get(path).code, code);
+    assert.deepEqual(await hub({ op: "rJoin", s: sE, code }), { bad: "That code isn't open in your class right now." });   // another period can't find it
+    assert.deepEqual(await hub({ op: "rJoin", s: sB, code: "12" }), { bad: "Type the 4-digit code." });
+    r = await hub({ op: "rJoin", s: sB, code }); assert.deepEqual([r.nms, r.in, r.me], [["Ava R.", "Ben L."], true, false]);
+    assert.deepEqual(await hub({ op: "rJoin", s: sC, code }), { bad: "That room is full." });
+    r = await hub({ op: "room", k: L1st, code, nm: "Ben L." }); assert.deepEqual([r.st, r.in], ["lobby", true]);
+    assert.equal((await hub({ op: "room", k: L1st, code: "0000" })).st, "none");
+    r = await hub({ op: "rStart", s: sB }); assert.equal(r.st, "none");  // Ben has no room of his own to start
+    r = await hub({ op: "rStart", s: sA }); assert.equal(r.st, "count"); const at = r.at;
+    await fails(hub({ op: "rOpen", s: sA, cap: 6, set: "sq" }), "failed-precondition");   // not mid-game
+    clock = at + 61e3;
+    const deck = F.deck("mul", 12, 7, 30), lg = (k, w) => deck.slice(0, k).map((f, i) => F.logItem(f, i < w ? "0" : String(F.answerOf(f)), 1800));
+    r = await hub({ op: "rScore", s: sA, code, lg: lg(25, 3) }); assert.deepEqual(r.sc, { "Ava R.": 22 });
+    r = await hub({ op: "rScore", s: sA, code, lg: lg(30, 0) }); assert.equal(r.sc["Ava R."], 22);   // once
+    r = await hub({ op: "rScore", s: sB, code, lg: deck.slice(0, 20).map((f) => F.logItem(f, String(F.answerOf(f)), 20)) }); assert.equal(r.sc["Ben L."], 0);   // a faked log scores 0
+    r = await hub({ op: "room", k: L1st, code, nm: "Ava R." }); assert.equal(r.st, "done");
+    await hub({ op: "rLeave", s: sA, code }); assert.equal(store.docs.get(path), undefined);   // the host closes it
+
+    // a group room: up to 6; a player leaves the lobby; the host closes it from the lobby
+    r = await hub({ op: "rOpen", s: sA, cap: 6, set: "sq" }); const c2 = r.code;
+    await hub({ op: "rJoin", s: sB, code: c2 }); r = await hub({ op: "rJoin", s: sC, code: c2 }); assert.equal(r.nms.length, 3);
+    await hub({ op: "rLeave", s: sC, code: c2 }); assert.deepEqual(store.docs.get(path).in, ["Ava R.", "Ben L."]);
+    // the Arcade switch off for the period, then outside school hours: nothing opens or joins
+    store.docs.set("hubTeach/" + UID, Object.assign({}, store.docs.get("hubTeach/" + UID), { arcOff: { "1st": true } })); clock += 21e3;
+    await fails(hub({ op: "rJoin", s: sC, code: c2 }), "failed-precondition", /turned the Arcade off/);
+    await fails(hub({ op: "rOpen", s: sC, cap: 2, set: "sq" }), "failed-precondition");
+    const td = store.docs.get("hubTeach/" + UID); delete td.arcOff; store.docs.set("hubTeach/" + UID, td); clock += 21e3;
+    await hub({ op: "tHours", on: true, s: "08:00", e: "15:30", tz: "America/Chicago", yr: [] }, teacher);
+    clock += 21e3; const before = JSON.stringify(store.docs.get(path));
+    assert.equal((await hub({ op: "work", s: sC })).hrs.open, false);   // 10 PM
+    await fails(hub({ op: "rJoin", s: sC, code: c2 }), "failed-precondition");
+    assert.equal(JSON.stringify(store.docs.get(path)), before);
+    await hub({ op: "tHours", on: false, s: "08:00", e: "15:30", tz: "America/Chicago", yr: [] }, teacher); clock += 21e3;
+    await hub({ op: "rLeave", s: sA, code: c2 }); assert.equal(store.docs.get(path), undefined);
+}
+ok("kid rooms through the server: a code only finds rooms in the same period; 1v1 fills at 2; only the host's Start works; one room at a time, not changed mid-game; the server scores each log itself, once; leave and close; the Arcade switch and school hours stop opening and joining");
+
+/* ---------- Dec 18: Teacher sign-in (the teacher's own PIN on a class page, games only, nothing counts) ---------- */
+{
+    ["1234", "0000", "98765", "2468", "13579135"].forEach((p) => assert.equal(K.okPin(p), true, p));
+    ["123", "123456789", "12a4", "", null, 1234].forEach((p) => assert.equal(K.okPin(p), false, String(p)));
+    ["1111", "1234", "4321", "56789", "0123456"].forEach((p) => assert.equal(K.weakPin(p), true, p));
+    ["2580", "1357", "804512"].forEach((p) => assert.equal(K.weakPin(p), false, p));
+    assert.equal(K.cleanTName("  Mx.   Park "), "Mx. Park"); assert.equal(K.cleanTName("Ms. O'Neil-Ruiz"), "Ms. O'Neil-Ruiz");
+    ["", "A", "<b>", "1 Teacher", "x".repeat(21)].forEach((s) => assert.equal(K.cleanTName(s), "", s));
+    assert.equal(K.tgState({ o: clock, set: "mul", at: 0, in: ["Ava R.", "Mx. Park"], tch: "Mx. Park" }, clock).tch, "Mx. Park");
+    assert.equal(K.tgState({ o: clock, set: "mul", at: 0, in: ["Ava R."], tch: "Mx. Park" }, clock).tch, "");   // only a name in the game
+
+    const L1st = (await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).links["1st"];
+    assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).tp, { on: false, nm: "", lock: 0, fails: 0 });
+    assert.deepEqual(await hub({ op: "tEnter", k: L1st, pin: "2580" }), { none: 1 });   // no PIN set yet
+    await fails(hub({ op: "tPin", pin: "1111", nm: "Mx. Park" }, teacher), "invalid-argument", /too easy/);
+    await fails(hub({ op: "tPin", pin: "2580", nm: "" }, teacher), "invalid-argument");
+    await fails(hub({ op: "tPin", pin: "2580", nm: "Mx. Park" }, { uid: "someoneElse" }), "permission-denied");
+    let r = await hub({ op: "tPin", pin: "258036", nm: "Mx. Park" }, teacher);
+    assert.deepEqual(r.tp, { on: true, nm: "Mx. Park", lock: 0, fails: 0 });
+    const tp = store.docs.get("hubTeach/" + UID).tp; assert.ok(tp.h && tp.s && !JSON.stringify(tp).includes("258036"), "only a salted hash is kept");
+
+    // sign in on a class page: a teacher session plays games only
+    r = await hub({ op: "tEnter", k: L1st, pin: "258036" }); assert.deepEqual([r.nm, r.per, r.t], ["Mx. Park", "1st", 1]);
+    const sT = r.s, sess = [...store.docs.entries()].find(([p, v]) => p.startsWith("hubSess/") && v.t === 1);
+    assert.equal(sess[1].kid, K.teachDocId(UID, "1st"));
+    const w = await hub({ op: "work", s: sT }); assert.deepEqual([w.t, w.items, w.arc, w.hrs.open], [1, [], true, true]);
+    await fails(hub({ op: "style", s: sT, st: {} }), "failed-precondition", /Teacher sign-in/);
+    await fails(hub({ op: "buy", s: sT, id: "cap1" }), "failed-precondition", /Teacher sign-in/);
+    const before = JSON.stringify([store.docs.get("teacher/" + UID + "/profiles/1st"), store.docs.get("teacher/" + UID + "/boss/" + K.perKey("1st"))]);
+    const deck = F.deck("mul", 12, 7, 30);
+    r = await hub({ op: "arcade", s: sT, runs: [{ g: "slope", id: "t1", r: 7, n: 8 }], blitz: [{ set: "mul", id: "tb1", lg: deck.slice(0, 20).map((f) => F.logItem(f, String(F.answerOf(f)), 1800)) }] });
+    assert.deepEqual(r, { ok: true, xp: 0, t: 1 });
+    assert.equal(JSON.stringify([store.docs.get("teacher/" + UID + "/profiles/1st"), store.docs.get("teacher/" + UID + "/boss/" + K.perKey("1st"))]), before, "no XP, boss hits or tokens");
+    assert.equal([...store.docs.keys()].filter((p) => p.startsWith("hubKids/") && p.includes("~teacher")).length, 0);
+
+    // Start together and kid rooms: the teacher joins as a player, marked, even with the Arcade off for the period
+    store.docs.set("hubTeach/" + UID, Object.assign({}, store.docs.get("hubTeach/" + UID), { arcOff: { "1st": true } })); clock += 21e3;
+    const go = "teacher/" + UID + "/settings/go-" + K.perKey("1st");
+    store.docs.set(go, { o: clock, set: "mul", at: 0, in: ["Ava R."] });
+    r = await hub({ op: "join", s: sT }); assert.deepEqual([r.st, r.n, r.in, r.tch], ["lobby", 2, true, "Mx. Park"]);
+    assert.equal(store.docs.get(go).tch, "Mx. Park");
+    clock += 3e3; assert.equal((await hub({ op: "game", k: L1st })).tch, "Mx. Park");
+    store.docs.delete(go);
+    r = await hub({ op: "rOpen", s: sT, cap: 2, set: "mul" }); assert.equal(r.tch, "Mx. Park");
+    await hub({ op: "rLeave", s: sT, code: r.code });
+    const td = store.docs.get("hubTeach/" + UID); delete td.arcOff; store.docs.set("hubTeach/" + UID, td); clock += 21e3;
+
+    // wrong PINs lock like a student's code; the Remote's check shares the lock; Students > Codes unlocks it
+    for (let i = 1; i < K.LOCK_AT; i++) assert.equal((await hub({ op: "tEnter", k: L1st, pin: "999999" })).left, K.LOCK_AT - i);
+    r = await hub({ op: "tEnter", k: L1st, pin: "999999" }); assert.ok(r.locked && /wrong PIN/.test(r.msg));
+    assert.ok((await hub({ op: "tEnter", k: L1st, pin: "258036" })).locked, "locked even with the right PIN");
+    assert.ok((await hub({ op: "tCheck", pin: "258036" }, teacher)).locked);
+    assert.equal((await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).tp.fails, K.LOCK_AT);
+    await hub({ op: "tPin", unlock: true }, teacher);
+    assert.deepEqual(await hub({ op: "tCheck", pin: "258036" }, teacher), { ok: 1, nm: "Mx. Park" });
+    assert.equal((await hub({ op: "tCheck", pin: "111222" }, teacher)).bad, "wrong");
+
+    // a game name that matches a student in that class is refused; a name change keeps the PIN and the session
+    await hub({ op: "tPin", nm: "Ava R." }, teacher);
+    await fails(hub({ op: "tEnter", k: L1st, pin: "258036" }), "failed-precondition", /has the name/);
+    await hub({ op: "tPin", nm: "Mx. Park" }, teacher);
+    assert.equal((await hub({ op: "work", s: sT })).t, 1);
+    // tForget never signs the teacher out; a new PIN does
+    await hub({ op: "tForget" }, teacher); assert.equal((await hub({ op: "work", s: sT })).t, 1);
+    await hub({ op: "tPin", pin: "804512", nm: "Mx. Park" }, teacher); clock += 21e3;
+    await fails(hub({ op: "work", s: sT }), "unauthenticated");
+    await hub({ op: "tPin", pin: null }, teacher);
+    assert.deepEqual(await hub({ op: "tEnter", k: L1st, pin: "804512" }), { none: 1 });
+    assert.equal((await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).tp.on, false);
+}
+ok("Teacher sign-in: the teacher's own PIN (4 to 8 numbers, not too easy, only its hash kept), set on Students > Codes; on a class page it opens a games-only session: no work, looks or Store, no XP, boss hits or tokens; it joins class games and rooms marked as the teacher, even with the Arcade off; wrong PINs lock like a code and the Remote's check shares the lock; a student's name is refused; a new PIN signs it out");
+
+/* ---------- Dec 21: what the live database can hold ---------- */
+{
+    const S = await import("../../functions-hub/store.js"), { realOk } = await import("./fixture.mjs");
+    const v = { a: [[1, "x"], [2, ["y", 3]]], b: { c: [{ d: [[5]] }] }, e: [], f: ["2026-12-14", 4], g: null };
+    assert.deepEqual(S.unpack(S.pack(v)), v); realOk(S.pack(v));
+    assert.throws(() => realOk({ feed: [["Ava R.", 5, 9]] }), /list inside a list/);
+    const Bc = await import("../../js/bossCore.js");
+    const hit = K.bossHit(null, 500, "2026-12-14", "2026-12-15", "Ava R.", "ava-r", 7, 99).boss;
+    assert.deepEqual(Bc.bossNow(S.pack(hit), 500, "2026-12-14").feed, [["Ava R.", 7, 99]]);   // the board reads the document as the database keeps it
+    // saves to one document take turns; a failed one doesn't stop the next
+    let live = 0, most = 0, val = null;
+    const db = { doc: (p) => p, runTransaction: async (fn) => { live++; most = Math.max(most, live); await new Promise((r) => setTimeout(r, 1)); try { return await fn({ get: async () => ({ exists: !!val, data: () => val }), set: (r, d) => { val = d; } }); } finally { live--; } } };
+    const st = S.makeStore(db), rs = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => st.tx("a/b", (c) => { if (i === 5) throw new Error("no"); return { data: { n: ((c && c.n) || 0) + 1 }, out: i }; })));
+    assert.deepEqual([most, val.n, rs.filter((r) => r.status === "rejected").length], [1, 19, 1]);
+}
+ok("the live database can hold every save: small lists inside lists are packed and come back the same, the board reads the boss as kept, and saves to one document take turns");
+/* ---------- Dec 21: a new teacher's classes (ids c1, c2) show by the teacher's own name ---------- */
+{
+    assert.deepEqual([K.gradeOf(K.gradeWords("c1", "")), K.gradeOf(K.gradeWords("c2", "Math 6")), K.gradeOf(K.gradeWords("8th-acc", "x")), K.gradeOf(K.gradeWords("c1", "Pre-Algebra"))], [0, 6, 8, 0]);
+    const L = await hub({ op: "tLinks", pers: [["1st", "8th", "8th Grade"], ["5th", "c2", " Math  6 <b>"]] }, teacher);
+    assert.equal((await hub({ op: "names", k: L.links["5th"] })).lb, "Math 6 b"); assert.equal((await hub({ op: "names", k: L.links["1st"] })).lb, "8th Grade");
+}
+ok("a class shows by the teacher's own name, and an id like c1 is never read as 1st grade");
+
+/* ---------- Dec 22 audit ---------- */
+{
+    const day = "2026-12-22", R = K.cleanRuns([{ g: "golf", n: 5, r: 5, st: 5, hi: 5 }]); let kid = { nm: "Kai", xp: 100 };
+    const save = (id) => { const o = K.arcadeApply(kid, R, day, id); kid = o.kid; return o; };
+    assert.equal(save("batchaa1").xp, 25); assert.equal(save("batchbb2").xp, 25);
+    const late = save("batchaa1"); assert.equal(late.xp, 0); assert.equal(late.again, true); assert.equal(kid.xp, 150); assert.equal(kid.ar.g.golf.n, 2);
+    for (let i = 0; i < 14; i++) save("batchzz" + (10 + i)); assert.equal(kid.ar.ls.length, K.BATCHES); assert.equal(kid.ar.ls.at(-1), "batchzz23");
+    // a record saved before Dec 22 has only its last batch
+    kid = { nm: "Kai", xp: 100, ar: { d: day, dx: 25, ds: 0, lb: "batchold", wk: K.weekOf(day), wx: 25, g: { golf: { b: 5, hi: 5, n: 1, r: 5 } } } };
+    assert.equal(save("batchold").xp, 0); assert.ok(save("batchnew").xp > 0); assert.equal(save("batchold").xp, 0); assert.deepEqual(kid.ar.ls, ["batchold", "batchnew"]);
+}
+ok("a batch of Arcade rounds sent again later, after another batch from another Chromebook, still counts once");
+{
+    const g = (lb) => K.gradeOf(K.gradeWords("c1", lb));
+    assert.deepEqual(["Period 2 Math 7", "7th Grade Period 3", "3rd Period Math 8", "Block 4 - Grade 6", "Room 12 8th", "Per. 5", "Math 7", "Algebra 1 Period 6", "8th Algebra 1", "Algebra 1", "Math 7 Block A", "Math 6 Per. A", "Pre-Algebra 8", "Integrated Math 8", "3rd Period 7th Grade", "4th Block 8th Grade", "Class 7"].map(g), [7, 7, 8, 6, 8, 0, 7, 0, 8, 0, 7, 6, 8, 8, 7, 8, 7]);
+}
+ok("a period, block or room number in a class name is never read as the grade");
+
+
+// ---- Dec 22: a teacher gives a period a Depth Finder dive on one standard ----
+{   // its own copy of the pretend database, so nothing above or below moves
+    let clock = T + 3 * 864e5; const store = fakeStore(seed), hub = makeHub(store, { now: () => clock, approved: async (t) => t.email === "teacher@x.org" });
+    const link = (await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).links["1st"], sA = (await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580", again: "2580" })).s;
+    const guest = { uid: "guest123456", token: { firebase: { sign_in_provider: "anonymous" } } }, dive = (std, wh = teacher) => hub({ op: "tDive", per: "1st", std }, wh), done = (wh = teacher, per = "1st") => hub({ op: "tDiveDone", per }, wh);
+    for (const who of [null, guest]) { await fails(dive("8.11", who), "permission-denied"); await fails(done(who), "permission-denied"); }
+    for (const bad of [{ per: "1st" }, { per: "1st", std: "" }, { per: "1st", std: "<b>" }, { per: "", std: "8.11" }]) await fails(hub(Object.assign({ op: "tDive" }, bad), teacher), "invalid-argument");
+    await fails(done(teacher, ""), "invalid-argument"); const keep = JSON.parse(JSON.stringify(store.docs.get("hubTeach/" + UID)));
+    assert.equal((await hub({ op: "board", s: sA })).dive, undefined); assert.deepEqual(await done(), { dive: null, kids: [] }); assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).dive, {});
+    // a dive before it was given doesn't count for it, a full one after does, half of one doesn't
+    const q = (n, r = n) => Array.from({ length: n }, (_, i) => ["Depth 8.11", 2, i < r ? 1 : 0]), save = async (id, r) => { clock += 7000; return hub({ op: "arcade", s: sA, id, runs: [{ g: "depth", st: 1, std: "8.11", ...r }] }); }, day = 864e5;
+    await save("diveaaa1", { q: q(7, 3), ft: 9000 }); clock += 2 * day;
+    assert.deepEqual(await dive("8.11"), { dive: { s: "8.11", at: clock } }); assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).dive, { "1st": { s: "8.11", at: clock } });
+    const now = store.docs.get("hubTeach/" + UID); assert.deepEqual(now.links, keep.links); assert.deepEqual(now.arcOff, keep.arcOff);
+    assert.deepEqual((await hub({ op: "board", s: sA })).dive, { s: "8.11", at: clock }, "her page is told"); let D = await done(); assert.deepEqual(D.kids.map((x) => x.nm), ["Ava R.", "Ben L.", "Cara D."]); assert.deepEqual(D.kids[0], { nm: "Ava R.", ft: 9000, done: false }); assert.deepEqual(D.kids[1], { nm: "Ben L.", ft: 0, done: false });
+    await save("diveaaa2", { q: q(3), ft: 12000 }); assert.deepEqual((await done()).kids[0], { nm: "Ava R.", ft: 12000, done: false }, "leaving halfway isn't done, but its depth counts");
+    await save("diveaaa3", { q: [...q(6), ["Depth 8.12", 2, 1]], ft: 30000 }); assert.deepEqual((await done()).kids[0], { nm: "Ava R.", ft: 12000, done: false }, "a mixed dive isn't one on that standard");
+    const me = (await save("diveaaa4", { q: q(7, 2), ft: 5000 })).me; assert.deepEqual((await done()).kids[0], { nm: "Ava R.", ft: 12000, done: true }, "a full one is done, and the best stays"); assert.equal(JSON.stringify(me).includes("12000"), true, "her page gets her best on it back");
+    assert.deepEqual(await dive(null), { dive: null }); assert.equal((await hub({ op: "board", s: sA })).dive, undefined); assert.deepEqual(await done(), { dive: null, kids: [] });
+}
+ok("a teacher gives a period a dive on one standard and sees who has done a full one since; a mixed or half dive isn't one; the best on it only goes up");
+
+// ---- Dec 22: a teacher can close the Wardrobe (the Store and Make it yours) for one period ----
+{   // its own copy of the pretend database, so nothing above moves
+    let clock = T; const store = fakeStore(seed), hub = makeHub(store, { now: () => clock, approved: async (t) => t.email === "teacher@x.org" });
+    const pers = [["1st", "8th"], ["5th", "7th"]], links = async () => hub({ op: "tLinks", pers }, teacher), L = (await links()).links, rec = "hubTeach/" + UID, go = (p) => "teacher/" + UID + "/settings/go-" + K.perKey(p);
+    const sA = (await hub({ op: "enter", k: L["1st"], nm: "Ava R.", code: "2580", again: "2580" })).s, sD = (await hub({ op: "enter", k: L["5th"], nm: "Dan M.", code: "2580", again: "2580" })).s;
+    const guest = { uid: "guest123456", token: { firebase: { sign_in_provider: "anonymous" } } }, stranger = { uid: "stranger12345", token: { email: "x@y.org", email_verified: true, firebase: { sign_in_provider: "google.com" } } };
+    const ward = (per, on, who = teacher) => hub({ op: "tWard", per, on }, who), game = (per = "1st", more = {}) => hub({ op: "game", k: L[per], nm: "Ava R.", ...more });
+    const words = /^Your teacher closed the Wardrobe for now\. It opens again when they say\.$/, lk = "s2h3c4e1m1t1u2b2v0f0w3a1k1g0x1", kidA = "hubKids/" + K.kidDocId(UID, "1st", "Ava R.");
+    const each = (s) => [{ op: "style", s, style: null }, { op: "look", s, lk }, { op: "buy", s, id: "ti-ninja" }, { op: "wear", s, kind: "ti", id: null }];
+    await hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 25, why: "Helping others" }, teacher); await hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 25, why: "Helping others" }, teacher);
+
+    // the rule by itself, and nothing changes for anyone until a teacher closes it
+    assert.equal(K.wardOn(null, "1st"), true); assert.equal(K.wardOn({}, "1st"), true); assert.equal(K.wardOn({ wardOff: { "1st": 1 } }, "1st"), true); assert.equal(K.wardOn({ wardOff: { "1st": true } }, "1st"), false); assert.equal(K.wardOn({ wardOff: { "1st": true } }, "5th"), true);
+    assert.deepEqual(K.wardOffOf(null), {}); assert.deepEqual(K.wardOffOf({ wardOff: "x" }), {}); assert.deepEqual(K.wardOffOf({ wardOff: { "1st": true, "5th": false, "": true } }), { "1st": true });
+    assert.deepEqual((await links()).wardOff, {}); assert.equal("wd" in (await hub({ op: "work", s: sA })), false); assert.equal("wd" in (await game()), false); assert.equal(store.docs.has(go("1st")), false, "asking writes nothing");
+    for (const d of each(sA)) await hub(d);
+    assert.equal(store.docs.get(kidA).tk.own.includes("ti-ninja"), true);
+    ok("the Wardrobe is open for every class until a teacher closes it: work and game say nothing about it, and every save works");
+
+    // who may, and what is a proper request
+    for (const who of [null, guest, stranger]) await fails(ward("1st", false, who), "permission-denied");
+    for (const bad of [{ per: "", on: false }, { on: false }, { per: "1st" }, { per: "1st", on: "no" }, { per: "1st", on: null }, { per: "x".repeat(60), on: false }]) await fails(hub(Object.assign({ op: "tWard" }, bad), teacher), "invalid-argument");
+    assert.equal(store.docs.get(rec).wardOff, undefined); assert.equal(store.docs.has(go("1st")), false);
+    ok("only the signed-in teacher can close it (a student's guest sign-in or another account is refused), and a bad request writes nothing");
+
+    // closed for 1st period only
+    await hub({ op: "tArcade", per: "5th", on: false }, teacher); await hub({ op: "tDive", per: "1st", std: "8.11" }, teacher); const keep = JSON.parse(JSON.stringify(store.docs.get(rec)));
+    assert.deepEqual(await ward("1st", false), { wardOff: { "1st": true } });
+    const now = store.docs.get(rec); for (const k of ["links", "arcOff", "dive"]) assert.deepEqual(now[k], keep[k], k + " is kept");
+    const Lw = await links(); assert.deepEqual([Lw.wardOff, Lw.arcOff, Lw.links], [{ "1st": true }, { "5th": true }, L]);
+    const tkWas = JSON.stringify([store.docs.get(kidA), store.docs.get("teacher/" + UID + "/profiles/1st")]);
+    for (const d of each(sA)) await fails(hub(d), "failed-precondition", words);
+    assert.equal(JSON.stringify([store.docs.get(kidA), store.docs.get("teacher/" + UID + "/profiles/1st")]), tkWas, "a refused save changes nothing");
+    let w = await hub({ op: "work", s: sA }); assert.equal(w.wd, false); assert.deepEqual([w.arc, w.hrs.open, w.items.length > 0], [true, true, true]);
+    assert.equal((await game()).wd, false);
+    for (const d of [{ op: "style", s: sD, style: null }, { op: "look", s: sD, lk }, { op: "wear", s: sD, kind: "ti", id: null }]) assert.equal((await hub(d)).ok, true); assert.equal("wd" in (await hub({ op: "work", s: sD })), false); assert.equal("wd" in (await game("5th")), false);
+    ok("closed for one period: that class's work and game say wd: false, and style, look, buy and wear are refused in plain words and change nothing; the other period, the links, the Arcade switch and the dive are untouched");
+
+    // the games, the leaderboard, tokens and the class game go on
+    const xp = await hub({ op: "arcade", s: sA, id: "wardbatch1", runs: [{ g: "golf", n: 9, r: 9, st: 9, hi: 9 }] }); assert.ok(xp.xp > 0); assert.ok((await hub({ op: "board", s: sA })).mine);
+    await hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 2, why: "Helping others" }, teacher); assert.ok((await hub({ op: "work", s: sA })).tk.n > 0);
+    // the Arcade switch and school hours still decide what they decide
+    await ward("5th", false); assert.equal((await hub({ op: "work", s: sD })).arc, false); assert.equal((await hub({ op: "work", s: sD })).wd, false); assert.deepEqual(await hub({ op: "board", s: sD }), { off: true });
+    await ward("5th", true); assert.equal((await hub({ op: "work", s: sD })).arc, false); assert.equal((await hub({ op: "style", s: sD, style: null })).ok, true, "the Arcade switch by itself never closed the Store or Make it yours");
+    await hub({ op: "tHours", on: true, s: "00:00", e: "00:01", tz: "America/Chicago", yr: null }, teacher);
+    for (const s of [sA, sD]) for (const d of each(s)) { const e = await fails(hub(d), "failed-precondition"); assert.doesNotMatch(e.message, words, "outside school hours the hours are the reason, closed or not"); }
+    assert.equal((await hub({ op: "work", s: sA })).hrs.open, false); await hub({ op: "tHours", on: false, s: "08:00", e: "15:30", tz: "America/Chicago", yr: null }, teacher);
+    await fails(hub(each(sA)[0]), "failed-precondition", words);
+    ok("with it closed the games, the leaderboard and earning tokens go on; the Arcade switch and school hours win as before, with their own words");
+
+    // the teacher's own page is never closed (its looks were never saved)
+    await hub({ op: "tPin", pin: "258036", nm: "Mx. Park" }, teacher); const sT = (await hub({ op: "tEnter", k: L["1st"], pin: "258036" })).s;
+    w = await hub({ op: "work", s: sT }); assert.deepEqual([w.t, "wd" in w], [1, false]); for (const d of each(sT)) await fails(hub(d), "failed-precondition", /Teacher sign-in/);
+    ok("the teacher's own sign-in is never told it is closed");
+
+    // what open pages cost: 25 students asking every 20 seconds for a 50-minute period, before and after the switch is used
+    const period = async () => { clock += 61e3; store.reads.n = 0; for (let t = 0; t < 50 * 60; t += 20) for (let i = 0; i < 25; i++) { await game("1st", { nm: "Kid " + i }); clock += 800; } return store.reads.n; };
+    await ward("1st", true); const a = await period(); store.docs.delete(go("1st")); const b = await period(); assert.equal(a, b, "the switch adds no reads to the class-game check: " + a + " and " + b);
+    // the board writes the class game's document fresh: the switch is put back from the teacher's record, once
+    await ward("1st", false); store.docs.set(go("1st"), { o: clock, set: "mul", at: 0, in: [] }); clock += 3e3; store.reads.n = 0;
+    let g = await game(); assert.deepEqual([g.st, g.wd], ["lobby", false]); assert.deepEqual(store.docs.get(go("1st")), { o: clock - 3e3, set: "mul", at: 0, in: [], wd: false }); const first = store.reads.n;
+    clock += 3e3; g = await game(); assert.deepEqual([g.st, g.wd, store.reads.n - first], ["lobby", false, 1]);
+    await hub({ op: "join", s: sA }); assert.deepEqual([store.docs.get(go("1st")).in, store.docs.get(go("1st")).wd], [["Ava R."], false]);
+    store.docs.set(go("1st"), { o: 0 }); clock += 3e3; g = await game(); assert.deepEqual([g.st, g.wd], ["none", false]);
+    { const many = store.many; let puts = 0; store.many = (f) => (puts++, many.call(store, f)); store.docs.set(go("1st"), { o: clock, set: "div", at: 0, in: [] }); clock += 3e3; const all = await Promise.all([...Array(25)].map(() => game())); store.many = many; assert.ok(all.every((x) => x.st === "lobby" && x.wd === false)); assert.equal(puts, 1, "a whole class asking at that moment puts it back once"); store.docs.set(go("1st"), { o: 0 }); clock += 3e3; await game(); }
+    // asked only about the Wardrobe (Make it yours open outside the Arcade): one read serves everyone for 10 seconds
+    clock += 61e3; await game("1st", { w: 1 }); store.reads.n = 0; clock += 9e3; for (let i = 0; i < 25; i++) await game("1st", { w: 1 }); assert.equal(store.reads.n, 0); clock += 2e3; await game("1st", { w: 1 }); assert.equal(store.reads.n, 1);
+    // another copy of the server (Google runs several): open pages hear within its own 2 seconds; opened, a save works there at once; closed, one can still get through for up to 20
+    const hub2 = makeHub(store, { now: () => clock, approved: async () => true }); await hub2({ op: "work", s: sA }); await hub2({ op: "game", k: L["1st"] }); await fails(hub2(each(sA)[0]), "failed-precondition", words); assert.deepEqual(await ward("1st", true), { wardOff: {} });
+    assert.equal((await hub2(each(sA)[0])).ok, true, "never turned away after the teacher opened it"); clock += 2100; assert.equal((await hub2({ op: "game", k: L["1st"] })).wd, true);
+    await ward("1st", false); clock += 2100; assert.equal((await hub2({ op: "game", k: L["1st"] })).wd, false); clock += 18e3; await fails(hub2(each(sA)[0]), "failed-precondition", words); store.reads.n = 0; await fails(hub2(each(sA)[0]), "failed-precondition", words); const no1 = store.reads.n; await ward("1st", true); await hub2(each(sA)[0]); store.reads.n = 0; await hub2(each(sA)[0]); assert.ok(no1 <= store.reads.n + 1, "a save that is turned away costs one read more than one that isn't, at most: " + no1 + " and " + store.reads.n);
+    // a database hiccup while putting it back never stops the class game
+    store.docs.set(go("1st"), { o: clock, set: "mul", at: 0, in: [] }); clock += 3e3; const many = store.many, err = console.error; store.many = async () => { throw new Error("busy"); }; console.error = () => {};
+    try { g = await game(); } finally { store.many = many; console.error = err; } assert.deepEqual([g.st, "wd" in g], ["lobby", false]); clock += 3e3; assert.equal((await game()).wd, true);
+    assert.equal("wd" in (await hub({ op: "work", s: sA })), false); for (const d of each(sA)) if (d.op !== "buy") assert.equal((await hub(d)).ok, true);
+    ok("open pages hear about it from the class-game check with no extra reads (" + a + " for 25 students over a period, the same as without it); a class game opened on the board keeps the switch; opening it again unlocks everything");
+}
 
 console.log("1.." + n);

@@ -1,0 +1,216 @@
+<title>Arcade hall mock-up</title>
+<meta name="claude:search" content="A walk-around, first-person 3D arcade lobby mock-up for a classroom student hub. Walk past old-school arcade cabinets, step up to one to open its game, and change what the big leaderboard shows. Three looks to compare: night hall, rooftop, and pier at sunset. Also called a game lobby, virtual arcade or hub world. All names and scores are samples.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Press+Start+2P&display=swap">
+<style>
+/* A night arcade in Anchor Board's own colors, the same in light and dark. Dark glass is the student's page.
+   Paper is the mock-up's: anything on paper is for the teacher and would not be in the real hall. */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--navy:#081B45;--deep:#050F2A;--blue:#173F86;--sky:#B9D3EE;--amber:#F2B33D;--ink:#F8F6F0;--soft:#C6D6EC;--line:rgba(185,211,238,.26);--glass:rgba(6,18,50,.88);--c:#F2B33D;--ring:#fff;
+--paper:#F4EEDF;--pen:#17264A;--pen2:#4A5672;--rule:rgba(23,38,74,.3);--show:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;--out:cubic-bezier(.2,.8,.2,1);
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:max(16px,env(safe-area-inset-left,0px));--sr:max(16px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+@media(min-width:1700px) and (min-height:900px){html{font-size:112.5%}}
+body{margin:0;background:var(--deep);color:var(--ink);font:500 1rem/1.45 "Instrument Sans",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+h1,h2,h3{font-family:var(--show);margin:0;line-height:1.1;text-wrap:balance}
+p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;min-height:44px;min-width:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* ---------- the hall ---------- */
+#stage{position:fixed;inset:0;touch-action:none;outline:none;background:var(--deep)}
+#stage:focus-visible::after{content:"";position:absolute;inset:0;border:3px solid rgba(185,211,238,.6);pointer-events:none}
+.diving #stage::after{border-color:transparent!important}
+.h3d{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#blink{position:fixed;inset:0;background:var(--deep);opacity:0;pointer-events:none}
+#blink.go{animation:blink .32s ease-out}
+@keyframes blink{0%{opacity:1}100%{opacity:0}}
+#vig{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .9s;background:radial-gradient(ellipse at 50% 50%,transparent 38%,rgba(3,9,26,.82) 100%)}
+#skip{position:fixed;left:0;right:0;bottom:calc(22px + var(--sb));text-align:center;color:var(--ink);font-weight:600;opacity:0;pointer-events:none;transition:opacity .3s;text-shadow:0 0 4px #000,0 1px 10px #000}
+.diving #vig{opacity:1}.diving:not(.paged) #skip{opacity:.92;transition:opacity .5s .9s}
+#goal{position:fixed;left:16px;right:16px;top:26%;text-align:center;font:800 clamp(2.5rem,9vw,4.5rem)/1 var(--show);color:#fff;-webkit-text-stroke:10px var(--navy);paint-order:stroke fill;opacity:0;pointer-events:none}
+#goal.go{animation:goal 1.7s cubic-bezier(.2,1.5,.4,1)}
+@keyframes goal{0%{opacity:0;transform:scale(.4)}18%{opacity:1;transform:scale(1.08)}28%,78%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+
+/* ---------- what floats over it. off: out of sight, out of reach and out of the way of the Tab key ---------- */
+#ui{position:fixed;inset:0;pointer-events:none;padding:calc(12px + var(--st)) var(--sr) calc(16px + var(--sb)) var(--sl);transition:opacity .4s .12s,visibility 0s}
+#ui>*{pointer-events:auto}
+#ui::before{content:"";position:absolute;inset:0 0 auto;height:calc(116px + var(--st));background:linear-gradient(rgba(5,15,42,.74),rgba(5,15,42,.42) 46%,transparent);pointer-events:none}
+.diving #ui{opacity:0;visibility:hidden;transition:opacity .28s,visibility 0s .28s}
+.pop{transition:opacity .26s var(--out),transform .34s var(--out),visibility 0s}
+.pop.off{opacity:0;visibility:hidden;pointer-events:none!important;transform:var(--from,translateY(10px));transition:opacity .15s ease-in,transform .15s ease-in,visibility 0s .15s}
+.sheeted #panel,.sheeted #prompt,.sheeted #tip,.sheeted #pad{opacity:0;visibility:hidden;pointer-events:none}
+
+#top{position:relative;display:flex;gap:10px 12px;align-items:center}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;text-shadow:0 1px 6px rgba(5,15,42,.9)}
+.brand svg{width:38px;height:38px;flex:none;border-radius:9px}
+.brand h1{font-size:1.25rem;font-weight:700;white-space:nowrap}
+.brand span{display:block;font-size:.875rem;color:var(--soft);white-space:nowrap}
+.tools{display:flex;gap:8px;flex:none}
+.tool{background:var(--glass);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-weight:600;white-space:nowrap}
+.tool.first{background:var(--amber);color:#1B1300;border-color:transparent;font-weight:700}
+.tool[aria-expanded=true]{border-color:#fff;box-shadow:0 0 0 1px #fff}
+
+/* the mock-up's paper tab, hung from the very top edge */
+.paper{--ring:#0B3FA8;background:var(--paper);color:var(--pen);color-scheme:light}
+.mock{align-self:flex-start;display:flex;align-items:center;gap:2px;margin-top:-12px;padding:8px 8px 7px 14px;border-radius:0 0 12px 12px;border:1.5px dashed var(--rule);border-top:0;box-shadow:0 6px 18px rgba(2,6,20,.45)}
+.mock p{line-height:1.15;margin-right:10px;white-space:nowrap}.mock p b{display:block;font:700 1rem/1.15 var(--show)}.mock p span{font-size:.8125rem;color:var(--pen2)}
+.lk,.mock .tab{background:none;border-radius:8px;padding:0 12px;font-weight:600;font-size:.9375rem;white-space:nowrap}
+.looks{display:flex;gap:2px;flex-wrap:wrap}
+.lk.on{background:var(--pen);color:var(--paper)}
+.mock .tab{margin-left:4px;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-color:var(--rule)}
+.mock .tab[aria-expanded=true]{background:rgba(23,38,74,.12)}
+.mock .thin{display:none}
+
+#prompt{--from:translate(-50%,10px);position:absolute;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--glass);border:2px solid var(--c);border-radius:18px;padding:10px 20px 10px 12px;text-align:left;width:max-content;max-width:calc(100% - 32px);line-height:1.25}
+kbd{font:700 .9375rem/1 var(--show);border-radius:7px;background:rgba(185,211,238,.16);border:1px solid var(--line);border-bottom-width:3px;padding:5px 8px 4px;white-space:nowrap}
+#prompt kbd{font-size:1.25rem;display:grid;place-content:center;width:44px;height:44px;padding:0;border:0;border-bottom:4px solid rgba(5,11,31,.35);border-radius:11px;background:var(--c);color:#050B1F;flex:none}
+#prompt b{display:block;font:700 1.25rem/1.15 var(--show)}
+#prompt span span{font-size:.9375rem;color:var(--soft)}
+#prompt:active{translate:0 2px}
+
+#tip{--from:translate(-50%,8px);position:absolute;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:10px 8px;display:flex;width:max-content;max-width:calc(100% - 32px);pointer-events:none!important}
+#tip li{display:grid;justify-items:center;gap:5px;padding:0 16px;text-align:center;line-height:1.2;color:var(--soft);font-size:.9375rem}
+#tip li+li{border-left:1px solid var(--line)}#tip kbd{color:var(--ink)}
+.near #tip{opacity:0;visibility:hidden}
+.docked #tip,.flat #tip{display:none}
+@media(min-width:52em) and (min-aspect-ratio:4/3){body:not(.touch) #tip,body:not(.touch) #tip.off{--from:translateY(8px);left:24px;transform:none}body:not(.touch) #tip.off{transform:var(--from)}}   /* in the corner, so it never sits on the ball or the pet it is talking about */
+
+/* ---------- the panel beside what you walked up to ---------- */
+.panel{--from:translateX(22px);position:absolute;right:max(24px,env(safe-area-inset-right,0px));top:calc(var(--hd,56px) + 14px);bottom:calc(16px + var(--sb));margin-block:auto;height:fit-content;max-height:calc(100% - var(--hd,56px) - 30px - var(--sb));width:min(22.5rem,44%);overflow:auto;overscroll-behavior:contain;background:rgba(8,27,69,.985);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:20px;padding:20px 22px 0;display:grid;gap:12px;box-shadow:0 18px 50px rgba(2,6,20,.5)}
+.tag{color:var(--c);font-weight:700;font-size:.9375rem}
+.panel h2{font-size:2rem;font-weight:800}
+.panel h3,.sheet h3{font:700 .9375rem/1.2 "Instrument Sans",system-ui,sans-serif;color:var(--soft);margin-top:4px}
+.d{color:#E4ECF8;text-wrap:pretty}
+.hint{font-size:.875rem;color:var(--soft)}
+dl{display:grid;gap:8px}
+dl div{background:rgba(5,15,42,.55);border-radius:12px;padding:9px 13px}
+dt{font-size:.875rem;color:var(--soft)}
+dd{font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;position:sticky;bottom:0;margin:0 -22px;padding:4px 22px 20px;background:linear-gradient(rgba(8,27,69,0),rgb(8,27,69) 10px)}
+.main{background:var(--amber);color:#1B1300;font-weight:700;border-radius:14px;padding:0 20px;min-height:48px;flex:5 1 auto;box-shadow:inset 0 -3px 0 rgba(120,72,0,.34)}
+.main:active{box-shadow:inset 0 2px 0 rgba(120,72,0,.34)}
+.ghost{background:rgba(185,211,238,.1);border:1px solid var(--line);border-radius:14px;padding:0 16px;font-weight:600;min-height:48px}
+.row .ghost{flex:1 1 auto}
+.sm{min-height:44px;padding:0 14px;font-size:.9375rem;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:rgba(5,15,42,.6);border:1px solid var(--line);border-radius:22px;padding:0 15px;font-weight:600;white-space:nowrap}
+.chip.on{background:var(--amber);border-color:var(--amber);color:#1B1300}
+.won h2{font-size:3.25rem;color:var(--amber)}
+@media(hover:hover){.tool:hover,.ghost:hover,.chip:hover{border-color:rgba(185,211,238,.7)}.main:hover,.tool.first:hover,.chip.on:hover{background:#FFC65A}.lk:not(.on):hover,.mock .tab:hover,.pbtn:hover{background:rgba(23,38,74,.1)}}
+
+/* ---------- the drawer: the plain list, comfort, how it works ---------- */
+.sheet{--from:translateX(26px);position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(var(--hd,56px) + 12px);width:min(27.5rem,calc(100% - 32px));max-height:calc(100% - var(--hd,56px) - 22px - var(--sb));overflow:auto;overscroll-behavior:contain;background:#0A1F4C;border:1px solid var(--line);border-radius:20px;padding:0 20px 20px;display:grid;gap:12px;align-content:start;z-index:3;box-shadow:0 18px 60px rgba(2,6,20,.6)}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:1;margin:0 -20px;padding:12px 12px 2px 20px;background:inherit;border-radius:20px 20px 0 0}
+.shead h2{font-size:1.5rem;font-weight:700}
+.x{background:none;border-radius:12px;padding:0 12px;font-weight:600;color:var(--sky);flex:none}
+.next{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:rgba(242,179,61,.13);border:1px solid rgba(242,179,61,.5);border-radius:14px;padding:12px 12px 12px 14px}
+.next p{flex:1 1 9rem;line-height:1.25}.next span{display:block;font-size:.875rem;color:var(--soft);margin-bottom:2px}
+.list{display:grid;gap:6px}
+.list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:rgba(5,15,42,.5);border-left:4px solid var(--c);border-radius:10px;padding:6px 6px 6px 12px;line-height:1.25}
+.list li>b{flex:1 1 7rem}.list small{display:block;font-weight:500;font-size:.875rem;color:var(--soft)}
+.acts{display:flex;gap:4px;flex:none;margin-left:auto}
+.acts .walk{background:none;border:0;color:var(--sky);padding:0 10px;font-weight:600}.acts .play{background:rgba(185,211,238,.18);border:1px solid var(--line);border-radius:12px;font-weight:700;padding:0 16px;min-width:68px}
+@media(hover:hover){.acts .walk:hover{text-decoration:underline;text-underline-offset:4px}.acts .play:hover{background:var(--sky);color:var(--navy)}}
+.rng{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-weight:600}
+.rng input{grid-column:1/-1;width:100%;height:44px;margin:0;background:none;appearance:none;-webkit-appearance:none;cursor:pointer}
+.rng input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--amber) var(--p),rgba(185,211,238,.24) var(--p))}
+.rng input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.rng input::-moz-range-track{height:8px;border-radius:4px;background:rgba(185,211,238,.24)}.rng input::-moz-range-progress{height:8px;border-radius:4px;background:var(--amber)}.rng input::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:0}
+.chk{display:flex;gap:14px;align-items:center;justify-content:space-between;min-height:48px;font-weight:600;cursor:pointer}
+.chk input{appearance:none;-webkit-appearance:none;margin:0;width:52px;height:30px;border-radius:15px;background:rgba(185,211,238,.22);border:1px solid var(--line);flex:none;position:relative;cursor:pointer;transition:background .15s}
+.chk input::before{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .18s var(--out)}
+.chk input:checked{background:var(--amber)}.chk input:checked::before{transform:translateX(22px);background:#1B1300}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;font-size:.9375rem}.keys dt{font-size:inherit;color:inherit;display:flex;gap:4px}.keys dd{font-weight:500;color:var(--soft)}
+
+/* the teacher's drawer is on paper too */
+.sheet.paper{background:var(--paper);border:1.5px dashed var(--rule)}
+.paper h3,.paper .hint{color:var(--pen2)}.paper .x{color:var(--pen)}
+.how{display:grid;gap:0}.how li{padding:11px 0;border-top:1px solid var(--rule);line-height:1.4}.how b{display:block;font-weight:700}
+.try{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.try p{flex:1 1 12rem}
+.pbtn{background:none;border:1.5px solid var(--pen);border-radius:10px;padding:0 14px;font-weight:700;font-size:.9375rem;white-space:nowrap}
+.pbtn.go{background:var(--pen);color:var(--paper)}@media(hover:hover){.pbtn.go:hover{background:#24407C}}
+.sheet .looks{display:none}.sheet .lk{border:1.5px solid var(--rule)}
+
+/* ---------- the pad for walking by touch ---------- */
+#pad{position:absolute;left:max(20px,env(safe-area-inset-left,0px));bottom:calc(24px + var(--sb));width:116px;height:116px;border-radius:50%;background:rgba(8,27,69,.55);border:2px solid var(--line);display:none;touch-action:none}
+#pad i{position:absolute;inset:32px;border-radius:50%;background:var(--sky);opacity:.85}
+.touch:not(.docked):not(.flat) #pad{display:block}
+
+/* ---------- the page a machine opens. An old TV changing channel: the last picture folds to a bright line, the next one opens from it ---------- */
+#game{position:fixed;inset:0;visibility:hidden;background:var(--deep);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+#game.on{visibility:visible}
+#far{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.6}
+#shot{position:relative;width:100%;height:100%;object-fit:contain;display:block}
+.bar{position:relative;display:flex;align-items:center;gap:8px 16px;padding:calc(8px + var(--st)) var(--sr) 8px var(--sl);border-bottom:1.5px dashed var(--rule)}
+.bar p{flex:1 1 0;font-size:.9375rem;line-height:1.3;color:var(--pen2)}.bar b{color:var(--pen)}#gname{outline:none}
+#tube{position:absolute;inset:0;pointer-events:none;opacity:0;background:repeating-linear-gradient(rgba(4,10,30,.5) 0 2px,transparent 2px 5px),radial-gradient(ellipse at 50% 50%,rgba(220,235,255,.2),rgba(3,9,26,.75) 100%)}
+#beam{position:fixed;left:0;right:0;top:calc(50% - 2px);height:4px;border-radius:2px;background:linear-gradient(90deg,transparent,#fff 14% 86%,transparent);box-shadow:0 0 22px 5px rgba(185,211,238,.55);opacity:0;pointer-events:none}
+.tv-in #stage,.tv-out #game{animation:fold .14s cubic-bezier(.6,0,.9,.5) both}
+.tv-in #game,.tv-out #stage{animation:unfold .28s .13s cubic-bezier(.16,.84,.3,1) both}
+.tv-in #tube{animation:clear .42s .1s both}
+.tv-in #beam,.tv-out #beam{animation:beam .26s .06s both}
+.tv-out #game{visibility:visible}
+.tv-in #game,.tv-out #game,.tv-out #ui>*{pointer-events:none!important}   /* the second half of a double tap lands on nothing */
+@keyframes fold{98%{opacity:1}100%{transform:scaleY(.004);opacity:0}}
+@keyframes unfold{0%{transform:scaleY(.004);opacity:0}2%{opacity:1}100%{transform:none}}
+@keyframes clear{0%,30%{opacity:1}100%{opacity:0}}
+@keyframes beam{0%{opacity:0;transform:scaleX(1)}30%,45%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(.7)}}
+/* less motion: one page simply takes the other's place */
+@keyframes fade{0%{opacity:0}}
+.calm .pop,.calm .pop.off,.calm #ui,.calm #vig,.calm #skip,.calm .chk input::before{transition:none}.calm .pop.off{transform:none}.calm #prompt.off,.calm #tip.off{transform:translateX(-50%)}
+.calm.tv-in #stage,.calm.tv-in #tube,.calm.tv-out #stage,.calm.tv-out #game,.calm #beam,.calm #blink.go{animation:none}.calm.tv-in #game{animation:fade .16s}.calm.tv-out #game{visibility:hidden}.calm #goal.go{animation:goalcalm 1.8s}
+@keyframes goalcalm{0%,85%{opacity:1}100%{opacity:0}}
+
+/* ---------- opening the doors ---------- */
+#wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--deep);transition:opacity .6s,visibility 0s .6s;text-align:center;color:var(--soft)}
+#wait svg{width:92px;height:92px;border-radius:22px}
+#wait i{display:block;width:120px;height:4px;border-radius:2px;background:rgba(185,211,238,.18);overflow:hidden}#wait i::after{content:"";display:block;width:40%;height:100%;border-radius:2px;background:var(--amber);animation:slide 1.1s ease-in-out infinite alternate}
+@keyframes slide{100%{transform:translateX(150%)}}
+.ready #wait{opacity:0;visibility:hidden;pointer-events:none}.ready #wait i::after{animation:none}
+.flat #stage{background:linear-gradient(rgba(5,15,42,.35),rgba(5,15,42,.8)),url(STILL) center/cover,radial-gradient(ellipse 60% 50% at 50% 104%,rgba(242,179,61,.3),transparent),radial-gradient(ellipse 70% 60% at 12% 0,#173F86,transparent),radial-gradient(ellipse 60% 60% at 96% 30%,#2A2A78,transparent),#050F2A}
+.flat .mock p span,.flat #looks{display:none}
+/* with no 3D the list is the page: in the middle, two across when there is room */
+.flat .sheet{left:0;right:0;margin-inline:auto;width:min(56rem,calc(100% - 32px))}.flat .list{grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))}#stitle{outline:none}
+
+/* ---------- smaller windows, bigger text, phones held either way ---------- */
+@media(max-width:67.9em){.mock{padding:8px 6px 6px}.mock p,#looks,.mock .wide{display:none}.mock .thin{display:inline}.mock .tab{margin:0;font:700 1rem/1 var(--show);text-decoration:none}.sheet .looks{display:flex}}
+@media(max-width:47.9em){.brand span{display:none}}
+@media(max-width:36em){.brand h1{font-size:1.125rem}.brand svg{width:32px;height:32px}.tool{padding:0 13px}}
+@media(max-width:29.9em){#top{flex-wrap:wrap;gap:8px}.mock{order:3;margin:-2px 0 0 auto;border-top:1.5px dashed var(--rule);border-radius:12px;padding:0 4px}.docked .mock,.sheeted:not(.flat) .mock{display:none}}
+@media(max-width:17em){#tip{flex-wrap:wrap;gap:8px 0}#tip li{flex:1 1 40%;border:0!important}}
+@media(max-width:22em){.brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(max-height:30em){#ui{padding-top:calc(8px + var(--st))}.mock{margin-top:-8px;padding-block:4px}.panel{top:calc(var(--hd,52px) + 8px);bottom:calc(10px + var(--sb));max-height:calc(100% - var(--hd,52px) - 18px - var(--sb));padding-top:12px;gap:8px}.panel h2{font-size:1.5rem}.won h2{font-size:2.25rem}.row{padding-bottom:12px}.row .ghost{padding:0 10px}.sheet{top:calc(var(--hd,52px) + 8px);max-height:calc(100% - var(--hd,52px) - 16px - var(--sb))}.panel .hint,.panel:not(.won) .tag,.is-board .d{display:none}dl{grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))}dl div{padding:6px 11px}.panel .chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-22px;padding:3px 22px;scrollbar-width:none}.chip{flex:none}}
+@media(max-height:22em){.row{position:static}}
+@media(max-aspect-ratio:1/1){
+.panel{--from:translateY(36px);left:0;right:0;top:auto;bottom:0;margin:0 auto;width:min(100%,40rem);max-height:min(56%,26rem);border-radius:20px 20px 0 0;border-bottom:0;padding:14px 16px 0;gap:8px}.panel h2{font-size:1.5625rem}.won h2{font-size:2.5rem}.row{margin:0 -16px;padding:6px 16px calc(14px + var(--sb))}
+.panel .chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:3px 16px;scrollbar-width:none}.chip{flex:none}.panel .hint{display:none}
+.sheet{--from:translateY(40px);left:0;right:0;bottom:0;top:auto;margin:0 auto;width:min(100%,40rem);max-height:calc(100% - var(--hd,56px) - 12px);border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:calc(20px + var(--sb))}
+.touch #prompt{--from:translateY(10px);left:152px;right:16px;width:auto;transform:none;max-width:22rem;bottom:calc(50px + var(--sb));padding:9px 14px 9px 16px}.touch #prompt b{font-size:1.125rem}.calm .touch #prompt.off{transform:none}
+.touch #tip{bottom:calc(160px + var(--sb))}
+#game .bar{flex-wrap:wrap;justify-content:space-between}#game .bar p{order:3;flex-basis:100%}}
+@media(max-width:36em){#tip{width:calc(100% - 24px);max-width:27em;justify-content:center;padding-inline:2px}#tip li{padding:0 4px;flex:1 1 auto;font-size:.875rem}#tip kbd{font-size:.875rem;padding-inline:6px}}
+.touch #prompt kbd{display:none}.touch #prompt{padding-left:18px}
+</style>
+<div id="stage" tabindex="0" role="application" aria-label="Arcade hall. Walk with the arrow keys. Press E to step up to something. The Game list button opens everything without walking."></div>
+<div id="blink"></div><div id="vig"></div><p id="skip" aria-hidden="true"></p><p id="goal" aria-hidden="true"></p>
+<div id="ui">
+  <div id="top">
+    <div class="brand">LOGO<div><h1>Arcade hall</h1><span>Avery, 1st period</span></div></div>
+    <div class="mock paper" role="group" aria-label="Mock-up controls, for the teacher"><p><b>Mock-up</b><span>for the teacher</span></p><div id="looks"></div><button type="button" class="tab" data-sheet="how" aria-expanded="false" aria-controls="sheet"><span class="wide">How it works</span><span class="thin">Mock-up</span></button></div>
+    <div class="tools"><button type="button" class="tool" data-sheet="comfort" aria-expanded="false" aria-controls="sheet">Comfort</button><button type="button" class="tool first" data-sheet="list" aria-expanded="false" aria-controls="sheet">Game list</button></div>
+  </div>
+  <ul id="tip" class="pop off" aria-label="How to get around"></ul>
+  <div id="pad" aria-hidden="true"><i></i></div>
+  <button type="button" id="prompt" class="pop off" inert><kbd aria-hidden="true">E</kbd><span><b id="pname"></b><span id="pverb"></span></span></button>
+  <section id="panel" class="panel pop off" aria-labelledby="ptitle" inert></section>
+  <section id="sheet" class="sheet pop off" role="dialog" aria-labelledby="stitle" inert></section>
+</div>
+<section id="game" aria-labelledby="gname" inert><canvas id="far" width="24" height="14" aria-hidden="true"></canvas><div class="bar paper"><button type="button" class="pbtn" id="gback">Back to the hall</button><p>Mock-up. A picture of today's screen: <b id="gname" tabindex="-1"></b>. The finished hall opens the real thing.</p><button type="button" class="pbtn go" id="gwin">Finish the game</button></div><img id="shot" alt=""><div id="tube"></div></section>
+<div id="beam"></div>
+<div id="wait">LOGO<p role="status">Turning on the lights</p><i></i></div>
+<p id="live" class="sr" aria-live="polite"></p>
+<script>const SHOTS=SHOTS_JSON;</script>
+<script>BUNDLE</script>

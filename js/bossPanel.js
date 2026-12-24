@@ -23,7 +23,7 @@
    writes it three times a game (open, start, close); the hub server adds each name once.
 ========================================== */
 import * as BD from "./buddy.js?v=3";
-import { bossNow, bossHpFor, bossOf, teacherBoss, TEACHER_LOOK, TIES, cleanName, phaseOf, daysLeft, suggestHp, HP_CHOICES, dayUTC, weekOf, fmt } from "./bossCore.js?v=1";
+import { bossNow, bossHpFor, bossOf, teacherBoss, TEACHER_LOOK, TIES, cleanName, phaseOf, daysLeft, suggestHp, HP_CHOICES, dayUTC, weekOf, fmt } from "./bossCore.js?v=2";
 import { perKey } from "./profileCore.js?v=2";
 import { tgState, TG } from "./togetherCore.js?v=1";
 import { SETS as FB_SETS } from "./factCore.js?v=3";
@@ -85,7 +85,7 @@ export function mountBoss(body, api, per) {
 
 function watchPer(per) {
     if (P.un) { try { P.un(); } catch { /* gone */ } }
-    P.per = per; P.doc = null; P.docIn = false; P.seen = -1; P.lv = 0; P.down = false; P.phase = ""; P.shown = null; P.sig = "";
+    P.per = per; P.doc = null; P.docIn = false; P.seen = -1; P.lv = 0; P.down = false; P.phase = ""; P.shown = null; P.queue = 0; P.sig = "";
     const st = P.api.store();
     P.un = st ? st.watch("boss/" + perKey(per), (s) => { if (s.pending) return; P.doc = s.exists ? s.data : null; P.docIn = true; draw(); }, () => { P.docIn = true; draw(); }) : null;
     if (P.unTg) { try { P.unTg(); } catch { /* gone */ } }
@@ -173,7 +173,7 @@ function meSection(set) {
 
 function draw() {
     if (!P.root) return;
-    const hp = hpNow(), day = dayUTC(Date.now()), wk = weekOf(day), b = bossNow(P.doc, hp, wk), edit = P.api.edit();
+    const hp = hpNow(), day = dayUTC(clock()), wk = weekOf(day), b = bossNow(P.doc, hp, wk), edit = P.api.edit();
     const none = q(".bp-none"), set = q(".bp-set");
     // HP picker (the teacher's screens only)
     q(".bp-ctl").hidden = !edit && !P.api.plays();
@@ -207,7 +207,7 @@ function draw() {
     // the boss itself: redrawn only when a new boss comes
     const look = who.lk + (who.boss.tie || "");
     if (P.lv !== b.lv || P.down !== !!b.down || P.look !== look || !P.svg || !P.svg.isConnected) {
-        P.lv = b.lv; P.down = !!b.down; P.look = look; const w = q(".bp-who"); w.innerHTML = BD.svg(who.lk, { size: 260, boss: who.boss }); P.svg = w.querySelector("svg");
+        P.lv = b.lv; P.down = !!b.down; P.look = look; const w = q(".bp-who"); w.innerHTML = BD.svg(who.lk, { size: 260, boss: who.boss }); w.classList.toggle("bp-tall", !!(who.boss.horns || who.boss.crown)); P.svg = w.querySelector("svg");
         P.root.style.setProperty("--aura", who.boss.aura || "#8E6BE8");
         q(".bp-math").hidden = !who.boss.math;
         if (b.down) BD.animate(P.svg, { move: "ko", loop: true, gap: 0 }); else BD.animate(P.svg);
@@ -225,8 +225,10 @@ function draw() {
     P.seen = Math.max(P.seen, newest);
     q(".bp-stage").className = "bp-stage bp-" + phase;
     feedList(feed, fresh.length);
-    if (!fresh.length) { P.shown = left; bar(b, left, false); }
-    fresh.forEach((x, i) => setTimeout(() => hitFx(x[0], x[1], b, i === fresh.length - 1 ? left : null), i * (reduce() ? 60 : 420)));
+    P.left = left;   // Dec 21: where the bar ends up, always the newest count; hits still playing from an earlier save can't leave it too high
+    if (!fresh.length && !P.queue) { P.shown = left; bar(b, left, false); }
+    const per0 = P.per; P.queue = (P.queue || 0) + fresh.length;
+    fresh.forEach((x, i) => setTimeout(() => { if (P.per === per0) hitFx(x[0], x[1], b, --P.queue <= 0); }, i * (reduce() ? 60 : 420)));
     const was = P.phase; P.phase = phase;
     if (was && was !== phase) setTimeout(() => turnFx(phase, b), fresh.length * (reduce() ? 60 : 420) + 250);
     else if (!was && b.down && P.svg) BD.animate(P.svg, { move: "ko", loop: true, gap: 0 });
@@ -249,11 +251,11 @@ function feedList(feed, nNew) {
 }
 
 function hitFx(nm, n, b, last) {
-    if (!P.root || !P.root.isConnected) { P.shown = last != null ? last : P.shown - n; return; }
-    P.shown = last != null ? last : Math.max(0, P.shown - n);
+    P.shown = last ? P.left : Math.max(P.left, P.shown - n);
+    if (!P.root || !P.root.isConnected) return;
     bar(b, P.shown, true);
     play(n >= 10 ? "big" : "hit");
-    if (P.svg && !(b.down && last != null)) BD.emote(P.svg, "hit");
+    if (P.svg && !(b.down && last)) BD.emote(P.svg, "hit");
     const st = q(".bp-stage"); st.classList.remove("bp-flash"); void st.offsetWidth; st.classList.add("bp-flash");
     if (reduce()) return;
     st.classList.remove("bp-shake", "bp-hard"); void st.offsetWidth; st.classList.add("bp-shake"); if (n >= 10) st.classList.add("bp-hard");
@@ -293,7 +295,10 @@ function confetti() {
 let tickN = 0;
 /* ---------- Start together (Dec 17) ---------- */
 const tgPath = () => "settings/go-" + perKey(P.per);
-const tgNow = () => tgState(P.tg, Date.now());
+/* Dec 21: the board's shared clock (js/boardApp.js now). Students' pages go by the server's clock, so a board PC a few
+   seconds off started class games early or late, and one a minute off never showed them. */
+const clock = () => (P.api && P.api.now ? P.api.now() : Date.now());
+const tgNow = () => tgState(P.tg, clock());
 const tgName = (k) => (FB_SETS.find((x) => x[0] === k) || [k, k])[1];
 function tgSetPick() { try { const k = localStorage.getItem(TG_SET_KEY); if (FB_SETS.some((x) => x[0] === k)) return k; } catch { /* fine */ } return "mul"; }
 async function tgWrite(fn) {
@@ -303,13 +308,13 @@ async function tgWrite(fn) {
     P.tgBusy = false; P.tgSig = ""; draw();
 }
 // Open: the whole document, fresh (no names from an earlier game). Start: only at, merged, so no name that just joined is lost.
-const tgOpen = () => { const set = tgSetPick(); P.tgPick = false; return tgWrite((st) => st.save(tgPath(), { o: Date.now(), set, at: 0, in: [] })); };
-const tgStart = () => tgWrite((st) => (st.rooms && st.rooms.uid() ? st.rooms.save("teacher/" + st.rooms.uid() + "/" + tgPath(), { at: Date.now() + TG.lead }, true) : null));
+const tgOpen = () => { const set = tgSetPick(); P.tgPick = false; return tgWrite((st) => st.save(tgPath(), { o: clock(), set, at: 0, in: [] })); };
+const tgStart = () => tgWrite((st) => (st.rooms && st.rooms.uid() ? st.rooms.save("teacher/" + st.rooms.uid() + "/" + tgPath(), { at: clock() + TG.lead }, true) : null));
 const tgClose = () => { P.tgPick = false; return tgWrite((st) => st.save(tgPath(), { o: 0 })); };
 const tbtn = (cls, txt, fn, ic) => { const b = mk("button", "bp-btn " + cls); b.type = "button"; b.innerHTML = (ic ? icon(ic) : "") + "<span></span>"; b.querySelector("span").textContent = txt; b.onclick = fn; b.disabled = P.tgBusy; return b; };
 /** Draws the class game where the feed goes. Returns whether it is showing. */
 function tgDraw(setting) {
-    const box = q(".bp-tg"), g = tgNow(), edit = P.api.edit(), t = Date.now();
+    const box = q(".bp-tg"), g = tgNow(), edit = P.api.edit(), t = clock();
     P.tgSt = g.st;
     const gb = q(".bp-game"); gb.hidden = !edit; gb.setAttribute("aria-expanded", String(P.tgPick || g.st !== "none"));
     const show = !setting && (g.st !== "none" || (edit && P.tgPick));
@@ -326,7 +331,7 @@ function tgDraw(setting) {
     if (!fast && P.tgTimer) { clearInterval(P.tgTimer); P.tgTimer = 0; }
     if (!show) { P.tgSig = ""; return false; }
     const runLeft = g.st === "run" ? Math.max(0, Math.ceil((g.at + TG.run - t) / 1000)) : 0;
-    const sig = [g.st, g.set, g.nms.length, runLeft, P.tgPick, P.tgBusy, edit, g.st === "count" ? left : ""].join("|");
+    const sig = [g.st, g.set, g.nms.length, g.tch, runLeft, P.tgPick, P.tgBusy, edit, g.st === "count" ? left : ""].join("|");
     if (sig === P.tgSig) return true;
     P.tgSig = sig; box.innerHTML = "";
     const hd = (txt) => box.appendChild(mk("p", "bp-tghd", txt));
@@ -335,7 +340,7 @@ function tgDraw(setting) {
     const names = () => {
         const w = box.appendChild(mk("div", "bp-tgnames")), list = g.nms.slice(-14);
         if (!g.nms.length) { w.appendChild(mk("span", "bp-tgwait", "Waiting for the first student…")); return; }
-        list.forEach((nm, i) => w.appendChild(mk("span", "bp-tgnm" + (i === list.length - 1 && g.st === "lobby" ? " bp-tgnew" : ""), nm)));
+        list.forEach((nm, i) => { const c = w.appendChild(mk("span", "bp-tgnm" + (i === list.length - 1 && g.st === "lobby" ? " bp-tgnew" : "") + (nm === g.tch ? " bp-tgtch" : ""), nm)); if (nm === g.tch) c.appendChild(mk("b", "bp-tgtag", "Teacher")); });   // Dec 18: the teacher plays too
         if (g.nms.length > list.length) w.appendChild(mk("span", "bp-tgmore", "+" + (g.nms.length - list.length) + " more"));
     };
     if (g.st === "none") {   // the teacher picks a set
@@ -412,6 +417,8 @@ const CSS = `
 .bp-angry .bp-ring{animation-duration:1.6s}
 .bp-last .bp-ring{animation-duration:1s;border-color:#FF6B5E}
 .bp-down .bp-ring{display:none}
+/* Dec 21: a boss with horns fits; its horns were cut off by the top of the frame */
+.bp-who.bp-tall svg{transform:scale(1)}
 .bp-flash .bp-who svg{animation:bpFlash .32s ease-out}
 .bp-shake{animation:bpShake .32s linear}
 .bp-shake.bp-hard{animation:bpShake .45s linear}
@@ -450,6 +457,7 @@ const CSS = `
 .bp-btn:disabled{opacity:.55;cursor:default}
 .bp-tgnames{display:flex;flex-wrap:wrap;gap:.25em;justify-content:center;max-height:3.4em;overflow:hidden}
 .bp-tgnm,.bp-tgmore,.bp-tgwait{font-size:.58em;padding:.15em .55em;border-radius:1em;background:rgba(255,255,255,.12);font-weight:700}
+.bp-tgtch{background:rgba(242,179,61,.22);box-shadow:inset 0 0 0 1px rgba(242,179,61,.6)}.bp-tgtag{margin-left:.4em;font-size:.72em;text-transform:uppercase;letter-spacing:.06em;color:var(--amber,#F2B33D)}
 .bp-tgwait{background:none;opacity:.8;font-weight:600}
 .bp-tgnew{animation:bpPop .5s cubic-bezier(.2,1.6,.4,1)}
 @keyframes bpPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}

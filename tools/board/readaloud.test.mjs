@@ -1,5 +1,6 @@
 // Read-aloud (Dec 9): speakMath.speakable / speakQuestion say board math in words.
 import { speakable as S, speakQuestion } from "../../js/speakMath.js";
+import { rankVoices, bestVoice, offlineVoice, voiceLabel, chunks } from "../../js/voicePick.js";
 let ok = 0, bad = 0; const t = (name, got, want) => { if (got === want) ok++; else { bad++; console.log("FAIL", name, "\n  got:  " + got + "\n  want: " + want); } };
 t("inline fraction and <=", S("Solve 3/4x + 2 <= 10"), "Solve 3 over 4 x plus 2 is less than or equal to 10");
 t("stacked fractions", S("What is {2/3} + {1/6}?"), "What is 2 over 3 plus 1 over 6?");
@@ -47,4 +48,29 @@ t("dates stay", S("On 12/9 the class met."), "On 12 over 9 the class met.");   /
 t("choices", speakQuestion("Which is bigger?", ["3/4", "2/3"]), "Which is bigger? Choices: 3 over 4. 2 over 3.");
 t("adds a stop", speakQuestion("Solve 2x = 8"), "Solve 2x equals 8.");
 t("empty is safe", speakQuestion(null), "");
+// Dec 16: the most natural voice on the device (js/voicePick.js)
+const V = (name, lang = "en-US", local = true, def = false) => ({ name, lang, localService: local, default: def });
+const names = (l) => l.map((v) => v.name).join(" | ");
+const winChrome = [V("Microsoft David - English (United States)", "en-US", true, true), V("Microsoft Zira - English (United States)"), V("Google US English", "en-US", false), V("Google UK English Female", "en-GB", false), V("Google español", "es-ES", false)];
+t("Windows Chrome: Google voice before Zira", bestVoice(winChrome).name, "Google US English");
+t("Windows Chrome: Spanish voice left out", rankVoices(winChrome).some((v) => v.lang === "es-ES"), false);
+const edge = [V("Microsoft Zira - English (United States)"), V("Microsoft Guy Online (Natural) - English (United States)", "en-US", false), V("Microsoft Ava Online (Natural) - English (United States)", "en-US", false)];
+t("Edge: a soft natural voice first", bestVoice(edge).name, "Microsoft Ava Online (Natural) - English (United States)");
+t("Edge label", voiceLabel(edge[2]), "Ava");
+const cros = [V("eSpeak English (America)"), V("Chrome OS US English 1"), V("Google US English", "en-US", false)];
+t("Chromebook: Google voice first, eSpeak last", names(rankVoices(cros)), "Google US English | Chrome OS US English 1 | eSpeak English (America)");
+t("Chromebook offline: best voice on the device", offlineVoice(cros).name, "Chrome OS US English 1");
+const mac = [V("Albert"), V("Bubbles"), V("Samantha", "en-US", true, true), V("Ava (Premium)"), V("Zarvox")];
+t("Apple: premium voice first, novelty voices gone", names(rankVoices(mac)), "Ava (Premium) | Samantha");
+t("Apple label", voiceLabel(mac[3]), "Ava");
+t("Chromebook label", voiceLabel(V("Chrome OS US English 1")), "Chromebook 1");
+t("long name cut at a word", voiceLabel(V("Some Very Long Voice Name Here")), "Some Very Long");
+t("Android label", voiceLabel(V("English United States")), "This device");
+t("Google label", voiceLabel(V("Google UK English Female", "en-GB")), "UK woman");
+t("Google US label", voiceLabel(V("Google US English", "en-US", false)), "US English");
+t("picked voice kept", bestVoice(winChrome, "Microsoft Zira - English (United States)").name, "Microsoft Zira - English (United States)");
+t("picked voice gone: best instead", bestVoice(winChrome, "Old voice").name, "Google US English");
+t("no voices", bestVoice([]), null);
+t("sentences, decimals whole", chunks("Find 2.5 times 4. Choices: 10. 12.").join(" / "), "Find 2.5 times 4. / Choices: / 10. / 12.");
+t("long piece breaks at a comma", chunks("a".repeat(100) + ", " + "b".repeat(100)).length, 2);
 console.log(ok + " passed, " + bad + " failed"); if (bad) process.exit(1);

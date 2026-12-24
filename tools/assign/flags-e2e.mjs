@@ -7,7 +7,7 @@
 // panel, and nothing in Classroom view. Run (emulators + the repo served at 127.0.0.1:5000):
 //   FIREBASE_SDK=<firebase@12.1.0 dir>/ PLAYWRIGHT=<playwright> node tools/assign/flags-e2e.mjs <dir>
 import fs from "node:fs"; import { createRequire } from "node:module";
-import { goDo, pickQ } from "./goDo.mjs";
+import { goDo, pickQ, okAsk, quietHub } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const GF = await import("../../js/guessFlags.js");
@@ -25,7 +25,7 @@ async function ctx(tag) {
     await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
     const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
-    p.on("dialog", (d) => d.accept());
+    p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p);
     return p;
 }
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : v.timestampValue ?? null));
@@ -84,7 +84,7 @@ async function takeQuiz(name, how) {
         lap("worked"); await s.click(".pachoice >> nth=" + it.ch.indexOf(pick)); lap("picked"); await s.click(".dform button[type=submit]"); lap("saved"); await s.waitForTimeout(700);
         const err = await txt(s, ".perr, .derr"); say(name + " Q" + (j + 1) + " " + pick + (err ? ": " + err : ""));
     }
-    await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }).catch(() => {});
+    await s.click(".dfturn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }).catch(() => {});
     await s.close();
 }
 await takeQuiz("Ava R.", "honest"); await takeQuiz("Cal T.", "struggle"); await takeQuiz("Ben S.", "click");

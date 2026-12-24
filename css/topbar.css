@@ -11,9 +11,9 @@
 
 @media (max-width:999px){
   body.tb-on .tb-bar{display:flex;align-items:center;flex-wrap:nowrap;justify-content:flex-start;gap:10px;min-height:60px;padding:8px 14px;position:sticky;top:0;z-index:18}
-  body.tb-on .tb-side{display:flex}
-  body.tb-on .tbs{display:flex}
-  body.tb-on .tb-scrim:not([hidden]){display:block}
+  body:is(.tb-on,.tb-wo) .tb-side{display:flex}
+  body:is(.tb-on,.tb-wo) .tbs{display:flex}
+  body:is(.tb-on,.tb-wo) .tb-scrim:not([hidden]){display:block}
 
   /* the page's own header: only what is particular to this page stays, as a light row under the bar */
   body.tb-on header.cbar .cbrand,body.tb-on header.cbar .tb-dup{display:none!important}
@@ -24,6 +24,11 @@
   body.tb-on .tk-top .tk-brand{display:none}
   body.tb-on .tk-top .tk-toprow{justify-content:flex-end}
 }
+
+/* Dec 21: on a phone the Remote and the Board Builder show this bar too (css/phone.css lays out every .cbar), but its cards
+   needed body.tb-on, which those pages only get on wide screens, so Pages, Settings and Sign out opened nothing you could see.
+   The cards now follow .tb-wo as well. The bar sits over the page's own bar so the Sign out button is not under it. */
+@media (max-width:999px){body.phone.tb-wo:not(.board,.tb-drawer,.tbs-open) .tb-bar{z-index:18}}
 
 /* ---------- the bar ---------- */
 .tb-live{margin-left:auto;display:flex;align-items:center;min-width:0}
@@ -73,16 +78,16 @@ html[data-mode="dark"] :is(.tb-bar,.tb-hacts) .hb-pop{background:rgba(20,26,40,.
 
 /* ---------- Pages: a floating glass card under the three lines ---------- */
 .tb-scrim{position:fixed;inset:0;z-index:19;background:rgba(var(--s-rgb,8,27,69),.18);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-body.tb-on .tb-side{position:fixed;top:74px;left:12px;bottom:auto;z-index:20;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 92px);max-height:calc(100dvh - 92px);flex-direction:column;border-radius:24px;overflow:visible;color:#F4F7FB;
+body:is(.tb-on,.tb-wo) .tb-side{position:fixed;top:74px;left:12px;bottom:auto;z-index:20;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 92px);max-height:calc(100dvh - 92px);flex-direction:column;border-radius:24px;overflow:visible;color:#F4F7FB;
   background:linear-gradient(165deg,color-mix(in srgb,var(--s-hi,#173F86) 86%,transparent),color-mix(in srgb,var(--s-out,#081B45) 93%,transparent))!important;
   -webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid rgba(255,255,255,.14);
   box-shadow:0 30px 80px -20px rgba(var(--s-rgb,8,27,69),.75),inset 0 1px 0 rgba(255,255,255,.14);
   transform-origin:24px -14px;transform:scale(.55) translateY(-10px);opacity:0;visibility:hidden;
   transition:transform .2s ease-in,opacity .16s ease-in,visibility 0s .2s}
-body.tb-on.tb-drawer .tb-side{transform:none;opacity:1;visibility:visible;transition:transform .52s cubic-bezier(.2,1.25,.35,1),opacity .2s ease-out,visibility 0s}
+body:is(.tb-on,.tb-wo).tb-drawer .tb-side{transform:none;opacity:1;visibility:visible;transition:transform .52s cubic-bezier(.2,1.25,.35,1),opacity .2s ease-out,visibility 0s}
 .tb-side::before{content:"";position:absolute;top:-7px;left:17px;width:14px;height:14px;transform:rotate(45deg);border-radius:3px 0 0 0;
   background:color-mix(in srgb,var(--s-hi,#173F86) 86%,transparent);border-left:1px solid rgba(255,255,255,.14);border-top:1px solid rgba(255,255,255,.14)}
-body.tb-on.tb-drawer .tb-bar{z-index:21}   /* the X stays sharp above the dimmed page */
+body:is(.tb-on,.tb-wo).tb-drawer .tb-bar.tb-bar{z-index:21}   /* the X stays sharp above the dimmed page */
 .tb-side .hm-snav{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 12px 14px;border-radius:24px;scrollbar-width:thin}
 .tb-side .hm-sg{font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--s-sky,#7FAEDD);margin:12px 10px 4px;white-space:nowrap}
 .tb-side .hm-sl{display:flex;align-items:center;gap:12px;min-height:46px;padding:6px 10px;border-radius:14px;color:#F4F7FB;text-decoration:none;position:relative;transition:background .2s}
@@ -98,18 +103,18 @@ body.tb-on.tb-drawer .tb-bar{z-index:21}   /* the X stays sharp above the dimmed
 @keyframes tbRow{from{opacity:0;transform:translateY(-6px)}}
 
 /* ---------- Settings: a glass card under the gear; sections fold open one at a time ---------- */
-body.tb-on .tbs{position:fixed;z-index:24;top:74px;right:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 92px);max-height:calc(100dvh - 92px);flex-direction:column;border-radius:24px;color:#fff;
+body:is(.tb-on,.tb-wo) .tbs{position:fixed;z-index:24;top:74px;right:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 92px);max-height:calc(100dvh - 92px);flex-direction:column;border-radius:24px;color:#fff;
   background:linear-gradient(165deg,color-mix(in srgb,var(--s-hi,#173F86) 88%,transparent),color-mix(in srgb,var(--s-out,#081B45) 94%,transparent));
   -webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid rgba(255,255,255,.14);
   box-shadow:0 30px 60px -20px rgba(var(--s-rgb,8,27,69),.55),0 10px 24px -12px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);
   transform-origin:var(--cx,340px) -14px;transform:scale(.55) translateY(-10px);opacity:0;visibility:hidden;
   transition:transform .2s ease-in,opacity .16s ease-in,visibility 0s .2s}
-body.tb-on.tbs-open .tbs{transform:none;opacity:1;visibility:visible;transition:transform .52s cubic-bezier(.2,1.25,.35,1),opacity .2s ease-out,visibility 0s}
+body:is(.tb-on,.tb-wo).tbs-open .tbs{transform:none;opacity:1;visibility:visible;transition:transform .52s cubic-bezier(.2,1.25,.35,1),opacity .2s ease-out,visibility 0s}
 .tbs::before{content:"";position:absolute;top:-7px;left:var(--cx,340px);margin-left:-7px;width:14px;height:14px;transform:rotate(45deg);border-radius:3px 0 0 0;
   background:color-mix(in srgb,var(--s-hi,#173F86) 88%,transparent);border:1px solid rgba(255,255,255,.14);border-right:0;border-bottom:0}
 .tbs-in{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px;border-radius:24px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
 .tbs-scrim{z-index:22}
-body.tb-on.tbs-open .tb-bar{z-index:23}   /* the X stays sharp above the dimmed page */
+body:is(.tb-on,.tb-wo).tbs-open .tb-bar.tb-bar{z-index:23}   /* the X stays sharp above the dimmed page */
 .tbs-open .tbs-acc{animation:tbRow .35s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(110ms + var(--i,0)*30ms)}
 .tbs-acc{margin:0 0 8px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09)}
 .tbs-acc:last-child{margin-bottom:0}
@@ -152,7 +157,7 @@ body.tb-on.tbs-open .tb-bar{z-index:23}   /* the X stays sharp above the dimmed 
 html[data-mode="dark"] .tbs .sk-s[aria-pressed="true"]{background:transparent}
 
 @media (prefers-reduced-motion:reduce){
-  body.tb-on .tb-side,body.tb-on .tbs{transform:none!important;transition:opacity .01s,visibility 0s}
+  body:is(.tb-on,.tb-wo) .tb-side,body:is(.tb-on,.tb-wo) .tbs{transform:none!important;transition:opacity .01s,visibility 0s}
   .tb-drawer .tb-side .hm-sl,.tb-drawer .tb-side .hm-sg,.tbs-open .tbs-acc,.tb-gear.hb-x .tb-gx{animation:none}
   :is(.tb-bar,.tb-hacts) .hb-menu,:is(.tb-bar,.tb-hacts) .hb-ico,:is(.tb-bar,.tb-hacts) .hb-lines i,.tbs-body,.tbs-chev{transition:none}
 }
@@ -208,3 +213,13 @@ html[data-mode="dark"] .tbs .sk-s[aria-pressed="true"]{background:transparent}
 /* Dec 12: the Remote and the Board Builder have no page title, so their name stays beside Pages where there is room */
 @media (min-width:1200px){body.tb-wo.tb-wide header.cbar:not(:has(#openBoard)) .cbrand{display:flex!important}}
 @media (min-width:1600px){body.tb-wo.tb-wide header.cbar:has(#openBoard) .cbrand{display:flex!important}}   /* the Builder's header holds more */
+
+/* Dec 21: the Board Builder's header ran past the right edge on a narrow computer window, and Settings and Sign out went with it.
+   There the music and board buttons show icons only (as on the Remote) and the pickers get narrower. */
+@media (min-width:1000px) and (max-width:1199px){
+  body.studio.tb-wide:not(.phone) header.cbar .ytpill .ytp-t{display:none}
+  body.studio.tb-wide:not(.phone) header.cbar #liveStatusBtn{flex:none;padding-right:3px;gap:0}
+  body.studio.tb-wide:not(.phone) header.cbar #liveStatusBtn #lsBtnText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  body.studio.tb-wide:not(.phone) header.cbar .field{flex:0 1 auto;min-width:96px}
+  body.studio.tb-wide:not(.phone) header.cbar .field select{min-width:0;width:100%}
+}

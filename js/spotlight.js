@@ -24,8 +24,8 @@
    old drawing rail, while a whiteboard is up (body.wbon). The board keeps its own corners, arrows, keys and fade (body.idle), so
    bar mode adds none of Spotlight's: no Back, no Show on board, no screens pill, no keys, swipes or idle timer of its own.
 ========================================== */
-import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=101";
-import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=74";
+import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=102";
+import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=75";
 import { wbIcon } from "./wbIcons.js?v=3";
 import { FIND_KEYS } from "./findCore.js?v=2";
 
@@ -368,7 +368,7 @@ function hookMusic() {
 let toastT = 0;
 function flash(t) { const n = $("spToast"); if (!n) return; n.textContent = t; n.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove("on"), 1800); }
 function keys(e) {
-    if (!A || host.hidden) return;
+    if (!A || host.hidden || document.body.classList.contains("wwOn")) return;   // the live wall is up (js/workWall.js): its keys
     const tag = (e.target && e.target.tagName) || "";
     if (/INPUT|SELECT|TEXTAREA/.test(tag) || (e.target && e.target.isContentEditable) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); e.stopPropagation(); go(1); }

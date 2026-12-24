@@ -22,7 +22,7 @@
      asg/{code}/p/{guest}           one student's own entry: who they are and every attempt
      asg/{code}/r/{guest}           a released quiz or test result, written by the teacher
 ========================================== */
-import { sameAnswer, stepsFor, answerKind } from "./vaultCore.js?v=79";
+import { sameAnswer, stepsFor, answerKind } from "./vaultCore.js?v=80";
 import { build as freshBuild, template as freshTemplate } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 
 export const TYPES = {
@@ -131,7 +131,7 @@ export function cleanItem(x) {
     // Dec 5: choices and answers keep up to 240 characters (the bank's longest choice is 235). They were cut at 80,
     // so a long right choice no longer matched its answer and was marked wrong.
     const ch = list(x.ch || x.choices, 5, ANS_MAX);
-    return { id: clip(x.id || "", 40), std: clip(x.std || "", 12), q: clip(x.q, 400), a: clip(x.a, ANS_MAX), al: list(x.al || x.also, 8, ANS_MAX),
+    return { id: clip(x.id || "", 40), std: clip(x.std || "", 12), q: clip(x.q, 600), a: clip(x.a, ANS_MAX), al: list(x.al || x.also, 8, ANS_MAX),
         ch: ch.length >= 2 ? ch : [], st: list(x.st || x.steps, 4, 200), lvl: [1, 2, 3].includes(+x.lvl) ? +x.lvl : 2 };
 }
 /** Is this typed answer right for this problem? Multiple choice compares the choice; everything else uses the game checker. */
@@ -225,11 +225,14 @@ export function estimateMins(def) {
     each student's own missed questions (with the key) go to asg/{code}/r/{guest} once the teacher's page has graded
     their test, so a period still taking the test never has the answers. */
 export const fixAhead = (def) => !!(def && def.type === "fix" && def.fix && def.fix.auto);
+/** Dec 22 (phase 3 of the student screens audit): Show work is on for the assignment, and the teacher can turn it off for
+    one question (nk: 1), like "Is √50 rational?". Works on the teacher's copy and on what a student's page gets. */
+export const needsWork = (def, sk) => !!(def && def.opts && def.opts.work) && !(sk && sk.nk);
 /** One skill as a student's device sees it. keyed: with the answers, steps and fresh-number templates. */
 function skillPub(def, sk, keyed) {
     const o = Object.assign({}, DEFAULTS, def.opts || {});
     const item = (x) => { const it = { q: x.q, ch: x.ch && x.ch.length >= 2 ? x.ch : [], b: boxOf(x) }; if (keyed) { it.a = x.a; it.al = x.al || []; it.st = stepsOf(x); } return it; };
-    return { k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item), ...(isTest(def.type) && isBonus(sk) ? { bx: 1 } : {}),
+    return { k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item), ...(isTest(def.type) && isBonus(sk) ? { bx: 1 } : {}), ...(sk.nk ? { nk: 1 } : {}),
         gen: keyed && ((def.type === "practice" && sk.mix !== "bank") || def.type === "fix") ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" };
 }
 /** A student's own corrections, for corrections made ahead: the questions they missed (their exact problem first),

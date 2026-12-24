@@ -7,19 +7,19 @@
    2. Saves all of it, untouched, as a backup file on this computer BEFORE anything changes.
    3. Writes back only the documents that held an old name, with every old name changed (rosters last).
       A student's own entry (…/p/{guest}) gets only its name changed: the rules allow nothing else (firestore.rules).
-   4. Asks the Student hub server to take away codes and sign-ins saved under the old names (tForget), so each
-      student makes a new code the next time they open the hub.
+   4. Asks the Student hub server to move each student's code, tokens and sign-ins to the new name (tRename, Dec 22), then
+      to take away what is left under names no longer on a list (tForget).
    5. Reads everything again and counts any old name still there.
    Then teacher/{uid}/settings/privacy gets firstNames: <time>.
 ========================================== */
 import { db } from "./firebase.js";
 import { waitForUser } from "./auth.js";
 import { doc, collection, getDoc, getDocs, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as F from "./firstNames.js?v=1";
+import * as F from "./firstNames.js?v=2";
 
 /** Every folder under teacher/{uid}/ the site writes (js/accountData.js plus the ones that list leaves out). */
 export const TEACHER_COLS = ["acap", "asg", "attendance", "bank", "board", "cards", "catchup", "catchvid", "closeout", "clock", "codes",
-    "data", "flu", "found", "games", "gb", "hubPaths", "keys", "modgroup", "paths", "planner", "plans", "profiles", "progress", "rosters",
+    "data", "flu", "found", "games", "gb", "hubPaths", "hubReady", "keys", "modgroup", "paths", "planner", "plans", "profiles", "progress", "rosters",
     "screens", "seats", "settings", "sheets", "slides", "standards", "tally", "track", "tv", "walk", "weekfiles", "work"];
 const SUBS = { asg: ["p", "s", "r", "f", "a"], flu: ["p", "s"], scan: ["p"] };
 
@@ -92,7 +92,15 @@ export async function runSwitch({ overrides = {}, say = () => {}, hubCall = null
 
     // 4. the hub's codes under old names
     let hub = null;
-    if (hubCall) { say("Clearing old Student hub codes…"); try { hub = await hubCall({ op: "tForget" }); } catch (e) { hub = { err: (e && e.message) || "error" }; } }
+    // Dec 22: codes, tokens, Store looks and sign-ins move to the new names first (they used to be wiped and start over);
+    // tForget then clears what is left under names no longer on a list
+    if (hubCall) { say("Moving Student hub records to the new names…"); try {
+        let moved = 0;
+        for (const [per, pairs] of Object.entries(plan.pairs)) {
+            const moves = pairs.filter(([o, n]) => o !== n).map(([o, n]) => ({ f: { per, nm: o }, t: { per, nm: n } }));
+            if (moves.length) moved += (await hubCall({ op: "tRename", moves })).moved || 0;
+        }
+        hub = Object.assign({ moved }, await hubCall({ op: "tForget" })); } catch (e) { hub = { err: (e && e.message) || "error" }; } }
 
     // 5. check
     say("Checking…");

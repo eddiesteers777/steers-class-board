@@ -82,6 +82,32 @@ const noAt = (x) => { const y = Object.assign({}, x); delete y.at; return JSON.p
     assert.deepEqual(noAt(cy), noAt(pageWould(w, FCODE, EMB))); assert.equal(cy.lg.length, 1);
     ok("each way round: the embedded one gets the full tab's work");
 }
+{
+    const THIRD = "avaThirdCB003", path = "asg/" + FCODE + "/f/";
+    const w = world({ extra: {
+        ["asg/" + FCODE + "/p/" + THIRD]: { per: PER, ni: 0, nm: "Ava", lg: [], ans: {}, at: T0 },
+        [path + EMB]: { m: { 0: { t: "Older", at: 10 }, 1: { t: "Copied", at: 20 } }, sb: { 0: { t: "Show work", at: 10 }, 1: { t: "Older", at: 10 } } },
+        [path + THIRD]: { m: { 0: { t: "Newer", at: 30 } }, sb: { 0: { t: "Taken back", at: 30, off: 1 }, 1: { t: "Redo", at: 20 } } },
+        [path + FULL]: { m: { 0: { t: "Local newest", at: 40 }, 2: { t: "Keep", at: 40 } }, sb: { 1: { t: "Local newest", at: 40 } }, ck: { keep: 1 } },
+        [path + BEN]: { m: { 3: { t: "Another student", at: 50 } } },
+    } });
+    const merge = w.store.merge;
+    w.store.merge = async (p, data) => {
+        const old = get(w, p) || {}, patch = Object.assign({}, data);
+        ["m", "sb"].forEach((k) => { if (patch[k]) patch[k] = Object.assign({}, old[k], patch[k]); });
+        await merge(p, patch);
+    };
+    assert.equal((await w.ask(FULL, FCODE)).sent, 1);
+    const f = get(w, path + FULL);
+    assert.deepEqual(f.m, { 0: { t: "Local newest", at: 40 }, 1: { t: "Copied", at: 20 }, 2: { t: "Keep", at: 40 } });
+    assert.deepEqual(f.sb, { 0: { t: "Taken back", at: 30, off: 1 }, 1: { t: "Local newest", at: 40 } });
+    assert.deepEqual(f.ck, { keep: 1 });
+    assert.equal((await w.ask(FULL, FCODE)).sent, 0);
+    await w.store.merge(path + EMB, { sb: { 2: { t: "New send-back", at: 50 } } });
+    assert.equal((await w.ask(FULL, FCODE)).sent, 1);
+    assert.deepEqual(get(w, path + FULL).sb[2], { t: "New send-back", at: 50, off: 0 });
+    ok("feedback uses newest per question, preserves local fields and other students, propagates take-backs and avoids unchanged writes");
+}
 {   // Ben has one Chromebook: nothing to copy, nothing written
     const w = world(), out = await w.ask(BEN, FCODE);
     assert.deepEqual(out, { st: "one" }); assert.equal(get(w, "asg/" + FCODE + "/f/" + BEN), null);

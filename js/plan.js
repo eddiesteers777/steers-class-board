@@ -14,11 +14,11 @@ import { toLoginIfSignedOut } from "./signedOut.js?v=1";
 import { SCHOOL_YEAR, addDays, today, weekday, mondayOf, isSchoolDay, eventsOn, nineWeeksOf, daysLeftInNineWeeks, short, parse } from "./schoolCal.js?v=59";
 import { timelineNext, lanesFor, unitOf } from "./timelineCore.js?v=5";
 import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=59";
-import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=4";
+import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=5";
 import { openBankPicker, bankFor } from "./bankPick.js?v=7";
 import { rich } from "./weekSheets.js?v=69";
 import { loadStdBank } from "./stdBank.js?v=9";
-import { bellWeek } from "./acapFormats.js?v=4";
+import { bellWeek } from "./acapFormats.js?v=5";
 import { icon } from "./icons.js";
 import { SETS as BLITZ_SETS } from "./factCore.js?v=3";
 const bellMsg = {};   // the last "Fill every day" result, per class

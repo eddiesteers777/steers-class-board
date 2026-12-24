@@ -143,22 +143,19 @@ group("Block Drop: a full grid starts fresh, points and rows kept", () => {
     assert.deepEqual(b.last, { top: true });
 });
 
-group("Block Drop: 1st-try perk, pick 1 of the next 2 pieces", () => {
+group("Block Drop: no pick since Dec 19, the next piece in line comes in on any right answer", () => {
     let b = B.newBoard("drop", 11);
     const q = b.q.slice();
-    b = B.earn(b, true);
-    assert.deepEqual(b.offer, [q[0], q[1]]); assert.equal(b.cur, null); assert.equal(b.mv, 1);
-    assert.equal(B.earn(b, true), b, "no second offer while one is open");
-    assert.equal(B.dropLand(b), b, "nothing to drop until a piece is picked");
-    const pick1 = B.dropPick(b, 1);
-    assert.equal(pick1.cur.t, q[1]); assert.equal(pick1.q[0], q[0], "the other piece comes next");
-    assert.equal(pick1.offer, null);
-    const pick0 = B.dropPick(b, 0);
-    assert.equal(pick0.cur.t, q[0]); assert.equal(pick0.q[0], q[1]);
-    assert.ok(pick1.q.length >= 2);
-    // the next plain piece is the one not picked
-    const next = B.earn(B.dropLand(pick1), false);
-    assert.equal(next.cur.t, q[0]);
+    const one = B.earn(b, true), two = B.earn(b, false);
+    assert.equal(one.offer, null, "right on the 1st try: no pick of 2");
+    assert.equal(one.cur.t, q[0]); assert.equal(two.cur.t, q[0], "1st try or not, the same next piece");
+    assert.deepEqual(one, two, "the 1st try changes nothing on the board");
+    assert.equal(B.earn(one, true), one, "no second piece while one is out");
+    // a pick kept from before Dec 19 still finishes: the other piece comes next
+    const old = { ...b, offer: [q[0], q[1]], q: q.slice(2), mv: 1, cur: null };
+    const pick1 = B.dropPick(old, 1);
+    assert.equal(pick1.cur.t, q[1]); assert.equal(pick1.q[0], q[0]); assert.equal(pick1.offer, null);
+    assert.equal(B.dropPick(one, 0), one, "nothing to pick on a new board");
 });
 
 /* ---------- Number Merge ---------- */
@@ -212,10 +209,10 @@ group("Number Merge: Undo takes the swipe back and gives the move back; points s
     assert.equal(B.mergeUndo(noU), noU, "no Undo saved");
     const notYet = merge(t, { u: 2 });
     assert.equal(B.mergeUndo(notYet), notYet, "nothing to take back before a swipe");
-    // earning: every right answer a move, 1st try also an Undo, saved up to 3
+    // earning: every right answer 3 slides (Dec 21, Eddie), 1st try also an Undo, saved up to 3
     let e = { ...B.newBoard("merge", 4) };
-    e = B.earn(e, true); assert.deepEqual([e.mv, e.u], [1, 1]);
-    e = B.earn(e, false); assert.deepEqual([e.mv, e.u], [2, 1]);
+    e = B.earn(e, true); assert.deepEqual([e.mv, e.u], [3, 1]);
+    e = B.earn(e, false); assert.deepEqual([e.mv, e.u], [6, 1]);
     for (let k = 0; k < 5; k++) e = B.earn(e, true);
     assert.equal(e.u, 3, "Undos stop at 3");
 });
@@ -247,6 +244,12 @@ group("Number Merge: new tiles are 2s, about 1 in 10 a 4", () => {
     assert.ok(fours / all > 0.08 && fours / all < 0.12, "share of 4s " + fours / all);
 });
 
+group("Number Merge: a board kept from the night the tiles wore names still plays (Dec 23)", () => {
+    const f = Array(16).fill(""), t = Array(16).fill(0); t[0] = 2; t[2] = 2; f[0] = "1/8"; f[2] = "12.5%";
+    const b = B.mergeSlide({ ...merge(t), f, y: 2, up: true, u: 1, prev: { t, f } }, "L");
+    assert.equal(b.t[0], 4); assert.deepEqual(B.mergeUndo(b).t, t); assert.ok(B.mergeFresh(b).t.filter(Boolean).length === 2);
+});
+
 /* ---------- Safe Grid ---------- */
 const grid = (mines, extra = {}) => ({ ...B.newBoard("grid", 3), mines, mv: 1, ...extra });
 // bottom row all mines, plus the two ends of the row above: worked counts below
@@ -276,11 +279,55 @@ group("Safe Grid: a number opens one square; a 0 opens everything around it; all
     assert.equal(before.here + 52, 54);
 });
 
-group("Safe Grid: a mine starts a fresh board and takes nothing away", () => {
-    let b = B.gridReveal(grid(M10), 49);
+group("Safe Grid: a mine costs that turn and stays on the board; nothing else is taken (Dec 23)", () => {
+    let b = B.gridReveal(grid(M10, { safe: 30, best: 12, run: 0 }), 49);
     b = B.gridReveal({ ...b, mv: 1 }, 60);
-    assert.deepEqual([b.booms, b.here, b.safe, b.best, b.mines, b.c], [1, 0, 1, 1, null, ".".repeat(64)]);
-    assert.equal(b.last.boom, 60); assert.deepEqual(b.last.mines, M10); assert.equal(b.last.c[49], "4", "the old board is kept on last so the page can show it");
+    assert.deepEqual([b.booms, b.mv, b.here, b.safe, b.best, b.run, b.mines], [1, 0, 1, 31, 12, 0, M10]);
+    assert.equal(b.c[60], "x", "the mine shows"); assert.equal(b.c[49], "4", "the open squares stay open"); assert.equal(b.last.boom, 60);
+    const at = { ...b, mv: 1 }; assert.equal(B.gridReveal(at, 60), at, "a shown mine does nothing and keeps the move"); assert.equal(B.gridFlag(b, 60), b);
+    b = B.gridReveal({ ...b, mv: 1 }, 40); assert.deepEqual([b.here, b.run], [2, 1], "the row of safe squares starts over; the board does not");
+    b = B.gridReveal({ ...b, mv: 1 }, 0); assert.ok(b.last.clear, "a board with a mine on it can still be cleared"); assert.deepEqual([b.clears, b.best, b.run, b.here], [1, 53, 0, 0]);
+    // a board kept from before Dec 23 has no run yet: no mine had been hit on it, so its open squares are the run
+    const old = grid(M10, { here: 9 }); delete old.run; assert.equal(B.gridReveal(old, 49).best, 10);
+});
+
+group("Safe Grid: no board needs a guess, checked by trying every way the mines could be", () => {
+    // the rules' own proof, checked the slow way: a proved square is the same in every layout that fits the open numbers
+    const always = (b, i, mine) => {
+        const hid = [], nums = []; for (let k = 0; k < 64; k++) if (/\d/.test(b.c[k])) nums.push(k); else if (b.c[k] !== "x") hid.push(k);
+        const near = hid.filter((k) => nums.some((n) => B.around(b, n).includes(k))), at = new Map(); let ok = true, steps = 0;
+        near.sort((x, y) => (x === i ? -1 : y === i ? 1 : 0)); at.set(i, !mine);   // look for a layout where the square is the other way round
+        const fits = (last) => nums.every((n) => { const a = B.around(b, n), got = a.filter((k) => b.c[k] === "x" || at.get(k) === true).length, open = a.filter((k) => near.includes(k) && !at.has(k)).length; return got <= +b.c[n] && got + open >= +b.c[n]; });
+        const go = (k) => { if (!ok || ++steps > 20000) return; if (k === near.length) { ok = false; return; } for (const v of [false, true]) { at.set(near[k], v); if (fits()) go(k + 1); at.delete(near[k]); if (!ok) return; } };
+        if (fits()) go(1); return steps > 20000 ? null : ok;
+    };
+    let checked = 0, two = 0;
+    for (let seed = 1; seed <= 60; seed++) for (const clears of [0, 1, 3]) {
+        let b = B.gridReveal({ ...B.newBoard("grid", seed * 101), clears, mv: 1 }, (seed * 11) % 64), n = 1;
+        while (!b.last.clear) {
+            const p = B.proves(b), all = [...p], safe = all.filter(([, k]) => !k.mine); assert.ok(safe.length, "there is always a square the numbers prove safe (seed " + seed + ", clears " + clears + ")");
+            if (clears === 0) assert.ok(B.proves(b, false).size && [...B.proves(b, false)].some(([, k]) => !k.mine), "the 1st board takes one number at a time");
+            all.forEach(([i, k]) => { assert.equal(b.mines.includes(i), k.mine, "a proof is never wrong"); if (k.by.length === 2) two++; });
+            if (seed <= 12 && n % 3 === 1) { const [i, k] = all[(seed + n) % all.length], r = always(b, i, k.mine); if (r !== null) { assert.equal(r, true, "every layout that fits agrees"); checked++; } }
+            const s = safe[(seed + n) % safe.length]; b = B.gridReveal({ ...b, mv: 1 }, s[0]); assert.ok(b.last.boom == null); assert.deepEqual(b.last.how && b.last.how.mine, false, "the page can say what proved it"); n++;
+            assert.ok(n < 60);
+        }
+        assert.equal(b.best, 54, "played by the numbers, no mine is ever hit");
+    }
+    assert.ok(checked > 60 && two > 50, checked + " proofs checked the slow way, " + two + " from two numbers");
+    // the 3rd board on takes two numbers together somewhere
+    for (let seed = 1; seed <= 40; seed++) { const b = B.gridReveal({ ...B.newBoard("grid", seed), clears: 2, mv: 1 }, 27); assert.ok(!B.solves(b, 27, false) && B.solves(b, 27, true)); }
+    // a board kept from before that needs a guess starts fresh, totals kept; one that does not stays, flags, hit mines and all
+    let guess = 0, kept = 0;
+    for (let seed = 1; seed <= 80; seed++) {
+        let r = seed * 7717; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, mines = new Set(); while (mines.size < 10) { const i = Math.floor(rnd() * 64); if (i !== 27 && !B.around({ w: 8, h: 8 }, 27).includes(i)) mines.add(i); }
+        const old = B.gridReveal({ ...B.newBoard("grid", 1), mines: [...mines].sort((x, y) => x - y), mv: 1 }, 27); if (!old.mines) continue;
+        const f = B.gridFair({ ...old, safe: 90, best: 41, clears: 2 }); if (f.mines) { kept++; const m = B.gridReveal({ ...old, mv: 1 }, old.mines[0]), w = B.gridFlag(m, [...m.c].findIndex((ch, i) => ch === "." && !m.mines.includes(i))); assert.equal(B.gridFair(w), w); } else { guess++; assert.deepEqual([f.safe, f.best, f.clears, f.here, f.c], [90, 41, 2, 0, ".".repeat(64)]); }
+    }
+    assert.ok(guess > 10 && kept > 20, guess + " old boards needed a guess, " + kept + " did not");
+    // worked by hand: a 1 in the corner with one covered square beside it is a mine there; the same mine makes the next number's other squares safe
+    const hand = { ...B.newBoard("grid", 1), mines: [1], c: "1." + ".".repeat(6) + "11" + ".".repeat(54) }, h = B.proves(hand);
+    assert.deepEqual(h.get(1), { mine: true, by: [0] }); assert.deepEqual([h.get(2).mine, h.get(16).mine, h.has(3)], [false, false, false]);
 });
 
 group("Safe Grid: flags are free; a flagged square cannot be opened; a 0 opens a wrong flag", () => {
@@ -305,7 +352,7 @@ group("Safe Grid: the first square is never a mine, nor the 8 around it; always 
         const b = B.gridReveal({ ...B.newBoard("grid", seed), mv: 1 }, at);
         assert.ok(!b.last.boom, "seed " + seed);
         const mines = b.mines || b.last.mines;
-        assert.equal(mines.length, 10); assert.equal(new Set(mines).size, 10);
+        assert.equal(mines.length, 10); assert.deepEqual([...mines].sort((x, y) => x - y), mines); assert.equal(new Set(mines).size, 10);
         assert.ok(mines.every((m) => m !== at && !B.around(b, at).includes(m)));
         assert.equal((b.last.c || b.c)[at], "0", "so the first square always opens an area");
     }
@@ -377,7 +424,7 @@ group("random play", () => {
             const hidden = []; for (let i = 0; i < 64; i++) if (g2.c[i] === ".") hidden.push(i);
             if (hidden.length) g2 = B.gridReveal(g2, hidden[Math.floor(rand() * hidden.length)]);
             g2 = freeze(g2);
-            assert.ok(g2.safe >= g.safe && g2.best >= g.best && g2.best >= g2.here, "grid scores only go up");
+            assert.ok(g2.safe >= g.safe && g2.best >= g.best && g2.best >= g2.run && g2.run <= g2.here, "grid scores only go up");
             if (g2.mines) {
                 assert.equal(g2.mines.length, 10);
                 let open = 0;
@@ -394,6 +441,57 @@ group("random play", () => {
     // replaying a fixed list of moves from the same seed twice gives the same boards
     const play = () => { let b = B.newBoard("drop", 314); for (let k = 0; k < 40; k++) { b = B.earn(b, k % 3 === 0); if (b.offer) b = B.dropPick(b, k % 2); b = B.dropShift(b, (k % 5) - 2); b = B.dropTurn(b, 1); b = B.dropLand(b); } return b; };
     assert.deepEqual(play(), play());
+});
+
+group("Block Drop: the piece falls on its own and locks where it lands", () => {
+    let b = B.earn(B.newBoard("drop", 9), false);
+    const y0 = b.cur.y, t = b.cur.t, start = b;
+    const f = B.dropFall(b);
+    assert.equal(f.cur.y, y0 + 1, "one row down");
+    assert.equal(f.cur.t, t); assert.equal(f.pieces, 0, "still in play"); assert.equal(f.mv, 1, "the move is not used yet");
+    assert.deepEqual(b, start, "the board passed in is not changed");
+    // falling until it can't: the same as dropping it straight down
+    let n = 0; while (b.cur && n < 40) { b = B.dropFall(b); n++; }
+    const straight = B.dropLand(B.earn(B.newBoard("drop", 9), false));
+    assert.equal(b.cur, null, "it locked"); assert.deepEqual(b.g, straight.g, "it rests where Drop would put it");
+    assert.equal(b.pieces, 1); assert.equal(b.mv, 0, "landing uses the move");
+    assert.ok(n <= B.DROP.h + 1, "it reaches the floor in at most one tick a row");
+    // a slide on the way down changes where it lands
+    let s2 = B.earn(B.newBoard("drop", 9), false); s2 = B.dropFall(s2); s2 = B.dropShift(s2, -1); s2 = B.dropShift(s2, -1);
+    while (s2.cur) s2 = B.dropFall(s2);
+    assert.notDeepEqual(s2.g, straight.g);
+    // a full row still clears when the fall locks the piece
+    const rows = Array(16).fill("..........").map((r, y) => (y === 15 ? "IIII..IIII" : r));
+    let c = drop(rows, { t: "O", r: 0, x: 4, y: 13 });
+    c = B.dropFall(c); assert.equal(c.cur.y, 14);
+    c = B.dropFall(c); assert.equal(c.cur, null); assert.equal(c.last.rows, 1); assert.equal(c.pts, 10);
+    assert.equal(B.dropFall(c), c, "no piece out: nothing to do");
+});
+
+group("Number Merge: each slide has a countdown, shorter at each level; at 0 a tile drops in", () => {
+    const M = (t, more) => ({ ...B.newBoard("merge", 5), t: t.concat(Array(16 - t.length).fill(0)), top: Math.max(...t), best: Math.max(...t), mv: 3, ...more });
+    assert.deepEqual([2, 16, 32, 64, 128, 256, 512, 2048].map((v) => B.mergeLevel(M([v]))), [1, 1, 2, 3, 4, 5, 6, 6]);
+    assert.equal(B.mergeMs(M([2])), 7500, "the first slide of a set has a little longer"); assert.equal(B.mergeMs(M([2], { mv: 2 })), 6000); assert.equal(B.mergeMs(M([512], { mv: 1 })), 2500);
+    const b = M([2, 4, 8], { u: 1 }), l = B.mergeLate(b);
+    assert.equal(l.mv, 2, "the slide is used up"); assert.deepEqual(l.t.slice(0, 3), [2, 4, 8], "nothing slid");
+    assert.equal(l.t.filter(Boolean).length, 4, "one new tile"); assert.ok(l.last.late); assert.equal(l.pts, b.pts); assert.equal(l.slides, b.slides);
+    assert.deepEqual(B.mergeUndo(l).t, b.t, "an Undo takes it back"); assert.equal(B.mergeUndo(l).mv, 3);
+    const none = M([2], { mv: 0 }); assert.equal(B.mergeLate(none), none, "no slide waiting: nothing to do");
+    const full = [2, 4, 2, 4, 4, 2, 4, 2, 2, 4, 2, 4, 4, 2, 8, 0], s = B.mergeLate(M(full)); assert.ok(s.t[15] > 0); assert.equal(s.stuck, !B.canSlide(s.t));
+});
+
+group("Block Drop: a level every 2 rows cleared on a grid, and each level falls faster", () => {
+    const at = (here) => ({ ...B.newBoard("drop", 1), here });
+    assert.deepEqual([0, 1, 2, 3, 4, 17, 18, 60].map((h) => B.dropLevel(at(h))), [1, 1, 2, 2, 3, 9, 10, 10]);
+    for (let i = 1; i < B.DROP.falls.length; i++) assert.ok(B.DROP.falls[i] < B.DROP.falls[i - 1], "level " + (i + 1) + " is faster");
+    assert.equal(B.dropMs(at(0)), 700); assert.equal(B.dropMs(at(60)), 150, "the top speed holds");
+    // clearing the 2nd row moves up a level; a grid that fills up starts over at level 1 and keeps the rows
+    const rows = Array(16).fill("..........").map((r, y) => (y === 15 ? "IIII..IIII" : r));
+    const c = B.dropLand({ ...drop(rows, { t: "O", r: 0, x: 4, y: 0 }), here: 1, rows: 1 });
+    assert.equal(c.here, 2); assert.equal(B.dropLevel(c), 2);
+    const f = B.earn({ ...c, g: Array(16).fill("I.IIIIIIII") }, true);
+    assert.ok(f.last.top); assert.equal(B.dropLevel(f), 1); assert.equal(f.rows, 2);
+    assert.equal(B.dropLevel({ ...c, here: undefined }), 1, "an odd kept board still plays");
 });
 
 group("summary", () => {

@@ -153,6 +153,13 @@ simpler, one less thing.
   edge to move. + Screen and Remove live in the ⋯ menu. The toolbar is a short class toolkit (Focus, Music, Timer, Name
   picker, Target, Traffic light by default); All tools opens the rest and Pin tools sets the toolkit (saved on the device).
   Focus dims the board except a circle the teacher drags (this screen only, not the projected board). `js/spotlight.js`.
+- **Vault Raid board pictures (Dec 21).** The Deep Dive sea, submarines, chest, vault and podium are finished 3D pictures in
+  `art/raid`, made by `tools/raidart` (see its README). The board only moves them with CSS. Change the art there and pack it
+  again; don't mix in drawn SVG pieces or live 3D during play.
+- **Student game modes (Dec 21).** Island Grab, Kraken, Reef Builder and Deep or Done share one frame: the scene fills the
+  left, the clock and standings sit on the right, the news runs under the scene (`js/modeStage.js`, `css/modes.css`). The
+  scene is kept between redraws and updated in place. Pictures are in `art/modes`, made by `tools/raidart/modes`. Scores
+  only go up, no student can lose points to another, and the student's move panel never rebuilds under their finger.
 - **Never show the wrong thing while loading.** Show the shape of the screen (a skeleton) until
   the real state arrives. No spinners, and never a flash of another day or period.
 - **Never claim what the site cannot know.** No "current period" without bell times. If the
@@ -168,6 +175,9 @@ simpler, one less thing.
   follows a zoom.
 - **Restraint.** No new fonts, colours, shadows, gradients or corner styles without asking Eddie (the Nov 23 skin is the approved set, plus the Aurora glow, Nov 27).
 - **Motion is quick and quiet.** About 240–260ms, never bouncy, and off for reduced-motion.
+- **The games side** (Dec 21, `gamehome.html`, `gamehost.html`, `<html data-games>`): the same tokens and the same game engine
+  (`js/liveRoom.js`), never a copy. What a plan can't use stays visible, greyed, with "Games Plus" in words. No prices, no
+  countdowns, no upsell pop-ups, and a student never sees a plan.
 - **Student privacy.** Nothing a student could be identified by goes on the board unless the
   teacher puts it there (name picker, groups, the Seating Chart screen). No student data in this public repo, ever.
 

@@ -1,0 +1,28 @@
+const B="http://127.0.0.1:9000", NS="?ns=demo-t-default-rtdb";
+const tok=(uid,prov)=>{const e=(o)=>Buffer.from(JSON.stringify(o)).toString("base64url");return e({alg:"none",typ:"JWT"})+"."+e({sub:uid,user_id:uid,uid,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,aud:"demo-t",iss:"https://securetoken.google.com/demo-t",firebase:{sign_in_provider:prov||"anonymous"}})+".";};
+const T="qjry6kjyhdWXAlnpXHtYglOY4Cy1";
+async function r(m,path,uid,body,prov){const res=await fetch(B+"/"+path+".json"+NS+"&auth="+tok(uid,prov),{method:m,body:body===undefined?undefined:JSON.stringify(body)});return res.status;}
+const C="rooms/123456"; let bad=0;
+const want=(name,got,ok)=>{const pass=ok?got===200:got!==200; if(!pass)bad++; console.log((pass?"PASS":"FAIL")+" "+name+" -> "+got);};
+const spot={x:40,y:60,tx:50,ty:70,d:1,e:"wave",s:"Ready!",ea:Date.now(),lk:"h1c2"};
+want("teacher opens room",await r("PUT",C+"/d",T,{j:"{}",owner:T,status:"lobby",at:1},"google.com"),1);
+want("teacher writes roster",await r("PUT",C+"/roster/stuA","x",undefined)===0?0:await r("PUT",C+"/roster/stuA",T,"Ava","google.com"),1);
+want("kid writes own name to roster",await r("PUT",C+"/roster/stuB","stuB","Hacker"),0);
+want("kid on roster writes spot",await r("PUT",C+"/l/stuA","stuA",spot),1);
+want("kid writes extra field",await r("PUT",C+"/l/stuA","stuA",{...spot,nm:"hi"}),0);
+want("kid writes free text line",await r("PUT",C+"/l/stuA","stuA",{...spot,s:"hello"}),0);
+want("kid writes made-up emote",await r("PUT",C+"/l/stuA","stuA",{...spot,e:"rude"}),0);
+want("kid writes off-room spot",await r("PUT",C+"/l/stuA","stuA",{...spot,x:150}),0);
+want("kid writes someone else's spot",await r("PUT",C+"/l/stuB","stuA",spot),0);
+want("kid on roster reads room",await r("GET",C+"/l","stuA"),1);
+want("kid on roster reads names",await r("GET",C+"/roster","stuA"),1);
+want("outsider reads room",await r("GET",C+"/l","stuZ"),0);
+want("outsider reads names",await r("GET",C+"/roster","stuZ"),0);
+want("outsider writes spot",await r("PUT",C+"/l/stuZ","stuZ",spot),0);
+want("teacher reads room",await r("GET",C+"/l",T,undefined,"google.com"),1);
+want("teacher starts game",await r("PATCH",C+"/d",T,{status:"play"},"google.com"),1);
+want("kid moves after start",await r("PUT",C+"/l/stuA","stuA",spot),0);
+want("kid leaves after start",await r("DELETE",C+"/l/stuA","stuA"),1);
+want("old student entry still works",await r("PATCH",C+"/p/stuA","stuA",{at:1,nm:"Ava"}),1);
+want("teacher closes room",await r("DELETE",C,T,undefined,"google.com"),1);
+console.log(bad?"FAILURES "+bad:"ALL PASS");

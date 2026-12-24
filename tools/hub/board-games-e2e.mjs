@@ -5,6 +5,7 @@
 // this browser, 12 questions making one round, board rounds going out in the Arcade's one save (Phase 3) with the
 // right XP and the board's best, Classic opening the games as they are, and phone and Chromebook sizes.
 // node tools/hub/board-games-e2e.mjs [shots-dir]
+import { door } from "./doors.mjs";
 import assert from "node:assert/strict";
 import http from "node:http";
 import fs from "node:fs";
@@ -35,7 +36,7 @@ async function open(viewport, seedPend) {
     page.on("pageerror", (e) => errs.push(e.message));
     if (seedPend) await page.addInitScript((p) => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); Object.keys(p).forEach((k) => localStorage.setItem(k, JSON.stringify(p[k]))); } }, seedPend);
     await page.goto(BASE + "/hub.html?demo&view=arcade");
-    await page.waitForSelector(".ar-cabbd");
+    await page.waitForSelector(".ar-cab-drop");
     return { ctx, page };
 }
 const shot = async (page, name, full) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: !!full }); };
@@ -47,7 +48,7 @@ const store = (page, suffix) => page.evaluate((sfx) => { const k = Object.keys(l
 /** The answer to the question on screen, worked out from the board kept in this browser and the games' own rules. */
 const answerNow = (page, m, p) => page.evaluate(async ({ m, p }) => {
     const k = Object.keys(localStorage).find((x) => x.endsWith(":board:" + m)), s = JSON.parse(localStorage.getItem(k));
-    const A = await import("/js/arcadeCore.js?v=2"), F = await import("/js/factCore.js?v=3");
+    const A = await import("/js/arcadeCore.js?v=4"), F = await import("/js/factCore.js?v=3");
     const i = s.n, rand = A.rng(s.seed + i * 7919);
     if (p === "golf") return A.golfAnswer(A.golfHole(i % 9, rand));
     if (p === "bridge") { const e = A.bridgeEq(i % 9, rand); return { x: e.x, eq: A.sideText(e.L) + " = " + A.sideText(e.R) }; }
@@ -73,10 +74,10 @@ async function waitOverlay(page) { for (let k = 0; k < 40 && await page.locator(
 let nm = "";
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
-    assert.match(await page.textContent(".ar-cabbd"), /Block Drop, Number Merge, Safe Grid/);
-    assert.match(await page.textContent(".ar-cabbd .ar-best"), /New/);
-    await page.locator(".ar-cabbd").scrollIntoViewIfNeeded(); await shot(page, "1-lobby");
-    await page.click(".ar-cabbd .ar-play");
+    assert.deepEqual(await page.locator(".ar-cabbd .cb-name").allTextContents(), ["Block Drop", "Number Merge", "Safe Grid"], "each board has its own machine");
+    assert.match(await page.textContent(".ar-cab-drop .ar-best"), /New/);
+    await page.locator(".ar-cab-drop").scrollIntoViewIfNeeded(); await shot(page, "1-lobby");
+    await page.click(".ar-cab-drop .ar-play");
     await page.waitForSelector(".bd-pick");
     assert.equal(await page.locator(".bd-pill").count(), 2 + 15, "Slope Golf, Balance Bridge and all 15 Fact Blitz sets");
     assert.deepEqual(await page.locator(".bd-mode h4").allTextContents(), ["Classic", "Block Drop", "Number Merge", "Safe Grid"]);
@@ -84,7 +85,7 @@ let nm = "";
     await pick(page, "Multiplication", "Block Drop");
     assert.match(await page.textContent(".bd-go p"), /Block Drop with Multiplication/);
     await shot(page, "2-picker", true);
-    ok("the Arcade has a Board games cabinet; its picker offers Slope Golf, Balance Bridge or any of the 15 Fact Blitz sets, and Classic or the three boards");
+    ok("the Arcade has a machine for each board game; its picker offers Slope Golf, Balance Bridge or any of the 15 Fact Blitz sets, and Classic or the three boards");
 
     await page.click(".bd-playbtn");
     await page.waitForSelector(".bd-dgrid");
@@ -114,22 +115,18 @@ let nm = "";
     assert.equal(await qNum(page), 2);
     ok("a wrong answer says so and counts the try (3 tries); after the third the answer shows, no move is earned, and Enter brings the next question");
 
-    // right on the 1st try: a move, +XP, and the perk (pick 1 of 2 pieces)
+    // right on the 1st try: XP, and the next piece starts falling at once (Dec 19: no pick of 2 pieces)
     x = await factRight(page, "drop", "mul");
-    assert.match(await page.textContent(".ar-msg.good"), /Right on the first try! You earned a move and a perk\./);
+    assert.match(await page.textContent(".ar-msg.good"), /Right on the first try! Here comes your piece\./);
     assert.match(await page.textContent(".bd-xp"), /^\+\d+ XP$/);
-    assert.equal(await page.locator(".bd-offbtn").count(), 2, "pick your piece from 2");
-    assert.match(await page.textContent(".bd-turn"), /Pick your piece/);
-    await shot(page, "5-drop-offer");
-    const offer = await page.evaluate(() => [...document.querySelectorAll(".bd-offbtn .bd-mini")].map((m) => m.querySelector("i[class]").className));
-    await page.keyboard.press("2");
+    assert.equal(await page.locator(".bd-offbtn").count(), 0, "no pick");
+    await shot(page, "5-drop-piece");
     assert.equal(await cells(page, ".cur"), 4, "the piece is on the board");
-    assert.equal(await page.locator(".bd-dgrid i.cur." + offer[1]).count(), 4, "key 2 took the second piece");
     assert.equal(await page.locator(".bd-board.locked").count(), 0);
     const before = await page.evaluate(() => [...document.querySelectorAll(".bd-dgrid i")].findIndex((i) => i.classList.contains("cur")));
     await page.keyboard.press("ArrowLeft");
     const after = await page.evaluate(() => [...document.querySelectorAll(".bd-dgrid i")].findIndex((i) => i.classList.contains("cur")));
-    assert.equal(after, before - 1, "← slides it left one square");
+    assert.equal((after % 10) - (before % 10), -1, "← slides it left one square (it may have dropped a row)");
     assert.ok(await cells(page, ".gh") > 0, "the outline shows where it lands");
     await page.keyboard.press("ArrowUp");   // turn
     assert.equal(await qNum(page), 2, "sliding and turning are free: still the same question");
@@ -144,7 +141,7 @@ let nm = "";
     x = await answerNow(page, "drop", "mul");
     await typeNum(page, x.a + 1); await page.keyboard.press("Enter");
     await typeNum(page, x.a); await page.keyboard.press("Enter");
-    assert.match(await page.textContent(".ar-msg.good"), /^Right! You earned a move\./);
+    assert.match(await page.textContent(".ar-msg.good"), /^Right! Here comes your piece\./);
     assert.equal(await page.locator(".bd-xp").count(), 0, "no XP after a miss");
     assert.equal(await page.locator(".bd-offbtn").count(), 0, "no pick: the next piece comes straight in");
     assert.equal(await cells(page, ".cur"), 4);
@@ -168,6 +165,32 @@ let nm = "";
     assert.equal(await qNum(page), 4);
     ok("the board is kept in this browser: leaving makes the questions so far one round, and Keep playing brings the same board back");
 
+    // Dec 21: the pieces speed up. The same board with 14 rows cleared on it is level 8, and its piece falls faster
+    const fallMs = async () => {   // time for the piece to go down 6 rows, from the squares on screen
+        await factRight(page, "drop", "mul");
+        return page.evaluate(() => new Promise((done) => {
+            const row = () => Math.floor([...document.querySelectorAll(".bd-dgrid i")].findIndex((i) => i.classList.contains("cur")) / 10), r0 = row();
+            let t0 = 0; const id = setInterval(() => { const r = row(); if (r > r0 && !t0) t0 = performance.now(); if (r >= r0 + 7) { clearInterval(id); done((performance.now() - t0) / 6); } }, 10);
+        }));
+    };
+    assert.match(await page.textContent(".bd-stats"), /Level1 of 10/);
+    const slow = await fallMs();
+    await page.keyboard.press(" ");
+    const setHere = async (here) => {
+        await page.click(".ar-gx"); await page.waitForSelector(".bd-pick");
+        await page.evaluate((h) => { const k = Object.keys(localStorage).find((x) => x.endsWith(":board:drop")), v = JSON.parse(localStorage.getItem(k)); v.b.here = h; localStorage.setItem(k, JSON.stringify(v)); }, here);
+        await page.click(".bd-playbtn"); await page.waitForSelector(".bd-dgrid");
+    };
+    await setHere(14);
+    assert.match(await page.textContent(".bd-stats"), /Level8 of 10/);
+    const quick = await fallMs();
+    await shot(page, "6b-drop-level-8");
+    await page.keyboard.press(" ");
+    assert.ok(Math.abs(slow - 700) < 80 && Math.abs(quick - 210) < 40, "ms a row at level 1 and level 8: " + Math.round(slow) + ", " + Math.round(quick));
+    await setHere(0);
+    ok("the level shows by the board, and a level 8 piece falls about 3 times as fast as a level 1 piece (" + Math.round(slow) + " ms a row, then " + Math.round(quick) + ")");
+    const pendBefore = (await pendOf(page, nm)).runs.length;
+
     // twelve questions make one round
     for (let k = 0; k < 12; k++) {
         await factRight(page, "drop", "mul");
@@ -179,28 +202,28 @@ let nm = "";
         await waitOverlay(page);
     }
     const pend2 = await pendOf(page, nm);
-    assert.equal(pend2.runs.length, 2);
-    assert.deepEqual(pend2.runs[1], Object.assign({ g: "drop", p: "mul", n: 12, r: 12, st: 12, hi: 12 }, { bt: pend2.runs[1].bt }));
-    assert.ok(Number.isInteger(pend2.runs[1].bt));
+    assert.equal(pend2.runs.length, pendBefore + 1);
+    assert.deepEqual(pend2.runs[pendBefore], Object.assign({ g: "drop", p: "mul", n: 12, r: 12, st: 12, hi: 12 }, { bt: pend2.runs[pendBefore].bt }));
+    assert.ok(Number.isInteger(pend2.runs[pendBefore].bt));
     assert.match(await page.textContent(".bd-xprow dd"), /^\+\d+$/);
     await shot(page, "7-drop-later");
     ok("every 12 questions become one Arcade round { g: drop, p: mul, n: 12, r, st, hi, bt } in the waiting list");
 
     // Phase 3: leaving the Arcade sends the board rounds in the one save, at the Fact Blitz rate (facts: 1 XP a right answer)
-    const btSent = pend2.runs[1].bt;
+    const btSent = pend2.runs[pendBefore].bt;
     await page.click(".ar-gx"); await page.click(".ar-gx");
     await page.waitForSelector(".ar-lobby");
-    assert.match(await page.textContent(".ar-cabbd .ar-best"), /1 board waiting for you/);
-    await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await sleep(400); await closeCards(page);
+    assert.match(await page.textContent(".ar-cab-drop .ar-best"), /Your board: /); assert.match(await page.textContent(".ar-cab-drop .ar-play"), /Keep going/); assert.doesNotMatch(await page.textContent(".ar-cab-merge .ar-best"), /Your board/);
+    await door(page, "My work"); await page.waitForSelector(".hb-pill.xp"); await sleep(400); await closeCards(page);
     const pend3 = await pendOf(page, nm);
     assert.equal(pend3.runs.length, 0, "the board rounds were sent");
-    const want = K.arcadeXp(0, 1 + 12, 15, 0).xp;   // the sample student starts at 260 XP with 15 today; 13 fact rights on the 1st try
-    assert.equal(want, 13); assert.equal(await xpPill(page), 260 + want);
-    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd");
-    await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
+    const want = K.arcadeXp(0, 1 + 2 + 12, 15, 0).xp;   // the sample student starts at 260 XP with 15 today; 15 fact rights on the 1st try
+    assert.equal(want, 15); assert.equal(await xpPill(page), 260 + want);
+    await door(page, "Arcade"); await page.waitForSelector(".ar-cab-drop");
+    await page.click(".ar-cab-drop .ar-play"); await page.waitForSelector(".bd-pick");
     const bestTxt = (await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").allTextContents()).join("");
     if (btSent > 0) assert.equal(bestTxt, "Best: " + btSent + (btSent === 1 ? " row" : " rows") + " on one grid"); else assert.equal(bestTxt, "");
-    ok("leaving the Arcade sends the board rounds in the one save: 13 fact rights earn " + want + " XP (1 each), and Block Drop's card shows the saved best");
+    ok("leaving the Arcade sends the board rounds in the one save: 15 fact rights earn " + want + " XP (1 each), and Block Drop's card shows the saved best");
     await ctx.close();
 }
 
@@ -209,18 +232,18 @@ let nm = "";
     const golf = { g: "golf", n: 9, r: 7, st: 4, hi: 8 }, merge = { g: "merge", p: "eq1", n: 12, r: 6, st: 3, hi: 9, bt: 6 }, grid = { g: "grid", p: "bridge", n: 12, r: 2, st: 2, hi: 5, bt: 23 };
     const { ctx, page } = await open({ width: 1366, height: 768 }, { ["anchorboard-hub-arcade:demo:" + nm]: { runs: [golf, merge, grid], id: "", fb: [] } });
     assert.match(await page.textContent(".ar-lobby"), new RegExp("\\+" + K.arcadeXp(7 + 2, 6, 15, 0).xp + " XP"), "the lobby counts board XP as waiting to save");
-    await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await sleep(400); await closeCards(page);
+    await door(page, "My work"); await page.waitForSelector(".hb-pill.xp"); await sleep(400); await closeCards(page);
     const left = await pendOf(page, nm);
     assert.deepEqual(left.runs, [], "all three rounds were sent in one save");
     const xpAfter = await xpPill(page), want = K.arcadeXp(7 + 2, 6, 15, 0).xp;   // golf 7 and Balance Bridge practice 2 at 5 XP, one-step equations 6 at 1 XP
     assert.equal(xpAfter, 260 + want, "XP " + xpAfter);
-    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd"); await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
+    await door(page, "Arcade"); await page.waitForSelector(".ar-cab-drop"); await page.click(".ar-cab-drop .ar-play"); await page.waitForSelector(".bd-pick");
     assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: 64");
-    assert.equal(await page.textContent(".bd-mode:has-text('Safe Grid') .bd-bestline"), "Best: 23 safe squares on one board");
+    assert.equal(await page.textContent(".bd-mode:has-text('Safe Grid') .bd-bestline"), "Best: 23 safe squares in a row");
     assert.equal(await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").count(), 0, "no best before a first Block Drop round");
     await shot(page, "2b-picker-bests");
     // every practice the picker offers is one the server takes
-    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=6")).GROUPS.flatMap((g) => g[1]));
+    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=13")).GROUPS.flatMap((g) => g[1]));
     assert.equal(keys.length, 15); for (const k of keys.concat(["golf", "bridge"])) assert.ok(K.okPractice(k), k + " is taken by the server");
     assert.equal(K.okPractice("pinball"), false);
     ok("one save takes Slope Golf and board rounds together, each at its own rate (" + want + " XP); the mode cards show the saved bests; every practice on the picker is one the server takes");
@@ -230,21 +253,46 @@ let nm = "";
 // ---- Number Merge with Balance Bridge ----
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Balance Bridge", "Number Merge"); await page.click(".bd-playbtn");
+    await page.click(".ar-cab-drop .ar-play"); await pick(page, "Balance Bridge", "Number Merge"); await page.click(".bd-playbtn");
     await page.waitForSelector(".bd-mgrid");
     const tiles = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => +i.textContent || 0));
     assert.equal((await tiles()).filter(Boolean).length, 2, "a new board starts with 2 tiles");
     let x = await answerNow(page, "merge", "bridge");
     assert.equal(await page.textContent(".bd-prompt.eq"), x.eq);
     await typeNum(page, x.x + 1); await page.keyboard.press("Enter");
-    assert.match(await page.textContent(".ar-msg.miss"), /With x = .*left side .*right side .*Try a (smaller|bigger) x\..*Try 2 of 3/);
+    assert.match(await page.textContent(".ar-msg.miss"), /With x = .*left side .*right side .*Start here: (add|subtract|divide) .*both sides.*Try 2 of 3/);
     await typeNum(page, x.x); await page.keyboard.press("Enter");
     assert.match(await page.textContent(".ar-msg.good"), /Both sides are/);
     assert.match(await page.textContent(".bd-tool"), /Undo \(0\)/, "right on the 2nd try: no Undo earned");
-    const swipeOne = async (how) => { for (const d of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) { const q0 = await qNum(page); await how(d); if (await qNum(page) !== q0) return d; } return ""; };
-    assert.ok(await swipeOne((d) => page.keyboard.press(d)), "an arrow key swipes the board");
-    assert.equal(await qNum(page), 2);
-    ok("Balance Bridge questions with Number Merge: a miss gives the bridge hint, a right answer earns a swipe, an arrow key uses it");
+    // one slide that moves a tile: the tiles change
+    const swipeOne = async (how) => { for (const d of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) { const was = String(await tiles()); await how(d); if (String(await tiles()) !== was) return d; } return ""; };
+    const state = () => page.textContent(".bd-state");
+    // Dec 21 (Eddie): a right answer earns 3 slides, and the next question waits until all 3 are used
+    assert.match(await page.textContent(".ar-msg.good"), /You earned 3 slides/); assert.equal(await state(), "3 slides left");
+    for (const left of ["2 slides left", "1 slide left"]) {
+        assert.ok(await swipeOne((d) => page.keyboard.press(d)), "an arrow key slides the board");
+        assert.equal(await state(), left); assert.match(await page.textContent(".bd-turn"), new RegExp(left)); assert.equal(await qNum(page), 1, "still their turn: no question yet");
+    }
+    assert.ok(await swipeOne((d) => page.keyboard.press(d))); assert.equal(await state(), "Answer to earn 3 slides");
+    assert.equal(await qNum(page), 2, "the 3rd slide brings the next question");
+    assert.equal(await page.locator(".bd-clock.off").count(), 1, "no countdown while a question is up");
+    ok("Balance Bridge questions with Number Merge: a miss names the next step, a right answer earns 3 slides, and the next question comes after the 3rd");
+
+    // Dec 21: only the slides are timed. Left alone, the countdown uses the 3 slides up one by one, a new tile each
+    {
+        x = await answerNow(page, "merge", "bridge");
+        await sleep(1200); assert.equal(await qNum(page), 2, "a question waits as long as it needs");
+        await typeNum(page, x.x + 1); await page.keyboard.press("Enter"); await typeNum(page, x.x); await page.keyboard.press("Enter");   // 2nd try: no Undo
+        const was = (await tiles()).filter(Boolean).length, t = Date.now();
+        assert.equal(await page.locator(".bd-clock:not(.off)").count(), 1);
+        await sleep(3000); await shot(page, "7b-merge-countdown");
+        await page.waitForFunction(() => /2 slides left/.test(document.querySelector(".bd-state").textContent), null, { timeout: 9000 });
+        const took = Date.now() - t; assert.ok(took > 7000 && took < 8800, "the first slide's countdown: " + took + " ms");
+        assert.equal((await tiles()).filter(Boolean).length, was + 1, "a new tile dropped in"); assert.match(await page.textContent(".bd-bubble"), /Time! A new tile dropped in/);
+        await page.waitForFunction(() => /Answer to earn/.test(document.querySelector(".bd-state").textContent), null, { timeout: 15000 });
+        assert.equal(await qNum(page), 3, "then the next question"); assert.equal((await tiles()).filter(Boolean).length, was + 3);
+        ok("Number Merge's countdown: the question has no clock; a slide not made in time is used up and a new tile drops in (" + took + " ms for the first)");
+    }
 
     x = await answerNow(page, "merge", "bridge");
     await typeNum(page, x.x); await page.keyboard.press("Enter");
@@ -255,18 +303,19 @@ let nm = "";
     // swipe with the mouse (a drag on the board), trying each way until one moves a tile
     const box = await page.locator(".bd-mgrid").boundingBox(), cx = box.x + box.width / 2, cy = box.y + box.height / 2;
     const drag = async (d) => { const v = { ArrowLeft: [-120, 0], ArrowRight: [120, 0], ArrowUp: [0, -120], ArrowDown: [0, 120] }[d]; await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + v[0], cy + v[1], { steps: 4 }); await page.mouse.up(); };
-    assert.ok(await swipeOne(drag), "a drag swipes the board");
-    assert.notDeepEqual(await tiles(), t0);
-    assert.equal(await qNum(page), 3);
+    assert.ok(await swipeOne(drag), "a drag slides the board"); assert.equal(await state(), "2 slides left");
+    assert.ok(await swipeOne(drag)); const t2 = await tiles();
+    assert.ok(await swipeOne(drag)); assert.notDeepEqual(await tiles(), t0);
+    assert.equal(await qNum(page), 4);
     assert.equal(await page.locator(".bd-tool:not([disabled])").count(), 1, "Undo is ready");
     await page.keyboard.press("u");
-    assert.deepEqual(await tiles(), t0, "U takes the swipe back");
+    assert.deepEqual(await tiles(), t2, "U takes the last slide back");
     assert.match(await page.textContent(".bd-tool"), /Undo \(0\)/);
-    assert.match(await page.textContent(".bd-state"), /Your swipe/, "and gives the move back");
+    assert.match(await page.textContent(".bd-state"), /1 slide left/, "and gives the slide back");
     const t1 = await tiles();
     for (const k of ["l", "r", "u", "d"]) { if (!(await page.locator(".bd-pad ." + k + ":not([disabled])").count())) break; await page.click(".bd-pad ." + k); }
     assert.notDeepEqual(await tiles(), t1, "the pad swiped the board");
-    assert.equal(await qNum(page), 3, "that move came from the Undo, so the same question is still waiting");
+    assert.equal(await qNum(page), 4, "that move came from the Undo, so the same question is still waiting");
     assert.equal(await page.locator(".bd-pad .bd-cbtn:not([disabled])").count(), 0, "the move is used: the pad waits for the next answer");
     await shot(page, "9-merge-ask");
     ok("right on the 1st try earns an Undo (saved up to 3): a drag swipes, U takes it back and returns the move, the on-screen pad swipes too");
@@ -276,18 +325,18 @@ let nm = "";
 // ---- Safe Grid with Slope Golf ----
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Slope Golf", "Safe Grid"); await page.click(".bd-playbtn");
+    await page.click(".ar-cab-drop .ar-play"); await pick(page, "Slope Golf", "Safe Grid"); await page.click(".bd-playbtn");
     await page.waitForSelector(".bd-sgrid");
     assert.equal(await page.locator(".bd-sgrid button").count(), 64);
     assert.equal(await page.locator(".bd-course").count(), 1, "Slope Golf's course in the question card");
     await shot(page, "10-grid-golf-ask");
+    // Dec 19: the slope is typed (keys or the pad), and nothing on the course shows where a shot lands before it's taken
     const aim = async (rise, run) => {
-        const cur = async () => [+(await page.locator(".ar-step-row b").nth(0).getAttribute("aria-label")).split(" ")[1], +(await page.locator(".ar-step-row b").nth(1).getAttribute("aria-label")).split(" ")[1]];
-        let [r0, u0] = await cur();
-        while (r0 !== rise) { await page.keyboard.press(rise > r0 ? "ArrowUp" : "ArrowDown"); [r0, u0] = await cur(); }
-        while (u0 !== run) { await page.keyboard.press(run > u0 ? "ArrowRight" : "ArrowLeft"); [r0, u0] = await cur(); }
+        assert.equal(await page.locator(".bd-step, .bd-stepdot").count(), 0, "no aiming line or dot before the shot");
+        await typeNum(page, rise); if (run !== 1) { await page.keyboard.press("/"); await typeNum(page, run); }
     };
     let g = await answerNow(page, "grid", "golf");
+    assert.equal(await page.locator(".bd-check").isDisabled(), true, "Take the shot waits for a slope");
     await aim(g.rise === 0 ? 1 : -g.rise, g.run); await page.keyboard.press("Enter");
     assert.match(await page.textContent(".ar-msg.miss"), /Your line went|flat/);
     assert.equal(await page.locator(".bd-shot:not(.in)").count(), 1, "the missed shot is drawn");
@@ -299,7 +348,7 @@ let nm = "";
     const opened = await page.locator(".bd-sgrid button.open").count();
     assert.ok(opened >= 1, "the first square is always safe");
     assert.equal(await qNum(page), 2);
-    ok("Slope Golf questions with Safe Grid: arrow keys aim (rise, run), a miss draws the shot, a right answer earns a square, a tap opens it");
+    ok("Slope Golf questions with Safe Grid: the slope is typed (no aiming dot), a miss draws the shot, a right answer earns a square, a tap opens it");
 
     // a flag (right click), then off again; flags are free
     const hidden = await page.evaluate(() => [...document.querySelectorAll(".bd-sgrid button")].findIndex((b) => !b.classList.contains("open")));
@@ -336,21 +385,59 @@ let nm = "";
     assert.equal(await page.evaluate(() => [...document.querySelectorAll(".bd-sgrid button")].findIndex((b) => b.classList.contains("cursor"))), target);
     await page.keyboard.press(" ");
     await waitOverlay(page);
-    assert.equal(await qNum(page), 3, "Space opened it (a number, or a mine and a fresh board) and the next question came");
+    assert.equal(await qNum(page), 3, "Space opened it (a number or a mine) and the next question came");
     ok("right on the 1st try earns a Safe Probe: P opens a safe square without using the move; arrows and Space open squares from the keyboard");
+    await ctx.close();
+}
+
+// ---- Dec 23: Number Merge has its plain numbers back; Safe Grid proves itself, and a mine costs the turn, not the board ----
+{
+    const { ctx, page } = await open({ width: 1366, height: 768 });
+    const put = async (m, patch) => { const s = await store(page, ":board:" + m); await page.evaluate(({ k, v }) => localStorage.setItem(k, JSON.stringify(v)), { k: s.k, v: { ...s.v, b: { ...s.v.b, ...patch } } }); };
+    const play = async (m) => { await page.goto("about:blank"); await page.goto(BASE + "/hub.html?demo&view=arcade"); await page.click(".ar-cab-" + m + " .ar-play"); await page.click(".bd-pill:has-text('Division')"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-board"); };
+    const b = async (m) => (await store(page, ":board:" + m)).v.b, line = () => page.textContent(".bd-why"), bg = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => getComputedStyle(i).backgroundImage + getComputedStyle(i).backgroundColor));
+    // Number Merge: a board kept from the night its tiles wore names (1/2, 0.5, 50%) comes back as plain numbers, with everything on it
+    const four = [2, 4, 8, 16, 2, 4, 8, 16, 0, 0, 0, 0, 0, 0, 0, 0], says = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => +i.textContent || 0));
+    await play("merge"); await put("merge", { t: four, f: four.map((v) => (v ? "1/" + v : "")), y: 1, up: true, top: 16, best: 64, pts: 300, mv: 0, prev: null }); await play("merge");
+    let x = await b("merge"); assert.deepEqual([x.t, x.pts, x.best], [four, 300, 64]); assert.deepEqual(await says(), four); assert.equal(await page.locator(".bd-why").count(), 0, "no line under it");
+    let c = await bg(); assert.equal(c[0], c[4], "the same number, the same color"); assert.equal(new Set(c.slice(0, 4)).size, 4, "and four numbers, four colors");
+    await factRight(page, "merge", "div"); await page.keyboard.press("ArrowUp"); x = await b("merge");
+    assert.deepEqual(x.t.slice(0, 4), [4, 8, 16, 32], "all four pairs joined"); assert.deepEqual(await says(), x.t); assert.match(await page.textContent(".bd-bubble"), /Level 2! Less time to slide/);
+    c = await bg(); assert.equal(new Set(c.slice(0, 4)).size, 4, "every number keeps its color at level 2");
+    // big numbers stay inside their squares, at a Chromebook's and a phone's size
+    for (const size of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) { await put("merge", { t: [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 2, 4], top: 16384, mv: 0 }); await page.setViewportSize(size); await play("merge"); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].filter((i) => i.scrollWidth > i.clientWidth + 1).map((i) => i.textContent)), [], "at " + size.width); }
+    await page.setViewportSize({ width: 1366, height: 768 });
+    ok("Number Merge shows plain numbers, each its own color; a board kept from the names comes back with its tiles and points");
+
+    await play("grid"); assert.match(await line(), /first square is always safe/);
+    const pickSq = (want) => page.evaluate(async (want) => { const B = await import("/js/arcadeBoards.js"), k = Object.keys(localStorage).find((q) => q.endsWith(":board:grid")), b = JSON.parse(localStorage.getItem(k)).b, p = B.proves(b), hit = want === "guess" ? b.mines.filter((i) => !p.has(i) && b.c[i] === ".") : [...p].filter(([i, q]) => b.c[i] === "." && q.mine === (want === "mine")).map(([i]) => i); return hit.length ? hit[0] : -1; }, want);
+    const sq = (i) => page.locator(".bd-sgrid button").nth(i);
+    await factRight(page, "grid", "div"); await sq(27).click();
+    await factRight(page, "grid", "div"); await sq(await pickSq("safe")).click();
+    assert.match(await line(), /^Proved by the numbers\. The /); assert.equal(await page.locator(".bd-why.good").count(), 1); assert.ok(await page.locator(".bd-sgrid .by").count() >= 1, "the number it talks about is ringed");
+    const g0 = await b("grid"), m1 = await pickSq("mine"); assert.ok(m1 >= 0);
+    await factRight(page, "grid", "div"); await sq(m1).click(); let g1 = await b("grid");
+    assert.match(await line(), /^That was a mine\. The /); assert.equal(await page.locator(".bd-sgrid .mine.hit").count(), 1); assert.equal(await page.locator(".bd-over").count(), 0, "nothing covers the board");
+    assert.deepEqual([g1.here, g1.safe, g1.run, g1.mines, g1.mv], [g0.here, g0.safe, 0, g0.mines, 0], "the board, its squares and the total stay; the turn is gone"); assert.equal(await page.locator(".bd-q .bd-keys").count(), 1, "the next question is up");
+    await shot(page, "11b-grid-mine");
+    const un = await pickSq("guess"); if (un >= 0) { await factRight(page, "grid", "div"); await sq(un).click(); assert.match(await line(), /no number had proved it safe/); }
+    // played by the numbers, the rest opens with no guess
+    let turns = 0; while ((g1 = await b("grid")).clears === 0 && turns++ < 50) { const i = await pickSq("safe"); assert.ok(i >= 0, "always a square the numbers prove"); await factRight(page, "grid", "div"); await sq(i).click(); }
+    assert.equal(g1.clears, 1); assert.match(await page.textContent(".bd-over"), /Board cleared!.*All 54 safe squares open\./); await waitOverlay(page); await sleep(200); assert.match(await line(), /New board/);
+    ok("Safe Grid: the numbers always prove a next square (" + turns + " more answers to clear it), the line says why, and a mine costs that turn and not the board");
     await ctx.close();
 }
 
 // ---- Classic opens the games as they are ----
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Slope Golf", "Classic");
+    await page.click(".ar-cab-drop .ar-play"); await pick(page, "Slope Golf", "Classic");
     assert.match(await page.textContent(".bd-playbtn"), /Play Classic/);
     await page.click(".bd-playbtn");
     await page.waitForSelector(".ar-game.ar-golf");
     assert.match(await page.textContent(".ar-gtitle"), /Slope Golf.*Hole 1 of 9/);
     await page.click(".ar-gx"); await page.waitForSelector(".ar-lobby");
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Perfect squares", "Classic"); await page.click(".bd-playbtn");
+    await page.click(".ar-cab-drop .ar-play"); await pick(page, "Perfect squares", "Classic"); await page.click(".bd-playbtn");
     await page.waitForSelector(".fbz-count, .fbz-q");
     assert.match(await page.textContent(".ar-gtitle b"), /Perfect squares/);
     ok("Classic with Slope Golf opens today's Slope Golf round; Classic with a Fact Blitz set starts that one-minute Fact Blitz run");
@@ -360,7 +447,7 @@ let nm = "";
 // ---- a phone: no sideways scroll, the board comes into view after a right answer ----
 {
     const { ctx, page } = await open({ width: 400, height: 860 });
-    await page.click(".ar-cabbd .ar-play");
+    await page.click(".ar-cab-drop .ar-play");
     let sw = await page.evaluate(() => document.scrollingElement.scrollWidth);
     assert.ok(sw <= 400, "picker: no sideways scroll (" + sw + ")");
     await shot(page, "12-phone-picker", true);
@@ -370,8 +457,7 @@ let nm = "";
     if (x.a < 0) await page.click(".ar-key[aria-label='Make it negative or positive']");
     assert.equal(await page.textContent(".bd-ans"), String(x.a).replace("-", "−"));
     await page.click(".bd-check");
-    assert.equal(await page.locator(".bd-offbtn").count(), 2);
-    await page.click(".bd-offbtn >> nth=0");
+    assert.equal(await cells(page, ".cur"), 4);   // Dec 19: the piece falls at once, no pick
     await sleep(500);
     const vis = await page.locator(".bd-dgrid").evaluate((e) => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
     assert.ok(vis, "the board is in view");
@@ -388,7 +474,7 @@ let nm = "";
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
     for (const [pr, mode, sel] of [["Division", "Number Merge", ".bd-mgrid"], ["One-step equations", "Safe Grid", ".bd-sgrid"], ["Balance Bridge", "Block Drop", ".bd-dgrid"]]) {
-        await page.click(".ar-cabbd .ar-play"); await pick(page, pr, mode); await page.click(".bd-playbtn"); await page.waitForSelector(sel);
+        await page.click(".ar-cab-drop .ar-play"); await pick(page, pr, mode); await page.click(".bd-playbtn"); await page.waitForSelector(sel);
         const fit = await page.evaluate(() => ({ sh: document.scrollingElement.scrollHeight, ih: innerHeight }));
         assert.ok(fit.sh <= fit.ih + 2, mode + " with " + pr + " fits a Chromebook screen: " + JSON.stringify(fit));
         await page.click(".ar-gx"); await page.click(".ar-gx"); await page.waitForSelector(".ar-lobby");
@@ -418,14 +504,14 @@ let nm = "";
     await keys("2580"); await page.waitForSelector("text=Type your code again"); await keys("2580");
     await page.waitForSelector(".hb-home"); await closeCards(page);
     const profPath = "teacher/" + UID + "/profiles/1st", before = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
-    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd");
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Division", "Number Merge"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-mgrid");
-    for (let k = 0; k < 3; k++) {   // three right on the 1st try, a swipe after each
+    await door(page, "Arcade"); await page.waitForSelector(".ar-cab-drop");
+    await page.click(".ar-cab-drop .ar-play"); await pick(page, "Division", "Number Merge"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-mgrid");
+    for (let k = 0; k < 3; k++) {   // three right on the 1st try, 3 slides after each
         await factRight(page, "merge", "div"); await waitOverlay(page);
-        for (const dir of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) { if (!(await page.locator(".bd-next").count()) && await page.locator(".bd-q .ar-keys").count()) break; await page.keyboard.press(dir); await sleep(120); }
+        for (const dir of Array(4).fill(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]).flat()) { if (!(await page.locator(".bd-next").count()) && await page.locator(".bd-q .ar-keys").count()) break; await page.keyboard.press(dir); await sleep(120); }
     }
     await page.click(".ar-gx"); await page.click(".ar-gx"); await page.waitForSelector(".ar-lobby");
-    await page.click(".hb-view:has-text('My work')"); await sleep(800); await closeCards(page);
+    await door(page, "My work"); await sleep(800); await closeCards(page);
     assert.equal(sent.length, 1, "one save"); assert.equal(sent[0].runs.length, 1);
     assert.deepEqual(Object.keys(sent[0].runs[0]).sort(), ["bt", "g", "hi", "n", "p", "r", "st"]);
     assert.deepEqual([sent[0].runs[0].g, sent[0].runs[0].p, sent[0].runs[0].n, sent[0].runs[0].r], ["merge", "div", 3, 3]);
@@ -437,7 +523,7 @@ let nm = "";
     assert.deepEqual(Object.assign({}, after, { xp: 0, ar: null }), Object.assign({}, before, { xp: 0, ar: null }), "nothing else on her record changed (coins, topic locks, Fact Blitz)");
     const waitingNow = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), "anchorboard-hub-arcade:" + link + ":Ava R.");
     assert.deepEqual(waitingNow.runs, [], "nothing left waiting");
-    await page.click(".hb-view:has-text('Arcade')"); await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
+    await door(page, "Arcade"); await page.click(".ar-cab-drop .ar-play"); await page.waitForSelector(".bd-pick");
     assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: " + 2 ** sent[0].runs[0].bt);
     ok("the real page and the real server: a Number Merge round with Division goes out in one save, earns 3 XP, keeps its best tile, and changes nothing else on her record");
     await ctx.close();
