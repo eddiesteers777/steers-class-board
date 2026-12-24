@@ -27,7 +27,7 @@ const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.se
 document.body.classList.toggle("bare", !!Q.get("bare")); const say = (x) => { $("note").textContent = x; }, NMS = ["You", "Maya"];
 function start() {
     for (const k in pick) for (const b of $(k).querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.v === pick[k])); n++; const at = Date.now() + 6000, sd = 1 + Math.floor(Math.random() * 1e6);
-    seats = NMS.slice(0, +pick.who).map((nm) => { const f = document.createElement("iframe"); f.title = nm; f.src = SITE + "solo.html?" + n + nm; return { nm, f, at, sd, last: null, out: false }; }); $("m").replaceChildren(...seats.map((s) => s.f)); say("Preview only. Nothing here is saved to any class.");
+    seats = NMS.slice(0, +pick.who).map((nm) => { const f = document.createElement("iframe"); f.title = nm; if (Q.get("w")) f.style.cssText = "flex:none;width:" + +Q.get("w") + "px;height:" + +Q.get("h") + "px"; f.src = SITE + "solo.html?" + n + nm; return { nm, f, at, sd, last: null, out: false }; }); $("m").replaceChildren(...seats.map((s) => s.f)); say("Preview only. Nothing here is saved to any class.");
 }
 for (const k in pick) $(k).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { pick[k] = b.dataset.v; start(); } });
 /** What the room would send back: where the other one is. */
