@@ -45,11 +45,11 @@ await ok("work brings the week, and seen is kept for that week", async () => {
     w = await hub({ op: "work", s: A, date: DAY0 }); assert.equal(w.seen, H); assert.ok(!(await hub({ op: "work", s: B, date: DAY0 })).seen); for (const h of ["", "x", "2027-01-11:<b>", null, { a: 1 }]) await fails(hub({ op: "seen", s: A, h }), "invalid-argument"); await fails(hub({ op: "seen", s: "nope", h: H }), "unauthenticated");
 });
 await ok("the teacher's card: doors, what is on, who has seen it, for that period only", async () => {
-    const r = await hub({ op: "tHub", per: "1st", cls: "8th", date: DAY0, who: true }, auth); assert.deepEqual(r.d, { arc: true, mp: true, wd: true }); assert.equal(r.all, false); assert.equal(r.lv, null); assert.equal(r.link, true); assert.deepEqual(r.kids.map((x) => [x.nm, x.seen]), [["Ava R.", true], ["Ben L.", false], ["Cara D.", false]]);
+    const r = await hub({ op: "tHub", per: "1st", cls: "8th", date: DAY0, who: true }, auth); assert.deepEqual(r.d, { arc: true, mp: true, wd: true, pk: true }); assert.equal(r.all, false); assert.equal(r.lv, null); assert.equal(r.link, true); assert.deepEqual(r.kids.map((x) => [x.nm, x.seen]), [["Ava R.", true], ["Ben L.", false], ["Cara D.", false]]);
     assert.ok((await hub({ op: "tHub", per: "5th", cls: "8th", date: DAY0, who: true }, auth)).kids.every((x) => !x.seen)); for (const op of ["tHub", "tDoors", "tBring"]) await fails(hub({ op, per: "1st", arc: false, k: "notes" }), "permission-denied");
 });
 await ok("a door closes for that period, open pages hear it, and only its own things stop", async () => {
-    const r = await hub({ op: "tDoors", per: "1st", arc: false }, auth); assert.deepEqual(r.d, { arc: false, mp: true, wd: true }); tick(11e3); assert.deepEqual((await hub({ op: "lobby", k })).d, { arc: false, mp: true, wd: true }); assert.deepEqual((await hub({ op: "lobby", k: k5 })).d, { arc: true, mp: true, wd: true });
+    const r = await hub({ op: "tDoors", per: "1st", arc: false }, auth); assert.deepEqual(r.d, { arc: false, mp: true, wd: true, pk: true }); tick(11e3); assert.deepEqual((await hub({ op: "lobby", k })).d, { arc: false, mp: true, wd: true, pk: true }); assert.deepEqual((await hub({ op: "lobby", k: k5 })).d, { arc: true, mp: true, wd: true, pk: true });
     const w = await hub({ op: "work", s: A, date: DAY0 }); assert.equal(w.arc, false); assert.ok(w.items.length); assert.equal((await hub({ op: "work", s: E, date: DAY0 })).arc, true);
 });
 await ok("a round that was going as the door closed still counts for a few minutes, then not", async () => {
@@ -60,9 +60,15 @@ await ok("the class game still takes them with the Arcade closed, and its run co
     const g = await hub({ op: "lobby", k }); if (g.lv) { assert.equal(g.lv.k, "game"); const j = await hub({ op: "join", s: B }); assert.equal(j.in, true); } else assert.fail("the class game isn't seen: " + JSON.stringify(store.docs.get("teacher/" + UID + "/settings/go-1st")));
     store.docs.delete("teacher/" + UID + "/settings/go-1st"); tick(20e3);
 });
-await ok("everyone to the lobby closes all three and Open again puts back what was open before", async () => {
-    let r = await hub({ op: "tDoors", per: "1st", all: false }, auth); assert.deepEqual(r, { d: { arc: false, mp: false, wd: false }, all: true }); r = await hub({ op: "tDoors", per: "1st", all: false }, auth); r = await hub({ op: "tDoors", per: "1st", all: true }, auth); assert.deepEqual(r, { d: { arc: false, mp: true, wd: true }, all: false });
-    r = await hub({ op: "tDoors", per: "1st", arc: true }, auth); assert.deepEqual(r.d, { arc: true, mp: true, wd: true }); await fails(hub({ op: "tDoors", per: "1st" }, auth), "invalid-argument"); await fails(hub({ op: "tDoors", per: "x/../y", arc: true }, auth), "invalid-argument");
+await ok("everyone to the lobby closes every door and Open again puts back what was open before", async () => {
+    let r = await hub({ op: "tDoors", per: "1st", all: false }, auth); assert.deepEqual(r, { d: { arc: false, mp: false, wd: false, pk: false }, all: true }); r = await hub({ op: "tDoors", per: "1st", all: false }, auth); r = await hub({ op: "tDoors", per: "1st", all: true }, auth); assert.deepEqual(r, { d: { arc: false, mp: true, wd: true, pk: true }, all: false });
+    r = await hub({ op: "tDoors", per: "1st", arc: true }, auth); assert.deepEqual(r.d, { arc: true, mp: true, wd: true, pk: true }); await fails(hub({ op: "tDoors", per: "1st" }, auth), "invalid-argument"); await fails(hub({ op: "tDoors", per: "x/../y", arc: true }, auth), "invalid-argument");
+});
+await ok("the park closes on its own: the rest stays open, its rounds stop after a few minutes, and it goes with the Arcade", async () => {
+    const hoop = { g: "hoop", st: 3, bt: 3, q: [["Shot 8.27", 1, 1], ["Shot 8.27", 1, 1], ["Shot 8.28", 1, 1]] }; let r = await hub({ op: "tDoors", per: "1st", pk: false }, auth); assert.deepEqual(r.d, { arc: true, mp: true, wd: true, pk: false }); assert.equal(r.all, false); tick(21e3); assert.deepEqual((await hub({ op: "lobby", k })).d, { arc: true, mp: true, wd: true, pk: false }); assert.equal((await hub({ op: "lobby", k: k5 })).d.pk, true);
+    assert.equal((await hub({ op: "work", s: A, date: DAY0 })).pk, false); assert.ok(!("pk" in (await hub({ op: "work", s: E, date: DAY0 }))), "open says nothing"); r = await hub({ op: "arcade", s: A, runs: [hoop], id: "parkaaaa1", date: DAY0 }); assert.ok(r.xp > 0, "a round that was going still counts");
+    tick(L.GRACE_MS + 60e3); r = await hub({ op: "arcade", s: B, runs: [hoop], id: "parkbbbb1", date: DAY0 }); assert.equal(r.xp, 0); r = await hub({ op: "arcade", s: B, runs: [hoop, run], id: "parkbbbb2", date: DAY0 }); assert.ok(r.xp > 0, "the machines still count"); r = await hub({ op: "arcade", s: E, runs: [hoop], id: "parkeeee1", date: DAY0 }); assert.ok(r.xp > 0, "another period's park is open");
+    r = await hub({ op: "tDoors", per: "1st", pk: true }, auth); assert.equal(r.d.pk, true); tick(21e3); assert.ok(!("pk" in (await hub({ op: "work", s: A, date: DAY0 }))));
 });
 await ok("live notes light the Join button for that period; the code is only for a signed-in student", async () => {
     store.docs.set("teacher/" + UID + "/games/notes", { status: "open", code: "654321", per: "1st", hb: clock, names: ["Ava R.", "Ben L.", "Cara D."] }); tick(16e3); const l = await hub({ op: "lobby", k }); assert.deepEqual(l.lv, { k: "notes", t: "Live notes" }); assert.ok(!JSON.stringify(l).includes("654321")); assert.equal((await hub({ op: "lobby", k: k5 })).lv, null);

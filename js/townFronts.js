@@ -12,10 +12,10 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, bag } from "./coastSkin.js?v=4";
 import { kit, wall, lapped, wpic, signArt, bench, sag, WHITE, STONE, COOL, SAND, NAVY, IRON, BRASS, WARM, CREAM, ROPE, dice, lantern, timber } from "./townKit.js?v=3";
-import { HALF, HIGH, porch, lean } from "./hallDoors.js?v=8";
+import { HALF, HIGH, porch, lean } from "./hallDoors.js?v=10";
 import { stand } from "./hallKit.js?v=5";
-import { RIB, HIGH_WIN, HIGH_WINS, WARD_WIN, WARD_WINS } from "./hallWins.js?v=5";
-import { ARCADEBOX, BAYBOX, WARDBOX, ARCADEDOOR, WARDDOOR, toTown } from "./townMap.js?v=3";
+import { RIB, HIGH_WIN, HIGH_WINS, WARD_WIN, WARD_WINS } from "./hallWins.js?v=7";
+import { ARCADEBOX, BAYBOX, WARDBOX, ARCADEDOOR, WARDDOOR, toTown } from "./townMap.js?v=5";
 const { rgb, tint, light, mul, WORLD, TAU, mixN, lerp } = G;
 const BLUE = mul(rgb("#3767AE"), 0.86), DEEP = mul(NAVY, 0.5), CORAL = rgb("#E0533A"), LILAC = mul(rgb("#7C6CBB"), 0.9), PLUM = rgb("#8D74D6"), GRAPE = rgb("#3A2A66"), TRIM = rgb("#EFE4D2"), SLATE = rgb("#5A5876"), LEAD = rgb("#4C5260"), SOIL = rgb("#4A3A28");
 /** The colors js/hallDoors.js porch() wants. */

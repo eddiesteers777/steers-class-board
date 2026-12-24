@@ -1,5 +1,5 @@
-/* Mock-up only (Dec 24 2026, not hosted): the way in to Fairwinds, at the top of the pier. Two striped towers with canvas caps, a bowed sign between them in letters of bulbs, a compass star with the
-   ring anchor at its crown, low painted wings, a greeter's hut and a board with the map. The canvas, bulbs and small things are the midway's (midwayParts.js). The middle 240 is clear to walk. */
+/* Anchor Board (Dec 24 2026, QUEUE 380): the way in to Fairwinds, at the top of the pier. Two striped towers with canvas caps, a bowed sign between them in letters of bulbs, a compass star with the
+   ring anchor at its crown, low painted wings, a greeter's hut and a board with the map. The canvas, bulbs and small things are the midway's (js/fairMidwayParts.js). The middle 240 is clear to walk. */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring } from "./coastSkin.js?v=4";
 import { kit, into, pic, timber, bunting, flagpole, anchorMark, dice, FT, IRON, BRASS, CEDAR, STONE, WARM } from "./townKit.js?v=3";

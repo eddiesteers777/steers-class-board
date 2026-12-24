@@ -6,7 +6,7 @@
 // Needs: as tools/assign/fixserver-e2e.mjs. Pictures go to <dir>.
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/hubdone-e2e.mjs <dir>"
 import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module"; import { execFileSync } from "node:child_process";
-import { goDo, okAsk } from "./goDo.mjs";
+import { goDo, okAsk } from "./goDo.mjs"; import { door } from "../hub/doors.mjs";
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const C = await import("../../js/assignCore.js"), HW = await import("../../js/hubWords.js");
@@ -173,7 +173,7 @@ const hp = await ctx({ width: 1180, height: 860 }, "hub");
 await hp.goto(BASE + "/hub.html#" + link); await hp.waitForSelector(".hb-names .pname", { timeout: 20000 });
 await hp.locator(".pname", { hasText: "Ava R." }).click(); await hp.waitForSelector(".hb-key", { timeout: 10000 });
 for (const d of "2580") await hp.locator(".hb-key", { hasText: new RegExp("^" + d + "$") }).click();
-await hp.waitForSelector(".hb-home", { timeout: 20000 }); await hp.waitForTimeout(800);
+await door(hp, "My work"); await hp.waitForSelector(".hb-home", { timeout: 20000 }); await hp.waitForTimeout(800);   // in through the lobby (Dec 23)
 const todo = await hp.locator(".hb-item h2").allTextContents();
 ok("D. hub.html To do: the corrections aren't there", !todo.some((x) => /corrections/i.test(x)), JSON.stringify(todo));
 await hp.locator(".hb-tab", { hasText: "Done" }).click(); await hp.waitForTimeout(500);

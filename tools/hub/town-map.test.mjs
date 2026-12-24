@@ -19,7 +19,7 @@ t("each door of the lobby is on the side of the building its place is on, and th
 t("the town's map and the hall's turn into each other, and both front doors are the real doorways", () => {
     for (const [x, z] of [[0, 0], [-1900, 300], [1200, -80]]) { const [a, b] = M.toTown(...M.toHall(x, z)); near(a, x); near(b, z); }
     let [x, z] = M.toTown(0, Z + WALL); near(x, M.ARCADEDOOR.x); near(z, M.ARCADEDOOR.z); [x, z] = M.toTown(0, M.WARD_N - WALL); near(x, M.WARDDOOR.x); near(z, M.WARDDOOR.z);
-    for (const s of M.TOWN) { const r = s.yaw * D, [a, b] = M.toTown(s.x, s.z), [c, d] = M.toTown(s.x + Math.sin(r) * 100, s.z + Math.cos(r) * 100), o = s.bay ? M.outside(s.bay).yaw : s.id === "in" ? 90 : -90; near(c - a, 100 * Math.sin(o * D)); near(d - b, 100 * Math.cos(o * D)); }
+    for (const s of M.TOWN) { if (s.kind === "pitch") continue; /* the park's stands face their own courts: tools/hub/park-map.test.mjs */ const r = s.yaw * D, [a, b] = M.toTown(s.x, s.z), [c, d] = M.toTown(s.x + Math.sin(r) * 100, s.z + Math.cos(r) * 100), o = s.bay ? M.outside(s.bay).yaw : s.id === "in" ? 90 : -90; near(c - a, 100 * Math.sin(o * D)); near(d - b, 100 * Math.cos(o * D)); }
     near(M.ARCADEBOX.x1, -M.FRONT); near(M.WARDBOX.x0, M.FRONT); near(M.ARCADEBOX.z1 - M.ARCADEBOX.z0, 2 * (X + WALL)); near(M.BAYBOX.z0, M.DOORS - EAST - WALL);
 });
 t("the hall's file puts the Wardrobe where the town does", () => near(W.N, M.WARD_N));

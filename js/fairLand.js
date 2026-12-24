@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the ground of Fairwinds, the fair's island (Dec 24 2026, QUEUE 379): turf, the beach all round, the midway's boards, the stone plazas and walks, the pier, the rocks on the shore, and where
+   Anchor Board — the ground of Fairwinds, the fair's island (Dec 24 2026, QUEUE 380): turf, the beach all round, the midway's boards, the stone plazas and walks, the pier, the rocks on the shore, and where
    things grow. The places that stand on it are files of their own (js/fairGate.js and the rest); js/fairWorld.js puts it together. On the FAIR's map (js/fairPlan.js).
 
    openLand(places) -> { kit, floorAt, plant, lawn }      places: { id: the place's module (covers, floor) }

@@ -77,7 +77,7 @@
        bellAns {s, id, y, date}   -> { ok, m, left } | { off } | { new }      one answer; the page never gets the right one
        tBell {per, on | x, date}  -> { on, x }                                 the teacher's switch, and Time's up for today
        tHub {per, cls, who}        -> { d, all, lv, ag: { h, q } | null, kids?: [{ nm, seen }] }   the Remote's Student hub card (Dec 23). who: with the class list
-       tDoors {per, arc?, mp?, wd?} or {per, all}   the three doors, changed together. all false: everyone to the lobby; all true: open them again as they were
+       tDoors {per, arc?, mp?, wd?, pk?} or {per, all}   the doors (pk: Harbor Park, Dec 24), changed together. all false: everyone to the lobby; all true: open them again as they were
        tBring {per, k}             Bring the class in: open pages of that period go to what is open now
        tPath {per, on}             -> { mpOff }   My Path on or off for a period (Dec 22); tLinks returns mpOff
        tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
@@ -429,7 +429,7 @@ export function makeHub(store, opts = {}) {
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
             const tk = await claimTokens(x, k, items, bd).catch((e) => (oops("tokens for work", e), Object.assign(K.tkSlim(k.tk), { got: [] })));   // a failure here never stops the page
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), tk, now: t, lb: await labelOf(tc, x.per),
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), ...(!L.doorsOf(tc, x.per).pk && { pk: false }), tk, now: t, lb: await labelOf(tc, x.per),
                 hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until },
                 ag: await weekOf(x.uid, x.cls || "", K.localDay(d.date, t)).catch((e) => (oops("the lobby's week", e), null)), seen: (k.seen && typeof k.seen.h === "string" && k.seen.h) || "", lv: noCode(await liveOf(x.uid, x.per).catch(() => null)),
                 bl: h.open ? await bell.brief(x.uid, x.per, x.cls || "", x.nm, K.localDay(d.date, t), tc).catch((e) => (oops("the bell ringer", e), null)) : null };
@@ -490,8 +490,8 @@ export function makeHub(store, opts = {}) {
             if (x.t === 1) return { ok: true, xp: 0, t: 1 };   // Dec 18: the teacher's rounds count for nothing (no XP, boss hits, tokens or boards)
             const sent = K.cleanRuns(d.runs), sentFb = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
             if (!sent.length && !sentFb.length) no("invalid-argument", "Nothing to save.");
-            // the teacher turned the Arcade off for this period: its rounds count for nothing (a round that was going as the door closed still does, for a few minutes). My Path (Dec 22) has its own switch.
-            const tcs = await teachDocOf(x.uid), on = K.arcOn(tcs, x.per) || L.justShut(tcs, x.per, "arc", now()), pOn = K.pathOn(tcs, x.per) || L.justShut(tcs, x.per, "mp", now()), runs = sent.filter((r) => (r.g === "path" ? pOn : on)), blitz = on || (sentFb.length && ranTogether(await goOf(x.uid, x.per, 5e3).catch(() => null), x.nm)) ? sentFb : [];   // Dec 23: with the Arcade's door closed, a class game run still counts
+            // the teacher turned the Arcade off for this period: its rounds count for nothing (a round that was going as the door closed still does, for a few minutes). My Path (Dec 22) and Harbor Park's games (Dec 24) have their own switches.
+            const tcs = await teachDocOf(x.uid), on = K.arcOn(tcs, x.per) || L.justShut(tcs, x.per, "arc", now()), pOn = K.pathOn(tcs, x.per) || L.justShut(tcs, x.per, "mp", now()), kOn = on && (L.doorsOf(tcs, x.per).pk || L.justShut(tcs, x.per, "pk", now())), runs = sent.filter((r) => (r.g === "path" ? pOn : K.PARK.includes(r.g) ? kOn : on)), blitz = on || (sentFb.length && ranTogether(await goOf(x.uid, x.per, 5e3).catch(() => null), x.nm)) ? sentFb : [];   // Dec 23: with the Arcade's door closed, a class game run still counts
             if (!runs.length && !blitz.length) return { ok: true, xp: 0, off: true };
             await mustBeOpen(x.uid, K.HOURS.grace);   // Dec 17: outside hub hours the rounds stay on the Chromebook (a game finished just after closing still saves)
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());

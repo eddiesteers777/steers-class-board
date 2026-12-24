@@ -1,16 +1,19 @@
 /* ==========================================
-   Anchor Board — Shot Range and Set the Play on a student's Chromebook (Dec 24 2026). The problems, the checking and the levels are js/parkMath.js. The court and the
+   Anchor Board — the park games on a student's Chromebook (Dec 24 2026). The problems, the checking and the levels are js/parkMath.js and js/parkMore.js. The court and the
    field are js/parkScene.js (3D) or js/parkFlat.js (no 3D on this device). This file is the page: the card with the problem, the answer, the runners, and what happens after Shoot.
 
    Shot Range (hoop): they type how far, and the ball flies exactly that far. "Step back": they type how far back, they walk there, and their shot, always the same length, hits or misses.
    Set the Play (field): they send each runner to a square, then run the play. The passes go where the move says.
+   Pace Light (pace) and Paint the Key (key): they type numbers too, and js/parkShows.js runs the light or puts the paint down by exactly those.
    Until they press the button the picture says nothing about the answer: no triangle, no ghost, no color that changes. After a first miss it says what that answer was, and one more try. After a
    second it shows the right one and why. There is no clock and nothing is ever taken away.
 
    mountPark(U, m) -> { el, state(), view(), stop() }. U and m: js/soloPage.js. Nothing here saves to the network: S is kept on this Chromebook (U.store), and U.answered() hands each first
    try to the Arcade, whose one save carries it.
 ========================================== */
-import * as R from "./parkMath.js?v=4";
+import * as R from "./parkMath.js?v=6";
+import { typedMore } from "./parkMore.js?v=3";
+import { SHOWS, tableOf } from "./parkShows.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import { can } from "./char3d.js?v=4";
 import { calm } from "./playKit.js?v=3";
@@ -18,6 +21,13 @@ import { calm } from "./playKit.js?v=3";
 const GAME = {
     hoop: { t: "Shot Range", at: "Basketball court", how: ["Work out how far the shot is. The ball flies exactly as far as you say.", "Two tries at each one. A miss never takes anything away.", "Right on the first try earns XP. There is no clock."] },
     field: { t: "Set the Play", at: "Soccer field", how: ["Do the move to each runner's spot, and send the runner to where it lands.", "Tap the field, or use the arrow keys and Enter. Then run the play.", "Two tries at each one. Right on the first try earns XP. There is no clock."] },
+    pace: { t: "Pace Light", at: "Track", how: ["A runner never changes speed. Write the rule for where they are, and a light runs down the lane by your rule.", "The number with x is how many meters they run each second. The other one is where they were at 0 seconds.", "Two tries at each one. Right on the first try earns XP. There is no clock."] },
+    key: { t: "Paint the Key", at: "Basketball court", how: ["Work out how much paint covers the shape, or how much tape goes around it.", "Exactly as much as you say goes down. Too little leaves bare floor. Too much runs over the lines.", "Use 3.14 for π. Two tries at each one. Right on the first try earns XP. There is no clock."] },
+};
+/** Each game's own color, the keys on its number pad after the digits (first and second column), and what may be typed. */
+const LOOK = {
+    hoop: { c: "#FF9F4A", keys: ["√", "−"], ok: /[^\d.√−]/g, map: (s) => s.replace(/[rRsSqQ]/g, "√"), one: "√", back: "Back to the court", walk: "Walking out to the court…" }, field: { c: "#46D08A", walk: "Walking out to the field…" },
+    pace: { c: "#FF9C8B", keys: ["/", "−"], ok: /[^\d.\/−]/g, map: (s) => s, one: "/", back: "Back to the track", walk: "Walking out to the track…" }, key: { c: "#F2B33D", keys: ["π", "+"], ok: /[^\d.π+−]/g, map: (s) => s.replace(/[pP]/g, "π"), one: "π", back: "Back to the court", walk: "Walking out to the court…" },
 };
 const AMB = "#F2B33D", SKY = "#9BD6FF", CORAL = "#FF8A70", WHITE = "#FFFFFF";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], along = (a, b, s) => { const L = far(a, b) || 1; return [a[0] + ((b[0] - a[0]) * s) / L, a[1] + ((b[1] - a[1]) * s) / L]; };
@@ -26,11 +36,11 @@ const meters = (v) => R.num(Math.round(v * 10) / 10) + " m", ease = (u) => u * u
 const kit = (seed, top, bottom) => { const o = Buddy.parse(Buddy.seedLook(seed)); return Buddy.stringify(Object.assign(o, { t: 3, u: top, b: 1, v: bottom, f: 0, w: 9, a: 0, g: 0, x: 0, e: 0, m: 0 })); };
 
 export function mountPark(U, m) {
-    const { el, btn, ST } = U, g = m.game, D = GAME[g], quiet = calm(), root_ = el("div", "parkg " + g), view = el("div", "pkview"), tags = el("div", "pktags"), bar = el("header", "pkbar"), card = el("section", "pkcard"), work = el("section", "pkwork"), live = el("p", "pklive"), hover = el("div", "pkhover"), spot = el("i", "pkspot");
+    const { el, btn, ST } = U, g = m.game, D = GAME[g], K0 = LOOK[g], chartBox = el("div", "pkchart"), quiet = calm(), root_ = el("div", "parkg " + g), view = el("div", "pkview"), tags = el("div", "pktags"), bar = el("header", "pkbar"), card = el("section", "pkcard"), work = el("section", "pkwork"), live = el("p", "pklive"), hover = el("div", "pkhover"), spot = el("i", "pkspot");
     let S = m.wk, t = null, stage = null, canvas = null, dead = false, busy = false, turn = 0, placed = [], sel = 0, cur = null, boxes = [], label = new Map(), people = new Map(), ro = null, shut = false;
     try { const k = JSON.parse(U.store.get("park") || "null"); if (k && k.id === ST.code && k.s && k.s.g === g && String(k.s.ks) === String(S.ks) && String(k.s.std) === String(S.std)) S = k.s; } catch (e) { /* a new visit */ }
     if (S.done) R.onward(S); const keep = () => U.store.set("park", JSON.stringify({ id: ST.code, s: S })), say = (x) => { live.textContent = ""; setTimeout(() => { live.textContent = x.replace(/[{}]/g, ""); }, 30); };
-    root_.style.setProperty("--pk", g === "hoop" ? "#FF9F4A" : "#46D08A"); live.setAttribute("role", "status"); card.setAttribute("aria-label", D.t); view.append(tags, spot, hover); tags.setAttribute("aria-hidden", "true"); hover.hidden = spot.hidden = true; work.hidden = true;
+    root_.style.setProperty("--pk", K0.c); chartBox.hidden = true; live.setAttribute("role", "status"); card.setAttribute("aria-label", D.t); view.append(tags, spot, hover, chartBox); tags.setAttribute("aria-hidden", "true"); hover.hidden = spot.hidden = true; work.hidden = true;
 
     /* ---------- the bar ---------- */
     const icon = (d) => { const s = el("span", "pkic"); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>"; return s; };
@@ -41,8 +51,8 @@ export function mountPark(U, m) {
     function chips() { dots.replaceChildren(...Array.from({ length: R.SET }, (_, i) => el("i", S.set[i] == null ? (i === S.set.length ? "now" : "") : ["", "half", "full"][S.set[i]] || "none"))); dots.setAttribute("role", "img"); dots.setAttribute("aria-label", "Number " + Math.min(R.SET, S.set.length + (S.done ? 0 : 1)) + " of " + R.SET); row.textContent = S.st > 1 ? S.st + " in a row" : S.best > 1 ? "Best " + S.best + " in a row" : ""; }
 
     /* ---------- moving things: one loop for everything that is moving, and the picture is drawn once each time ---------- */
-    const jobs = new Set(); let raf = 0, before = 0, hurry = 1;
-    const draw = () => { if (!stage) return; stage.draw(); label.forEach((q) => { const [x, y] = q.head ? stage.head(q.p) : stage.project(q.p, q.h); q.e.style.transform = "translate(" + Math.round(q.keep ? clamp(x + q.dx, q.keep[0], q.keep[2]) : x + q.dx) + "px," + Math.round(q.keep ? clamp(y + q.dy, q.keep[1], q.keep[3]) : y + q.dy) + "px) translate(-50%,-50%)"; }); };
+    const jobs = new Set(); let raf = 0, before = 0, hurry = 1, room = { x0: 0, y0: 0, x1: 9999, y1: 9999 };
+    const draw = () => { if (!stage) return; stage.draw(); label.forEach((q) => { const [x, y] = q.head ? stage.head(q.p) : stage.project(q.p, q.h); q.e.style.transform = "translate(" + Math.round(q.w ? clamp(x + q.dx, room.x0 + q.w, room.x1 - q.w) : x + q.dx) + "px," + Math.round(q.w ? clamp(y + q.dy, room.y0 + 16, room.y1 - 16) : y + q.dy) + "px) translate(-50%,-50%)"; }); };
     const loop = (now) => { raf = 0; if (dead) return; const dt = before ? Math.min(100, now - before) : 16; if (before && stage) stage.slow(now - before); before = now; for (const j of [...jobs]) { j.u = Math.min(1, j.u + (dt * hurry) / j.ms); j.fn(j.u); if (j.u >= 1) { jobs.delete(j); j.ok(); } } draw(); if (jobs.size) raf = requestAnimationFrame(loop); else before = 0; };
     /** fn(0 to 1) over ms milliseconds. key: a new one with the same key takes over from the old one. */
     const tween = (ms, fn, key) => new Promise((ok) => { if (key) for (const j of [...jobs]) if (j.key === key) { jobs.delete(j); j.ok(); } if (quiet || !stage) { fn(1); draw(); ok(); return; } jobs.add({ ms, fn, ok, key, u: 0 }); if (!raf) { before = 0; raf = requestAnimationFrame(loop); } });
@@ -51,25 +61,27 @@ export function mountPark(U, m) {
     /* ---------- people, words on the picture ---------- */
     const who = (id, look) => { let p = people.get(id); if (!p) { p = stage.person(look); people.set(id, p); } p.show(true); p.on = true; return p; };
     const crew = () => { people.forEach((p) => { p.on = false; p.show(false); }); };
-    function tag(id, text, p, { h = 0, head = 0, dx = 0, dy = 0, cls = "", keep: inside = false } = {}) { let q = label.get(id); if (!text) { if (q) { q.e.remove(); label.delete(id); } return; } if (!q) { q = { e: el("span") }; label.set(id, q); tags.append(q.e); } q.e.className = "pktag " + cls; if (q.e.textContent !== text) q.e.textContent = text; const f = free(); Object.assign(q, { p, h, head, dx, dy, keep: inside ? [f.x0 + 46, f.y0 + 18, f.x1 - 46, f.y1 - 18] : null }); }
+    function tag(id, text, p, { h = 0, head = 0, dx = 0, dy = 0, cls = "", keep: inside = false } = {}) { let q = label.get(id); if (!text) { if (q) { q.e.remove(); label.delete(id); } return; } if (!q) { q = { e: el("span") }; label.set(id, q); tags.append(q.e); } q.e.className = "pktag " + cls; if (q.e.textContent !== text) { q.e.textContent = text; q.w = 0; } if (!inside) q.w = 0; else if (!q.w) q.w = Math.max(24, q.e.offsetWidth / 2) + 4; Object.assign(q, { p, h, head, dx, dy }); }
     const untag = (re) => { [...label.keys()].forEach((k) => { if (!re || re.test(k)) tag(k, ""); }); };
-    function ticks() { if (g === "hoop") { for (const x of [-6, -4, -2, 2, 4, 6]) tag("tick x" + x, R.num(x), [x, 0], { cls: "tick", dy: 11 }); for (const y of [-4, -2, 2, 4, 6]) tag("tick y" + y, R.num(y), [0, y], { cls: "tick", dx: -11 }); } else { for (let x = -8; x <= 8; x += 2) if (x) tag("tick x" + x, R.num(x), [x, 0], { cls: "tick", dy: 11 }); for (const y of [-4, -2, 2, 4]) tag("tick y" + y, R.num(y), [0, y], { cls: "tick", dx: -11 }); } }
+    function ticks() { if (SHOWS[g]) return; if (g === "hoop") { for (const x of [-6, -4, -2, 2, 4, 6]) tag("tick x" + x, R.num(x), [x, 0], { cls: "tick", dy: 11 }); for (const y of [-4, -2, 2, 4, 6]) tag("tick y" + y, R.num(y), [0, y], { cls: "tick", dx: -11 }); } else { for (let x = -8; x <= 8; x += 2) if (x) tag("tick x" + x, R.num(x), [x, 0], { cls: "tick", dy: 11 }); for (const y of [-4, -2, 2, 4]) tag("tick y" + y, R.num(y), [0, y], { cls: "tick", dx: -11 }); } }
 
     /* ---------- the page's size: what nothing covers is where the place goes ---------- */
     function free() { const W = root_.clientWidth || innerWidth, H = root_.clientHeight || innerHeight, c = card.getBoundingClientRect(), r = root_.getBoundingClientRect(), b = bar.getBoundingClientRect(), top = b.bottom - r.top + 6; return root_.classList.contains("tall") ? { x0: 6, y0: top, x1: W - 6, y1: c.top - r.top - 6 } : { x0: 12, y0: top, x1: c.left - r.left - 12, y1: H - 10 }; }
-    function fit() { if (dead) return; const W = root_.clientWidth || innerWidth, H = root_.clientHeight || innerHeight; root_.classList.toggle("tall", W < 820 && H > W * 0.9); root_.classList.toggle("low", H < 560); if (!stage) return; stage.size(W, H, Math.min(1.5, window.devicePixelRatio || 1), free()); draw(); }
+    function fit() { if (dead) return; const W = root_.clientWidth || innerWidth, H = root_.clientHeight || innerHeight; root_.classList.toggle("tall", W < 820 && H > W * 0.9); root_.classList.toggle("low", H < 600); snug(); room = free(); if (!stage) return; const f = { ...room }; if (g === "pace" && root_.classList.contains("tall")) f.y0 += Math.min(96, (f.y1 - f.y0) * 0.42);   /* on a phone its graph is over the track, not on it */ stage.size(W, H, Math.min(1.5, window.devicePixelRatio || 1), f); draw(); }
+    /** A long problem on a short screen: smaller words before anything has to be scrolled to. */
+    function snug() { card.classList.remove("snug", "tight"); const b = card.querySelector(".pkbody"); if (!b) return; for (const c of ["snug", "tight"]) if (b.scrollHeight > b.clientHeight + 2) card.classList.add(c); }
 
     async function open(flat) {
         const c = canvas = el("canvas", "pkcanvas"); c.tabIndex = g === "field" ? 0 : -1; if (g === "field") { c.setAttribute("role", "application"); c.setAttribute("aria-label", "The field. Arrow keys move the marker, Enter sends the runner there."); field(c); } else c.setAttribute("aria-hidden", "true"); view.querySelectorAll("canvas").forEach((x) => x.remove()); view.prepend(c);
         const lost = () => { if (dead || shut) return; const x = stage; stage = null; people.clear(); if (x) try { x.end(); } catch (e) { /* gone */ } turn++; jobs.clear(); open(true); };
-        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=6"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=4"); s = X.openPark(c, g); }
+        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=8"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=6"); s = X.openPark(c, g); }
         if (dead) { if (s) s.end(); return; } stage = s; root_.classList.remove("wait"); root_.classList.toggle("flat", s.kind === "2d"); fit(); ticks(); set();
     }
 
     /* ---------- a problem ---------- */
     const YOU = m.lk || Buddy.seedLook("you"), AMBER = (n) => kit(n, 2, 0), BLUE = (n) => kit(n, 1, 9);
     function set() {   // put everyone where the problem starts
-        if (!stage || !t) return; turn++; jobs.forEach((j) => jobs.delete(j)); crew(); untag(/^(?!tick)/); stage.marks([]); hurry = 1;
+        if (!stage || !t) return; turn++; jobs.forEach((j) => jobs.delete(j)); crew(); untag(/^(?!tick)/); stage.marks([]); hurry = 1; if (show) { show.set(); draw(); return; }
         if (g === "hoop") {
             const T = t.to, from = t.start || t.from, line = t.colX != null, me = who("you", YOU); me.at(line ? [t.colX + (t.colX > 0 ? 0.9 : -0.9) * (Math.abs(t.colX) > 5 ? -1 : 1), -4.2] : from, t.via || T).pose("hold"); stage.ball([...near(me.spot, t.via || T, 0.22), 62]);
             tag("you", line ? "You" : "You " + R.pt(from), me.spot, { head: 1, cls: "you" }); { const near = (sd) => Math.min(9, ...[from, t.via || T].filter((p) => p[1] > 4 && far(p, R.HOOP) > 0.1).map((p) => Math.abs(p[0] - sd * 2.2))); tag("hoop", "Hoop " + R.pt(R.HOOP), R.HOOP, { h: 0, dx: (near(1) >= near(-1) ? 1 : -1) * (root_.classList.contains("tall") ? 48 : 58), dy: 6, cls: "spot" }); }   // on the side with more room
@@ -79,6 +91,8 @@ export function mountPark(U, m) {
             if (t.squad) squad(false);
         } draw();
     }
+    /** The two games with their own file get what they need of this page from here. */
+    const show = SHOWS[g] ? SHOWS[g]({ stage: () => stage, t: () => t, S: () => S, person: (id) => people.get(id), who, hide(id) { const p = people.get(id); if (p) p.show(false); tag(id, ""); }, kit: AMBER, YOU, tag, untag, tween, wait, draw: () => draw(), sfx: (n) => U.sfx(n), chart(svg, asks) { chartBox.hidden = !svg; chartBox.classList.toggle("asks", !!asks); if (svg) chartBox.innerHTML = svg; } }) : null;
     const near = (p, q, d) => (far(p, q) < 0.05 ? p : along(p, q, d));
     const marksNow = (more = []) => stage && stage.marks([...(t.squad ? t.squad[0].map((p) => ({ k: "ring", a: p, c: SKY })) : []), ...t.from.map((p) => ({ k: "ring", a: p, c: AMB, dot: 1 })), ...more]);
     /** The blue squad runs its move: A, B, C to A′, B′, C′, each in a straight line. */
@@ -86,26 +100,26 @@ export function mountPark(U, m) {
     /** Someone jogs from a to b. */
     function jogTo(k, a, b, key) { const L = far(a, b); if (L < 0.05) return Promise.resolve(); return tween(clamp(L * (g === "hoop" ? 190 : 210), 260, 1500), (u) => { const p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; k.at(p, b).pose("jog", L * u * (g === "hoop" ? 0.62 : 0.85)); if (u >= 1) k.pose("ready"); }, key); }
 
-    const speak = (x) => { const b = U.RA && U.RA.speakBtn(() => ({ q: x })); return b || ""; }, whole = (x) => String(x).replace(/\([^()]*\)( → \([^()]*\))*/g, (z) => z.replace(/ /g, "\u00a0")).replace(/([xy])-axis/g, "$1\u2060-\u2060axis").replace(/[√\w²]+( [+−×=≈] [√\w²]+)+/g, (z) => (z.length < 21 ? z.replace(/ /g, "\u00a0") : z)), word = (tg, c, x) => U.mathEl(tg, c, whole(x));   // whole: a point, a rule, a short equation or the name of an axis stays on one line
+    const speak = (x) => { const b = U.RA && U.RA.speakBtn(() => ({ q: x })); return b || ""; }, whole = (x) => String(x).replace(/\([^()]*\)( → \([^()]*\))*/g, (z) => z.replace(/ /g, "\u00a0")).replace(/([xy])-axis/g, "$1\u2060-\u2060axis").replace(/[√\w².]+( [+−×÷=≈] [√\w².]+)+/g, (z) => (z.length < 21 ? z.replace(/ /g, "\u00a0") : z)), word = (tg, c, x) => U.mathEl(tg, c, whole(x));   // whole: a point, a rule, a short equation or the name of an axis stays on one line
     function ask(again = false) {
         t = R.now(S); if (dead) return; if (!again) { placed = t.g === "field" ? t.from.map(() => null) : []; sel = 0; cur = null; fixed = []; if (U.pad) U.pad.clear(); } busy = false; chips(); if (!again) set();
         const K = R.KINDS[t.k], head = el("div", "pkhead"), body = el("div", "pkbody"), foot = el("div", "pkfoot"), err = el("p", "pkerr"); head.append(el("span", "pklv", K.n), el("small", null, S.std[S.ks.indexOf(t.k)] + " · Level " + t.lv)); err.setAttribute("role", "alert"); err.hidden = true;
         if (S.tr) { const n = el("div", "pkmiss"); n.append(el("b", null, "Not yet. One more try."), word("p", null, S.say)); body.append(n); }
-        const q = el("div", "pkq"); q.append(word("p", null, t.say)); { const b = speak(t.say); if (b) q.append(b); } body.append(q); { const x = U.RA && U.RA.esLine(t.say, (z) => word("p", null, z)); if (x) body.append(x); } if (t.hint) body.append(word("p", "pkhint", t.hint));
+        const q = el("div", "pkq"); q.append(word("p", null, t.say)); { const b = speak(t.say + (t.aloud ? " " + t.aloud : "")); if (b) q.append(b); } body.append(q); { const x = U.RA && U.RA.esLine(t.say, (z) => word("p", null, z)); if (x) body.append(x); } if (t.table) { const x = el("table", "pktable"); tableOf(t).forEach((r) => { const o = el("tr"); r.forEach((v, i) => o.append(el(i ? "td" : "th", null, String(v)))); x.append(o); }); body.append(x); } if (t.hint) body.append(word("p", "pkhint", t.hint));
         const go = btn("pbtn go pkgo", t.go, () => fire(err, go)); boxes = [];
-        if (t.g === "hoop") {
-            const f = el("div", "pkboxes" + (t.boxes ? " three" : "")); (t.boxes || [["n", t.colX != null ? "y" : "How far"]]).forEach(([k, nm], i, l) => { const lb = el("label"), x = el("input"); x.type = "text"; x.inputMode = "none"; x.autocomplete = "off"; x.spellcheck = false; x.maxLength = 9; x.setAttribute("aria-label", nm + (t.unit ? ", in meters" : "")); if (again && S.tr && x0[i] != null && (l.length > 1 ? bad0 !== i : false)) x.value = x0[i]; x.addEventListener("input", () => { x.value = clean(x.value); err.hidden = true; }); x.addEventListener("focus", () => { at = i; }); x.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; e.preventDefault(); const n = boxes.findIndex((b) => !b.value); if (n >= 0 && boxes[i].value) boxes[n].focus(); else if (n < 0) go.click(); }); lb.append(el("span", null, nm), x, el("i", null, t.unit || "")); f.append(lb); boxes.push(x); }); let at = 0; foot.append(f);   // in the foot, so a long problem or a miss never pushes the answer out of sight
+        if (t.g !== "field") {
+            const rule = t.g === "pace", f = el("div", "pkboxes" + (rule ? " rule" + (t.boxes.length > 2 ? " more" : "") : t.boxes ? (t.boxes.length > 2 ? " three" : " two") : "")); (t.boxes || [["n", t.box || (t.colX != null ? "y" : "How far")]]).forEach(([k, nm, un = t.unit], i, l) => { const lb = el("label"), x = el("input"); x.type = "text"; x.inputMode = "none"; x.autocomplete = "off"; x.spellcheck = false; x.maxLength = 9; x.setAttribute("aria-label", rule ? ["Speed: the number with x", "Starting spot: the number by itself", "Seconds when they get to the flag"][i] : nm + (un === "m²" ? ", in square meters" : un ? ", in meters" : "")); if (again && S.tr && x0[i] != null && (l.length > 1 ? (redo0 ? !redo0.includes(i) : bad0 !== i) : false)) x.value = x0[i]; x.addEventListener("input", () => { x.value = clean(x.value); err.hidden = true; }); x.addEventListener("focus", () => { at = i; }); x.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; e.preventDefault(); const n = boxes.findIndex((b) => !b.value); if (n >= 0 && boxes[i].value) boxes[n].focus(); else if (n < 0) go.click(); }); if (rule) { if (i < 2) f.append(el("em", null, i ? "x +" : "y =")); lb.append(el("span", null, nm), x); } else lb.append(el("span", null, nm), x, el("i", null, un || "")); f.append(lb); boxes.push(x); }); let at = 0; foot.append(f);   // in the foot, so a long problem or a miss never pushes the answer out of sight
             const keys = el("div", "pkkeys"), press = (k) => { const x = boxes[at]; U.sfx("tap"); if (k === "back") x.value = x.value.slice(0, -1); else if (k === "next") at = (at + 1) % boxes.length; else x.value = clean(x.value + k); err.hidden = true; boxes[at].focus({ preventScroll: true }); };
-            for (const k of ["7", "8", "9", "√", "back", "4", "5", "6", ".", "−", "1", "2", "3", "0", ...(boxes.length > 1 ? ["next"] : [])]) { const b = btn("pkkey" + (k === "back" || k === "next" ? " act" : "") + (k === "0" && boxes.length < 2 ? " wide" : ""), k === "back" ? "⌫" : k === "next" ? "Next" : k, () => press(k)); b.setAttribute("aria-label", { back: "Delete", "√": "Square root", ".": "Decimal point", "−": "Negative", next: "Next box" }[k] || k); b.tabIndex = -1; b.addEventListener("pointerdown", (e) => e.preventDefault()); keys.append(b); } foot.append(keys);
+            for (const k of ["7", "8", "9", K0.keys[0], "back", "4", "5", "6", ".", K0.keys[1], "1", "2", "3", "0", ...(boxes.length > 1 ? ["next"] : [])]) { const b = btn("pkkey" + (k === "back" || k === "next" ? " act" : "") + (k === "0" && boxes.length < 2 ? " wide" : ""), k === "back" ? "⌫" : k === "next" ? "Next" : k, () => press(k)); b.setAttribute("aria-label", { back: "Delete", "√": "Square root", "π": "Pi", "/": "Divided by", "+": "Plus", ".": "Decimal point", "−": "Negative", next: "Next box" }[k] || k); b.tabIndex = -1; b.addEventListener("pointerdown", (e) => e.preventDefault()); keys.append(b); } foot.append(keys);
         } else {
             const f = el("div", "pktiles"); t.from.forEach((p, i) => { const b = btn("pktile", null, () => { sel = i; cur = placed[i]; tiles(); if (canvas) canvas.focus({ preventScroll: true }); }); b.append(el("span", null, t.names[i] + " " + R.pt(p)), el("b")); f.append(b); }); body.append(el("p", "pkhint", t.ask)); foot.append(f); if (t.squad) body.append(btn("pkagain", "Watch the blue squad again", () => { if (!busy) squad(true); })); f.id = "pktiles";
         }
-        const tool = el("div", "pktools"); if (t.g === "hoop" && U.pad) tool.append(btn("pkpadb", "Work it out", () => paper())); tool.append(go); foot.append(err, tool); card.replaceChildren(head, body, foot); card.classList.toggle("again", !!S.tr); root_.classList.remove("end"); if (t.g === "field") tiles(); fit(); if (t.squad && !again && stage) squad(true);
-        say((S.tr ? "Not yet. " + S.say + " One more try. " : "") + t.say); focusIn();
+        const tool = el("div", "pktools"); if (t.g !== "field" && U.pad) tool.append(btn("pkpadb", "Work it out", () => paper())); tool.append(go); foot.append(err, tool); card.replaceChildren(head, body, foot); card.classList.toggle("again", !!S.tr); root_.classList.remove("end"); if (t.g === "field") tiles(); fit(); if (t.squad && !again && stage) squad(true);
+        say((S.tr ? "Not yet. " + S.say + " One more try. " : "") + t.say + (t.aloud ? " " + t.aloud : "")); focusIn();
     }
-    let x0 = [], bad0 = -1, fixed = []; const clean = (v) => { let s = String(v).replace(/[rRsSqQ]/g, "√").replace(/-/g, "−").replace(/[^\d.√−]/g, ""); if (s.lastIndexOf("−") > 0) s = s[0] + s.slice(1).replace(/−/g, ""); const i = s.indexOf("√"); if (i >= 0) s = s.slice(0, i + 1) + s.slice(i + 1).replace(/√/g, ""); return s.slice(0, 9); };
-    const focusIn = () => { if (!root_.isConnected || (matchMedia && matchMedia("(pointer: coarse)").matches && g === "hoop")) return; try { (g === "hoop" ? boxes.find((b) => !b.value) || boxes[0] : canvas).focus({ preventScroll: true }); } catch (e) { /* ok */ } };
-    function paper(off) { const on = !off && work.hidden; work.hidden = !on; if (on) { if (!work.firstChild) { const h = el("div", "wbpaper ppaper"); h.id = "padhost"; h.append(el("p", "ptag", "Work it out here. Nobody grades this.")); work.append(h); U.pad.mount(h); } } const b = card.querySelector(".pkpadb"); if (b) { b.textContent = on ? "Back to the court" : "Work it out"; b.setAttribute("aria-expanded", String(on)); } }
+    let x0 = [], bad0 = -1, redo0 = null, fixed = []; const clean = (v) => { const c = K0.one; let s = K0.map(String(v)).replace(/-/g, "−").replace(K0.ok, ""); if (g !== "key" && s.lastIndexOf("−") > 0) s = s[0] + s.slice(1).replace(/−/g, ""); const i = s.indexOf(c); if (i >= 0) s = s.slice(0, i + 1) + s.slice(i + 1).split(c).join(""); return s.slice(0, 9); };
+    const focusIn = () => { if (!root_.isConnected || (matchMedia && matchMedia("(pointer: coarse)").matches && g !== "field")) return; try { (g !== "field" ? boxes.find((b) => !b.value) || boxes[0] : canvas).focus({ preventScroll: true }); } catch (e) { /* ok */ } };
+    function paper(off) { const on = !off && work.hidden; work.hidden = !on; if (on) { if (!work.firstChild) { const h = el("div", "wbpaper ppaper"); h.id = "padhost"; h.append(el("p", "ptag", "Work it out here. Nobody grades this.")); work.append(h); U.pad.mount(h); } } const b = card.querySelector(".pkpadb"); if (b) { b.textContent = on ? K0.back : "Work it out"; b.setAttribute("aria-expanded", String(on)); } }
 
     /* ---------- the field: send the runners ---------- */
     function tiles() { const f = card.querySelector("#pktiles"); if (!f) return; [...f.children].forEach((b, i) => { b.classList.toggle("on", i === sel); b.classList.toggle("set", !!placed[i]); b.setAttribute("aria-pressed", String(i === sel)); b.lastChild.textContent = t.names[i] + "′ " + (placed[i] ? R.pt(placed[i]) : "(  ,  )"); }); const go = card.querySelector(".pkgo"); if (go) go.classList.toggle("off", placed.some((p) => !p)); }
@@ -123,10 +137,10 @@ export function mountPark(U, m) {
 
     /* ---------- Shoot, or Run the play ---------- */
     async function fire(err, go) {
-        if (busy || dead || S.done) return; const r = t.g === "hoop" ? boxes.map((b) => b.value).join() : placed.map((p) => (p ? p.join() : "")).join(" ").trim(), lv0 = (S.cl[S.std[S.ks.indexOf(t.k)]] || {}).lv || 1, a = R.answer(S, r, new Date().toISOString().slice(0, 10));
+        if (busy || dead || S.done) return; const r = t.g !== "field" ? boxes.map((b) => b.value).join() : placed.map((p) => (p ? p.join() : "")).join(" ").trim(), lv0 = (S.cl[S.std[S.ks.indexOf(t.k)]] || {}).lv || 1, a = R.answer(S, r, new Date().toISOString().slice(0, 10));
         if (a.nudge) { err.textContent = a.say; err.hidden = false; U.sfx("tap"); focusIn(); return; }
-        x0 = boxes.map((b) => b.value); bad0 = a.bad == null ? boxes.length - 1 : a.bad; keep(); if (a.first) { try { U.answered(a.i, a.ok, { first: true, lv: a.lv }); } catch (e) { console.error(e); } } if (U.send) U.send(); busy = true; point(null); paper(true); go.disabled = true; card.classList.add("off"); const my = turn;
-        try { if (t.g === "hoop") await shoot(a); else await run(a); } catch (e) { console.error(e); } if (dead || (my !== turn && stage)) { if (dead) return; } card.classList.remove("off"); hurry = 1; if (!a.ok && !a.shown) { if (a.at) sel = Math.max(0, a.at.findIndex((x) => !x)); fixed = a.at || []; ask(true); return; } over(a, lv0);
+        x0 = boxes.map((b) => b.value); bad0 = a.bad == null ? boxes.length - 1 : a.bad; redo0 = a.redo || null; keep(); if (a.first) { try { U.answered(a.i, a.ok, { first: true, lv: a.lv }); } catch (e) { console.error(e); } } if (U.send) U.send(); busy = true; point(null); paper(true); go.disabled = true; card.classList.add("off"); const my = turn;
+        try { if (show) { if (stage) await show.act(a, typedMore(t, x0)); } else if (t.g === "hoop") await shoot(a); else await run(a); } catch (e) { console.error(e); } if (dead || (my !== turn && stage)) { if (dead) return; } card.classList.remove("off"); hurry = 1; if (!a.ok && !a.shown) { if (a.at) sel = Math.max(0, a.at.findIndex((x) => !x)); fixed = a.at || []; ask(true); return; } over(a, lv0);
     }
     /** What they typed, as a number. */
     const typed = () => { const v = R.read(x0[x0.length - 1]); return v ? v.v : 0; };
@@ -179,7 +193,7 @@ export function mountPark(U, m) {
     /* ---------- how it went ---------- */
     function over(a, lv0) {
         busy = false; chips(); const ok = a.ok, first = ok && a.first, box = el("div", "pkover " + (ok ? "good" : "show")), lv = (S.cl[S.std[a.i]] || {}).lv || 1, set5 = S.set.length >= R.SET, n = S.set.filter((x) => x === 2).length;
-        box.append(el("h2", null, ok ? (t.g === "hoop" ? (t.who && !t.via ? "Right on target!" : "Swish!") : "Goal!") : "Here's how it works")); if (!ok) box.append(word("p", "pkwas", a.say.replace(/ (Work out|Check) [^.]* again\.$/, ""))); t.how.forEach((h) => box.append(word("p", "pkhow", h)));
+        box.append(el("h2", null, ok ? ({ pace: "Right beside them!", key: t.tape ? "Taped!" : "Painted!", field: "Goal!" }[t.g] || (t.who && !t.via ? "Right on target!" : "Swish!")) : "Here's how it works")); if (!ok) box.append(word("p", "pkwas", a.say.replace(/ (Work out|Check) [^.]* again\.$/, ""))); t.how.forEach((h) => box.append(word("p", "pkhow", h)));
         box.append(el("p", "pknote", first ? (lv > lv0 ? "You moved up to level " + lv + "." : S.st > 1 ? S.st + " in a row on the first try." : "Right on the first try.") : ok ? "Got it on the second try. You'll see one more like it, with new numbers." : "Nothing is taken away. You'll get one like it with new numbers.")); if (set5) box.append(el("p", "pkset", "That's " + R.SET + ". " + n + " of " + R.SET + " on the first try."));
         const go = btn("pbtn go pkgo", set5 ? "Play " + R.SET + " more" : "Next", () => { R.onward(S); keep(); ask(); }), foot = el("div", "pkfoot"), tool = el("div", "pktools"); if (set5) tool.append(btn("pkpadb", "I'm done", () => U.leave())); tool.append(go); foot.append(tool); const b = el("div", "pkbody"); b.append(box); card.replaceChildren(b, foot); root_.classList.add("end"); say((ok ? "Right. " : "Not this time. " + a.say + " ") + t.how.join(" ")); try { go.focus({ preventScroll: true }); } catch (e) { /* ok */ } if (first && S.st > 0 && S.st % 5 === 0 && U.confetti && !quiet) U.confetti(40);
     }
@@ -187,7 +201,7 @@ export function mountPark(U, m) {
     /* ---------- the first time here ---------- */
     function intro() { const c = el("section", "pkintro pkglass"), w = el("div"); c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "How to play " + D.t); w.append(el("h1", null, D.t), ...D.how.map((x) => el("p", null, x))); const b = btn("pbtn go", "Start", () => { U.store.set("seen", "1"); c.remove(); card.inert = false; U.sfx("start"); focusIn(); if (t && t.squad) squad(true); }); w.append(b); c.append(w); card.inert = true; root_.append(c); setTimeout(() => { try { b.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, 60); }
 
-    root_.classList.add("wait"); root_.append(view, bar, card, work, live); sound(); view.addEventListener("pointerdown", () => { if (busy) hurry = 4; }); view.append(el("p", "pkload", g === "hoop" ? "Walking out to the court…" : "Walking out to the field…"));
+    root_.classList.add("wait"); root_.append(view, bar, card, work, live); sound(); view.addEventListener("pointerdown", () => { if (busy) hurry = 4; }); view.append(el("p", "pkload", K0.walk));
     setTimeout(() => { if (dead) return; ask(); if (typeof ResizeObserver === "function") { ro = new ResizeObserver(() => fit()); ro.observe(root_); } if (!U.store.get("seen")) intro(); open(false).catch((e) => { console.error(e); }); }, 0);
     return { el: root_, state: () => ({ S }), view() {}, stop() { if (dead) return; dead = shut = true; cancelAnimationFrame(raf); if (ro) ro.disconnect(); jobs.clear(); keep(); if (stage) stage.end(); stage = null; if (U.pad) U.pad.clear(); if (U.RA && U.RA.stop) U.RA.stop(); }, _: { get t() { return t; }, get S() { return S; }, get busy() { return busy; }, get stage() { return stage; } } };
 }

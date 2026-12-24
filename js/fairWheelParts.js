@@ -1,4 +1,4 @@
-/* Mock-up only (Dec 24 2026, not hosted): what the big wheel, the carousel (wheel.js) and the ride corner (rides.js) share: striped canopies, lattice trusses, rows of bulbs, turning a kit any way,
+/* Anchor Board (Dec 24 2026, QUEUE 380): what the big wheel, the carousel (js/fairWheel.js) and the ride corner (js/fairRides.js) share: striped canopies, lattice trusses, rows of bulbs, turning a kit any way,
    how a student sits, the painted sea creatures to ride (dolphin, seahorse, turtle), the little boat, and the painted panels. Shapes only, each in its own frame; our own designs. */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=4";
@@ -61,7 +61,7 @@ export function tub(k, x, z, r = 15, y = 0) { k.b.put("stone", lathe([x, y, z], 
 
 /* ---------- students sitting: the seat's top is SEAT above the character's own ground ---------- */
 export const SEAT = 30;
-/** L: scene.js's life helper. Knees bent, feet flat on a floor 15 below the seat, or astride something (wide). */
+/** L: the picture tool's life helper (tools/hub/world-mock/fair/scene.js). Knees bent, feet flat on a floor 15 below the seat, or astride something (wide). */
 export const sit = (L, over = {}) => L.pose({ pos: [0, 0, 0], root: [0, 0, 0], spine: [3, 0, 0], neck: [-3, 0, 0], lFt: [5.6, 19.4, 15], rFt: [-5.6, 19.4, 15], lSh: [-30, 0, 9], rSh: [-30, 0, -9], lEl: [-34, 0, 0], rEl: [-34, 0, 0], ...over });
 export const astride = (L, over = {}) => sit(L, { lFt: [18.5, 15, 7], rFt: [-18.5, 15, 7], lSh: [-58, 0, -8], rSh: [-58, 0, 8], lEl: [-38, 0, 0], rEl: [-38, 0, 0], ...over });
 

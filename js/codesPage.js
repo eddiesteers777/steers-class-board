@@ -180,7 +180,7 @@ export async function mountCodes(opts = {}) {
     /* ---------- the doors (Dec 23): the switches live on the Remote, where the teacher is in class ---------- */
     function doorsLine() {
         const c = el("section", "cdWard"), ic = el("span", "cdArcIc"), t = el("div", "cdArcT"), a = el("a", "cdSee", "Open the Remote"); ic.innerHTML = svg("door"); a.href = "remote.html";
-        t.append(el("h2", null, "The lobby and its doors"), el("p", "cdSub", "Students start in the main lobby, with the week's board in front of them. Open or close the Arcade, My Path and the Wardrobe for each class from the Remote: tap Class, then Student hub."), a);
+        t.append(el("h2", null, "The lobby and its doors"), el("p", "cdSub", "Students start in the main lobby, with the week's board in front of them. Open or close the Arcade, Harbor Park, My Path and the Wardrobe for each class from the Remote: tap Class, then Student hub."), a);
         c.append(ic, t); return c;
     }
     /* ---------- Assign a dive (Dec 22): one standard for this period's Depth Finder ---------- */

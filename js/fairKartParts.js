@@ -1,4 +1,4 @@
-/* Mock-up only (Dec 24 2026, not hosted): the karts of Fairwinds' track (kart.js), our own design: a small varnished harbor launch on four fat tires. A boat's bow with a planked foredeck and a
+/* Anchor Board (Dec 24 2026, QUEUE 380): the karts of Fairwinds' track (js/fairKart.js), our own design: a small varnished harbor launch on four fat tires. A boat's bow with a planked foredeck and a
    rope bumper round it, a little ship's wheel, a padded seat, a boat-motor cover for the engine, a number on the bow, both sides and the back, a pennant on a whip aerial.
      kart(k, x, y, z, yaw, tint, number, pitch)  puts one into kit k: yaw in radians, facing the way L.kid(…, yaw) faces; tint: a name in WAYS; pitch: radians, nose up on a ramp
      DRIVE.straight / left / right               poses for its driver (L.kid at the same x, z, yaw): seated, both hands on the wheel, feet at the pedals

@@ -7,7 +7,7 @@
      { work: [{ id, t, ty, due (its due date, or how far along it is), dated (it is a date), late, go (the button's words), code (it needs the code from the board) }] still to do, soonest due first,
        path: null (their teacher isn't sending steps) | { hold (on hold), steps: [{ id, t, n, why, go, ready, done (turned in, and the next one isn't here yet) }] },
        stats: { lv, xp, coins, games, next: { t, pct } | null }, tokens: number | null (no Store yet), look, pet, hd, hn, au (what they wear on, hold and stand in from the Store), title,
-       me (what they have earned: js/hubLook.js earnedOf), shut (true: their teacher closed the Wardrobe), walk: null (their teacher has My Path closed right now, so the ferry isn't running) | { cls, lamps: { a standard: how many of its lamps are lit } },
+       me (what they have earned: js/hubLook.js earnedOf), shut (true: their teacher closed the Wardrobe), noPark (true: and Harbor Park), walk: null (their teacher has My Path closed right now, so the ferry isn't running) | { cls, lamps: { a standard: how many of its lamps are lit } },
        sea (false: this class has no My Path at all, so there is no ferry), live (words when a class game is on, for the town's boards) }
    place(id, you, tg) -> { tag, d, facts: [[name, words]], go: [[button, what to open]] }. What to open: ["item", id], ["step", id], ["view", "work" | "path" |
      "stats"], ["store"], ["studio", a tab of Make it yours, or a number: one part of the character], ["join"], ["room", "make" | "join"], ["walk"] (My Path, js/pathPage.js) or ["walk", "flat"] (as a list), ["lobby", a bay of js/townMap.js]
@@ -19,7 +19,7 @@ import { PARTS, earned, needText } from "./buddy.js?v=3";
 /** The places, in the order the drawer lists them. */
 export const PLACES = [["With your class", ["class", "duel"]], ["Your things", ["work", "path", "ferry", "stats"]], ["Wardrobe", ["me", "store", "style"]], ["Around town", ["town", "in", "lob-arcade"]]];
 /** The Wardrobe is closed: their teacher switched it off for their class (Students > Codes). */
-export const SHUT = "Your teacher closed the Wardrobe for now. It opens again when they say.", NOWALK = "The ferry isn't running today. Your teacher opens My Path when it's time.";
+export const SHUT = "Your teacher closed the Wardrobe for now. It opens again when they say.", NOWALK = "The ferry isn't running today. Your teacher opens My Path when it's time.", NOPARK = "Your teacher closed Harbor Park for now. It opens again when they say.";
 const LOBBY = /^lob-/;
 
 /** What this student could do next: the assignment due soonest, or their path's next step when nothing is assigned. null: all caught up. */
@@ -31,7 +31,7 @@ export function nextUp(you) {
 /** What the pet carries: "2 to do", "Next step", or nothing. */
 export const signOf = (you) => { const n = nextUp(you); return !n ? "" : n.id === "path" ? "Next step" : many(you.work.length) + " to do"; };
 /** What the 3D needs to paint their places (js/hall3d.js "you"). */
-export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, dated, go }) => ({ t, ty, due, dated, go })), n: you.work.length, hold: !!(you.path && you.path.hold), path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, hd: you.hd, hn: you.hn, au: you.au, title: you.title, me: you.me, walk: you.walk || null, sea: you.sea !== false, live: you.live || "", shut: !!you.shut, sign: signOf(you) };
+export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, dated, go }) => ({ t, ty, due, dated, go })), n: you.work.length, hold: !!(you.path && you.path.hold), path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, hd: you.hd, hn: you.hn, au: you.au, title: you.title, me: you.me, walk: you.walk || null, sea: you.sea !== false, noPark: !!you.noPark, live: you.live || "", shut: !!you.shut, sign: signOf(you) };
 /** "your pet", or the small light that leads a student who has none. */
 export const guide = (you) => (you && you.pet ? "your pet" : "the light");
 
@@ -56,7 +56,7 @@ export function place(id, you, tg = {}) {
     if (id === "duel") return { tag: "Challenge", d: "Start a Fact Blitz room, 1v1 or a group of up to 6. Classmates in your class join with your code.", facts: [], go: [["Start a room", ["room", "make"]], ["Join with a code", ["room", "join"]]] };
     if (!you) return { tag: "", d: "", facts: [], go: [] };
     if (id === "ward") return { tag: "Wardrobe", d: you.shut ? SHUT : "Your character, the Store, and everything to try on.", facts: [], go: [] };
-    if (id === "town" || id === "out") return { tag: "Outside", d: you.sea === false ? "The Main Lobby and the Wardrobe." : "The Main Lobby, the Wardrobe, and the ferry to My Path.", facts: [], go: [] }; if (id === "in") return { tag: "Arcade", d: "Every game, the leaderboard, and your work.", facts: [], go: [] };   // open doors: you walk through them
+    if (id === "town" || id === "out") return { tag: "Outside", d: you.sea === false ? "The Main Lobby, the Wardrobe, and Harbor Park." : "The Main Lobby, the Wardrobe, Harbor Park, and the ferry to My Path.", facts: [], go: [] }; if (id === "in") return { tag: "Arcade", d: "Every game, the leaderboard, and your work.", facts: [], go: [] };   // open doors: you walk through them
     if (LOBBY.test(id)) return { tag: "Main Lobby", d: "The week's board, My work, and a door to every place in town.", facts: [], go: [["Go in", ["lobby", id.slice(4)]]] };
     if (id === "ferry") {
         if (!you.walk) return { tag: "My Path", d: NOWALK, facts: [], go: [] }; const n = Object.values(you.walk.lamps || {}).reduce((s, x) => s + (+x || 0), 0);

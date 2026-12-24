@@ -110,6 +110,8 @@ export const stop = (id) => ALL.find((s) => s.id === id) || ROOMS.town.stops.fin
 export const isCab = (s) => s.kind === "cab";
 /** The games (and not the machine for two). */
 export const isGame = (s) => isCab(s) && !s.duo;
+/** A game's stand out in Harbor Park (js/parkMap.js PLAY): stepped up to like a machine, with the same words and the same Play. */
+export const isPlay = (s) => s.kind === "pitch";
 export const facing = (yaw) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)];
 /** The room a place is in, or undefined out in the hall. */
 export const bayAt = (x, z) => (x < X + WALL / 2 ? undefined : BAYS.find((b) => z > b.z0 - 8 && z < b.z1 + 8));

@@ -237,6 +237,7 @@ let nm = "";
     assert.deepEqual(left.runs, [], "all three rounds were sent in one save");
     const xpAfter = await xpPill(page), want = K.arcadeXp(7 + 2, 6, 15, 0).xp;   // golf 7 and Balance Bridge practice 2 at 5 XP, one-step equations 6 at 1 XP
     assert.equal(xpAfter, 260 + want, "XP " + xpAfter);
+    await page.waitForSelector(".cel", { timeout: 15000 }); await closeCards(page);   // that XP brings new gear: its card is closed as a student would
     await door(page, "Arcade"); await page.waitForSelector(".ar-cab-drop"); await page.click(".ar-cab-drop .ar-play"); await page.waitForSelector(".bd-pick");
     assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: 64");
     assert.equal(await page.textContent(".bd-mode:has-text('Safe Grid') .bd-bestline"), "Best: 23 safe squares in a row");
@@ -502,7 +503,7 @@ let nm = "";
     await page.waitForSelector("text=Make your code");
     const keys = async (t) => { for (const d of t) await page.locator(".hb-key", { hasText: new RegExp("^" + d + "$") }).click(); };
     await keys("2580"); await page.waitForSelector("text=Type your code again"); await keys("2580");
-    await page.waitForSelector(".hb-home"); await closeCards(page);
+    await page.waitForSelector(".lb.ready"); await closeCards(page);
     const profPath = "teacher/" + UID + "/profiles/1st", before = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
     await door(page, "Arcade"); await page.waitForSelector(".ar-cab-drop");
     await page.click(".ar-cab-drop .ar-play"); await pick(page, "Division", "Number Merge"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-mgrid");

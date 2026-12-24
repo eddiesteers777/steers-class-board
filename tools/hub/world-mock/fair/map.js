@@ -4,7 +4,7 @@ import { TRACK } from "/js/fairKart.js?v=1";
 import { HOLES } from "/js/fairPutt.js?v=1";
 import { SLIDE, SWINGS } from "/js/fairRides.js?v=1";
 import { toTown, TOWNSTOP } from "/js/fairFar.js?v=1";
-import * as M from "/js/townMap.js?v=3";
+import * as M from "/js/townMap.js?v=5";
 import { mapFor } from "/js/pathMap.js?v=4";
 const VIEW = new URLSearchParams(location.search).get("view") || "fair", W = 1600, H = 900, NAVY = "#081B45", AMBER = "#F2B33D", CORAL = "#E0604A", TEAL = "#3E9C93", CREAM = "#FFF3DA", STONE = "#EFE8D8", STONED = "#D3C8B1", WOOD = "#B58C62", r1 = (n) => Math.round(n * 10) / 10, TAU = Math.PI * 2;
 await Promise.all(['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"'].map((x) => document.fonts.load(x, "A")));

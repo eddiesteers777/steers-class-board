@@ -1,8 +1,8 @@
-/* Mock-up only (Dec 24 2026). Eddie: "make the way you get to it a zip line". Two lines side by side between the end of the town's seaside walk and the fair's pier: one flies out, one flies home. Each end is the
+/* Anchor Board (Dec 24 2026, QUEUE 380). Eddie: "make the way you get to it a zip line". Two lines side by side between the end of the town's seaside walk and the fair's pier: one flies out, one flies home. Each end is the
    same station: a tower you launch from, and beside it the deck the other line lands on. Riders sit in a swing seat with a strap across, so nobody hangs by their hands.
    station(uv, o) -> kit in its own frame: 0, 0 is its middle on the ground, +z points at the other station. o: { base (how far its posts go down), long (draw the lines too, that many units to the other end) }.
    line(way, u) -> [x, y, z] on the fair's map: way "out" (town to fair) or "home", u 0 at the launch to 1 at the landing. rider(k, way, u, col): the trolley, ropes and seat there; it returns where the student sits.
-   In the fair (scene.js) this is one more piece; town.mjs puts the same station in the real town. */
+   js/fairWorld.js puts it on the island, and the town (js/town3d.js) has the same station at the end of its seaside walk while the fair is open. */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring } from "./coastSkin.js?v=4";
 import { kit, into, signArt, pic, post, worn, dice, bulbs, timber, flagpole, bunting, CEDAR, POST, ROPE, IRON, BRASS, WARM, CREAM, WHITE, NAVY } from "./townKit.js?v=3";

@@ -17,9 +17,9 @@ import { makeCrowd, jog } from "./crowd3d.js?v=3";
 import { AURA, BIT } from "./buddy3d.js?v=4";
 import { has3d } from "./pets3d.js?v=4";
 import { gather, coat, apart, softs, holding, onThem, LIFT } from "./hallCrew.js?v=5";
-import { makeDoors } from "./hallDoors.js?v=8";
-import { makeStage, makePane, STEP } from "./wardStage.js?v=12";
-import { W, GLASS } from "./hallStops.js?v=9";
+import { makeDoors } from "./hallDoors.js?v=10";
+import { makeStage, makePane, STEP } from "./wardStage.js?v=14";
+import { W, GLASS } from "./hallStops.js?v=11";
 const { D2R, TAU, WORLD, rgb, plate, turned, smooth, clamp } = G, ST = W.STAGE, S = W.S;
 
 /** How finely each is made: up close (wings are a lot of feathers, so a little less), on the stage, and in the mirror. PARTS: room for every moving part of a pet, a crown and a balloon, so nothing they pick needs a new shader. */

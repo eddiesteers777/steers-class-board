@@ -1,5 +1,5 @@
-/* Mock-up only (Dec 24 2026, not hosted): what the mini golf course (putt.js) is made of. Exact outlines first (plain numbers, no pictures), then the makers: felt, rails, cups, flags,
-   and one landmark for each hole. Every hole is made in its own frame: the lane's middle is x = 0, its tee end is z = 0, the ball goes toward +z; putt.js says where it stands and how far it is turned. */
+/* Anchor Board (Dec 24 2026, QUEUE 380): what the mini golf course (js/fairPutt.js) is made of. Exact outlines first (plain numbers, no pictures), then the makers: felt, rails, cups, flags,
+   and one landmark for each hole. Every hole is made in its own frame: the lane's middle is x = 0, its tee end is z = 0, the ball goes toward +z; js/fairPutt.js says where it stands and how far it is turned. */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=4";
 import { kit, into, pic, timber, lantern, bent, sag, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, IRON, WARM, CREAM, CEDAR, POST, ROPE, worn, FT } from "./townKit.js?v=3";

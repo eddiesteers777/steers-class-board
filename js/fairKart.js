@@ -1,5 +1,5 @@
-/* Mock-up only (Dec 24 2026, not hosted): the kart track of Fairwinds, "Crosstide". One closed road that crosses over itself: from the start line past the pit, round the south sweeper, up a timber
-   trestle and over a steel span (the start road runs under it), down to the north-east corner, along the top, a hairpin, two bends and back under the bridge. The karts are kartParts.js.
+/* Anchor Board (Dec 24 2026, QUEUE 380): the kart track of Fairwinds, "Crosstide". One closed road that crosses over itself: from the start line past the pit, round the south sweeper, up a timber
+   trestle and over a steel span (the start road runs under it), down to the north-east corner, along the top, a hairpin, two bends and back under the bridge. The karts are js/fairKartParts.js.
      TRACK  { at(t) -> [x, y, z] the middle of the road, dir(t) -> [dx, dz], length, half, along(d) -> t (d units past the start line, measured along the middle), start,
               up(t) how high above the ground, pitch(t) radians, place(t, a) -> [x, y, z] a units left of the middle (minus: right) }     t: 0 to 1 once round, in driving direction
    Everything (surface, lines, curbs, barriers, bridge) follows that curve: change CP and it all moves. Sizes: a real rental track is 16 to 25 feet wide, about 3.5 karts; ours is 180 wide for karts 69 wide. */
@@ -7,7 +7,7 @@ import * as G from "./shape3d.js?v=2";
 import * as Buddy from "./buddy.js?v=3";
 import { flat, tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=4";
 import { kit, into, wall, lapped, pic, wpic, signArt, flagpole, bunting, post, sag, worn, dice, bulbs, timber, bent, lantern, STONE, SAND, NAVY, IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, WHITE, FT } from "./townKit.js?v=3";
-import { steps } from "./parkCourts.js?v=3";
+import { steps } from "./parkCourts.js?v=5";
 import { rowboat } from "./coastWalk.js?v=6";
 import { boulder } from "./coastTower.js?v=6";
 import { kart, DRIVE, helmet, helmetAt, numberArt, tire, WAYS } from "./fairKartParts.js?v=1";
