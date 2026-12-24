@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Mock-up only (never hosted): the fair island, for pictures (shoot.mjs). ?dpr=2 sharper; ?only=kart one place; ?dusk the lights on; ?plants=low. -->
+<html lang="en"><head><meta charset="utf-8"><title>Fair island mock</title>
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("fonts/bricolage.woff2") format("woff2");font-weight:200 800}
+@font-face{font-family:"Instrument Sans";src:url("fonts/instrument.woff2") format("woff2");font-weight:400 700}
+html,body{margin:0;height:100%;background:#081B45;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+await Promise.all(['800 40px "Bricolage Grotesque"', '700 30px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"'].map((x) => document.fonts.load(x, "A")));
+const q = new URLSearchParams(location.search), t0 = performance.now();
+try {
+    const { buildFair } = await import("./scene.js");
+    window.fair = await buildFair(document.getElementById("c"), { dpr: +(q.get("dpr") || 1), w: innerWidth, h: innerHeight, only: q.get("only"), dusk: q.has("dusk"), plants: q.get("plants"), empty: q.has("empty") });
+    window.built = Math.round(performance.now() - t0); document.body.classList.add("ready");
+} catch (e) { window.failed = String((e && e.stack) || e); console.error(window.failed); document.body.classList.add("ready"); }
+</script></body></html>

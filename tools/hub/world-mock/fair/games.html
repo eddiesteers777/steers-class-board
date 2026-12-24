@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Mock-up only (Dec 24 2026, never hosted): a game at each place on the fair island as a student could see it (games.js), for pictures (games.mjs). ?game=bank&st=ask -->
+<html lang="en"><head><meta charset="utf-8"><title>Fair games mock</title>
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("fonts/bricolage.woff2") format("woff2");font-weight:200 800}
+@font-face{font-family:"Instrument Sans";src:url("fonts/instrument.woff2") format("woff2");font-weight:400 700}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#081B45;overflow:hidden;font-family:"Instrument Sans",sans-serif;color:#fff}b{font-weight:700}
+#c{display:none}#shot,#over,#ui{position:absolute;inset:0;width:100vw;height:100vh}#shot{object-fit:fill}
+.lb{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:800 17px "Bricolage Grotesque";text-align:center}.tick{color:#fff;font-size:15px;text-shadow:0 1px 3px #06122F,0 0 6px #06122F}
+.sky,.amb,.red,.note{padding:4px 10px;border-radius:9px;box-shadow:0 3px 10px rgba(4,12,34,.45)}.sky{background:#CFE9FF;color:#081B45}.amb{background:#F2B33D;color:#081B45}.red{background:#FF6B5E;color:#2A0806}.note{background:rgba(8,27,69,.94);font:700 15px "Instrument Sans"}
+.card{position:absolute;background:rgba(8,27,69,.94);border:1px solid rgba(185,211,238,.30);border-radius:18px;box-shadow:0 14px 34px rgba(4,12,34,.5)}
+.where{left:18px;top:16px;display:flex;align-items:center;gap:11px;padding:8px 16px 8px 9px}.where img{width:38px;height:38px;border-radius:9px}.where b{display:block;font:800 21px/1.1 "Bricolage Grotesque"}.where span{font-size:14px;color:#B9D3EE}
+.prog{right:18px;top:16px;display:flex;align-items:center;gap:14px;padding:0 0 0 18px;height:52px;font-weight:700;font-size:16px}.prog i{font-style:normal;color:#F2B33D}.prog u{text-decoration:none;background:rgba(185,211,238,.16);height:52px;display:flex;align-items:center;padding:0 18px;border-radius:0 17px 17px 0;border-left:1px solid rgba(185,211,238,.25)}
+.task{left:18px;bottom:18px;width:610px;padding:18px 22px 19px}.task p{margin:0;font-size:23px;line-height:1.3;font-weight:500}.task p b{color:#FFD27A}.task p .n{font:800 34px/1 "Bricolage Grotesque"}.task small{display:block;margin-top:7px;font-size:17.5px;line-height:1.35;color:#CFE0F3}
+.pad{right:18px;bottom:18px;width:300px;padding:14px}.f{display:flex;gap:8px}.f label{flex:1;font-size:14.5px;color:#CFE0F3;font-weight:600}.f span{display:flex;align-items:baseline;justify-content:center;gap:4px;margin-top:5px;height:50px;border-radius:12px;background:#fff;color:#081B45;font:800 29px/50px "Bricolage Grotesque";border:3px solid #F2B33D;line-height:44px}.f span i{font:700 15px "Instrument Sans";color:#4A5E86}
+.k{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}.k b{height:37px;border-radius:10px;background:rgba(185,211,238,.17);display:grid;place-items:center;font:700 19px "Instrument Sans"}
+.go{margin-top:11px;height:52px;border-radius:13px;background:linear-gradient(#FFC95F,#F2A92E);color:#081B45;display:grid;place-items:center;font:800 21px "Bricolage Grotesque";box-shadow:0 3px 0 #B9781A}
+.end{left:18px;bottom:18px;width:700px;padding:19px 24px 20px;border-width:2px}.end.right{border-color:#46D08A}.end.wrong{border-color:#FF9C7A}.end h2{margin:0 0 6px;font:800 34px/1.1 "Bricolage Grotesque"}.right h2{color:#6FE3A8}.wrong h2{color:#FFB199}.end p{margin:0;font-size:20px;line-height:1.36}.end p b{color:#FFD27A}.end .r{margin-top:11px;font:800 24px/1.25 "Bricolage Grotesque"}.wrong .r{color:#CFE9FF}
+.side{right:18px;bottom:18px;width:300px;padding:14px 16px;text-align:center;font-size:16px;line-height:1.35}.side b.x{display:block;font:800 30px "Bricolage Grotesque";color:#F2B33D}.graph{right:18px;top:82px;width:300px;padding:10px 12px 6px}.graph h4{margin:0 0 2px;font:700 14px "Instrument Sans";color:#CFE0F3}
+.picks{display:flex;gap:9px;justify-content:center;margin-top:3px}.picks b{flex:1;height:60px;border-radius:14px;background:#fff;color:#081B45;border:3px solid #F2B33D;display:grid;place-items:center;font:800 31px "Bricolage Grotesque"}.side .picks,.graph+.side .picks{margin:0 0 10px}
+</style></head>
+<body><canvas id="c"></canvas><img id="shot" alt=""><div id="over"></div><div id="ui"></div>
+<script type="module">
+const $ = (i) => document.getElementById(i), W = innerWidth, H = innerHeight, q = new URLSearchParams(location.search), id = q.get("game"), st = q.get("st") || "ask";
+await Promise.all(['800 40px "Bricolage Grotesque"', '700 30px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"'].map((x) => document.fonts.load(x, "A")));
+try {
+    const { GAMES, piece } = await import("./games.js"), { NUM } = await import("./numbers.js"), { buildFair } = await import("./scene.js"), g = GAMES[id], u = g.ui(st), num = (n) => String(n).replace("-", "−");
+    const fair = await buildFair($("c"), { dpr: devicePixelRatio, w: W, h: H, more: { game: piece(id, st) }, plants: q.get("plants"), quiet: id });
+    fair.view(g.view); $("shot").src = $("c").toDataURL("image/jpeg", 0.94); await $("shot").decode();
+    $("over").innerHTML = g.labels(st).map((l) => { const p = fair.project(l.at); return `<div class="lb ${l.k}" style="left:${p[0] + (l.dx || 0)}px;top:${p[1] + (l.dy || 0)}px">${l.t}</div>`; }).join("");
+    /** The student's graph: distance over time, straight pieces between the times. */
+    const graph = (d) => { const T = NUM.graph.times, x = (t) => 32 + t * 19.6, y = (m) => 154 - m * 2.9; let s = ""; for (const t of [0, 2, 4, 6, 8, 10, 12]) s += `<path d="M${x(t)},${y(0)}V${y(48)}" stroke="#ffffff22"/><text x="${x(t)}" y="170" fill="#CFE0F3" font-size="12" text-anchor="middle">${t}</text>`; for (const m of [0, 12, 24, 36, 48]) s += `<path d="M${x(0)},${y(m)}H${x(12)}" stroke="#ffffff22"/><text x="26" y="${y(m) + 4}" fill="#CFE0F3" font-size="12" text-anchor="end">${m}</text>`;
+        s += `<path d="M${T.map((t, i) => x(t) + "," + y(d[i])).join("L")}" fill="none" stroke="${st === "wrong" ? "#FF8A7A" : "#F2B33D"}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`; T.forEach((t, i) => { s += `<circle cx="${x(t)}" cy="${y(d[i])}" r="6" fill="#fff" stroke="#081B45" stroke-width="2"/>`; }); return `<div class="card graph"><h4>Meters along the track</h4><svg width="274" height="188" viewBox="0 0 274 188">${s}<text x="150" y="186" fill="#CFE0F3" font-size="12" text-anchor="middle" font-weight="700">Seconds</text></svg></div>`; };
+    const picks = (a) => `<div class="picks">${a.map((n) => `<b>${num(n)}</b>`).join("")}</div>`;
+    $("ui").innerHTML = `<div class="card where"><img src="/favicon.svg" alt=""><div><b>${g.title}</b><span>${g.place} · Avery</span></div></div><div class="card prog"><span>${g.step}</span><i>${st === "right" ? "+20 XP" : "120 XP"}</i><u>Back to the fair</u></div>` + (g.graph ? graph(u.line) : "") +
+        (u.end ? `<div class="card end ${st}"><h2>${u.end[0]}</h2><p>${u.end[1]}</p><div class="r">${u.end[2]}</div></div><div class="card side">${u.picks ? picks(u.picks) : ""}${st === "right" ? '<b class="x">+20 XP</b>Next one has new numbers' : "<b>No points lost.</b><br>Try one like it with new numbers."}<div class="go">${st === "right" ? "Next" : "Try another"}</div></div>`
+            : `<div class="card task"><p>${u.task}</p>${u.sub ? `<small>${u.sub}</small>` : ""}</div><div class="card pad">${u.fields ? `<div class="f">${u.fields.map(([a, b, c]) => `<label>${a}<span>${b}<i>${c}</i></span></label>`).join("")}</div>` : ""}${u.picks ? `<div class="f"><label>Your three ducks</label></div>${picks(u.picks)}` : ""}${u.pad ? `<div class="k">${u.pad.map((x) => `<b>${x}</b>`).join("")}</div>` : ""}<div class="go">${u.go}</div></div>`);
+    window.done = true; document.body.classList.add("ready");
+} catch (e) { window.failed = String((e && e.stack) || e); console.error(window.failed); document.body.classList.add("ready"); }
+</script></body></html>
