@@ -1,0 +1,130 @@
+/* ==========================================
+   Anchor Board — the map of Harbor Park (Dec 24 2026, QUEUE 375): six places to play behind the Main Lobby, on the far side of the island from the dock. Eddie: "a soccer
+   field and basketball court ... on the opposite side of the dock", then sand volleyball, tennis, baseball and a track. Every number they share is here, once, and only here:
+     the ground       LAND, joined(): the back of the island. js/townMap.js landD() has it, so the shore, the sand, the grass and what can be walked on all agree.
+     the ways in      LANES: one down each side of the lobby, behind a tall fence, so nothing in the park is ever drawn while they stand on the square.
+     the places       PLACES: where each one's middle is, how far it is turned, and the ground it takes up. js/parkPlace.js and js/parkCourts.js build each on its own map.
+     what stops you   WALLS and POSTS: fences, nets, benches, goals.
+   Numbers only: tools/hub/park-map.test.mjs runs this in node. It is the town's own map (js/townMap.js): 0, 0 is the middle of the lobby's front, x east, z south to the
+   harbor, so the park is where z is far under 0. A student stands 97 tall. (js/parkMath.js, js/parkPlace.js and js/parkPlay.js are the park's games.)
+========================================== */
+const TAU = Math.PI * 2, D2R = Math.PI / 180;
+
+/* ---------- the ground ---------- */
+/** The back of the island: a rounded block, joined to the town's. */
+export const LAND = { x: 15, z: -1292, hx: 1875, hz: 1443, r: 340 };
+const block = (B, x, z) => { const a = Math.abs(x - B.x) - (B.hx - B.r), b = Math.abs(z - B.z) - (B.hz - B.r); return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - B.r; };
+/** How far (x, z) is from the shore of both together, when it is d from the town's own (under 0: on land). Where the two shores meet, the corner is filled in with sand. */
+export function joined(d, x, z) { const c = block(LAND, x, z), h = Math.max(0, 150 - Math.abs(d - c)); return Math.min(d, c) - (h * h) / 600; }
+/** North of these lines the ground is the park's and has shadows of its own (js/parkLight.js): behind the game rooms, behind the lobby, behind the Wardrobe. The sun is low and stands behind the town,
+    so with the town's one map of shadows every court would lie in the shade of a building. The three lines meet at the lanes' tall fences, x −SIDE_X and SIDE_X. */
+export const SIDE_X = 760, LINE = { west: -618, mid: -1030, east: -124 };
+export const inPark = (x, z) => z < (x < -SIDE_X ? LINE.west : x > SIDE_X ? LINE.east : LINE.mid);
+
+/* ---------- the ways ---------- */
+/** One down each side of the lobby (side: -1 west, 1 east). x: its middle, w: half as wide. mouth: where it leaves the square. fence, end: how far out the tall fence beside it stands, and where it meets the building in front. */
+export const LANES = [-1, 1].map((side) => ({ side, x: side * 694, w: 50, z0: -1030, z1: -300, mouth: -344, fence: side * 760, end: side < 0 ? -154 : -96 }));
+export const FENCE = { high: 128, thick: 8, z0: -1020 };
+/** Paved, as boxes { x0, x1, z0, z1 }: the walk behind the lobby, and the one between the field and the court to the lookout. */
+export const WALKS = [{ x0: -790, x1: 1300, z0: -1120, z1: -1030 }, { x0: 24, x1: 138, z0: -2512, z1: -1120 }], LOOKOUT = { x: 81, z: -2572, r: 92 }, GATE = { x: 81, z: -1140, hw: 78 };
+/** The park's own map board, on the walk behind the lobby, read from the north. */
+export const BOARD = { x: -60, z: -1000, yaw: 0 };
+
+/* ---------- the places. Each is built round its own 0, 0 (its middle; baseball: home plate) and then turned yaw degrees and moved to x, z ---------- */
+/** Units to a real meter or foot: every line keeps its sport's real shape at one scale. What a student stands next to (nets, bases, posts) is the students' size: BODY to a meter. */
+export const SCALE = { soccer: 85, hoops: 60, volley: 48, tennis: 9.5, baseball: 3.85, track: 50 }, BODY = 60, BODY_FT = 60 * 0.3048;
+/** The real sizes, in each sport's own units. */
+export const REAL = {
+    volley: { unit: "m", long: 16, wide: 8, net: 8.5, netTall: 1, netTop: 2.24, post: 0.85 },                                // beach volleyball
+    tennis: { unit: "ft", long: 78, wide: 36, singles: 27, service: 21, post: 3, netMid: 3, netEnd: 3.5 },                   // doubles, with the singles lines
+    baseball: { unit: "ft", base: 90, pitch: 60.5, mound: 9, moundAt: 59, moundTall: 10 / 12, arc: 95, grass: 3, round: 13, box: [4, 6] },   // arc: the dirt, from the pitcher's plate; grass: how far inside the base lines it starts; round: the dirt at each base
+    track: { unit: "m", lane: 1.22, long: 100 }, hoops: { unit: "m", wide: 12, long: 20 },
+};
+/** Where this island's version is shorter than the real thing: the fence 200 ft from home, 25 m of the 100, 4 lanes. */
+export const SHORT = { fence: 200, run: 25, lanes: 4 };
+/** plot: the ground it takes up on its own map [x0, z0, x1, z1]; nothing grows there. ground: what it sounds like underfoot. */
+export const PLACES = [
+    { id: "soccer", t: "Soccer field", c: "#46D08A", x: -750, z: -1660, yaw: 0, plot: [-810, -471, 724, 471], ground: "grass", keep: [-700, -660, 700, -471] },
+    { id: "hoops", t: "Basketball court", c: "#FF9F4A", x: 550, z: -1805, yaw: 0, plot: [-404, -660, 404, 660], ground: "stone", keep: [404, -330, 570, 330] },
+    { id: "volley", t: "Sand volleyball", c: "#FFD98A", x: 1462, z: -1611, yaw: 0, plot: [-272, -464, 272, 464], ground: "sand", keep: [-312, -570, 298, -464] },
+    { id: "tennis", t: "Tennis court", c: "#E08A5C", x: -1220, z: -890, yaw: 90, plot: [-260, -440, 260, 440], ground: "stone", keep: null },
+    { id: "baseball", t: "Baseball diamond", c: "#8FC4FF", x: 900, z: -225, yaw: -90, plot: [-795, -795, 88, 105], ground: "grass", keep: null },
+    { id: "track", t: "Track", c: "#E2705C", x: -828, z: -2512, yaw: 0, plot: [-732, -137, 732, 137], ground: "stone", keep: [-732, -172, 732, -137] },
+];
+export const placeOf = (id) => PLACES.find((p) => p.id === id);
+const turn = (yaw) => { const s = Math.sin(yaw * D2R), c = Math.cos(yaw * D2R); return [Math.abs(s) < 1e-9 ? 0 : s, Math.abs(c) < 1e-9 ? 0 : c]; };
+/** A point of a place's own map on the town's. */
+export const from = (p, x, z) => { const [s, c] = turn(p.yaw); return [p.x + x * c + z * s, p.z - x * s + z * c]; };
+/** A box of a place's own map on the town's: { x0, x1, z0, z1 }. */
+export const boxOf = (p, [x0, z0, x1, z1]) => { const [a, b] = from(p, x0, z0), [c, d] = from(p, x1, z1); return { x0: Math.min(a, c), x1: Math.max(a, c), z0: Math.min(b, d), z1: Math.max(b, d) }; };
+export const PLOTS = PLACES.map((p) => ({ id: p.id, ground: p.ground, ...boxOf(p, p.plot) })), KEEPS = PLACES.filter((p) => p.keep).map((p) => boxOf(p, p.keep));
+
+/* ---------- sizes the builders and the walls below both need ---------- */
+const s0 = SCALE;
+export const FIELD = { hx: 8 * s0.soccer, hz: 5 * s0.soccer }, GOAL = { w: 300, h: 130, d: 88 }, COURT = { hx: 360, hz: 600, hoop: 480 };
+export const VOLLEY = { hw: (REAL.volley.wide / 2) * s0.volley, hl: (REAL.volley.long / 2) * s0.volley, post: (REAL.volley.wide / 2 + REAL.volley.post) * s0.volley };
+export const TENNIS = { hw: (REAL.tennis.wide / 2) * s0.tennis, hs: (REAL.tennis.singles / 2) * s0.tennis, hl: (REAL.tennis.long / 2) * s0.tennis, sv: REAL.tennis.service * s0.tennis, post: (REAL.tennis.wide / 2 + REAL.tennis.post) * s0.tennis, gap: 96 };   // gap: the way in through the low screen
+export const DIAMOND = { base: REAL.baseball.base * s0.baseball, pitch: REAL.baseball.pitch * s0.baseball, mound: REAL.baseball.mound * s0.baseball, top: REAL.baseball.moundTall * BODY_FT, arc: REAL.baseball.arc * s0.baseball, round: REAL.baseball.round * s0.baseball, plate: REAL.baseball.round * s0.baseball * 1.5, fence: SHORT.fence * s0.baseball };
+export const TRACK = { x0: -647, z0: -122, lane: REAL.track.lane * s0.track, run: SHORT.run * s0.track };   // the start line and the first lane's edge; runners go east, to the lookout
+
+/** Name signs: [place, x, z, yaw (all on its own map), wide, how high its middle is]. */
+export const SIGNS = [["soccer", 446, 500, 0, 190, 104], ["hoops", -232, 676, 0, 200, 104], ["volley", -170, 494, 0, 200, 104], ["tennis", 280, 372, 90, 130, 92], ["baseball", -778, -260, 90, 170, 92], ["track", 560, 158, 0, 130, 92]];
+/** Lamp posts along the ways, on the town's map; floodlights: [place, x, z, yaw] on its own. */
+export const LAMPS = [...LANES.flatMap((l) => [-520, -880].map((z) => [l.x + l.side * 40, z])), [-470, -1022], [-250, -1022], [180, -1022], [500, -1022], [1000, -1128], ...[-1290, -1440, -1900, -2130, -2360].map((z) => [2, z])];
+export const FLOODS = [["soccer", -650, -500, 52], ["soccer", 650, -500, -52], ["hoops", 446, -500, -60], ["hoops", 446, 500, -120]];
+
+/* ---------- what stops you. WALLS: boxes on the town's map; POSTS: [x, z, r] ---------- */
+const wall = (id, x0, z0, x1, z1) => { const b = boxOf(placeOf(id), [x0, z0, x1, z1]); return b; }, post = (id, x, z, r) => [...from(placeOf(id), x, z), r];
+export const WALLS = [
+    ...LANES.map((l) => ({ x0: l.fence - FENCE.thick, x1: l.fence + FENCE.thick, z0: FENCE.z0, z1: l.end })),
+    // soccer: the two goals from the net back to the posts, the boards along the far side with the benches behind them
+    wall("soccer", -FIELD.hx - GOAL.d - 4, -GOAL.w / 2 - 5, -FIELD.hx + 5, GOAL.w / 2 + 5), wall("soccer", FIELD.hx - 5, -GOAL.w / 2 - 5, FIELD.hx + GOAL.d + 4, GOAL.w / 2 + 5), wall("soccer", -644, -FIELD.hz - 48, 644, -FIELD.hz - 34), wall("soccer", -424, -652, 424, -FIELD.hz - 48),
+    // basketball: benches; sand volleyball: the net; tennis: the net and the screens at both ends
+    wall("soccer", -345, 440, -155, 497), wall("soccer", 155, 440, 345, 497), wall("hoops", -302, 620, -198, 648),
+    wall("hoops", 424, -322, 560, -18), wall("hoops", 424, 18, 560, 322), wall("volley", -VOLLEY.post, -6, VOLLEY.post, 6), wall("tennis", -TENNIS.post, -5, TENNIS.post, 5),
+    wall("tennis", -246, -434, 246, -422), wall("tennis", -252, -434, -240, -318), wall("tennis", 240, -434, 252, -318), wall("tennis", -246, 422, 246 - TENNIS.gap, 434), wall("tennis", -252, 318, -240, 434),
+    // baseball: the screens behind home, the two dugouts
+    wall("baseball", 74, -112, 86, 20), wall("baseball", -112, 78, 20, 90), wall("baseball", 28, -520, 84, -340), wall("baseball", -380, 48, -200, 100),
+];
+export const POSTS = [
+    ...[-1, 1].flatMap((s) => [post("hoops", 0, s * (COURT.hoop + 154), 26), post("volley", s * VOLLEY.post, 0, 12)]), post("volley", VOLLEY.post + 34, 0, 24), post("tennis", TENNIS.post + 26, 0, 24), post("tennis", TENNIS.post + 22, 218, 18),
+    post("baseball", 48, 48, 30), ...Array.from({ length: 57 }, (_, i) => { const a = (i / 56) * (TAU / 4), r = DIAMOND.fence + 6; return post("baseball", -Math.sin(a) * r, -Math.cos(a) * r, 13); }),
+    ...SIGNS.flatMap(([id, x, z, yaw, w]) => [1, -1].map((s) => { const a = (yaw * Math.PI) / 180, d = s * (w / 2 - 14); return post(id, x + Math.cos(a) * d, z - Math.sin(a) * d, 7); })), ...LAMPS.map(([x, z]) => [x, z, 11]), ...FLOODS.map(([id, x, z]) => post(id, x, z, 16)), [LOOKOUT.x, LOOKOUT.z - 64, 17], ...[1, 0, -1].map((s) => [BOARD.x + s * 50, BOARD.z, 17]),
+    ...[1, -1].map((s) => [GATE.x + s * GATE.hw, GATE.z, 20]), ...LANES.flatMap((l) => [1, -1].map((s) => [l.x + s * 56, l.mouth, 9])),
+];
+
+/* ---------- where you can walk ---------- */
+/** More open ground for js/townMap.js YARD: the lanes, the garden behind the lobby, the park, and the two places that reach south of it. */
+export const YARDS = [...LANES.map((l) => ({ x0: l.x - l.w, x1: l.x + l.w, z0: -1060, z1: -300 })), { x0: -744, x1: 744, z0: -1060, z1: -890 }, { x0: -1850, x1: 1880, z0: -2735, z1: -1030 }, { x0: -1652, x1: -772, z0: -1060, z1: -638 }, { x0: 776, x1: 1840, z0: -1060, z1: -145 }];
+/** On the town's map: which of the park's grounds is this, or null. */
+export const parkGround = (x, z) => { for (const q of WALKS) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) return "stone"; for (const l of LANES) if (Math.abs(x - l.x) < l.w && z > l.z0 && z < l.z1) return "stone"; if (Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z) < LOOKOUT.r) return "stone"; for (const q of PLOTS) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) return q.ground; return null; };
+/** Is this ground taken (a place, a way, the room kept beside one), or within p of it? Nothing grows there. */
+const near = (q, x, z, p) => x > q.x0 - p && x < q.x1 + p && z > q.z0 - p && z < q.z1 + p;
+export const taken = (x, z, p = 0) => PLOTS.some((q) => near(q, x, z, p)) || KEEPS.some((q) => near(q, x, z, p)) || WALKS.some((q) => near(q, x, z, p)) || LANES.some((l) => near({ x0: l.x - l.w, x1: l.x + l.w, z0: l.z0, z1: l.z1 }, x, z, p) || near({ x0: l.fence - 10, x1: l.fence + 10, z0: FENCE.z0, z1: l.end }, x, z, p)) || Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z) < LOOKOUT.r + p || Math.hypot(x - BOARD.x, z - BOARD.z) < 70 + p;
+
+/* ---------- what can be seen through the lanes ---------- */
+/** The lobby's walls and the two tall fences leave two gaps between the square and the park. From (x, z), what shows through them: [{ s0, s1 }], each a fan of straight looks (x goes s for every step of z). */
+const WALLX = 527, NEAR = -337, FAR = -847;
+export function gaps(x, z) {
+    const out = []; if (within(x, z) && z > FENCE.z0) return out;
+    for (const { side, end } of LANES) {
+        let a = -Infinity, b = Infinity; const keep = (at, lo, hi) => { const d = at - z; if (Math.abs(d) < 1) return; const p = (lo - x) / d, q = (hi - x) / d; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); }, X = side > 0 ? [WALLX, SIDE_X - 8] : [8 - SIDE_X, -WALLX];
+        for (const at of [NEAR, FAR]) keep(at, ...X); for (const at of [FENCE.z0, -344, ...(z > end ? [end] : [])]) if (side > 0) keep(at, -1e6, X[1]); else keep(at, X[0], 1e6); if (a < b) out.push({ s0: a, s1: b });
+    }
+    return out;
+}
+/** Does any part of the box { x0, x1, z0, z1 } (on the far side of the lanes) show through them? pad: how much more than that to count. */
+export const shows = (list, x, z, q, pad = 40) => list.some(({ s0, s1 }) => { let a = Infinity, b = -Infinity; for (const at of [q.z0, q.z1]) for (const s of [s0, s1]) { const p = x + s * (at - z); a = Math.min(a, p); b = Math.max(b, p); } return b > q.x0 - pad && a < q.x1 + pad; });
+/** From the square, what stands higher than the lanes' fences (palms, floodlights): all that shows between the lobby and the building beside it. */
+export function over(x, z) {
+    if (within(x, z)) return []; const at = (X, Z) => (X - x) / (Z - z);
+    return LANES.map(({ side, end }) => { const by = at(side * WALLX, NEAR), wall = z > end + 1 ? at(side * SIDE_X, end) : -side * 1e6; return side > 0 ? { s0: wall, s1: by } : { s0: by, s1: wall }; }).filter((q) => q.s0 < q.s1);
+}
+/** The same from the park, looking back at the town: past the lobby on either side, west of the Arcade and east of the Wardrobe. tall: what stands higher than the lanes' fences shows over them too. */
+export function openings(x, z, tall = false) {
+    if (tall && z > -400) return [{ s0: -1e6, s1: 1e6 }]; const out = tall ? [] : gaps(x, z), at = (X, Z) => (X - x) / (Z - z);
+    if (tall) { const past = [NEAR, ...(z < FAR - 1 ? [FAR] : [])], e = { s0: Math.max(...past.map((q) => at(WALLX, q))), s1: at(SIDE_X, -96) }, w = { s0: at(-SIDE_X, -154), s1: Math.min(...past.map((q) => at(-WALLX, q))) }; for (const q of [e, w]) if (q.s0 < q.s1) out.push(q); }
+    out.push({ s0: Math.max(at(1312, -96), at(1312, 436)), s1: 1e6 }, { s0: -1e6, s1: Math.min(at(-1968, -154), at(-1968, 494)) }); return out;
+}
+/** Standing in a lane, or north of the buildings: then the park is all round them. */
+export const within = (x, z) => z < LANES[0].mouth + 30 || inPark(x, z);

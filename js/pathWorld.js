@@ -12,12 +12,12 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { sheet } from "./hallKit.js?v=5";
-import { openCoast } from "./coast3d.js?v=10";
-import { bag, place, join } from "./coastSkin.js?v=2";
-import { gateway, WARM } from "./coastWalk.js?v=4";
-import { longOf, GATE } from "./coastMap.js?v=8";
-import { onWalk, HOME_R, WALK_W } from "./pathMap.js?v=2";
-import { plan, isle, way, fork, stones, sails, turfAt, waysAt } from "./pathLand.js?v=1";
+import { openCoast } from "./coast3d.js?v=11";
+import { bag, place, join } from "./coastSkin.js?v=3";
+import { gateway, WARM } from "./coastWalk.js?v=5";
+import { longOf, GATE } from "./coastMap.js?v=9";
+import { onWalk, HOME_R, WALK_W } from "./pathMap.js?v=3";
+import { plan, isle, way, fork, stones, sails, turfAt, waysAt } from "./pathLand.js?v=2";
 const { rgb, mul, turned, WORLD, TAU, D2R } = G;
 /** How close (to its shore) an island is shown in full, at each level of detail. */
 const FULL = [1050, 760, 460], FT = "'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif";

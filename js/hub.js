@@ -53,13 +53,13 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { SOLO } from "./soloGames.js?v=15";
-import { makeArcade } from "./hubArcade.js?v=56";
+import { SOLO } from "./soloGames.js?v=16";
+import { makeArcade } from "./hubArcade.js?v=57";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
-import { makeCrossing, endCrossing } from "./crossing.js?v=1";     // Dec 24: the ferry between the town and My Path
-import { makeLobby } from "./lobbyPage.js?v=1";     // Dec 23: the main lobby
+import { makeCrossing, endCrossing } from "./crossing.js?v=2";     // Dec 24: the ferry between the town and My Path
+import { makeLobby } from "./lobbyPage.js?v=2";     // Dec 23: the main lobby
 import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
@@ -489,7 +489,7 @@ function openStore(tab, fit) {
     if (S.store || S.studio || !S.tk || !dressOpen()) return;
     late3d(); S.fit = fit || null;
     const send = async (data) => {
-        if (DEMO) { const { demoStore } = await import("./hubDemo.js?v=9"); return demoStore(S.tk, data, Me.meFacts(S.me).lv); }   // made-up page: nothing leaves this Chromebook
+        if (DEMO) { const { demoStore } = await import("./hubDemo.js?v=10"); return demoStore(S.tk, data, Me.meFacts(S.me).lv); }   // made-up page: nothing leaves this Chromebook
         const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
         const r = await call(Object.assign({ s: sv.s }, data));
         if ((saved.get() || {}).s !== sv.s) throw { message: "Signed out." };
@@ -677,8 +677,8 @@ function walkCard(open) {
     row.append(go, list); t.append(row); if (S.mpMsg) { const m = el("p", "hb-walkmsg", S.mpMsg); m.setAttribute("role", "status"); t.append(m); }
     c.append(t); return c;
 }
-const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=3"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=20"), pathCss()]);
+const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=4"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=21"), pathCss()]);
 /** flat: as a list. over: the ferry's crossing that is on (js/crossing.js): they come in on it. */
 async function openMyPath(flat, over) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) { if (over) over.end(); return; }
@@ -734,7 +734,7 @@ function arcade() {
         },
         saved(r) { if (r && r.me) S.me = r.me; if (r && r.tk) gotTokens(r.tk); celebrate("Nice playing"); if (S.step === "home") draw(); },
         async board() {   // Dec 16: the leaderboards, read when the Arcade opens (op board; writes nothing)
-            if (DEMO) { const { demoBoard } = await import("./hubDemo.js?v=9"); return demoBoard(S.me, localDay()); }
+            if (DEMO) { const { demoBoard } = await import("./hubDemo.js?v=10"); return demoBoard(S.me, localDay()); }
             const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
             return call({ op: "board", s: sv.s, date: localDay() });   // their own day, for today's Fact Blitz
         },
@@ -899,7 +899,7 @@ async function signOut() {
 }
 async function start() {
     if (DEMO) {
-        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=9");
+        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=10");
         Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (q.has("off")) S.path = null;   // ?demo&off: a teacher who isn't sending steps
         if (q.has("wdoff")) S.wd = false;   // ?demo&wdoff: a teacher who closed the Wardrobe for this period
         if (q.has("walkoff")) S.mp = false;   // ?demo&walkoff: a teacher who turned My Path off for this period

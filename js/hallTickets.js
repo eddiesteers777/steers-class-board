@@ -4,7 +4,7 @@
    One long strip, one draw: its soft shadow, its shine in the floor, then the paper itself. Its shape is worked out again only while it feeds. */
 import * as G from "./shape3d.js?v=2";
 import { SLOT } from "./hallCabs.js?v=9";
-import { facing } from "./hallStops.js?v=7";
+import { facing } from "./hallStops.js?v=8";
 const { D2R, TAU, smooth, clamp, mixN } = G;
 
 /* One ticket is W wide and LEN long, bent in CUT places. FLAT: up to this many lie

@@ -21,15 +21,15 @@ import * as Buddy from "./buddy.js?v=3";
 import { makeStage } from "./stage3d.js?v=2";
 import { makeCrowd } from "./crowd3d.js?v=3";
 import { halos, sheet } from "./hallKit.js?v=5";
-import { makeLight, heaven3, AIR, SUNNY, SUN2, LAMPS } from "./coastLight.js?v=2";
-import { skins } from "./coastSkin.js?v=2";
-import { makeSea } from "./seaWater.js?v=1";
+import { makeLight, heaven3, AIR, SUNNY, SUN2, LAMPS } from "./coastLight.js?v=3";
+import { skins } from "./coastSkin.js?v=3";
+import { makeSea } from "./seaWater.js?v=2";
 import { makeLevel } from "./outLevel.js?v=1";
-import { mapFor } from "./pathMap.js?v=2";
-import { makeBoat } from "./ferryWake.js?v=1";
-import { skyline, lightland, posts } from "./rideFar.js?v=1";
-import { at, camera, LEAVE, CROSS, ARRIVE, TURN } from "./rideCourse.js?v=1";
-import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=1";
+import { mapFor } from "./pathMap.js?v=3";
+import { makeBoat } from "./ferryWake.js?v=2";
+import { skyline, lightland, posts } from "./rideFar.js?v=2";
+import { at, camera, LEAVE, CROSS, ARRIVE, TURN } from "./rideCourse.js?v=2";
+import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=2";
 const { rgb, mul, light, clamp } = G;
 
 /* ---------- once a day the whole ride, then it can be skipped ---------- */
@@ -46,7 +46,7 @@ const ICON = { skip: '<path d="M5 5l8 7-8 7zM17 5v14"/>', light: '<path d="M9 21
 const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
 /** The words and the button. o as openRide's. -> { box, wait(on), go(k), skip (the button) } */
 export function overlay(o, press) {
-    if (document.querySelector && !document.querySelector('link[href*="css/ride.css"],style[data-css="ride"]')) { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("../css/ride.css?v=1", import.meta.url).href; document.head.append(l); }
+    if (document.querySelector && !document.querySelector('link[href*="css/ride.css"],style[data-css="ride"]')) { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("../css/ride.css?v=2", import.meta.url).href; document.head.append(l); }
     const out = o.way !== "home", box = el("div", "rd-ui"), card = el("div", "rd-card"), top = el("div", "rd-kick", out ? "Next stop" : "Ferry home"), name = el("div", "rd-name"), way = el("div", "rd-way"), dot = el("i", "rd-dot"), note = el("div", "rd-note"), n = o.next;
     if (out && n && n.code) name.append(el("b", null, n.code), " " + (n.name || "")); else name.textContent = out ? "The lighthouse. You pick the way from there." : "Back to the harbor";
     const line = el("span", "rd-line"); dot.append(icon("boat")); line.append(dot); way.append(...(out ? [icon("town"), line, icon("light")] : [icon("light"), line, icon("town")])); way.setAttribute("aria-hidden", "true"); note.setAttribute("role", "status"); card.append(top, name, way, note);

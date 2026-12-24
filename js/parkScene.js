@@ -15,11 +15,11 @@ import * as G from "./shape3d.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
 import { sheet } from "./hallKit.js?v=5";
-import { makeLight, heaven3, AIR, SUNNY } from "./coastLight.js?v=2";
-import { skins, bag } from "./coastSkin.js?v=2";
-import { createPlants } from "./outsidePlants.js?v=2";
+import { makeLight, heaven3, AIR, SUNNY } from "./coastLight.js?v=3";
+import { skins, bag } from "./coastSkin.js?v=3";
+import { createPlants } from "./outsidePlants.js?v=3";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=4";
+import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=5";
 
 /* ---------- poses ---------- */
 const pose = (d) => Object.assign(Buddy.poseAt("", 0, 1.2), d);

@@ -15,10 +15,10 @@
      far() -> shape                   all of it in one very light shape, for seeing the town from out at sea
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, place, bag } from "./coastSkin.js?v=2";
-import { kit, wall, lapped, pic, wpic, signArt, anchorMark, lampPost, flagpole, lantern, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, FT } from "./townKit.js?v=1";
-import { BAYS, outside, BOWED, LOBBYBOX, COLUMNS } from "./townMap.js?v=1";
-import { HALF, HIGH, porch } from "./hallDoors.js?v=6";
+import { flat, tube, lathe, ell, ring, place, bag } from "./coastSkin.js?v=3";
+import { kit, wall, lapped, pic, wpic, signArt, anchorMark, lampPost, flagpole, lantern, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, FT } from "./townKit.js?v=2";
+import { BAYS, outside, BOWED, LOBBYBOX, COLUMNS } from "./townMap.js?v=2";
+import { HALF, HIGH, porch } from "./hallDoors.js?v=7";
 const { rgb, tint, mul, turned, WORLD, TAU, D2R, mixN, lerp, sub, unit, dot } = G, UP = [0, 1, 0];
 const BOARDS = mul(rgb("#22427E"), 0.8), DEEP = mul(rgb("#16306A"), 0.9), SLATE = rgb("#4A5470"), IVORY = rgb("#F1E9DA"), HAINT = rgb("#A9C8E2");
 
@@ -216,7 +216,7 @@ export function townLobby(uv, o = {}) {
             b.put("metal", tube([at(0, 0), at(0, 62)], 1.5, BRASS, { nu: 5, nv: 1 }), ell(at(0, 63), [2.6, 2.6, 2.6], BRASS, { nu: 7, nv: 5 })); cut([[-2.2, 7], [-2.2, 59], [-9, 47], [-17, 31], [-25, 10]], 1.1, G.light(BRASS, 0.12)); cut([[3.4, 9], [30, 12], [18, 28], [3.4, 52]], 1.1, G.light(BRASS, 0.05)); } }
 
     /* ---------- in front: lamps, flags, and planting against the walls between the doors ---------- */
-    for (const s of [1, -1]) { lampPost(k, s * 222, 186, 0, 1.15); flagpole(k, s * 304, 142, 318, s > 0 ? 0 : 1); plants.push(["bush", s * 452, 96, 22, 0], ["bush", s * 482, 118, 17, 0], ["flowers", s * 430, 112, 16, 0], ["flowers", s * 468, 92, 14, 0], ["flowers", s * 456, 124, 17, 0], ["palm", s * 668, -404, 236, 0, s * 0.6], ["palm", s * 618, -690, 204, 0, s * 0.5]); }
+    for (const s of [1, -1]) { lampPost(k, s * 222, 186, 0, 1.15); flagpole(k, s * 304, 142, 318, s > 0 ? 0 : 1); plants.push(["bush", s * 452, 96, 22, 0], ["bush", s * 482, 118, 17, 0], ["flowers", s * 430, 112, 16, 0], ["flowers", s * 468, 92, 14, 0], ["flowers", s * 456, 124, 17, 0], ["palm", s * 602, -412, 236, 0, s * 0.6], ["palm", s * 598, -690, 204, 0, s * 0.5]); }
     const soil = rgb("#4A3A28"); for (const q of FRONTS) if (q.kind === "window") { const W = frameAt(q.x, q.z, q.yaw); W.box(stone, -54, -6, 8.8, 54, 15, 34, mul(STONE, 0.95), 1); W.box(stone, -50, 14, 12, 50, 15.8, 30, soil, 0); for (let i = 0; i < 6; i++) { const p = W.pt(-42 + i * 16.8, 0, 21); plants.push([i % 5 ? "flowers" : "bush", p[0], p[2], i % 5 ? 13 + ((i * 7) % 5) : 17, 15]); } }
     { const r = 549, a0 = 23.6, n = 14; arc(stone, [[r, -8], [r, 15], [r - 1, 16], [r - 7, 16], [r - 8, 14]], mul(STONE, 0.98), n, -a0, a0); for (let i = 0; i < n; i++) { const a = mixN(-a0, a0, i / n), c = mixN(-a0, a0, (i + 1) / n); stone.quad(rim(wallR(a) + 4, a, 14.4), rim(wallR(c) + 4, c, 14.4), rim(r - 6, c, 14.4), rim(r - 6, a, 14.4), soil, { out: UP }); }
         for (let i = 0; i < 15; i++) { const a = mixN(-20.5, 20.5, i / 14), g = Math.abs(a) < 14, p = rim(g ? 536 : 540, a, 0); plants.push([i % 4 === 1 ? "bush" : "flowers", p[0], p[2], i % 4 === 1 ? 18 : 13 + ((i * 5) % 6), 14]); if (g && i % 2) { const q = rim(518, a + 1.2, 0); plants.push(["bush", q[0], q[2], 20, 14]); } } }

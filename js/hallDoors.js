@@ -14,7 +14,7 @@ import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat } from "./hallKit.js?v=5";
 import { sweep, slab, edge, along, bulb } from "./hallShapes.js?v=3";
-import { Z } from "./hallStops.js?v=7";
+import { Z } from "./hallStops.js?v=8";
 const { rgb, tint, mul, merge, place, turned, tube, smooth, clamp, lerp, D2R, TAU, WORLD } = G;
 export const HALF = 53, HIGH = 155, THICK = 16;   // half the doorway, its height, and the wall it is in
 /** Everything below is made for a wall whose face is at z 0 and looks to -z; at() turns and stands it where it goes. MID: where the leaves hang. */
