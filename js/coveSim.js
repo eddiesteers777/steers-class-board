@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Countdown Cove, one wave as it plays out (no page, no database). Dec 23 2026, made over Dec 24.
+   Anchor Board — Lighthouse Defense, one wave as it plays out (no page, no database). Dec 23 2026, made over Dec 24.
    Balloons float down the channel, each with a number: green ones are above zero, red ones below (and always carry their minus
    sign, so color is never the only clue). Every hit brings a number closer to 0. It shrinks as it goes, and at exactly 0 it pops.
    One that reaches the lamp dims it.
@@ -10,7 +10,7 @@
 ========================================== */
 import { lane, at } from "./coveMap.js?v=1";
 
-export const DT = 1 / 30, SHOT = 560, UP = 15;   // UP: how high over the water a balloon floats
+export const DT = 1 / 30, SHOT = 560, UP = 17;   // UP: how high over the water a balloon floats
 const M = "−";
 /* What a defense is. cost: coins to build it. s: what it starts with: k how much closer to 0, rt seconds between, r reach, x how many at once.
    a, b: its two upgrade paths, four steps each: [name, what it says, coins, what changes]. One path can go all the way; the other stops at 2. */
@@ -62,7 +62,7 @@ export const KIND = {
 };
 export const SIZES = [3, 8, 15, 30, 60];   // a balloon drops to the next size when its number gets down to one of these
 export const sizeOf = (v) => { const n = Math.abs(v); let i = 0; while (i < 5 && n > SIZES[i]) i++; return i; };
-export const RAD = [13, 16, 19, 23, 28, 33];   // how wide one is, by size
+export const RAD = [16, 19, 22, 26, 30, 35];   // how wide one is, by size
 /** How much a balloon dims the lamp when it gets there. */
 export const biteOf = (v, k) => (k === "grand" ? 10 : [1, 1, 2, 3, 4, 6][sizeOf(v)]);
 
@@ -149,7 +149,7 @@ export function makeSim(m, list, tw, neg = true) {
         S.cs.forEach((c) => {
             if (c.k === "puff" && Math.abs(c.v) < c.v0 && S.t - c.last > 1.6) { c.last = S.t - 0.9; c.v += c.v < 0 ? -1 : 1; say({ k: "puff", x: c.x, y: c.y }); }
             if (c.push > 0) { const g = Math.min(c.push, 260 * dt); c.push -= g; c.d = Math.max(0, c.d - g); } else if (c.ice > 0) c.ice -= dt; else c.d += KIND[c.k].sp * quick * c.slow * dt;
-            if (c.d >= len) { c.gone = true; const b = biteOf(c.v, c.k); S.lost += b; say({ k: "leak", v: c.v, b, x: c.p[0], y: c.p[1] }); return; } c.p = at(m, c.d); c.x = c.p[0]; c.y = c.p[1] - (c.k === "grand" ? UP + 22 : UP);
+            if (c.d >= len) { c.gone = true; const b = biteOf(c.v, c.k); S.lost += b; say({ k: "leak", v: c.v, b, x: c.p[0], y: c.p[1] }); return; } c.p = at(m, c.d); c.x = c.p[0]; c.y = c.p[1] - (c.k === "grand" ? UP + 24 : UP);
         }); S.beams = [];
         T.forEach((q, i) => {
             if (!q) return; const [t, x, y, a, b, how] = q, s = statOf(t, a, b); S.cool[i] = Math.max(0, (S.cool[i] || 0) - dt * fast); if (t === "h" && !s.rt) return;

@@ -55,7 +55,7 @@ const scene = () => { try { return JSON.parse(D.v.j); } catch (e) { return {}; }
 const room = () => { try { return JSON.parse(D.d.j); } catch (e) { return null; } }, D = {}, over = () => { const r = room(); return !!r && ((r.ends && r.ends <= Date.now()) || r.status === "done"); };
 async function open(lit) {
   alive = Date.now(); const run = alive; started = false; players = 0; Object.assign(count, { saves: 0, by: {}, out: 0, max: 0, fs: 0, log: [] }); $("again").disabled = true;
-  if (CODE) { press("Close the room"); await sleep(50); press("Tap again"); await until(() => !AL.arenaOn()).catch(() => {}); } await until(() => { draw(); return press({ mast: "Crow's Nest", cove: "Countdown Cove" }[__GAME__] || "Wickwood"); }); press(FMT); const m = [...panel.querySelectorAll("button")].find((b) => b.dataset.k === String(MINS)); if (m) m.click(); press("Open the room"); await until(() => room() || find()); const base = count.saves;
+  if (CODE) { press("Close the room"); await sleep(50); press("Tap again"); await until(() => !AL.arenaOn()).catch(() => {}); } await until(() => { draw(); return press({ mast: "Crow's Nest", cove: "Lighthouse Defense" }[__GAME__] || "Wickwood"); }); press(FMT); const m = [...panel.querySelectorAll("button")].find((b) => b.dataset.k === String(MINS)); if (m) m.click(); press("Open the room"); await until(() => room() || find()); const base = count.saves;
   function find() { return false; }
   if (!SOLO) frames(); for (let i = SOLO ? 0 : 1; i <= N; i++) ({ mast: climber, cove: guard }[__GAME__] || bot)(i, run).catch((e) => console.error("bot", e)); if (!Q.has("hold")) begin(run, base);
 }

@@ -1,4 +1,4 @@
-// Made-up students for Countdown Cove, by the real rules: tools/arena/cove-sim.mjs plays them with nobody watching, the trial page (tools/arena/wick, GAME=cove) puts them in a class or across from you.
+// Made-up students for Lighthouse Defense, by the real rules: tools/arena/cove-sim.mjs plays them with nobody watching, the trial page (tools/arena/wick, GAME=cove) puts them in a class or across from you.
 import * as R from "../../js/coveCore.js?v=1"; import * as S from "../../js/coveSim.js?v=1"; import * as M from "../../js/coveMap.js?v=1";
 /** How much of the channel a spot sees. */
 const seen = (m, x, y, r) => M.lane(m).pts.reduce((n, [a, b], i) => n + (i % 3 === 0 && (a - x) * (a - x) + (b - y) * (b - y) < r * r ? 1 : 0), 0);

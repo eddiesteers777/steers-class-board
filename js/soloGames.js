@@ -19,7 +19,7 @@
    U.race true in a race. Nothing in this file touches the page or the network.
 ========================================== */
 const n0 = (n) => Math.round(+n || 0).toLocaleString("en-US");
-let CV = null;   // Countdown Cove's rules, once they are loaded
+let CV = null;   // Lighthouse Defense's rules, once they are loaded
 export const SOLO = {
     mast: {
         t: "Crow's Nest", tag: "What you're learning", c: "#FF9F4A", d: "Jump block to block up a tall ship. Right answers earn your jumps.", race: "Four minutes. The most points wins.", secs: 240, unit: (n) => n0(n) + " points",
@@ -48,7 +48,7 @@ export const SOLO = {
         carry(R, store, wk, code) { let k = null; try { k = JSON.parse(store.get("stead") || "null"); } catch (e) { /* none */ } if (!k || !k.s || k.g === code + "-0") return; R.carry(wk, k.s); store.set("stead", JSON.stringify({ g: code + "-0", tab: "", s: wk, base: 0, list: [], rz: 0, look: { until: 0, run: 0, q: -1 }, x: k.x || {} })); },
     },
     cove: {
-        t: "Countdown Cove", tag: "What you're learning", c: "#FF7A62", d: "Balloons are coming. Build defenses, upgrade them two ways, and pop every one.", race: "Five minutes, side by side, with two Big Questions. The most points wins.", secs: 300, unit: (n) => n0(n) + " points", big: 2,
+        t: "Lighthouse Defense", tag: "What you're learning", c: "#FF7A62", d: "Balloons are coming. Build defenses, upgrade them two ways, and pop every one.", race: "Five minutes, side by side, with two Big Questions. The most points wins.", secs: 300, unit: (n) => n0(n) + " points", big: 2,
         load: () => Promise.all([import("./coveCore.js?v=1"), import("./covePlay.js?v=2")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
         art: ["art/cove/defense.webp?v=1", "art/cove/balloons.webp?v=1", "art/cove/maps.webp?v=1", "art/cove/map1.webp?v=2"],
         now: (S) => ({ v: S.sc, h: S.lb, l: Math.min(99, S.wv), b: CV ? CV.writeCove(S) : "" }), row: (p) => [p.no, p.nm, p.lk, p.v, p.l, p.h, p.en, p.b || ""],

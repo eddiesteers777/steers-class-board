@@ -1,4 +1,4 @@
-"""Countdown Cove (js/covePlay.js): the three coves from above, the lighthouse, the defenses and the balloons, from the same materials as Vault Raid's and Crow's Nest's.
+"""Lighthouse Defense (js/covePlay.js): the three coves from above, the lighthouse, the defenses and the balloons, from the same materials as Vault Raid's and Crow's Nest's.
 python cove.py [map0 ... map4 lamp m p stands wheels r l fly]; then covepack.py. The coves come from js/coveMap.js (node writes its points out first)."""
 import sys, json, subprocess
 from lib import *

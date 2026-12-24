@@ -1,10 +1,10 @@
 /* ==========================================
-   Anchor Board — Countdown Cove's coves (Dec 23 2026; Dec 24: five, and a student picks one for the whole game): the channel the
+   Anchor Board — Lighthouse Defense's coves (Dec 23 2026; Dec 24: five, and a student picks one for the whole game): the channel the
    balloons float down, and where a defense can stand.
    No page, no database. A cove is 800 by 600. The pictures (art/cove/map1.webp…) are made from these same points by
    tools/raidart/cove.py, so what a student sees and what the rules allow are the same.
 ========================================== */
-export const W = 800, H = 600, HALF = 27, FOOT = 23, GRID = 10;   // half the channel's width; how much room a tower needs; towers stand on a 10 by 10 grid
+export const W = 800, H = 600, HALF = 27, FOOT = 26, GRID = 10;   // half the channel's width; how much room a tower needs; towers stand on a 10 by 10 grid
 /** p: the channel, from the sea to the lamp. lamp: the lighthouse. deco: palms, rocks and the like: [kind, x, y, room it takes].
     say: one line for picking. hard: 1 easy to 3 hard, by how long the channel is and how much of it a spot can reach. */
 export const MAPS = [

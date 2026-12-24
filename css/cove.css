@@ -1,4 +1,4 @@
-/* Anchor Board — Countdown Cove (js/covePlay.js on a student's Chromebook, js/coveStage.js on the board). The bars, the question
+/* Anchor Board — Lighthouse Defense (js/covePlay.js on a student's Chromebook, js/coveStage.js on the board). The bars, the question
    screen and the board's side come from css/wick.css; this is only what defending a cove adds. */
 .coveg{user-select:none;-webkit-user-select:none;background:linear-gradient(160deg,color-mix(in srgb,var(--navy,#081B45) 82%,#0B6E8F),var(--navy,#081B45))}
 .coveg .wkbar{position:relative;left:auto;right:auto;top:auto;padding:10px 12px 0;flex:none}
@@ -31,9 +31,9 @@
 .cvbuy:hover{background:color-mix(in srgb,var(--c) 42%,rgba(255,255,255,.06))}
 .cvbuy.on{border-color:var(--amber,#F2B33D);background:color-mix(in srgb,var(--amber,#F2B33D) 28%,transparent)}
 .cvbuy b{font-size:.98rem;line-height:1.08;align-self:end}
-.cvpic{grid-row:1/3;width:64px;height:64px;display:grid;place-items:center}.cvpic canvas{width:100%!important;height:100%!important}
+.cvpic{grid-row:1/3;width:70px;height:70px;display:grid;place-items:center}.cvpic canvas{width:100%!important;height:100%!important}
 .cvcost{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:1.05rem;color:var(--amber,#F2B33D);font-variant-numeric:tabular-nums;align-self:start}.cvcost i{font-style:normal}
-.cvbuy.short{background:rgba(255,255,255,.05);border-color:color-mix(in srgb,var(--c) 28%,transparent)}.cvbuy.short .cvpic{opacity:.6}.cvbuy.short .cvcost,.cvup.short .cvcost{color:color-mix(in srgb,var(--light,#B9D3EE) 80%,transparent)}
+.cvbuy.short{background:rgba(255,255,255,.05);border-color:color-mix(in srgb,var(--c) 28%,transparent)}.cvbuy.short .cvpic{opacity:.78}.cvbuy.short .cvcost,.cvup.short .cvcost{color:color-mix(in srgb,var(--light,#B9D3EE) 80%,transparent)}
 .cvinfo{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:auto}
 .cvih{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}.cvih .cvpic{width:72px;height:72px}.cvih b{display:block;font-size:1.25rem;line-height:1.15}.cvih span{font-size:.98rem;color:var(--light,#B9D3EE)}
 .cvx{appearance:none;border:0;width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.1);color:inherit;display:grid;place-items:center;align-self:start}.cvx:hover{background:rgba(255,255,255,.2)}

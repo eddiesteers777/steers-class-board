@@ -1,5 +1,6 @@
 /* ==========================================
-   Anchor Board — Countdown Cove, the rules only (no page, no database). Dec 23 2026; made over Dec 24 (Eddie: "I want the details of
+   Anchor Board — Lighthouse Defense, the rules only (no page, no database). Called Countdown Cove until Dec 24, so its files, art and
+   saved games still say "cove". Dec 23 2026; made over Dec 24 (Eddie: "I want the details of
    the game to be better and the defenses to be cooler … You don't have to overdo incorporating math").
    A tower defense game for any question set. Balloons carry numbers up the channel toward the lamp; the defenses bring each number
    to 0, where it pops (js/coveSim.js). Names, balloons, coves and rules are Anchor Board's own.

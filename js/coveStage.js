@@ -1,8 +1,8 @@
 /* ==========================================
-   Anchor Board — Countdown Cove on the projected board (Dec 23 2026): one student's cove at a time, playing out with the defenses
+   Anchor Board — Lighthouse Defense on the projected board (Dec 23 2026): one student's cove at a time, playing out with the defenses
    from their last save (in 1v1, a whole match side by side), the harbor the class lights together, and the top of the scores.
    A Big Question fills the screen while it is on; then the answer, and how many got it. Never who missed.
-   js/arenaLive.js loads it only for a Countdown Cove game and hands it the scoreboard. Nothing is asked of the database.
+   js/arenaLive.js loads it only for a Lighthouse Defense game and hands it the scoreboard. Nothing is asked of the database.
 ========================================== */
 import * as R from "./coveCore.js?v=1";
 import * as S from "./coveSim.js?v=1";

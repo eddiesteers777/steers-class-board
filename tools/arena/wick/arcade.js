@@ -1,6 +1,6 @@
 // The trial page's Arcade tab: the real solo.html page (js/soloPage.js), with this page standing in for the Student hub (js/hubSolo.js).
 import * as VC from "../../../js/coveCore.js"; import { keeper } from "../cove-bot.js"; import QS from "./questions.js";
-const W = { mast: { n: "Crow's Nest", one: "Climb alone", two: "Race Maya" }, cove: { n: "Countdown Cove", one: "Play alone", two: "Duel Maya, side by side" } }[__GAME__];
+const W = { mast: { n: "Crow's Nest", one: "Climb alone", two: "Race Maya" }, cove: { n: "Lighthouse Defense", one: "Play alone", two: "Duel Maya, side by side" } }[__GAME__];
 const box = document.getElementById("arcade"), LK = "";
 let f = null, race = false, beat = 0, SD = 1, mineAt = null;
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };

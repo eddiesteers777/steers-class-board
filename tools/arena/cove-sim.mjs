@@ -1,4 +1,4 @@
-/* Countdown Cove with nobody watching: made-up students of different skill play ten minutes (or a whole evening), so the waves can be kept fair.
+/* Lighthouse Defense with nobody watching: made-up students of different skill play ten minutes (or a whole evening), so the waves can be kept fair.
    node tools/arena/cove-sim.mjs [minutes] [neg 1|0] : the class.   node tools/arena/cove-sim.mjs solo : each defense alone with the same coins, to see that none is far ahead or useless. */
 import * as R from "../../js/coveCore.js?v=1"; import * as S from "../../js/coveSim.js?v=1"; import { buy as spend, runWave, coins } from "./cove-bot.js";
 const QS = Array.from({ length: 24 }, (_, i) => ({ q: i + "+1", a: String(i + 1), f: "" })), MIN = +(process.argv[2]) || 10, NEG = process.argv[3] !== "0";

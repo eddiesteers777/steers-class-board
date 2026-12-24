@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Countdown Cove on a student's Chromebook (play.html and solo.html, loaded only for a Countdown Cove game). Dec 23 2026.
+   Anchor Board — Lighthouse Defense on a student's Chromebook (play.html and solo.html, loaded only for a Lighthouse Defense game). Dec 23 2026.
    Dec 24: made over (balloons, eight defenses with two upgrade paths each, five coves, coins from popping, two powers).
    Pick a cove, put defenses by the water, and pop every balloon before it gets to the lamp. One right answer opens two waves and
    pays coins; popping pays the rest. The rules are in js/coveCore.js,

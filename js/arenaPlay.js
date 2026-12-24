@@ -19,7 +19,7 @@ import * as CK from "./choiceKey.js?v=1";
 let U = null;   // what js/play.js lends: { ST, classRoom (Dec 18: the class waiting room), $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
 export function mountArenaPlay(api) { U = api; }
 
-/* Dec 21: Wickwood; Dec 23: Crow's Nest, Harbor Glass, Cloudstead and Countdown Cove. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js, js/steadPlay.js), and is loaded only for its own game. */
+/* Dec 21: Wickwood; Dec 23: Crow's Nest, Harbor Glass, Cloudstead and Lighthouse Defense. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js, js/steadPlay.js), and is loaded only for its own game. */
 const OWN = {
     wick: { load: () => import("./wickPlay.js?v=8"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
     mast: { load: () => import("./mastPlay.js?v=8"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },

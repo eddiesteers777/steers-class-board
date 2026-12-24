@@ -7,7 +7,7 @@
 
    o: { key, rules, root, words: { back, backTip, close, right(r), streak(n), lost, over, overSub, moved } , flush(), reset(), opened(), closed(), answered(r), finish(), paint(), heard(d, mine) }
    In the Student hub's Arcade (js/soloPage.js) U also has answered(i, ok), which may hand back a new question for place i, and leave().
-   openBig({ k, q, chip, send(text, ms) }): one question of the game's own over the whole screen, the same for everyone in the room and with no way back until it is answered or closed (Countdown Cove's Big Question).
+   openBig({ k, q, chip, send(text, ms) }): one question of the game's own over the whole screen, the same for everyone in the room and with no way back until it is answered or closed (Lighthouse Defense's Big Question).
    flush: put what the world has been counting on the list (called before an answer or a save). reset: the Remote sent a new copy.
 ========================================== */
 import * as CK from "./choiceKey.js?v=1";
