@@ -30,7 +30,7 @@ import { makeMats, geo } from "./kid3d.js?v=5";
 import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=5";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, BAYS, stop, facing, isCab, isPlay, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, EYE, WALK, TURN } from "./hallStops.js?v=12";
+import { STOPS, BAYS, stop, facing, isCab, isPlay, isTable, TABLE_Y, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, EYE, WALK, TURN } from "./hallStops.js?v=12";
 import { DOCK, SQUARE, toTown, toHall, overCourt } from "./townMap.js?v=6";   // and it puts the town's stops in ROOMS
 import { within as inPark } from "./parkMap.js?v=5";
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=11";
@@ -40,6 +40,7 @@ import { SHOWS } from "./cabScreens.js?v=16";   // every machine's show, and the
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=9";
 import { cabArts } from "./hallArt.js?v=10";
 import { posters, outBoard } from "./hallSigns.js?v=12";
+import { denArt } from "./hallDen.js?v=1";
 import { makePlaces } from "./hallPlace.js?v=17";
 import { makeRig } from "./hallRig.js?v=12";
 import { makeGlow } from "./hallGlow.js?v=12";
@@ -52,7 +53,7 @@ const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
 
 export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
 /** How long the slow push into a machine's screen takes, in seconds; into anything else; and through the class game's gate, where a game may be about to start. */
-const SLOW = 3.1, PUSH = { gate: 1.5, pitch: 2.6 }, slowOf = (s) => (isCab(s) ? SLOW : PUSH[s.kind] || 2.2);
+const SLOW = 3.1, PUSH = { gate: 1.5, pitch: 2.6, table: 1.7 }, slowOf = (s) => (isCab(s) ? SLOW : PUSH[s.kind] || 2.2);
 /** What the push ends on, for a stop that isn't a machine: how wide and tall it is, its middle, and how far out from the stop it is. */
 const INTO = { gate: [66, 66, 78, 3], show: [118, 90, 106.5, 1], store: [128, 66, 112, -14], case: [128, 66, 112, -14], easel: [84, 62, 92, 2], mouth: [90, 118, 78, 1] };
 /** How far the view reaches in each room: out on the square it goes to the horizon. How long the ferry takes to pull away, in seconds. */
@@ -83,7 +84,7 @@ async function build(box, o, way) {
         const was = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; m.onBeforeCompile = (s, r) => { if (was) was.call(m, s, r); s.uniforms.bn = { value: BN }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 bn[2];").replace("#include <begin_vertex>", "#include <begin_vertex>\nfor(int i=0;i<2;i++){vec2 bq=transformed.xz-bn[i].xy;if(dot(bq,bq)<bn[i].z){transformed.y*=1.+bn[i].w;transformed.xz=bn[i].xy+bq*(1.-bn[i].w*.6);}}"); }; m.customProgramCacheKey = () => key + "-bn" + m.type; return m; };
 
     /* ---------- the picture sheets, the cabinets, the furniture ---------- */
-    await breathe(0.02); const sh = sheet(2048), csh = sheet(2048), msh = STOPS.some((s) => s.solo) ? sheet(1536) : null, ns = sheet(1024), ys = sheet(2048), yours = [], solid = {}, put = (k, g) => (solid[k] = solid[k] || []).push(g), cabSolid = {}, cabPut = (k, g) => (cabSolid[k] = cabSolid[k] || []).push(g), signs = [], cabSigns = [], moreSigns = [], glowSigns = [], out = { sign: (g) => cabSigns.push(g) }, screens = [];
+    await breathe(0.02); const sh = sheet(2048), csh = sheet(2048), msh = STOPS.some((s) => isCab(s) && s.solo) ? sheet(1536) : null, dsh = STOPS.some(isTable) ? sheet(1024) : null, ns = sheet(1024), ys = sheet(2048), yours = [], solid = {}, put = (k, g) => (solid[k] = solid[k] || []).push(g), cabSolid = {}, cabPut = (k, g) => (cabSolid[k] = cabSolid[k] || []).push(g), signs = [], cabSigns = [], moreSigns = [], glowSigns = [], out = { sign: (g) => cabSigns.push(g) }, screens = [];
     const CABS = STOPS.filter(isCab), arts = Object.assign(cabArts(csh, CABS.filter((s) => !s.solo)), msh ? cabArts(msh, CABS.filter((s) => s.solo)) : {}), N = CABS.length; await ink(csh, 0.02, msh ? 0.12 : 0.16); if (msh) await ink(msh, 0.12, 0.16);
     for (const [i, s] of CABS.entries()) {
         await breathe(0.16 + (0.3 * i) / N); const c = cabinet(s, arts[s.id], cabPut, s.solo ? { sign: (g) => moreSigns.push(g) } : out), tg = geo(T, topper(s.id, s.c)), top = new T.Mesh(tg, mats("gloss")); top.position.set(c.o[0] + facing(s.yaw)[0] * -8, 145, c.o[2] + facing(s.yaw)[1] * -8); top.frustumCulled = false; scene.add(top); ends.push(() => tg.dispose());
@@ -96,8 +97,8 @@ async function build(box, o, way) {
     const bump = (id, a) => { const q = scrOf(id); if (!q || calm) return; q.amp = a; q.bt = 0; };
 
     await breathe(0.46); const F = furnish(T, { scene, mats, C, sh, ns, ys, put, signs, yours, glowSigns, board: o.board, data: o.data, calm, ends }), { lbX } = F; await breathe(0.5);
-    const posterRects = posters(sh), outRect = STOPS.some((s) => s.id === "town") ? outBoard(sh, !(o.data.you && o.data.you.sea === false)) : null; await ink(sh, 0.5, 0.57); await ink(ys, 0.57, 0.6); await ink(ns, 0.6, 0.62);
-    const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), yPaint = new T.MeshBasicMaterial({ map: ys.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), morePaint = msh && bouncy(new T.MeshBasicMaterial({ map: msh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); ends.push(() => { paint.dispose(); yPaint.dispose(); cabPaint.dispose(); if (msh) { morePaint.dispose(); msh.end(); } lit.dispose(); sh.end(); csh.end(); ns.end(); ys.end(); });
+    const posterRects = posters(sh), outRect = STOPS.some((s) => s.id === "town") ? outBoard(sh, !(o.data.you && o.data.you.sea === false)) : null; await ink(sh, 0.5, 0.57); await ink(ys, 0.57, 0.6); await ink(ns, 0.6, 0.62); const denRects = dsh && denArt(dsh); if (dsh) await ink(dsh, 0.62, 0.63);
+    const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), yPaint = new T.MeshBasicMaterial({ map: ys.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), morePaint = msh && bouncy(new T.MeshBasicMaterial({ map: msh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); const denPaint = dsh && new T.MeshBasicMaterial({ map: dsh.tex(), vertexColors: true, toneMapped: false }); ends.push(() => { if (dsh) { denPaint.dispose(); dsh.end(); } paint.dispose(); yPaint.dispose(); cabPaint.dispose(); if (msh) { morePaint.dispose(); msh.end(); } lit.dispose(); sh.end(); csh.end(); ns.end(); ys.end(); });
 
     /* ---------- the floor and its shine ---------- */
     const right = BAYS.length ? EAST : X, tiles = add(floor(C, { COLS: Math.round((right + X) / 56), ROWS: Math.round((NZ + Z) / 56), FZ: (Z - NZ) / 2 })), slid = (tiles.x.position.x = (right - X) / 2), fm = tiles.x.material, was = fm.onBeforeCompile; fm.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.);diffuseColor.a=mix(1.,mix(.93,.62,fz),saturate((1.-opacity)/.13));\n#include <opaque_fragment>"); }; fm.customProgramCacheKey = () => "hall-tile";
@@ -119,7 +120,7 @@ async function build(box, o, way) {
     /* ---------- light, tickets, confetti, the room ---------- */
     await breathe(0.72); const glow = makeGlow(T, { scene, C, calm, pick: o.data.pick, bn: BN, open: !!o.data.open }); ends.push(() => glow.end());
     const party = makeParty(T, { scene, calm }), tickets = makeTickets(T, { scene, calm, floor: fm, done(s) { const [a, b] = facing(s.yaw); bump(s.id, 0.04); glow.flash(s.id, 1); party.burst([s.x + a * 10, 150, s.z + b * 10], { n: 60, colors: [rgb(s.c), C.am, [1, 1, 1]], up: 170, wide: 130 }); } }); ends.push(() => { tickets.end(); party.end(); });
-    await breathe(0.75); ren.shadowMap.autoUpdate = false; const places = makePlaces(T, { scene, ren, C, mats, paint, posterRects, out: outRect, mirrorAll, calm }); ends.push(() => places.end()); await places.build(() => breathe(0.76)); await breathe(0.78); const rig = makeRig(T, { S, scene, ren, C }); rig.look();
+    await breathe(0.75); ren.shadowMap.autoUpdate = false; const places = makePlaces(T, { scene, ren, C, mats, paint, posterRects, out: outRect, mirrorAll, calm, denRects, denPaint }); ends.push(() => places.end()); await places.build(() => breathe(0.76)); await breathe(0.78); const rig = makeRig(T, { S, scene, ren, C }); rig.look();
     const only = onlySeen(T, { round: BAYS.length ? [120, -110] : [0, -110] }); only.all(scene, (x) => x.material.isShaderMaterial && !screens.some((q) => q.m === x.material)); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
     // a ring on the floor where a tap sends you
     const rg = geo(T, merge([ring([0, 0, 0], WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), ring([0, 0, 0], WORLD, 8, 0.9, C.lt, { nu: 5, nv: 24 })])), rm = new T.Mesh(rg, mats("glow")); rm.visible = false; scene.add(rm); ends.push(() => rg.dispose());
@@ -129,7 +130,9 @@ async function build(box, o, way) {
         if (s.kind === "door") continue; if (s.kind === "board") for (const k of [-36, 0, 36]) SOLID.push([k, s.z + 38, 34]);
         else if (s.wide) { const [a, b] = facing(s.yaw), w = s.wide / 2 - 24; for (const k of [-w, 0, w]) SOLID.push([s.x + b * k, s.z - a * k, 44]); }
         else if (isCab(s)) { SOLID.push([s.x, s.z, s.solo ? 50 : 46]); }
+        else if (isTable(s)) SOLID.push([s.x, s.z, s.round ? 42 : 34, 1]);
     }
+    for (const b of BAYS) if (b.solid) SOLID.push(...b.solid);
     const land = ground(SOLID, { x1: X - 34, z0: 40 - NZ, z1: Z - 30, me: 16, rooms: floors() });
     // the pet (or the small light) that knows what is due. Their character is in the Wardrobe
     const you = o.data.you || null, crew = makeCrew(T, { scene, mats, calm, land, home: { x: -84, z: 200 }, C }); ends.push(() => crew.end()); if (you) crew.dress(you);
@@ -165,6 +168,7 @@ async function build(box, o, way) {
         everything from the front of its buttons to the top of its name. */
     function spotOf(s) {
         const [a, b] = facing(s.yaw + (s.view || 0)), q = room(), wide = q.w * aspect(), half = (s.wide || 64) / 2 + 2, most = roomy(s, s.yaw + (s.view || 0), 560, 120); let d, y, up = 0, k;   // k: how much there is to see, up and down
+        if (isTable(s)) return { x: s.x + a * 63, z: s.z + b * 63, y: 84, yaw: Math.atan2(a, b), pitch: aspect() < 0.8 ? -0.42 : -0.33, fov: aspect() < 0.8 ? 74 : 60, sx: q.x, sy: q.y };   // sitting down
         if (isCab(s)) { y = 106; d = 88; do { d += 4; const top = Math.atan((142 - y) / (d - 10)), low = Math.atan((y - 71) / (d - 31)); up = (top - low) / 2; k = Math.max(Math.tan((top + low) / 2) / q.h, half / (d - 31) / wide); } while (k > tanD(74) && d < most); }
         else { const out = s.kind === "board" ? 0 : 8, need = Math.max(s.fit[1] / q.h, (s.fit[0] + (sit ? 44 : 0)) / wide) / 2; y = s.fit[2]; d = clamp(need / tanD(74) + out, s.at, 560); k = need / (d - out); }
         return { x: s.x + a * d, z: s.z + b * d, y, yaw: Math.atan2(a, b), pitch: up, fov: clamp((2 * Math.atan(k)) / D2R, 20, 88), sx: q.x, sy: q.y };
@@ -175,6 +179,7 @@ async function build(box, o, way) {
     function intoOf(s) {
         if (isPlay(s)) return overCourt(s.id, aspect());   // a park game: up over its court, where its own camera stands
         if (inWard(s.id)) return ward.shot(view[0], view[1], room(), aspect());
+        if (isTable(s)) { const [a, b] = facing(s.yaw), up = s.id === "four", d = up ? 44 : 16; return { x: s.x + a * d, z: s.z + b * d, y: TABLE_Y + (up ? 20 : 46), yaw: Math.atan2(a, b), pitch: up ? 0 : -1.24, fov: 44, sx: 0, sy: 0 }; }   // leaning in over the board
         if (!isCab(s)) { const [w, h, y, f] = INTO[s.kind], [a, b] = facing(s.yaw), d = Math.max(16, Math.min(h, w / aspect()) / 2 / tanD(36)); return { x: s.x + a * (f + d), z: s.z + b * (f + d), y, yaw: Math.atan2(a, b), pitch: 0, fov: 36, sx: 0, sy: 0 }; }
         const F = 36, q = scrOf(s.id).quad, c = [0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4), e = [0, 1, 2].map((k) => q[1][k] - q[0][k]), u = [0, 1, 2].map((k) => q[3][k] - q[0][k]), w = Math.hypot(...e), h = Math.hypot(...u);
         const n = [(e[1] * u[2] - e[2] * u[1]) / w / h, (e[2] * u[0] - e[0] * u[2]) / w / h, (e[0] * u[1] - e[1] * u[0]) / w / h], d = Math.min(h * 0.93, (w * 0.93) / aspect()) / 2 / tanD(F);
@@ -377,7 +382,7 @@ async function build(box, o, way) {
     }, up = (e) => { keys.delete(KEY[e.code]); }, blur = () => { keys.clear(); stick.x = stick.y = 0; drag = null; };
     addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", blur); ends.push(() => { removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur); });
     /* Each stop's own numbers, worked out once. a, b: which way it faces. tx, tz: the place in front of it, and near: how close to that is close enough. */
-    const BOX = { pitch: [70, 0, 150], cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170], gate: [74, 0, 150], show: [68, 40, 162], store: [86, 0, 182], case: [76, 0, 208], rack: [58, 0, 176], easel: [40, 0, 140], stage: [44, 0, 146], door: [60, 0, 168], mouth: [62, 0, 150] }, FRONT = { pitch: [118, 150], board: [120, 170], gate: [84, 120], store: [96, 130], case: [84, 120], rack: [84, 84], easel: [72, 84], stage: [90, 74], door: [100, 130], mouth: [104, 150] };   // how far each side, from, up to; and where you would stand, and how close to that is close enough
+    const BOX = { pitch: [70, 0, 150], cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170], gate: [74, 0, 150], show: [68, 40, 162], store: [86, 0, 182], case: [76, 0, 208], rack: [58, 0, 176], easel: [40, 0, 140], stage: [44, 0, 146], door: [60, 0, 168], mouth: [62, 0, 150], table: [38, 0, 96] }, FRONT = { pitch: [118, 150], board: [120, 170], gate: [84, 120], store: [96, 130], case: [84, 120], rack: [84, 84], easel: [72, 84], stage: [90, 74], door: [100, 130], mouth: [104, 150], table: [64, 86] };   // how far each side, from, up to; and where you would stand, and how close to that is close enough
     const atOf = (list) => list.map((s) => { const [a, b] = facing(s.yaw), [d, near] = FRONT[s.kind] || [60, 96], hit = BOX[s.kind]; return { s, a, b, tx: s.x + a * d, tz: s.z + b * d, near, hit: s.wide ? [s.wide / 2 + 6, hit[1], hit[2]] : hit }; }); HALL.at = atOf(STOPS);
     const V = new T.Vector3(), HIT = { s: null, pet: false, x: 0, z: 0, k: 0, side: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
     /** What is under the pointer: their pet (pet), a stop (s), or a place on the floor (x, z). */
