@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the sea round the Arcade's outside (Dec 23 2026, part of the high-definition outside). Real waves that lift the surface, small ones that
+   Anchor Board — the sea, round My Path's lighthouse and round the town (Dec 23 2026, part of the high-definition outside). Real waves that lift the surface, small ones that
    catch the light, the sky, the lighthouse, the buildings, the boardwalk and the lamps mirrored in it, the sun's path across it, clear shallow water over the
    sand, and foam that breaks along every shore and rings every post and rock.
 

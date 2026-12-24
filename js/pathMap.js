@@ -17,7 +17,7 @@ import { ACAP, ACAP_FOR } from "../data/acap.js?v=1";
 import { LINKS } from "../data/stdLinks.js?v=2";
 
 export const HOME_R = 430, ISLE_R = 205, DECK_R = 74, WALK_W = 46;   // the lighthouse's island, an island, a fork in the boardwalk, half a boardwalk
-/** The part of the way round that belongs to the Arcade: straight ahead of the lighthouse's door the boardwalk goes to its island (js/coastMap.js), so no branch starts there. */
+/** The part of the way round that belongs to the ferry's landing (js/coastMap.js): straight ahead of the lighthouse's door, on the side of town, so no branch starts there. (It was the way to the Arcade once.) */
 export const ARCADE = (76 * Math.PI) / 180;
 /* A trail: its name, what stands on its islands (kind, js/pathIsles.js) and its tree: "1 > 2 > 3" one after another,
    "( )" what branches off the one before. */
@@ -65,7 +65,7 @@ export function mapFor(cls) {
         const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), m = [mx - (dz / l) * bend, mz + (dx / l) * bend], to = (c, r) => { const ex = m[0] - c[0], ez = m[1] - c[1], e = Math.hypot(ex, ez); return [c[0] + (ex / e) * (r - 16), c[1] + (ez / e) * (r - 16)]; };
         walks.push({ a: to(p, pr), mid: m, b: to(q, qr), cat, codes: codes || [] });
     };
-    let turn = ARCADE / 2;   // the first section is the first one to the right of the way to the Arcade
+    let turn = ARCADE / 2;   // the first section is the first one to the right of the landing
     cats.forEach((c) => {
         const w = c.trails.reduce((q, r) => q + wide(r), 0), mid = turn + ((w + PAD) / 2) * unit, one = c.trails.length === 1; c.yaw = mid;
         const F = at(mid, FORK); decks.push({ cat: c.id, x: F[0], z: F[1], r: DECK_R }); walk([0, 0], F, HOME_R, DECK_R, 0, c.id, codesOf(c));
@@ -97,8 +97,8 @@ export function onWalk(w, t) { const u = 1 - t; return [u * u * w.a[0] + 2 * u *
  * solid: [[x, z, r]] things standing on them you walk round.
  * -> slide(p, dx, dz): move p that far and keep it on land; near(x, z): the island you're on, or null; way(a, b): places to walk
  *    through from one spot to another (the tree has one way), as [x, z] points.
- * more: what else there is to stand on (the way back to the Arcade, js/coastMap.js BACK): { spots: [{ id, x, z, r, up (the id before it, or "home"), line: [[x, z]] from there to here }],
- *    ways: [{ a, mid, b, half }], edge: nobody goes further than this toward -z }.
+ * more: what else there is to stand on (the ferry's landing, js/coastMap.js BACK): { spots: [{ id, x, z, r, up (the id before it, or "home"), line: [[x, z]] from there to here }],
+ *    ways: [{ a, mid, b, half }], edge: if given, nobody goes further than this toward -z }.
  */
 export function groundOf(map, solid = [[0, 0, 168]], me = 20, more = null) {
     const extra = more ? more.spots : [], rounds = [{ x: 0, z: 0, r: HOME_R, home: true }].concat(map.decks, map.isles, extra), segs = [];

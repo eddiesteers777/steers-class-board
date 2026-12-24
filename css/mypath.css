@@ -150,3 +150,6 @@ body.mp-on{overflow:hidden}body.mp-on>.pbar,body.mp-on>#main{visibility:hidden}
 @media(max-width:40rem){.mp.papered .mp-keys,.mp.papered .mp-prac{display:none}.mp.papered .mp-panel{gap:9px}}
 @media(max-aspect-ratio:1/1){.mp[data-where=room] .mp-prompt:not(.off),.mp[data-where=world] .mp-prompt:not(.off){bottom:calc(196px + var(--sb))}}
 @media(max-height:44rem) and (min-aspect-ratio:1/1){.mp-panel{gap:9px;--pt:11px}.mp-panel.is-stop{gap:9px}.mp-text{font-size:1.13rem}.mp .mp-key{min-height:40px}.mp .mp-chb{min-height:46px}.mp-ans b{font-size:1.6rem}.mp .mp-main,.mp .mp-ghost{min-height:44px}.mp-big b{font-size:2.6rem}.mp-panel h2{font-size:1.5rem}}
+/* the ferry's ride in (Dec 24 2026): one button, where the prompt will be */
+.mp .mp-skip{position:absolute;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);min-height:52px;padding:0 22px 0 16px;font-size:1.0625rem;pointer-events:auto}.mp.riding .mp-tags{display:none}
+@media(max-width:52rem){.mp .mp-skip span{display:inline}}
