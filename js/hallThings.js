@@ -9,15 +9,15 @@ import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat, stand } from "./hallKit.js?v=5";
 import { UP, sweep, slab, face, edge, pad, along, block, bulb } from "./hallShapes.js?v=3";
-import { paintBoard, makeFlip, BW, BH } from "./hallBoard.js?v=7";
-import { boards, neon, neonLogo, lights } from "./hallSigns.js?v=7";
-import { STOPS, stop, DRESS, MATH, GROUPS, signs, X, Z } from "./hallStops.js?v=7";
-import { furnishYours } from "./hallYours.js?v=7";
+import { paintBoard, makeFlip, BW, BH } from "./hallBoard.js?v=9";
+import { boards, neon, neonLogo, lights } from "./hallSigns.js?v=9";
+import { STOPS, stop, DRESS, MATH, GROUPS, signs, X, Z } from "./hallStops.js?v=9";
+import { furnishYours } from "./hallYours.js?v=9";
 const { rgb, tint, light, surf, ell, tube, lathe, place, turned, frameOf, WORLD, mul, cross, D2R, smooth, clamp } = G;
 
 export function furnish(T, x) {
     const { scene, C, sh, ns, put, glowSigns, ends, data } = x, B = boards(sh, data, x.board.off), white = [1, 1, 1], solid = [], navy = tint(C.nv, C.bl, 0.4), steel = rgb("#9FB4CE"), cream = rgb("#FFF6DF"), warm = light(C.am, 0.42);
-    const N = { logo: !STOPS.some((s) => s.id === "ward") && neonLogo(ns, 300) }, E = lights(ns);
+    const N = { logo: !STOPS.some((s) => s.id === "town") && neonLogo(ns, 300) }, E = lights(ns);
     /** Everything for one stop is made at 0 facing +z, then stood in its place. */
     const kit = (s, yaw = s.yaw, signs = x.signs) => stand(s, yaw, { put, signs, lit: glowSigns });
     /** Neon words on their own dark panel with a thin rail behind, so they read against the wall. */

@@ -5,7 +5,7 @@
    const plants = await createPlants(T, { spots, lawn, air, quality, calm })      T: js/vendor/three.min.js
      spots    [{ kind: "palm" | "tree" | "oval" | "shrub" | "flower", x, y, z, h (how tall; a shrub: how wide from its middle), turn (radians), hue (0..1), door }]
               where today's plants stand: js/outsidePlantSpots.js. door: it can be seen from inside the hall through the open door. on: { near }, shared by the plants of one
-              place: they are only drawn while near is true (js/pathWorld.js; call again() after it changes).
+              place: they are only drawn while near is true (js/pathWorld.js; call again() after it changes). on.shows(x, z): and of those, only the ones it says yes to (js/town3d.js).
      lawn     { boxes: [[x0, z0, x1, z1]], thick(x, z) -> 0..1 (0: no grass here), floor(x, z) -> how high the ground is, soil: [r, g, b] (the ground's own color, linear) }
      air      the scene's own light, shared, never copied: { sunD, sunC, skyC, lowC, fogC, fogA, fogB, lampP, lampK } (js/path3d.js air()). Or leave it out and hand in
      look     { AIR, SUNNY } (js/coastLight.js's own two pieces, when air is its makeLight()): the plants then stand in that sky's light, lie in its shadows, and have its haze and
@@ -266,7 +266,7 @@ export async function createPlants(T, o = {}) {
     /** Trees, palms and shrubs: only the ones in view, nearest first, so what they hide is never painted twice. (With shadows, all of them: one behind you can still throw its shadow in front.) */
     function arrange(eye) {
         for (const q of live) {
-            if (!q.list) continue; const A = q.x.instanceMatrix.array, B = q.x.instanceColor.array, order = []; q.list.forEach((s, i) => { if (s.on && !s.on.near) return; const d = eye ? inView(s.x - eye.x, s.z - eye.z, eye, o.shadows ? 1e9 : q.wide[i]) : i; if (d >= 0) order.push([d, i]); }); if (eye) order.sort((a, b) => a[0] - b[0]);
+            if (!q.list) continue; const A = q.x.instanceMatrix.array, B = q.x.instanceColor.array, order = []; q.list.forEach((s, i) => { if (s.on && (!s.on.near || (s.on.shows && !s.on.shows(s.x, s.z)))) return; const d = eye ? inView(s.x - eye.x, s.z - eye.z, eye, o.shadows ? 1e9 : q.wide[i]) : i; if (d >= 0) order.push([d, i]); }); if (eye) order.sort((a, b) => a[0] - b[0]);
             order.forEach(([, i], n) => { for (let k = 0; k < 16; k++) A[n * 16 + k] = q.mat0[i * 16 + k]; for (let k = 0; k < 3; k++) B[n * 3 + k] = q.col0[i * 3 + k]; }); q.shown = order.length; q.x.instanceMatrix.needsUpdate = q.x.instanceColor.needsUpdate = true;
         }
         see();

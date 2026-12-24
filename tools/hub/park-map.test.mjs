@@ -1,0 +1,49 @@
+/* The map of Harbor Park (js/parkMap.js, QUEUE 376): six places to play behind the Main Lobby. Each stands on land, clear of the buildings and of the others; there is a way to every one; each keeps its
+   sport's real shape; and nothing that can be seen is ever left undrawn. Run: node tools/hub/park-map.test.mjs */
+import assert from "node:assert/strict";
+import * as P from "../../js/parkMap.js"; import * as M from "../../js/townMap.js";
+let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok  " + name); }, near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, a + " is not " + b);
+const HOUSES = [M.ARCADEBOX, M.BAYBOX, M.WARDBOX, M.LOBBYBOX], meet = (a, b, p = 0) => a.x0 < b.x1 + p && a.x1 > b.x0 - p && a.z0 < b.z1 + p && a.z1 > b.z0 - p, corners = (b) => [[b.x0, b.z0], [b.x0, b.z1], [b.x1, b.z0], [b.x1, b.z1]], inBox = (b, x, z, p = 0) => x > b.x0 - p && x < b.x1 + p && z > b.z0 - p && z < b.z1 + p;
+let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+
+t("six places, each on land with room to walk round it, clear of the four buildings and of each other", () => {
+    assert.deepEqual(P.PLACES.map((p) => p.id), ["soccer", "hoops", "volley", "tennis", "baseball", "track"]);
+    for (const a of P.PLOTS) { for (const [x, z] of corners(a)) assert.ok(M.landD(x, z) < -20, a.id + " stands in the water at " + [x, z, Math.round(M.landD(x, z))]); for (const h of HOUSES) assert.ok(!meet(a, h, 10), a.id + " runs into a building"); for (const b of P.PLOTS) if (a !== b) assert.ok(!meet(a, b), a.id + " runs into " + b.id); for (const w of P.WALKS) assert.ok(!meet(a, w, -12), a.id + " lies on a walk"); }
+    for (const q of [...P.WALKS, ...P.KEEPS]) for (const [x, z] of corners(q)) assert.ok(M.landD(x, z) < 0); assert.ok(M.landD(P.LOOKOUT.x, P.LOOKOUT.z - P.LOOKOUT.r) < 0);
+});
+t("each court has its sport's real shape", () => {
+    const { volley: v, tennis: e, baseball: b, track: k } = P.REAL, S = P.SCALE; near(P.VOLLEY.hl / P.VOLLEY.hw, 2); near(P.TENNIS.hl / P.TENNIS.hw, 78 / 36); near(P.TENNIS.hs / P.TENNIS.hw, 27 / 36); near(P.DIAMOND.pitch / P.DIAMOND.base, 60.5 / 90);
+    assert.deepEqual([v.long, v.wide, v.netTop, e.netMid, e.netEnd, b.pitch, k.lane], [16, 8, 2.24, 3, 3.5, 60.5, 1.22]); near(P.FIELD.hx / S.soccer, 8); near(P.FIELD.hz / S.soccer, 5);
+});
+t("signs, lamps and lights stand clear of each other, of the ways and of where the games are played", () => {
+    const at = P.SIGNS.map(([id, x, z, yaw, w]) => { const p = P.placeOf(id), a = (yaw * Math.PI) / 180, d = w / 2 + 5; return { id, e: [1, -1].map((s) => P.from(p, x + s * d * Math.cos(a), z - s * d * Math.sin(a))) }; }), box = (s) => ({ x0: Math.min(s.e[0][0], s.e[1][0]) - 6, x1: Math.max(s.e[0][0], s.e[1][0]) + 6, z0: Math.min(s.e[0][1], s.e[1][1]) - 6, z1: Math.max(s.e[0][1], s.e[1][1]) + 6 });
+    assert.equal(new Set(at.map((s) => s.id)).size, 6); for (const a of at) { for (const b of at) if (a !== b) assert.ok(!meet(box(a), box(b), 20), a.id + "'s sign stands on " + b.id + "'s"); for (const w of P.WALKS) assert.ok(!meet(box(a), w), a.id + "'s sign stands in a walk"); for (const [x, z] of a.e) assert.ok(M.landD(x, z) < -10); }
+    const play = { soccer: [-P.FIELD.hx, -P.FIELD.hz, P.FIELD.hx, P.FIELD.hz], hoops: [-P.COURT.hx, -P.COURT.hz, P.COURT.hx, P.COURT.hz], volley: [-P.VOLLEY.hw, -P.VOLLEY.hl, P.VOLLEY.hw, P.VOLLEY.hl], tennis: [-P.TENNIS.hw, -P.TENNIS.hl, P.TENNIS.hw, P.TENNIS.hl], track: [P.TRACK.x0, P.TRACK.z0, P.TRACK.x0 + P.TRACK.run, P.TRACK.z0 + 4 * P.TRACK.lane] };
+    for (const [id, b] of Object.entries(play)) { const q = P.boxOf(P.placeOf(id), b); for (const [x, z] of [...P.LAMPS, ...P.FLOODS.map(([i, a, c]) => P.from(P.placeOf(i), a, c))]) assert.ok(!inBox(q, x, z, 8), "a light stands on " + id); for (const s of at) assert.ok(!meet(box(s), q), s.id + "'s sign stands on " + id); }
+});
+const L = M.floor([[0, 350, 20], [-300, 420, 14], [300, 420, 14]]), IN = { soccer: [0, 250], hoops: [0, 0], volley: [0, 200], tennis: [0, 200], baseball: [-180, -180], track: [0, 0] };
+t("a student can walk from the square to every place and to the lookout, never through a wall or the water, and it never jumps", () => {
+    const start = M.toHall(0, 420), goals = [...Object.entries(IN).map(([id, q]) => [id, P.from(P.placeOf(id), ...q)]), ["lookout", [P.LOOKOUT.x, P.LOOKOUT.z + 20]], ["the map board", [P.BOARD.x, P.BOARD.z - 70]]];
+    for (const [id, [x, z]] of goals) {
+        const g = M.toHall(x, z); assert.ok(L.open(...g), "nowhere to stand at " + id); const w = L.way(...start, ...g); let was = null;
+        for (let i = 0; i <= 600; i++) { const o = {}; w.at(i / 600, o); const p = L.stand(o.x, o.z); assert.ok(Math.hypot(p.x - o.x, p.z - o.z) < 6, id + ": the way goes through something at " + M.toTown(o.x, o.z).map(Math.round)); if (was) assert.ok(Math.hypot(o.x - was[0], o.z - was[1]) < 40, id + " jumps"); was = [o.x, o.z]; }
+        near(was[0], g[0], 30); near(was[1], g[1], 30);
+    }
+});
+t("both lanes are open all the way: nothing stands where they walk", () => { for (const l of P.LANES) for (let z = l.z1 - 10; z > l.z0; z -= 10) { let free = 0; for (let x = l.x - l.w + 8; x < l.x + l.w; x += 6) if (L.open(...M.toHall(x, z))) free += 6; assert.ok(free >= 54, "only " + free + " wide at " + z); } });
+t("wherever they walk in the park they stay on land and out of the walls", () => { for (let k = 0; k < 900; k++) { const p = L.stand(...M.toHall((rnd() - 0.5) * 4200, -300 - rnd() * 2700)), [x, z] = M.toTown(p.x, p.z); assert.ok(M.landD(x, z) < 0, "in the water at " + [x, z]); for (const h of HOUSES) assert.ok(!inBox(h, x, z, -1)); for (const w of P.WALLS) assert.ok(!inBox(w, x, z, -1), "inside a wall at " + [Math.round(x), Math.round(z)]); } });
+
+/* what is left undrawn. The straight look from a to b, with the buildings (and, for what is low, the lanes' fences) in the way */
+const cuts = (q, x, z, a, b) => { let lo = 0, hi = 1; for (const [p, d, u, v] of [[x, a - x, q.x0, q.x1], [z, b - z, q.z0, q.z1]]) { if (Math.abs(d) < 1e-9) { if (p <= u || p >= v) return false; continue; } const s = (u - p) / d, e = (v - p) / d; lo = Math.max(lo, Math.min(s, e)); hi = Math.min(hi, Math.max(s, e)); } return lo < hi; };
+const FENCES = P.LANES.map((l) => ({ x0: l.fence - 4, x1: l.fence + 4, z0: P.FENCE.z0, z1: l.end })), clear = (list, x, z, a, b) => !list.some((q) => cuts(q, x, z, a, b)), dot = (x, z) => ({ x0: x, x1: x, z0: z, z1: z });
+const spot = (ok) => { for (;;) { const x = (rnd() - 0.5) * 3700, z = 1050 - rnd() * 3750; if (ok(x, z) && L.open(...M.toHall(x, z))) return [x, z]; } };
+t("from the square, whatever of the park can be seen is drawn: low things through the lanes, tall ones over the fences too", () => {
+    let low = 0, tall = 0; for (let k = 0; k < 60000; k++) { const [x, z] = k % 40 ? t.at : (t.at = spot((a, c) => !P.within(a, c))), a = (rnd() - 0.5) * 3700, b = -1040 - rnd() * 1680; if (clear([...HOUSES, ...FENCES], x, z, a, b)) { low++; assert.ok(P.shows(P.gaps(x, z), x, z, dot(a, b)), "low, from " + [x, z].map(Math.round) + " to " + [a, b].map(Math.round)); } if (clear(HOUSES, x, z, a, b)) { tall++; assert.ok(P.shows(P.over(x, z), x, z, dot(a, b)), "tall, from " + [x, z].map(Math.round) + " to " + [a, b].map(Math.round)); } }
+    assert.ok(low > 300 && tall > low, low + " and " + tall);
+});
+t("and from the park, whatever of the square can be seen is drawn", () => {
+    let low = 0, tall = 0; for (let k = 0; k < 60000; k++) { const [x, z] = k % 40 ? t.at : (t.at = spot((a, c) => P.within(a, c) && !(c > P.FENCE.z0 && Math.abs(a) < P.SIDE_X))), a = (rnd() - 0.5) * 3900, b = -80 + rnd() * 1080; if (Math.abs(a) < 600 && b < 0) continue; if (clear([...HOUSES, ...FENCES], x, z, a, b)) { low++; assert.ok(P.shows(P.openings(x, z), x, z, dot(a, b)), "low, from " + [x, z].map(Math.round) + " to " + [a, b].map(Math.round)); } if (clear(HOUSES, x, z, a, b)) { tall++; assert.ok(P.shows(P.openings(x, z, true), x, z, dot(a, b)), "tall, from " + [x, z].map(Math.round) + " to " + [a, b].map(Math.round)); } }
+    assert.ok(low > 300 && tall > low, low + " and " + tall);
+});
+t("nothing in the park's words belongs to one teacher or one school", () => assert.ok(!/steers|calera|shelby/i.test(JSON.stringify(P.PLACES))));
+console.log(n + " of " + n + " pass");

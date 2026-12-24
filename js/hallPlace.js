@@ -1,14 +1,14 @@
 /* The place around the machines: the night hall's walls, doors, windows, ceiling and carpet, and the sky and city outside the windows.
    makePlaces(T, o) -> { build(), tick(t), end() }. The lights are in hallRig.js, the furniture in hallThings.js. o: { scene, ren, C (colors), mats,
-   paint (the picture-sheet material), posterRects, mirrorAll(meshes, own), calm }.
+   paint (the picture-sheet material), posterRects, out (the little board by the front door, on that sheet, or null), mirrorAll(meshes, own), calm }.
    How it is lit: there are only a few real lights, so shade() paints the rest onto the points once, when the hall is built: darker where
    walls meet, and a warm wash round every lamp, sign and light strip. Nothing here is worked out again while you walk. */
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat, halos, stand } from "./hallKit.js?v=5";
-import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=7";
-import { porch } from "./hallDoors.js?v=6";
-import { IN_RIB, IN_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=3";
+import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=9";
+import { porch } from "./hallDoors.js?v=8";
+import { RIB, HIGH_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=5";
 const { rgb, tint, light, dark, tube, lathe, ring, place, turned, WORLD, mul, merge, D2R, TAU, mixN, clamp, smooth, sub, dot, cross } = G;
 
 /* ---------- small helpers ---------- */
@@ -90,7 +90,7 @@ export function skyline(T, C, far, seed, o = {}) {
 }
 
 export function makePlaces(T, o) {
-    const { scene, ren, C, mats, paint, posterRects, mirrorAll, calm } = o, CABS = STOPS.filter(isCab), navy = tint(C.nv, C.bl, 0.35), steel = tint(C.bl, C.lt, 0.35), warm = light(C.am, 0.3);
+    const { scene, ren, C, mats, paint, posterRects, out: outRect, mirrorAll, calm } = o, CABS = STOPS.filter(isCab), navy = tint(C.nv, C.bl, 0.35), steel = tint(C.bl, C.lt, 0.35), warm = light(C.am, 0.3);
     const by = {}, own = [], bulbs = [], lamps = [], art = [], put = (k, g) => (by[k] = by[k] || []).push(g), hold = (p) => { scene.add(p.x); own.push(() => { scene.remove(p.x); p.end(); }); return p; }, bar = (a, b, r, c, k = "glow", nu = 6, caps = false) => put(k, tube([a, b], r, c, { nu, nv: 1, caps }));
     const box = (k, x0, y0, z0, x1, y1, z1, col) => { const f = flat(); f.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), col); put(k, f.done()); }; let night = null;
     /** The sky: a ball round everything, colored by which way you look. */
@@ -99,18 +99,18 @@ export function makePlaces(T, o) {
         const m = new T.ShaderMaterial({ depthWrite: false, side: T.DoubleSide, uniforms: { t: { value: 0 }, N: { value: N }, s: { value: s } }, vertexShader: "varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: NIGHT(C) }), x = new T.Mesh(g, m); x.frustumCulled = false; x.renderOrder = -5; return { x, tick(t) { m.uniforms.t.value = t; }, end() { g.dispose(); m.dispose(); N.dispose(); } };
     }
 
-    /** The view out of the high windows in the left wall: a picture of the way to the lighthouse, taken from just outside them (tools/hub/hall/viewpic.sh), hung where it
+    /** The view out of the high windows in the left wall: a picture of the harbor, taken from just outside them (tools/hub/hall/viewpic.sh), hung where it
         lines up with the real thing (js/hallWins.js VIEW). Dusk colors until the picture comes; nobody waits for it. */
     function seaView() {
         const c = document.createElement("canvas"); c.width = 1600; c.height = 533; const g = c.getContext("2d"), q = g.createLinearGradient(0, 0, 0, c.height); [[0, "#3B3C84"], [0.5, "#A889B4"], [0.58, "#D9A6A0"], [0.6, "#2B4A8C"], [1, "#16306A"]].forEach(([o, k]) => q.addColorStop(o, k)); g.fillStyle = q; g.fillRect(0, 0, c.width, c.height);
-        const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const m = new Image(); m.onload = () => { g.drawImage(m, 0, 0, c.width, c.height); t.needsUpdate = true; }; m.src = new URL("../art/hall/seaview.webp?v=4", import.meta.url).href;
+        const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const m = new Image(); m.onload = () => { g.drawImage(m, 0, 0, c.width, c.height); t.needsUpdate = true; }; m.src = new URL("../art/hall/seaview.webp?v=5", import.meta.url).href;
         const { x, y, z, pitch, fov, aspect, d } = VIEW, hh = d * Math.tan((fov * Math.PI) / 360), hw = hh * aspect, f = [-Math.cos(pitch), Math.sin(pitch)], up = [Math.sin(pitch), Math.cos(pitch)], at = (s, k) => [x + f[0] * d + up[0] * hh * k, y + f[1] * d + up[1] * hh * k, z - s * hw];   // looking down -x, so its right is -z
         const b = new T.BufferGeometry(); b.setAttribute("position", new T.Float32BufferAttribute([...at(-1, -1), ...at(1, -1), ...at(-1, 1), ...at(1, 1)], 3)); b.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); b.setIndex([0, 2, 1, 2, 3, 1]);
         const mat = new T.MeshBasicMaterial({ map: t, depthWrite: false, toneMapped: false, side: T.DoubleSide }), mesh = new T.Mesh(b, mat); mesh.frustumCulled = false; mesh.renderOrder = -3; return { x: mesh, end() { m.onload = null; m.removeAttribute("src"); c.width = c.height = 0; b.dispose(); mat.dispose(); t.dispose(); } };   // a picture still on its way holds nothing once the hall is gone
     }
     /** Put it all together, once: a few big shapes, and the light painted onto them. */
     async function build(rest = () => {}) {   // rest: let the page breathe between the heavy steps
-        night = hold(dome()); await rest(); const coastIn = STOPS.some((s) => s.id === "coast"), round = coastIn ? { from: 0.9, to: 1.6, rep: 2.1 } : {}; hold(skyline(T, C, 1, 77, { ...round, R: 2300, y0: -470, tall: 1086 })); hold(skyline(T, C, 0, 1234, { ...round, R: 1700, y0: -430, tall: 860 })); if (coastIn) hold(seaView()); await rest(); const walls = hall(), twins = [];   // with the way to the lighthouse, the city is not on that side: the sea is
+        night = hold(dome()); await rest(); const round = { from: 0.9, to: 1.6, rep: 2.1 }; hold(skyline(T, C, 1, 77, { ...round, R: 2300, y0: -470, tall: 1086 })); hold(skyline(T, C, 0, 1234, { ...round, R: 1700, y0: -430, tall: 860 })); hold(seaView()); await rest(); const walls = hall(), twins = [];   // the city is not on the harbor's side: the sea is
         const show = (g, mat, twin) => { const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m); if (twin) twins.push(m); own.push(() => { scene.remove(m); g.dispose(); }); return m; };
         for (const k in by) { await rest(); const s = merge(by[k]); const flatly = k === "glow" || k === "mat"; if (!flatly) shade(s, walls, lamps); show(geo(T, s), mats(k === "mat" ? "glow" : k), k !== "metal" && k !== "mat").receiveShadow = !flatly; }   // mat: the carpet and the lamps' bright undersides, painted and left out of the shine; nobody misses the pipes in it either
         if (art.length) show(geo(T, merge(art)), paint, true); const hl = hold(halos(bulbs.length)); bulbs.forEach((b, i) => hl.put(i, ...b)); hl.done(); ren.shadowMap.needsUpdate = true; mirrorAll(twins, own);
@@ -128,7 +128,7 @@ export function makePlaces(T, o) {
     /* ---------- the hall ---------- */
     /** Builds every part, and gives back the corners shade() should darken. */
     function hall() {
-        const way = STOPS.some((s) => s.id === "ward"), coast = STOPS.find((s) => s.id === "coast"), RIB = IN_RIB, back = dark(C.nv, 0.5), plain = tint(C.nv, C.bl, 0.3), trim = tint(C.nv, C.bl, 0.62), rnd = dice(5); let face = plain, line = C.am;   // face, line: a room's walls and the light along them take its group's color
+        const way = STOPS.some((s) => s.id === "town"), back = dark(C.nv, 0.5), plain = tint(C.nv, C.bl, 0.3), trim = tint(C.nv, C.bl, 0.62), rnd = dice(5); let face = plain, line = C.am;   // face, line: a room's walls and the light along them take its group's color
         /** One wall made of parts. M(u, y, d): u along it, y up, d out into the room. ribs: where the pillars stand. 
             door: half the width of the doorway at u 0 (0 for none); there the wall is plain, and the light line stops short of the logo. way: the doorway is a real hole. */
         const wall = (M, u0, u1, ribs, door = 0, way = false, wins = []) => {
@@ -139,7 +139,7 @@ export function makePlaces(T, o) {
             /** A high window from a to b: a sill, a head, jambs, glazing bars, and nothing in it, so the view is clear. */
             const frame = (a, b) => { const { y0, y1 } = HIGH_WIN, k = Math.max(2, Math.round((b - a) / 40)); slab(a - 3, b + 3, y0 - 5, y0 + 1, 9, trim); slab(a - 3, b + 3, y1 - 1, y1 + 4, 7, trim); for (const u of [a, b]) slab(u - 2.5, u + 2.5, y0, y1, 5, trim, 1, 1); for (let i = 1; i < k; i++) { const u = a + ((b - a) * i) / k; slab(u - 1.3, u + 1.3, y0, y1, 3, trim, 1, 1); } slab(a, b, (y0 + y1) / 2 + 6, (y0 + y1) / 2 + 8.4, 3, trim, 1, 1); };
             const L = u1 - u0, n = Math.round(L / 60), seg = (a, b) => Math.max(1, Math.round((b - a) / 60)); const top0 = wins.length ? HIGH_WIN.y0 : TOP; if (door && way) { sheet(u0, -53, 0, top0, 0, seg(u0, -53), 5, back); sheet(53, u1, 0, top0, 0, seg(53, u1), 5, back); sheet(-53, 53, 155, top0, 0, 3, 2, back); } else sheet(u0, u1, 0, top0, 0, n, 5, back);
-            if (wins.length) { let p = u0; for (const [a, b] of wins) { if (a > p) sheet(p, a, HIGH_WIN.y0, HIGH_WIN.y1, 0, seg(p, a), 1, back); p = b; } if (p < u1) sheet(p, u1, HIGH_WIN.y0, HIGH_WIN.y1, 0, seg(p, u1), 1, back); sheet(u0, u1, HIGH_WIN.y1, TOP, 0, n, 1, back); }   // the high windows are holes, with the view beyond const parts = (gap) => (door ? [[u0, -gap], [gap, u1]] : [[u0, u1]]); for (const [a, b] of parts(door)) { slab(a, b, 0, 13, 5, trim, door ? seg(a, b) : n, 1, false); bar(M(a, 14.2, 4.4), M(b, 14.2, 4.4), 0.9, mul(C.lt, 0.85)); lamps.push({ a: M(a, 15, 6), b: M(b, 15, 6), c: C.lt, r: 13, k: 0.5 }); } for (const [a, b] of parts(way ? 84 : 39)) { for (const y of [197, 208.6]) slab(a, b, y, y + 3, 8, trim, door ? seg(a, b) : n, 1, door > 0); bar(M(a, 204.3, 3.4), M(b, 204.3, 3.4), 1.7, line); lamps.push({ a: M(a, 204, 9), b: M(b, 204, 9), c: line, r: 15, k: 0.55 }); } slab(u0, u1, 283, 287, 13, trim, n, 1, false);
+            if (wins.length) { let p = u0; for (const [a, b] of wins) { if (a > p) sheet(p, a, HIGH_WIN.y0, HIGH_WIN.y1, 0, seg(p, a), 1, back); p = b; } if (p < u1) sheet(p, u1, HIGH_WIN.y0, HIGH_WIN.y1, 0, seg(p, u1), 1, back); sheet(u0, u1, HIGH_WIN.y1, TOP, 0, n, 1, back); }   /* the high windows are holes, with the view beyond */ const parts = (gap) => (door ? [[u0, -gap], [gap, u1]] : [[u0, u1]]); for (const [a, b] of parts(door)) { slab(a, b, 0, 13, 5, trim, door ? seg(a, b) : n, 1, false); bar(M(a, 14.2, 4.4), M(b, 14.2, 4.4), 0.9, mul(C.lt, 0.85)); lamps.push({ a: M(a, 15, 6), b: M(b, 15, 6), c: C.lt, r: 13, k: 0.5 }); } for (const [a, b] of parts(way ? 84 : 39)) { for (const y of [197, 208.6]) slab(a, b, y, y + 3, 8, trim, door ? seg(a, b) : n, 1, door > 0); bar(M(a, 204.3, 3.4), M(b, 204.3, 3.4), 1.7, line); lamps.push({ a: M(a, 204, 9), b: M(b, 204, 9), c: line, r: 15, k: 0.55 }); } slab(u0, u1, 283, 287, 13, trim, n, 1, false);
             bar(M(u0, 285, 13.4), M(u1, 285, 13.4), 0.7, mul(C.lt, 0.8));
             lamps.push({ a: M(u0, 291, 10), b: M(u1, 291, 10), c: tint(C.lt, C.bl, 0.35), r: 26, k: 1.1 });
             for (const r of ribs) { slab(r - 6, r + 6, 0, 283, 9, face, 1, 7); slab(r - 8, r + 8, 0, 17, 11, trim); slab(r - 8.5, r + 8.5, 270, 283, 12, trim); bar(M(r, 72, 9), M(r, 190, 9), 0.55, tint(C.bl, C.lt, 0.3), "glow", 4); }
@@ -150,12 +150,11 @@ export function makePlaces(T, o) {
             }
             put("cloth", f.done());
         };
-        { const o = coast ? coast.z : 0; wall((u, y, d) => [d - X, y, u + o], -NZ - o, Z - o, RIB.map((z) => z - o), o ? 60 : 0, !!o, o ? IN_WINS.map(([a, b]) => [a - o, b - o]) : []); }   // the way out to the lighthouse is in the left one
+        wall((u, y, d) => [d - X, y, u], -NZ, Z, RIB, 0, false, HIGH_WINS);   // the left one looks over the harbor through its high windows
         bays();
-        wall((u, y, d) => [u, y, Z - d], -X, X, [-232, -92, 92, 232], 60, way);   // way: there is a room behind the doors (js/hallDoors.js)
-        if (coast) porch(stand(coast, coast.yaw, { put, signs: [], lit: [] }), C, lamps, "coast");
-        // the way in: the Wardrobe's own doors and sign; without one, painted double doors with round windows under the ring anchor
-        if (way) porch(stand({ x: 0, z: Z }, 180, { put, signs: [], lit: [] }), C, lamps); else { plate(); const f = flat(), edge = tint(C.bl, C.lt, 0.22); for (const s of [1, -1]) { f.box(Math.min(s * 53, s * 60), 0, Z - 8, Math.max(s * 53, s * 60), 162, Z, [dark(edge, 0.6), edge]); f.box(Math.min(s, s * 53), 1, Z - 4.6, Math.max(s, s * 53), 155, Z - 1, [dark(C.bl, 0.36), dark(C.bl, 0.95)]); f.box(Math.min(s * 8, s * 46), 80, Z - 5.4, Math.max(s * 8, s * 46), 81.6, Z - 4.4, C.am); f.box(Math.min(s * 5, s * 49), 6, Z - 5.4, Math.max(s * 5, s * 49), 26, Z - 4, [dark(steel, 0.5), steel]); put("metal", tube([[s * 6, 52, Z - 5], [s * 6, 54, Z - 9], [s * 6, 70, Z - 9.4], [s * 6, 92, Z - 9.4], [s * 6, 108, Z - 9], [s * 6, 110, Z - 5]], 1.5, light(steel, 0.35), { nu: 6, nv: 12, caps: false })); const c = [s * 27, 114, Z - 4.8], R = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]; put("metal", ring(c, R, 16, 2, light(steel, 0.2), { nu: 5, nv: 18 })); put("glow", lathe(c, [[15.4, 0], [8, 0], [0, 0]], (u, v, q) => tint(tint(C.nv, C.bl, 0.5), mul(C.lt, 0.62), smooth((q[1] - 104) / 26 + (q[0] - c[0]) / 60)), { nu: 24, F: [[1, 0, 0], [0, 0, 1], [0, 1, 0]] })); lamps.push({ a: [c[0], 114, Z - 12], c: C.lt, r: 13, k: 0.4 }); }
+        wall((u, y, d) => [u, y, Z - d], -X, X, [-232, -92, 92, 232], 60, way);   // way: they open, onto the town square (js/hallDoors.js)
+        // the Arcade's front door: real doors and their sign, onto the town square; for the teacher, who only has the hall, painted double doors with round windows under the ring anchor
+        if (way) porch(stand({ x: 0, z: Z }, 180, { put, signs: [], lit: [] }), C, lamps, "town"); else { plate(); const f = flat(), edge = tint(C.bl, C.lt, 0.22); for (const s of [1, -1]) { f.box(Math.min(s * 53, s * 60), 0, Z - 8, Math.max(s * 53, s * 60), 162, Z, [dark(edge, 0.6), edge]); f.box(Math.min(s, s * 53), 1, Z - 4.6, Math.max(s, s * 53), 155, Z - 1, [dark(C.bl, 0.36), dark(C.bl, 0.95)]); f.box(Math.min(s * 8, s * 46), 80, Z - 5.4, Math.max(s * 8, s * 46), 81.6, Z - 4.4, C.am); f.box(Math.min(s * 5, s * 49), 6, Z - 5.4, Math.max(s * 5, s * 49), 26, Z - 4, [dark(steel, 0.5), steel]); put("metal", tube([[s * 6, 52, Z - 5], [s * 6, 54, Z - 9], [s * 6, 70, Z - 9.4], [s * 6, 92, Z - 9.4], [s * 6, 108, Z - 9], [s * 6, 110, Z - 5]], 1.5, light(steel, 0.35), { nu: 6, nv: 12, caps: false })); const c = [s * 27, 114, Z - 4.8], R = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]; put("metal", ring(c, R, 16, 2, light(steel, 0.2), { nu: 5, nv: 18 })); put("glow", lathe(c, [[15.4, 0], [8, 0], [0, 0]], (u, v, q) => tint(tint(C.nv, C.bl, 0.5), mul(C.lt, 0.62), smooth((q[1] - 104) / 26 + (q[0] - c[0]) / 60)), { nu: 24, F: [[1, 0, 0], [0, 0, 1], [0, 1, 0]] })); lamps.push({ a: [c[0], 114, Z - 12], c: C.lt, r: 13, k: 0.4 }); }
             f.box(-64, 155, Z - 10, 64, 165, Z, edge); f.box(-53, 0, Z - 1.6, 53, 155, Z - 0.6, dark(C.nv, 0.3)); put("cloth", f.done()); bar([-40, 168, Z - 8], [40, 168, Z - 8], 1.5, light(C.am, 0.25), "glow", 6, true); lamps.push({ a: [-40, 168, Z - 16], b: [40, 168, Z - 16], c: C.am, r: 24, k: 0.8 }); }
         /** The right wall, with the openings into the rooms (js/hallStops.js BAYS), and the rooms themselves: each with its own color round the opening, along its walls, over its lamp and round its rug. */
         function bays() {
@@ -220,6 +219,8 @@ export function makePlaces(T, o) {
         // light from the signs, and a little of each machine's color on the wall behind it
         for (const [g, x, z] of signs()) if (g === "skill") lamps.push({ a: [15 - X, 234, z - 80], b: [15 - X, 234, z + 80], c: C.am, r: 30, k: 2.4 }); lamps.push({ o: [0, 224, Z - 10], R: 0.01, c: tint(C.lt, C.am, 0.3), r: 34, k: 0.9 });
         for (const s of CABS) lamps.push({ a: bayAt(s.x, s.z) ? [s.x - facing(s.yaw)[0] * 40, 70, s.z - facing(s.yaw)[1] * 40] : [Math.sign(s.x) * (X - 26), 70, s.z], c: rgb(s.c), r: 34, k: 0.55 });
+        // beside the front door: what is outside it
+        if (outRect) { const K = stand({ x: -114.9, z: Z - 3.4 }, 180, { put, signs: art, lit: [] }), q = flat(), w = 12, y0 = 100, y1 = 144.4, wood = tint(C.am, C.nv, 0.35); q.box(-w - 2, y0 - 2, 0, w + 2, y0, 3, wood); q.box(-w - 2, y1, 0, w + 2, y1 + 2, 3, wood); for (const s of [1, -1]) q.box(Math.min(s * w, s * (w + 2)), y0, 0, Math.max(s * w, s * (w + 2)), y1, 3, wood); K.put("cloth", q); K.pic(outRect, [0, (y0 + y1) / 2, 1.4], 2 * w, y1 - y0, [0.98, 0.98, 0.98]); }
         // posters in frames, each with its own little lamp
         POSTERS.forEach(([yaw, px, pz, ...behind], i) => { if (STOPS.some((q) => behind.includes(q.id)) || (px > X && !bayAt(px - 10, pz))) return;   // one in a room that is not there isn't either
 

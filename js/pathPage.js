@@ -13,7 +13,11 @@
 
    makeMyPath(o) -> { close(), sync() }
    o: { nm, per, cls, sample, lk() their character, load() -> Promise({ me, t, off }), lamps() -> { code: 0-3 } with rounds still waiting,
-        add(round) -> XP it earned, flush(), left(why) }     left why: "" they left, "off" the teacher turned it off
+        add(round) -> XP it earned, flush(), left(why),
+        ferry() -> true when the ferry goes back to town (Dec 24 2026, QUEUE 375; without it there is only Leave), arrive: true to come in on it,
+        over: the ferry's crossing that is on while this page is made (js/crossing.js), or nothing }
+   left why: "" they left, "off" the teacher turned it off, "ferry" they took the ferry back to town
+   The ride in and out saves nothing. With less motion there is no ride: it opens in the lighthouse's room, as it does without `arrive`.
 ========================================== */
 import * as R from "./pathReady.js?v=1";
 import * as Q from "./pathStop.js?v=1";
@@ -21,13 +25,13 @@ import * as Cel from "./hubCelebrate.js?v=4";
 import { readNum } from "./climbCore.js?v=2";
 import { topicOf } from "./findCore.js?v=2";
 import { math } from "./hubClimb.js?v=18";
-import { mapFor } from "./pathMap.js?v=2";
+import { mapFor } from "./pathMap.js?v=4";
 import { catOf } from "./readiness.js?v=1";
 
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
-const ICON = { x: '<path d="M6 6l12 12M18 6 6 18"/>', map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>', list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', home: '<path d="M9 21h6M10 21l.8-11h2.4l.8 11M9.5 10h5M10.5 10V6.5L12 4l1.5 2.5V10M4 8l3 .6M20 8l-3 .6"/>', out: '<path d="M14 4h5v16h-5M4 12h10M10 8l4 4-4 4"/>',
+const ICON = { x: '<path d="M6 6l12 12M18 6 6 18"/>', map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>', list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', home: '<path d="M9 21h6M10 21l.8-11h2.4l.8 11M9.5 10h5M10.5 10V6.5L12 4l1.5 2.5V10M4 8l3 .6M20 8l-3 .6"/>', out: '<path d="M14 4h5v16h-5M4 12h10M10 8l4 4-4 4"/>', ferry: '<path d="M3 14h18l-2.5 5h-13zM6 14V7h9l2 7M6 10h10M2.5 21.5c1.6 0 1.6-1 3.2-1s1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.2 1"/>', skip: '<path d="M5 5l8 7-8 7zM13 5l8 7-8 7z"/>',
     up: '<path d="M12 19V6M6 11l6-6 6 6"/>', pen: '<path d="M4 20l1-4.2L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z"/>', lamp: '<path d="M8 9h8l1 9H7zM9 9V7a3 3 0 0 1 6 0v2M6 21h12"/>', del: '<path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6M11 9l6 6"/>', walk: '<circle cx="13" cy="4.5" r="1.7"/><path d="m9 21 2.5-6.5L9 12l1-4.5 4 1 1.5 3 3 1M14 15l2.5 6M10 7.5 7 9.5l-.5 3"/>' };
 const icon = (k) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "mp-i"); s.innerHTML = ICON[k]; return s; };
 const pct = (v) => Math.round(v * 100) + "%", MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], dayWord = (d) => MONTH[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10);
@@ -43,9 +47,10 @@ export function makeMyPath(o) {
     const kbd = el("kbd", null, "E"), pw = el("span"), prompt = btn("mp-prompt mp-pop off", null, () => use()); kbd.setAttribute("aria-hidden", "true"); prompt.append(kbd, pw); [prompt, next, legend, panel, toast].forEach((e) => { e.inert = true; });
     const brand = el("div", "mp-brand"), logo = el("img"), bw = el("div"), sub = el("span"); logo.src = "brand/logo.svg"; logo.alt = ""; bw.append(el("h1", null, "My Path"), sub); brand.append(logo, bw);
     const tool = (cls, k, words, fn) => { const b = btn("mp-tool " + cls, null, fn); b.append(icon(k), el("span", null, words)); return b; };
-    const bCarry = el("div", "mp-carry"), bHome = tool("", "home", "Lighthouse", () => go("room")), bMap = tool("", "map", "Map", () => mapOn(!mapped)), bList = tool("", "list", "List", () => (shown === "list" ? close() : listPanel())), bLeave = tool("", "out", "Leave", () => leave("")); bCarry.hidden = true; bList.setAttribute("aria-expanded", "false"); bMap.setAttribute("aria-pressed", "false");
-    tools.append(bCarry, bMap, bHome, bList, bLeave); top.append(brand, tools); ui.append(top, toast, tip, next, legend, prompt, paper, panel); root.append(stage, blink, tags, ui, wait, live);
+    const bCarry = el("div", "mp-carry"), bHome = tool("", "home", "Lighthouse", () => go("room")), bMap = tool("", "map", "Map", () => mapOn(!mapped)), bList = tool("", "list", "List", () => (shown === "list" ? close() : listPanel())), bFerry = tool("", "ferry", "Ferry to town", () => ferryOut()), bLeave = tool("", "out", "Leave", () => leave("")), bSkip = tool("mp-skip", "skip", "Skip the ride", () => skipRide()); bFerry.setAttribute("aria-label", "Take the ferry back to town"); bSkip.hidden = bFerry.hidden = true; bCarry.hidden = true; bList.setAttribute("aria-expanded", "false"); bMap.setAttribute("aria-pressed", "false");
+    tools.append(bCarry, bMap, bHome, bList, bFerry, bLeave); top.append(brand, tools); ui.append(top, bSkip, toast, tip, next, legend, prompt, paper, panel); root.append(stage, blink, tags, ui, wait, live);
 
+    let riding = "", arriving = !!o.arrive;   // riding: "in" while the ferry comes in, "out" while it takes them to town
     let P = null, opening = null, D = null, v = null, dead = false, where = "room", spot = null, shown = "", mapped = false, flat = false, carried = 0, bank = null, list = null, stop = null, typed = "", pick = "", sent = false, tipT = 0, toastT = 0, xp = 0, pad = null, padOn = false, tier = 0, fails = 0;
     const say = (t) => { live.textContent = ""; setTimeout(() => { live.textContent = t; }, 40); }, on = (t, n, f, h) => { t.addEventListener(n, f, h); ends.push(() => t.removeEventListener(n, f, h)); }, show = (e, yes) => { e.classList.toggle("off", !yes); e.inert = !yes; };
     const calm = () => less.matches, topic = (c) => topicOf(c) || c, tint = (id) => TINT[key + id] || "#B9D3EE", catId = (c) => (catOf(o.cls, c) || {}).id || "", rest = () => { if (!flat) stage.focus({ preventScroll: true }); };
@@ -77,10 +82,10 @@ export function makeMyPath(o) {
     on(tall, "change", room);
     /** What floats over the picture, for where they are and what is open. */
     function tidy() {
-        const s = !shown && !mapped ? spot : null; root.dataset.where = where; root.classList.toggle("mapped", mapped); root.classList.toggle("paneled", !!shown);
-        bHome.hidden = where !== "world" || flat; bMap.hidden = where !== "world" || flat; bCarry.hidden = !carried || flat; bMap.setAttribute("aria-pressed", String(mapped)); bMap.lastChild.textContent = mapped ? "Close map" : "Map";
+        const s = !shown && !mapped && !riding ? spot : null; root.classList.toggle("riding", !!riding); bSkip.hidden = riding !== "in"; bList.hidden = !!riding; bFerry.hidden = !!riding || flat || !P || !ferryOn(); root.dataset.where = where; root.classList.toggle("mapped", mapped); root.classList.toggle("paneled", !!shown);
+        bHome.hidden = bMap.hidden = where !== "world" || flat || !!riding; bCarry.hidden = !carried || flat; bMap.setAttribute("aria-pressed", String(mapped)); bMap.lastChild.textContent = mapped ? "Close map" : "Map";
         if (carried) { bCarry.replaceChildren(icon("lamp"), el("span", null, plural(carried, "light"))); bCarry.setAttribute("aria-label", "You are carrying " + plural(carried, "light")); }
-        const w = s && words(s); if (w) { pw.replaceChildren(el("b", null, w[0]), el("span", null, w[1])); prompt.style.setProperty("--c", w[2] || "#F2B33D"); } show(prompt, !!w); show(legend, mapped && !shown && !flat); if (mapped && !shown) key2(); show(next, !!v && !shown && !mapped && !flat && (where === "room" || !(s && s.kind === "isle")));
+        const w = s && words(s); if (w) { pw.replaceChildren(el("b", null, w[0]), el("span", null, w[1])); prompt.style.setProperty("--c", w[2] || "#F2B33D"); } show(prompt, !!w); show(legend, mapped && !shown && !flat); if (mapped && !shown) key2(); show(next, !!v && !shown && !mapped && !flat && !riding && (where === "room" || !(s && s.kind === "isle")));
         sub.textContent = [o.nm, o.per ? o.per + " period" : ""].filter(Boolean).join(", ") + (o.sample ? ". Sample student" : "");
     }
     /** Beside the map: the sections, how much of each is lit, and what the marks mean. */
@@ -88,8 +93,20 @@ export function makeMyPath(o) {
         const ul = el("ul"); v.cats.forEach((c) => { const li = el("li"); li.style.setProperty("--c", tint(c.id)); li.append(el("i"), el("span", null, c.short), el("b", null, lit(c.share))); ul.append(li); });
         const p1 = el("p", "mp-small"); p1.append(pips(1), " lamps you lit by practicing"); legend.replaceChildren(el("h3", null, "Your map"), ul, p1, el("p", "mp-small", "Green islands with trees are lit by class work. Tap any island to go there."));
     }
-    const words = (s) => (s.kind === "isle" ? (v.isles[s.code].lamps >= 3 ? ["All three lamps lit", "Practice " + s.code + " again", tint(catId(s.code))] : ["Light a lamp", s.code + " " + topic(s.code), tint(catId(s.code))]) : s.kind === "door" ? ["Walk out", v.cats.find((c) => c.id === s.cat).name, tint(s.cat)] : s.kind === "core" ? ["Your readiness", "What it means and how it grew"] : s.kind === "home" ? ["Go inside", "Back to your lighthouse"] : s.kind === "out" ? ["Walk out", "The boardwalk to the Arcade", "#F2B33D"] : s.kind === "arcade" ? ["Go in", "The Arcade", "#F2B33D"] : null);
-    function use() { if (shown || mapped || !spot || !P) return; const s = spot; Cel.play("tap"); if (s.kind === "isle") islePanel(s.code); else if (s.kind === "door") catPanel(s.cat); else if (s.kind === "core") readyPanel(); else if (s.kind === "home") go("room"); else if (s.kind === "out") go("world", "arcade"); else if (s.kind === "arcade") leave("arcade"); }
+    const words = (s) => (s.kind === "isle" ? (v.isles[s.code].lamps >= 3 ? ["All three lamps lit", "Practice " + s.code + " again", tint(catId(s.code))] : ["Light a lamp", s.code + " " + topic(s.code), tint(catId(s.code))]) : s.kind === "door" ? ["Walk out", v.cats.find((c) => c.id === s.cat).name, tint(s.cat)] : s.kind === "core" ? ["Your readiness", "What it means and how it grew"] : s.kind === "home" ? ["Go inside", "Back to your lighthouse"] : s.kind === "out" ? ["Walk out", ferryOn() ? "The landing and the ferry" : "The landing", "#F2B33D"] : s.kind === "ferry" ? ["Take the ferry", "Back to town", "#F2B33D"] : null);
+    function use() { if (shown || mapped || riding || !spot || !P) return; const s = spot; Cel.play("tap"); if (s.kind === "isle") islePanel(s.code); else if (s.kind === "door") catPanel(s.cat); else if (s.kind === "core") readyPanel(); else if (s.kind === "home") go("room"); else if (s.kind === "out") go("world", "ferry"); else if (s.kind === "ferry") ferryOut(); }
+
+    /* ---------- the ferry ---------- */
+    const ferryOn = () => { try { return !!(o.ferry && o.ferry()); } catch { return false; } };
+    /** They are ashore, or skipped the ride. */
+    function landed() { if (riding !== "in") return; riding = ""; tidy(); howTo(); rest(); say("You're on the landing. Your lighthouse is straight ahead."); }
+    function skipRide() { if (riding !== "in" || !P) return; riding = ""; go("room"); howTo(); }
+    /** Aboard, off toward town, and then the page is the hub's again. From anywhere: the ones not at the landing are put beside the ferry first. */
+    function ferryOut() {
+        if (riding || !P) return; if (!ferryOn()) { tidy(); flash("The ferry isn't running right now."); return; }
+        const off = () => { if (dead || !P) return; if (!ferryOn()) { riding = ""; tidy(); flash("The ferry isn't running right now."); return; } say("Off to town."); P.depart().then(() => leave("ferry")); };
+        const there = spot && spot.kind === "ferry"; if (there) { if (shown) close(); if (mapped) mapOn(false); riding = "out"; tidy(); off(); } else { go("world", "gangway", off); riding = "out"; tidy(); }
+    }
 
     /* ---------- the lobby's panels ---------- */
     function line(h) {   // their readiness over time, only against their own earlier work
@@ -247,9 +264,9 @@ export function makeMyPath(o) {
     function label(l, over2) {
         const seen = new Set(), put = [], wide = root.clientWidth; if (wide !== hdW) { hdW = wide; hdH = top.offsetHeight + 4; }
         for (const x of l) {
-            const k = x.arcade ? "arcade" : x.core ? "core" : x.cat ? "c" + x.cat : (over2 ? "m" : "i") + x.code; let e = made.get(k); if (!e) { e = el("div", "mp-tagb " + (x.core ? "core" : x.cat ? "arch" : over2 ? "dot" : "isle")); made.set(k, e); tags.append(e); }
-            const q = x.arcade ? "a" : x.core ? pct(v.ready) : x.cat ? v.cats.find((c) => c.id === x.cat) : v.isles[x.code], sig = x.core || x.arcade ? q : x.cat ? pct(q.share) + q.grew : q.lamps + q.st + (x.code === (v.next[0] || {}).code); if (e._s !== sig) {
-                e._s = sig; e.replaceChildren(); if (x.arcade) { e.style.setProperty("--c", "#F2B33D"); e.append(el("b", null, "Arcade")); } else if (x.core) { e.classList.toggle("new", !v.any); e.append(el("span", null, v.any ? "Readiness" : "Your lighthouse"), el("b", null, v.any ? q : "Ready to light")); } else if (x.cat) { e.style.setProperty("--c", x.tint); const r = el("span", "r"); r.append(el("b", q.share >= 0.005 ? "" : "w", lit(q.share))); if (q.grew) r.append(grew(q.grew, true)); e.append(el("span", "n", q.short), r); } else { e.style.setProperty("--c", x.tint); const isNext = x.code === (v.next[0] || {}).code; e.classList.toggle("nx", isNext); e.dataset.st = q.st; e.append(el("b", null, x.code)); if (!over2) e.append(el("span", "n", topic(x.code))); e.append(pips(q.lamps)); } e._w = 0; }
+            const k = x.ferry ? "ferry" : x.core ? "core" : x.cat ? "c" + x.cat : (over2 ? "m" : "i") + x.code; let e = made.get(k); if (!e) { e = el("div", "mp-tagb " + (x.core ? "core" : x.cat ? "arch" : over2 ? "dot" : "isle")); made.set(k, e); tags.append(e); }
+            const q = x.ferry ? (ferryOn() ? "Ferry to town" : "Landing") : x.core ? pct(v.ready) : x.cat ? v.cats.find((c) => c.id === x.cat) : v.isles[x.code], sig = x.core || x.ferry ? q : x.cat ? pct(q.share) + q.grew : q.lamps + q.st + (x.code === (v.next[0] || {}).code); if (e._s !== sig) {
+                e._s = sig; e.replaceChildren(); if (x.ferry) { e.style.setProperty("--c", "#F2B33D"); e.append(el("b", null, q)); } else if (x.core) { e.classList.toggle("new", !v.any); e.append(el("span", null, v.any ? "Readiness" : "Your lighthouse"), el("b", null, v.any ? q : "Ready to light")); } else if (x.cat) { e.style.setProperty("--c", x.tint); const r = el("span", "r"); r.append(el("b", q.share >= 0.005 ? "" : "w", lit(q.share))); if (q.grew) r.append(grew(q.grew, true)); e.append(el("span", "n", q.short), r); } else { e.style.setProperty("--c", x.tint); const isNext = x.code === (v.next[0] || {}).code; e.classList.toggle("nx", isNext); e.dataset.st = q.st; e.append(el("b", null, x.code)); if (!over2) e.append(el("span", "n", topic(x.code))); e.append(pips(q.lamps)); } e._w = 0; }
             if (!e._w) { e._w = e.offsetWidth || 80; e._h = e.offsetHeight || 30; }
             const hw = e._w / 2, cx = x.core || over2 ? x.x : Math.max(hw + 6, Math.min(wide - hw - 6, x.x)), up = over2 || x.core ? x.y - e._h / 2 : x.y - e._h - (x.cat ? 0 : 14), y0 = over2 || x.core ? up : Math.max(hdH, up), gap = over2 ? -4 : 2, hit = !x.core && (Math.abs(cx - x.x) > hw + 20 || y0 - up > 70) || put.some((b) => cx - hw < b[2] + gap && cx + hw > b[0] - gap && y0 < b[3] + gap && y0 + e._h > b[1] - gap); seen.add(k);
             e.classList.toggle("no", hit); if (!hit) put.push([cx - hw, y0, cx + hw, y0 + e._h]); const tr = "translate(" + (cx - hw).toFixed(1) + "px," + y0.toFixed(1) + "px)"; if (e._t !== tr) { e._t = tr; e.style.transform = tr; }
@@ -262,6 +279,7 @@ export function makeMyPath(o) {
     on(document, "keydown", (e) => {
         if (dead || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".cel")) return; const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; const k = e.key, low = k.length === 1 ? k.toLowerCase() : k, hit = (f) => { e.preventDefault(); e.stopPropagation(); if (!e.repeat || k === "Backspace") f(); };
         if (e.repeat && k === "Enter") { e.preventDefault(); return; }   // Enter held down doesn't run past the answer
+        if (riding) { if (riding === "in" && (k === "Escape" || low === "e" || ((k === "Enter" || k === " ") && !(t && t.tagName === "BUTTON")))) hit(skipRide); return; }   // on the ferry there is one thing to press
         if (k === "Escape") { if (padOn) hit(paperOff); else if (shown && !flat) hit(close); else if (shown && flat && shown !== "list") hit(close); else if (mapped) hit(() => mapOn(false)); return; }
         if (shown === "stop" && stop) {
             if (stop.last) { if (k === "Enter" && !(t && t.tagName === "BUTTON")) hit(onward); return; }
@@ -285,27 +303,32 @@ export function makeMyPath(o) {
 
     /* ---------- opening, and going ---------- */
     const waitFor = (...n) => { wait.replaceChildren(...n); wait.hidden = false; };
+    let voyage = o.over || null; const ashoreNow = () => { const c = voyage; voyage = null; if (c) c.end(); };   // the crossing goes when there is something to see here
     let again = false, can3d = false; const rested = () => { try { const t = +localStorage.getItem(REST); return t > 0 && Date.now() - t < REST_MS; } catch { return false; } };
     /** From the list back to the 3D (they picked the list, or this Chromebook was slow last time). */
-    async function walkAgain() { const m = await import("./path3d.js?v=6").catch(() => null); if (dead) return; if (!m) { flash("The 3D didn't load. Check the wifi and try again."); return; } again = true; flat = false; shown = ""; delete root.dataset.panel; root.classList.remove("flat", "ready"); show(panel, false); try { localStorage.removeItem(REST); } catch { /* fine */ } waitFor(el("i", "mp-spin"), el("p", null, "Lighting your lamp…")); setTimeout(() => !dead && start(m), 30); }
+    async function walkAgain() { const m = await import("./path3d.js?v=8").catch(() => null); if (dead) return; if (!m) { flash("The 3D didn't load. Check the wifi and try again."); return; } again = true; flat = false; shown = ""; delete root.dataset.panel; root.classList.remove("flat", "ready"); show(panel, false); try { localStorage.removeItem(REST); } catch { /* fine */ } waitFor(el("i", "mp-spin"), el("p", null, "Lighting your lamp…")); setTimeout(() => !dead && start(m), 30); }
     async function open() {
         waitFor(el("i", "mp-spin"), el("p", null, "Lighting your lamp…")); let m = null;
-        try { const three = import("./path3d.js?v=6").catch(() => null); D = await o.load(); m = await three; if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load("700 40px 'Bricolage Grotesque'"), new Promise((r) => setTimeout(r, 1200))]).catch(() => {}); }
-        catch (e) { if (dead) return; waitFor(el("p", null, (e && e.message) || "Your path didn't load. Check the wifi and try again."), actions(["mp-main", "Try again", open], ["mp-ghost", "Back to the hub", () => leave("")])); wait.querySelector("button").focus(); return; }
+        try { const three = import("./path3d.js?v=8").catch(() => null); D = await o.load(); m = await three; if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load("700 40px 'Bricolage Grotesque'"), new Promise((r) => setTimeout(r, 1200))]).catch(() => {}); }
+        catch (e) { if (dead) return; ashoreNow(); waitFor(el("p", null, (e && e.message) || "Your path didn't load. Check the wifi and try again."), actions(["mp-main", "Try again", open], ["mp-ghost", "Back to the hub", () => leave("")])); wait.querySelector("button").focus(); return; }
         if (dead) return; if (D && D.off) { leave("off"); return; } look(); nextCard();
         if (!m || o.flat || (rested() && !again)) { can3d = !!m; plain(o.flat || m ? "" : "The 3D didn't load, so here's your path as a list."); return; }
+        if (voyage) { await voyage.up(); if (dead) return; }   // the ride is on the screen first, then this is made behind it
         start(m);
     }
     async function start(m) {
         const mine = (opening = {}), going = () => !dead && opening === mine; let got = null;
-        try { got = await m.openPath(stage, { arcade: !!(o.arcade && o.arcade()), held(f) { mine.stop = f; }, cls: o.cls === "7th" ? "7th" : "8th", look: o.lk(), isles: isleState(), ready: v.ready, cats: shares(), next: (v.next[0] || {}).code || "", where: "room", tier, calm: calm(), on: { spot(s) { spot = s; tidy(); }, use(s) { if (s.kind !== "map") return; if (s.arcade) { mapOn(false); P.walkTo("arcade"); say("Walking to the Arcade."); } else islePanel(s.code, true); }, label, moved(w) { where = w; spot = null; tidy(); if (w === "room" && P) home(true); }, home(yes) { if (where === "world") home(yes); }, gone(why) { P = null; if (!going()) return; if (why === "slow") try { localStorage.setItem(REST, String(Date.now())); } catch { /* fine */ } if (why === "lost" && fails++ < 1) { if (shown) flash("Setting the picture up again…", 2500); else waitFor(el("i", "mp-spin"), el("p", null, "Setting the picture up again…")); setTimeout(() => !dead && start(m), 400); return; } plain(why === "slow" ? "The 3D runs slowly on this Chromebook, so here's your path as a list. Every stop works the same." : "The 3D stopped on this Chromebook, so here's your path as a list. Every stop works the same."); } } }); }
-        catch (e) { if (!going()) return; console.error(e); P = null; plain("The 3D didn't open on this Chromebook, so here's your path as a list. Every stop works the same."); return; }
+        const come = arriving && !calm(); arriving = false; riding = come ? "in" : ""; tidy();
+        try { got = await m.openPath(stage, { get ferry() { return ferryOn(); }, arrive: come, breathe: voyage ? voyage.breathe : null, begin: voyage ? voyage.land : null, held(f) { mine.stop = f; }, cls: o.cls === "7th" ? "7th" : "8th", look: o.lk(), isles: isleState(), ready: v.ready, cats: shares(), next: (v.next[0] || {}).code || "", where: "room", tier, calm: calm(), on: { spot(s) { spot = s; tidy(); }, use(s) { if (s.kind !== "map") return; if (s.ferry) { mapOn(false); P.walkTo("ferry"); say("Walking to the landing."); } else islePanel(s.code, true); }, label, moved(w) { where = w; spot = null; tidy(); if (w === "room" && P) home(true); }, home(yes) { if (where === "world") home(yes); }, landed, gone(why) { P = null; if (!going()) return; if (riding === "out") { leave("ferry"); return; } riding = ""; if (why === "slow") try { localStorage.setItem(REST, String(Date.now())); } catch { /* fine */ } if (why === "lost" && fails++ < 1) { if (shown) flash("Setting the picture up again…", 2500); else waitFor(el("i", "mp-spin"), el("p", null, "Setting the picture up again…")); setTimeout(() => !dead && start(m), 400); return; } plain(why === "slow" ? "The 3D runs slowly on this Chromebook, so here's your path as a list. Every stop works the same." : "The 3D stopped on this Chromebook, so here's your path as a list. Every stop works the same."); } } }); }
+        catch (e) { if (!going()) return; console.error(e); P = null; riding = ""; plain("The 3D didn't open on this Chromebook, so here's your path as a list. Every stop works the same."); return; }
         if (!going()) { got.stop(); return; } P = got;
-        window.__mp = o.sample ? { P, v: () => v, D, stop: () => stop, type } : undefined; wait.hidden = true; root.classList.add("ready"); tidy(); room(); howTo(); rest(); say("Inside your lighthouse. " + (v.any ? "Readiness " + pct(v.ready) + "." : "Ready to light."));
+        const cut = !!voyage && voyage.why === "skip"; ashoreNow();
+        window.__mp = o.sample ? { P, v: () => v, D, stop: () => stop, type } : undefined; wait.hidden = true; root.classList.add("ready"); tidy(); room(); if (riding === "in" && cut) { skipRide(); say("Inside your lighthouse."); return; }   // they skipped the crossing: the rest of the ride too
+        if (riding === "in") { bSkip.focus({ preventScroll: true }); say("The ferry is coming in to your lighthouse. Skip the ride is a button here."); return; } howTo(); rest(); say("Inside your lighthouse. " + (v.any ? "Readiness " + pct(v.ready) + "." : "Ready to light."));
     }
-    function plain(why) { flat = true; mapped = false; where = "room"; made.forEach((e) => e.remove()); made.clear(); root.classList.add("flat", "ready"); wait.hidden = true; if (shown === "stop" && stop && !stop.over) { tidy(); } else listPanel(); if (why) flash(why, 9000); }
+    function plain(why) { ashoreNow(); flat = true; riding = ""; mapped = false; where = "room"; made.forEach((e) => e.remove()); made.clear(); root.classList.add("flat", "ready"); wait.hidden = true; if (shown === "stop" && stop && !stop.over) { tidy(); } else listPanel(); if (why) flash(why, 9000); }
     function leave(why) { if (dead) return; endStop(); shutDown(); o.flush(); o.left(why); }
-    function shutDown() { dead = true; if (opening && opening.stop) opening.stop(); clearTimeout(toastT); ends.forEach((f) => f()); if (P) { P.stop(); P = null; } root.remove(); document.body.classList.remove("mp-on"); }
+    function shutDown() { dead = true; ashoreNow(); if (opening && opening.stop) opening.stop(); clearTimeout(toastT); ends.forEach((f) => f()); if (P) { P.stop(); P = null; } root.remove(); document.body.classList.remove("mp-on"); }
     document.body.classList.add("mp-on"); document.body.append(root); open();
     return { close() { if (dead) return; endStop(); shutDown(); }, sync() { if (dead || !v) return; look(); nextCard(); tidy(); }, get busy() { return !dead && !!stop && !stop.over && shown === "stop"; }, root };
 }

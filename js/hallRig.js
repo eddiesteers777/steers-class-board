@@ -5,7 +5,7 @@
    The main light comes from where the moon hangs in the sky (hallPlace.js), on the leaderboard's side, so shadows fall toward the door, where you
    come in and can see them. The two helpers are level with the floor: they shape the sides of things and leave no false shine on the tiles. */
 import * as G from "./shape3d.js?v=2";
-import { X, Z, NZ, EAST, BAYS } from "./hallStops.js?v=7";
+import { X, Z, NZ, EAST, BAYS } from "./hallStops.js?v=9";
 const { rgb, D2R } = G, MAP = 1024;   // the shadow picture: big enough for a machine leg, small enough that its edges stay soft
 /* az: how far right of straight ahead the main light is, in degrees (the moon's place). high: how high the main light is (degrees). dark: how deep its shadows are. soft: how soft their edge is.
    env: how much shiny things reflect. floor, tile: the same for the tiles, and their color. Then each light's color and strength (hemi: from above, from below). */

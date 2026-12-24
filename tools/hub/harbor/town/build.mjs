@@ -1,0 +1,6 @@
+// The town's trial page as one script, to look at away from the repo: node tools/hub/harbor/town/build.mjs OUT     (QUEUE 375; needs esbuild on the path or in ESBUILD)
+// OUT/index.html, OUT/js/walk.js, and the pictures it loads, in the same places as on the site.
+import { execFileSync } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, "../../../.."), OUT = path.resolve(process.argv[2] || "/tmp/town-page"), run = process.env.ESBUILD || "esbuild"; fs.mkdirSync(OUT + "/js", { recursive: true });
+execFileSync(run, [HERE + "/walk.js", "--bundle", "--format=esm", "--charset=utf8", "--minify-whitespace", "--legal-comments=eof", "--outfile=" + OUT + "/js/walk.js"], { stdio: "inherit" }); fs.writeFileSync(OUT + "/index.html", fs.readFileSync(HERE + "/index.html", "utf8").replace('src="walk.js"', 'src="js/walk.js"'));
+for (const f of ["art/hall/windows.webp", "art/hall/plants.webp", "art/hall/plants-s.webp", "art/coast/sky.webp", "art/coast/skin.webp", "art/coast/relief.webp"]) { fs.mkdirSync(path.dirname(OUT + "/" + f), { recursive: true }); fs.copyFileSync(ROOT + "/" + f, OUT + "/" + f); } console.log(OUT);
