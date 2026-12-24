@@ -82,7 +82,7 @@ export async function openLobby(canvas, o) {
 
     /* ---------- the front: seven pieces ---------- */
     const doors = {}, lines = {}; let work = null; for (const b of BAYS) {
-        const { id, w } = b, at = { x: b.x, z: b.z, yaw: b.yaw }, door = isDoor(b), h = TALL[2] / 2, K = wall(b, w, { bars: across(id), hole: door ? [-HALF, HALF, 0, HIGH] : b.kind === "window" ? [-h, h, TALL[0], TALL[1]] : null });
+        const { id, w } = b, at = { x: b.x, z: b.z, yaw: b.yaw }, door = isDoor(b), h = TALL[2] / 2, K = wall(b, w, { bars: across(id), hole: door || b.kind === "desk" ? [-HALF, HALF, 0, HIGH] : b.kind === "window" ? [-h, h, TALL[0], TALL[1]] : null });
         if (b.kind === "window") tall(K); if (b.kind === "desk") work = makeDesk(K, { C, sh, ns, E, lamps, at, todo });
         if (door) { porch(K, C, lamps, id, at); const d = (doors[id] = makeDoors(T, { C, calm: true, id, at, sub: SUB[id], day: true })), g = new T.Group(); g.add(d.x); scene.add(g); d.g = g; d.step(0.01); ends.push(() => d.end()); lamps.push({ a: G.at(K.O, K.F, -60, 200, 26), b: G.at(K.O, K.F, 60, 200, 26), c: rgb(TONE[id]), r: 34, k: 0.55 }); }
         if (door || b.kind === "desk") { for (const e of [-62, 62]) lamps.push({ a: G.at(K.O, K.F, e, 20, 20), b: G.at(K.O, K.F, e, 150, 20), c: C.am, r: 16, k: 0.45 });   // and a colored line on the floor to it
