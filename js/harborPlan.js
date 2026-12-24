@@ -3,8 +3,8 @@
    here is what the ferry needs besides: where the kiosk and the chain stand, the lighthouse's landing, and the way across. Everything js/harbor.js and js/ride.js know about
    places comes through this file. Units: a student is 97 tall. Town map: +z is out to sea, toward the lighthouse. Numbers only (tools/hub/harbor/course.test.mjs).
 ========================================== */
-import { DOCK, BERTH, LIGHT, LANDED, PROMENADE, SQUARE, ISLE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, landD, heightAt, fromPath, toPath, toHall, toHallYaw } from "./townMap.js?v=1";
-export { DOCK, BERTH, LIGHT, LANDED, PROMENADE, SQUARE, ISLE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, landD, heightAt, fromPath, toPath, toHall, toHallYaw };
+import { DOCK, BERTH, LIGHT, LANDED, PROMENADE, SQUARE, ISLE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, landD, heightAt, fromPath, toPath, toHall, toTown, toHallYaw } from "./townMap.js?v=1";
+export { DOCK, BERTH, LIGHT, LANDED, PROMENADE, SQUARE, ISLE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, landD, heightAt, fromPath, toPath, toHall, toTown, toHallYaw };
 /** The height of the water on every map of the outside (js/pathIsles.js SEA). The dock's boards and the ground are at 0. */
 export const SEA = -46;
 /** The ticket kiosk's middle, on its own deck on the dock's west side; the two arches of lanterns; and the chain, hung in the second of them, when the ferry isn't running. */

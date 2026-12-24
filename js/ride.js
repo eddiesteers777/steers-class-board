@@ -24,10 +24,9 @@ import { skins } from "./coastSkin.js?v=2";
 import { makeSea } from "./seaWater.js?v=1";
 import { makeLevel } from "./outLevel.js?v=1";
 import { mapFor } from "./pathMap.js?v=2";
-import { makeFerry, FERRY } from "./ferry3d.js?v=1";
-import { float, set as afloat, makeWake } from "./ferryWake.js?v=1";
+import { makeBoat } from "./ferryWake.js?v=1";
 import { skyline, lightland } from "./rideFar.js?v=1";
-import { at, behind, camera, CROSS, TURN } from "./rideCourse.js?v=1";
+import { at, camera, CROSS, TURN } from "./rideCourse.js?v=1";
 import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=1";
 const { rgb, mul, light, clamp } = G;
 
@@ -77,28 +76,26 @@ export async function openRide(box, o = {}) {
         /* the light, the sky, the ferry and the sea */
         const map = mapFor(o.cls), codes = map ? map.isles.map((i) => i.code) : [], lamps = o.lamps || {}, dawn = 0.35 + 0.55 * (codes.reduce((n, c) => n + clamp(+lamps[c] || 0, 0, 3), 0) / Math.max(1, codes.length * 3));
         const A = await makeLight(T, M, dawn, { flat: true }); ends.push(() => A.end()); A.lvl.value = rank; A.haze.value = 8200; await rest(); const S = await skins(T, M, A, rest); ends.push(() => S.end()); S.tier(rank); await rest();
-        const sky = heaven3(T, A); scene.add(sky.x); ends.push(sky.end); const names = sheet(1024); ends.push(() => names.end()); const boat = makeFerry(T, S, { names, level: rank }); names.work(Infinity); boat.sign(S.paint(names.tex())); scene.add(boat.group); await rest();
+        const sky = heaven3(T, A); scene.add(sky.x); ends.push(sky.end); const names = sheet(1024); ends.push(() => names.end()); const boat = makeBoat(T, { S, names, level: rank, calm }); ends.push(boat.end); names.work(Infinity); boat.sign(S.paint(names.tex())); scene.add(boat.group); await rest();
         const sea = await makeSea(T, A, { y: SEA, rest, shapes: [], calm, air: { AIR, SUNNY }, close: [0, 0, 60, 60], towers: [{ x: LIGHT.x, z: LIGHT.z, top: 790, r0: 140, r1: 84, wall: rgb("#EDE6DA"), band: rgb("#16306E"), bands: [[124, 260], [400, 530]], lamp: light(rgb("#F2B33D"), 0.4), lampY: 676 }],
             blocks: [[LOBBYBOX, 408, "#22427E", [262, 350]], [ARCADEBOX, 336, "#2F5296", [210, 282]], [WARDBOX, 292, "#5A3E9A", [70, 180]]].map(([b, top, wall, panes]) => ({ x: [b.x0, b.x1], z: [b.z0, b.z1], top, wall: rgb(wall), glass: rgb("#FFC470"), panes, every: 150 })) }); scene.add(sea.x); ends.push(sea.end); sea.tier(rank); await rest();
-        const wake = makeWake(T, FERRY, rank); scene.add(wake.strip); boat.group.add(wake.ring); ends.push(wake.end); await rest();
         /* the two ends of the way, each only drawn while it is the one in the picture */
         const shines = [], put = (q, z) => { const g = new T.Group(); g.position.z = z; for (const [s, m] of [[q.b.solid(), S.solid], [q.b.lamp(), S.lamp]]) if (s) g.add(S.mesh(s, m)); g.updateMatrixWorld(true); scene.add(g); const l = q.shines.map(([x, y, c, s, v]) => [x, y, c + z, s, v]); shines.push(l); return g; }, town = put(skyline(), 0); await rest();
         const far = map ? lightland({ map, lamps, level: rank }) : { b: { solid: () => null, lamp: () => null }, shines: [] }, isles = put(far, LIGHT.z), beam = ray(); beam.position.set(LIGHT.x, 676, LIGHT.z); scene.add(beam); ends.push(() => { beam.geometry.dispose(); beam.material.dispose(); }); shines[1].push([LIGHT.x, 679, LIGHT.z, 460, mul(rgb("#FFC766"), 0.46)]); await rest();
         const glow = halos(Math.max(...shines.map((l) => l.length)) + 1); scene.add(glow.x); ends.push(glow.end);
         /* the student, lit by the stage's own lights as everywhere out here (js/path3d.js scenery) */
         scene.environment = lit.environment; scene.environmentIntensity = 0.5; const sun = S0.key, sky2 = lit.children.find((x) => x.isHemisphereLight); sun.castShadow = false; sun.color.setRGB(...rgb("#FFD2A0")); sun.intensity = 3; sky2.intensity = 1.5; sky2.color.setRGB(...rgb("#B9CBF2")); sky2.groundColor.setRGB(...rgb("#8A6A5C")); scene.add(sun, sun.target, sky2);
-        const crowd = makeCrowd(T), kid = o.look ? crowd.body(o.look, 0.4) : null; if (kid) { kid.mesh.castShadow = kid.mesh.receiveShadow = false; kid.mesh.position.set(...FERRY.bow); kid.mesh.position.y += 0.6; boat.group.add(kid.mesh); ends.push(() => kid.dispose()); }
+        const crowd = makeCrowd(T), kid = o.look ? crowd.body(o.look, 0.4) : null; if (kid) { kid.mesh.castShadow = kid.mesh.receiveShadow = false; boat.aboard(kid.mesh); ends.push(() => kid.dispose()); }
 
         /* ---------- one moment ---------- */
         const size = () => { const r = box.getBoundingClientRect(); W = Math.max(2, Math.round(r.width)); H = Math.max(2, Math.round(r.height)); const px = Math.min(level.is.sharp, globalThis.devicePixelRatio || 1, Math.sqrt(level.is.dots / (W * H))); ren.setPixelRatio(1); ren.setSize(Math.round(W * px), Math.round(H * px), false); ren.setViewport(0, 0, Math.round(W * px), Math.round(H * px)); ren.setScissorTest(false); cam.aspect = W / H; };
-        const v = new T.Vector3();
         /** Draw the crossing k of the way through, at time t. */
         function draw() {
-            const q = at(way, "cross", k); q.speed = rate; float(sea, q, t, calm); sea.tick(0, t, { x: q.x, y: 100, z: q.z }, { here: true }); float(sea, q, t, calm); afloat(boat.group, q); wake.set(sea, behind(way, "cross", k), 0.35 + 0.65 * rate); S.flag.uniforms.wt.value = calm ? 1.7 : t;
+            { const p = at(way, "cross", k); sea.tick(0, t, { x: p.x, y: 100, z: p.z }, { here: true }); } const q = boat.at(way, "cross", k, sea, t, 0.35 + 0.65 * rate); S.flag.uniforms.wt.value = calm ? 1.7 : t;
             const c = camera(way, "cross", k, q, { tall: W < H }); cam.position.set(...c.p); cam.up.set(0, 1, 0); cam.lookAt(...c.t); if (cam.fov !== c.fov || cam.aspect !== W / H) cam.fov = c.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
             const ahead = (way === "out") === (k >= TURN); town.visible = !ahead; isles.visible = beam.visible = ahead; beam.rotation.y = calm ? 0.6 : 0.5 + t * 0.22;
-            const l = shines[ahead ? 1 : 0]; let i = 0; for (const s of l) glow.put(i++, s[0], s[1], s[2], s[3], s[4]); v.set(0, FERRY.sheer(1) + 26, FERRY.L - 2).applyMatrix4(boat.group.updateMatrixWorld(true) || boat.group.matrixWorld); glow.put(i++, v.x, v.y, v.z, 34, mul(rgb("#FFC766"), 0.3)); const most = Math.max(...shines.map((a) => a.length)) + 1; while (i < most) glow.put(i++, 0, 0, 0, 0, [0, 0, 0]); glow.done();
-            A.lampP.value[0].copy(v); A.lampK.value[0] = 0.5; for (let j = 1; j < LAMPS; j++) A.lampK.value[j] = 0;
+            const l = shines[ahead ? 1 : 0]; let i = 0; for (const s of l) glow.put(i++, s[0], s[1], s[2], s[3], s[4]); const [lx, ly, lz, ...lit2] = boat.lamp(); glow.put(i++, lx, ly, lz, ...lit2); const most = Math.max(...shines.map((a) => a.length)) + 1; while (i < most) glow.put(i++, 0, 0, 0, 0, [0, 0, 0]); glow.done();
+            A.lampP.value[0].set(lx, ly, lz); A.lampK.value[0] = 0.5; for (let j = 1; j < LAMPS; j++) A.lampK.value[j] = 0;
             sun.position.set(q.x + SUN2[0] * 500, SUN2[1] * 500 + 120, q.z + SUN2[2] * 500); sun.target.position.set(q.x, 60, q.z); sun.target.updateMatrixWorld(); if (kid) { const p = Buddy.poseAt("", 0, calm ? 1.2 : t); kid.set(p, calm ? 1.2 : t, [0, 0, calm ? 0 : -1.6 * rate - 0.8 * Math.sin(t * 5)]); }
             ren.setClearColor(0x9AA6C4, 1); ren.render(scene, cam);
         }

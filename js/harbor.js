@@ -11,12 +11,13 @@
    walls(running) -> { floors: [{ x0, x1, z0, z1 }], solids: [[x, z, r]] }: where a student's own middle may be, and round things to walk round (r is the thing alone).
         Not running: the floors end at the chain. js/hallKit.js ground() takes both as they are (rooms, solids).
    open(x, z, running, me = 14): could a student that wide stand there?
-   harborShapes(level = 0, uv) -> { solid, fine, lamp, faces, flags, open: { solid }, shut: { solid, faces }, foam, lights, shines }: everything still, joined. level: 0 High,
+   blocks(running) -> [[x, z, r]]: the same for js/townMap.js floor(solid), whose dock is a plain rectangle.
+   harborShapes(level = 0, uv) -> { solid, fine, lamp, faces, flags, lines: { solid }, open: { solid }, shut: { solid, faces }, foam, lights, shines }: everything still, joined. level: 0 High,
         1 Medium, 2 Low. uv: where the signs are on their sheet (signsOn); left out, the faces are there with no picture.
    signsOn(names) -> uv: room for every sign and picture on a js/hallKit.js sheet (about 1300 x 800 of it).
-   makeHarbor(T, { S, names, level, rest }) -> { group, moves, hide, set({ running, away }), sign(material), tick(dt, t, lift), tier(k), lights, shines, foam, end }
-        sign(material): call it once the sheet is painted, with S.paint(names.tex()). moves and hide get the signs' meshes too, so read them after sign().
-        set(): away is while the ferry is out on the water: no gangway and no lines. tick's lift: how far the ferry's deck is above where it lies in still water, so the
+   makeHarbor(T, { S, names, level, rest }) -> { group, moves, hide, set({ running, away, up }), sign(material), tick(dt, t, lift), tier(k), lights, shines, foam, end }
+        sign(material): call it once the sheet is painted, with S.paint(names.tex()). moves and hide get the signs' meshes too, so read them after sign(). The ferry at its berth, and the ride off from here: js/harborFerry.js.
+        set(): away is while the ferry is out on the water: no lines; up (0 to 1) is how far the gangway is pulled up. js/harborFerry.js sees to both. tick's lift: how far the ferry's deck is above where it lies in still water, so the
         gangway's foot stays on it (left out: 0).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
@@ -32,7 +33,7 @@ const HW = DOCK.w, Z0 = DOCK.z0, Z1 = DOCK.z1, KZ = BOOTH.z, SIDE = { x0: -HW - 
 /** The arches stand on the boards, not beside them: the ferry lies too close on that side for a post out there. */
 const ARCH = { z: ARCHWAYS, w: HW - 7 };
 const YAW = 125, KF = turned(WORLD, [0, YAW, 0]), KO = [BOOTH.x, 0, BOOTH.z];
-export const KIOSK = { x: KO[0], z: KO[2], yaw: YAW * D2R, at: { x: KO[0] + KF[2][0] * 60, z: KO[2] + KF[2][2] * 60 } };
+export const KIOSK = { x: KO[0], z: KO[2], yaw: YAW * D2R, at: { x: KO[0] + KF[2][0] * 70, z: KO[2] + KF[2][2] * 70 } };
 /** The gangway: from the dock's edge down onto the ferry's deck (30 above its waterline), through the gate in its rail. */
 export const GANG = { x0: HW - 3, y0: 1.6, x1: BERTH.x - 17, y1: SEA + 30 + 1.8, z: BERTH.z, half: 15 };
 export const BOARD = { x: 38, z: BERTH.z, r: 26 }, CHAIN = { z: CHAINED };
@@ -44,6 +45,8 @@ export function walls(running = true) {
         solids: [[KIOSK.x, KIOSK.z, 40], ...ARCH.z.flatMap((z) => [[ARCH.w, z, 9], [-ARCH.w, z, 9]]), ...BITTS.map(([x, z]) => [x, z, 8]), [DOCK.x + HW + 32, DOCK.gate, 13], [DOCK.x - HW - 32, DOCK.gate, 13]] };
 }
 const BITTS = [[HW - 11, BERTH.z + 46], [HW - 11, BERTH.z - 116]];
+/** What js/townMap.js floor(solid) needs to know of the harbor: [[x, z, r]]. Not running: a wide round of water beyond the chain, so you stop in front of its board. */
+export const blocks = (running = true) => { const s = walls(running).solids; return running ? s : [...s, [DOCK.x, CHAIN.z + 296, 300]]; };
 export function open(x, z, running = true, me = 14) { const w = walls(running); return w.floors.some((f) => x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1) && w.solids.every(([a, b, r]) => Math.hypot(x - a, z - b) >= r + me); }
 
 /* ---------- small makers ---------- */
@@ -153,17 +156,18 @@ function build(level, uv) {
     const go = bag(); { const g = flat(), A = [GANG.x0, GANG.y0, GANG.z], B = [GANG.x1, GANG.y1, GANG.z], at = (t, y, z) => [mixN(A[0], B[0], t), mixN(A[1], B[1], t) + y, GANG.z + z], n = 5, w = (2 * GANG.half) / n; for (let i = 0; i < n; i++) timber(g, at(0, 0, -GANG.half + (i + 0.5) * w), at(1, 0, -GANG.half + (i + 0.5) * w), w / 2 - 0.2, 1, mul(worn(r), 1.08), low ? 0 : 0.4); for (const s of [1, -1]) timber(g, at(0, -0.2, s * (GANG.half + 1)), at(1, -0.2, s * (GANG.half + 1)), 1.2, 2.1, mul(POST, 0.95), low ? 0 : 0.4);
         const slope = Math.atan2(A[1] - B[1], B[0] - A[0]) / D2R, F = turned(WORLD, [0, 0, -slope]); for (let i = 0; i < 6; i++) g.beam(at((i + 0.8) / 6.6, 1.5, 0), F, [0.9, 0.7, GANG.half - 1], mul(CEDAR, 0.62), 0); go.put("wood", g); const m = flat(); m.beam([GANG.x0 - 3.4, 0.55, GANG.z], WORLD, [4.4, 0.45, GANG.half], mul(IRON, 1.4), 0); go.put("metal", m);
         for (const s of [1, -1]) { const top = [0.07, 0.52, 0.95].map((t) => at(t, 34, s * (GANG.half + 0.6))); for (const [x, y, z] of top) go.put("metal", lathe([x, y - 34, z], [[2.2, 0], [2.2, 2], [1.1, 3], [1.1, 32.4], [2, 33.4], [2.4, 35], [1.8, 36.6], [0, 37.2]], BRASS, { nu: 8 })); for (let i = 0; i < 2; i++) for (const d of [1, 15]) go.put("rope", tube(sag([top[i][0], top[i][1] - d, top[i][2]], [top[i + 1][0], top[i + 1][1] - d, top[i + 1][2]], 2.2), 1.1, ROPE, { nu: 5, nv: 6, caps: false })); }
-        go.put("rope", ...lines()); }
+    }
+    const tied = bag(); tied.put("rope", ...lines());
     /* not running: a brass chain from post to post of the second arch with a board hung from it, high enough to be read over the head of whoever stands there, and another chain in the way below it, the kiosk's shutter down with the same board */
     const no = bag(), nope = []; { const z = CHAIN.z, x = ARCH.w - 5, g = flat(), wood = flat(), links = (a, c, d, n, s) => { const P = sag(a, c, d); if (low) return no.put("metal", tube(P, 1.1 * s, BRASS, { nu: 5, nv: 10, caps: false })); for (let i = 0; i < n; i++) { const p = P((i + 0.5) / n), u = G.unit(G.sub(P((i + 0.9) / n), P((i + 0.1) / n))), side = i % 2 ? [0, 0, 1] : G.unit(G.cross(u, [0, 0, 1])); no.put("metal", ring(p, [u, G.cross(side, u), side], 1.9 * s, 0.62 * s, BRASS, { nu: 4, nv: level ? 6 : 8, rx: 1.75, rz: 1 })); } };
         const many = [28, 16, 1][level], big = level ? 1.75 : 1.1; for (const [y, d] of [[131, 5], [54, 9]]) { for (const s of [1, -1]) { box(g, s > 0 ? x - 1 : -x - 0.6, y - 6, z - 3, s > 0 ? x + 0.6 : -x + 1, y + 6, z + 3, mul(BRASS, 0.9), 0.4); no.put("metal", ring([s * (x - 3), y, z], [[1, 0, 0], [0, 0, 1], [0, -1, 0]], 2.6, 0.8, BRASS, { nu: 5, nv: 12 })); } links([-x + 5, y - 1, z], [x - 5, y - 1, z], d, many, big); }
         no.put("metal", g); const c = 98, w = 44, h = 14.7; for (const s of [1, -1]) links([s * 30, 128, z], [s * 30, c + h + 1.6, z], 0, 4, 0.9);
         box(wood, -w - 2, c - h - 2, z - 1.4, w + 2, c + h + 2, z + 1.4, INK, low ? 0 : 0.8); nope.push(pic(uv.off, [0, c, z - 1.8], BACK, w * 2, h * 2), pic(uv.off, [0, c, z + 1.8], WORLD, w * 2, h * 2));
         const s = flat(), n = low ? 4 : 9, T = (122 - Y) / n; for (let i = 0; i < n; i++) box(s, -W + 5.4, Y + i * T + 0.2, D - 1.8, W - 5.4, Y + (i + 1) * T, D - 0.4, mul(rgb("#8FB2D8"), 0.62 + 0.06 * (i % 2)), low ? 0 : 0.5); box(s, -W + 5.4, Y, D - 1.8, W - 5.4, Y + 3, D + 0.4, WHITE, 0.4);
-        box(s, -27, 80, D + 0.2, 27, 101, D + 1.6, INK, low ? 0 : 0.6); nope.push(place(pic(uv.off, [0, 90.5, D + 1.9], WORLD, 51, 17), KO, KF)); const kb = bag(); kb.put("paint", s); no.put("paint", wood); no.by.solid.push(...K(kb.by.solid)); no.put("rope", ...lines()); }
+        box(s, -27, 80, D + 0.2, 27, 101, D + 1.6, INK, low ? 0 : 0.6); nope.push(place(pic(uv.off, [0, 90.5, D + 1.9], WORLD, 51, 17), KO, KF)); const kb = bag(); kb.put("paint", s); no.put("paint", wood); no.by.solid.push(...K(kb.by.solid)); }
 
     b.put("wood", f); if (q.nails) fine.put("metal", nails);
-    return { solid: b.solid(), fine: fine.solid(), lamp: b.lamp(), faces: G.merge(faces), flags: G.merge(flags), open: { solid: go.solid() }, shut: { solid: no.solid(), faces: G.merge(nope) }, foam, lights: lit, shines };
+    return { solid: b.solid(), fine: fine.solid(), lamp: b.lamp(), faces: G.merge(faces), flags: G.merge(flags), lines: { solid: tied.solid() }, open: { solid: go.solid() }, shut: { solid: no.solid(), faces: G.merge(nope) }, foam, lights: lit, shines };
 }
 const BLANK = { out: NONE, home: NONE, kiosk: NONE, off: NONE, inside: NONE, wall: NONE, chart: NONE };
 export function harborShapes(level = 0, uv = BLANK) { const was = G.detail([1, 0.62, 0.3][level]); try { return build(level, uv); } finally { G.detail(was); } }
@@ -205,18 +209,19 @@ export function signsOn(names) {
 /* ---------- on the screen ---------- */
 export async function makeHarbor(T, { S, names, level = 0, rest = async () => {} }) {
     const uv = signsOn(names); await rest(); const g = harborShapes(level, uv); await rest();
-    const group = new T.Group(), moves = [], hide = [], put = (x, still = false) => { group.add(x); if (!still) { moves.push(x); hide.push(x); } return x; }, state = { running: true, away: false }, P = [GANG.x0, GANG.y0], far = 1100; let lean = 0;
+    const group = new T.Group(), moves = [], hide = [], put = (x, still = false) => { group.add(x); if (!still) { moves.push(x); hide.push(x); } return x; }, state = { running: true, away: false, up: 0 }, P = [GANG.x0, GANG.y0], far = 1100; let lean = null;
     put(S.mesh(g.solid, S.solid), true); const fine = put(S.mesh(g.fine, S.solid), true); fine.userData.reach = far; put(S.mesh(g.lamp, S.lamp), true); put(S.mesh(g.flags, S.flag), true); await rest();
-    const ramp = put(S.mesh(g.open.solid, S.solid)), no = put(S.mesh(g.shut.solid, S.solid)); let board = null;
-    const show = () => { ramp.visible = state.running && !state.away; no.visible = !state.running; if (board) board.visible = !state.running; }; show();
+    const tied = put(S.mesh(g.lines.solid, S.solid)), ramp = put(S.mesh(g.open.solid, S.solid)), no = put(S.mesh(g.shut.solid, S.solid)); let board = null;
+    const show = () => { tied.visible = !state.away; ramp.visible = state.running; no.visible = !state.running; if (board) board.visible = !state.running; }, turn = (a) => { if (lean !== null && Math.abs(a - lean) < 1e-4) return; lean = a; const c = Math.cos(a), s = Math.sin(a); ramp.rotation.z = a; ramp.position.set(P[0] - (c * P[0] - s * P[1]), P[1] - (s * P[0] + c * P[1]), 0); }; show();
     return {
         group, moves, hide, lights: g.lights, shines: g.shines, foam: g.foam,
         set(s) { Object.assign(state, s); show(); },
         sign(material) { put(S.mesh(g.faces, material), true); board = put(S.mesh(g.shut.faces, material)); show(); },
-        /** The gangway turns a little where it is fixed to the dock, so its foot goes up and down with the ferry's deck. */
-        tick(dt, t, lift = 0) { if (!ramp.visible) return; const to = clamp(lift, -8, 8) / (GANG.x1 - GANG.x0); if (Math.abs(to - lean) < 1e-4) return; lean = to; const c = Math.cos(lean), s = Math.sin(lean); ramp.rotation.z = lean; ramp.position.set(P[0] - (c * P[0] - s * P[1]), P[1] - (s * P[0] + c * P[1]), 0); },
+        tick(dt, t, lift = 0) { if (ramp.visible) turn(state.up > 0 ? state.up * UP + (1 - state.up) * lean0(lift) : lean0(lift)); },
         /** Every shape was made for the level it started at. Stepping down later only leaves rope, nails and brass out from nearer by (js/onlySeen.js reads reach). */
         tier(k) { fine.userData.reach = far * [1, 0.7, 0.45][k]; },
         end() { group.removeFromParent(); },   // the shapes themselves go with js/coastSkin.js skins().end()
     };
 }
+/** The gangway turns a little where it is fixed to the dock, so its foot goes up and down with the ferry's deck; UP: how far it is pulled up while the ferry is out. */
+const lean0 = (lift) => clamp(lift, -8, 8) / (GANG.x1 - GANG.x0), UP = 1.45;
