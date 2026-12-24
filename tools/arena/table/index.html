@@ -34,11 +34,18 @@ for (const k in pick) $(k).addEventListener("click", (e) => { const b = e.target
 const pass = (me) => { const o = seats.find((s) => s !== me); if (o) o.f.contentWindow.postMessage({ t: "rivals", list: [{ nm: me.nm, lk: "", v: (me.last || {}).v || 0, h: (me.last || {}).h || 0, l: 0, b: (me.last || {}).b || "", out: me.out }] }, TO); };
 addEventListener("message", (e) => {
     const s = seats.find((x) => x.f.contentWindow === e.source), d = e.data; if (!s || !d) return; const two = seats.length > 1;
-    if (d.t === "ready") e.source.postMessage({ t: "begin", g: pick.game, key: "try" + (Q.get("keep") || n) + s.nm, nm: s.nm, lk: "", now: ["8.14", "8.16"], old: ["8.4", "8.9"], cl: {}, sets: null, race: two ? { at: Math.max(0, s.at - Date.now()), sd: s.sd, nms: NMS } : null }, TO);
+    if (d.t === "ready") e.source.postMessage({ t: "begin", g: pick.game, key: "try1" + (Q.get("pose") ? "" : n) + s.nm, nm: s.nm, lk: "", now: ["8.14", "8.16"], old: ["8.4", "8.9"], cl: {}, sets: null, race: two ? { at: Math.max(0, s.at - Date.now()), sd: s.sd, nms: NMS } : null }, TO);
     else if (d.t === "live") { s.last = d; setTimeout(() => pass(s), 300); }
     else if (d.t === "done") { s.last = Object.assign({}, s.last, { b: d.b }); s.out = true; pass(s); say(s.nm + ": " + (d.v >= 100 ? "won" : d.v >= 50 ? "a draw" : "lost") + ". The room shows both names and who won."); s.done = 1; if (seats.every((x) => x.done)) setTimeout(start, 4000); }
     else if (d.t === "round") say("The Arcade would save once here: " + d.r.r + " of " + d.r.n + " right on the first try, " + 5 * d.r.r + " XP.");
     else if (d.t === "leave") { if (two) { s.out = true; pass(s); } setTimeout(start, two ? 2500 : 0); }
 });
 start();
+/** ?pose=24&lv=2 : go straight to a game that is 24 moves in (the computer plays both seats), to look at it. Works on what js/soloGame.js keeps on this device. */
+if (Q.get("pose")) (async () => {
+    const f = () => seats[0].f.contentDocument, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (g) => { for (let i = 0; i < 200; i++) { const x = g(); if (x) return x; await sleep(100); } }, lv = +(Q.get("lv") || 2), into = async () => { (await until(() => f() && f().querySelectorAll(".solowb")[lv - 1])).click(); (await until(() => f().querySelector(".tableg .tbsheet"))); await sleep(300); const b = f().querySelector(".tbsheet:not([hidden]) .pbtn"); if (b) b.click(); };
+    const R = await import(SITE ? new URL(SITE + "js/tableCore.js?v=1", location.href).href : "./js/table-core.js"); await into(); const k = Object.keys(localStorage).filter((x) => x.includes("try1") && x.endsWith("table-" + pick.game)).pop(), o = JSON.parse(localStorage.getItem(k)), s = o.s, d = R.dice(+Q.get("seed") || 5); if (Q.get("me")) s.me = +Q.get("me");
+    s.a = s.b = ""; for (let i = 0; i < +Q.get("pose"); i++) { const g = R.game(s); if (g.over) { s.a = s.a.slice(0, -2); break; } const m = R.GAMES[s.g].think(g.pos, i < 4 ? 1 : 2, d, 80); s[g.pos.turn === s.me ? "a" : "b"] += R.write(m, R.GAMES[s.g].w); }
+    s.tu = +(Q.get("tu") || 3); s.ht = 1; const vis = Object.keys(localStorage).filter((x) => x.includes("try1") && x.endsWith("visit")); seats[0].f.src = SITE + "solo.html?again"; n = 0; o.tab = ""; await sleep(50); localStorage.setItem(k, JSON.stringify(o)); await sleep(700); localStorage.setItem(k, JSON.stringify(o)); n = 1; await into();
+})();
 </script></body></html>
