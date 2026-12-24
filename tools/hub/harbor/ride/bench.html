@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>My Path's side of the harbor, on its own</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<style>html,body{margin:0;height:100%;background:#0B2150;overflow:hidden}#b{position:fixed;inset:0}canvas{width:100%;height:100%;display:block}</style><div id="b"></div>
+<script type="module">
+// tools/hub/harbor/ride/bench.html (Dec 24 2026, QUEUE 374): js/path3d.js by itself with a made-up student, for shots.mjs beside this file. Saves nothing.
+// ?cls=8th&how=0.5&lvl=0. window.P is what openPath gives; at(name) stands somewhere; ride(s) is s seconds into the ride in; run(n, dt) moves time on without drawing.
+import { mapFor } from "/js/pathMap.js?v=2";
+import { lookOf } from "/js/hubLook.js?v=4";
+import { openPath } from "/js/path3d.js?v=6";
+const q = new URLSearchParams(location.search), cls = q.get("cls") || "8th", rd = +(q.get("how") || 0.5), map = mapFor(cls), isles = {}, cats = {}; let n = 0, t = 1000, P = null;
+map.isles.forEach((i) => { const r0 = Math.sin(++n * 12.9898) * 43758.5453, r = r0 - Math.floor(r0), x = r + (rd - 0.5); isles[i.code] = { st: x > 0.72 ? "secure" : x > 0.42 ? "developing" : x > 0.2 ? "notyet" : "none", lamps: x > 0.8 ? 3 : x > 0.55 ? 2 : x > 0.34 ? 1 : 0 }; });
+map.cats.forEach((c) => { const w = { secure: 1, developing: 0.5 }; cats[c.id] = c.codes.reduce((s, k) => s + (w[isles[k].st] || 0), 0) / c.codes.length; });
+const quiet = (f) => { const r = P.debug.ren, draw = r.render; r.render = () => {}; try { f(); } finally { r.render = draw; } };
+window.run = (k, dt = 0.05) => quiet(() => { for (let i = 0; i < k; i++) P.frame((t += dt * 1000), dt); });
+window.log = [];
+window.open3d = async (more = {}) => { if (P) P.stop(); window.P = P = await openPath(document.getElementById("b"), { cls, look: lookOf("Ava"), isles, ready: rd, cats, next: map.isles[1].code, where: "room", arcade: true, ferry: true, manual: true, on: { gone: (w) => console.error("gone " + w), spot: (s) => log.push(["spot", s && s.kind]), landed: (c) => log.push(["landed", c]), label: (l) => { window.labels = l; } }, ...more }); if (q.has("lvl")) { P.debug.detail(+q.get("lvl")); if (more.arrive) await P.debug.world.ready([[0, -690], [0, -300], [200, -1250]]); } return P.debug.info(); };
+/** Draw once more and say what it took. */
+window.snap = () => { P.frame((t += 16), 0.016); const i = P.debug.info(); return { calls: i.calls, tris: i.tris, tier: i.tier, shown: i.shown }; };
+/** x, z, the way they look (degrees; 0 toward +z) and the camera's pitch and distance. The islands close by get the time they need. */
+window.stand = (x, z, yaw, pitch = 0.05, dist = 350) => { if (P.where !== "world") P.go("world"); P.debug.put(x, z, (yaw * Math.PI) / 180); P.debug.eye.pitch = pitch; P.debug.eye.dist = dist; run(30, 0.4); return snap(); };
+window.go = (w, to) => { P.go(w, to); run(30, 0.4); return snap(); };
+window.over = () => { P.go("world"); P.over(true); run(40, 0.1); return snap(); };
+window.ready3d = true;
+</script></html>

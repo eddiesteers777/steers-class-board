@@ -3,7 +3,7 @@
 // island and back without leaving the boardwalk or getting stuck on something.
 import assert from "node:assert/strict";
 import { mapFor, groundOf, onWalk, readTree, HOME_R, WALK_W, TINTS } from "../../js/pathMap.js";
-import { STATES } from "../../js/pathIsles.js"; import { plan, waysAt } from "../../js/pathLand.js"; import { BACK, GATE, PLAZA, LONG, BY } from "../../js/coastMap.js"; import { bag } from "../../js/coastSkin.js"; import { decks, lookout, arches } from "../../js/coastWalk.js"; import { island } from "../../js/coastLand.js"; import { tower } from "../../js/coastTower.js"; import { ACAP } from "../../data/acap.js"; import { LINKS } from "../../data/stdLinks.js";
+import { STATES } from "../../js/pathIsles.js"; import { plan, waysAt } from "../../js/pathLand.js"; import { BACK, GANG, ASHORE, OUTSIDE, NEAR, STAGE, POSTS } from "../../js/coastMap.js"; import { bag } from "../../js/coastSkin.js"; import { tower } from "../../js/coastTower.js"; import { ACAP } from "../../data/acap.js"; import { LINKS } from "../../data/stdLinks.js";
 let n = 0; const ok = (t) => { n++; console.log("ok " + n + " - " + t); };
 const MAPS = [["7th", "7"], ["8th", "8"], ["8th-acc", "8"]];
 
@@ -33,9 +33,8 @@ for (const [cls] of MAPS.slice(0, 2)) {
 ok("nothing overlaps: islands keep apart, and no boardwalk crosses another or runs over an island");
 
 /** The land as the page has it (js/path3d.js): with the trees, rocks and lamps that stand on it when every island is at this state. */
-const WAY = await (async () => { const solid = [], b = bag(); solid.push(...(await island(async () => {})).solid); decks(b, solid); lookout(b, solid); arches(b, [], solid); for (const k of [1, -1]) solid.push([GATE.x + k * Math.cos(GATE.yaw) * (GATE.w + 26), GATE.z - k * Math.sin(GATE.yaw) * (GATE.w + 26), 14]); return solid; })();
 function landOf(m, st) {
-    const uv = new Proxy({}, { get: () => [0, 0, 1, 1] }), solid = [...WAY, ...tower(bag(), [...m.cats.map((c) => ({ id: c.id, yaw: c.yaw, tint: c.tint, lit: 0.5 })), { yaw: 0, tint: "#F2B33D", lit: 1 }], uv, bag()).solid], dir = new Map();
+    const uv = new Proxy({}, { get: () => [0, 0, 1, 1] }), solid = [...POSTS, ...tower(bag(), [...m.cats.map((c) => ({ id: c.id, yaw: c.yaw, tint: c.tint, lit: 0.5 })), { yaw: 0, tint: "#F2B33D", lit: 1 }], uv, bag()).solid], dir = new Map();
     m.isles.forEach((i) => { const walks = waysAt(m, i); dir.set(i.code, walks[0]); plan({ r: i.r, kind: i.kind, st, seed: m.key + i.code, walks }).solid.forEach(([x, z, r]) => solid.push([i.x + x, i.z + z, r])); });
     return { g: groundOf(m, solid, 18, BACK), stop: (i) => [i.x + Math.sin(dir.get(i.code)) * 92, i.z + Math.cos(dir.get(i.code)) * 92] };
 }
@@ -48,15 +47,20 @@ function go(g, p, l, step, why) {
 }
 let routes = 0;
 for (const [cls] of MAPS.slice(0, 2)) if (!process.argv[2] || process.argv[2] === cls) for (const st of STATES) {
-    const m = mapFor(cls), { g, stop } = landOf(m, st), home = [0, -290], door = [0, BY - LONG + 30], all = st === "developing";
+    const m = mapFor(cls), { g, stop } = landOf(m, st), home = [0, -290], door = [GANG.x - 8, GANG.z], all = st === "developing";
     for (const i of m.isles) {
         const p = { x: home[0], z: home[1] }; go(g, p, g.way(p.x, p.z, i.code, stop(i)), 9, cls + " " + st + " to " + i.code); assert.equal(g.near(p.x, p.z).code, i.code); routes++;
         const at = { ...p }; go(g, p, g.way(p.x, p.z, "home", home), 30, cls + " " + st + " home from " + i.code); routes++;
         if (all) for (const j of m.isles) if (j !== i) { const q = { ...at }; go(g, q, g.way(q.x, q.z, j.code, stop(j)), 9, cls + " " + i.code + " to " + j.code); routes++; }
     }
-    { const p = { x: 0, z: -290 }; go(g, p, g.way(p.x, p.z, "@plaza", door), 9, cls + " " + st + " to the Arcade"); assert.ok(Math.hypot(p.x - door[0], p.z - door[1]) < 26 && Math.hypot(p.x - PLAZA.x, p.z - PLAZA.z) < PLAZA.r, JSON.stringify([p, PLAZA, door])); for (const i of m.isles.filter((_, k) => k % 5 === 0)) { go(g, p, g.way(p.x, p.z, i.code, stop(i)), 9, cls + " the Arcade to " + i.code); go(g, p, g.way(p.x, p.z, "@plaza", door), 30, cls + " " + i.code + " to the Arcade"); routes += 2; } }
+    {   // the landing: from the lighthouse's door to the ferry and back, from the ferry to every fifth island and back, and off the ferry, straight on to the lighthouse
+        const p = { x: 0, z: -290 }, back = (why) => { go(g, p, g.way(p.x, p.z, "@ferry", door), 9, cls + " " + why); assert.ok(Math.hypot(p.x - GANG.x, p.z - GANG.z) < NEAR - 40, why + ": at the gangway " + JSON.stringify(p)); }; back(st + " to the ferry");
+        for (const i of m.isles.filter((_, k) => k % 5 === 0)) { go(g, p, g.way(p.x, p.z, i.code, stop(i)), 9, cls + " the ferry to " + i.code); back(i.code + " to the ferry"); routes += 2; } go(g, p, g.way(p.x, p.z, "home", home), 9, cls + " the ferry to the lighthouse");
+        for (const q of [ASHORE, OUTSIDE]) { assert.ok(g.snap(q.x, q.z).d === 0, "stands on the boards"); const k = { x: q.x, z: q.z }; go(g, k, g.way(k.x, k.z, "home", home), 9, cls + " from " + q.z); } routes += 4;
+        const k = { x: 0, z: -900 }; g.slide(k, 400, 0); assert.ok(k.x < STAGE.half, "nobody walks off into the ferry or the water"); g.slide(k, 0, -400); assert.ok(k.z > STAGE.z1, "nor off the end");
+    }
     // pushed about at random: always on land, never inside something
     let s = 7; const rand = () => (s = (s * 16807) % 2147483647) / 2147483647, q = { x: 0, z: -300 }; for (let k = 0; k < 600; k++) { const t = rand() * 6.283; for (let j = 0; j < 4; j++) g.slide(q, Math.sin(t) * 30, Math.cos(t) * 30); assert.ok(isFinite(q.x) && isFinite(q.z) && g.snap(q.x, q.z).d < 0.5); assert.ok(Math.hypot(q.x, q.z) > 180, "not inside the lighthouse"); }
 }
-ok(routes + " walks, home to every island and back and between any two, and to the Arcade's own door, round the trees and lamps, and none gets caught or leaves the land");
+ok(routes + " walks, home to every island and back and between any two, and to the ferry, round the trees and lamps, and none gets caught or leaves the land");
 console.log("path map: " + n + " checks passed");

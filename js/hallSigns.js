@@ -60,7 +60,7 @@ function listFace(g, w, h, L, off) {
     // the map: north is up, the same way you are looking when you read it. The hall, and each room in its group's color, open toward the hall
     const far = BAYS.length ? EAST : X, k = Math.min((h - y - 34) / (Z + NZ), (w - 60) / (far + X)), mx = w / 2 - ((far - X) / 2) * k, my = h - 20 - Z * k, at = (s) => [mx + s.x * k, my + s.z * k];
     const room = (x0, z0, x1, z1, fill, c) => { const [a, b] = at({ x: x0, z: z0 }); g.fillStyle = fill; g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.rect(a, b, (x1 - x0) * k, (z1 - z0) * k); g.fill(); g.stroke(); }, gap = (a, b, c) => { g.strokeStyle = c; g.lineWidth = 7; g.beginPath(); g.moveTo(...at(a)); g.lineTo(...at(b)); g.stroke(); };
-    room(-X, -NZ, X, Z, "rgba(4,14,40,.75)", LT); for (const b of BAYS) { const c = GROUPS[b.g].c; room(X, b.z0, EAST, b.z1, mix(c, "#081B45", 0.68), c); gap({ x: X, z: b.o0 }, { x: X, z: b.o1 }, mix(c, "#081B45", 0.68)); } gap({ x: -62, z: Z }, { x: 62, z: Z }, "#0A1E4C");   // the gaps are the doors and the openings
+    room(-X, -NZ, X, Z, "rgba(4,14,40,.75)", LT); for (const b of BAYS) { const c = GROUPS[b.g].c; room(X, b.z0, EAST, b.z1, mix(c, "#081B45", 0.68), c); gap({ x: X, z: b.o0 }, { x: X, z: b.o1 }, mix(c, "#081B45", 0.68)); } gap({ x: -62, z: Z }, { x: 62, z: Z }, "#0A1E4C"); if (STOPS.some((s) => s.id === "town")) { font(g, 700, 22); mid(g, "Town square", ...at({ x: 0, z: 420 }), LT); }   // the gaps are the doors and the openings
     for (const s of STOPS) { const [x, z] = at(s), q = (s.wide || 64) + 14; if (isCab(s)) { g.save(); g.translate(x, z); g.rotate((-s.yaw * Math.PI) / 180); box(g, (-q / 2) * k, -39 * k, q * k, 78 * k, 3, s.c); g.restore(); } else if (s.kind === "show") box(g, x - 7, z - 58 * k, 8, 116 * k, 3, s.c); else if (s.kind === "gate") { g.beginPath(); g.arc(x, z + 4, 48 * k, 0, TAU); g.strokeStyle = s.c; g.lineWidth = 5; g.stroke(); } else if (s.kind === "board") box(g, x - 150 * k, z - 6 * k, 300 * k, 40 * k, 3, AM); }
     const [px, pz] = at({ x: 0, z: 316 }); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(px, pz, 10, 0, TAU); g.fill(); g.fillStyle = "#E5484D"; g.beginPath(); g.arc(px, pz, 6, 0, TAU); g.fill();
     font(g, 700, 25); if (BAYS.length) mid(g, "You are here", mx + X * k + 14, pz, "#FFFFFF", "left"); if (!off) { font(g, 700, 22); mid(g, "Scores", mx, my + (96 - NZ) * k, AM); }
@@ -130,6 +130,12 @@ export function posters(sh) {
         }),
     ];
 }
+
+/** The small board beside the front door: what is out on the town square. sea: is there a ferry for this class? */
+export const outBoard = (sh, sea) => sh.put(216, 400, (g, w, h) => {
+    g.fillStyle = down(g, h, [[0, "#1B4897"], [1, "#081B45"]]); g.fillRect(-4, -4, w + 8, h + 8); g.fillStyle = AM; g.fillRect(0, 0, w, 78); mid(g, fits(g, "Outside", w - 36, 46, 800, FT), w / 2, 40, INK);
+    const L = [["Wardrobe", "#A98BFF"], ["Main Lobby", SKY], ...(sea ? [["Ferry", "#3FD6C8"]] : [])], rh = 298 / L.length; L.forEach(([t, c], i) => { const y = 90 + i * rh, m = y + (rh - 10) / 2; box(g, 12, y, w - 24, rh - 10, 18, "rgba(4,14,40,.6)"); box(g, 12, y, 14, rh - 10, 7, c); mid(g, fits(g, t, w - 62, 38, 700, FT), 38, m, "#FFFFFF", "left"); });
+});
 
 /* ---------- light: these are added to whatever is behind them, so black means nothing ---------- */
 /** Neon words: a soft spill, a colored tube, a hot middle. */

@@ -1,9 +1,9 @@
 /* ==========================================
-   Anchor Board — the Wardrobe (Dec 22 2026, QUEUE 346): the second room of the Arcade hall, behind the double doors. Your character on a turning stage,
+   Anchor Board — the Wardrobe (Dec 22 2026, QUEUE 346): its own building, across the square from the Arcade (Dec 24, QUEUE 374). Your character on a turning stage,
    a mirror with you in it, racks with the real pieces, and the Store. Trying on is the page's own Make it yours and Store (js/hubStyle.js,
    js/hubStore.js) beside this room instead of beside js/char3d.js's: nothing in here saves or fetches.
 
-   js/hall3d.js loads this file the first time a student comes near the doors, and walks, looks and draws in it with the hall's own code.
+   js/hall3d.js loads this file the first time a student comes near its doors, or starts in here, and walks, looks and draws in it with the hall's own code.
    openWard(T, o) -> { scene, stops, land, dress(you), wear(v), shot(s, room, aspect), turn(d), play(name), tick(dt, t, P, at), dim(k), glass(P, on), tier(k), warm (meshes to
      load), info(), end() }
    o: { ren, env (what shiny things reflect), C, calm, you, store (is the Store here?), rest() (let the page breathe), ink(sheet) (paint a picture sheet a little at a time) }
@@ -24,8 +24,8 @@ import { makeRacks } from "./wardRacks.js?v=5";
 import { makeShow } from "./wardShow.js?v=10";
 import { around, through, look } from "./wardSee.js?v=5";
 const { merge, D2R, clamp } = G, tanD = (a) => Math.tan((a * D2R) / 2);
-/** Everywhere a student's eyes can be in here, or looking in from the hall (x, y, z), and the same places as the mirror sees them. */
-const EYES = [[-W.X + 20, W.X - 20], [50, 190], [300, W.S - 20]], BACK = [EYES[0], EYES[1], [2 * W.S - EYES[2][1], 2 * W.S - EYES[2][0]]];
+/** Everywhere a student's eyes can be in here, or looking in from the square (x, y, z), and the same places as the mirror sees them. */
+const EYES = [[-W.X + 20, W.X - 20], [50, 190], [W.N - 260, W.S - 20]], BACK = [EYES[0], EYES[1], [2 * W.S - EYES[2][1], 2 * W.S - EYES[2][0]]];
 
 export async function openWard(T, o) {
     const scene = new T.Scene(), glass = new T.Group(), { C, calm, rest } = o, kinds = makeMats(T), used = new Set(), ends = [], mats = (k, e) => { const m = kinds(k, e); used.add(m); return m; }, sh = sheet(2048), ns = sheet(1024);

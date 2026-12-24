@@ -11,31 +11,42 @@
 
    The Wardrobe (Dec 22, QUEUE 346): a second room behind the double doors, with the racks, the Store and Make it yours. Trying things on opens the page's own
    panels beside the room's stage: open(what, fit) gives them fit, which shows the look on the stage instead of in the page's dressing room.
-   The lighthouse (Dec 23, QUEUE 347): through the door in the left wall, a boardwalk to My Path's lighthouse. Going in there opens My Path itself.
+   The town (Dec 24, QUEUE 374): the front doors open on the square of Anchor Harbor, with the Main Lobby, the Wardrobe's own building and the dock. The ferry goes to
+   My Path, which is a page of its own, and so is the lobby.
+   at: "" just inside the front door, a stop's id, or one of: "me" (straight into the Wardrobe, at the stage), "ward" (just inside the Wardrobe's door), "in:dock" (on the dock, off
+   the ferry), "in:town" (outside the lobby's ferry door, looking at the harbor). Only the room they begin in is made, besides the hall.
 
    makeHall(o) -> { sync(playing, xp), close() }
-   o: { nm, per, at (a stop to begin at, or ""), ready() (the scores have loaded, or won't), facts(id) (a game) -> { tag, d, facts: [[name, words]], go: [[button, fn]] },
+   o: { nm, per, at (where to begin: above), ready() (the scores have loaded, or won't), facts(id) (a game) -> { tag, d, facts: [[name, words]], go: [[button, fn]] },
         depth() (does this class have a dive?), pick() (today's machine), board() -> { d, err }, waiting() -> words about XP still to save, or "",
         tg() -> { open, t, n, kids, msg, busy, joined, soon (counting down) }, join(), gate, duel (are those here at all), roomNote() (why a room ended),
-        you() (js/hallWords.js; null for the teacher), open(what, fit) (js/hallWords.js's [what, which]) -> "leaving" when the page is going somewhere else, "fit" when its panel is open beside the Wardrobe's stage, left(why) } why: "" they left, "lost" or "slow" the 3D stopped, "load" it never started
+        you() (js/hallWords.js; null for the teacher), open(what, fit) (js/hallWords.js's [what, which]) -> "leaving" when the page is going somewhere else, "fit" when its panel is open beside the Wardrobe's stage, left(why), over (the ferry's crossing that is on while this is made, js/crossing.js, or nothing) } why: "" they left, "lost" or "slow" the 3D stopped, "load" it never started
         game() -> { id, t, c }: the machine to be playing on, or null when what has the page isn't one of the machine's games (js/cabPlay.js, Dec 23).
    sync: hubArcade calls it each time the page draws. playing: a game (or the class game's waiting room) has the page. xp: earned since the hall was last up.
 ========================================== */
-import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, isCab, isGame, inWard, onCoast } from "./hallStops.js?v=7";
+import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, W as WARDROOM, isCab, isGame, inWard, inTown } from "./hallStops.js?v=7";
+import { LANDED, outside, toHall, toHallYaw } from "./townMap.js?v=1";
 import { PLACES, SHUT, NOWALK, place, brief, nextUp, paintOf, guide } from "./hallWords.js?v=4";
 import { makeCabPlay } from "./cabPlay.js?v=11";
 import { makeSound } from "./hallSound.js?v=2";
+import { pic } from "./crossing.js?v=1";
 import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
 const FONTS = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap", OPENING = 440;
+/** Where they begin when it isn't in the hall (js/hall3d.js start), or null. The way to look, yaw, is in degrees on the hall's map. */
+const startOf = (at) => {
+    const on = (room, x, z, yaw) => ({ room, x, z, yaw: (yaw * Math.PI) / 180 + Math.PI }), before = (s, d) => { const a = (s.yaw * Math.PI) / 180; return on("town", s.x + d * Math.sin(a), s.z + d * Math.cos(a), s.yaw + 180); };
+    if (at === "in:dock") return on("town", ...toHall(LANDED.x, LANDED.z), toHallYaw(LANDED.yaw)); if (at === "in:town") { const d = outside("ferry"), a = (d.yaw * Math.PI) / 180; return on("town", ...toHall(d.x + 130 * Math.sin(a), d.z + 130 * Math.cos(a)), toHallYaw(0)); }
+    if (at === "ward" || inWard(at)) return on("ward", 0, WARDROOM.N + 92, 0); return inTown(at) ? before(stop(at), 130) : null;
+};
 const comfort = { look: 1, wide: 66, jump: null, bob: null, tier: 0 };   // kept only while this page is open. tier: how plain this Chromebook needed the picture, so the next visit starts there
 
 export function makeHall(o) {
     const body = document.body, root = el("div", "hl"), stage = el("div", "hl-stage"), blinkEl = el("div", "hl-blink"), skip = el("p", "hl-skip"), ui = el("div", "hl-ui"), top = el("div", "hl-top"), tools = el("div", "hl-tools"), tip = el("ul", "hl-tip hl-pop off"), pad = el("div", "hl-pad"), nub = el("i"),
         prompt = btn("hl-prompt hl-pop off", null, () => { if (hall && hall.near) hall.visit(hall.near.id); }), panel = el("section", "hl-panel hl-pop off"), sheetEl = el("section", "hl-sheet hl-pop off"), note = el("div", "hl-note hl-pop off"), wait = el("div", "hl-wait"), live = el("p", "hl-sr"), tag = el("div", "hl-tryon"), load = el("p", "hl-load hl-pop off");
-    root.setAttribute("role", "region"); root.setAttribute("aria-label", "Arcade hall"); stage.tabIndex = 0; stage.setAttribute("role", "application"); const WALKING = "Arcade hall. Walk with the arrow keys. Press E to step up to something. The Game list button opens every game without walking."; stage.setAttribute("aria-label", WALKING);
+    root.setAttribute("role", "region"); root.setAttribute("aria-label", "Arcade hall"); stage.tabIndex = 0; stage.setAttribute("role", "application"); const NAMES = { hall: "Arcade hall", town: "Town square", ward: "Wardrobe" }, walking = () => stage.setAttribute("aria-label", NAMES[hall ? hall.room : "hall"] + ". Walk with the arrow keys. Press E to step up to something. The Game list button opens every game without walking."); stage.setAttribute("aria-label", NAMES.hall);
     skip.setAttribute("aria-hidden", "true"); pad.setAttribute("aria-hidden", "true"); pad.append(nub); live.setAttribute("aria-live", "polite"); tip.setAttribute("aria-label", "How to get around"); panel.setAttribute("aria-labelledby", "hl-ptitle"); sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-labelledby", "hl-stitle");
     [prompt, panel, sheetEl, note].forEach((e) => { e.inert = true; });
     const pkey = el("kbd", null, "E"), pw = el("span"), pname = el("b"), pverb = el("span"); pkey.setAttribute("aria-hidden", "true"); pw.append(pname, pverb); prompt.append(pkey, pw);
@@ -61,9 +72,9 @@ export function makeHall(o) {
     /** Do what a button says. k: which button, or what to open (js/hallWords.js). "leaving": the page is on its way somewhere else. */
     const run = (id, k, fit) => { const g = about(id).go, q = Array.isArray(k) ? k : (g[k] || g[0] || [])[1]; return typeof q === "function" ? (q(), "") : q ? o.open(q, fit) : ""; };
     /** Which doors their teacher has closed right now. */
-    const closed = () => ({ ward: !!(you && you.shut), coast: !(you && you.walk) });
-    /** Is this here to walk to? In the hall, or behind a door while it is open to this class. */
-    const here = (id) => STOPS.some((s) => s.id === id) || (inWard(id) ? !closed().ward && RACKS.some((s) => s.id === id) && STOPS.some((s) => s.id === "ward") : onCoast(id) && !closed().coast && STOPS.some((s) => s.id === "coast"));
+    const closed = () => ({ ward: !!(you && you.shut), walk: !(you && you.walk) }), noSea = () => !!you && you.sea === false, isTown = () => STOPS.some((s) => s.id === "town");
+    /** Is this here to walk to? In the hall, out on the square, or in the Wardrobe while it is open to this class. */
+    const here = (id) => STOPS.some((s) => s.id === id) || (isTown() && (inTown(id) ? !(noSea() && (id === "ferry" || id === "lob-ferry")) : inWard(id) && !closed().ward && RACKS.some((s) => s.id === id)));
     const now = () => performance.now(), backing = () => !!hall && hall.inside === "out", after = (fn) => { later = fn; };
 
     /* ---------- the panel beside whatever you walked up to ---------- */
@@ -93,12 +104,12 @@ export function makeHall(o) {
         const n = nextUp(you); if (n) part("Do next", [row({ t: n.t, c: "#F2B33D" }, n.when, (STOPS.some((s) => s.id === n.id) ? [["hl-walk", "Follow " + guide(you), () => { close(); follow(); }]] : []).concat([["hl-play go", n.go, () => openGame(n.id, n.open)]]))]).classList.add("next");   // its display went up only if there was one when the hall opened
         for (const [g, { t }] of Object.entries(GROUPS)) part(t, STOPS.filter((s) => isGame(s) && s.g === g).map((s) => { const i = o.facts(s.id), due = (i.facts.find(([k]) => k === "From your teacher") || [])[1]; return row(s, (due ? "From your teacher: " + due : i.tag) + (s.id === o.pick() ? ", today's pick" : ""), [walk(s.id), ["hl-play", "Play", () => openGame(s.id, s.id === "blitz" ? i.go.length - 1 : 0)]]); }));
         part("More games", (o.more ? o.more() : []).map((g) => row({ t: g.t, c: "#2FA9C6" }, g.tag, [["hl-play", "Play", () => { if (dead || away || !hall || hall.inside) return; const go = () => { if (!dead && !away && hall && !hall.inside) g.go(); }; close(); if (backing()) after(go); else go(); }]])));   // no machine to walk to: they open on the page, and the hall comes back after
-        const OPEN = { work: ["view", "work"], path: ["view", "path"], light: ["walk"], stats: ["view", "stats"], store: ["store"], me: ["studio", 0], style: ["studio", "looks"] };
-        for (const [name, ids] of PLACES) if (name === "Wardrobe" && you && you.shut) { if (STOPS.some((s) => s.id === "ward")) part(name, [row(stop("ward"), "Closed for now", [])]); } else part(name, (name === "Wardrobe" ? RACKS.filter((s) => here(s.id)) : [...STOPS, ...ROOMS.coast.stops.filter((s) => here(s.id))]).filter((s) => ids.includes(s.id)).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id)).map((s) => row(s, brief(s.id, you, o.tg()), [walk(s.id)].concat(
+        const OPEN = { work: ["view", "work"], path: ["view", "path"], ferry: ["walk"], stats: ["view", "stats"], store: ["store"], me: ["studio", 0], style: ["studio", "looks"] };
+        for (const [name, ids] of PLACES) if (name === "Wardrobe" && you && you.shut) { if (isTown()) part(name, [row(stop("ward"), "Closed for now", [])]); } else part(name, (name === "Wardrobe" ? RACKS.filter((s) => here(s.id)) : [...STOPS, ...ROOMS.town.stops.filter((s) => here(s.id))]).filter((s) => ids.includes(s.id) && s.id !== { hall: "in", town: "town" }[hall ? hall.room : "hall"]).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id)).map((s) => row(s, brief(s.id, you, o.tg()), [walk(s.id)].concat(s.id === "town" || s.id === "in" || (s.id === "ferry" && closed().walk) ? [] : s.id === "lob-arcade" ? [["hl-play", "Go in", () => { close(); lobby(s.id); }]] :
             s.id === "class" ? (o.tg().open ? [["hl-play", "Join", () => { close(); o.join(); }]] : []) : s.id === "duel" ? [["hl-play", "Start", () => openGame("duel", ["room", "make"])], ["hl-play", "Join", () => openGame("duel", ["room", "join"])]] : [["hl-play", "Open", () => openGame(s.id, OPEN[s.id])]]))));
     }
     /** What the Game list says about them and the class right now: when it changes while the list is up, the list is made again. */
-    const listKey = () => JSON.stringify([nextUp(you), closed(), PLACES.map(([, ids]) => ids.map((x) => brief(x, you, o.tg())))]);
+    const listKey = () => JSON.stringify([nextUp(you), closed(), hall ? hall.room : "", PLACES.map(([, ids]) => ids.map((x) => brief(x, you, o.tg())))]);
     /** Put a stop's words in the panel (or, right after a game, what it earned). */
     function fill(id) {
         const key = id + (won ? " won " + won.xp : ""); if (panel.dataset.key === key) return; panel.dataset.key = key; const s = stop(id); let t; panel.style.setProperty("--c", s.c); panel.className = panel.className.replace(/ (is|won)\S*/g, "") + " is-" + id + (won ? " won" : ""); panel.sync = null; panel.replaceChildren();
@@ -124,9 +135,12 @@ export function makeHall(o) {
     let tvEnd = 0; const tvStop = () => { clearTimeout(tvEnd); for (const e of [root, body]) e.classList.remove("hl-tvin", "hl-tvout"); void root.offsetWidth; }, tv = (name) => { tvStop(); if (root.classList.contains("calm")) return; for (const e of [root, body]) e.classList.add(name); tvEnd = setTimeout(tvStop, OPENING + 60); };
     /** Go to a stop: walk up if need be, move into its screen, open what it is for. k: which of its buttons, or what to open. Safe to ask twice, from anywhere, at any moment. */
     function openGame(id, k) {
-        if (dead || away || !hall || hall.inside === "in") return; closeSheet(); if (!here(id)) { if (inWard(id) && you && you.shut) toast(SHUT); else if (onCoast(id) && closed().coast) toast(NOWALK); else run(id, k); return; } if (backing()) { after(() => openGame(id, k)); return; }
-        won = null; stale(); show(panel, false); show(prompt, false); rest(); going = { id, k }; say((hall.dock === id ? "Opening " : "Walking to ") + stop(id).t + "."); hall.dive(id, () => start(id, k));
+        if (dead || away || !hall || hall.inside === "in") return; closeSheet(); if (!here(id)) { if (inWard(id) && you && you.shut) toast(SHUT); else run(id, k); return; } if (id === "ferry" && closed().walk) { toast(NOWALK); return; } if (backing()) { after(() => openGame(id, k)); return; }
+        won = null; stale(); show(panel, false); show(prompt, false); rest(); going = { id, k }; say((hall.dock === id ? "Opening " : "Walking to ") + stop(id).t + "."); if (id !== "ferry" || (Array.isArray(k) && k[1] === "flat")) { hall.dive(id, () => start(id, k)); return; }
+        const g = going; root.classList.add("sailing"); hall.sail().then((yes) => { if (dead) return; if (yes) { if (!away) start(id, k); } else { root.classList.remove("sailing"); if (going === g) going = null; } });   // the ferry takes them out before My Path opens
     }
+    /** The Main Lobby from the Game list: walked up to from the square, opened at once from indoors. */
+    function lobby(id) { const k = ["lobby", id.slice(4)]; if (dead || away || !hall || hall.inside) return; if (hall.room === "town") openGame(id, k); else start(id, k); }
     /** The screen fills the view: the real game takes over. It draws the page, and the page calls sync(true). */
     function start(id, k) {
         going = null; last = { id, k }; const r = run(id, k, inWard(id) && id !== "style" ? fit : null), out = () => { if (!dead && !away && hall && hall.inside === "on") hall.surface(0, () => landed(id)); }; if (dead || away || !hall) return; if (r === "fit") { root.classList.add("fitting"); ui.inert = true; stage.setAttribute("aria-label", "Your character on the stage. The left and right arrow keys turn it round."); return; }
@@ -139,7 +153,7 @@ export function makeHall(o) {
             if (dead || !hall || hall.room !== "ward") return false; const on = v.on || {}, t = v.title ? v.title.textContent : ""; hall.wear({ look: v.lk, pet: on.pe || "", hd: on.hd || "", hn: on.hn || "", au: on.au || "", title: t, note: v.note || "", part: v.part || "body", back: !!v.yaw });
             const k = [v.nm, t, v.note].join("|"); if (tag.dataset.k !== k) { tag.dataset.k = k; tag.replaceChildren(el("b", null, v.nm || o.nm), ...(t ? [el("span", null, t)] : []), ...(v.note ? [el("small", null, v.note)] : []), el("em", null, touch() ? "Drag to spin" : "Drag, or use the arrow keys, to turn yourself round")); } return true;
         },
-        closed() { if (dead) return; root.classList.remove("fitting"); ui.inert = false; stage.setAttribute("aria-label", WALKING); began = now(); if (!hall) return; hall.wear(null); fresh(); const id = hall.dock; if (id && hall.inside === "on") hall.surface(0, () => landed(id)); },
+        closed() { if (dead) return; root.classList.remove("fitting"); ui.inert = false; walking(); began = now(); if (!hall) return; hall.wear(null); fresh(); const id = hall.dock; if (id && hall.inside === "on") hall.surface(0, () => landed(id)); },
         /** The Escape that closed the panel has done its job (js/hall3d.js would step back with it). */
         used(e) { used = e; },
     };
@@ -176,9 +190,9 @@ export function makeHall(o) {
     function fresh() {
         const { d, err } = o.board(); if (board) { const k = JSON.stringify(d || null) + err; if (k !== seenBoard) { seenBoard = k; board.take(d, err); if (hall) hall.flip(true); if (panel.sync && hall && hall.dock === "board") panel.sync(); } }
         you = o.you ? o.you() : null; const y = paintOf(you), yk = JSON.stringify(y); if (yk !== youWas) { youWas = yk; if (hall) hall.mine(y); }
-        const off = closed(); for (const [k, words] of [["ward", SHUT], ["coast", NOWALK]]) if (off[k] !== shutWas[k]) { shutWas = Object.assign({}, shutWas, { [k]: off[k] }); if (hall) hall.shut(off[k], k); if (off[k] && STOPS.some((s) => s.id === k)) toast(words); }
+        const off = closed(); for (const [k, words] of [["ward", SHUT], ["walk", NOWALK]]) if (off[k] !== shutWas[k]) { shutWas = Object.assign({}, shutWas, { [k]: off[k] }); if (hall && k === "ward") hall.shut(off[k], k); if (off[k] && isTown() && !(k === "walk" && noSea())) toast(words); }   // My Path closed: nobody is moved, the ferry only stops (paintOf tells the town)
         const g = o.tg(), at = hall && hall.dock, gate = at === "class" && !hall.inside; if (hall && g.open !== lit) { lit = g.open; hall.gate(lit); if (gate && !panel.inert) say(lit ? "The gate is open. " + about("class").d : "The class game closed."); }
-        if (hall && hall.near && ["class", "ward", "coast"].includes(hall.near.id)) pverb.textContent = brief(hall.near.id, you, g);
+        if (hall && hall.near && ["class", "ward", "ferry"].includes(hall.near.id)) pverb.textContent = brief(hall.near.id, you, g);
         if (hall && at && at !== "board" && !panel.inert && panel.sync) panel.sync(); if (open === "list") relist();
         if (g.msg !== msgWas) { msgWas = g.msg; if (g.msg && !g.open && !gate) toast(g.msg); }   // "Your teacher closed the class game", once
         if (toasting) return; const k = g.open && !gate ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; const words = k && g.t + "|" + g.msg; noteWas = k; if (!k) { show(note, false); noteSaid = ""; return; } if (words !== noteSaid) { noteSaid = words; say(gameWords(), true); }   // read out once, not each time someone joins
@@ -252,40 +266,46 @@ export function makeHall(o) {
 
     /* ---------- opening the doors, and closing them ---------- */
     const bar = el("i"), words = el("p", null, "Opening the hall"); words.setAttribute("role", "status"); { const pic = el("img"), t = el("div", "hl-bar"); pic.src = "brand/logo.svg"; pic.alt = ""; t.append(bar); wait.append(pic, words, t, btn("hl-ghost", "Never mind", () => leave(""))); }
+    pic(wait, inWard(o.at) || o.at === "ward" ? "ward" : !o.at || !startOf(o.at) ? "arcade" : "town");
+    let over = o.over || null; const ashore = () => { const c = over; over = null; if (c) c.end(); };
     const step = (k) => { bar.style.width = Math.round(k * 100) + "%"; };
     const VERB = { board: "Change the board", list: "See every game" };
-    const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea through the lighthouse door: only with the site's sound on (js/hallSound.js)
+    const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea outside the front door: only with the site's sound on (js/hallSound.js)
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=22"), import("./hallBoard.js?v=7"), o.ready()]); if (dead) return; step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=22"), import("./hallBoard.js?v=7"), o.ready()]); if (dead) return; if (over) { await over.up(); if (dead) return; } step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
-        you = o.you ? o.you() : null; lit = o.tg().open; layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, ward: !!you, coast: !!(you && you.walk), solo: o.solo ? o.solo() : [] }); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));
-        const h = await openHall(stage, { data: { pick: o.pick(), games, open: lit, you: mine, shut: shutWas = closed() }, board, free, tier: comfort.tier, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL, footstep: (k, v) => sound.step(k, v), listen: (w, k) => sound.set(w, k), hear: (w, k) => sound.hear(w, k),
+        you = o.you ? o.you() : null; lit = o.tg().open; layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, town: !!you, solo: o.solo ? o.solo() : [] }); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));
+        const wanted = isTown() ? startOf(o.at) : null, begin = wanted && wanted.room === "ward" && closed().ward ? null : wanted; if (begin) words.textContent = begin.room === "ward" ? "Opening the Wardrobe" : "Opening the town square";
+        const h = await openHall(stage, { breathe: over ? over.breathe : null, start: begin || undefined, data: { pick: o.pick(), games, open: lit, you: mine, shut: shutWas = closed() }, board, free, tier: comfort.tier, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL, footstep: (k, v) => sound.step(k, v), listen: (w, k, sea) => sound.set(w, k, sea), hear: (w, k) => sound.hear(w, k),
             near(s) { root.classList.toggle("near", !!s); if (!s) { if (prompt.contains(document.activeElement)) rest(); show(prompt, false); return; } prompt.style.setProperty("--c", s.c); pname.textContent = s.id === "board" ? board.name() : s.t; pverb.textContent = s.id === "board" && !board.open ? "Take a look" : VERB[s.id] || brief(s.id, you, o.tg()) || "Step up and play"; show(prompt, true); say((s.kind === "door" ? "The doors to the " + pname.textContent + " are" : pname.textContent + " is") + " in front of you. " + (touch() ? "Tap" : "Press E") + " to step up."); },
             /** Through the doors: which room they are in now. */
             entered(r) {
-                title.textContent = { ward: "Wardrobe", coast: "Lighthouse path" }[r] || "Arcade hall"; root.setAttribute("aria-label", title.textContent); for (const k of ["ward", "coast"]) root.classList.toggle(k, r === k);
-                say({ ward: "You're in the Wardrobe. Your character is on the stage, and the racks are round the walls.", coast: "You're outside, on the boardwalk. Follow the lanterns to the lighthouse." }[r] || "You're back in the Arcade hall."); },
+                title.textContent = NAMES[r]; root.setAttribute("aria-label", NAMES[r]); for (const k of ["ward", "town"]) root.classList.toggle(k, r === k); if (!hall) return;   // still opening: they are told where they are at the end of that
+                walking(); say(r === "hall" ? "You're back in the Arcade hall." : where(r)); if (open === "list") relist(); },
             /** They are at a door, and what is behind it is still being made. */
-            opening(id) { if (!id) { show(load, false); return; } load.textContent = id === "coast" ? "Opening the way to the lighthouse\u2026" : "Opening the Wardrobe\u2026"; show(load, true); },
-            stuck(id) { const g = going; root.classList.remove("docked"); if (g) { going = null; run(g.id, g.k); } else toast((id === "coast" ? "The way to the lighthouse" : "The Wardrobe") + " didn't open. Check the wifi and try again."); },
-            diving(yes) { root.classList.toggle("diving", yes); if (yes) { began = now(); show(panel, false); rest(); if (inWard(hall.dock)) return; say("Opening " + stop(hall.dock).t + ". " + (touch() ? "Tap" : "Press any key") + " to skip ahead."); } },
+            opening(id) { if (!id) { show(load, false); return; } load.textContent = "Opening the " + (id === "town" ? "town square" : "Wardrobe") + "\u2026"; show(load, true); },
+            stuck(id) { const g = going; root.classList.remove("docked"); if (g) { going = null; run(g.id, g.k); } else toast("The " + (id === "town" ? "town square" : "Wardrobe") + " didn't open. Check the wifi and try again."); },
+            diving(yes) { root.classList.toggle("diving", yes); if (!yes) root.classList.remove("sailing"); if (yes) { began = now(); show(panel, false); rest(); if (inWard(hall.dock)) return; say((hall.dock === "ferry" ? "The ferry is leaving. " : "Opening " + stop(hall.dock).t + ". ") + (touch() ? "Tap" : "Press any key") + " to skip ahead."); } },
             leaving() { stale(); root.classList.add("docked"); show(tip, false); show(prompt, false); started = true; letGo(); shifted = now(); if (!hall.busy) { poked = shifted; return; } if (ui.contains(document.activeElement) && !open) rest(); show(panel, false); },   // jumping: you are already there, and the panel is up
             docked(id) { began = now(); if (won && won.id !== id) won = null; fresh(); hall.refit(); showPanel(id); }, undocked() { began = now(); going = null; won = null; root.classList.remove("docked"); show(panel, false); if (!open) rest(); fresh(); }, petted: follow, used: (e) => e === used,
             dockKey(e, id) { if (id !== "board" || panel.inert || open || !board.open) return false; const m = { ArrowLeft: () => board.turn(-1), ArrowRight: () => board.turn(1), ArrowUp: () => board.people(-1), ArrowDown: () => board.people(1) }[e.code]; if (!m) return false; m(); changed(); return true; },
             pressed(id, k) {   // the machine's own GO, and the desk's four buttons
                 if (panel.inert || open || won) return; if (id === "board") { if (board.open) { [() => board.turn(-1), () => board.turn(1), () => board.people(-1), () => board.people(1)][k](); changed(); } return; } const b = panel.querySelector(".hl-main"); if (b) b.click(); },
             soon, blink() { blinkEl.classList.remove("go"); void blinkEl.offsetWidth; blinkEl.classList.add("go"); }, gone: (why) => fall(why) });
-        if (dead) { h.stop(); return; } if (o.at && here(o.at) && !STOPS.some((s) => s.id === o.at)) { try { await h.ready(o.at); } catch { /* they start in the hall */ } if (dead) { h.stop(); return; } }   // coming back to somewhere behind a door: it is ready before they see the hall
-        hall = h; if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; if (comfort.bob !== null) h.set.bob = comfort.bob; h.set.look = comfort.look; h.set.wide = comfort.wide;
-        youWas = JSON.stringify(mine); calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); sound.rest(true); return; } fresh(); if (o.at && here(o.at)) { hall.visit(o.at, { fast: true }); return; } if (o.at === "in:coast" && here("coast")) hall.place(-236, 364, -1.2);   // walked over from My Path: just inside the lighthouse door, looking in
-        if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
+        if (dead) { h.stop(); return; } if (over) { h.sleep(true); await over.land(); if (dead) { h.stop(); return; } h.sleep(false); }
+        hall = h; ashore(); if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; if (comfort.bob !== null) h.set.bob = comfort.bob; h.set.look = comfort.look; h.set.wide = comfort.wide;
+        youWas = JSON.stringify(mine); calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); sound.rest(true); return; } fresh(); walking(); if (wanted && !begin) toast(SHUT); const fine = !wanted || hall.room === wanted.room;   // the room they were to begin in didn't open: they are in the hall, and they have been told
+        if (fine && o.at !== "ward" && here(o.at)) { hall.visit(o.at, { fast: true }); return; }
+        if (!started) show(tip, true); rest(); say(where(hall.room) + " " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
     }
+    /** What a screen reader hears about the room they are in. */
+    const where = (r) => ({ hall: "You're in the Arcade hall.", ward: "You're in the Wardrobe. Your character is on the stage, and the racks are round the walls.", town: "You're outside, on the town square, with the Arcade on one side and the Wardrobe on the other." + (noSea() ? " The Main Lobby is behind you as you look at the harbor." : " The dock and the ferry are down by the water, and the Main Lobby is at the other end.") })[r];
     /** The 3D stopped (taken away, or too slow here). Whatever was being opened still opens, on the normal page. */
     function fall(why) { const g = going, was = away; leave(why); if (g && !was) run(g.id, g.k); }
     function close() {
-        if (dead) return; dead = true; tvStop(); machine.end(); clearTimeout(toasting); ends.forEach((f) => f()); if (hall) { comfort.tier = hall.info().tier; hall.stop(); } hall = null; root.remove(); body.classList.remove("hl-on");
+        if (dead) return; dead = true; ashore(); tvStop(); machine.end(); clearTimeout(toasting); ends.forEach((f) => f()); if (hall) { comfort.tier = hall.info().tier; hall.stop(); } hall = null; root.remove(); body.classList.remove("hl-on");
     }
     function leave(why) {
         if (dead) return; close(); if (!why) { const c = el("div"); c.style.cssText = "position:fixed;inset:0;z-index:55"; body.append(c); setTimeout(() => c.remove(), 420); }   // the second click of a double click on Leave lands on nothing

@@ -1,39 +1,42 @@
-/* The way from the Arcade hall to the lighthouse (js/coastMap.js, QUEUE 347): you can always walk it, never into the water, and only your class's islands are out there.
-   Run: node tools/hub/coast-map.test.mjs */
-import assert from "node:assert/strict";
-import * as C from "../../js/coastMap.js"; import { lighthouse } from "../../js/pathIsles.js"; import { stop, layout, STOPS, ROOMS } from "../../js/hallStops.js"; import { mapFor, HOME_R } from "../../js/pathMap.js";
-let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok  " + name); }, CLASSES = ["7th", "8th", "8th-acc"];
-const landOf = (cls) => { const a = C.around(cls), home = lighthouse(HOME_R, [...a.cats.map((c) => ({ ...c, lit: 0 })), { yaw: 0, tint: "#F2B33D", lit: 1 }]); return { a, L: C.shore([...home.solid, ...C.LANTERNS.map((q) => [q.x, q.z, 8]), [60, -206, 15], [-60, -206, 15]]) }; };
+/* The lighthouse's landing and the way to town (js/coastMap.js, js/townFar.js, js/ferry3d.js, QUEUE 374): it stands clear of every class's islands, the ferry comes in without
+   touching anything, and the town you see from here is the town on its own map. How you walk on it: path-map.test.mjs. Run: node tools/hub/coast-map.test.mjs */
+import assert from "node:assert/strict"; import fs from "node:fs";
+import * as C from "../../js/coastMap.js"; import { mapFor, onWalk, HOME_R, WALK_W } from "../../js/pathMap.js"; import { LIGHT, toPath, fromPath, DOCK, LOBBYBOX, ARCADEBOX, WARDBOX, landD } from "../../js/townMap.js"; import { bag } from "../../js/coastSkin.js"; import { townFar, marks } from "../../js/townFar.js"; import { FERRY } from "../../js/ferry3d.js"; import { at, toLight, TURN } from "../../js/rideCourse.js"; import { SEA } from "../../js/pathIsles.js";
+let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok  " + name); }, CLASSES = ["7th", "8th", "8th-acc"], HALF = FERRY.W, LONG = FERRY.L * 2, far = (x, z, a, b) => Math.hypot(x - a, z - b), tris = (l) => l.reduce((a, g) => a + g.i.length / 3, 0);
+const way = (dir, part, from = 0) => Array.from({ length: 401 }, (_, i) => { const q = toLight(at(dir, part, from + (1 - from) * (i / 400))); return [q.x, q.z, q.yaw]; });
+// what is seen of the ferry's way on this map: the end of the crossing, coming in, and backing out again
+const course = way("out", "arrive"), out = way("home", "leave"), all = [...way("out", "cross", TURN), ...course, ...out];
+/** The ferry's outline when it is at (x, z) and points along yaw: [x, z] all the way round. */
+const hull = ([x, z, yaw]) => [-1, -0.5, 0, 0.5, 0.86, 1].flatMap((k) => [1, 0, -1].map((s) => { const a = s * HALF * (k > 0.8 ? 0.55 : 1) * (k === 1 ? 0.1 : 1), b = (k * LONG) / 2; return [x + Math.cos(yaw) * a + Math.sin(yaw) * b, z - Math.sin(yaw) * a + Math.cos(yaw) * b]; }));
 
-/** How far a point is past the line you can't cross (0: it is inside it). */
-const past = (L, o) => { if (L.open(o.x, o.z)) return 0; for (let r = 0.5; r < 60; r += 0.5) for (let k = 0; k < 24; k++) if (L.open(o.x + r * Math.cos(k * Math.PI / 12), o.z + r * Math.sin(k * Math.PI / 12))) return r; return 60; };
-
-t("the two maps turn into each other", () => { for (const [x, z] of [[-324, 364], [-1000, 500], [-1824, 100]]) { const [a, b] = C.sea(x, z), [c, d] = C.hall(a, b); assert.ok(Math.abs(c - x) + Math.abs(d - z) < 1e-9); } const [a, b] = C.sea(C.WALL, stop("coast").z); assert.deepEqual([a, b].map(Math.round), [0, -C.LONG]); });
-t("from the door to the lighthouse and back, every step is on the boards or the island, and it never jumps", () => {
-    for (const cls of CLASSES) {
-        const { L } = landOf(cls), door = [C.WALL - 92, stop("coast").z], light = stop("light"), at = [light.x + light.at, light.z];
-        for (const [p, q] of [[door, at], [at, door], [door, C.hall(40, 300)], [C.hall(-250, 60), door]]) { const w = L.way(...L_(L, p), ...L_(L, q)); let was = null, off = 0, far = 0; for (let i = 0; i <= 500; i++) { const o = {}; w.at(i / 500, o); off = Math.max(off, past(L, o)); if (was) far = Math.max(far, Math.hypot(o.x - was.x, o.z - was.z)); was = o; } assert.ok(off <= 3, cls + ": " + off + " past the edge line, which itself stays " + C.BY + " in from the water"); assert.ok(far < 12, cls + " " + far); assert.ok(w.len < 2300); }
-        const straight = L.way(...L_(L, door), ...L_(L, at)); assert.ok(straight.len > 1000 && straight.len < 1400, "no long way round: " + straight.len);
-    }
-    function L_(L, [x, z]) { const p = L.stand(x, z); return [p.x, p.z]; }
+t("the landing is joined up: island, boardwalk, round deck, stage", () => {
+    assert.ok(Math.hypot(...C.WAY.a) < HOME_R && far(...C.WAY.b, C.DECK.x, C.DECK.z) < C.DECK.r); assert.ok(C.STAGE.z0 > C.DECK.z - C.DECK.r, "the stage starts under the deck's edge"); assert.ok(C.STAGE.z1 < C.STAGE.z0 - 150);
+    assert.ok(C.GATE.half > C.WAY.half, "the gateway is wider than the way through it"); assert.ok(Math.abs(C.GATE.z) < HOME_R, "its posts stand on the island"); assert.ok(far(C.GANG.x, C.GANG.z, C.STAGE.x, C.GANG.z) < C.STAGE.half - 18, "you step aboard from the boards");
 });
-t("wherever they are put, they stand on something, and walking into the edge keeps them on it", () => {
-    const { L } = landOf("8th"); let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-    for (let k = 0; k < 600; k++) { const p = L.stand(-324 - rnd() * 2300, 364 + (rnd() - 0.5) * 1400); assert.ok(L.open(p.x, p.z), JSON.stringify(p)); for (let i = 0; i < 30; i++) L.slide(p, (rnd() - 0.5) * 24, (rnd() - 0.5) * 24); assert.ok(Number.isFinite(p.x + p.z)); assert.ok(L.open(p.x, p.z, 1) || L.open(L.stand(p.x, p.z).x, L.stand(p.x, p.z).z)); assert.ok(p.x <= C.WALL - C.BY + 0.01, "never back through the wall"); }
+t("no island and no boardwalk of any class comes near the landing, the ferry's course or the lit posts", () => {
+    for (const cls of CLASSES) { const m = mapFor(cls), rounds = [...m.isles, ...m.decks];
+        for (const q of rounds) { assert.ok(far(q.x, q.z, C.DECK.x, C.DECK.z) > q.r + C.DECK.r + 60, cls + " by the deck"); for (const p of all) assert.ok(far(q.x, q.z, p[0], p[1]) > q.r + LONG / 2 + 40, cls + ": the ferry runs into " + (q.code || q.cat)); for (const [x, z] of C.MARKS) assert.ok(far(q.x, q.z, x, z) > q.r + 120, cls + ": a post by " + (q.code || q.cat)); }
+        for (const w of m.walks) for (let i = 0; i <= 40; i++) { const p = onWalk(w, i / 40); assert.ok(far(...p, C.DECK.x, C.DECK.z) > C.DECK.r + WALK_W + 60, cls); assert.ok(p[1] > C.STAGE.z0 || Math.abs(p[0]) > 300, cls + ": a boardwalk by the stage"); } }
 });
-t("the arches stand over the way, a few steps apart, and their posts beside it, not on it", () => { assert.ok(C.ARCHES.length >= 5); for (const q of C.LANTERNS) { const d = Math.min(...C.LINE.map(([x, z]) => Math.hypot(x - q.x, z - q.z))); assert.ok(d > C.WALK2, "in the way: " + d); } C.ARCHES.reduce((a, b) => { assert.ok(b.s - a.s > 100); return b; }); for (const a of C.ARCHES) assert.ok(Math.min(...C.LINE.map(([x, z]) => Math.hypot(x - a.x, z - a.z))) < 14, "over the way"); assert.equal(C.LANTERNS.length, C.ARCHES.length * 2); });
-t("the hall and the Wardrobe stand on their island, so does the square in front of the door, and the landing is where its beach meets the water", () => {
-    for (const [X, Z] of [C.HALLBOX, C.WARDBOX]) for (const x of [X[0], (X[0] + X[1]) / 2, X[1]]) for (const z of [Z[0], Z[1]]) assert.ok(C.landD(x, z) < -90, "under a building: " + [x, z, C.landD(x, z)]);
-    for (let k = 0; k < 24; k++) { const a = (k * Math.PI) / 12, x = C.PLAZA.x + (C.PLAZA.r - 18) * Math.sin(a), z = C.PLAZA.z - (C.PLAZA.r - 18) * Math.cos(a); if (z >= C.BY - C.LONG) assert.ok(C.heightAt(C.landD(x, z)) > -8, "the square is level: " + [x, z]); }
-    assert.ok(C.landD(C.PIER.x, C.PIER.z + C.PIER.r) > 10 && C.landD(C.PIER.x, C.PIER.z - C.PIER.r) < -40, "half on the beach, half over the water"); assert.ok(C.heightAt(C.landD(C.REST.x, C.REST.z)) < -100 && C.landD(0, -440) > 300, "the lookout and the lighthouse are out on the water");
-    for (const cls of CLASSES) for (const i of C.around(cls).isles) assert.ok(C.landD(i.x, i.z) > i.r + 60, i.code + " runs into the Arcade's island"); assert.equal(C.heightAt(-200), 0); assert.ok(C.heightAt(0) > -46 && C.heightAt(30) < -46, "the water meets the beach a little way past the shore line");
+t("the ferry comes in along the stage: nothing in its way, no sharp turn, its bow to the lighthouse, and it never jumps", () => {
+    for (const l of [course, out]) { let was = null; for (const p of l) {
+        for (const [x, z] of hull(p)) { assert.ok(!(Math.abs(x) < C.STAGE.half + 3 && z > C.STAGE.z1 - 4 && z < C.STAGE.z0) && !(x > -50 && x < 0 && z > C.STAGE.z1 - 40 && z < C.STAGE.z0), "into the stage or the piles at its end: " + [x, z].map(Math.round)); assert.ok(far(x, z, C.DECK.x, C.DECK.z) > C.DECK.r + 2, "into the deck"); assert.ok(Math.hypot(x, z) > HOME_R * 1.35, "aground"); for (const [a, b] of C.MARKS) assert.ok(far(x, z, a, b) > 30, "into a post"); for (const [a, b] of [[300, -1000], [-170, -620]]) assert.ok(far(x, z, a, b) > 24, "into a buoy"); }
+        if (was) { assert.ok(far(p[0], p[1], was[0], was[1]) < 9); assert.ok(Math.abs(p[2] - was[2]) < 0.035, "turned " + (p[2] - was[2])); } was = p;
+    } }
+    for (const e of [course.at(-1), out[0]]) assert.ok(far(e[0], e[1], C.MOORED.x, C.MOORED.z) < 0.5 && Math.abs(e[2]) < 1e-3, e.join()); assert.ok(C.MOORED.x - HALF > C.STAGE.half + 4 && C.MOORED.x - HALF < C.STAGE.half + 32, "a gangplank from the stage");
 });
-t("each class sees its own skills, every island once, none of them on the way or behind the hall's wall", () => {
-    for (const cls of CLASSES) { const a = C.around(cls), all = mapFor(cls).isles.map((i) => i.code), here = a.isles.map((i) => i.code); assert.equal(new Set(here).size, here.length); assert.ok(here.every((c) => all.includes(c))); assert.ok(here.length >= all.length * 0.6, cls + ": " + here.length + " of " + all.length); for (const i of a.isles) { assert.ok(i.z - i.r > -C.LONG, i.code + " is through the wall"); for (const [x, z] of C.LINE) assert.ok(Math.hypot(x - i.x, z - i.z) > i.r + 120, i.code + " is on the way"); } for (const w of a.walks) assert.ok(here.includes(w.from) && here.includes(w.to)); assert.equal(a.isles.filter((i) => i.near).length, 8); }
-    assert.equal(C.around("alg1"), null); assert.equal(C.around(""), null);
+t("you come ashore on the boards, facing the lighthouse, and not yet at the gangway", () => { assert.equal(C.ASHORE.yaw, 0); assert.ok(far(C.ASHORE.x, C.ASHORE.z, C.GANG.x, C.GANG.z) > C.NEAR); assert.ok(far(C.ASHORE.x, C.ASHORE.z, C.DECK.x, C.DECK.z) < C.DECK.r - 18); assert.ok(C.OUTSIDE.z < C.GATE.z && C.OUTSIDE.z > C.DECK.z, "outside the gateway, looking at the sea"); });
+t("the lit posts lead to the town's dock: one of each side by side, wide enough for the ferry", () => { const end = toPath(DOCK.x, DOCK.z1); assert.equal(C.MARKS.length % 2, 0); for (let i = 0; i < C.MARKS.length; i += 2) { const [a, b] = [C.MARKS[i], C.MARKS[i + 1]]; assert.deepEqual([a[2], b[2]].sort(), [-1, 1]); assert.equal(a[1], b[1]); assert.ok(a[0] - b[0] > 350); assert.ok(a[1] > end[1] + 10, "in the water, not on the town"); } });
+t("the town stands where its own map has it: 6,200 out, straight ahead, over 4,000 from the landing, and its beach meets the same water", () => {
+    assert.deepEqual([LIGHT.x, LIGHT.z], [0, 6200]); assert.deepEqual(fromPath(...toPath(12, -34)), [12, -34]); const b = bag(), r = townFar(b), all = [...b.by.solid, ...b.by.lamp]; let near = -Infinity, low = Infinity, wide = [Infinity, -Infinity], top = 0;
+    for (const g of all) for (let i = 0; i < g.p.length; i += 3) { assert.ok(isFinite(g.p[i] + g.p[i + 1] + g.p[i + 2])); near = Math.max(near, g.p[i + 2]); low = Math.min(low, g.p[i + 1]); wide = [Math.min(wide[0], g.p[i]), Math.max(wide[1], g.p[i])]; top = Math.max(top, g.p[i + 1]); }
+    assert.ok(Math.abs(near - toPath(0, DOCK.z1)[1]) < 90, "the dock reaches " + near); assert.ok(C.STAGE.z1 - near > 4000); assert.ok(low < SEA - 10, "its shore goes under the water"); assert.ok(wide[0] < ARCADEBOX.x0 && wide[1] > WARDBOX.x1); assert.ok(top > 700 && top < 1000, "the clock tower: " + top); assert.ok(LOBBYBOX.x0 > ARCADEBOX.x1 && landD(0, 0) < 0);
+    for (const [x, , z] of r.shines) assert.ok(z < C.STAGE.z1 - 4000 && Math.abs(x) < 2400); const c = bag(); marks(c, C.MARKS); const much = tris(b.by.solid) + tris(b.by.lamp) + tris(c.by.solid) + tris(c.by.lamp); assert.ok(much < 16000, "town and posts: " + much + " triangles");
 });
-t("the door stands in the hall only when there is a My Path, and nothing else is in its way", () => {
-    layout({ depth: true, class: true, duel: true, work: true, path: true, stats: true, ward: true, coast: true }); assert.ok(STOPS.some((s) => s.id === "coast")); const d = stop("coast"); for (const s of STOPS) if (s !== d) assert.ok(Math.hypot(s.x - d.x, s.z - d.z) > 150, s.id); assert.deepEqual(ROOMS.coast.stops.map((s) => s.id), ["light", "inland"]);
-    layout({ depth: true, class: true, duel: true, work: true, path: true, stats: true, ward: true }); assert.ok(!STOPS.some((s) => s.id === "coast"));
+t("open water is open water", () => { assert.ok(C.open(600, -1600, 30) && C.open(-400, -700, 30)); for (const [x, z] of [[0, 0], [0, -500], [0, -640], [20, -850], [112, -846], [0, 440]]) assert.ok(!C.open(x, z), [x, z].join()); });
+t("a beach is a beach (js/coastLand.js and the town still read heightAt)", () => { assert.equal(C.heightAt(-200), 0); assert.ok(C.heightAt(0) > SEA && C.heightAt(30) < SEA, "the water meets the beach a little way past the shore line"); });
+t("nothing of My Path is made of the old island any more, and none of it saves, fetches or names anybody", () => {
+    const read = (f) => fs.readFileSync(new URL("../../js/" + f, import.meta.url), "utf8"), old = /\b(HALLBOX|WARDBOX|PLAZA|PIER|REST|ARCHES|WALKS|coastLand|coastIsles|landD)\b/; for (const f of ["coast3d.js", "pathWorld.js", "path3d.js"]) assert.ok(!old.test(read(f)), f + ": " + (read(f).match(old) || [])[0]);
+    for (const f of ["coastMap.js", "coast3d.js", "townFar.js", "ferry3d.js", "path3d.js"]) { const s = read(f); assert.ok(!/\bfetch\(|XMLHttpRequest|sendBeacon|setItem/.test(s), f); assert.ok(!/@[a-z]+\.(org|com|edu)|Calera|Steers/i.test(s), f); }
 });
 console.log(n + " of " + n + " pass");

@@ -40,9 +40,9 @@ moved like coast3d's, town map inside it). `land` = townMap `floor(solids)`. `st
 **Building kits**: `js/townLobby.js` `townLobby(uv, { sea })` and `js/townFronts.js` `townFronts(uv)` return a `kit()` (js/townKit.js) on the TOWN's map: `{ b (bag), faces, flags, rooms, shines, lights, solid, plants? , far? }`.
 Each file also exports `art(names, o)` that paints its signs on a js/hallKit.js `sheet` and returns the uv map the kit wants. No scene, no lights, no T needed.
 **Ferry** `js/ferry.js`: `ferry()` -> kit with its middle at 0,0,0 on the waterline, bow to +z, plus `{ deck: { x, y, z } (where a passenger stands), gang (which side) }`; and `makeWake(...)`. Shared by town3d and path3d: ONE mesh for solids if at all possible.
-**Doors** `js/hallDoors.js`: `makeDoors(T, { C, calm, id, at: { x, z, yaw } })`: at = the middle of the doorway in the wall face on the SIGN's side, and the way that face looks; the wall is 16 thick, the leaves hang in its middle and
-swing away from the sign's side. No `at`: as LOOK says. `porch(K, C, lamps, id)`, `pairOf(C, id)` (a shut pair as one still shape, middle at 0,0,0, looking to +z). LOOK ids: `town` (in the hall, sign "Town square"), `ward`, `arcade`, `ferry`, `work`, `lobby`.
-Signs in the lobby have a small second line (mock lobby/doors.js). Colours of a door are the same on both of its sides.
+**Doors** `js/hallDoors.js` (DONE, see its header): `makeDoors(T, { C, calm, id, at: { x, z, yaw }, sub, day })`: at = the middle of the doorway in the wall face on the SIGN's side, and the way that face looks; the wall is 16 thick, the leaves hang
+in its middle and swing away from the sign's side. `porch(K, C, lamps, id, at)`, `pairOf(C, id, day)` (a shut pair as one still shape, middle at 0,0,0, looking to +z). LOOK ids: `town` (in the hall, sign "Town square"), `ward`, `arcade`, `ferry`, `work`, `lobby`.
+The lobby's signs have a small second line (`sub`, e.g. "across the square \u203A") and `day: true` (daylight in their windows). Colours of a door are the same on both of its sides.
 **Engine** js/hall3d.js: WAYS-driven. `openHall` option `start: { room, x, z, yaw }` (hall's map) begins in any room, loading it first; `api.sail()` -> promise: walks you aboard and plays `board(k)` over 3 s (skipped with less motion).
 `api.shut(on, id)`, `api.room` ("hall" | "town" | "ward").
 **My Path**: `openPath` option `arrive: true` begins on the ferry coming in (about 4 s, `skip()` ends it), then you stand on the landing facing the lighthouse; spot kind `ferry` at the landing replaces `arcade`;

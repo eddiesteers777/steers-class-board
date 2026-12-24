@@ -1,8 +1,8 @@
 /* ==========================================
    Anchor Board — the Arcade hall's sound (Dec 23 2026, QUEUE 355). Eddie: "Make it more immersive ... the sounds".
-   Footsteps that sound like what is underfoot (tile in the hall, wood on the boardwalk, stone on the square, sand on the beach), and outside the door: waves that swell
-   and fall back, wind that comes in gusts, a gull now and then, a far buoy bell, a fish's splash, and a soft chime as each arch lantern lights. Heard through the
-   lighthouse door when it is open, all of it outside when you are.
+   Footsteps that sound like what is underfoot (tile in the hall, wood on the dock, stone on the square, sand on the beach), and outside the front door: waves that swell
+   and fall back, wind that comes in gusts, a gull now and then, a far buoy bell, a fish's splash, and a soft chime as each arch lantern lights. Heard a little through
+   a door to the square when it is open, all of it when you are out there; the waves grow as you walk down to the dock (Dec 24, QUEUE 374).
 
    All of it is made here with Web Audio from noise and a few tones, the way games make procedural sound: no sound files, nothing to download.
    It follows the site's one sound switch (soundOn / setSound in js/hubCelebrate.js, also in the hall's Comfort sheet). While it is off there is no AudioContext at
@@ -10,9 +10,9 @@
    and a ceiling at the very end keeps everything under about -3 dBFS whatever overlaps.
 
    makeRig(ac): the instrument, on any audio context (tools can render it offline and measure it).
-   makeSound(): what the hall uses: { set(where, out), step(kind, k), hear(what, k), rest(on), sync(), end() }.
+   makeSound(): what the hall uses: { set(where, out, sea), step(kind, k), hear(what, k), rest(on), sync(), end() }.
      rest(true): the hall sleeps (a game or a room has the page), so nothing is heard until rest(false). A tab nobody is looking at is silent too.
-     where: "hall" | "coast" | "ward"; out: 0..1, how much of the outside can be heard (1 outside, a little through the open door).
+     where: "hall" | "town" | "ward"; out: 0..1, how much of the outside can be heard (1 outside, a little through an open door); sea: 0..1, how near the water you are.
 ========================================== */
 import { soundOn } from "./hubCelebrate.js?v=4";
 
@@ -37,7 +37,7 @@ export function makeRig(ac) {
 
     // outside: one bus, faded by how much of the outside can be heard
     const air = ac.createGain(); air.gain.value = 0; air.connect(out);
-    const wl = ac.createBiquadFilter(); wl.type = "lowpass"; wl.frequency.value = 700; wl.Q.value = 0.4; const wg = ac.createGain(); wg.gain.value = 0.04; loop().connect(wl); wl.connect(wg); wg.connect(air);   // the waves
+    const wl = ac.createBiquadFilter(); wl.type = "lowpass"; wl.frequency.value = 700; wl.Q.value = 0.4; const wg = ac.createGain(); wg.gain.value = 0.04; const near = ac.createGain(); near.gain.value = 1; loop().connect(wl); wl.connect(wg); wg.connect(near); near.connect(air);   // the waves, and how near they are
     const bl = ac.createBiquadFilter(); bl.type = "bandpass"; bl.frequency.value = 420; bl.Q.value = 0.8; const bg = ac.createGain(); bg.gain.value = 0.015; loop().connect(bl); bl.connect(bg); bg.connect(air);   // the wind
 
     const blip = (dest, f0, f1, at, len, g, type = "sine") => { const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + len); e.gain.setValueAtTime(0.0001, at); e.gain.exponentialRampToValueAtTime(g, at + Math.min(0.02, len / 4)); e.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(e); e.connect(dest); o.start(at); o.stop(at + len + 0.05); };
@@ -48,6 +48,8 @@ export function makeRig(ac) {
     return {
         /** How much of the outside to hear, 0..1, eased over a moment. */
         outside(k) { air.gain.setTargetAtTime(clamp(k, 0, 1), ac.currentTime, 0.4); },
+        /** How near the water is, 0 (up by the buildings) to 1 (on the dock). */
+        shore(k) { near.gain.setTargetAtTime(0.4 + 0.6 * clamp(k, 0, 1), ac.currentTime, 0.6); },
         /** Call often: lines up the next wave, gust, gull and bell. It never plays on a beat. */
         tick(dt) {
             clock += dt; const t = ac.currentTime;
@@ -66,18 +68,18 @@ export function makeRig(ac) {
 }
 
 export function makeSound() {
-    let ac = null, rig = null, want = { where: "hall", out: 0 }, last = 0, waiting = false, resting = false;
+    let ac = null, rig = null, want = { where: "hall", out: 0, sea: 1 }, last = 0, waiting = false, resting = false;
     const still = () => resting || document.hidden, hush = () => { if (!ac) return; if (still()) { if (ac.state === "running") ac.suspend().catch(() => {}); } else if (ac.state === "suspended") ac.resume().catch(() => {}); };
     document.addEventListener("visibilitychange", hush);
-    const start = () => { if (rig || !soundOn()) return; try { ac = new (window.AudioContext || window.webkitAudioContext)(); rig = makeRig(ac); rig.outside(want.out); last = performance.now(); } catch { ac = rig = null; } };
+    const start = () => { if (rig || !soundOn()) return; try { ac = new (window.AudioContext || window.webkitAudioContext)(); rig = makeRig(ac); rig.outside(want.out); rig.shore(want.sea); last = performance.now(); } catch { ac = rig = null; } };
     const poke = () => { waiting = false; window.removeEventListener("pointerdown", poke, true); window.removeEventListener("keydown", poke, true); start(); hush(); };
     const ask = () => { if (waiting || rig) return; waiting = true; window.addEventListener("pointerdown", poke, true); window.addEventListener("keydown", poke, true); };
     const stop = () => { if (rig) rig.end(); if (ac) ac.close().catch(() => {}); ac = rig = null; };
     if (soundOn()) ask();
     return {
         /** Where the student is, and how much of the outside they can hear. Call every frame: it is cheap. */
-        set(where, out) {
-            want = { where, out }; if (!rig) return; rig.outside(out); const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; if (out > 0.01) rig.tick(dt);
+        set(where, out, sea = 1) {
+            want = { where, out, sea }; if (!rig) return; rig.outside(out); if (out > 0.01) rig.shore(sea); const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; if (out > 0.01) rig.tick(dt);
             hush();
         },
         step(kind, k) { if (rig) rig.step(kind, k); },

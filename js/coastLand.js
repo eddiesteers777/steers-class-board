@@ -16,12 +16,13 @@ import { boulder } from "./coastTower.js?v=4";
 import { IRON, BRASS, WARM, CREAM, dice, lantern, lights as bulbs, timber } from "./coastWalk.js?v=4";
 import { HALF, HIGH } from "./hallDoors.js?v=6";
 import { landD, heightAt, ISLE, PLAZA, PIER, HALLBOX, WARDBOX, LONG } from "./coastMap.js?v=8";
-import { stop } from "./hallStops.js?v=7";
 import { RIB, HIGH_WINS, HIGH_WIN } from "./hallWins.js?v=3";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, smooth, clamp, mixN, lerp } = G;
 const SAND = rgb("#D3B88C"), STONE = rgb("#A9A294"), COOL = rgb("#8D929C"), WHITE = rgb("#EDE8DE"), NAVY = rgb("#1E3E7E"), PLUM = rgb("#8D74D6");
+/** Where its door was along the hall's wall, while the hall stood here (until Dec 24 2026). */
+const DOORZ = 364;
 /** The hall's pillars outside, where its ribs are inside, and its high windows, where they are inside, on this map: x along the front. */
-const RIBS = RIB.map((z) => z - stop("coast").z), PANES = HIGH_WINS.map(([a, b]) => [a - stop("coast").z, b - stop("coast").z]), PANE_Y = [HIGH_WIN.y0, HIGH_WIN.y1];
+const RIBS = RIB.map((z) => z - DOORZ), PANES = HIGH_WINS.map(([a, b]) => [a - DOORZ, b - DOORZ]), PANE_Y = [HIGH_WIN.y0, HIGH_WIN.y1];
 /** Inside one of the buildings, or too close to it (pad). */
 const under = (x, z, pad) => [HALLBOX, WARDBOX].some(([X, Z]) => x > X[0] - pad && x < X[1] + pad && z > Z[0] - pad && z < Z[1] + pad);
 /** On the square, or the way from it to the landing. */
