@@ -206,8 +206,8 @@ async function build(box, o, way) {
     /** Make a room (r: one of rooms), once. Its first pictures are drawn a few at a time inside the pictures of the room you are in (jobs), so nothing flickers. */
     function load(r) {
         return r.making || (r.making = (async () => {
-            const make = (await (o.rooms && o.rooms[r.id] ? o.rooms[r.id]() : OPEN[r.id]()))[MAKE[r.id]]; if (dead) throw new Error("left"); const rest = () => (o.manual ? Promise.resolve() : new Promise((r) => setTimeout(r, 0)).then(() => { if (dead) throw new Error("left"); }));
-            const w = await make(T, { ren, rank: level.k, env: scene.environment, C, calm, you, store: !!you && you.tokens != null, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); }, hear: (what, k) => { if (o.hear) o.hear(what, k); } });
+            const make = (await (o.rooms && o.rooms[r.id] ? o.rooms[r.id]() : OPEN[r.id]()))[MAKE[r.id]]; if (dead) throw new Error("left"); const rest = () => (o.manual ? Promise.resolve() : (o.breathe ? o.breathe() : new Promise((r) => setTimeout(r, 0))).then(() => { if (dead) throw new Error("left"); }));
+            const w = await make(T, { ren, rank: level.k, env: scene.environment, C, calm, you, home: !!o.home, store: !!you && you.tokens != null, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); }, hear: (what, k) => { if (o.hear) o.hear(what, k); } });
             if (dead) { w.end(); throw new Error("left"); } r.built = w; w.id = r.id; w.at = atOf(w.stops);
             if (!o.manual) {
                 const all = w.warm(), kinds = new Map(all.map((m) => [m.material.uuid + !!m.isInstancedMesh, m])), many = ren.getContext().getExtension("KHR_parallel_shader_compile"); for (const m of kinds.values()) { ren.compile(m, cam, w.scene); await rest(); }
@@ -256,6 +256,13 @@ async function build(box, o, way) {
         glide(v, 1.2, () => { go = { follow: (k) => sea.board(k), from: full(P), to: full(v), k: 0, dur: SAIL, wait: 0, fast: first.fast, done: () => { inside = "on"; over2(true); } }; }); first = go;   // a key pressed on the way aboard hurries the rest too
     }
 
+    /** Coming in on the ferry (js/harborFerry.js land): over their own shoulder at the bow till it lies at the dock, then ashore, where they stand facing the town. A key or a tap hurries it. */
+    async function comeIn() {
+        const port = rooms.town.room && rooms.town.room.port; if (dead || R !== rooms.town.room || !port || inside || set.jump) return false; inside = "in"; port.land(0); const v0 = port.land(0); snap(v0); if (o.diving) o.diving("home");
+        let kid = null; try { const [{ makeCrowd }, { poseAt }] = await Promise.all([import("./crowd3d.js?v=3"), import("./buddy.js?v=3")]); if (!dead && you && you.look) { kid = makeCrowd(T).body(you.look, 0.4); kid.mesh.castShadow = kid.mesh.receiveShadow = false; port.aboard(kid.mesh); kid.move = (k) => { kid.set(poseAt("", 0, t), t, [0, 0, -1.6 * (1 - k)]); kid.mesh.visible = k < 0.6; }; kid.move(0); } } catch { kid = null; } if (dead) return false;
+        return new Promise((res) => { go = { follow: (k) => { if (kid) kid.move(k); return port.land(k); }, settle: true, from: full(v0), to: full(v0), k: 0, dur: SAIL, wait: 0, fast: 1, done: () => { port.land(null); if (kid) { port.aboard(null); kid.dispose(); } inside = ""; snap({ x: P.x, z: P.z, yaw: P.yaw, pitch: 0 }); if (o.diving) o.diving(false); res(true); } }; });
+    }
+
     const api = {
         el: canvas, P, set, STOPS, tickets,
         /** Walk up to a stop (from anywhere) and face it. how: { fast (no walking), then (instead of telling the page), lead (your pet goes first, and sits down beside it) }. */
@@ -282,6 +289,8 @@ async function build(box, o, way) {
             glide(intoOf(s), own ? 1.15 : slowOf(s), () => { inside = "on"; cb(); }, { wait: calm || own ? 0 : 0.32, into: !own }); return true;
         },
         /** Any key or tap during the push: finish it now. */
+        /** They have come back on the ferry: it brings them in. Only when they began on the dock (start). -> a promise: true once they are ashore, false when there is no ferry to come in on. */
+        comeIn,
         hurry() { if (inside !== "in" || !go || go.fast === 6) return; go.fast = 6; const q = scrOf(dock); if (q && q.mode === "ready") q.m0 = Math.min(q.m0, t - (SLOW + 0.3) * 0.72); },
         /** Back out of the screen, then done. n: XP just earned, paid out as tickets. Called before the push has landed, it turns round where it is. */
         surface(n = 0, done) {
@@ -393,7 +402,7 @@ async function build(box, o, way) {
         if (go) {
             if (go.wait > 0) go.wait -= dt * go.fast; else go.k = Math.min(1, go.k + (dt * go.fast) / go.dur);
             const k = go.k, A = go.from, B = go.to, w = wideOf(); let r, m;
-            if (go.follow) { const v = go.follow(k); P.x = v.x; P.y = v.y; P.z = v.z; P.yaw = v.yaw; P.pitch = v.pitch || 0; P.fov = w; P.sx = P.sy = 0; }
+            if (go.follow) { const v = go.follow(k); P.x = v.x; P.y = v.y; P.z = v.z; P.yaw = v.yaw; P.pitch = v.pitch || 0; P.fov = mixN(v.fov || w, w, go.settle ? smooth(clamp((k - 0.5) / 0.5, 0, 1)) : 0); P.sx = P.sy = 0; }
             else if (go.way) { const e = smooth(k); go.way.at(e, P); P.x += (B.x - go.ex) * e; P.z += (B.z - go.ez) * e; P.y = mixN(A.y, B.y, e); r = smooth(clamp(k * 1.15, 0, 1)); m = smooth(clamp(k * 1.6 - 0.6, 0, 1)); }
             else { const e = go.into ? mixN(smoother(k), smooth(k), 0.5) : smoother(k); r = go.into ? smooth(clamp(k * 1.35, 0, 1)) : e; m = e; P.x = mixN(A.x, B.x, e); P.y = mixN(A.y, B.y, e); P.z = mixN(A.z, B.z, e); }
             if (!go.follow) { P.yaw = A.yaw + (turnTo(A.yaw, B.yaw) - A.yaw) * r; P.pitch = mixN(A.pitch, B.pitch, r); P.fov = mixN(A.fov || w, B.fov || w, m); P.sx = mixN(A.sx, B.sx, m); P.sy = mixN(A.sy, B.sy, m); }

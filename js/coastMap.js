@@ -20,7 +20,7 @@ export const ASHORE = { x: 0, z: -690, yaw: 0 }, OUTSIDE = { x: 0, z: -505, yaw:
 export const POSTS = [...[1, -1].map((k) => [GATE.x + k * (GATE.half + 26), GATE.z, 14]), ...BOLLARDS.map(([x, z]) => [x, z, 8])];
 
 /** The lit posts that mark the deep water between here and town: [x, z, side]. side 1 is on the right as you go out to the lighthouse (red, pointed), -1 on the left (green, square). Clear of every class's islands and of the ferry's way (js/rideCourse.js). */
-export const MARKS = [[-1500, 215], [-2300, 420], [-3200, 470], [-4150, 420], [-5000, 300]].flatMap(([z, x], i) => [[x + 210, z, -1], [x - 210 - (i ? 0 : 40), z, 1]]);
+export const MARKS = [[-1500, 215], [-2300, 420], [-3200, 470], [-4150, 420], [-4700, 340]].flatMap(([z, x], i) => [[x + 210, z, -1], [x - 210 - (i ? 0 : 40), z, 1]]);
 
 /** For My Path's own ground (js/pathMap.js groundOf, more): the landing. The stage's spot is where you step aboard; its line is the way there from the deck. */
 export const BACK = {
