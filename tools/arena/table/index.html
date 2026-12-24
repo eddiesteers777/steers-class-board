@@ -24,7 +24,7 @@ body.bare header{display:none}
 // The Game Table exactly as a student gets it (solo.html), with this page standing in for the Student hub (js/hubSolo.js) and, for two, for the room (functions-hub). Nothing leaves this page.
 // ?g=chess&two=1&bare=1&site=../../../ : which game, two seats, without this page's own bar, where solo.html is.
 const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), SITE = Q.get("site") || "", pick = { game: Q.get("g") || "chess", who: Q.get("two") ? "2" : "1" }, TO = self.origin === "null" ? "*" : self.origin; let n = 0, seats = [];
-document.body.classList.toggle("bare", !!Q.get("bare")); const say = (x) => { $("note").textContent = x; }, NMS = ["You", "Maya"];
+document.body.classList.toggle("bare", !!Q.get("bare")); const say = (x) => { $("note").textContent = x; }, NMS = ["Leo", "Maya"];
 function start() {
     for (const k in pick) for (const b of $(k).querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.v === pick[k])); n++; const at = Date.now() + 6000, sd = 1 + Math.floor(Math.random() * 1e6);
     seats = NMS.slice(0, +pick.who).map((nm) => { const f = document.createElement("iframe"); f.title = nm; if (Q.get("w")) f.style.cssText = "flex:none;width:" + +Q.get("w") + "px;height:" + +Q.get("h") + "px"; f.src = SITE + "solo.html?" + n + nm; return { nm, f, at, sd, last: null, out: false }; }); $("m").replaceChildren(...seats.map((s) => s.f)); say("Preview only. Nothing here is saved to any class.");

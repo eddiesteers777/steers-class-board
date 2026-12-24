@@ -27,7 +27,7 @@
    and, when the teacher's classes are in more than one grade, each grade). A run of the day saves as soon as it ends,
    so it shows on today's board right away; other play still saves once, when they leave.
 
-   Board games (Dec 17, Eddie: "Solve to Earn a Move"; js/hubBoards.js): a wide cabinet under the others opens Block Drop,
+   Puzzle games (Dec 17, Eddie: "Solve to Earn a Move"; js/hubBoards.js): a wide cabinet under the others opens Block Drop,
    Number Merge and Safe Grid, played with Slope Golf, Balance Bridge or any Fact Blitz set. Every 12 questions become
    one round in the same waiting list ({ g: "drop"|"merge"|"grid", p: what they practised, ... }). A fact question earns
    1 XP (the Fact Blitz rate), a Slope Golf or Balance Bridge question 5. Dec 18 (Phase 3): they go in the same one save
