@@ -28770,9 +28770,9 @@ function drafting({ U: U6, G: G4, S: S14, icon: icon7, host }) {
     const a2 = host.a, spots = [[hit2.x, hit2.y, hit2.z], hit2.p], res = (q2, to2) => ({ x: q2[0], y: q2[1], z: q2[2], to: to2 });
     if (t2.type === "tow") {
       for (const q2 of spots) {
-        const [u3, v3] = uv(q2[0], q2[2]), s2 = slotAt(u3, v3, q2 === hit2.p);
+        const s2 = slotAt(...uv(q2[0], q2[2]), q2 === hit2.p);
         if (!s2) continue;
-        const h2 = mine2()[mySlots().indexOf(s2)] || 0;
+        const { u: u3, v: v3 } = s2, h2 = mine2()[mySlots().indexOf(s2)] || 0;
         if (dig) return h2 > 0 ? res(cell2(u3, v3, h2 - 1), 0) : t2.dig && h2 > LOW ? res(cell2(u3, v3, h2 - 1), 0) : null;
         return h2 < 0 ? res(cell2(u3, v3, h2), h2 === -1 ? ID2.turf : SOIL[(h2 + 20) % 2]) : h2 < TOP2 ? res(cell2(u3, v3, h2), id2) : null;
       }
