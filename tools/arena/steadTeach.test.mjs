@@ -1,0 +1,134 @@
+// Cloudstead: going over a missed one with the class (js/steadTeach.js, and the mistakes js/steadPrints.js names). node --test tools/arena/steadTeach.test.mjs
+// Eddie: "do they actually really have to know the standard they're being questioned on?" So the board never gives the answer, or says there is a mistake, before the
+// teacher shows it. And nobody is on the board: new numbers, no names, and a real wrong answer only when at least three students gave it.
+import test from "node:test"; import assert from "node:assert/strict";
+const TE = await import("../../js/steadTeach.js"), BP = await import("../../js/steadPrints.js"), BT = await import("../../js/steadBattle.js"), RD = await import("../../js/steadRounds.js"), W = await import("../../js/steadCore.js");
+const LV = [1, 2, 3], N = 160, seed = (i) => (1 + Math.imul(i + 1, 48271) % 2e9) >>> 0, each = (f) => { for (const k of BP.KEYS) for (const lv of LV) for (let i = 0; i < N; i++) f(BP.task(k, lv, seed(i)), k, lv); };
+const read = (t, r) => { const c = TE.cellsOf(t, r); return c && BP.readBuild(t, c).r; }, nums = (x) => (x.match(/−?\d+/g) || []).map((n) => +n.replace("−", "-")), F = (x) => { const m = /\{(\d+)\/(\d+)\}/.exec(x); return m ? [+m[1], +m[2]] : null; };
+
+/* ---------- the builds ---------- */
+test("every common mistake has a name and a reason, and its blocks read back as that mistake", () => {
+    let n = 0; each((t, k, lv) => {
+        assert.ok(t.traps.length, k + lv); assert.ok(BP.judge(t, read(t, t.want)).ok, k + lv + " right build"); if (!/^box/.test(t.read)) assert.equal(read(t, t.want), t.want, k + lv); assert.ok(BP.judge(t, t.want).ok); let any = 0;
+        for (const x of t.traps) { assert.ok(x.m && x.why.length > 20, k + lv + " " + x.r); assert.ok(!/\b(you|your|yours)\b/i.test(x.why.replace(/moves you/g, "")), "said to one student: " + x.why); assert.ok(!/undefined|NaN|\[object|  /.test(x.why), x.why); assert.ok(!BP.judge(t, x.r).ok); const r = read(t, x.r); if (r == null) continue; any++; n++; if (/^box/.test(t.read)) assert.deepEqual(r.split("|").map((q) => q.split("x").sort()), x.r.split("|").map((q) => q.split("x").sort())); else assert.equal(r, x.r, k + lv + " " + x.m); assert.ok(!BP.judge(t, r).ok); assert.ok(t.traps.filter((q) => q.r === x.r).some((q) => q.m === TE.nameIt([k, lv, t.sd], r)), k + lv + " " + r); }
+        assert.ok(any, "nothing to show for " + k + lv + " " + t.sd);
+    }); assert.ok(n > 10000, String(n));
+});
+test("a tower too tall, or a build off the sheet, is never drawn", () => {
+    const t = BP.task("fn", 1, 5); assert.equal(TE.cellsOf(t, "99,1,1"), null); assert.equal(TE.cellsOf(t, "1,1"), null); assert.equal(TE.cellsOf(t, "-1,1,1"), null); assert.equal(TE.cellsOf(BP.task("int", 1, 5), "-9,1,1"), null);
+    assert.equal(TE.cellsOf(BP.task("box", 1, 5), "40x40x3"), null); assert.equal(TE.cellsOf(BP.task("line", 1, 5), "9,9"), null); for (const k of BP.KEYS) assert.doesNotThrow(() => TE.cellsOf(BP.task(k, 1, 5), "0"));
+});
+test("what went wrong is true: worked out again here from the problem", () => {
+    const did = {}, sum = (r) => { const [a, g] = r.split(";"); return a.split(",").reduce((s, x) => s + +x, 0) + +g; }, z = (r) => r.split("x").map(Number), V = (b) => b[0] * b[1] * b[2], S = ([a, b, c]) => 2 * (a * b + a * c + b * c), ups = (t) => t.slots.filter((s) => s.h != null), mine = (t) => t.slots.filter((s) => s.h == null);
+    const check = {
+        "int.up": (t, r) => { const w = t.want.split(",").map(Number); return w.some((x) => x < 0) && r === w.map(Math.abs).join(); },
+        "int.signs": (t, r) => t.lv !== 1 || r === mine(t).map((s) => nums(s.t.replace(/[()]/g, "")).reduce((a, x) => a + Math.abs(x), 0)).join(),
+        "prop.add": (t, r, y) => { const u = ups(t)[0], d = u.h - +u.t; return nums(y)[0] === Math.abs(d) && (d > 0) === /adds/.test(y) && r === mine(t).map((s) => +s.t + d).join(); }, "prop.label": (t, r) => r === mine(t).map((s) => s.t).join(),
+        "pct.part": (t, r) => { const h = ups(t)[0].h, [p, q] = nums(t.say).filter((x) => x > 0); return r === [(h * p) / 100, (h * q) / 100].join(); }, "pct.swap": (t, r) => { const h = ups(t)[0].h, [p, q] = nums(t.say); return r === [h + (h * q) / 100, h - (h * p) / 100].join(); },
+        "pct.back": (t, r) => +r.split(",")[1] === ups(t)[0].h, "pct.whole": (t, r) => { const h = ups(t)[0].h, p = nums(t.say); return t.lv === 2 ? r === [h * (1 + p[0] / 100), h - (h * p[1]) / 100].join() || r.split(",")[1] !== t.want.split(",")[1] : +r.split(",")[0] === h * (1 + p[0] / 100); },
+        "sol.undo": (t, r, y) => { const n = nums(y), [a, g] = r.split(";"), l = a.split(",").map(Number), all = /There are (\d+) people/.exec(t.say) ? +/There are (\d+) people/.exec(t.say)[1] : +/= (\d+)/.exec(t.say)[1]; return /splits all/.test(y) ? n[0] === all && l[0] * l.length === all && n[1] === +g : /and then divides/.test(y) ? l[0] * l.length === all + +g : /This is (\d+) people/.test(y) && n[0] === sum(r) && n[1] === all && n[0] !== all; },
+        "sol.swap": (t, r) => { const [a, g] = t.want.split(";"), [c, h] = r.split(";"); return c.split(",").length === +g && +h === a.split(",").length; }, "sol.one": (t, r) => sum(r) === sum(t.want) && !r.includes(","), "sol.group": (t, r, y) => { const [a, g] = r.split(";"), n = a.split(",").length; return +t.want.split(";")[1] === n * +g && nums(y)[0] === +g; },
+        "chance.ratio": (t, r, y) => { const [a, b] = r.split(",").map(Number), [p, q] = F(y); return a * q === b * p; }, "chance.top": (t, r, y) => { const c = r.split(",").map(Number); return nums(y)[0] === c[t.lv === 2 ? 1 : 0] && (t.lv < 3 || c[1] === nums(y)[1]); }, "chance.swap": (t, r) => { const a = r.split(","), b = t.want.split(","); return a[0] === b[1] && a[1] === b[0]; }, "chance.more": (t, r, y) => { const c = r.split(",").map(Number); return c[1] - c[0] === nums(y)[0] && c[2] === +t.want.split(",")[2]; },
+        "box.base": (t, r, y) => { const v = V(z(r)), n = nums(y); return t.lv === 1 ? v === n[0] * n[1] && n[0] === V(z(t.want)) : v === n[3] && n[4] * n[5] === n[6] && n[6] === V(z(t.want)); }, "box.rule": (t, r) => V(z(r)) === V(z(t.want)) && z(r).includes(1), "box.off": (t, r, y) => V(z(r)) === nums(y)[3] && nums(y)[3] > V(z(t.want)), "box.sides": (t, r, y) => { const a = z(t.want), b = z(r); return V(b) !== V(a) && nums(y).length > 1; },
+        "skin.sides": (t, r) => { const [a, b, c] = z(r); return 2 * (a + b) * c === S(z(t.want)); }, "skin.volume": (t, r, y) => V(z(r)) === nums(y)[0] && nums(y)[0] === S(z(t.want)), "skin.off": (t, r, y) => nums(y).includes(S(z(r))), "skin.near": (t, r, y) => V(z(r)) === V(z(t.want)) && nums(y)[1] === S(z(r)) && S(z(r)) > S(z(t.want)), "skin.most": (t, r, y) => Math.min(...z(r)) === 1 && nums(y)[2] === S(z(r)) && V(z(r)) === V(z(t.want)),
+        "line.flip": (t, r, y) => lineIs(r, y, 1), "line.sign": (t, r) => { const a = slope(r), b = slope(t.want); return a[0] * b[1] === -b[0] * a[1]; }, "line.axis": (t, r, y) => { const a = slope(r), b = slope(t.want), c = nums(y)[0], [x, v] = r.split(" ")[0].split(",").map(Number); return a[0] * b[1] === b[0] * a[1] && v * a[1] === a[0] * (x - c) && t.want.split(" ").includes("0," + c); },
+        "cross.swap": (t, r) => r === t.want.split(",").reverse().join(), "cross.axis": (t, r) => r.startsWith("0,"), "cross.sign": (t, r, y) => { const [x, v] = t.want.split(",").map(Number); return r === -x + "," + v && nums(y)[0] === -x; }, "cross.one": (t) => /^[NS]$/.test(t.want), "cross.kind": (t, r) => r + t.want === "NS" || r + t.want === "SN",
+        "fn.input": (t, r) => r === mine(t).map((s) => nums(s.t)[0]).join(), "fn.order": (t, r) => r === t.want.split(",").reverse().join(), "fn.rule": (t, r) => { const y = r.split(","), w = t.want.split(","); return y.some((q, i) => q !== w[i]); },
+        "rate.flat": (t, r) => r.split(",").every((x) => ups(t).some((s) => s.h === +x)), "rate.jump": (t, r, y) => { const u = ups(t), n = nums(y); return n[0] === +u[0].t && n[1] === +u[1].t && n[2] === n[1] - n[0] && n[2] > 1; }, "rate.zero": (t, r) => { const y = r.split(",").map(Number), x = mine(t).map((s) => +s.t); return new Set(x.map((q, i) => (q ? y[i] / q : null)).filter((q) => q != null)).size === 1 && x.every((q, i) => q || !y[i]); },
+        "roots.square": (t, r, y) => { const [a, b] = z(r.split("|")[0]); return a !== b && a * b === nums(y)[0]; }, "roots.cube": (t, r, y) => V(z(r.split("|")[1])) === nums(y)[0], "roots.flat": (t, r, y) => { const [a, b, c] = z(r.split("|")[1]); return a === b && c === 1 && nums(y)[0] === a * a; },
+        "pyth.sum": (t, r, y) => { const [a, b] = nums(y); return +r === (t.lv === 3 ? (a - b) ** 2 : (a + b) ** 2); }, "pyth.add": (t, r) => { const [a, b] = nums(t.say); return +r === (t.lv === 3 ? a - b : a + b); }, "pyth.double": (t, r) => { const [a, b] = nums(t.say); return +r === 2 * a + 2 * b; }, "pyth.added": (t, r) => { const [a, b] = nums(t.say); return +r === a * a + b * b; },
+        "bal.x": (t, r, y) => { const n = nums(y), [a, b] = r.split("|"); return sum(a) === n[1] && sum(b) === n[2] && n[1] !== n[2] && +a.split(/[,;]/)[0] === n[0]; }, "bal.group": (t, r) => { const [a, g] = r.split("|")[0].split(";"), w = t.want.split("|")[0].split(";"); return a === w[0] && +w[1] === a.split(",").length * +g; },
+        "scale.add": (t, r, y) => { const s = size(r), d = size(BP.shapeOf(t.given)), n = nums(y)[0] * (/takes/.test(y) ? -1 : 1); return s[0] === d[0] + n && s[1] === d[1] + n; }, "scale.copy": (t, r) => r === BP.shapeOf(t.given), "scale.one": (t, r) => { const s = size(r), d = size(BP.shapeOf(t.given)), w = size(t.want); return s.join() !== w.join() && t.given.length < r.replace(/[^1]/g, "").length && r.replace(/[^1]/g, "").length < t.want.replace(/[^1]/g, "").length && d.join() !== s.join(); }, "scale.flip": (t, r, y) => (size(t.want)[0] > size(BP.shapeOf(t.given))[0]) === /fewer feet/.test(y),
+    };
+    const size = (s) => { const l = s.split("/"); return [l.length, l[0].length].sort((a, b) => a - b); }, slope = (r) => { const l = r.split(" ").map((p) => p.split(",").map(Number)); const [a, b] = [l[0], l[1]], s = Math.sign(b[0] - a[0]); return [(b[1] - a[1]) * s, (b[0] - a[0]) * s]; }, lineIs = (r, y) => { const m = /goes (up|down) (\d+) for every (\d+) to the right/.exec(y), a = slope(r); return a[0] * +m[3] === (m[1] === "down" ? -1 : 1) * +m[2] * a[1]; };
+    each((t, k) => { for (const x of t.traps) { const id = k + "." + x.m.replace(/\d+$/, ""), f = check[id]; if (!f) continue; did[id] = (did[id] || 0) + 1; assert.ok(f(t, x.r, x.why), id + " lv" + t.lv + " " + BP.asks(t) + " | " + x.r + " | want " + t.want + " | " + x.why); } });
+    for (const id of Object.keys(check)) assert.ok(did[id], "never seen: " + id);
+    const moves = { rx: ([x, y]) => [x, -y], ry: ([x, y]) => [-x, y], cc: ([x, y]) => [-y, x], cw: ([x, y]) => [y, -x], half: ([x, y]) => [-x, -y] }, text = (l) => l.map((p) => p.map((q) => q + 0 || 0).join()).sort().join(" ");
+    let mv = 0; each((t, k) => { if (k !== "move") return; for (const x of t.traps) { const m = /^(\w+)\.(\w+)$/.exec(x.m); if (!m) continue; mv++; assert.equal(text(x.r.split(" ").map((p) => p.split(",").map(Number))), text(t.from.map(moves[m[2]]))); assert.equal(text(t.want.split(" ").map((p) => p.split(",").map(Number))), text(t.from.map(moves[m[1]]))); } }); assert.ok(mv > 200);
+});
+
+/* ---------- choosing ---------- */
+const QS = [{ q: "What is 3 × 4?", a: "12", c: "7.9", ch: null, f: "" }, { q: "Solve x + 5 = 9.", a: "4", c: "7.9", ch: null, f: "" }, { q: "Which is bigger?", a: "0.7", c: "7.4", ch: ["0.7", "a long choice that is far more than forty letters, all of it"], f: "" }, ...Array.from({ length: 12 }, (_, i) => ({ q: "Function towers", c: "8.14", a: "" }))];
+const kid = (o) => ({ nm: "Zed" + o.no, no: o.no, lg: [], ...o });
+/** A class that played one Blueprints game: some of them make mistake m (or any). */
+function klass(ks, n, miss, m, lv = 1) { const G = { opts: { way: "print", ks, blv: lv }, qs: ks.map((k) => ({ q: BP.KINDS[k].n, c: BP.stdOf(k), a: "" })), players: {}, status: "done" }; for (let i = 0; i < n; i++) { const lg = ks.flatMap((k, j) => [0, 1].map((h) => { const t = [k, lv, seed(i * 50 + j * 7 + h)], T = BP.task(...t), bad = T.traps.find((x) => x.m === m) || T.traps[0]; return i < miss ? { i: j, ok: 0, t, y: BP.inWords(T, bad.r).slice(0, 90), m: TE.nameIt(t, bad.r), ...(bad.r.length <= 200 ? { b: bad.r } : {}) } : { i: j, ok: 1, t }; })); G.players["u" + i] = kid({ no: i + 1, lg }); } return G; }
+
+test("it starts with what the class missed most, and never offers something nobody missed", () => {
+    const G = klass(["fn", "rate"], 10, 4, "order"); Object.values(G.players).forEach((p, i) => { if (i < 9) p.lg = p.lg.map((x) => (x.i === 1 ? { ...x, ok: 0, y: "z" } : x)); }); const l = TE.topics(G, 0); assert.deepEqual(l.map((g) => g.k), ["rate", "fn"]); assert.equal(l[1].ok, 12); assert.equal(l[1].of, 20); assert.equal(l[0].std, "8.16");
+    assert.deepEqual(TE.topics(klass(["fn"], 6, 0), 0), []); assert.deepEqual(TE.topics(G, 7), []); const H = klass(["fn"], 6, 6); Object.values(H.players).forEach((p) => { p.tc = 1; }); assert.deepEqual(TE.topics(H, 0), [], "the teacher's own answers don't count");
+});
+test("the board gets numbers nobody had, with the mistake the class made most", () => {
+    for (const k of BP.KEYS) for (const lv of LV) {
+        const names = [...new Set(Array.from({ length: 40 }, (_, i) => BP.task(k, lv, seed(i)).traps.filter((x) => TE.cellsOf(BP.task(k, lv, seed(i)), x.r)).map((x) => x.m)).flat())];
+        for (const m of names.slice(0, 3)) {
+            const G = klass([k], 24, 9, m, lv), g = TE.topics(G, 0)[0], rt = TE.begin(G, g, 12345), t = TE.task(rt), had = new Map(); Object.values(G.players).forEach((p) => new Set(p.lg.map((x) => TE.idOf(BP.task(...x.t)))).forEach((id) => had.set(id, (had.get(id) || 0) + 1)));
+            assert.equal(rt.k, k); assert.equal(rt.lv, lv); assert.ok(rt.bad && TE.cellsOf(t, rt.bad), k + lv); assert.ok(TE.whyOf(rt)); const n = had.get(TE.idOf(t)) || 0; assert.equal(rt.nw, n ? 0 : 1); assert.ok(!n || n >= TE.SAME, k + lv + ": only " + n + " had it"); assert.equal(rt.mo, 18);
+            if (rt.mn) { assert.ok(t.traps.some((x) => x.r === rt.bad && x.m === rt.m)); assert.equal(TE.whyOf(rt), t.traps.find((x) => x.r === rt.bad && x.m === rt.m).why); assert.ok(rt.mn <= rt.mo && rt.mn >= 1); }
+        }
+    }
+    const G = klass(["fn"], 24, 9, "input"), rt = TE.begin(G, TE.topics(G, 0)[0], 9); assert.equal(rt.m, "input"); assert.equal(rt.mn, 18); assert.equal(rt.nw, 1);
+});
+test("New numbers gives another one every time, even where there are only a few", () => {
+    for (const k of BP.KEYS) for (const lv of LV) { const G = klass([k], 5, 5, "", lv), g = TE.topics(G, 0)[0]; let rt = TE.begin(G, g, 1); const all = new Set(); for (let i = 0; i < 40; i++) all.add(TE.idOf(BP.task(k, lv, seed(i * 31)))); for (let i = 2; i < 8; i++) { const nx = TE.begin(G, g, i * 77, rt); if (all.size > 1) assert.notEqual(TE.idOf(TE.task(nx)), TE.idOf(TE.task(rt)), k + lv); rt = nx; } }
+});
+test("a finished round keeps a build only in words, and the mistake is still known", () => {
+    for (const k of ["fn", "sol", "line", "pyth", "box", "bal"]) { const G = klass([k, "int"], 12, 6); const m = BP.task(k, 1, seed(0)).traps[0].m; Object.values(G.players).forEach((p) => { p.old = RD.answers(p, 0); p.lg = []; }); G.rds = [{ way: "print", from: 0, n: 2, ks: [k, "int"], lv: 1 }, { way: "free", from: 2, n: 1 }]; G.rd = 1; G.qs.push(QS[0]); assert.ok(Object.values(G.players).every((p) => p.old.every((x) => !("b" in x)))); const g = TE.topics(G, 0).find((x) => x.k === k), rt = TE.begin(G, g, 5); assert.ok(rt.mn > 0, k); assert.ok(m); assert.deepEqual(TE.topics(G, 1), []); }
+});
+test("Build anything: the question itself, and a wrong answer only when three students gave it", () => {
+    const G = { opts: { way: "free" }, qs: QS.slice(0, 3), players: {} }, say = (l) => { G.players = {}; l.forEach((y, i) => { G.players["u" + i] = kid({ no: i + 1, lg: [y === 1 ? { i: 0, ok: 1 } : { i: 0, ok: 0, y }] }); }); return TE.begin(G, TE.topics(G, 0)[0], 3); };
+    assert.equal(say(["7", "7", "9", 1]).bad, ""); assert.equal(say(["7", " 7", "7", "9", 1]).bad, "7"); assert.equal(say(["7", "7", "7", "7", "9"]).mn, 4); const rt = say(["7", "7", "8", "8"]); assert.equal(rt.bad, ""); assert.deepEqual(TE.stepsOf(rt).map((s) => s.id), ["ask", "ans"]); assert.ok(!TE.canTry(rt));
+    G.players = {}; for (let i = 0; i < 4; i++) G.players["u" + i] = kid({ no: i + 1, lg: [{ i: 2, ok: 0, y: QS[2].ch[1].slice(0, 40) }, { i: 2, ok: 1 }] }); const l = TE.topics(G, 0); assert.equal(l[0].of, 4, "first tries only"); assert.equal(TE.begin(G, l[0], 3).bad, QS[2].ch[1], "a choice that was cut short is whole again");
+});
+test("Build Battle: a rule goes over the blueprint for the same standard, or isn't offered", () => {
+    const no = []; for (const k of BT.KEYS) { const b = TE.printFor(k); if (!b) { no.push(k); continue; } assert.ok(BP.kindsFor([BT.stdOf(k)]).includes(b)); const G = { rds: [{ way: "free", from: 0, n: 1 }, { way: "battle", from: 1, n: 1, ks: [k], lv: 2 }], rd: 1, qs: [QS[0], { q: "r", c: BT.stdOf(k) }], players: {}, status: "done" }; for (let i = 0; i < 5; i++) G.players["u" + i] = kid({ no: i, lg: [i < 4 ? { i: 0, ok: 0, t: [k, 2, 5 + i, "red"], y: "x", b: "1" } : { i: 0, ok: 1, t: [k, 2, 9, "red"] }] }); const g = TE.topics(G, 1)[0], rt = TE.begin(G, g, 4); assert.equal(rt.k, b); assert.equal(rt.lv, 2); assert.equal(rt.mn, 0, "never says the class made it"); assert.ok(rt.bad); } assert.deepEqual(no, ["twin"]);
+});
+
+/* ---------- the board ---------- */
+test("the board never has the answer, the mistake or that there is one before the teacher shows it, and never a name", () => {
+    for (const k of BP.KEYS) for (const lv of LV) for (let s = 1; s < 5; s++) {
+        const G = klass([k], 8, 5, "", lv); G.rt = TE.begin(G, TE.topics(G, 0)[0], s * 999); const l = TE.stepsOf(G.rt), t = TE.task(G.rt); assert.equal(l[0].id, "ask"); assert.equal(l[1].id, "bad"); assert.equal(l[2].id, "why"); assert.equal(l[3].id, "up");
+        l.forEach((st, i) => { G.rt.st = i; const b = TE.boardOf(G), x = JSON.stringify(b); assert.ok(!/Zed/.test(x)); assert.ok(!("mn" in b) && !("mo" in b)); if (st.at === 2) assert.ok(!("why" in b) && !("bad" in b), "the right build never stands beside the mistake's sentence"); if (st.at < 2) { assert.ok(!("how" in b)); assert.ok(!x.includes(JSON.stringify(t.how).slice(1, -1))); } if (st.at < 1) assert.ok(!("bad" in b) && !("why" in b)); if (st.id === "bad") assert.ok(b.bad && !("why" in b)); if (st.id === "why") assert.equal(b.why, TE.whyOf(G.rt)); assert.ok(x.length < 4000); });
+        G.rt.st = l.length - 1; const b = TE.boardOf(G); assert.ok(TE.atEnd(G.rt)); assert.equal(b.how.join("\n"), t.how); G.rt.st = 99; assert.deepEqual(TE.stepNow(G.rt), l[l.length - 1]);
+    }
+});
+test("Function towers and Above and below zero go up one tower at a time, each with its own line of math", () => {
+    for (const k of ["fn", "int"]) for (const lv of LV) for (let i = 0; i < 40; i++) { const G = klass([k], 4, 4, "", lv); G.rt = TE.begin(G, TE.topics(G, 0)[0], i + 1); const t = TE.task(G.rt), l = TE.stepsOf(G.rt).filter((s) => s.id === "up"), h = t.want.split(","); assert.equal(l.length, 3); l.forEach((s, j) => { G.rt.st = 3 + j; const b = TE.boardOf(G); assert.equal(b.up, j + 1); assert.equal(b.how.length, j + 1); assert.ok(b.how[j].endsWith(h[j].replace("-", "−")) || b.how[j].includes("= " + h[j].replace("-", "−")), b.how[j] + " / " + h[j]); }); }
+});
+test("a question's steps come one at a time, and the answer only with the last", () => {
+    const G = { opts: { way: "free" }, qs: QS, players: {} }; for (let i = 0; i < 4; i++) G.players["u" + i] = kid({ no: i, lg: [{ i: 1, ok: 0, y: "14" }] }); const rt = G.rt = TE.begin(G, TE.topics(G, 0)[0], 3), w = { steps: [{ title: "x + 5 = 9" }, { title: "x + 5 − 5 = 9 − 5" }, { title: "x = 4" }], cols: 3 };
+    assert.ok(TE.setWalk(rt, w)); assert.deepEqual(TE.stepsOf(rt).map((s) => s.id), ["ask", "bad", "walk", "walk", "walk"]); for (let i = 0; i < 5; i++) { rt.st = i; const b = TE.boardOf(G); assert.equal("a" in b, i === 4); assert.equal(b.walk ? b.walk.steps.length : 0, Math.max(0, i - 1)); assert.equal(!!b.bad, i > 0); }
+    rt.st = 2; assert.equal(TE.setWalk(rt, w), false, "steps never change once they are going up"); const H = { ...G, qs: [QS[0], { ...QS[1], st: ["Take 5 from both sides.", "x = 4"] }] }; H.rt = TE.begin(H, TE.topics(H, 0)[0], 3); assert.deepEqual(TE.stepsOf(H.rt).map((s) => s.id), ["ask", "bad", "line", "line", "ans"]); H.rt.st = 2; assert.deepEqual(TE.boardOf(H).lines, ["Take 5 from both sides."]); assert.ok(!("a" in TE.boardOf(H))); H.rt.st = 4; assert.equal(TE.boardOf(H).lines.length, 2); assert.equal(TE.boardOf(H).a, "4");
+});
+test("the headline is the math itself when it can stand on its own, and no words are lost", () => {
+    each((t) => { const [big, rest] = TE.headOf(t); assert.ok(rest.length > 5); assert.ok(big.length <= 2); if (big.length) { big.forEach((x) => { assert.ok(t.say.includes(x)); assert.ok(x.length < 34, x); }); assert.ok(t.say.endsWith(rest)); } else assert.equal(rest, t.say); assert.ok(TE.askOf(t.k).endsWith("?")); }); assert.deepEqual(TE.headOf(BP.task("cross", 1, 5))[0].length, 2); assert.equal(TE.headOf(BP.task("fn", 1, 5))[0].length, 1);
+});
+
+/* ---------- everyone tries one ---------- */
+test("everyone gets their own numbers, never the ones on the board, the same on both devices", () => {
+    for (const k of BP.KEYS) for (const lv of LV) { const G = klass([k], 6, 6, "", lv); G.rt = TE.begin(G, TE.topics(G, 0)[0], 7); const up = TE.idOf(TE.task(G.rt)); assert.equal(TE.roomOf(null), 0); assert.equal(TE.roomOf(G.rt), 1); TE.startTry(G); const ty = JSON.parse(JSON.stringify(TE.roomOf(G.rt))), ids = []; for (let no = 1; no <= 28; no++) { const a = TE.ownTask(ty, no); assert.deepEqual(a, TE.ownTask(ty, no)); ids.push(TE.idOf(BP.task(...a))); } const few = new Set(Array.from({ length: 60 }, (_, i) => TE.idOf(BP.task(k, lv, seed(i * 13))))).size; if (few > 1) assert.ok(!ids.includes(up), k + lv); if (few > 40) assert.ok(new Set(ids).size > 20, k + lv + " " + new Set(ids).size); const e = G.rt.e; TE.startTry(G); assert.equal(G.rt.e, e + 1); assert.ok(TE.canTry(G.rt)); }
+});
+test("nothing on the board can be copied into anyone's own: not the build, and not one tower", () => {
+    const pairs = (x) => (x.type === "tow" ? x.slots.filter((s) => s.h == null).map((s, i) => s.t + "=" + x.want.split(",")[i]) : []);
+    for (const k of BP.KEYS) for (const lv of LV) for (let g = 0; g < 4; g++) { const ty = { e: 1, k, lv, sd: 7 + g * 104729, b: 99 + g * 7919 }, up = BP.task(k, lv, ty.b); for (let no = 1; no <= 28; no++) { const t = BP.task(...TE.ownTask(ty, no)); assert.notEqual(t.want, up.want, k + lv); assert.ok(!pairs(t).some((x) => pairs(up).includes(x)), k + lv + " " + pairs(t) + " | " + pairs(up)); } }
+});
+test("what only one or two students got to comes after everything else", () => {
+    const G = klass(["fn", "rate"], 10, 4, "order"); Object.values(G.players).forEach((p, i) => { p.lg = p.lg.filter((x) => x.i !== 1 || i < 2).map((x) => (x.i === 1 ? { ...x, ok: 0, y: "z" } : x)); }); const l = TE.topics(G, 0); assert.deepEqual(l.map((g) => g.k), ["fn", "rate"]); assert.equal(l[1].ok, 0);
+});
+test("a Build Battle is judged first: nothing to go over until the winners are up, and then every round", () => {
+    const G = klass(["fn"], 6, 5), R = (way, from, ks) => ({ way, from, n: 1, ks, lv: 1 }); G.rds = [R("print", 0, ["fn"]), R("battle", 1, ["price"])]; G.qs = [G.qs[0], { q: "Two prices", c: "", a: "" }]; for (const p of Object.values(G.players)) { p.old = p.lg; p.lg = []; }
+    G.rd = 1; G.status = "done"; assert.deepEqual(TE.open(G), []); G.jd = { st: 0 }; assert.deepEqual(TE.open(G), []); G.jd.st = 1; assert.deepEqual(TE.open(G), []); G.jd.st = 2; assert.deepEqual(TE.open(G).map((g) => [g.r, g.k]), [[0, "fn"]]);
+    G.jd = null; G.status = "play"; G.rd = 0; for (const p of Object.values(G.players)) { p.lg = p.old; p.old = []; } assert.equal(TE.open(G).length, 1, "between rounds: the one that just ended");
+});
+test("the Remote judges each one again, and counts who has it and who needs a look", () => {
+    const G = klass(["fn"], 6, 6), P = Object.values(G.players); G.rt = TE.begin(G, TE.topics(G, 0)[0], 7); TE.startTry(G); const e = G.rt.e, T = (p) => BP.task(...TE.ownTask(TE.roomOf(G.rt), p.no)), say = (p, how, r) => TE.hear(G, p, { n: 1, q: e, t: TE.pack(how, r, "words") }), bad = (p) => T(p).traps[0].r;
+    assert.ok(say(P[0], 1, T(P[0]).want)); assert.ok(say(P[1], 3, bad(P[1]))); assert.ok(say(P[1], 2, T(P[1]).want)); assert.ok(say(P[2], 3, bad(P[2]))); assert.ok(say(P[2], 4, bad(P[2]))); assert.ok(say(P[3], 3, bad(P[3]))); assert.ok(say(P[4], 1, bad(P[4])), "says right, but it isn't"); assert.equal(P[4].ty.h, 3);
+    assert.equal(say(P[0], 3, bad(P[0])), false, "right stays right"); assert.equal(say(P[2], 2, T(P[2]).want), false, "shown the answer already"); assert.ok(say(P[3], 2, T(P[3]).want)); assert.equal(P[3].ty.h, 2); assert.equal(TE.hear(G, P[5], { q: e - 1, t: TE.pack(1, T(P[5]).want) }), false, "an old one"); for (const x of [null, {}, { q: e }, { q: e, t: "9|1" }, { q: e, t: "1|<b>" }, { q: e, t: "1" }]) assert.equal(TE.hear(G, P[5], x), false);
+    const c = TE.countOf(G); assert.equal(c.ok, 3); assert.equal(c.of, 6); assert.equal(c.once, 1); assert.deepEqual(c.need.map((x) => x.h), [4, 3, 0]); assert.ok(!c.need[2].y); const b = TE.boardOf(G); assert.deepEqual(Object.keys(b).sort(), ["k", "lv", "n", "of", "ok", "sd", "std", "w"]); assert.ok(!/Zed/.test(JSON.stringify(b)));
+    P[5].no = 6; delete P[5].ty; assert.ok(say(P[5], 2, T(P[5]).want)); assert.equal(P[5].ty.h, 2, "its first miss was never heard, but the page says so"); TE.startTry(G); assert.equal(TE.countOf(G).ok, 0); assert.equal(TE.countOf(G).need.length, 6);
+});
+test("what a student sends always fits what the database allows", () => {
+    each((t) => { for (const r of [t.want, ...t.traps.map((x) => x.r)]) { const s = TE.pack(1, r, BP.inWords(t, r)); assert.ok(s.length <= 80, s); } }); assert.equal(TE.pack(3, "x".repeat(300), "y".repeat(300)).length, 80);
+});
+test("going over one changes nobody's score, answers or list", () => {
+    const G = klass(["fn", "sol"], 8, 5), was = JSON.stringify(G.players); G.rt = TE.begin(G, TE.topics(G, 0)[0], 7); TE.stepsOf(G.rt).forEach((_, i) => { G.rt.st = i; TE.boardOf(G); }); assert.equal(JSON.stringify(G.players), was); TE.startTry(G); Object.values(G.players).forEach((p) => TE.hear(G, p, { q: G.rt.e, t: "1|" + BP.task(...TE.ownTask(TE.roomOf(G.rt), p.no)).want })); Object.values(G.players).forEach((p) => { assert.ok(p.ty); delete p.ty; }); assert.equal(JSON.stringify(G.players), was);
+});
