@@ -1,4 +1,4 @@
-// The whole trip on the hub's sample page, as a student makes it (QUEUE 374): the lobby, the ferry out, the lighthouse, the ferry home, the dock, and back in at the lobby. A picture at each step.
+// The whole trip on the hub's sample page, as a student makes it (QUEUE 375): the lobby, the ferry out, the lighthouse, the ferry home, the dock, and back in at the lobby. A picture at each step.
 //   node tools/hub/harbor/tour.mjs OUT_DIR [WIDTH HEIGHT]
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../.."), [dir, w = 1280, h = 720] = process.argv.slice(2), errs = new Set(), t0 = Date.now(); let n = 0;

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the My work desk in the main lobby (Dec 24 2026, QUEUE 374). My work is a list, not a place, so it has no door: it is a counter against the same piece of
+   Anchor Board — the My work desk in the main lobby (Dec 24 2026, QUEUE 375). My work is a list, not a place, so it has no door: it is a counter against the same piece of
    the curved wall that has the navy panel with the brass letter slot outside (js/townLobby.js). The slot is the same slot: what is put in out there drops into the tray in here.
    Over it is a sign like the doors have, and pigeonholes for the letters. The green ones are what this student still has to do: as many as there are, up to twelve.
 

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — where the harbor and the ferry's way are (Dec 24 2026, QUEUE 374, Anchor Harbor piece 2). The town's numbers are js/townMap.js's own and are only passed on;
+   Anchor Board — where the harbor and the ferry's way are (Dec 24 2026, QUEUE 375, Anchor Harbor piece 2). The town's numbers are js/townMap.js's own and are only passed on;
    here is what the ferry needs besides: where the kiosk and the chain stand, the lighthouse's landing, and the way across. Everything js/harbor.js and js/ride.js know about
    places comes through this file. Units: a student is 97 tall. Town map: +z is out to sea, toward the lighthouse. Numbers only (tools/hub/harbor/course.test.mjs).
 ========================================== */

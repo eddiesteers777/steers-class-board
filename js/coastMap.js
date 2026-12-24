@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the lighthouse's own landing, where the ferry from town ties up (Dec 24 2026, QUEUE 374). Eddie: "when they walk out of the lobby there is a boat that takes
+   Anchor Board — the lighthouse's own landing, where the ferry from town ties up (Dec 24 2026, QUEUE 375). Eddie: "when they walk out of the lobby there is a boat that takes
    them to the lighthouse". The Arcade stood here on its own island until then; now it is in town (js/townMap.js), 6,200 across the water, and this side of the
    lighthouse, which js/pathMap.js keeps free of islands, is where you come ashore: a short boardwalk from the island, a round deck, and a landing stage with the ferry along it.
    Numbers only: tools/hub/coast-map.test.mjs runs this in node. js/coast3d.js draws it, js/path3d.js walks on it.

@@ -47,10 +47,24 @@ async function load(p) {
     try { const r = await hub({ op: "tHub", per: p, cls: clsOf(p), date: api.today(), who }); if (!d.busy) { d.r = r; d.err = ""; d.at = Date.now(); if (who) { d.kids = r.kids || null; d.who = Date.now(); } } } catch (e) { d.at = Date.now(); if (!d.r) d.err = words(e); if (my) console.warn("Student hub card:", e && e.code); }
     d.loading = false; draw();
 }
+/** The bell ringer students start themselves (functions-hub/bell.js): the switch, who is done, how each problem went, Time's up. */
+function bellEl(head, B, p, r, d) {
+    const { el } = api, b = r.bl; if (!b) return; const say = (t, x) => { const q = el("p", "shp", t); if (x) q.classList.add(x); body.appendChild(q); return q; }, going = b.on && !b.x && b.n;
+    head("Bell ringer", !b.on ? "" : !b.n ? "None today" : b.x ? "Closed for today" : b.fin + " of " + b.of + " done");
+    const row = el("div", "shrow"), ic = document.createElementNS("http://www.w3.org/2000/svg", "svg"), w = el("span"), sw = B("cdSw", null, "bell", () => save(p, { op: "tBell", on: !b.on, date: api.today() }, { bl: Object.assign({}, b, { on: !b.on, x: false, fin: b.fin || 0, of: b.of || 0 }) }).then(() => load(p)));
+    ic.setAttribute("viewBox", "0 0 24 24"); ic.setAttribute("aria-hidden", "true"); ic.innerHTML = '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>'; row.style.setProperty("--c", "#46D08A"); w.append(el("b", null, "Students start it"), el("small", null, b.on ? "On" : "Off")); sw.appendChild(el("i")); sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(b.on)); sw.setAttribute("aria-label", "Students start the bell ringer themselves, " + p + " period"); sw.disabled = !!d.busy; row.append(ic, w, sw); body.appendChild(row);
+    if (!b.on) { say("Turn it on and today's posted problems open from a button in the lobby. Two tries each, and the first one is the score."); return; }
+    if (!b.n) { say("No bell ringer problems are on the class page for today, or they have no answers in your week yet."); return; }
+    if (b.of) { const bar = el("div", "shbar"), i = el("i"); i.style.width = Math.round((b.fin / b.of) * 100) + "%"; bar.appendChild(i); body.appendChild(bar); }
+    if (b.ps && b.ps.some((q) => q.of)) { const g = el("ul", "shps"); b.ps.forEach((q) => { const li = el("li", null, ""), pc = q.of && !q.own ? q.right / q.of : 1; li.append(el("b", null, String(q.n)), el("span", null, q.own ? q.of + " did it" : q.right + " of " + q.of)); if (!q.own && q.of >= 3 && pc < 0.6) li.className = "low"; li.setAttribute("aria-label", "Problem " + q.n + ": " + (q.own ? q.of + " did it on paper" : q.right + " of " + q.of + " right the first time")); g.appendChild(li); }); say("Right the first time, by problem"); body.appendChild(g); }
+    if (going && b.not && b.not.length && b.fin + (b.going || 0) > 0) say("Not done yet: " + b.not.join(", "));
+    const t = B("shbtn", b.x ? "Open it again" : "Time's up", "belltime", () => save(p, { op: "tBell", x: !b.x, date: api.today() }, { bl: Object.assign({}, b, { x: !b.x }) })); t.disabled = !!d.busy; body.appendChild(t);
+    say(b.x ? "It's closed for today. Everything they answered is kept." : "Time's up sends everyone back to the lobby. Scores go to Student Progress when the class is done.");
+}
 /** Save, and show it straight away; put it back if it didn't go through. */
 async function save(p, data, guess) {
     const d = D.get(p); if (!d || !d.r || d.busy) return; const was = d.r; d.busy = true; d.err = ""; d.r = Object.assign({}, was, guess); draw();
-    try { const r = await hub(Object.assign({ per: p }, data)); if (r.d) d.r = Object.assign({}, d.r, { d: r.d, all: r.all }); if (data.op === "tBring") d.brought = Date.now(); } catch (e) { d.r = was; d.err = "That didn't save. " + words(e); }
+    try { const r = await hub(Object.assign({ per: p }, data)); if (r.d) d.r = Object.assign({}, d.r, { d: r.d, all: r.all }); if (data.op === "tBell") d.r = Object.assign({}, d.r, { bl: Object.assign({}, d.r.bl, { on: r.on, x: r.x }) }); if (data.op === "tBring") d.brought = Date.now(); } catch (e) { d.r = was; d.err = "That didn't save. " + words(e); }
     d.busy = false; d.at = Date.now(); draw();
 }
 
@@ -71,6 +85,7 @@ function draw() {
     }
     const all = B("shbtn", !open ? "Open the doors again" : "Everyone to the lobby", "all", () => save(p, { op: "tDoors", all: !open }, open ? { d: { arc: false, mp: false, wd: false }, all: true } : {})); all.disabled = !!d.busy; body.appendChild(all);
     body.appendChild(el("p", "shp", open ? "Closing a door sends anyone behind it back to the lobby within about half a minute. What they finished is kept." : "Students are in the lobby with the week's board, My work and the Join button."));
+    bellEl(head, B, p, r, d);
     head("Happening now");
     if (r.lv) {
         const l = el("p", "shlive", (LIVE[r.lv.k] || LIVE.game) + " for " + p + " period"); l.prepend(el("i")); body.appendChild(l);

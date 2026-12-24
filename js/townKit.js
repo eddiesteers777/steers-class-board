@@ -1,4 +1,4 @@
-/* Small builders for the town round the main lobby (js/town3d.js, Dec 23 2026, QUEUE 374): what js/townLand.js, js/townLobby.js, js/townFronts.js and js/ferry.js share.
+/* Small builders for the town round the main lobby (js/town3d.js, Dec 23 2026, QUEUE 375): what js/townLand.js, js/townLobby.js, js/townFronts.js and js/ferry.js share.
    js/coastSkin.js and js/coastWalk.js make the shapes; here are lapped boards, framed pictures, signs, and the town's lamps, benches, flags and arches. */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=2";

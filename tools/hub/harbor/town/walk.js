@@ -1,4 +1,4 @@
-/* Walk round the town of Anchor Harbor by itself (Dec 24 2026, QUEUE 374): a trial page for js/town3d.js, until js/hall3d.js walks there. The town, the dock and the ferry are
+/* Walk round the town of Anchor Harbor by itself (Dec 24 2026, QUEUE 375): a trial page for js/town3d.js, until js/hall3d.js walks there. The town, the dock and the ferry are
    the real ones; only the walking is this page's own, and the doors stay shut, since the rooms behind them are js/hall3d.js's. index.html beside it; build.mjs makes one file of it. */
 import * as T from "../../../../js/vendor/three.min.js?v=3";
 import * as G from "../../../../js/shape3d.js?v=2";

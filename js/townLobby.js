@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the Main Lobby from outside, the grandest building in Anchor Harbor (Dec 24 2026, QUEUE 374). Its shape is the lobby's own (js/townMap.js): the
+   Anchor Board — the Main Lobby from outside, the grandest building in Anchor Harbor (Dec 24 2026, QUEUE 375). Its shape is the lobby's own (js/townMap.js): the
    curved wall you face inside IS this front, so the same seven pieces stand here the other way round, each with what it has inside:
      arcade door, window, ferry door, board, My work, window, wardrobe door (west to east)
    and the same glass: a high strip all along the front and the sides, and a tall window in each window piece. Nothing opens in the back wall, because nothing does inside.

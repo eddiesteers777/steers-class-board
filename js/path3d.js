@@ -3,7 +3,7 @@
    student's own character. The map is js/pathMap.js, the shapes js/pathIsles.js and js/pathRoom.js, the page round it js/pathPage.js.
 
    Everything here runs on the student's device. It never saves: walking, looking round and sailing cost nothing.
-   The room stands in the world itself (js/pathWorld.js, js/coast3d.js), and its big doors look at the landing. Dec 24 2026 (QUEUE 374):
+   The room stands in the world itself (js/pathWorld.js, js/coast3d.js), and its big doors look at the landing. Dec 24 2026 (QUEUE 375):
    the ferry from town ties up there. You can come in on it (arrive) and leave on it (depart), and the town is across the water.
    It is as detailed as the device can take (js/outLevel.js: High, Medium or Low, the level the town has on this device), and goes down by itself.
 ========================================== */

@@ -1,4 +1,4 @@
-/* Double doors, for any wall (Dec 22 2026, QUEUE 346; Dec 24, QUEUE 374: any wall, because the town's three buildings all have them). Each pair is one pair for both sides:
+/* Double doors, for any wall (Dec 22 2026, QUEUE 346; Dec 24, QUEUE 375: any wall, because the town's three buildings all have them). Each pair is one pair for both sides:
    js/hall3d.js draws the Arcade's front door and the Wardrobe's with the room you are standing in, and the lobby (js/lobbyRoom.js) has three of its own.
    makeDoors(T, { C, calm, id (which pair: LOOK), at: { x, z, yaw }, sub (a small second line on the sign), day (its windows show daylight, for a door to the outside) }) ->
      { x (a group: put it in the room you are in), k (0 shut .. 1 wide open), want (where they are going), quick (at once), step(dt), shut(on) (their teacher closed what is

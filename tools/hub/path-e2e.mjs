@@ -124,7 +124,7 @@ async function fits() {
     }));
     ok("every screen fits a Chromebook, a tablet both ways and a phone: nothing off the side, covered or too small to tap");
 }
-/** The landing and the ferry (Dec 24 2026, QUEUE 374), on the page itself with the hub's two new answers handed in (ferry(), arrive), so it doesn't wait on js/hub.js to pass them. */
+/** The landing and the ferry (Dec 24 2026, QUEUE 375), on the page itself with the hub's two new answers handed in (ferry(), arrive), so it doesn't wait on js/hub.js to pass them. */
 async function across(only = "") {
     const open = async (q, o = {}) => {   // tools/path/page.html: the whole page with a made-up student, who has no server at all
         const ctx = await browser.newContext({ viewport: { width: o.w || 1366, height: o.h || 768 }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.still ? "reduce" : "no-preference" }), page = await ctx.newPage(), asked = []; page.setDefaultTimeout(90000); await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));

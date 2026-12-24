@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the town square of Anchor Harbor (Dec 24 2026, QUEUE 374): the island the town stands on, the round square with its compass, the stone ways to every
+   Anchor Board — the town square of Anchor Harbor (Dec 24 2026, QUEUE 375): the island the town stands on, the round square with its compass, the stone ways to every
    front door, the seaside walk with its lamps and flags, hedges that close the gardens off, and everything that grows. The three buildings are js/townLobby.js and
    js/townFronts.js; the dock and the ferry are js/harbor.js. Where things are: js/townMap.js (SQUARE, PAVED, PROMENADE, ISLE, YARD). Shapes only, on the town's map.
 

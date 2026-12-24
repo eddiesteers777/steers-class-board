@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what is outside the main lobby's windows (Dec 24 2026, QUEUE 374). Eddie: "the inside of where doors and such should make sense to the exterior".
+   Anchor Board — what is outside the main lobby's windows (Dec 24 2026, QUEUE 375). Eddie: "the inside of where doors and such should make sense to the exterior".
    So the lobby looks out at the real town: art/harbor/lobbyview.webp is a picture of js/town3d.js itself, all the way round, taken from the place in the lobby where
    you stand (VIEW), with the lobby itself left out. It is hung on the town's own shape (js/townMap.js: the ground, the Arcade, the Wardrobe), so from VIEW every
    window shows just what is there, and it still lines up as you move to a door. One draw. After the town changes its looks, take it again: tools/hub/harbor/lobby/view.mjs.

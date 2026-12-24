@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the Student hub's main lobby, the room itself (Dec 23 2026; Dec 24, QUEUE 374: the inside of the Main Lobby building in Anchor Harbor). Eddie: "I'd rather
+   Anchor Board — the Student hub's main lobby, the room itself (Dec 23 2026; Dec 24, QUEUE 375: the inside of the Main Lobby building in Anchor Harbor). Eddie: "I'd rather
    have a main lobby room and then everything disperses from there", and then: "the inside of where doors and such should make sense to the exterior. It should all make sense".
    So the curved wall ahead of you IS the front of the building. Its seven pieces come from js/townMap.js BAYS, the same numbers js/townLobby.js builds the outside from:
      Wardrobe door, window, My work desk, the week's board, Ferry door, window, Arcade door

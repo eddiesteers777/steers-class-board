@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the harbor with its ferry in it (Dec 24 2026, QUEUE 374, Anchor Harbor piece 2): the one thing js/town3d.js adds for the dock (js/harbor.js), the kiosk, the
+   Anchor Board — the harbor with its ferry in it (Dec 24 2026, QUEUE 375, Anchor Harbor piece 2): the one thing js/town3d.js adds for the dock (js/harbor.js), the kiosk, the
    ferry, its wake (js/ferryWake.js) and the ride off and back (js/rideCourse.js). On the town's map.
 
    await makePort(T, { S, names, level, rest, calm, home }) -> { everything js/harbor.js makeHarbor() gives (group, moves, hide, lights, shines, foam, set, sign, tier, end), and

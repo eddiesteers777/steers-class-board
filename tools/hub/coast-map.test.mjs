@@ -1,4 +1,4 @@
-/* The lighthouse's landing and the way to town (js/coastMap.js, js/townFar.js, js/ferry3d.js, QUEUE 374): it stands clear of every class's islands, the ferry comes in without
+/* The lighthouse's landing and the way to town (js/coastMap.js, js/townFar.js, js/ferry3d.js, QUEUE 375): it stands clear of every class's islands, the ferry comes in without
    touching anything, and the town you see from here is the town on its own map. How you walk on it: path-map.test.mjs. Run: node tools/hub/coast-map.test.mjs */
 import assert from "node:assert/strict"; import fs from "node:fs";
 import * as C from "../../js/coastMap.js"; import { mapFor, onWalk, HOME_R, WALK_W } from "../../js/pathMap.js"; import { LIGHT, toPath, fromPath, DOCK, LOBBYBOX, ARCADEBOX, WARDBOX, landD } from "../../js/townMap.js"; import { bag } from "../../js/coastSkin.js"; import { townFar, marks } from "../../js/townFar.js"; import { FERRY } from "../../js/ferry3d.js"; import { at, toLight, TURN } from "../../js/rideCourse.js"; import { SEA } from "../../js/pathIsles.js";

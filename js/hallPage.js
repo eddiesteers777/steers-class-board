@@ -11,7 +11,7 @@
 
    The Wardrobe (Dec 22, QUEUE 346): a second room behind the double doors, with the racks, the Store and Make it yours. Trying things on opens the page's own
    panels beside the room's stage: open(what, fit) gives them fit, which shows the look on the stage instead of in the page's dressing room.
-   The town (Dec 24, QUEUE 374): the front doors open on the square of Anchor Harbor, with the Main Lobby, the Wardrobe's own building and the dock. The ferry goes to
+   The town (Dec 24, QUEUE 375): the front doors open on the square of Anchor Harbor, with the Main Lobby, the Wardrobe's own building and the dock. The ferry goes to
    My Path, which is a page of its own, and so is the lobby.
    at: "" just inside the front door, a stop's id, or one of: "me" (straight into the Wardrobe, at the stage), "ward" (just inside the Wardrobe's door), "in:dock" (on the dock, off
    the ferry), "in:town" (outside the lobby's ferry door, looking at the harbor). Only the room they begin in is made, besides the hall.

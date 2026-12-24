@@ -7,7 +7,7 @@ position:fixed;inset:0;z-index:55;color-scheme:dark;background:var(--deep);color
 .hl [hidden]{display:none!important}
 .hl h1,.hl h2,.hl h3{font-family:var(--show);margin:0;line-height:1.1;text-wrap:balance;color:inherit}
 .hl p,.hl ul,.hl dl,.hl dd{margin:0;padding:0}.hl ul{list-style:none}
-.hl button{font:inherit;color:inherit;cursor:pointer;border:0;min-height:44px;min-width:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.hl button:where(:not(.bl-slate *)){font:inherit;color:inherit;cursor:pointer;border:0;min-height:44px;min-width:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .hl :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .hl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* the page underneath: out of sight while the hall is up, so it costs nothing to draw, and back the moment a game opens */

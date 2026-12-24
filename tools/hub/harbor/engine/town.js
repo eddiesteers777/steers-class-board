@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Harbor — a stand-in for the town's square (Dec 24 2026, QUEUE 374), for tests of the walking engine only. Never hosted.
+   Anchor Harbor — a stand-in for the town's square (Dec 24 2026, QUEUE 375), for tests of the walking engine only. Never hosted.
    js/town3d.js is the real one. This keeps the same contract (tools/hub/harbor/BUILD.md) with flat ground, plain boxes for the buildings, the two doorways, the dock and a
    box for the ferry, so js/hall3d.js, its page and its tests can be tried without it. Every number comes from js/townMap.js, as in the real one.
    window.TOWN_FAILS = true: it won't open (what a student sees then is tested too). window.TOWN_SLOW = ms: it takes that long.

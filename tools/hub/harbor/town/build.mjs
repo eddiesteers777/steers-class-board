@@ -1,4 +1,4 @@
-// The town's trial page as one script, to look at away from the repo: node tools/hub/harbor/town/build.mjs OUT     (QUEUE 374; needs esbuild on the path or in ESBUILD)
+// The town's trial page as one script, to look at away from the repo: node tools/hub/harbor/town/build.mjs OUT     (QUEUE 375; needs esbuild on the path or in ESBUILD)
 // OUT/index.html, OUT/js/walk.js, and the pictures it loads, in the same places as on the site.
 import { execFileSync } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, "../../../.."), OUT = path.resolve(process.argv[2] || "/tmp/town-page"), run = process.env.ESBUILD || "esbuild"; fs.mkdirSync(OUT + "/js", { recursive: true });
