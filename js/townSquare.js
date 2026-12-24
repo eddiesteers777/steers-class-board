@@ -37,10 +37,9 @@ const beds = [{ x0: -1470, x1: -FRONT - 30, z0: 646, z1: 670 }, { x0: FRONT + 30
 
 /* ---------- the pictures ---------- */
 /** The names over the doors. The lobby's three doors all lead into it, so from out here all three say so. */
-const NAMES = { arcade: ["Arcade", "#F2B33D", "#FFF0CC", "#3A1D08"], ward: ["Wardrobe", "#A98BFF", "#E3D9FF", "#2C1C52"], lobby: ["Main Lobby", "#7FC4FF", "#E4F3FF", "#0E2756"] }, MAPPOST = { x: 152, z: 214 }, SIGNPOST = { x: -152, z: 214 };
+const NAMES = { arcade: ["Arcade", "#F2B33D", "#FFF0CC", "#3A1D08"], lobby: ["Main Lobby", "#7FC4FF", "#E4F3FF", "#0E2756"] }, MAPPOST = { x: 152, z: 214 }, SIGNPOST = { x: -152, z: 214 };
 export function art(names, { sea = true } = {}) {
     const uv = {}; for (const [id, [t, c, ink, bed]] of Object.entries(NAMES)) uv["door-" + id] = signArt(names, 418, 110, t, { bg: [bed, bed], glow: c, ink, font: 700, size: 0.74 });
-    uv.closed = names.put(320, 110, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#1B4897"); q.addColorStop(1, "#0A1F4F"); g.fillStyle = q; g.fillRect(0, 0, w, h); g.strokeStyle = "#F2B33D"; g.lineWidth = 6; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 16); g.stroke(); g.fillStyle = "#FFF6DF"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 38px " + FT; g.fillText("Closed for now", w / 2, h / 2 + 2); });
     // the town from above, drawn from the very numbers it is built with
     uv.map = names.put(480, 312, (g, w, h) => {
         const x0 = -2130, x1 = 1530, k = w / (x1 - x0), z0 = -1110, X = (x) => (x - x0) * k, Y = (z) => 8 + (z - z0) * k, box = (b, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(X(b.x0), Y(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k, 3); g.fill(); g.strokeStyle = "#FFF6DF"; g.lineWidth = 2; g.stroke(); };
@@ -124,7 +123,7 @@ export function townSquare(uv, { sea = true } = {}) {
 
     /* ---------- the seaside walk: a low sea wall with a white rail, lamps with flags between them, benches that look out, two brass telescopes, palms ---------- */
     {
-        const gap = sea ? DOCK.w + 10 : 0, f = flat(), rail = flat(), sides = gap ? [[WALK.x0 - 6, -gap], [gap, WALK.x1 + 6]] : [[WALK.x0 - 6, WALK.x1 + 6]];
+        const gap = sea ? DOCK.w + 26 : 0, f = flat(), rail = flat(), sides = gap ? [[WALK.x0 - 6, -gap], [gap, WALK.x1 + 6]] : [[WALK.x0 - 6, WALK.x1 + 6]];
         for (const [x0, x1] of sides) { for (let x = x0; x < x1 - 1;) { const e = Math.min(x1, x + 52 + rnd() * 22); f.beam([(x + e) / 2, -14, EDGE], WORLD, [(e - x) / 2 - 0.3, 24, 8], mul(tint(STONE, COOL, rnd() * 0.5), 0.72 + 0.2 * rnd()), 0.9, { low: false, ends: false }); x = e; } f.beam([(x0 + x1) / 2, -14, EDGE], WORLD, [(x1 - x0) / 2 - 1, 23, 6.6], mul(STONE, 0.42), 0, { low: false }); f.beam([(x0 + x1) / 2, 11.6, EDGE], WORLD, [(x1 - x0) / 2, 2, 10], mul(STONE, 1.04), 0.9); const n = Math.round((x1 - x0) / 46); for (let i = 0; i <= n; i++) rail.beam([mixN(x0 + 5, x1 - 5, i / n), 28, EDGE], WORLD, [1.7, 15, 1.7], WHITE, 0, { low: false }); for (const [y, r] of [[43.6, 1.9], [34, 1.1], [24, 1.1]]) rail.beam([(x0 + x1) / 2, y, EDGE], WORLD, [(x1 - x0) / 2, r, r], WHITE, 0.4); }
         b.put("stone", f).put("paint", rail);
         const lamps = []; for (const s of [1, -1]) for (let x = 150; x < (s > 0 ? WALK.x1 : -WALK.x0) - 20; x += 262) { lampPost(k, s * x, 778, 0.6); lamps.push([s * x, 139, 778]); } lamps.sort((p, q) => p[0] - q[0]); for (let i = 0; i < lamps.length - 1; i++) if (lamps[i + 1][0] - lamps[i][0] < 300 && lamps[i][0] * lamps[i + 1][0] > 0) bunting(k, lamps[i], lamps[i + 1], 20, 26, i);
@@ -146,11 +145,11 @@ export function townSquare(uv, { sea = true } = {}) {
     return k;
 }
 
-/** The name in light over a front door and the bulbs round it, seen from the square, in the frame js/hallDoors.js porch() made. (js/hall3d.js hangs the doors; it has a sign of its own only on the inside.) */
+/** The name in light over a front door and the bulbs round it, seen from the square, in the frame js/hallDoors.js porch() made. (js/hall3d.js hangs the Arcade's doors, with a sign of their own only on the inside.) */
 export function doorFace(k, uv, { x, z, yaw }, id) {
-    const F = turned(WORLD, [0, yaw, 0]), o = [x, 0.6, z], at = (a, y, d) => G.at(o, F, a, y, d), out = F[2]; pic(k.faces, uv["door-" + id], at(-69.5, 181.2, 15.4), at(69.5, 181.2, 15.4), at(69.5, 217.8, 15.4), at(-69.5, 217.8, 15.4), out);
-    const spots = [], row = HALF + 8.6, up = HIGH + 8.6; for (let i = 0; i < 12; i++) for (const s of [1, -1]) spots.push([s * row, 9 + (i * (up - 9)) / 12, 11.4]); for (let i = 0; i <= 9; i++) spots.push([mixN(-row, row, i / 9), up, 11.4]); for (let i = 0; i <= 11; i++) for (const s of [1, -1]) spots.push([mixN(-66, 66, i / 11), 199.5 + s * 20.8, 15]); for (const s of [1, -1]) for (const y of [190, 199.5, 209]) spots.push([s * 74.8, y, 15]);
+    const F = turned(WORLD, [0, yaw, 0]), o = [x, 0.6, z], at = (a, y, d) => G.at(o, F, a, y, d), out = F[2]; pic(k.faces, uv["door-" + id], at(-72, 186, 15.4), at(72, 186, 15.4), at(72, 224, 15.4), at(-72, 224, 15.4), out);
+    const spots = [], row = HALF + 8.6, up = HIGH + 8.6; for (let i = 0; i < 12; i++) for (const s of [1, -1]) spots.push([s * row, 9 + (i * (up - 9)) / 12, 11.4]); for (let i = 0; i <= 9; i++) spots.push([mixN(-row, row, i / 9), up, 11.4]); for (let i = 0; i <= 11; i++) for (const s of [1, -1]) spots.push([mixN(-66, 66, i / 11), 205 + s * 26.8, 15]); for (const s of [1, -1]) for (const y of [189, 199.6, 210.4, 221]) spots.push([s * 74.8, y, 15]);
     spots.forEach(([a, y, d], i) => k.b.put("lamp", lean(place(lathe([0, 0, 0], [[2.3, 0], [1.8, 1.5], [0, 2.3]], i % 2 ? WARM : CREAM, { nu: 6 }), at(a, y, d), [F[0], out.map((v) => -v), [0, 1, 0]].map((v, j) => (j === 1 ? out : j === 0 ? F[0] : [0, -1, 0]))))));
-    const c = rgb(NAMES[id][1]); k.shines.push([...at(0, 199.5, 24), 170, mul(c, 0.16), 14], [...at(0, 92, 30), 150, mul(WARM, 0.07), 30]); k.lights.push([...at(0, 120, 34), 0.5]);
+    const c = rgb(NAMES[id][1]); k.shines.push([...at(0, 205, 24), 170, mul(c, 0.16), 14], [...at(0, 92, 30), 150, mul(WARM, 0.07), 30]); k.lights.push([...at(0, 120, 34), 0.5]);
 }
 void POST; void SIDE;
