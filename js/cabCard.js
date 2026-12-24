@@ -4,9 +4,9 @@
    buttons, and a front with the coin slots and their best. This file builds one as plain page parts, so it reads, tabs and
    plays with nothing else loaded. js/cabScreens.js then paints the signs and runs the screens, with the 3D hall's own art.
 
-   cabCard(o) -> the machine. o: { id (hall name: climb, depth, signal, slip, golf, bridge, blitz, drop, merge, grid, mast, glass, stead, cove, hoop, field), cls,
+   cabCard(o) -> the machine. o: { id (hall name: climb, depth, signal, slip, golf, bridge, blitz, drop, merge, grid, mast, glass, stead, cove, hoop, field, pace, key), cls,
      t (name), tag, d, note (one line to stand out, or ""), best, play, say (the button for a screen reader), art (an svg to
-     show until the screen runs), hot, ribbon, open(), early() }
+     show until the screen runs), hot, ribbon, off (closed right now: these words on its button, and it can't be pressed), open(), early() }
    dressCabs(lobby) -> once the lobby is on the page. Looks: css/cabs.css.
 ========================================== */
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -16,7 +16,7 @@ const STAR = '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.
 /** Each machine's color, and the marks on its small buttons. The seven in the 3D hall keep the colors they have there (js/hallStops.js). */
 export const CABS = {
     climb: ["#DCE9FF", "A", "B", "C"], depth: ["#4C94FF", "x", "=", "−"], signal: ["#3FD6E8", "+", "−"], slip: ["#FF86B4", "✓", "✗"], blitz: ["#F2B33D", "×", "÷", "√"],
-    golf: ["#46D08A", "−", "/"], bridge: ["#7FC4FF", "+", "−", "×"], drop: ["#FF6B5E", "◀", "▶", "▼"], merge: ["#A98BFF", "▲", "▼", "▶"], grid: ["#3FD6C8", "?", "⚑"], mast: ["#FF9F4A", "◀", "▶", "▲"], glass: ["#54C8FF", "●", "▲", "◆"], stead: ["#9BE26B", "■", "+", "▲"], cove: ["#FF7A62", "−", "÷", "+"], hoop: ["#FF9F4A", "√", "a", "b"], field: ["#46D08A", "x", "y", "↻"],
+    golf: ["#46D08A", "−", "/"], bridge: ["#7FC4FF", "+", "−", "×"], drop: ["#FF6B5E", "◀", "▶", "▼"], merge: ["#A98BFF", "▲", "▼", "▶"], grid: ["#3FD6C8", "?", "⚑"], mast: ["#FF9F4A", "◀", "▶", "▲"], glass: ["#54C8FF", "●", "▲", "◆"], stead: ["#9BE26B", "■", "+", "▲"], cove: ["#FF7A62", "−", "÷", "+"], hoop: ["#FF9F4A", "√", "a", "b"], field: ["#46D08A", "x", "y", "↻"], pace: ["#E2705C", "m", "b", "▶"], key: ["#F2B33D", "π", "r", "×"],
 };
 
 /** The stick and the small buttons: a picture, drawn from a little above. */
@@ -31,7 +31,7 @@ export function cabCard(o) {
     const a = el("article", "ar-cab cb " + (o.cls || "") + (o.hot ? " hot" : "")), m = el("div", "cb-m"), sign = el("h3", "cb-sign"), tube = el("div", "cb-tube"), glass = el("div", "cb-glass ar-art"), how = el("div", "cb-how ar-cabt"), dk = el("div", "cb-deck"), front = el("div", "cb-front"), best = el("span", "ar-best"), slots = el("span", "cb-slots");
     a.dataset.cab = o.id; a.style.setProperty("--c", CABS[o.id][0]); sign.append(el("span", "cb-name", o.t)); glass.setAttribute("aria-hidden", "true"); if (o.art) glass.innerHTML = o.art; tube.append(glass);
     how.append(el("span", "ar-tag", o.tag), el("p", null, o.d)); if (o.note) how.append(el("p", "cb-note", o.note));
-    const play = el("button", "ar-play cb-play"); play.type = "button"; play.append(el("span", null, o.play || "Play")); play.setAttribute("aria-label", o.say || "Play " + o.t); play.onclick = o.open; if (o.early) { play.onpointerenter = o.early; play.onfocus = o.early; }
+    const play = el("button", "ar-play cb-play"); play.type = "button"; play.append(el("span", null, o.off || o.play || "Play")); if (o.off) { play.disabled = true; a.classList.add("shut"); } play.setAttribute("aria-label", o.off ? o.t + ": " + o.off : o.say || "Play " + o.t); play.onclick = o.open; if (o.early) { play.onpointerenter = o.early; play.onfocus = o.early; }
     tube.onclick = () => play.click();   // the screen itself plays too, for a finger or a mouse; the button is the one that tabs
     const st = pic("0 0 24 24", STAR); best.append(st, el("span", null, o.best || "New")); slots.append(el("i"), el("i")); slots.setAttribute("aria-hidden", "true"); dk.append(deck(o.id), play); front.append(slots, best); m.append(sign, tube, how, dk, front); if (o.ribbon) a.append(el("span", "ar-ribbon", o.ribbon)); a.append(m); return a;
 }
@@ -40,5 +40,5 @@ let scr = null, tried = 0;
 /** Paint the signs and start the screens. If the pictures don't load, the machines keep their plain signs and drawings. */
 export function dressCabs(lobby) {
     if (scr) { scr.dress(lobby); return; } if (Date.now() - tried < 20e3) return; tried = Date.now();
-    import("./cabScreens.js?v=13").then((m) => { scr = m; const l = lobby.isConnected ? lobby : document.querySelector(".ar-lobby"); if (l) m.dress(l); }).catch(() => {});
+    import("./cabScreens.js?v=15").then((m) => { scr = m; const l = lobby.isConnected ? lobby : document.querySelector(".ar-lobby"); if (l) m.dress(l); }).catch(() => {});
 }

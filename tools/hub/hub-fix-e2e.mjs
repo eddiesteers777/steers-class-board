@@ -9,7 +9,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import { makeHub } from "../../functions-hub/hub.js";
-import { fakeStore, UID, seed, T } from "./fixture.mjs";
+import { fakeStore, UID, seed, T } from "./fixture.mjs"; import { door } from "./doors.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const SHOTS = process.argv[2] || "";
@@ -85,7 +85,7 @@ await keys("2581");
 await page.waitForSelector("text=didn't match");
 await page.waitForSelector("text=Make your code");
 await keys("2580"); await page.waitForSelector("text=Type your code again"); await keys("2580");
-await page.waitForSelector(".hb-home");
+await door(page, "My work"); await page.waitForSelector(".hb-home");   // in through the lobby (Dec 23)
 assert.match(await page.locator(".hb-made").textContent(), /code is set/);
 ok("first time: easy codes are refused, a mismatch starts over, the same code twice signs her in");
 

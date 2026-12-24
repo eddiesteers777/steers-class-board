@@ -2,8 +2,9 @@
    Anchor Board — the basketball court and the soccer field of the park games (Dec 24 2026): shapes only, made with the coast's own makers (js/coastSkin.js). js/parkScene.js
    lights them and draws them. The look is Harbor Park's from the approved mock-ups (tools/hub/world-mock/park/), so the games can move onto the island later as they are.
 
-   Every place here has its (0, 0) in the middle: the court's center circle, the field's center spot. at(g, [x, y]) turns a point of the grid into a place on the ground:
-   x to the right (+x), y away from you (−z). U.hoop units to a meter, U.field units to a square; a student stands 97 tall.
+   Every place here has its (0, 0) in the middle: the court's center circle, the field's center spot (pace, the track: the start line, between lanes 2 and 3, 1 is a meter; its shapes are
+   js/parkCourts.js, which js/parkScene.js hands in; key: the court again, with a fresh floor where the shapes are painted). at(g, [x, y]) turns a point of the grid into a place on the ground:
+   x to the right (+x), y away from you (−z). U[g] units to a meter (a square on the field); a student stands 97 tall.
    place(g, art, island) -> a kit { b: shapes by material, faces: pictures, flags: cloth, plants: [[kind, x, z, height]], ground: [near z, far z, half width] }.
    island (true: the one that stands in Harbor Park, js/park3d.js): its own ground only, both hoops, and the lines of a real court or field without the problems' grid.
    art(g, sheet) paints the pictures (signs, the backboard) onto a js/hallKit.js sheet.  ball(g, r) -> shapes for its ball, at 0.   lines(list) -> marks painted on the ground.
@@ -13,7 +14,7 @@ import { flat, tube, lathe, ell, ring, place as moved, bag } from "./coastSkin.j
 import { IRON, BRASS, WARM, CREAM, CEDAR, dice, timber } from "./coastWalk.js?v=6";
 const { rgb, tint, mul, turned, WORLD, TAU } = G;
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', WHITE = rgb("#EDE8DE"), STONE = rgb("#A9A294"), NAVY = rgb("#1E3E7E"), NV = mul(NAVY, 0.85), LINE = rgb("#F6F4EC"), GOLD = rgb("#E7A92F");
-export const U = { hoop: 60, field: 85 }, RIM = 183, HOOP_Y = 8, GOAL = { w: 300, h: 130, d: 88 };
+export const U = { hoop: 60, field: 85, key: 60, pace: 50 }, RIM = 183, HOOP_Y = 8, GOAL = { w: 300, h: 130, d: 88 };
 export const at = (g, [x, y]) => [x * U[g], -y * U[g]];
 
 const kit = () => ({ b: bag(), faces: [], flags: [], plants: [], ground: null });
@@ -34,7 +35,7 @@ export function art(g, names) {
     const board = (t, bg, fg) => names.put(400, 80, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = "center"; c.textBaseline = "middle"; let z = 46; c.font = `800 ${z}px ` + FT; while (c.measureText(t).width > w - 36) c.font = `800 ${--z}px ` + FT; c.fillText(t, w / 2, h / 2 + 3); });
     const back = () => names.put(360, 214, (c, w, h) => { c.fillStyle = "#F7F5EF"; c.fillRect(0, 0, w, h); c.strokeStyle = "#0E2756"; c.lineWidth = 16; c.strokeRect(8, 8, w - 16, h - 16); c.strokeStyle = "#E2584C"; c.lineWidth = 11; c.strokeRect(w / 2 - 58, h - 126, 116, 88); });
     const disc = () => names.put(512, 512, (c, w) => { c.fillStyle = "#0E2756"; c.fillRect(0, 0, w, w); anchorMark(c, 76, 76, w - 152); });
-    if (g === "hoop") return { back: back(), disc: disc() };
+    if (g === "hoop" || g === "key") return { back: back(), disc: disc() };
     return { slogans: [["SHOW YOUR WORK", "#0E2756", "#FFF3D6"], ["CHECK THE SIGN", "#F2B33D", "#081B45"], ["LABEL YOUR UNITS", "#173F86", "#FFFFFF"], ["EXPLAIN IT", "#F4F1EA", "#0E2756"], ["ONE STEP AT A TIME", "#0E2756", "#F2B33D"]].map(([t, b, f]) => board(t, b, f)) };
 }
 
@@ -44,23 +45,28 @@ export function paintArc(f, cx, cz, r, a0 = 0, a1 = TAU, w = 5, y = 1.9, c = LIN
 function paintDisc(f, cx, cz, r, y, c) { const n = Math.max(12, Math.ceil((TAU * r) / 14)), m = [cx, y, cz]; for (let i = 0; i < n; i++) { const a = (i * TAU) / n, b = ((i + 1) * TAU) / n; f.quad([cx + Math.sin(a) * r, y, cz + Math.cos(a) * r], [cx + Math.sin(b) * r, y, cz + Math.cos(b) * r], m, m, c, { out: [0, 1, 0] }); } }
 /**
  * What a problem draws on the ground. list: [{ k: "line" | "dash" | "ring" | "arrow" | "corner", a, b (points of the grid), c (a color), w (how wide), r }]. corner: the little square of a right angle at a,
- * between the ways to b and to d.  { k: "arc", pts: [[x, y, height]] }: a dotted path in the air.
+ * between the ways to b and to d.  { k: "arc", pts: [[x, y, height]] }: a dotted path in the air.  { k: "quads", l: [[four points]...] }: paint.  { k: "path", p: [points] }: a line through all of them.
+ * { k: "lamp", a, r }: a light.  y: how high above the ground it is drawn, so one can lie on another.
  */
 export function lines(g, list) {
-    const k = kit(), f = flat(), Y = 3.6; for (const m of list) {
-        const c = rgb(m.c || "#F2B33D"), [x0, z0] = m.a ? at(g, m.a) : [0, 0], [x1, z1] = m.b ? at(g, m.b) : [0, 0], w = m.w || 7, L = Math.hypot(x1 - x0, z1 - z0), u = L ? [(x1 - x0) / L, (z1 - z0) / L] : [0, 0];
+    const k = kit(), f = flat(); for (const m of list) {
+        const Y = m.y || 3.6, c = rgb(m.c || "#F2B33D"), [x0, z0] = m.a ? at(g, m.a) : [0, 0], [x1, z1] = m.b ? at(g, m.b) : [0, 0], w = m.w || 7, L = Math.hypot(x1 - x0, z1 - z0), u = L ? [(x1 - x0) / L, (z1 - z0) / L] : [0, 0];
         if (m.k === "line") paintLine(f, x0, z0, x1, z1, w, Y, c);
         else if (m.k === "dash") { const n = Math.max(1, Math.round(L / 30)); for (let i = 0; i < n; i++) { const a = (i + 0.2) / n, b = (i + 0.72) / n; paintLine(f, x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, w, Y, c); } }
         else if (m.k === "ring") { paintArc(f, x0, z0, m.r || 30, 0, TAU, 8, Y, c); if (m.dot) paintDisc(f, x0, z0, 9, Y, c); }
         else if (m.k === "arrow") { if (L < 50) continue; const e = [x1 - u[0] * 26, z1 - u[1] * 26], n = [-u[1], u[0]]; paintLine(f, x0, z0, e[0], e[1], w, Y, c); f.quad([e[0] + n[0] * 15, Y, e[1] + n[1] * 15], [e[0] - n[0] * 15, Y, e[1] - n[1] * 15], [x1, Y, z1], [x1, Y, z1], c, { out: [0, 1, 0] }); }
         else if (m.k === "corner") { const [x2, z2] = at(g, m.d), l2 = Math.hypot(x2 - x0, z2 - z0) || 1, v = [(x2 - x0) / l2, (z2 - z0) / l2], s = 20, p = [x0 + (u[0] + v[0]) * s, z0 + (u[1] + v[1]) * s]; paintLine(f, x0 + u[0] * s, z0 + u[1] * s, p[0], p[1], 4, Y, c); paintLine(f, p[0], p[1], x0 + v[0] * s, z0 + v[1] * s, 4, Y, c); }
+        else if (m.k === "quads") for (const q of m.l) { const [p0, p1, p2, p3] = q.map((p) => { const [x, z] = at(g, p); return [x, Y, z]; }); f.quad(p0, p1, p2, p3, c, { out: [0, 1, 0] }); }
+        else if (m.k === "path") for (let i = 1; i < m.p.length; i++) { const [a, b] = at(g, m.p[i - 1]), [e, h] = at(g, m.p[i]); paintLine(f, a, b, e, h, w, Y, c); }
+        else if (m.k === "lamp") k.b.put("lamp", ell([x0, m.y || 6, z0], [m.r || 5, m.r || 5, m.r || 5], c, { nu: 10, nv: 7 }));
         else if (m.k === "arc") for (const [x, y, h] of m.pts) { const [a, b] = at(g, [x, y]); k.b.put("lamp", ell([a, h, b], [3.4, 3.4, 3.4], c, { nu: 8, nv: 6 })); }
     } k.b.put("paint", f); return k;
 }
 
 /* ---------- balls, at 0 ---------- */
 export function ball(g, r = 11) {
-    if (g === "hoop") { const S = rgb("#2A1710"), F = turned(WORLD, [20, 34, 12]), l = [ell([0, 0, 0], [r, r, r], rgb("#D9702A"), { nu: 24, nv: 16 })]; for (const H of [F, turned(F, [90, 0, 0]), turned(F, [0, 0, 90])]) l.push(ring([0, 0, 0], H, r * 0.985, r * 0.05, S, { nu: 5, nv: 30 })); return l; }
+    if (g === "pace") return [ell([0, 0, 0], [17, 8, 17], rgb("#FFE27A"), { nu: 18, nv: 10 })];   // the light
+    if (g === "hoop" || g === "key") { const S = rgb("#2A1710"), F = turned(WORLD, [20, 34, 12]), l = [ell([0, 0, 0], [r, r, r], rgb("#D9702A"), { nu: 24, nv: 16 })]; for (const H of [F, turned(F, [90, 0, 0]), turned(F, [0, 0, 90])]) l.push(ring([0, 0, 0], H, r * 0.985, r * 0.05, S, { nu: 5, nv: 30 })); return l; }
     const l = [ell([0, 0, 0], [r, r, r], rgb("#F7F5EF"), { nu: 24, nv: 16 })], p = (1 + Math.sqrt(5)) / 2; for (const v of [[0, 1, p], [0, -1, p], [0, 1, -p], [0, -1, -p], [1, p, 0], [-1, p, 0], [1, -p, 0], [-1, -p, 0], [p, 0, 1], [p, 0, -1], [-p, 0, 1], [-p, 0, -1]]) { const d = G.unit(v), F = G.frameOf(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]); l.push(ell([d[0] * r * 0.965, d[1] * r * 0.965, d[2] * r * 0.965], [r * 0.36, r * 0.07, r * 0.36], rgb("#16254A"), { nu: 5, nv: 6, F })); } return l;
 }
 
@@ -93,8 +99,8 @@ function rack(k, x, z) { const r = flat(); for (const y of [18, 46]) for (const 
 const floor = (f, x0, z0, x1, z1, c, y, size = 150) => { const nx = Math.ceil((x1 - x0) / size), nz = Math.ceil((z1 - z0) / size); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, m = z0 + ((z1 - z0) * j) / nz, n = z0 + ((z1 - z0) * (j + 1)) / nz; f.quad([a, y, n], [b, y, n], [b, y, m], [a, y, m], c, { out: [0, 1, 0], at: [a, -n] }); } };
 
 /* ---------- the two places ---------- */
-export const place = (g, A, island = false) => (g === "hoop" ? court(A, island) : field(A, island));
-function court(A, island) {
+export const place = (g, A, island = false) => (g === "hoop" ? court(A, island) : g === "key" ? court(A, false, true) : g === "pace" ? track(A) : field(A, island));
+function court(A, island, fresh = false) {
     const k = kit(), m = U.hoop, W = 360, H = 600, f = flat(), l = flat(), lawn = flat(), deck = rgb("#4C86BE"), key = rgb("#E3A02E"), P = (x, y) => at("hoop", [x, y]);
     if (!island) { floor(lawn, -2600, -1050, 2600, 1100, rgb("#5E9141"), -1.5, 260); k.b.put("turf", lawn); }
     if (!island) { const s = flat(); floor(s, -2600, -1330, 2600, -1050, rgb("#D3B88C"), -4, 280); k.b.put("sand", s); const w = flat(); floor(w, -9000, -9000, 9000, -1300, rgb("#2C6E93"), -12, 1500); k.b.put("glass", w); }
@@ -106,9 +112,9 @@ function court(A, island) {
         L(-2, y(0), -2, y(6)); L(2, y(0), 2, y(6)); L(-2, y(6), 2, y(6)); D(0, y(6), 2, up - Math.PI / 2, up + Math.PI / 2); const off = 5.4, a = Math.asin(off / 6.5), rise = Math.cos(a) * 6.5; for (const e of [1, -1]) L(e * off, y(0), e * off, y(2 + rise)); D(0, y(2), 6.5, up - a, up + a);
     }
     // the grid the problems are read from: a line every meter, brighter through (0, 0)
-    const c1 = tint(deck, rgb("#FFFFFF"), 0.42), c2 = rgb("#FFE3A3"); if (!island) { for (let x = -6; x <= 6; x++) if (x) L(x, -10, x, 10, 1.6, 2.4, c1); for (let y = -10; y <= 10; y++) if (y) L(-6, y, 6, y, 1.6, 2.4, c1); }
-    L(-6, -10, 6, -10); L(-6, 10, 6, 10); L(-6, -10, -6, 10); L(6, -10, 6, 10); if (island) L(-6, 0, 6, 0); else { L(-6, 0, 6, 0, 5, 2.8, c2); L(0, -10, 0, 10, 5, 2.8, c2); } D(0, 0, 1.8, 0, TAU); if (!island) { const [x, z] = P(0, HOOP_Y); paintArc(l, x, z, 24, 0, TAU, 6, 3, rgb("#E0561F")); } /* straight under the hoop: its place on the grid */ k.b.put("paint", f, l);
-    { const r = 1.0 * m, n = 40, z = A.disc, uv = (t) => [z.u0 + (z.u1 - z.u0) * (0.5 + 0.5 * Math.sin(t)), z.v0 + (z.v1 - z.v0) * (0.5 - 0.5 * Math.cos(t))], o = [(z.u0 + z.u1) / 2, (z.v0 + z.v1) / 2]; for (let i = 0; i < n; i++) { const a = (i * TAU) / n, b = ((i + 1) * TAU) / n; k.faces.push({ p: new Float32Array([0, 3, 0, Math.sin(a) * r, 3, Math.cos(a) * r, Math.sin(b) * r, 3, Math.cos(b) * r]), n: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), c: new Float32Array(9).fill(1), t: new Float32Array([...o, ...uv(a), ...uv(b)]), i: new Uint32Array([0, 1, 2]) }); } }
+    const c1 = tint(deck, rgb("#FFFFFF"), 0.42), c2 = rgb("#FFE3A3"); if (!island && !fresh) { for (let x = -6; x <= 6; x++) if (x) L(x, -10, x, 10, 1.6, 2.4, c1); for (let y = -10; y <= 10; y++) if (y) L(-6, y, 6, y, 1.6, 2.4, c1); }
+    L(-6, -10, 6, -10); L(-6, 10, 6, 10); L(-6, -10, -6, 10); L(6, -10, 6, 10); if (island) L(-6, 0, 6, 0); else if (!fresh) { L(-6, 0, 6, 0, 5, 2.8, c2); L(0, -10, 0, 10, 5, 2.8, c2); } if (!fresh) D(0, 0, 1.8, 0, TAU); if (!island && !fresh) { const [x, z] = P(0, HOOP_Y); paintArc(l, x, z, 24, 0, TAU, 6, 3, rgb("#E0561F")); } /* straight under the hoop: its place on the grid */ if (fresh) { floor(f, -W + 6, -H + 6, W - 6, 96, rgb("#C9D3DE"), 3); for (const [a, b, c, d] of [[-W + 6, 96, W - 6, 96]]) paintLine(l, a, b, c, d, 7, 3.2, rgb("#2F7FD6")); } k.b.put("paint", f, l);   // fresh: a bare floor to paint on, so the numbers on the card are the only ones
+    if (!fresh) { const r = 1.0 * m, n = 40, z = A.disc, uv = (t) => [z.u0 + (z.u1 - z.u0) * (0.5 + 0.5 * Math.sin(t)), z.v0 + (z.v1 - z.v0) * (0.5 - 0.5 * Math.cos(t))], o = [(z.u0 + z.u1) / 2, (z.v0 + z.v1) / 2]; for (let i = 0; i < n; i++) { const a = (i * TAU) / n, b = ((i + 1) * TAU) / n; k.faces.push({ p: new Float32Array([0, 3, 0, Math.sin(a) * r, 3, Math.cos(a) * r, Math.sin(b) * r, 3, Math.cos(b) * r]), n: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), c: new Float32Array(9).fill(1), t: new Float32Array([...o, ...uv(a), ...uv(b)]), i: new Uint32Array([0, 1, 2]) }); } }
     into(k, hoop(A), [0, 0, -HOOP_Y * m], 0); if (island) { into(k, hoop(A), [0, 0, HOOP_Y * m], 180); for (const e of [1, -1]) stands(k, W + 78, e * 170, -90, 300, 4); for (const e of [1, -1]) flood(k, 446, e * 500, e > 0 ? -120 : -60); rack(k, -250, H + 34); return k; }   // the far one only: a near one would stand between you and the court
     stands(k, W + 130, -330, -90, 420, 4); stands(k, -W - 130, -330, 90, 420, 4); bench(k, W + 76, 40, -90, 90); bench(k, -W - 76, 40, 90, 90); for (const s of [1, -1]) flood(k, s * (W + 90), -H - 120, -s * 40);
     rack(k, -250, -H - 96);
@@ -127,5 +133,11 @@ function field(A, island) {
     const bz = -Z - 40; for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 214, u = A.slogans[i % A.slogans.length], f = flat(); f.beam([x, 21, bz - 3], turned(WORLD, [-6, 0, 0]), [105, 21, 2], NV, 0.8); k.b.put("paint", f); pic(k.faces, u, [x - 103, 2, bz + 1.6], [x + 103, 2, bz + 1.6], [x + 103, 40, bz - 2.6], [x - 103, 40, bz - 2.6], [0, 0, 1]); }
     stands(k, -230, -Z - 84, 0, 380); stands(k, 230, -Z - 84, 0, 380); for (const e of [1, -1]) flood(k, e * (X - 30), -Z - 74, -e * 52); for (let i = 0; i < 4; i++) k.b.put("smooth", lathe([560 + i * 16, 1, Z + 24], [[9, 0], [9, 1.6], [6, 2], [1.6, 17], [0, 17.4]], rgb("#F07A2A"), { nu: 14 }));
     if (island) return k; k.plants = [["palm", -560, -Z - 300, 200], ["palm", 570, -Z - 320, 210], ["palm", 0, -Z - 330, 190], ["palm", -980, -300, 190], ["palm", 1000, -360, 200], ...[-520, 520].map((x) => ["shrub", x, -Z - 90, 18]), ...[-470, 470].map((x) => ["flower", x, -Z - 92, 16])]; return k;
+}
+/** The track alone, lying so that 0 meters is at (0, 0). A.steps, A.uv: js/parkCourts.js (that file takes paintLine from this one, so it is handed in). */
+function track(A) {
+    const k = kit(), t = flat(), q = A.kit(), X0 = A.x0; A.steps.forEach((f) => f(q, A.uv)); into(k, q, [-X0, 0, 0]); floor(t, -2400, -1050, 3600, 1500, rgb("#5E9141"), -1.5, 260); k.b.put("turf", t); { const s = flat(), w = flat(); floor(s, -2400, -1330, 3600, -1050, rgb("#D3B88C"), -4, 280); k.b.put("sand", s); floor(w, -9000, -9000, 10200, -1300, rgb("#2C6E93"), -12, 1500); k.b.put("glass", w); }
+    for (const e of [0, 1]) flood(k, 90 + e * 1070, -430, e ? -18 : 18); stands(k, 700, -270, 0, 620, 4);
+    k.plants = [["palm", -260, -520, 200], ["palm", 1540, -540, 210], ["palm", 330, -640, 190], ["palm", 930, -660, 200], ["palm", 1900, -300, 190], ["palm", -560, -260, 190], ...[-120, 1370].map((x) => ["shrub", x, -260, 18]), ...[-60, 1320].map((x) => ["flower", x, -250, 16])]; return k;
 }
 void BRASS;

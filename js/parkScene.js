@@ -19,7 +19,8 @@ import { makeLight, heaven3, AIR, SUNNY } from "./coastLight.js?v=4";
 import { skins, bag } from "./coastSkin.js?v=4";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=6";
+import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=8";
+import { VIEW as LOOK, TRACK } from "./parkMap.js?v=5";
 
 /* ---------- poses ---------- */
 const pose = (d) => Object.assign(Buddy.poseAt("", 0, 1.2), d);
@@ -33,14 +34,16 @@ export const POSE = {
 };
 const mix = (a, b, u) => { const o = {}; for (const k in a) { const x = a[k], y = b[k] == null ? x : b[k]; o[k] = Array.isArray(x) ? x.map((v, i) => v + (y[i] - v) * u) : typeof x === "number" && typeof y === "number" ? (k === "mouth" || k === "eyes" ? (u < 0.5 ? x : y) : x + (y - x) * u) : u < 0.5 ? x : y; } return o; };
 
-/** What must be in the picture, on the ground and above it, and from where it is looked at (degrees down, degrees round). */
+/** What must be in the picture, and from how high it is looked at, are js/parkMap.js VIEW: the walk up to it in the town ends on the same look. Here: where the sun is, and how much of the place it lights. */
 const VIEW = {
-    hoop: { pts: [[-6.4, -4.4, 0], [6.4, -4.4, 0], [-6.4, 10.6, 0], [6.4, 10.6, 0], [0, 9, 300], [-6, 9, 110], [6, 9, 110]], down: 41, fov: 30, sun: [0.5, 0.78, 0.6], box: [[-1100, -60, -1120], [1100, 520, 700]] },
-    field: { pts: [[-8.7, -5.3, 0], [8.7, -5.3, 0], [-8.7, 5.3, 0], [8.7, 5.3, 0], [-7, 5, 115], [7, 5, 115]], down: 54, fov: 28, sun: [0.5, 0.86, 0.5], box: [[-1250, -60, -1000], [1250, 560, 620]] },
+    hoop: { sun: [0.5, 0.78, 0.6], box: [[-1100, -60, -1120], [1100, 520, 700]] },
+    field: { sun: [0.5, 0.86, 0.5], box: [[-1250, -60, -1000], [1250, 560, 620]] },
+    key: { sun: [0.5, 0.78, 0.6], box: [[-1100, -60, -1120], [1100, 520, 700]] },
+    pace: { sun: [0.4, 0.8, 0.62], box: [[-620, -60, -700], [1900, 560, 460]] },
 };
 
 export async function openPark(canvas, g, o = {}) {
-    const V = VIEW[g], rest = o.rest || (() => new Promise((r) => setTimeout(r, 0))), S0 = makeStage(T, canvas, { shadows: false }), ren = S0.renderer, scene = new T.Scene(), world = new T.Group(), ends = []; scene.add(world);
+    const V = { ...LOOK[g], ...VIEW[g] }, rest = o.rest || (() => new Promise((r) => setTimeout(r, 0))), S0 = makeStage(T, canvas, { shadows: false }), ren = S0.renderer, scene = new T.Scene(), world = new T.Group(), ends = []; scene.add(world);
     let dead = false, W = 2, H = 2, dpr = 1, free = null, lost = false; const cam = new T.PerspectiveCamera(V.fov, 1, 20, 24000), kids = new Set();
     const onLost = (e) => { e.preventDefault(); lost = true; if (o.lost) o.lost(); }; canvas.addEventListener("webglcontextlost", onLost); ends.push(() => canvas.removeEventListener("webglcontextlost", onLost));
     const end = () => { if (dead) return; dead = true; kids.forEach((k) => k.end()); ends.reverse().forEach((f) => { try { f(); } catch (e) { /* already gone */ } }); try { ren.dispose(); const x = ren.getContext().getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch (e) { /* ok */ } };
@@ -49,7 +52,7 @@ export async function openPark(canvas, g, o = {}) {
         const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /* the pictures on the signs and the floor */
         try { await Promise.race([Promise.all(['800 40px "Bricolage Grotesque"'].map((f) => document.fonts.load(f, "A"))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* the page's other letters will do */ }
-        const names = sheet(1024), pics = art(g, names); while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
+        const names = sheet(1024), pics = g === "pace" ? await Promise.all([import("./parkCourts.js?v=5"), import("./townKit.js?v=3")]).then(([C, K]) => ({ steps: C.COURTS.track, uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0 })) : art(g, names); while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
         const put = (k, to) => { const out = [], s = k.b.solid(), l = k.b.lamp(); if (s) out.push(S.mesh(s, S.solid)); if (l) out.push(S.mesh(l, S.lamp)); if (k.faces.length) out.push(S.mesh(G.merge(k.faces), signs)); if (k.flags.length) out.push(S.mesh(G.merge(k.flags), S.flag)); out.forEach((x) => to.add(x)); return out; };
         const K = place(g, pics); await rest(); put(K, world); await rest();
         const plants = await createPlants(T, { spots: K.plants.map(([kind, x, z, h], i) => ({ kind, x, y: 0, z, h, turn: i * 2.4, hue: (i * 0.37) % 1, door: false })), air: A, look: { AIR, SUNNY }, quality: "medium", calm: true }); world.add(plants.group); ends.push(() => plants.dispose());
@@ -69,9 +72,11 @@ export async function openPark(canvas, g, o = {}) {
                 pose(n, t = 0) { b.set(poseOf(n, t), 1.2 + t); return me; }, show(on) { b.mesh.visible = s.visible = !!on; return me; }, end() { if (!kids.delete(me)) return; b.dispose(); world.remove(s); } }; me.pose("stand"); kids.add(me); return me;
         }
 
+        /** The light lights the track around it. */
+        const halo = () => { const x = document.createElement("canvas"); x.width = x.height = 64; const c = x.getContext("2d"), q = c.createRadialGradient(32, 32, 3, 32, 32, 32); q.addColorStop(0, "rgba(255,240,170,1)"); q.addColorStop(0.35, "rgba(255,214,96,.75)"); q.addColorStop(1, "rgba(255,196,60,0)"); c.fillStyle = q; c.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(x), m = new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }); t.colorSpace = T.SRGBColorSpace; ends.push(() => { t.dispose(); m.dispose(); }); return m; };
         /* ---------- the ball and the marks ---------- */
-        const bm = S.mesh(bag().put("smooth", ...ballOf(g)).solid(), S.solid), bs = shade(17); bm.visible = bs.visible = false; bm.frustumCulled = false; world.add(bm);
-        const ball = (p, roll = 0) => { bm.visible = bs.visible = !!p; if (!p) return; const [x, z] = at(g, p); bm.position.set(x, p[2] + 1, z); bm.rotation.set(-roll, roll * 0.35, 0); bs.position.x = x + p[2] * 0.12; bs.position.z = z - p[2] * 0.08; const r = 17 + p[2] * 0.03; bs.scale.set(r, 1, r); };
+        const bm = g === "pace" ? S.mesh(bag().put("lamp", ...ballOf(g)).lamp(), S.lamp) : S.mesh(bag().put("smooth", ...ballOf(g)).solid(), S.solid), bs = shade(17); if (g === "pace") bs.material = halo(); bm.visible = bs.visible = false; bm.frustumCulled = false; world.add(bm);
+        const ball = (p, roll = 0) => { bm.visible = bs.visible = !!p; if (!p) return; const [x, z] = at(g, p); bm.position.set(x, p[2] + 1, z); bm.rotation.set(-roll, roll * 0.35, 0); bs.position.x = x + p[2] * 0.12; bs.position.z = z - p[2] * 0.08; const r = g === "pace" ? 62 : 17 + p[2] * 0.03; bs.scale.set(r, 1, r); };
         let drawn = []; const marks = (list) => { drawn.forEach((x) => { world.remove(x); x.geometry.dispose(); }); drawn = list && list.length ? put(lines(g, list), world) : []; };
 
         /* ---------- the camera: everything in VIEW fits the free part of the page ---------- */

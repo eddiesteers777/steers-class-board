@@ -63,6 +63,7 @@
 .cb-deck{position:relative;margin:0 3px;padding:0 11px 5px 5px;display:flex;align-items:center;justify-content:space-between;gap:4px;border-top:3px solid color-mix(in srgb,var(--c) 60%,#fff);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 48%,transparent),transparent 40%),repeating-radial-gradient(ellipse 34px 20px at 32px 62%,color-mix(in srgb,var(--c) 40%,#0A1230) 0 7%,color-mix(in srgb,var(--c) 14%,#0A1230) 9% 46%,color-mix(in srgb,var(--c) 40%,#0A1230) 48%);box-shadow:inset 0 -7px 0 color-mix(in srgb,var(--c) 34%,#050B1F),inset 0 -8px 0 color-mix(in srgb,var(--c) 70%,#fff)}
 .cb-deck>svg{height:52px;width:auto;flex:0 1 auto;min-width:0;overflow:visible;stroke:none}
 .ar-lobby .cb-play{flex:none;min-width:74px;font-size:1rem;padding:4px 13px}
+.ar-lobby .cb-play:disabled{background:#2A3A66;border-color:#4A5C8C;color:#DCE6F5;cursor:default;opacity:1;box-shadow:none}.ar-cab.shut .cb-tube{cursor:default;filter:saturate(.45) brightness(.6)}
 /* the front: two lit slots, and the best so far */
 .cb-front{margin:0 var(--n);padding:0 12px 3px;display:flex;align-items:center;gap:10px;font-size:.82rem}
 .cb-slots{display:flex;gap:4px;flex:none;padding:4px;border-radius:4px;background:#02050F;box-shadow:0 0 0 1px rgba(185,211,238,.24)}.cb-slots i{width:13px;height:19px;border-radius:2px;background:linear-gradient(90deg,transparent 42%,#02050F 42% 58%,transparent 58%),radial-gradient(color-mix(in srgb,var(--c) 40%,#fff),var(--c))}
