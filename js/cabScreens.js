@@ -11,7 +11,7 @@
 ========================================== */
 import { paint as A } from "./hallArt.js?v=9";
 import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=7";
-import { CABS } from "./cabCard.js?v=11";
+import { CABS } from "./cabCard.js?v=13";
 
 const { mix, fade, rr, poly, dot, seg, flag, INK, NAVY, CREAM, AMBER } = A, { px, big, say, thin, soft, sparks, pin, flat, pal, page, clear, c01, ease, back } = K, { floor, round, min, max, sin, cos, abs, PI } = Math;
 const PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
@@ -187,8 +187,8 @@ function field(c) {
     const LEN = 3.4, S = ASKED.field, OX = 104, OY = 64, Q = 12, at = ([x, y]) => [OX + x * Q, OY - y * Q], runner = (g, [x, y], k, up) => { px(g, x - 3, y - 9 - up, 6, 5, "#C98D62"); px(g, x - 4, y - 5 - up, 8, 6, k); px(g, x - 3, y + 1 - up, 2, 3, "#fff"); px(g, x + 1, y + 1 - up, 2, 3, "#fff"); };
     return K.show(c, ["SET THE", "PLAY"], (g, x, y, u) => { const k = c01(((u * 0.7) % 1) * 1.6); px(g, x - 34, y + 13, 68, 3, "#3F8A46"); px(g, x, y - 12, 1, 26, "#DCEBFF"); runner(g, [x - 22, y + 8], AMBER, 0); runner(g, [x - 22 + 44 * k, y + 8], "#7FAEDD", abs(sin(k * 14)) * 3); }, (g, u) => {
         const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], k = c01((v - 1.1) / 0.8), ok = v - 1.9, a = at(s.p), b = at(s.t); px(g, 0, 0, W, H, "#0B1C44"); for (let i = 0; i < 8; i++) px(g, OX - 48 + i * Q, OY - 48, Q, 96, i % 2 ? "#3F8A46" : "#357A3D"); for (let i = -4; i <= 4; i++) { px(g, OX + i * Q, OY - 48, 1, 97, i ? "#5AA25F" : "#FFE3A3"); px(g, OX - 48, OY + i * Q, 97, 1, i ? "#5AA25F" : "#FFE3A3"); }
-        s.q.forEach((t, i) => big(g, t, 3, 14 + i * 14, 1, i ? LEMON : WHITE, 0, t.length > 5 ? 0 : 1)); px(g, a[0] - 2, a[1] - 2, 5, 5, AMBER); if (ok > 0) { for (let i = 1; i < 8; i++) px(g, a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8, 2, 2, "#fff"); px(g, b[0] - 3, b[1] - 3, 7, 7, SKY); sparks(g, b[0], b[1], ok, AMBER, 12, 20); }
-        runner(g, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], AMBER, k > 0 && k < 1 ? abs(sin(k * 16)) * 3 : 0); big(g, "(" + s.p + ")", 3, 62, 1, CLOUD, 0, 0); if (ok > 0) { big(g, "(" + s.t + ")", 3, 78, 1, MINT, 0, 0); if (ok > 0.2) big(g, "GOAL!", 3, 100, 1, MINT, 0, 1); }
+        s.q.forEach((t, i) => big(g, t, 3, 14 + i * 14, 1, i ? LEMON : WHITE, 0, 1)); px(g, a[0] - 2, a[1] - 2, 5, 5, AMBER); if (ok > 0) { for (let i = 1; i < 8; i++) px(g, a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8, 2, 2, "#fff"); px(g, b[0] - 3, b[1] - 3, 7, 7, SKY); sparks(g, b[0], b[1], ok, AMBER, 12, 20); }
+        runner(g, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], AMBER, k > 0 && k < 1 ? abs(sin(k * 16)) * 3 : 0); big(g, "(" + s.p + ")", 3, 62, 1, CLOUD, 0, 1); if (ok > 0) { big(g, "(" + s.t + ")", 3, 78, 1, MINT, 0, 1); if (ok > 0.2) big(g, "GOAL!", 3, 100, 1, MINT, 0, 1); }
     }, LEN * 4, 2.4);
 }
 export const SHOWS = { ...MAKERS, hoop, field, climb, signal, slip, mast, glass, stead, cove };

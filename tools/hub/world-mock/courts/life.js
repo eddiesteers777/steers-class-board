@@ -1,6 +1,6 @@
 /* Mock-up only (Dec 24 2026): students playing on the four new places, made-up first names, the site's own characters (js/buddy.js). What they hold sits in their hands: the hand's place comes from the pose itself. */
 import * as G from "/js/shape3d.js?v=2";
-import * as Buddy from "/js/buddy.js?v=2";
+import * as Buddy from "/js/buddy.js?v=3";
 import { kit } from "../town/bits.js";
 import { onSand, onTennis, onDiamond, onTrack, BASEBALL } from "./plan.js";
 import { volleyBall, tennisBall, baseBall, racket, bat, mitt } from "./courts.js";

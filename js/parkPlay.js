@@ -10,7 +10,7 @@
    mountPark(U, m) -> { el, state(), view(), stop() }. U and m: js/soloPage.js. Nothing here saves to the network: S is kept on this Chromebook (U.store), and U.answered() hands each first
    try to the Arcade, whose one save carries it.
 ========================================== */
-import * as R from "./parkMath.js?v=2";
+import * as R from "./parkMath.js?v=4";
 import * as Buddy from "./buddy.js?v=2";
 import { can } from "./char3d.js?v=4";
 import { calm } from "./playKit.js?v=3";
@@ -62,7 +62,7 @@ export function mountPark(U, m) {
     async function open(flat) {
         const c = canvas = el("canvas", "pkcanvas"); c.tabIndex = g === "field" ? 0 : -1; if (g === "field") { c.setAttribute("role", "application"); c.setAttribute("aria-label", "The field. Arrow keys move the marker, Enter sends the runner there."); field(c); } else c.setAttribute("aria-hidden", "true"); view.querySelectorAll("canvas").forEach((x) => x.remove()); view.prepend(c);
         const lost = () => { if (dead || shut) return; const x = stage; stage = null; people.clear(); if (x) try { x.end(); } catch (e) { /* gone */ } turn++; jobs.clear(); open(true); };
-        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=2"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=2"); s = X.openPark(c, g); }
+        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=4"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=4"); s = X.openPark(c, g); }
         if (dead) { if (s) s.end(); return; } stage = s; root_.classList.remove("wait"); root_.classList.toggle("flat", s.kind === "2d"); fit(); ticks(); set();
     }
 
@@ -105,7 +105,7 @@ export function mountPark(U, m) {
     }
     let x0 = [], bad0 = -1, fixed = []; const clean = (v) => { let s = String(v).replace(/[rRsSqQ]/g, "√").replace(/-/g, "−").replace(/[^\d.√−]/g, ""); if (s.lastIndexOf("−") > 0) s = s[0] + s.slice(1).replace(/−/g, ""); const i = s.indexOf("√"); if (i >= 0) s = s.slice(0, i + 1) + s.slice(i + 1).replace(/√/g, ""); return s.slice(0, 9); };
     const focusIn = () => { if (!root_.isConnected || (matchMedia && matchMedia("(pointer: coarse)").matches && g === "hoop")) return; try { (g === "hoop" ? boxes.find((b) => !b.value) || boxes[0] : canvas).focus({ preventScroll: true }); } catch (e) { /* ok */ } };
-    function paper(off) { const on = !off && work.hidden; work.hidden = !on; if (on) { if (!work.firstChild) { const h = el("div", "wbpaper ppaper"); h.id = "padhost"; h.append(el("p", "ptag", "Work it out here. Nobody grades this.")); work.append(h, btn("pbtn ghost pkpadx", "Back to the court", () => paper())); U.pad.mount(h); } } const b = card.querySelector(".pkpadb"); if (b) { b.textContent = on ? "Back to the court" : "Work it out"; b.setAttribute("aria-expanded", String(on)); } }
+    function paper(off) { const on = !off && work.hidden; work.hidden = !on; if (on) { if (!work.firstChild) { const h = el("div", "wbpaper ppaper"); h.id = "padhost"; h.append(el("p", "ptag", "Work it out here. Nobody grades this.")); work.append(h); U.pad.mount(h); } } const b = card.querySelector(".pkpadb"); if (b) { b.textContent = on ? "Back to the court" : "Work it out"; b.setAttribute("aria-expanded", String(on)); } }
 
     /* ---------- the field: send the runners ---------- */
     function tiles() { const f = card.querySelector("#pktiles"); if (!f) return; [...f.children].forEach((b, i) => { b.classList.toggle("on", i === sel); b.classList.toggle("set", !!placed[i]); b.setAttribute("aria-pressed", String(i === sel)); b.lastChild.textContent = t.names[i] + "′ " + (placed[i] ? R.pt(placed[i]) : "(  ,  )"); }); const go = card.querySelector(".pkgo"); if (go) go.classList.toggle("off", placed.some((p) => !p)); }
@@ -155,7 +155,12 @@ export function mountPark(U, m) {
     /** After the shot: the corner it was worked out from. all: with its lengths (only once the answer is known). */
     function triangle(from, all) {
         const M = [], leg = (P, Q, i, lens) => { const C = t.fly ? [P[0], Q[1]] : [Q[0], P[1]]; M.push({ k: all ? "line" : "dash", a: P, b: C, c: WHITE, w: 9 }, { k: all ? "line" : "dash", a: C, b: Q, c: WHITE, w: 9 }, { k: "dash", a: P, b: Q, c: AMB, w: 10 }, { k: "corner", a: C, b: P, d: Q, c: WHITE }); if (all) { const [ax, up, c] = lens, h = mid(P[1] === C[1] ? P : Q, C), v = mid(P[0] === C[0] ? P : Q, C); tag("leg a" + i, ax + " m", h, { cls: "leg", dy: 15 }); tag("leg b" + i, up + " m", v, { cls: "leg", dx: (C[0] >= (P[0] + Q[0]) / 2 ? 1 : -1) * 30 }); tag("leg c" + i, c + " m", mid(P, Q), { cls: "hyp" }); } };
-        if (t.via) { const s = t.parts, [p, k, h] = [t.from, t.via, t.to]; leg(p, k, 0, [Math.abs(p[0] - k[0]), Math.abs(p[1] - k[1]), s[0]]); leg(k, h, 1, [Math.abs(k[0] - h[0]), Math.abs(k[1] - h[1]), s[1]]); } else if (Math.abs(from[1] - t.to[1]) > 0.2 && from[1] < t.to[1] + 20) leg(from, t.to, 0, t.fly ? [t.legs[0], root(Math.round(t.legs[1] ** 2)), t.fly] : [t.legs[0], t.legs[1], root(t.s || t.n * t.n)]); stage.marks(M);
+        if (t.via) { const s = t.parts, [p, k, h] = [t.from, t.via, t.to]; leg(p, k, 0, [Math.abs(p[0] - k[0]), Math.abs(p[1] - k[1]), s[0]]); leg(k, h, 1, [Math.abs(k[0] - h[0]), Math.abs(k[1] - h[1]), s[1]]); } else if (Math.abs(from[1] - t.to[1]) > 0.2 && from[1] < t.to[1] + 20) leg(from, t.to, 0, t.fly ? [t.legs[0], root(Math.round(t.legs[1] ** 2)), t.fly] : [t.legs[0], t.legs[1], root(t.s || t.n * t.n)]); stage.marks(M); if (all) apart();
+    }
+    /** A side's length never sits on somebody's name: it slides away from it, the way it already leans. */
+    function apart() {
+        const box = (q) => { const [x, y] = q.head ? stage.head(q.p) : stage.project(q.p, q.h), w = (q.e.offsetWidth || 50) / 2 + 3, h = (q.e.offsetHeight || 26) / 2 + 2; return [x + q.dx - w, y + q.dy - h, x + q.dx + w, y + q.dy + h]; }, hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], all = [...label.entries()].filter(([k]) => !/^tick/.test(k)), still = all.filter(([k]) => !/^leg/.test(k)).map(([, q]) => box(q));
+        for (const [k, q] of all.filter(([x]) => /^leg/.test(x)).sort()) { const d0 = [q.dx, q.dy], ways = /^leg a/.test(k) ? [[0, 1], [0, -1], [1, 0], [-1, 0]] : [[Math.sign(q.dx) || 1, 0], [-(Math.sign(q.dx) || 1), 0], [0, -1], [0, 1]]; let ok = !still.some((b) => hit(box(q), b)); for (let i = 1; i <= 9 && !ok; i++) for (const [x, y] of ways) { q.dx = d0[0] + x * i * 12; q.dy = d0[1] + y * i * 12; if (!still.some((b) => hit(box(q), b))) { ok = true; break; } } if (!ok) [q.dx, q.dy] = d0; still.push(box(q)); }
     }
     /** The second miss: this is how far it was. */
     async function showShot(me, mate) { untag(/^land/); stage.ball(null); if (t.fly) { await jogTo(me, me.spot, t.from); tag("you", youAt(t.from), t.from, { head: 1, cls: "you" }); me.at(t.from, t.to); } me.pose("stand"); if (mate) mate.pose("catch"); triangle(t.from, true); stage.ball([...near(t.from, t.via || t.to, 0.22), 62]); draw(); await wait(300); }

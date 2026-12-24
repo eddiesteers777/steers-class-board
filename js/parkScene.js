@@ -19,7 +19,7 @@ import { makeLight, heaven3, AIR, SUNNY } from "./coastLight.js?v=2";
 import { skins, bag } from "./coastSkin.js?v=2";
 import { createPlants } from "./outsidePlants.js?v=2";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=2";
+import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=4";
 
 /* ---------- poses ---------- */
 const pose = (d) => Object.assign(Buddy.poseAt("", 0, 1.2), d);
