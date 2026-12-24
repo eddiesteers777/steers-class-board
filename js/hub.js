@@ -694,7 +694,7 @@ function walkCard(open) {
     row.append(go, list); t.append(row); if (S.mpMsg) { const m = el("p", "hb-walkmsg", S.mpMsg); m.setAttribute("role", "status"); t.append(m); }
     c.append(t); return c;
 }
-const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=5"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
+const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=6"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
 const loadMyPath = () => Promise.all([import("./pathPage.js?v=22"), pathCss()]);
 /** flat: as a list. over: the ferry's crossing that is on (js/crossing.js): they come in on it. */
 async function openMyPath(flat, over) {
