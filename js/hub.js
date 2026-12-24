@@ -672,7 +672,7 @@ const canWalk = () => S.mp === true && !!blueprintFor(S.cls);
 function walkCard(open) {
     const c = el("section", "hb-walk"), t = el("div", "hb-walkt"), lit = Object.values(arcade().path.lamps()).reduce((n, x) => n + x, 0), row = el("div", "hb-walkb");
     t.append(el("h2", null, "Walk your path"), el("p", null, lit ? "Your lighthouse is up and " + lit + (lit === 1 ? " lamp is" : " lamps are") + " lit. Every island is one skill for the ACAP." : "Your own lighthouse and a sea of islands. Every island is one skill for the ACAP, and you light it up."));
-    const go = btn("pbtn go hb-walkgo", null, () => (extrasOpen() ? openMyPath(false) : nudgeHours())), list = btn("pbtn ghost hb-walklist", "See it as a list", () => (extrasOpen() ? openMyPath(true) : nudgeHours()));
+    const go = btn("pbtn go hb-walkgo", null, () => (extrasOpen() ? openMyPath(false, !S.mypath && !S.mpBusy && rides() ? cross("out") : null) : nudgeHours())), list = btn("pbtn ghost hb-walklist", "See it as a list", () => (extrasOpen() ? openMyPath(true) : nudgeHours()));
     go.append(svg(open ? "go" : "lock"), el("span", null, S.mpBusy ? "Opening…" : "Walk in")); go.disabled = list.disabled = !!S.mpBusy; if (!open) { go.classList.add("locked"); go.setAttribute("aria-disabled", "true"); list.setAttribute("aria-disabled", "true"); }
     row.append(go, list); t.append(row); if (S.mpMsg) { const m = el("p", "hb-walkmsg", S.mpMsg); m.setAttribute("role", "status"); t.append(m); }
     c.append(t); return c;

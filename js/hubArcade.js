@@ -309,13 +309,13 @@ export function makeArcade(ctx) {
     /** XP a finished round is worth, kept for the hall's tickets (what the page shows as waiting, before and after). */
     function paid(add) { const was = pendingXp(); add(); if (hall) earned += Math.max(0, pendingXp() - was); }
     const hallOk = () => { if (C3.is3d()) { const m = ls.get(HALL_REST); return !(typeof m === "number" && Date.now() - m < REST_MS); } if (!asked3d) { asked3d = true; C3.onReady(() => { if (!over && document.querySelector(".ar-lobby")) ctx.redraw(); }); } return false; };
-    async function walkAround(at, over) {   // at: the place to come back to (js/hub.js "Back to the hall"); over: the ferry's crossing that is on meanwhile (js/crossing.js)
+    async function walkAround(at, ride) {   // at: the place to come back to (js/hub.js "Back to the hall"); ride: the ferry's crossing that is on meanwhile (js/crossing.js)
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
             const css = Promise.all(["css/hall.css?v=3", "css/cabplay.css?v=1"].map((href) => new Promise((ok, no) => { if (document.querySelector('link[data-hall="' + href + '"]')) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.hall = href; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); })));   // the hall's looks, and the machine's round a game being played (js/cabPlay.js)
             const [m] = await Promise.all([import("./hallPage.js?v=25"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
-            hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "", over }, hallCtx));
+            hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "", over: ride }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
     }
     const HALL_LEFT = { "": "", lost: "The 3D stopped on this Chromebook, so here's the page. Every game is here.", slow: "The hall runs slowly on this Chromebook, so it's put away for now. Every game is on this page.", load: "The hall didn't open on this Chromebook. Every game is on this page." };
@@ -756,7 +756,7 @@ export function makeArcade(ctx) {
         /** The Arcade is off the page (school hours ended): the hall goes too. */
         shut: closeHall,
         /** Back into the hall, at the place they left it from. */
-        walk: (at, over) => walkAround(at, over), canWalk: hallOk, get walking() { return !!hall; },
+        walk: (at, ride) => walkAround(at, ride), canWalk: hallOk, get walking() { return !!hall; },
         /** Dec 23, from the main lobby: join the class game that is open now -> "" when they are in, else why not. together: in it, from the waiting page to the score. */
         async joinClass() { for (let i = 0; T.busy && i < 40; i++) await new Promise((ok) => setTimeout(ok, 100)); await tgCheck(true); return T.joined || T.armed ? "" : T.msg || "That class game just closed."; },
         /** Look now whether a class game is open. */
