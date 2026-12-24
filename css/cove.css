@@ -117,3 +117,6 @@
 @media (max-width:699px){body:has(.coveg) .ptoast{width:max-content;max-width:92vw}}   /* on a phone a message gets the whole width, so it covers less of the cove */
 
 .coveg .cvlamp.up{animation:cvhurt .45s ease-out}@keyframes cvhurt{30%{filter:brightness(1.9) saturate(1.6)}}
+body:has(.coveg) .ptoast{animation:cvtoast .3s ease-out}@keyframes cvtoast{from{opacity:0;transform:translate(-50%,-10px)}}   /* a message comes in where it stays, never off the side of a phone */
+/* a phone between waves: Start and Answer share a row, so nothing falls off the bottom */
+.coveg.slim .cvacts:has(>.cvgo:not([hidden])){display:grid;grid-template-columns:1fr 1fr}.coveg.slim .cvacts:has(>.cvgo:not([hidden]))>*{grid-column:1/-1}.coveg.slim .cvacts:has(>.cvgo:not([hidden]))>.cvgo,.coveg.slim .cvacts:has(>.cvgo:not([hidden]))>.cvask{grid-column:auto;font-size:min(.9rem,3.6vw);padding:5px 6px;gap:5px}.coveg.slim .cvacts:has(>.cvgo:not([hidden]))>.cvask .wkic,.coveg.slim .cvacts:has(>.cvgo:not([hidden]))>.cvask svg{display:none}
