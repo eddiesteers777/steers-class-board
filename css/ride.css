@@ -1,0 +1,15 @@
+
+.rd-c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rd-ui{position:absolute;inset:0;pointer-events:none;color:#fff;font-family:"Instrument Sans",system-ui,sans-serif;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.rd-card{min-width:min(420px,100%);max-width:min(620px,100%);box-sizing:border-box;background:rgba(5,15,42,.8);border:1px solid rgba(185,211,238,.35);border-radius:20px;padding:14px 22px 16px;box-shadow:0 14px 40px rgba(2,6,20,.35);backdrop-filter:blur(8px)}
+.rd-kick{font-weight:700;font-size:1rem;color:#F2B33D}
+.rd-name{font:800 1.5rem/1.2 "Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;margin:2px 0 12px;overflow-wrap:anywhere}.rd-name b{color:#FFD27A;font-weight:800;margin-right:4px}
+.rd-ui svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.rd-way{display:flex;align-items:center;gap:20px;color:#B9D3EE}.rd-line{position:relative;flex:1;height:0;border-top:2px dashed rgba(185,211,238,.5)}
+.rd-dot{position:absolute;top:-17px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:#F2B33D;color:#1B1300;display:grid;place-items:center}.rd-dot svg{width:20px;height:20px}
+.rd-note{font-weight:600;color:#E4ECF8;line-height:1.3}.rd-note:not(:empty){margin-top:14px}
+.rd-skip{pointer-events:auto;cursor:pointer;align-self:flex-end;margin-top:auto;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 24px;border-radius:18px;border:1px solid rgba(185,211,238,.45);background:rgba(5,15,42,.86);color:#fff;font:800 1.15rem/1 "Bricolage Grotesque","Instrument Sans",system-ui,sans-serif}
+.rd-skip[hidden]{display:none}.rd-skip:hover{border-color:#fff}.rd-skip:focus-visible{outline:3px solid #fff;outline-offset:3px}.rd-skip svg{color:#F2B33D}
+@media(max-width:620px){.rd-card{min-width:0;max-width:none;width:100%}.rd-name{font-size:1.25rem}}
+@media(min-width:1700px){.rd-ui{font-size:1.25rem;padding-bottom:34px}.rd-kick{font-size:1.3rem}.rd-name{font-size:2.1rem}.rd-card{min-width:560px;max-width:860px}.rd-skip{font-size:1.5rem;min-height:72px}}
+@media(max-height:480px){.rd-card{padding:10px 16px 12px}.rd-name{font-size:1.15rem;margin-bottom:8px}}
