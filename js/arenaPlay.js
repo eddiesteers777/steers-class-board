@@ -466,7 +466,7 @@ function doneCard(wrap, m) {
     if (m.fmt === "ffa" && !wait) card.append(el("p", "pbig", bt && !rd ? (m.wt.build || "Build Battle") : U.ordinal(m.rank) + " place"));
     const tiles = el("div", "ptiles"), tile = (v, l) => { const t = el("div", "ptile"); t.append(el("b", null, String(v)), el("small", null, l)); tiles.append(t); return t; };
     if (m.tm && !wait) tile(m.tm.ic + " " + U.ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.sc + " points");
-    if (rd) { tile(m.sc + " of " + RD.WORTH * rd.n, "points"); rd.s.forEach((v, i) => tile(v == null ? "–" : v, "Round " + (i + 1) + ": " + rd.l[i][0])); if (m.of) tile(m.r + " of " + m.of, "right the first time"); if (bt) tile(bt.rm + " of " + bt.of, bt.of === 1 ? "math rule true at the end" : "math rules true at the end"); if (bt && bt.s) tile("★".repeat(bt.s), bt.s === 1 ? "star from your teacher" : "stars from your teacher").classList.add("ptstars"); }
+    if (rd) { tile(m.sc, "of " + RD.WORTH * rd.n + " points"); rd.s.forEach((v, i) => tile(v == null ? "–" : v, "Round " + (i + 1) + ": " + rd.l[i][0])); if (m.of) tile(m.r + " of " + m.of, "right the first time"); if (bt) tile(bt.rm + " of " + bt.of, bt.of === 1 ? "math rule true at the end" : "math rules true at the end"); if (bt && bt.s) tile("★".repeat(bt.s), bt.s === 1 ? "star from your teacher" : "stars from your teacher").classList.add("ptstars"); }
     else tile(m.sc, m.game === "wick" ? "glow delivered" : m.game === "stead" && !m.way ? "blocks earned" : "points"); if (!bt && !rd) { tile(m.r + " of " + m.of, "right"); if (m.best) tile(m.best, "best streak"); }
     if (m.game === "drop") { tile(m.ln || 0, m.ln === 1 ? "row cleared" : "rows cleared"); if (m.ko) tile(m.ko, "KO"); }
     if (rd) { /* its tiles are up already */ }
