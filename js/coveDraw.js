@@ -26,7 +26,7 @@ const BITS = { g: ["#2FC255", "#A9F28C", "#128A3C"], r: ["#E2272C", "#FF8F7E", "
 /** Which picture: plain until two steps up a path, then its own look at each step. */
 export const lookOf = (a, b) => { const l = Math.max(a, b); return l < 2 ? "0" : (a >= b ? "a" : "b") + l; };
 const BIG = 1.26;   // how much bigger than its spot a defense is drawn
-const TURNS = { t: [32, 0.9], h: [28, 5], d: [22, 0.8], b: [37, 0] };   // how high what turns sits, and how fast it turns when nothing is happening
+const TURNS = { t: [35, 0.9], h: [28, 5], d: [24, 0.8], b: [37, 0] };   // how high what turns sits, and how fast it turns when nothing is happening
 const stand = (t, l) => THINGS[t + "-stand" + (l < 3 ? 0 : l)];
 const put = (g, img, a, x, y, z = 1, flip = false, turn = 0) => { const k = z / a[6]; g.save(); g.translate(x, y); if (turn) g.rotate(turn); g.scale(flip ? -k : k, k); g.drawImage(img, a[0], a[1], a[2], a[3], -a[4], -a[5], a[2], a[3]); g.restore(); };
 /** Draw one: st { aim: which way it points, or null; kick: 1 the moment it fires, then down to 0; turn: how far what turns has turned }. */
@@ -38,7 +38,7 @@ function gun(g, A, t, a, b, x, y, z, st) {
     }
     const s = TURNS[t]; if (!s) { put(g, A.things, THINGS[t + look], x, y + (t === "r" ? kk * 2 * z : 0), z * (t === "r" ? 1 - kk * 0.03 : 1)); return; }
     const k = l < 3 ? 1 : l === 3 ? 1.05 : 1.12, h = s[0] * k * z, T = THINGS[t + look + "-turn"]; put(g, A.things, stand(t, l), x, y, z);
-    if (t === "b") { const top = 8 * z; g.save(); g.translate(x, y - h - top * 0.55); g.rotate(Math.sin(st.turn * 9) * 0.34 * kk); put(g, A.things, T, 0, top * 1.35, z * 0.9); g.restore(); } else put(g, A.things, T, x, y - h, z * (t === "h" ? 0.92 : t === "d" ? 0.8 : 1), false, st.turn);
+    if (t === "b") { const top = 8 * z; g.save(); g.translate(x, y - h - top * 0.55); g.rotate(Math.sin(st.turn * 9) * 0.34 * kk); put(g, A.things, T, 0, top * 1.6, z * 1.08); g.restore(); } else put(g, A.things, T, x, y - h, z * (t === "h" ? 0.96 : t === "d" ? 0.98 : 1.24), false, st.turn);
 }
 /** A defense's picture on a canvas of its own (the buttons). */
 export function icon(kind, a, b, px, A) { const c = document.createElement("canvas"), k = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1); c.width = c.height = Math.round(px * k); c.style.width = c.style.height = px + "px"; const g = c.getContext("2d"), z = (c.width / 76) * (Math.max(a, b) > 2 ? 0.92 : 1); g.imageSmoothingQuality = "high"; gun(g, A, kind, a, b, c.width / 2, c.height * 0.76, z, { aim: -0.4, kick: 0, turn: 0.2 }); return c; }
@@ -81,7 +81,7 @@ export function makeField(cv) {
             if (e.k === "pop") {
                 if (e.kind === "grand") { spray(e.x, e.y, 46, BITS[c].concat("#FFD93B", "#FFFFFF"), 330, { size: 8, life: 1.1 }); ring(e.x, e.y, 130, "#FFF3C4", 12, 1.6); flashes.push({ x: e.x, y: e.y, r: 110, t: 0, c: "255,240,190" }); shake = calm() ? 0 : 1; word(e.x, e.y - 34, "BOOM!", "#FFE36A", 34); }
                 else { const r = RAD[e.z]; spray(e.x, e.y, 6 + e.z * 2, BITS[c], 130 + r * 3, { size: 3 + r * 0.14 }); ring(e.x, e.y, r * 1.7, "#FFFFFF", 4, 4.4); flashes.push({ x: e.x, y: e.y, r: r * 1.5, t: 0, c: "255,255,255", v: 6 }); }
-                if (loud && e.co) word(e.x, e.y - 12, "+" + e.co, "#FFD95A", 14);
+                if (loud && e.co && (e.co > 2 || words.length < 4)) word(e.x, e.y - 12, "+" + e.co, "#FFD95A", 14);
             } else if (e.k === "layer") { spray(e.x, e.y, 5, BITS[c], 120, { size: 4, life: 0.4 }); ring(e.x, e.y, RAD[e.z] * 1.3, BITS[c][1], 3, 4.5); }
             else if (e.k === "rip") spray(e.x, e.y, 4, ["#D9B577", "#C98A4B", "#FFF4DF"], 110, { size: 6, life: 0.5, k: 1 });
             else if (e.k === "flip") { ring(e.x, e.y, 34, "#FFFFFF", 4, 3); word(e.x, e.y - 20, "Flip!", "#FFFFFF", 15); }
@@ -104,7 +104,7 @@ export function makeField(cv) {
     /** How far up each path, in small lights on the front of its stand: gold for the first, blue for the second. */
     function pips(g, [t, x, y, a, b]) { const n = a + b; if (!n) return; for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * 7; g.fillStyle = "rgba(5,16,48,.85)"; g.beginPath(); g.arc(X, y + 23, 3.8, 0, TAU); g.fill(); g.fillStyle = i < a ? "#FFD24A" : "#6FD0FF"; g.beginPath(); g.arc(X, y + 23, 2.5, 0, TAU); g.fill(); } }
     function fly(g, c, t) {
-        const r = radOf(c), bob = Math.sin(t * 2.6 + c.id * 1.7) * 1.8, x = c.x + Math.sin(t * 1.9 + c.id) * 1.2, y = c.y + bob, hit = clamp(1 - (F.simT - c.hit) * 7, 0, 1), kind = skinOf(c), grand = c.k === "grand", cold = c.slow < 1;
+        const r = radOf(c), bob = Math.sin(t * 2.6 + c.id * 1.7) * 1.8, x = c.x + Math.sin(t * 1.9 + c.id) * 1.2, y = Math.max(c.y + bob, c.k === "grand" ? 74 - (F.oy / F.k) : -99), hit = clamp(1 - (F.simT - c.hit) * 7, 0, 1), kind = skinOf(c), grand = c.k === "grand", cold = c.slow < 1;
         if (kind !== "race" && !grand) { g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 1.2; g.beginPath(); const s = Math.sin(t * 3 + c.id) * 3; g.moveTo(x, y + r * 1.2); g.quadraticCurveTo(x + s, y + r * 1.2 + 7, x - s * 0.6, y + r * 1.2 + 14); g.stroke(); }
         balloon(g, A, kind, c.v, x, y, r, 1 + hit * 0.16, 1 - hit * 0.12);
         if (c.ice > 0) { g.fillStyle = "rgba(190,238,255,.55)"; g.strokeStyle = "rgba(255,255,255,.95)"; g.lineWidth = 2; g.beginPath(); if (g.roundRect) g.roundRect(x - r * 1.12, y - r * 1.25, r * 2.24, r * 2.6, 6); else g.rect(x - r * 1.12, y - r * 1.25, r * 2.24, r * 2.6); g.fill(); g.stroke(); }

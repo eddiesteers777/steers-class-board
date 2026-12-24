@@ -20,6 +20,7 @@
 .coveg .wkhint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 24px);width:max-content;box-sizing:border-box;background:color-mix(in srgb,var(--navy,#081B45) 86%,transparent)}
 .cvsign{position:absolute;left:50%;top:14%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:12px 28px 14px;border-radius:20px;background:color-mix(in srgb,var(--navy,#081B45) 86%,transparent);border:1px solid var(--ln);box-shadow:0 12px 34px rgba(3,9,28,.45),inset 0 1px 0 rgba(255,255,255,.16);pointer-events:none;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box}
 .cvsign b{font-family:var(--display,inherit);font-size:1.9rem;font-weight:800;line-height:1.1;color:#FFE3A3}.cvsign span{font-size:1.05rem}
+.cvsign canvas{position:static!important;grid-row:1/3}.cvsign:has(canvas){display:grid;grid-template-columns:auto auto;column-gap:14px;text-align:left;align-items:center;justify-items:start;top:10px;padding:6px 22px 8px 12px}.cvsign:has(canvas) b{align-self:end;font-size:1.4rem}.cvsign:has(canvas) span{align-self:start}
 .cvsign.in{animation:cvsign .35s ease-out}@keyframes cvsign{from{opacity:0;transform:translate(-50%,-14px)}}
 /* the tray: what is coming, the towers or the one they tapped, and what to press */
 .cvtray{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:0;border-radius:20px;background:color-mix(in srgb,var(--navy,#081B45) 62%,transparent)}
@@ -27,11 +28,11 @@
 .cvnext{flex:none}.cvnums{display:flex;flex-wrap:wrap;gap:2px 6px;margin-top:4px;min-height:46px;align-content:flex-start;max-height:94px;overflow:hidden}
 .cvchipb{display:inline-flex;align-items:center;gap:1px;padding-right:4px}.cvchipb canvas{display:block}.cvchipb small{font-size:.92rem;font-weight:800;color:var(--on,#F4F7FB)}
 .cvshop{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:8px}
-.cvbuy{appearance:none;min-width:0;min-height:0;max-height:112px;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr 1fr;column-gap:6px;align-items:center;text-align:left;border-radius:16px;border:2px solid color-mix(in srgb,var(--c) 55%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 34%,rgba(255,255,255,.06)),color-mix(in srgb,var(--c) 12%,rgba(255,255,255,.04)));color:var(--on,#F4F7FB);font:inherit;padding:2px 6px 2px 2px;cursor:pointer;touch-action:none}
+.cvbuy{appearance:none;min-width:0;min-height:0;max-height:112px;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr 1fr;column-gap:4px;align-items:center;text-align:left;border-radius:16px;border:2px solid color-mix(in srgb,var(--c) 55%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 34%,rgba(255,255,255,.06)),color-mix(in srgb,var(--c) 12%,rgba(255,255,255,.04)));color:var(--on,#F4F7FB);font:inherit;padding:2px 4px 2px 1px;cursor:pointer;touch-action:none}
 .cvbuy:hover{background:color-mix(in srgb,var(--c) 42%,rgba(255,255,255,.06))}
 .cvbuy.on{border-color:var(--amber,#F2B33D);background:color-mix(in srgb,var(--amber,#F2B33D) 28%,transparent)}
-.cvbuy b{font-size:.98rem;line-height:1.08;align-self:end}
-.cvpic{grid-row:1/3;width:70px;height:70px;display:grid;place-items:center}.cvpic canvas{width:100%!important;height:100%!important}
+.cvbuy b{font-size:.95rem;line-height:1.08;align-self:end}
+.cvpic{grid-row:1/3;width:62px;height:62px;display:grid;place-items:center}.cvpic canvas{width:100%!important;height:100%!important}
 .cvcost{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:1.05rem;color:var(--amber,#F2B33D);font-variant-numeric:tabular-nums;align-self:start}.cvcost i{font-style:normal}
 .cvbuy.short{background:rgba(255,255,255,.05);border-color:color-mix(in srgb,var(--c) 28%,transparent)}.cvbuy.short .cvpic{opacity:.78}.cvbuy.short .cvcost,.cvup.short .cvcost{color:color-mix(in srgb,var(--light,#B9D3EE) 80%,transparent)}
 .cvinfo{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:auto}
