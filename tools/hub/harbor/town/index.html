@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anchor Harbor town walk</title>
+<meta name="claude:search" content="A 3D walk around the town square of Anchor Harbor: the Main Lobby with its clock tower, the Arcade, the Wardrobe, a seaside walk and a lighthouse out at sea. Tap a place or a spot on the ground to walk there, drag to look around, or use the arrow keys. A trial page for the town, before it joins the Student hub.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{--nv:#081B45;--am:#F2B33D;--lt:#B9D3EE;--glass:rgba(8,27,69,.72);--line:rgba(185,211,238,.28)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--nv);color:#F4F7FB;font:16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;outline:none}
+.pane{background:var(--glass);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(10px)}
+#top{position:fixed;top:12px;left:12px;padding:10px 16px;max-width:min(420px,calc(100% - 84px))}
+#top h1{margin:0;font:800 20px/1.15 "Bricolage Grotesque",system-ui,sans-serif}
+#top p{margin:3px 0 0;font-size:14px;color:var(--lt)}
+#go{position:fixed;left:50%;bottom:14px;translate:-50% 0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:max-content;max-width:calc(100% - 24px);padding:8px}
+button,select{font:600 15px/1 "Instrument Sans",system-ui,sans-serif;color:#F4F7FB;background:rgba(255,255,255,.09);border:1px solid var(--line);border-radius:11px;min-height:44px;padding:0 15px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.17)}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+button.main{background:var(--am);border-color:var(--am);color:var(--nv)}
+#skip{position:fixed;left:50%;bottom:92px;translate:-50% 0}[hidden]{display:none!important}
+details{position:fixed;top:12px;right:12px}summary{list-style:none;cursor:pointer;width:46px;height:46px;display:grid;place-items:center}summary::-webkit-details-marker{display:none}
+details[open] summary{border-radius:16px 16px 0 0}
+#set{position:absolute;right:0;top:54px;width:264px;padding:14px;display:grid;gap:11px}#set label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}#set input{width:22px;height:22px;accent-color:var(--am)}#set select{min-height:40px;background:#12295C}
+#cost{margin:0;font-size:14px;color:var(--lt);border-top:1px solid var(--line);padding-top:10px}
+#wait{position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:linear-gradient(#0E2A5E,#081B45);transition:opacity .5s}#wait b{font:800 30px/1.1 "Bricolage Grotesque",system-ui,sans-serif}#wait i{display:block;width:220px;height:6px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden;margin:auto}#wait i::after{content:"";display:block;height:100%;width:var(--k,4%);background:var(--am);transition:width .3s}
+@media(max-width:600px){#go{gap:6px;padding:7px}#go button{padding:0 11px;font-size:14px}#skip{bottom:122px}#top p{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="see" tabindex="0" aria-label="The town square. Arrow keys walk, drag to look around, tap the ground to walk there."></canvas>
+<div id="top" class="pane"><h1>Anchor Harbor</h1><p id="say">Tap the ground or a place to walk there. Drag to look around.</p></div>
+<details id="more"><summary class="pane" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></summary>
+<div id="set" class="pane">
+<label for="rank">Detail <select id="rank"><option value="0">High</option><option value="1" selected>Medium</option><option value="2">Low</option></select></label>
+<label for="live">Class is live now <input id="live" type="checkbox" checked></label>
+<label for="shut">Wardrobe closed <input id="shut" type="checkbox"></label>
+<label for="calm">Less motion <input id="calm" type="checkbox"></label>
+<p id="cost"></p></div></details>
+<button id="skip" class="main" hidden>Skip</button>
+<nav id="go" class="pane" aria-label="Walk to"></nav>
+<div id="wait"><b>Anchor Harbor</b><i id="bar"></i><span id="told">Opening the town</span></div>
+<script type="module" src="walk.js"></script>
+</body>
+</html>

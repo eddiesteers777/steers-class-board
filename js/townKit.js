@@ -71,8 +71,8 @@ export function lampPost(k, x, z, y0 = 0, s = 1) {
 }
 /** A park bench facing +z at 0: slats, iron ends. */
 export function bench(k, x, z, yaw, w = 60) {
-    const q = kit(), f = flat(), F = WORLD; for (let i = 0; i < 4; i++) f.beam([0, 19, -8 + i * 5.2], F, [w / 2, 1.2, 2.2], mul(CEDAR, 0.95 + 0.05 * i), 0.5); const B = turned(F, [-12, 0, 0]); for (let i = 0; i < 3; i++) f.beam(G.at([0, 0, 0], F, 0, 28 + i * 6.6, -12.4 - i * 1.4), B, [w / 2, 2.5, 1], mul(CEDAR, 1 - 0.05 * i), 0.5); q.b.put("wood", f);
-    for (const s of [-w / 2 + 8, w / 2 - 8]) q.b.put("metal", tube([[s, 0, 9], [s, 9, 7], [s, 17.6, 9]], 1.5, IRON, { nu: 6, nv: 8 }), tube([[s, 0, -13], [s, 16, -9.6], [s, 45, -17.6]], 1.5, IRON, { nu: 6, nv: 10 }), tube([[s, 17.6, 9.6], [s, 17.6, -9.6]], 1.3, IRON, { nu: 6, nv: 2 }), tube([[s, 18, 9], [s, 30, 8], [s, 31.5, 0], [s, 30, -11]], 1.3, IRON, { nu: 6, nv: 10 }));
+    const q = kit(), f = flat(), F = WORLD; for (let i = 0; i < 4; i++) f.beam([0, 19, -8 + i * 5.2], F, [w / 2, 1.2, 2.2], mul(CEDAR, 0.95 + 0.05 * i), 0.5, { ends: true }); const B = turned(F, [-12, 0, 0]); for (let i = 0; i < 3; i++) f.beam(G.at([0, 0, 0], F, 0, 28 + i * 6.6, -12.4 - i * 1.4), B, [w / 2, 2.5, 1], mul(CEDAR, 1 - 0.05 * i), 0.5, { ends: true }); q.b.put("wood", f);
+    for (const s of [-w / 2 + 8, w / 2 - 8]) q.b.put("metal", tube([[s, 0, 9], [s, 9, 7], [s, 17.6, 9]], 1.5, IRON, { nu: 5, nv: 4 }), tube([[s, 0, -13], [s, 16, -9.6], [s, 45, -17.6]], 1.5, IRON, { nu: 5, nv: 5 }), tube([[s, 17.6, 9.6], [s, 17.6, -9.6]], 1.3, IRON, { nu: 5, nv: 1 }), tube([[s, 18, 9], [s, 30, 8], [s, 31.5, 0], [s, 30, -11]], 1.3, IRON, { nu: 5, nv: 6 }));
     q.solid.push([0, 0, w / 2]); into(k, q, [x, 0, z], yaw);
 }
 /** A flagpole with the brand's flag (js/coastLand.js island()'s own colors). */
