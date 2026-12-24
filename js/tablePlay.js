@@ -116,6 +116,7 @@ export function mountTable(U, m0) {
         if (!sheet.hidden || !card.hidden) return; const k = e.key.toLowerCase(); if (k === "e") { e.preventDefault(); if (!ask.disabled) G.open(); } else if (k === "h") { e.preventDefault(); clue(); } else if (face && face.key(e)) e.preventDefault();
     }; document.addEventListener("keydown", onKey);
 
+    const size = () => { root.classList.toggle("slim", root.clientWidth > 0 && root.clientWidth < 760); if (g === "eights" && face && !busy) { face.jump(R.game(S0()).pos); face.let(my() ? Z.moves(R.game(S0()).pos) : null); } }, ro = window.ResizeObserver ? new ResizeObserver(() => size()) : null; if (ro) ro.observe(root);   // slim: css/wick.css, the question on a phone
     seat(); paint(); G.ready(); if (vs) setTimeout(tell, 0); setTimeout(after, 80); if (U.store.get("tb-how-" + g) !== "1") { U.store.set("tb-how-" + g, "1"); if (!U.race) help(); }
-    return { el: root, view(v) { G.view(v); paint(); }, state: () => ({ S: G.S }), stop() { dead = true; clearTimeout(aiT); clearTimeout(endT); document.removeEventListener("keydown", onKey); G.stop(); } };
+    return { el: root, view(v) { G.view(v); paint(); }, state: () => ({ S: G.S }), stop() { dead = true; clearTimeout(aiT); clearTimeout(endT); if (ro) ro.disconnect(); document.removeEventListener("keydown", onKey); G.stop(); } };
 }

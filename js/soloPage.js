@@ -4,9 +4,9 @@
    Remote (js/arenaLive.js). The game itself (js/soloGames.js) is the one from class and can't tell the difference.
 
    Nothing here saves or fetches: it tells the hub's page, and the Arcade's one save carries it.
-   From the hub:  { t: "begin", g, key, nm, lk, now, old, cl, sets, race: { at: ms until the start, sd: the race's own number, the same for everyone in it } | null }, { t: "rivals", list: [{ nm, v, h, l, lk }] }
+   From the hub:  { t: "begin", g, key, nm, lk, now, old, cl, sets, race: { at: ms until the start, sd: the race's own number, the same for everyone in it, nms: who is in it } | null }, { t: "rivals", list: [{ nm, v, h, l, lk, b, out (they left) }] }
    To the hub:    { t: "ready" }, { t: "round", r } ten answers (js/climbCore.js climbRound's shape, with bt: the best score), { t: "live", v, h, l } somewhere new,
-                  { t: "done", v, q } a race is over (q: 1 or 0 for each answer), { t: "leave", v, q }
+                  { t: "done", v, q } a race is over (q: 1 or 0 for each answer; a game of turns adds b: all my moves, fo: their score, early: 1), { t: "leave", v, q }
 ========================================== */
 import { SOLO, isSolo } from "./soloGames.js?v=20";
 import { makeQs } from "./soloQs.js?v=1";
@@ -41,19 +41,21 @@ async function begin(o) {
     const sd = race && race.sd ? race.sd : parseInt(vis.id.slice(1), 10), wk = def.fresh ? def.fresh(R, Q.qs.length, sd, !!race, way, o) : R.fresh(Q.qs.length, sd); if (!race && !built && def.carry) def.carry(R, store, wk, vis.id); const ST = { code: vis.id, me: { status: "play" }, uid: "me", room: { snd: true, work: false, ends: race ? me.start + def.secs * 1000 : 0, paused: race && me.start > Date.now() ? me.start : 0 } };
     store.set("visit", JSON.stringify(Object.assign(vis, { at: Date.now() })));
     const m = { no: 0, nm: o.nm, lk: o.lk, game: o.g, status: "play", rz: 0, wk, qs: Q.qs.concat(more).map((q, i) => R.hide(q, i, form(q))) };
-    let hear = null, rivals = []; const S = () => me.game.state().S, row = (p) => def.row(p);
-    const news = () => { if (!hear || !me.game) return; const x = def.now(S()), kd = [row({ no: 0, nm: o.nm, lk: o.lk, v: x.v, h: x.h, l: x.l, b: x.b, en: S().en })].concat(rivals.map((r, i) => row({ no: i + 1, nm: r.nm, lk: r.lk || Buddy.seedLook(r.nm), v: +r.v || 0, h: +r.h || 0, l: +r.l || 0, b: r.b || "", en: 0 }))).sort((a, b) => b[3] - a[3]); hear({ status: "play", kd, np: kd.length, tot: 0, lit: 0, feed: [] }); };
-    const take = () => { if (!me.log.length) return null; let st = 0, c = 0; me.log.forEach((x) => { c = x[2] ? c + 1 : 0; st = Math.max(st, c); }); const r = me.log.filter((x) => x[2]).length; const x = { g: o.g, n: me.log.length, r, st, hi: r, bt: built && !def.built ? 0 : Math.round(def.now(S()).v), q: me.log }; me.log = []; return x; };
+    let hear = null, rivals = []; const S = () => me.game.state().S, row = (p) => def.row(p), now = () => def.now(S(), R); me.now = now;
+    const news = () => { if (!hear || !me.game) return; const x = now(), kd = [row({ no: 0, nm: o.nm, lk: o.lk, v: x.v, h: x.h, l: x.l, b: x.b, en: S().en })].concat(rivals.map((r, i) => row({ no: i + 1, nm: r.nm, lk: r.lk || Buddy.seedLook(r.nm), v: +r.v || 0, h: +r.h || 0, l: +r.l || 0, b: r.b || "", en: 0, out: r.out }))).sort((a, b) => b[3] - a[3]); hear({ status: "play", kd, np: kd.length, tot: 0, lit: 0, feed: [] }); };
+    const take = () => { if (!me.log.length) return null; let st = 0, c = 0; me.log.forEach((x) => { c = x[2] ? c + 1 : 0; st = Math.max(st, c); }); const r = me.log.filter((x) => x[2]).length; const x = { g: o.g, n: me.log.length, r, st, hi: r, bt: built && !def.built ? 0 : Math.round(now().v), q: me.log }; me.log = []; return x; };
     const round = () => { const r = take(); if (r) say({ t: "round", r }); };
     const pad = createStudentPad({ grow: true }), sfx = makeSfx(() => store.get("mute") !== "1");
     const U = { ST, el, btn, mathEl, answerBox, sfx, toast, confetti, ordinal, store, RA, pad, fitQ, site: "", solo: true, race: !!race, myLook: (x) => (x && x.lk) || o.lk, seedLook: (n) => Buddy.seedLook(n), clock: null,
         board(fn) { hear = fn; return () => { hear = null; }; },
-        send() { setTimeout(() => { if (G !== me || !me.game) return; news(); if (race) say(Object.assign({ t: "live" }, def.now(S()))); }, 0); return Promise.resolve(true); },
+        send() { setTimeout(() => { if (G !== me || !me.game) return; news(); if (race) say(Object.assign({ t: "live" }, now())); }, 0); return Promise.resolve(true); },
+        /* A game of turns against a classmate (js/tablePlay.js): who is at the table, "I moved", and "it is over, show who won". */
+        names: (race && race.nms) || [], live() { if (G === me && me.game && race && !me.told) say(Object.assign({ t: "live" }, now())); }, finish() { if (G === me && race) finish(me); },
         /** An answer went in. Returns the question to put in its place next time: the same standard with new numbers. */
         answered(i, ok, bp) { if (bp && !bp.first) return null; if (i >= Q.qs.length) { const x = X && X.mark(i - Q.qs.length, ok, day()); me.all.push(ok ? 1 : 0); if (x) me.log.push(x); return null; } const x = built ? [built.std[i], bp.lv, ok ? 1 : 0] : Q.mark(i, ok, day()); me.all.push(ok ? 1 : 0); if (x) { me.log.push(x); if (me.log.length >= 10) setTimeout(round, 0); } const q = Q.next(i); return q ? R.show(R.hide(q, i, form(q)), i) : null; },
         leave: () => out() };
     me.round = round; me.take = take; me.news = news; me.rivals = (l) => { rivals = (Array.isArray(l) ? l : []).slice(0, 8); news(); };
-    const out = () => { if (G !== me) return; if (me.game) round(); const x = me.game ? def.now(S()) : { v: 0 }; say({ t: "leave", v: Math.round(x.v), q: me.all }); shut(); };
+    const out = () => { if (G !== me) return; if (me.game) round(); const x = me.game ? now() : { v: 0 }; say({ t: "leave", v: Math.round(x.v), q: me.all }); shut(); };
     me.out = out;
     main.replaceChildren(); me.game = mount(U, m); main.append(me.game.el); news();
     if (race) countIn(me, ST);
@@ -69,9 +71,11 @@ function countIn(me, ST) {
         if (G !== me) { clearInterval(t); box.remove(); return; } const left = me.start - Date.now(), over = Date.now() - ST.room.ends;
         if (left > 0) { const s = String(Math.ceil(left / 1000)); if (n.textContent !== s) n.textContent = s; return; }
         if (box.isConnected) { ST.room.paused = 0; box.remove(); me.game.view(Object.assign({}, { no: 0, nm: me.o.nm, lk: me.o.lk, game: me.o.g, status: "play", rz: 0 })); }
-        if (over > 1800 && !me.told) { me.told = true; clearInterval(t); me.round(); say({ t: "done", v: Math.round(me.def.now(me.game.state().S).v), q: me.all }); }
+        if (me.told) clearInterval(t); else if (over > 1800) { clearInterval(t); finish(me); }
     }, 100);
 }
+/** The race is over here: its score, once. */
+function finish(me) { if (me.told) return; me.told = true; me.round(); const x = me.now(); say(Object.assign({ t: "done", v: Math.round(x.v), q: me.all }, me.def.turns ? { b: x.b, fo: x.fo, early: 1 } : {})); }
 function shut() { const me = G; G = null; if (me && me.game) try { me.game.stop(); } catch (e) { console.error(e); } main.replaceChildren(); }
 
 window.addEventListener("message", (e) => {

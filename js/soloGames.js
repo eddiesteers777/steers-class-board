@@ -9,6 +9,7 @@
    Each: t (name), tag, d (the machine's words), c (its color), unit(n) (a score in words), race (what a race is, one line), secs (how long a
    race is, the same as run in functions-hub/core.js), load() -> { R: the game's rules (fresh, hide, show, apply…), mount(U, m) -> { stop(), view(m), state() } },
    fresh(R, nq, seed, race), carry(R, store, wk, code): only for a game that starts a race its own way, or keeps something from one visit to the next (Cloudstead).
+   turns, result(v): a game of turns for two (the Game Table): each move goes out at once, b carries all of them, and the room says who won in words.
    ways(R, o) -> null or [{ k, t, d, ... }]: more than one way to play it alone; the student picks first (Cloudstead: an island, or Blueprints).
    only: the only standards it has problems for; the machine shows for a class with one of them marked.  built(R, o) -> { ks, std } or null: it makes its own problems (no bank questions), one
    line for each kind. race "" and secs 0: it can't be raced (js/hubRooms.js and the server both leave it out).  css: its style sheet, when that isn't named after it.
@@ -59,7 +60,26 @@ export const SOLO = {
     field: park("field", { t: "Set the Play", c: "#46D08A", d: "Slide, flip, turn and grow the play. Send each runner to the right spot.", only: ["8.23", "8.22"] }),
     pace: park("pace", { t: "Pace Light", c: "#E2705C", d: "Work out how fast the runner goes and where they started. The lights run by your rule.", only: ["8.16"] }),
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
+    /* The Game Table (Dec 24 2026; Eddie: "Let's rename that room and add real board games"; "chess or checkers. Board games on another table and cards"): js/tableGames.js has the rules,
+       js/tableCore.js how right answers earn turns. turns: it goes move by move, so a room is for two, and a move goes out as soon as it is made (js/hubSolo.js). */
+    chess: table("chess", { t: "Chess", c: "#E8B65A", d: "Trap the other king. Right answers earn your moves." }),
+    checkers: table("checkers", { t: "Checkers", c: "#FF7A62", d: "Jump their pieces and get crowned. Right answers earn your moves." }),
+    four: table("four", { t: "Four in a Row", c: "#2FC3AB", d: "Drop your discs and line up four. Right answers earn your turns." }),
+    eights: table("eights", { t: "Crazy Eights", c: "#F2B33D", d: "Match the suit or the number, and be first out of cards. Right answers earn your turns." }),
 };
+/** One game at the Game Table. Its score alone is the most wins in a row; against a classmate 100 for a win, 50 for a draw. */
+function table(g, o) {
+    return Object.assign({
+        turns: true, table: true, tag: "What you're learning", css: "table", secs: 1200, unit: (n) => n0(n) + (+n === 1 ? " win" : " wins") + " in a row", art: [], race: "Take turns with one classmate. Right answers earn your moves.",
+        result: (v) => (v >= 100 ? "Won" : v >= 50 ? "Draw" : "Lost"),
+        load: () => Promise.all([import("./tableCore.js?v=1"), import("./tablePlay.js?v=1")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountTable(U, m) })),
+        ways: (R) => R.LEVELS.slice(1),
+        fresh: (R, nq, seed, race, way, x) => R.fresh(nq, seed, race ? { g, lv: 0, me: R.seatOf(x.nm, x.race.nms || [x.nm], seed) } : { g, lv: way && way.k === "hard" ? 3 : way && way.k === "medium" ? 2 : 1 }),
+        /** b: every move I have made. w: I am waiting for theirs. fo: how it came out for them, once it is over. */
+        now: (S, R) => ({ v: R.score(S), h: Math.min(99, S.pl), l: 0, b: S.lv ? "" : S.a, w: !S.lv && !S.ov && !R.myTurn(S), over: !!S.ov, fo: R.theirs(S) }),
+        row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en, p.b || "", !!p.out],
+    }, o);
+}
 /**
  * The games of the sports park (js/parkMath.js, js/parkPlay.js; Dec 24 2026). They make their own problems, and only from the standards in only, so a class sees the machine once one
  * of those is marked. No race: they have no clock (secs 0, race ""). One look for all: css/park.css. park: the teacher can close them with the park (js/hub.js noPark).

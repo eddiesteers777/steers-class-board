@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Game Table preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#081B45;color:#F4F7FB;font:600 15px/1.35 "Instrument Sans",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:7px 12px;background:#050F2A}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:5px}legend{float:left;margin-right:6px;color:#B9D3EE}
+button{font:inherit;color:#F4F7FB;background:rgba(185,211,238,.14);border:1.5px solid transparent;border-radius:10px;min-height:40px;padding:0 13px;cursor:pointer}
+button[aria-pressed=true]{background:#F2B33D;color:#081B45}button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+#note{margin:0;color:#B9D3EE;flex:1 1 220px;text-align:right}
+main{flex:1;min-height:0;display:flex;gap:6px;background:#050F2A}iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#24130F}
+body.bare header{display:none}
+@media(max-width:700px){#note{text-align:left;flex-basis:100%}button{padding:0 10px}main{flex-direction:column}}
+</style></head><body>
+<header>
+<fieldset id="game"><legend>Game</legend><button type="button" data-v="chess">Chess</button><button type="button" data-v="checkers">Checkers</button><button type="button" data-v="four">Four in a Row</button><button type="button" data-v="eights">Crazy Eights</button></fieldset>
+<fieldset id="who"><legend>Play</legend><button type="button" data-v="1">The computer</button><button type="button" data-v="2">Two classmates, both screens</button></fieldset>
+<p id="note" role="status">Preview only. Nothing here is saved to any class.</p>
+</header>
+<main id="m"></main>
+<script type="module">
+// The Game Table exactly as a student gets it (solo.html), with this page standing in for the Student hub (js/hubSolo.js) and, for two, for the room (functions-hub). Nothing leaves this page.
+// ?g=chess&two=1&bare=1&site=../../../ : which game, two seats, without this page's own bar, where solo.html is.
+const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), SITE = Q.get("site") || "", pick = { game: Q.get("g") || "chess", who: Q.get("two") ? "2" : "1" }, TO = self.origin === "null" ? "*" : self.origin; let n = 0, seats = [];
+document.body.classList.toggle("bare", !!Q.get("bare")); const say = (x) => { $("note").textContent = x; }, NMS = ["You", "Maya"];
+function start() {
+    for (const k in pick) for (const b of $(k).querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.v === pick[k])); n++; const at = Date.now() + 6000, sd = 1 + Math.floor(Math.random() * 1e6);
+    seats = NMS.slice(0, +pick.who).map((nm) => { const f = document.createElement("iframe"); f.title = nm; f.src = SITE + "solo.html?" + n + nm; return { nm, f, at, sd, last: null, out: false }; }); $("m").replaceChildren(...seats.map((s) => s.f)); say("Preview only. Nothing here is saved to any class.");
+}
+for (const k in pick) $(k).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { pick[k] = b.dataset.v; start(); } });
+/** What the room would send back: where the other one is. */
+const pass = (me) => { const o = seats.find((s) => s !== me); if (o) o.f.contentWindow.postMessage({ t: "rivals", list: [{ nm: me.nm, lk: "", v: (me.last || {}).v || 0, h: (me.last || {}).h || 0, l: 0, b: (me.last || {}).b || "", out: me.out }] }, TO); };
+addEventListener("message", (e) => {
+    const s = seats.find((x) => x.f.contentWindow === e.source), d = e.data; if (!s || !d) return; const two = seats.length > 1;
+    if (d.t === "ready") e.source.postMessage({ t: "begin", g: pick.game, key: "try" + (Q.get("keep") || n) + s.nm, nm: s.nm, lk: "", now: ["8.14", "8.16"], old: ["8.4", "8.9"], cl: {}, sets: null, race: two ? { at: Math.max(0, s.at - Date.now()), sd: s.sd, nms: NMS } : null }, TO);
+    else if (d.t === "live") { s.last = d; setTimeout(() => pass(s), 300); }
+    else if (d.t === "done") { s.last = Object.assign({}, s.last, { b: d.b }); s.out = true; pass(s); say(s.nm + ": " + (d.v >= 100 ? "won" : d.v >= 50 ? "a draw" : "lost") + ". The room shows both names and who won."); s.done = 1; if (seats.every((x) => x.done)) setTimeout(start, 4000); }
+    else if (d.t === "round") say("The Arcade would save once here: " + d.r.r + " of " + d.r.n + " right on the first try, " + 5 * d.r.r + " XP.");
+    else if (d.t === "leave") { if (two) { s.out = true; pass(s); } setTimeout(start, two ? 2500 : 0); }
+});
+start();
+</script></body></html>
