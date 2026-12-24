@@ -16,8 +16,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SOON = 7000, LATEST = 45000;
 let now = null;
 /** Pictures of the places, for the moment before one is there: pic(element, id) hangs it behind the words. Taken from the real thing (tools/hub/harbor/art.sh); a place with none keeps plain navy. */
-const PICS = [];
-export const pic = (e, id) => { const yes = PICS.includes(id); e.classList.toggle("pic", yes); if (yes) e.style.setProperty("--pic", "url(\"" + new URL("../art/harbor/" + id + ".webp?v=1", import.meta.url).href + "\")"); };
+const PICS = ["arcade", "ward", "town", "ferry"];
+export const pic = (e, id) => { const yes = PICS.includes(id); e.classList.toggle("cx-pic", yes); if (yes) e.style.setProperty("--pic", "url(\"" + new URL("../art/harbor/" + id + ".webp?v=1", import.meta.url).href + "\")"); };
 
 export function makeCrossing(o) {
     if (now) now.end(true);

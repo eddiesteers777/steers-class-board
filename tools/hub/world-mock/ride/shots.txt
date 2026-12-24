@@ -1,4 +1,0 @@
-ride-1-boarding={s:220,cam:{mode:"ferry",at:[230,205,-40],look:"ferry",to:[50,40,600]},kid:[-14,140,-0.25],fov:52,wakeLen:400,dpr:2}
-ride-2-halfway={s:2150,cam:{mode:"ferry",at:[-140,360,-820],look:"ferry",to:[0,40,900]},kid:[0,112,0],fov:50,full:2600,warm:120,dpr:2}
-ride-3-looking-back={s:3300,cam:{mode:"ferry",at:[150,108,20],look:"world",to:[100,40,-6300]},kid:[-36,-150,3.4],fov:54,haze:6000,dpr:2}
-ride-4-landing={s:"moored",cam:{mode:"world",at:[-70,230,-1420],look:"world",to:[30,60,-340]},kidWorld:[-6,-790,0],fov:50,full:2000,dpr:2}

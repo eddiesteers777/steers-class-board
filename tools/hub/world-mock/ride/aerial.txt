@@ -1,1 +1,0 @@
-ride-5-aerial={s:3500,cam:{mode:"world",at:[3300,4100,3900],look:"world",to:[-200,0,-2000]},kid:null,fov:54,high:1e9,warm:60,haze:24000,noPlants:true,dpr:2}

@@ -73,7 +73,7 @@
 .lb-doors{grid-template-columns:1fr 1fr}.lb .lb-door{padding:8px 10px;gap:9px;min-height:60px;border-left-width:5px}.lb-door b{font-size:1.04rem}.lb-door small{font-size:.84rem}.lb-door svg{width:22px;height:22px}
 .lb-today h2{font-size:1.22rem}.lb-today{padding:11px 14px}
 .lb.flat .lb-in{padding-top:14px;gap:12px}
-.lb .hl-tools .hl-tool{padding:0 13px;font-size:.9375rem}
+.lb .hl-tools .hl-tool{padding:0 13px;font-size:.9375rem}.lb .lb-near{display:none}@media(max-width:36em){.lb .lb-far{display:none}.lb .lb-near{display:inline}}
 .lb .hl-brand span{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}
 
 /* ---------- on the way out ---------- */
@@ -103,7 +103,7 @@ body:has(>.lb) .hb-pv{position:fixed;left:0;right:0;top:0;z-index:56;margin:0}bo
 .cx{position:fixed;inset:0;z-index:70;background:#081B45;color:#fff;overflow:hidden;transition:opacity .24s}.cx.bye{opacity:0;pointer-events:none}
 .cx-card{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 50% 0%,#18346D,#0A1838 45%,#050C1F);transition:opacity .4s;font:700 1.25rem/1.2 "Bricolage Grotesque","Instrument Sans",system-ui,sans-serif}.cx-card p{margin:0}
 .cx.riding .cx-card{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
-/* .pic: a picture of the place they are going to, its words along the bottom (--pic: js/crossing.js pic()). The lobby's way out and the hall's opening wear the same one, so it stands still between them */
-.cx-card.pic,.lb-cover.pic,.hl-wait.pic{background:linear-gradient(0deg,rgba(5,12,31,.94),rgba(5,12,31,.55) 22%,rgba(5,12,31,0) 52%),var(--pic) 50% 40%/cover no-repeat,#081B45;align-items:end;align-content:end;padding:0 24px max(40px,env(safe-area-inset-bottom))}
-.lb-cover.pic,.hl-wait.pic{justify-items:center}.hl-wait.pic>img{display:none}
+/* .cx-pic: a picture of the place they are going to, its words along the bottom (--pic: js/crossing.js pic()). The lobby's way out and the hall's opening wear the same one, so it stands still between them */
+.cx-card.cx-pic,.lb-cover.cx-pic,.hl-wait.cx-pic{background:linear-gradient(0deg,rgba(5,12,31,.94),rgba(5,12,31,.55) 22%,rgba(5,12,31,0) 52%),var(--pic) 50% 40%/cover no-repeat,#081B45;align-items:end;align-content:end;padding:0 24px max(40px,env(safe-area-inset-bottom))}
+.lb-cover.cx-pic,.hl-wait.cx-pic{justify-items:center}.hl-wait.cx-pic>img{display:none}
 @media(prefers-reduced-motion:reduce){.cx,.cx-card{transition:none}}
