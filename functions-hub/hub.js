@@ -73,6 +73,9 @@
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
        tArcade {per, on} -> { arcOff }, tWard {per, on} -> { wardOff }   the Arcade, or the Wardrobe (Dec 22), open or closed for one period
+       bell {s, date}             -> { day, items: [{ id, n, q, ch, own, m: [first, tries, now] | null }] } | { off }   the bell ringer they start themselves (Dec 23, bell.js)
+       bellAns {s, id, y, date}   -> { ok, m, left } | { off } | { new }      one answer; the page never gets the right one
+       tBell {per, on | x, date}  -> { on, x }                                 the teacher's switch, and Time's up for today
        tHub {per, cls, who}        -> { d, all, lv, ag: { h, q } | null, kids?: [{ nm, seen }] }   the Remote's Student hub card (Dec 23). who: with the class list
        tDoors {per, arc?, mp?, wd?} or {per, all}   the three doors, changed together. all false: everyone to the lobby; all true: open them again as they were
        tBring {per, k}             Bring the class in: open pages of that period go to what is open now
@@ -94,6 +97,7 @@ import { makeTestWork } from "./testWork.js";   // Dec 22: her own test work on 
 import { makeCarry } from "./carryAhead.js";   // Dec 17: her work follows her to another Chromebook (op carry)
 import { makeRosterMove, newGen } from "./rosterMove.js";   // Dec 22: a record stays with its student when the class list changes
 import { makeMyPath } from "./myPath.js";   // Dec 22: a student's own readiness for My Path (op mypath)
+import { makeBell, bellSet } from "./bell.js";   // Dec 23: the bell ringer students start themselves (ops bell, bellAns, tBell)
 import * as L from "./lobby.js";   // Dec 23: the main lobby (the agenda, the doors, what is open right now)
 import * as W from "./workDone.js";   // Dec 17: how far a student is on test corrections (To do / Done)
 
@@ -347,6 +351,13 @@ export function makeHub(store, opts = {}) {
     const loadPath = opts.pathScores || (() => pathMod || (pathMod = import("./shared/pathScores.js").catch((e) => { pathMod = null; throw e; })));
     const pathPart = makeMyPath(store, { now, cached, keep: (p, data) => cache.set(p, { at: now(), data }), load: loadPath, oops });
     const carryOp = makeCarry(store, { now, load: loadCarry, no });
+    // Dec 23: the bell ringer students start themselves; the marking and the bank's choices load on the first ask
+    let bellMod = null; const banks = new Map();
+    const loadBell = opts.bell || (async () => ({ C: (await load()).C, BS: await (bellMod || (bellMod = import("./shared/bellScores.js").catch((e) => { bellMod = null; throw e; }))) }));
+    const bankFile = opts.bankFile || ((n) => { if (!banks.has(n)) banks.set(n, import("./data/stdbank/" + n + ".js").then((m) => (m.default && m.default.items) || [], (e) => { banks.delete(n); throw e; })); return banks.get(n); });
+    const rosterOf = async (uid, per) => { const r = await cached("teacher/" + uid + "/rosters/all", 60e3), l = r && r.periods && r.periods[per]; return Array.isArray(l) ? l.filter((q) => typeof q === "string" && q.trim()) : []; };
+    const bell = makeBell(store, { now, cached, keep: (p, data) => cache.set(p, { at: now(), data }), load: loadBell, bankFile, roster: rosterOf, no, oops });
+    const afterBell = async (r) => { if (r.after) await r.after().catch((e) => oops("bell ringer scores", e)); return r.out; };
     /* Dec 18: the teacher's PIN (hubTeach/{uid}.tp). One transaction: a right PIN clears the wrong tries, a wrong one
        counts toward the same locks as a student's code. -> { ok, nm, gen } | { none } | { bad, left } | { locked, until, msg } */
     async function pinTry(uid, pin) {
@@ -420,7 +431,17 @@ export function makeHub(store, opts = {}) {
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
             return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), tk, now: t, lb: await labelOf(tc, x.per),
                 hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until },
-                ag: await weekOf(x.uid, x.cls || "", K.localDay(d.date, t)).catch((e) => (oops("the lobby's week", e), null)), seen: (k.seen && typeof k.seen.h === "string" && k.seen.h) || "", lv: noCode(await liveOf(x.uid, x.per).catch(() => null)) };
+                ag: await weekOf(x.uid, x.cls || "", K.localDay(d.date, t)).catch((e) => (oops("the lobby's week", e), null)), seen: (k.seen && typeof k.seen.h === "string" && k.seen.h) || "", lv: noCode(await liveOf(x.uid, x.per).catch(() => null)),
+                bl: h.open ? await bell.brief(x.uid, x.per, x.cls || "", x.nm, K.localDay(d.date, t), tc).catch((e) => (oops("the bell ringer", e), null)) : null };
+        },
+        /* Dec 23: the bell ringer they start themselves (bell.js). Only for a day around now, during hub hours when those are on. */
+        async bell(d) {
+            const { x } = await sessionOf(d.s); if (x.t === 1) return { off: true }; if (!(await hoursOf(x.uid)).open) return { off: true };
+            return bell.open(x, K.localDay(d.date, now()), await cached("hubTeach/" + x.uid, 5e3));
+        },
+        async bellAns(d) {
+            const { x } = await sessionOf(d.s); if (x.t === 1 || !/^[0-9a-f]{10}$/.test(String(d.id || ""))) no("invalid-argument", "That couldn't be saved."); if (!(await hoursOf(x.uid, K.HOURS.grace)).open) return { off: true };
+            const r = await bell.answer(x, K.localDay(d.date, now()), d, await cached("hubTeach/" + x.uid, 5e3), await namesOf(x.uid, x.per)); return r.out ? afterBell(r) : r;
         },
         /* Dec 22 (My Path): where this student stands on the ACAP blueprint, from the class's saved scores (myPath.js), and
            which standards the class has started. Their own line only. */
@@ -525,7 +546,8 @@ export function makeHub(store, opts = {}) {
             if (!K.okLink(d.k)) no("invalid-argument", "This link isn't right.");
             const l = await cached("hubLinks/" + d.k, 60e3); if (!l || !K.okUid(l.uid) || !K.okPer(l.per)) return { d: null, lv: null, b: null, now: now() };
             const [tc, lv] = await Promise.all([cached("hubTeach/" + l.uid, 10e3), liveOf(l.uid, l.per)]);
-            return { d: L.doorsOf(tc, l.per), lv: noCode(lv), b: L.bringOf(tc, l.per, now()), now: now() };
+            const bs = bellSet(tc, l.per, K.localDay(d.date, now()));
+            return { d: L.doorsOf(tc, l.per), lv: noCode(lv), b: L.bringOf(tc, l.per, now()), bl: bs.on && !bs.x, now: now() };
         },
         async go(d) {
             const { x } = await sessionOf(d.s), lv = await liveOf(x.uid, x.per); if (!lv) return { none: 1 };
@@ -754,6 +776,7 @@ export function makeHub(store, opts = {}) {
             const uid = await teacherOf(auth); if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
             const [tc, lv, names] = await Promise.all([store.get("hubTeach/" + uid), liveOf(uid, d.per), namesOf(uid, d.per)]), k = tc && tc.links && tc.links[d.per], l = K.okLink(k) ? await cached("hubLinks/" + k, 60e3).catch(() => null) : null, cls = (l && l.cls) || (K.okCls(d.cls) ? d.cls : "");
             const ag = await weekOf(uid, cls, K.localDay(d.date, now())).catch(() => null), out = { d: L.doorsOf(tc, d.per), all: L.calledIn(tc, d.per), lv: noCode(lv), ag: ag ? { h: ag.h } : null, n: names.length, link: !!l };
+            const br = await bell.card(uid, d.per, cls, K.localDay(d.date, now()), tc, names, d.who === true).catch((e) => (oops("the bell ringer card", e), null)); if (br) out.bl = await afterBell(br);
             if (d.who === true && ag) { const by = new Map(); (await store.query("hubKids", [["uid", uid], ["per", d.per]])).forEach((r) => by.set(r.data.nm, r.data)); out.kids = names.map((nm) => { const q = by.get(nm); return { nm, seen: !!(q && q.seen && q.seen.h === ag.h) }; }); }
             return out;
         },
@@ -766,6 +789,15 @@ export function makeHub(store, opts = {}) {
                 return { d: is, all: L.calledIn(nx, d.per) };
             });
             cache.delete(rec); cache.delete(go); return out;
+        },
+        /* Dec 23: students start the bell ringer themselves, for one period. on: the switch. x: time's up for today, or open again. */
+        async tBell(d, auth) {
+            const uid = await teacherOf(auth); if (!K.okPer(d.per) || (typeof d.on !== "boolean" && typeof d.x !== "boolean")) no("invalid-argument", "Pick a period.");
+            const day = K.localDay(d.date, now()), b = await store.tx("hubTeach/" + uid, (cur) => {
+                const was = bellSet(cur, d.per, day), nx = { on: typeof d.on === "boolean" ? d.on : was.on, x: (typeof d.x === "boolean" ? d.x : was.x && d.on !== true) ? day : "" };
+                return { data: Object.assign({}, cur || {}, { bell: Object.assign({}, cur && cur.bell, { [d.per]: nx }) }), out: bellSet({ bell: { [d.per]: nx } }, d.per, day) };
+            });
+            cache.delete("hubTeach/" + uid); return b;
         },
         async tBring(d, auth) {
             const uid = await teacherOf(auth); if (!K.okPer(d.per) || !["game", "room", "arena", "notes"].includes(d.k)) no("invalid-argument", "Pick a period.");
