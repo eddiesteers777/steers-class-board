@@ -1,6 +1,6 @@
 // The sea round the Arcade's outside (js/seaWater.js), without drawing it: node tools/hub/sea-water.test.mjs
 import assert from "node:assert/strict"; import fs from "node:fs";
-import * as T from "../../js/vendor/three.min.js?v=3"; import * as G from "../../js/shape3d.js?v=2"; import { makeSea, waterline } from "../../js/seaWater.js?v=1"; import { SEA } from "../../js/pathIsles.js?v=4";
+import * as T from "../../js/vendor/three.min.js?v=3"; import * as G from "../../js/shape3d.js?v=2"; import { makeSea, waterline } from "../../js/seaWater.js?v=2"; import { SEA } from "../../js/pathIsles.js?v=4";
 const ok = (s) => console.log("ok  " + s), near = (a, b, d, s) => assert.ok(Math.abs(a - b) <= d, s + ": " + a.toFixed(2) + ", not " + b), v = (x) => ({ value: x }), c = () => v(new T.Color(0.5, 0.5, 0.5));
 const air = () => ({ sunD: v(new T.Vector3(0, 1, 0)), sunC: c(), skyC: c(), lowC: c(), fogC: c(), fogA: v(1700), fogB: v(6400), lampP: v([0, 1, 2, 3, 4].map(() => new T.Vector3())), lampK: v([0, 0, 0, 0, 0]) });
 // an island 300 wide that slopes under the water, a small one set down 900 away, a post, and a deck over the water

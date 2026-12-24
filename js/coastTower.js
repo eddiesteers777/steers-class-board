@@ -6,8 +6,8 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, ground, place } from "./coastSkin.js?v=2";
-import { HOME_R } from "./pathMap.js?v=2";
-import { IRON, BRASS, WARM, CREAM, dice, lantern, timber } from "./coastWalk.js?v=4";
+import { HOME_R } from "./pathMap.js?v=3";
+import { IRON, BRASS, WARM, CREAM, dice, lantern, timber } from "./coastWalk.js?v=5";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G;
 const WHITE = rgb("#EDE8DE"), NAVY = rgb("#1E3E7E"), STONE = rgb("#A9A294"), SAND = rgb("#D3B88C"), ROCK = rgb("#857D72"), GLASS = rgb("#233A5C"), RED = rgb("#8E3B2C");
 /** Rock: a boulder with broken faces. */

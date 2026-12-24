@@ -6,9 +6,9 @@
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat, halos, stand } from "./hallKit.js?v=5";
-import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=7";
-import { porch } from "./hallDoors.js?v=6";
-import { RIB, HIGH_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=3";
+import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=8";
+import { porch } from "./hallDoors.js?v=7";
+import { RIB, HIGH_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=4";
 const { rgb, tint, light, dark, tube, lathe, ring, place, turned, WORLD, mul, merge, D2R, TAU, mixN, clamp, smooth, sub, dot, cross } = G;
 
 /* ---------- small helpers ---------- */

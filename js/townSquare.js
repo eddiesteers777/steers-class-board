@@ -12,8 +12,8 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ground, bag, place } from "./coastSkin.js?v=2";
-import { boulder } from "./coastTower.js?v=4";
-import { lean, HALF, HIGH } from "./hallDoors.js?v=6";
+import { boulder } from "./coastTower.js?v=5";
+import { lean, HALF, HIGH } from "./hallDoors.js?v=7";
 import { SQUARE, PAVED, PROMENADE, DOCK, ISLE, YARD, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX, BOWED, SIDE, FRONT, landD, heightAt, outside } from "./townMap.js?v=1";
 import { kit, pic, signArt, lampPost, bench, bunting, bulbs, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, POST, FT } from "./townKit.js?v=1";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G;

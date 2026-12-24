@@ -3,9 +3,9 @@
 import * as T from "../../../../js/vendor/three.min.js?v=3";
 import * as G from "../../../../js/shape3d.js?v=2";
 import * as Map3 from "../../../../js/townMap.js?v=1";
-import { stop as stopOf } from "../../../../js/hallStops.js?v=7";
+import { stop as stopOf } from "../../../../js/hallStops.js?v=8";
 import { makeStage } from "../../../../js/stage3d.js?v=2";
-import { makeDoors } from "../../../../js/hallDoors.js?v=6";
+import { makeDoors } from "../../../../js/hallDoors.js?v=7";
 import { lookOf } from "../../../../js/hubLook.js?v=4";
 import { openTown } from "../../../../js/town3d.js?v=1";
 const $ = (id) => document.getElementById(id), bar = (k, t) => { $("bar").style.setProperty("--k", k + "%"); if (t) $("told").textContent = t; };

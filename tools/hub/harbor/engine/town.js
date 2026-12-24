@@ -8,8 +8,8 @@ import { flat } from "/js/hallKit.js?v=5";
 import { geo } from "/js/kid3d.js?v=5";
 import { rgb } from "/js/shape3d.js?v=2";
 import { makeCrew } from "/js/hallCrew.js?v=5";
-import { ROOMS, WAYS, WALL, W } from "/js/hallStops.js?v=7";
-import { HALF, HIGH } from "/js/hallDoors.js?v=6";
+import { ROOMS, WAYS, WALL, W } from "/js/hallStops.js?v=8";
+import { HALF, HIGH } from "/js/hallDoors.js?v=7";
 import * as M from "/js/townMap.js?v=1";
 
 export async function openTown(T, o) {
