@@ -9,13 +9,13 @@
    A race (js/hubRooms.js): everyone starts on the same second. A racer's place is sent when they get somewhere new, at most every LIVE_MS,
    and that answer brings back everyone else's; with nothing to send, the room is asked every ASK_MS (a cached read, no save).
 
-   makeSolo(ctx, id) -> { id, def, card(best), words(best), open(), view(), active(), busy(), stop(), warm(), race(at, net, done) }
+   makeSolo(ctx, id) -> { id, def, card(best), words(best), open(gone), view(), active(), busy(), stop(), warm(), race(at, net, done) }
    ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number), nms (who is in it) } -> the room; done({ v, q, early } | null)
 ========================================== */
 import { el, btn } from "./hubClimb.js?v=24";
 import { makeFull } from "./hubDepth.js?v=23";
 import { cabCard } from "./cabCard.js?v=19";
-import { SOLO } from "./soloGames.js?v=27";
+import { SOLO } from "./soloGames.js?v=28";
 
 export const LIVE_MS = 20e3, ASK_MS = 10e3, HOT_MS = 25e3, HOT_ASK = 2500, LONG_ASK = 4e3, REST_ASK = 15e3;   // hot: a Big Question was just answered, so for a little while the room hears and is asked sooner
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;background:#081B45;display:grid;place-items:center;color:#F4F7FB";
@@ -30,13 +30,13 @@ export function makeSolo(ctx, id) {
     const def = SOLO[id]; let warmed = false, G = null;   // { root, frame, full, back(), race, ready }
     const stds = () => { const s = ctx.stds() || {}; return { now: s.now || [], old: s.old || [] }; };
 
-    /** A game of Harbor Park while the teacher has the park closed for this class (Dec 24). */
-    const shutNow = () => !!(def.park && ctx.noPark && ctx.noPark());
+    /** A game of Harbor Park while the teacher has the park closed for this class (Dec 24), or one of the fair's while the fair is (Dec 25). */
+    const shutNow = () => !!(def.park && ctx.noPark && ctx.noPark()) || !!(def.fair && ctx.noFair && ctx.noFair());
 
-    function show(race) {
-        if (G) return; const me = G = { root: el("div", "hsolo"), full: makeFull(), race, ready: false, scored: false }, r = me.root; me.full.enter();
+    function show(race, gone) {   // gone: told once, when the game is off the page
+        if (G) return; const me = G = { root: el("div", "hsolo"), full: makeFull(), race, gone, ready: false, scored: false }, r = me.root; me.full.enter();
         r.setAttribute("role", "dialog"); r.setAttribute("aria-modal", "true"); r.setAttribute("aria-label", def.t); r.style.cssText = SHELL;
-        const wait = el("p", null, "Loading " + def.t + "…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif)"; const out = btn("pbtn ghost", "Back to the Arcade", () => leave()); out.style.cssText = "margin-top:14px;color:#F4F7FB;display:none"; const box = el("div"); box.style.cssText = "text-align:center"; box.append(wait, out); r.append(box);
+        const wait = el("p", null, "Loading " + def.t + "…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif)"; const out = btn("pbtn ghost", def.fair ? "Back to the fair" : "Back to the Arcade", () => leave()); out.style.cssText = "margin-top:14px;color:#F4F7FB;display:none"; const box = el("div"); box.style.cssText = "text-align:center"; box.append(wait, out); r.append(box);
         const f = me.frame = el("iframe"); f.title = def.t; f.allow = "autoplay; fullscreen"; f.src = new URL("../solo.html?v=2", import.meta.url).href; f.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden"; r.append(f);
         me.slow = setTimeout(() => { if (G === me && !me.ready) out.style.display = ""; }, 3500);
         me.hear = (e) => { if (G !== me || e.source !== f.contentWindow || e.origin !== location.origin || !e.data) return; heard(me, e.data); }; window.addEventListener("message", me.hear);
@@ -83,11 +83,11 @@ export function makeSolo(ctx, id) {
 
     /** Takes the game down. stop: tell it first, so the answers since the last ten still count. */
     function shut() {
-        const me = G; if (!me) return false; G = null; clearTimeout(me.slow); clearInterval(me.beat); me.eye.disconnect(); window.removeEventListener("message", me.hear); me.root.remove(); me.back(); me.full.exit(); return true;
+        const me = G; if (!me) return false; G = null; clearTimeout(me.slow); clearInterval(me.beat); me.eye.disconnect(); window.removeEventListener("message", me.hear); me.root.remove(); me.back(); me.full.exit(); if (me.gone) me.gone(); return true;
     }
-    function leave() { if (!shut()) return; ctx.redraw(); const p = document.querySelector('[data-cab="' + id + '"] .ar-play'); if (p) p.focus({ preventScroll: true }); }
+    function leave() { if (!shut()) return; ctx.redraw(); if (def.fair) return; const p = document.querySelector('[data-cab="' + id + '"] .ar-play'); if (p) p.focus({ preventScroll: true }); }
     const me = {
-        id, def, view: () => el("section", "ar-game dp-away"), open: () => { if (!shutNow()) show(null); }, closed: shutNow, active: () => !!G, busy: () => !!G,
+        id, def, view: () => el("section", "ar-game dp-away"), open: (gone) => { if (!shutNow()) show(null, gone); }, closed: shutNow, active: () => !!G, busy: () => !!G,
         stop() { if (!G) return; const x = G; try { const s = x.frame.contentWindow.__soloEnd; if (typeof s === "function") { const r = s(); if (r && r.n > 0) ctx.add(r); } } catch (e) { /* it never loaded */ } if (x.race && !x.scored) { x.scored = true; const cb = x.race.done; shut(); cb(null); } else shut(); },
         /** What it is, in words, or null when the class has no standards marked. best: { bt: their best score, … } (js/hubArcade.js best). */
         words(best) { const s = stds(), all = [...s.now, ...s.old]; if (!all.length || (def.only && !all.some((x) => def.only.some((c) => String(x) === c || String(x).startsWith(c + " "))))) return null; return { tag: def.tag, d: def.d, best: best && best.bt ? def.unit(best.bt) : "" }; },

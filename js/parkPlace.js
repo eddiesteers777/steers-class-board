@@ -16,7 +16,7 @@ import { flat, tube, lathe, ell, ring, place as moved, bag } from "./coastSkin.j
 import { IRON, BRASS, WARM, CREAM, CEDAR, dice, timber } from "./coastWalk.js?v=8";
 const { rgb, tint, mul, turned, WORLD, TAU, D2R } = G;
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', WHITE = rgb("#EDE8DE"), STONE = rgb("#A9A294"), NAVY = rgb("#1E3E7E"), NV = mul(NAVY, 0.85), LINE = rgb("#F6F4EC"), GOLD = rgb("#E7A92F");
-export const U = { hoop: 60, field: 85, key: 60, pace: 50, stripe: 85, serve: 48, fast: 60, keeper: 60 }, RIM = 183, HOOP_Y = 8, GOAL = { w: 300, h: 130, d: 88 };
+export const U = { hoop: 60, field: 85, key: 60, pace: 50, stripe: 85, serve: 48, fast: 60, keeper: 60, bank: 56 }, RIM = 183, HOOP_Y = 8, GOAL = { w: 300, h: 130, d: 88 };
 export const at = (g, [x, y]) => [x * U[g], -y * U[g]];
 
 const kit = () => ({ b: bag(), faces: [], flags: [], plants: [], ground: null });
@@ -43,10 +43,10 @@ export function art(g, names) {
 
 /* ---------- lines painted on the ground ---------- */
 export function paintLine(f, x0, z0, x1, z1, w = 5, y = 1.9, c = LINE) { const L = Math.hypot(x1 - x0, z1 - z0) || 1, ax = ((z1 - z0) / L) * w / 2, az = (-(x1 - x0) / L) * w / 2, ex = ((x1 - x0) / L) * w / 2, ez = ((z1 - z0) / L) * w / 2; f.quad([x0 - ex + ax, y, z0 - ez + az], [x1 + ex + ax, y, z1 + ez + az], [x1 + ex - ax, y, z1 + ez - az], [x0 - ex - ax, y, z0 - ez - az], c, { out: [0, 1, 0] }); }
-export function paintArc(f, cx, cz, r, a0 = 0, a1 = TAU, w = 5, y = 1.9, c = LINE) { const n = Math.max(6, Math.ceil(((a1 - a0) * r) / 16)), p = (a, q) => [cx + Math.sin(a) * q, y, cz + Math.cos(a) * q]; for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n; f.quad(p(a, r - w / 2), p(b, r - w / 2), p(b, r + w / 2), p(a, r + w / 2), c, { out: [0, 1, 0] }); } }
+export function paintArc(f, cx, cz, r, a0 = 0, a1 = TAU, w = 5, y = 1.9, c = LINE, least = 6) { const n = Math.max(least, Math.ceil(((a1 - a0) * r) / 16)), p = (a, q) => [cx + Math.sin(a) * q, y, cz + Math.cos(a) * q]; for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n; f.quad(p(a, r - w / 2), p(b, r - w / 2), p(b, r + w / 2), p(a, r + w / 2), c, { out: [0, 1, 0] }); } }
 function paintDisc(f, cx, cz, r, y, c) { const n = Math.max(12, Math.ceil((TAU * r) / 14)), m = [cx, y, cz]; for (let i = 0; i < n; i++) { const a = (i * TAU) / n, b = ((i + 1) * TAU) / n; f.quad([cx + Math.sin(a) * r, y, cz + Math.cos(a) * r], [cx + Math.sin(b) * r, y, cz + Math.cos(b) * r], m, m, c, { out: [0, 1, 0] }); } }
 /**
- * What a problem draws on the ground. list: [{ k: "line" | "dash" | "ring" | "arrow" | "corner", a, b (points of the grid), c (a color), w (how wide), r }]. corner: the little square of a right angle at a,
+ * What a problem draws on the ground. list: [{ k: "line" | "dash" | "ring" | "arrow" | "corner", a, b (points of the grid), c (a color), w (how wide), r, n (a ring: at least this many sides) }]. corner: the little square of a right angle at a,
  * between the ways to b and to d.  { k: "arc", pts: [[x, y, height]] }: a dotted path in the air.  { k: "quads", l: [[four points]...] }: paint.  { k: "path", p: [points] }: a line through all of them.
  * { k: "lamp", a, r }: a light.  { k: "wedge", a, from, to (degrees from the right, turning left), r (steps of the grid), fill }: an angle.  { k: "hoop", a, h (its middle), box }: a hoop on its pole, facing
  * along x, standing on a box that tall.  { k: "machine", a, h, up }: what serves the ball in a straight line, up: how steep.  y: how high above the ground it is drawn, so one can lie on another.
@@ -56,7 +56,7 @@ export function lines(g, list) {
         const Y = m.y || 3.6, c = rgb(m.c || "#F2B33D"), [x0, z0] = m.a ? at(g, m.a) : [0, 0], [x1, z1] = m.b ? at(g, m.b) : [0, 0], w = m.w || 7, L = Math.hypot(x1 - x0, z1 - z0), u = L ? [(x1 - x0) / L, (z1 - z0) / L] : [0, 0];
         if (m.k === "line") paintLine(f, x0, z0, x1, z1, w, Y, c);
         else if (m.k === "dash") { const n = Math.max(1, Math.round(L / 30)); for (let i = 0; i < n; i++) { const a = (i + 0.2) / n, b = (i + 0.72) / n; paintLine(f, x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, w, Y, c); } }
-        else if (m.k === "ring") { paintArc(f, x0, z0, m.r || 30, 0, TAU, 8, Y, c); if (m.dot) paintDisc(f, x0, z0, 9, Y, c); }
+        else if (m.k === "ring") { paintArc(f, x0, z0, m.r || 30, 0, TAU, m.w || 8, Y, c, m.n); if (m.dot) paintDisc(f, x0, z0, 9, Y, c); }
         else if (m.k === "arrow") { if (L < 50) continue; const e = [x1 - u[0] * 26, z1 - u[1] * 26], n = [-u[1], u[0]]; paintLine(f, x0, z0, e[0], e[1], w, Y, c); f.quad([e[0] + n[0] * 15, Y, e[1] + n[1] * 15], [e[0] - n[0] * 15, Y, e[1] - n[1] * 15], [x1, Y, z1], [x1, Y, z1], c, { out: [0, 1, 0] }); }
         else if (m.k === "corner") { const [x2, z2] = at(g, m.d), l2 = Math.hypot(x2 - x0, z2 - z0) || 1, v = [(x2 - x0) / l2, (z2 - z0) / l2], s = 20, p = [x0 + (u[0] + v[0]) * s, z0 + (u[1] + v[1]) * s]; paintLine(f, x0 + u[0] * s, z0 + u[1] * s, p[0], p[1], 4, Y, c); paintLine(f, p[0], p[1], x0 + v[0] * s, z0 + v[1] * s, 4, Y, c); }
         else if (m.k === "quads") for (const q of m.l) { const [p0, p1, p2, p3] = q.map((p) => { const [x, z] = at(g, p); return [x, Y, z]; }); f.quad(p0, p1, p2, p3, c, { out: [0, 1, 0] }); }

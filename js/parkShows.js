@@ -12,6 +12,7 @@ import { LANE, TRACK_M } from "./parkMore.js?v=5";
 import * as H from "./parkShapes.js?v=3";
 import { serve, stripe } from "./parkShots.js?v=2";   // Thread the Serve and Stripe Pass
 import { fast, keeper, paper } from "./parkRuns.js?v=3";   // Fast Break and Read the Keeper, and the paper every graph here is drawn on
+import { bank } from "./fairBankShow.js?v=1";   // Bank Shot, at the fair
 const AMB = "#F2B33D", SKY = "#9BD6FF", WHITE = "#FFFFFF", RED = "#E2584C", TAPE = "#2F7FD6", PAINT = "#E9A92F", INK = "#0E2756", clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, num = (v) => (v < 0 ? "−" + -v : String(v));
 const LIGHT = LANE - 0.62, last = (l) => l[l.length - 1];
 
@@ -66,4 +67,4 @@ function key(c) {
     }
     return { set, act, ticks() {} };
 }
-export const SHOWS = { pace, key, serve, stripe, fast, keeper };
+export const SHOWS = { pace, key, serve, stripe, fast, keeper, bank };

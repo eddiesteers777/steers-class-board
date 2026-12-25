@@ -19,6 +19,7 @@ import { rnd } from "./arenaCore.js?v=8";
 import { MORE, USES2, judgeMore } from "./parkMore.js?v=5";   // Pace Light and Paint the Key
 import { AIM, USES3, judgeAim } from "./parkAim.js?v=2";   // Thread the Serve and Stripe Pass
 import { READ, USES4, judgeRead } from "./parkRead.js?v=3";   // Fast Break and Read the Keeper
+import { BANK, FAIR4, judgeBank } from "./fairBank.js?v=1";   // Bank Shot, at the fair
 import { climbStep, cleanCl } from "./climbCore.js?v=2";
 
 export const HOOP = [0, 8], COURT = { x: [-6, 6], y: [-4, 10] }, FIELD = { x: [-8, 8], y: [-5, 5] }, SET = 5;
@@ -157,7 +158,7 @@ export const KINDS = {
         t.squad = [S.l, S.q]; t.ask = "Tap the field where D and E should go."; t.how[0] = "It is " + nm + ". " + (FLIP[w] ? flipSay(w) : TURN[w] ? turnSay[w] : "Add " + num(a) + " to x and " + num(b) + " to y."); return t;
     } },
 };
-Object.assign(KINDS, MORE, AIM, READ);   // new ones only ever go at the end: a problem is made from its place in this list
+Object.assign(KINDS, MORE, AIM, READ, BANK);   // new ones only ever go at the end: a problem is made from its place in this list
 export const KEYS = Object.keys(KINDS);
 /** Level with their target, then straight back b. The place must have a clean way back on the court. */
 function leg(o, a, b, hoop) { for (let i = 0; i < 40; i++) { const T = hoop ? HOOP : [ri(o, ...COURT.x), ri(o, ...COURT.y)], P = [T[0] + sgn(o) * a, T[1]]; if (!onCourt(P) || !onCourt([P[0], T[1] - b]) || (!hoop && far(T, HOOP) < 3) || far([P[0], T[1] - b], HOOP) < 3 || far(P, HOOP) < 2) continue; return { T, P }; } return null; }
@@ -169,7 +170,7 @@ function legSlips(a, s, c) {
 /* ---------- which kinds a class gets ---------- */
 const code = (s) => (String(s).match(/^\d+\.\d+/) || [""])[0], codes = (l) => new Set([].concat(l || []).map(code));
 /** The standards each game can use, for the Arcade page (js/soloGames.js lists the same ones, so it needn't load this). */
-export const USES = { hoop: ["8.27", "8.28"], field: ["8.23", "8.22"], ...USES2, ...USES3, ...USES4 };
+export const USES = { hoop: ["8.27", "8.28"], field: ["8.23", "8.22"], ...USES2, ...USES3, ...USES4, ...FAIR4 };
 export const kindsFor = (g, stds) => { const s = codes(stds); return KEYS.filter((k) => KINDS[k].g === g && (s.has(KINDS[k].std) || s.has(KINDS[k].also))); };
 /** The standard a kind counts for in this class. */
 export const stdOf = (k, stds) => { const s = codes(stds), K = KINDS[k]; return s.has(K.std) || !K.also || !s.has(K.also) ? K.std : K.also; };
@@ -222,7 +223,7 @@ function judgeField(t, r) {
     return { ok: false, say, at };
 }
 /** r: what they typed ("5", "√41", "3,4,5") or where they sent the runners ("6,1 4,4 2,1"). */
-export const judge = (t, r) => (t.g === "hoop" ? judgeHoop(t, r) : t.g === "field" ? judgeField(t, r) : USES3[t.g] ? judgeAim(t, r) : USES4[t.g] ? judgeRead(t, r) : judgeMore(t, r));
+export const judge = (t, r) => (t.g === "hoop" ? judgeHoop(t, r) : t.g === "field" ? judgeField(t, r) : USES3[t.g] ? judgeAim(t, r) : t.g === "bank" ? judgeBank(t, r) : USES4[t.g] ? judgeRead(t, r) : judgeMore(t, r));
 
 /* ---------- a game ----------
    S: { g, ks, std, cl (their record on these standards), n: problems done, r: right the first time, st, best (in a row), tk: [kind, number], tr: tries used on this one, say: what was wrong with the first, back: a kind to bring back, set: how each one in this set of five went (2 first try, 1 second try, 0 shown), r32 }. */
