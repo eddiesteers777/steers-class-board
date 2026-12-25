@@ -4,7 +4,8 @@
 
    Every place here has its (0, 0) in the middle: the court's center circle, the field's center spot (stripe: the field again, with none of its inside lines; serve, the beach court: the middle of the
    server's end line, 1 is a meter; pace, the track: the start line, between lanes 2 and 3, 1 is a meter; its shapes are
-   js/parkCourts.js, which js/parkScene.js hands in; key: the court again, with a fresh floor where the shapes are painted). at(g, [x, y]) turns a point of the grid into a place on the ground:
+   js/parkCourts.js, which js/parkScene.js hands in; key: the court again, with a fresh floor where the shapes are painted; fast: the court lying on its side, from the end line the ball is thrown
+   from, down a lane on the near side, 1 is a meter; keeper: the field turned so its goal is straight ahead, 5 meters from the ball at 0, 0). at(g, [x, y]) turns a point of the grid into a place on the ground:
    x to the right (+x), y away from you (−z). U[g] units to a meter (a square on the field); a student stands 97 tall.
    place(g, art, island) -> a kit { b: shapes by material, faces: pictures, flags: cloth, plants: [[kind, x, z, height]], ground: [near z, far z, half width] }.
    island (true: the one that stands in Harbor Park, js/park3d.js): its own ground only, both hoops, and the lines of a real court or field without the problems' grid.
@@ -15,7 +16,7 @@ import { flat, tube, lathe, ell, ring, place as moved, bag } from "./coastSkin.j
 import { IRON, BRASS, WARM, CREAM, CEDAR, dice, timber } from "./coastWalk.js?v=6";
 const { rgb, tint, mul, turned, WORLD, TAU, D2R } = G;
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', WHITE = rgb("#EDE8DE"), STONE = rgb("#A9A294"), NAVY = rgb("#1E3E7E"), NV = mul(NAVY, 0.85), LINE = rgb("#F6F4EC"), GOLD = rgb("#E7A92F");
-export const U = { hoop: 60, field: 85, key: 60, pace: 50, stripe: 85, serve: 48 }, RIM = 183, HOOP_Y = 8, GOAL = { w: 300, h: 130, d: 88 };
+export const U = { hoop: 60, field: 85, key: 60, pace: 50, stripe: 85, serve: 48, fast: 60, keeper: 60 }, RIM = 183, HOOP_Y = 8, GOAL = { w: 300, h: 130, d: 88 };
 export const at = (g, [x, y]) => [x * U[g], -y * U[g]];
 
 const kit = () => ({ b: bag(), faces: [], flags: [], plants: [], ground: null });
@@ -36,7 +37,7 @@ export function art(g, names) {
     const board = (t, bg, fg) => names.put(400, 80, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = "center"; c.textBaseline = "middle"; let z = 46; c.font = `800 ${z}px ` + FT; while (c.measureText(t).width > w - 36) c.font = `800 ${--z}px ` + FT; c.fillText(t, w / 2, h / 2 + 3); });
     const back = () => names.put(360, 214, (c, w, h) => { c.fillStyle = "#F7F5EF"; c.fillRect(0, 0, w, h); c.strokeStyle = "#0E2756"; c.lineWidth = 16; c.strokeRect(8, 8, w - 16, h - 16); c.strokeStyle = "#E2584C"; c.lineWidth = 11; c.strokeRect(w / 2 - 58, h - 126, 116, 88); });
     const disc = () => names.put(512, 512, (c, w) => { c.fillStyle = "#0E2756"; c.fillRect(0, 0, w, w); anchorMark(c, 76, 76, w - 152); });
-    if (g === "hoop" || g === "key") return { back: back(), disc: disc() };
+    if (g === "hoop" || g === "key" || g === "fast") return { back: back(), disc: disc() };
     return { slogans: [["SHOW YOUR WORK", "#0E2756", "#FFF3D6"], ["CHECK THE SIGN", "#F2B33D", "#081B45"], ["LABEL YOUR UNITS", "#173F86", "#FFFFFF"], ["EXPLAIN IT", "#F4F1EA", "#0E2756"], ["ONE STEP AT A TIME", "#0E2756", "#F2B33D"]].map(([t, b, f]) => board(t, b, f)) };
 }
 
@@ -75,7 +76,7 @@ export function volley(o, r = 12) { const F = turned(WORLD, [24, 30, 10]), l = [
 export function ball(g, r = 11) {
     if (g === "pace") return [ell([0, 0, 0], [17, 8, 17], rgb("#FFE27A"), { nu: 18, nv: 10 })];   // the light
     if (g === "serve") return volley([0, 0, 0], r * 1.06);
-    if (g === "hoop" || g === "key") { const S = rgb("#2A1710"), F = turned(WORLD, [20, 34, 12]), l = [ell([0, 0, 0], [r, r, r], rgb("#D9702A"), { nu: 24, nv: 16 })]; for (const H of [F, turned(F, [90, 0, 0]), turned(F, [0, 0, 90])]) l.push(ring([0, 0, 0], H, r * 0.985, r * 0.05, S, { nu: 5, nv: 30 })); return l; }
+    if (g === "hoop" || g === "key" || g === "fast") { const S = rgb("#2A1710"), F = turned(WORLD, [20, 34, 12]), l = [ell([0, 0, 0], [r, r, r], rgb("#D9702A"), { nu: 24, nv: 16 })]; for (const H of [F, turned(F, [90, 0, 0]), turned(F, [0, 0, 90])]) l.push(ring([0, 0, 0], H, r * 0.985, r * 0.05, S, { nu: 5, nv: 30 })); return l; }
     const l = [ell([0, 0, 0], [r, r, r], rgb("#F7F5EF"), { nu: 24, nv: 16 })], p = (1 + Math.sqrt(5)) / 2; for (const v of [[0, 1, p], [0, -1, p], [0, 1, -p], [0, -1, -p], [1, p, 0], [-1, p, 0], [1, -p, 0], [-1, -p, 0], [p, 0, 1], [p, 0, -1], [-p, 0, 1], [-p, 0, -1]]) { const d = G.unit(v), F = G.frameOf(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]); l.push(ell([d[0] * r * 0.965, d[1] * r * 0.965, d[2] * r * 0.965], [r * 0.36, r * 0.07, r * 0.36], rgb("#16254A"), { nu: 5, nv: 6, F })); } return l;
 }
 
@@ -108,7 +109,7 @@ function rack(k, x, z) { const r = flat(); for (const y of [18, 46]) for (const 
 const floor = (f, x0, z0, x1, z1, c, y, size = 150) => { const nx = Math.ceil((x1 - x0) / size), nz = Math.ceil((z1 - z0) / size); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, m = z0 + ((z1 - z0) * j) / nz, n = z0 + ((z1 - z0) * (j + 1)) / nz; f.quad([a, y, n], [b, y, n], [b, y, m], [a, y, m], c, { out: [0, 1, 0], at: [a, -n] }); } };
 
 /* ---------- the two places ---------- */
-export const place = (g, A, island = false) => (g === "hoop" ? court(A, island) : g === "key" ? court(A, false, true) : g === "pace" ? track(A) : g === "serve" ? beach(A) : field(A, island, g === "stripe"));
+export const place = (g, A, island = false) => (g === "hoop" ? court(A, island) : g === "key" ? court(A, false, true) : g === "pace" ? track(A) : g === "serve" ? beach(A) : g === "fast" ? lane(A) : g === "keeper" ? shootout(A) : field(A, island, g === "stripe"));
 function court(A, island, fresh = false) {
     const k = kit(), m = U.hoop, W = 360, H = 600, f = flat(), l = flat(), lawn = flat(), deck = rgb("#4C86BE"), key = rgb("#E3A02E"), P = (x, y) => at("hoop", [x, y]);
     if (!island) { floor(lawn, -2600, -1050, 2600, 1100, rgb("#5E9141"), -1.5, 260); k.b.put("turf", lawn); }
@@ -142,6 +143,17 @@ function field(A, island, fresh = false) {   // fresh: only the outside lines, s
     const bz = -Z - 40; for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 214, u = A.slogans[i % A.slogans.length], f = flat(); f.beam([x, 21, bz - 3], turned(WORLD, [-6, 0, 0]), [105, 21, 2], NV, 0.8); k.b.put("paint", f); pic(k.faces, u, [x - 103, 2, bz + 1.6], [x + 103, 2, bz + 1.6], [x + 103, 40, bz - 2.6], [x - 103, 40, bz - 2.6], [0, 0, 1]); }
     stands(k, -230, -Z - 84, 0, 380); stands(k, 230, -Z - 84, 0, 380); for (const e of [1, -1]) flood(k, e * (X - 30), -Z - 74, -e * 52); for (let i = 0; i < 4; i++) k.b.put("smooth", lathe([560 + i * 16, 1, Z + 24], [[9, 0], [9, 1.6], [6, 2], [1.6, 17], [0, 17.4]], rgb("#F07A2A"), { nu: 14 }));
     if (island) return k; k.plants = [["palm", -560, -Z - 300, 200], ["palm", 570, -Z - 320, 210], ["palm", 0, -Z - 330, 190], ["palm", -980, -300, 190], ["palm", 1000, -360, 200], ...[-520, 520].map((x) => ["shrub", x, -Z - 90, 18]), ...[-470, 470].map((x) => ["flower", x, -Z - 92, 16])]; return k;
+}
+/** Grass all round, the sand and the sea far behind, for a place looked at from its near side. */
+function around(k, x0, x1) { const t = flat(), s = flat(), w = flat(); floor(t, x0, -1050, x1, 1500, rgb("#5E9141"), -1.5, 260); k.b.put("turf", t); floor(s, x0, -1330, x1, -1050, rgb("#D3B88C"), -4, 280); k.b.put("sand", s); floor(w, -9000, -9000, 10200, -1300, rgb("#2C6E93"), -12, 1500); k.b.put("glass", w); }
+/** The basketball court on its side: x runs down it from an end line, 3 meters nearer than its middle, so neither hoop is in the way. A measuring tape lies along the near side. */
+function lane(A) {
+    const k = kit(), l = flat(), m = U.fast; into(k, court(A, true), [10 * m, 0, -3 * m], 90); around(k, -2400, 3600); const z = 1.62 * m; paintLine(l, 0, z, 20 * m, z, 13, 3.4, rgb("#FFF3D6")); for (let i = 0; i <= 20; i++) paintLine(l, i * m, z - (i % 5 ? 5 : 9), i * m, z + (i % 5 ? 5 : 9), i % 5 ? 2.4 : 4, 3.9, rgb("#0E2756")); k.b.put("paint", l);
+    k.plants = [["palm", -300, -820, 200], ["palm", 330, -900, 190], ["palm", 880, -880, 210], ["palm", 1500, -800, 200], ["palm", 1900, -500, 190], ["palm", -620, -480, 190], ["shrub", -180, -560, 18], ["shrub", 1390, -560, 18], ["flower", -130, -550, 16], ["flower", 1340, -550, 16]]; return k;
+}
+/** The field turned so that one goal is straight ahead: the ball is at 0, 0, the goal line 5 meters away. */
+function shootout(A) {
+    const k = kit(); into(k, field(A, true), [0, 0, 8 * U.field - 5 * U.keeper], -90); around(k, -2600, 2600); k.plants = [["palm", -760, -780, 200], ["palm", -250, -860, 190], ["palm", 300, -840, 210], ["palm", 820, -760, 200], ["shrub", -330, -520, 20], ["shrub", 330, -520, 20], ["shrub", -120, -560, 18], ["shrub", 120, -560, 18], ["flower", -230, -510, 16], ["flower", 230, -510, 16], ["flower", 0, -540, 16]]; return k;
 }
 /** The sand volleyball court alone, turned so that the server is on the left: 0 meters is the middle of that end line. Its steps and pictures are js/parkCourts.js, handed in like the track's. */
 function beach(A) {

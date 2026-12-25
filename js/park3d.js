@@ -21,7 +21,7 @@ import { signOn } from "./cabScreens.js?v=17";
 import { mapArt, mapBoard } from "./townSquare.js?v=10";
 
 /** Every picture in the park on one sheet. In this order they fill it without holes (tools/hub/park-map.test.mjs checks that there is room). */
-export function parkArt(names, paint) { const land = landArt(names), field = art("field", names), board = mapArt(names, { here: P.BOARD }); return { ...land, ...field, board, ...art("hoop", names), ...standArt(names, paint), ...courtArt(names) }; }
+export function parkArt(names, paint) { const land = landArt(names), field = art("field", names), courts = courtArt(names), board = mapArt(names, { here: P.BOARD }); return { ...land, ...field, board, ...art("hoop", names), ...standArt(names, paint), ...courts }; }   /* in this order nothing is left half empty on the sheet */
 /** What the park's shadows cover, up to the floodlights. */
 /* from the square, only what stands higher than this shows over the fences */
 const OVER = 150;

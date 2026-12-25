@@ -61,6 +61,8 @@ export const SOLO = {
     pace: park("pace", { t: "Pace Light", c: "#E2705C", d: "Work out how fast the runner goes and where they started. The lights run by your rule.", only: ["8.16"] }),
     serve: park("serve", { t: "Thread the Serve", c: "#FFD98A", d: "Use the rule to work out how high the ball is. The hoop goes exactly as high as you say.", only: ["8.14"] }),
     stripe: park("stripe", { t: "Stripe Pass", c: "#7FD8FF", d: "Work out the missing angle. The ball leaves at exactly the angle you say.", only: ["8.25", "7.21"] }),
+    fast: park("fast", { t: "Fast Break", c: "#FFB45E", d: "The ball follows one rule and your teammate follows another. Say when and where they meet.", only: ["8.12"] }),
+    keeper: park("keeper", { t: "Read the Keeper", c: "#8FE3B0", d: "Work out the chance and predict how many go in. Then take every kick and see.", only: ["7.14", "7.15"] }),
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
     /* The Game Table (Dec 24 2026; Eddie: "Let's rename that room and add real board games"; "chess or checkers. Board games on another table and cards"): js/tableGames.js has the rules,
        js/tableCore.js how right answers earn turns. turns: it goes move by move, so a room is for two, and a move goes out as soon as it is made (js/hubSolo.js). */
