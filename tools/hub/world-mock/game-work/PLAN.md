@@ -1,6 +1,6 @@
 # Game work: assign a standard, and the games that fit it
 
-**Step 1 is built (Dec 25 2026), on the branch, not live.** The mock-up it was approved from: open `page.html`, or make one file with `node build.mjs OUT.html`.
+**Step 1 is live (Dec 25 2026, PR #416).** The mock-up it was approved from: open `page.html`, or make one file with `node build.mjs OUT.html`.
 
 Eddie: "I want an easy way to assign students work and sometimes they can play the game of their choice while doing it. Some games though are to specific standards but some can be any standards. Can you build a super premium user friendly dashboard ... Think practically on how I would execute this bc I would want them wondering around the world trying to find which games they can play and can't."
 Read as: he does **not** want them wandering.
