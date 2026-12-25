@@ -6,7 +6,8 @@
 ========================================== */
 /* The big screen gets bigger type: every rem below follows this. */
 html.dive-on{font-size:clamp(16px,1.06vw,23px)}
-html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
+/* Dec 25: this sheet stays once Depth Finder has been opened, and the solo games (.hsolo, js/hubSolo.js) use the same class on the page: without their name here, the next one opened blank. .gw-done: "You did it", over any game. */
+html.dive-on body>*:not(.dive):not(.hsolo):not(.cel):not(.gw-done){visibility:hidden}
 .dive{--ink:#fff;--soft:#D3E4F5;--gold:#F2B33D;--gold2:#FFD98A;--deep:4,16,42;--pad:clamp(16px,2.4vw,40px);--out:cubic-bezier(.16,.8,.24,1);
   position:fixed;inset:0;height:100vh;height:100dvh;z-index:59;overflow:hidden;overflow:clip;overscroll-behavior:contain;touch-action:manipulation;outline:0;background:#0C4F86;color:var(--ink);font-family:var(--ui,"Instrument Sans",system-ui,sans-serif);font-size:1rem;line-height:1.35;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .dive *{box-sizing:border-box}

@@ -24,7 +24,7 @@ import { makeSea } from "./depthSea.js?v=2";
 import { LIFE, draw as drawLife } from "./depthLife.js?v=1";
 import { makeSound } from "./depthSound.js?v=2";
 import { makeSlate } from "./depthSlate.js?v=21";
-import { el, btn as plainBtn, ls, icon as hubIcon, math, listOf } from "./hubClimb.js?v=24";
+import { el, btn as plainBtn, ls, icon as hubIcon, math, listOf, backTo } from "./hubClimb.js?v=24";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 36000, num = (n) => Math.round(n || 0).toLocaleString("en-US"), FT = (n) => num(n) + " ft";
 const ICON = { shut: '<path d="M6 6l12 12M18 6 6 18"/>', on: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>', off: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>', full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', down: '<path d="M12 4v15M5 12l7 7 7-7"/>', next: '<path d="M4 12h15M12 5l7 7-7 7"/>', pen: '<path d="M4 20l1-4.2L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z"/><path d="m14.5 6.5 3 3"/>', tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', swap: '<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>', book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2 2 0 0 0 6 22h14v-4"/>' };
@@ -155,7 +155,7 @@ export function startDive(root, o) {
     const focus = (q) => { if (over) return; const n = scene && scene.querySelector(q); if (n) n.focus({ preventScroll: true }); };
 
     /* ---------- what a dive is on: everything the class has marked, or one standard with its own best ---------- */
-    const bests = Object.assign({}, o.bests ? o.bests() : null), canGo = (x) => D.canDive(x, o.bank), given = () => { const g = o.given ? o.given() : null; return g && canGo(g.std) ? g : null; }, topic = (x) => topicOf(x) || x;
+    const bests = Object.assign({}, o.bests ? o.bests() : null), canGo = (x) => D.canDive(x, o.bank), given = () => { const g = o.given ? o.given() : null; return g && canGo(g.std) ? g : null; }, topic = (x) => topicOf(x) || x, one = !!(ctx.one && ctx.one());   // one: game work, their teacher's standard and no other
     /** The best to beat on what is picked now. */
     const mark = () => (only ? bests[only] || 0 : best);
     function pickOn(std) { const was = mark(); only = std; if (mark() !== was) newSea(0); launch(); }
@@ -164,7 +164,7 @@ export function startDive(root, o) {
         d = null; showPips(); setBest(); const g = given(), theirs = g && g.std === only, m = mark();
         const s = el("section"), w = el("div", "dv-words"), h = el("h1", "dv-title"); h.append(el("span", null, "Depth"), " ", el("span", null, "Finder")); step(h, 0);
         const go = btn("dv-go", null, begin), f = el("div", "dv-row"), log = btn("dv-quiet dv-log", null, openLog), on = btn("dv-on" + (theirs ? " due" : ""), null, openPick), t = el("span"); go.append(el("span", null, "Dive"), icon("down")); log.append(icon("book"), el("span", null, "Field log"), el("em", null, seen.size + " of " + LIFE.length)); f.append(go, log);
-        t.append(el("em", null, theirs ? (g.done ? "From your teacher, done" : "From your teacher") : "Diving on"), el("b", null, only ? topic(only) + " " : "Everything so far")); if (only) t.lastChild.append(el("small", null, only)); on.append(t, icon("swap"), el("span", "dv-onx", "Change")); on.setAttribute("aria-haspopup", "dialog");
+        t.append(el("em", null, theirs ? (g.done ? "From your teacher, done" : "From your teacher") : "Diving on"), el("b", null, only ? topic(only) + " " : "Everything so far")); if (only) t.lastChild.append(el("small", null, only)); if (one) { on.disabled = true; on.append(t); } else { on.append(t, icon("swap"), el("span", "dv-onx", "Change")); on.setAttribute("aria-haspopup", "dialog"); }
         const kinds = only && !D.DEPTH_STDS.includes(only) ? 0 : !o.bank ? 2 : 1, lead = kinds === 0 ? "Seven questions. The harder the math, the deeper you go." : kinds === 2 ? "Seven prompts. Type any answer that works. The more math you put in it, the deeper you go." : "Seven prompts. Some have one right answer, some you make up. Harder math goes deeper.";
         w.append(step(el("p", "dv-lead", lead), 1), step(on, 2), step(f, 3), step(el("p", "dv-was" + (m ? "" : " dv-tip"), m ? (only ? "Your best on this: " : "Your deepest dive: ") + FT(m) : "A quick first try adds a little. The bonus waits while you work it out."), 4)); s.append(h, w); show("launch", s); aim(0); focus(".dv-go"); say("Depth Finder. " + lead + " Diving on " + (only ? topic(only) : "everything so far") + ".");
     }
@@ -310,7 +310,7 @@ export function startDive(root, o) {
         st = "end"; const s = el("section"), w = el("div", "dv-words"), h = el("h2", "dv-big"), past = D.MARKS.filter((m) => d.ft >= m[1]).pop(), z = inZone(d.ft); h.tabIndex = -1; h.append(el("b", null, num(d.ft)), el("span", null, "ft"));
         const newBest = d.ft > oldBest; w.append(step(el("p", "dv-k2", (newBest ? (oldBest ? (only ? "New best" : "New deepest dive") : "Your first dive") : only ? "This dive" : "You reached") + (only ? ": " + topic(only) : "")), 0), step(h, 0), step(el("p", "dv-lead", !d.ft ? "Still at the surface. Open a stop to see how each one works, then go again." : cap(z) + (past ? ", past the " + past[2] : "") + "." + (newBest && oldBest ? " Your old best was " + FT(oldBest) + "." : "") + " " + goal(d.ft)), 1));
         if (xp) w.append(step(el("p", "dv-xp", "+" + xp + " XP for " + d.first + " right on the first try." + (xp < 5 * d.first ? " Full-speed XP is done for today." : "")), 1));   // fewer than 5 each: the day's full-rate XP ran out partway
-        const f = el("div", "dv-row"), again = btn("dv-go", null, () => { newSea(0); begin(); }), log = btn("dv-ghost dv-log", null, openLog); again.append(el("span", null, "Dive again"), icon("down")); log.append(el("span", null, "Field log")); f.append(again, btn("dv-ghost", "Pick a dive", () => { newSea(0); launch(); openPick(); }), log, btn("dv-ghost", "Back to the Arcade", () => o.leave())); w.append(step(f, 2)); s.append(profile(), w); if (newBest) s.classList.add("rec");
+        const f = el("div", "dv-row"), again = btn("dv-go", null, () => { newSea(0); begin(); }), log = btn("dv-ghost dv-log", null, openLog); again.append(el("span", null, "Dive again"), icon("down")); log.append(el("span", null, "Field log")); f.append(again, ...(one ? [] : [btn("dv-ghost", "Pick a dive", () => { newSea(0); launch(); openPick(); })]), log, btn("dv-ghost", backTo(ctx), () => o.leave())); w.append(step(f, 2)); s.append(profile(), w); if (newBest) s.classList.add("rec");
         show("end", s); showPips(); setBest(); snd.arrive(newBest ? 3 : 2); h.focus({ preventScroll: true }); say("You reached " + FT(d.ft) + ", " + z + ". " + (xp ? "+" + xp + " XP." : ""));
         later(() => { if (st === "end" && sea) { sea.destroy(); sea = null; } }, 1400);   // the picture covers it now
     }
@@ -403,7 +403,7 @@ export function startDive(root, o) {
     /** Something nobody saw coming. Plain words, and the way out in reach; the finished prompts still count. */
     function trouble(e) {
         console.error(e); if (dead) return; if (over) { over.node.remove(); over = null; } stage.inert = top.inert = false; caps.replaceChildren();
-        const s = el("section"), w = el("div", "dv-words"), f = el("div", "dv-row"), go = plainBtn("dv-go", "Back to the Arcade", () => o.leave()); f.append(go); if (d && !d.over) f.prepend(plainBtn("dv-ghost", "Keep diving", () => { try { if (D.stuck(d) || (d.best && d.deeper)) { st = "landed"; hitAt = 0; onward(); } else ask(); } catch (x) { trouble(x); } }));
+        const s = el("section"), w = el("div", "dv-words"), f = el("div", "dv-row"), go = plainBtn("dv-go", backTo(ctx), () => o.leave()); f.append(go); if (d && !d.over) f.prepend(plainBtn("dv-ghost", "Keep diving", () => { try { if (D.stuck(d) || (d.best && d.deeper)) { st = "landed"; hitAt = 0; onward(); } else ask(); } catch (x) { trouble(x); } }));
         w.append(el("h2", "dv-h", "The sub hit a snag"), el("p", "dv-lead", "Something went wrong here, not in your math. Your finished prompts count."), f); s.append(w); stage.replaceChildren(); scene = null; show("landed", s); landAt = 0; go.focus({ preventScroll: true });
     }
     const keyed = safe(onKey); document.addEventListener("keydown", keyed); root.addEventListener("pointerdown", onDown); window.addEventListener("pagehide", onEnd); window.addEventListener("resize", onSize); document.addEventListener("fullscreenchange", onFull); document.addEventListener("webkitfullscreenchange", onFull);

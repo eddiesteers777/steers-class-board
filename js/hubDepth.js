@@ -14,7 +14,7 @@
    makeDepth(ctx) -> { card(best), words(best), open(), view(), active(), busy(), stop() }
    ctx: { key, lk(), cl(), stds(), dives() -> { <standard>: feet }, given() -> { std, done } or null, add(run), xpFor(rights), redraw() }
 ========================================== */
-import { el, btn, icon } from "./hubClimb.js?v=24";
+import { el, btn, icon, backTo } from "./hubClimb.js?v=24";
 import { cabCard } from "./cabCard.js?v=19";
 import { topicOf } from "./findCore.js?v=2";
 import { DEPTH_STDS, DIVE_STDS } from "./diveStds.js?v=1";
@@ -82,7 +82,7 @@ export function makeDepth(ctx) {
         begin(me);
     }
     async function begin(me) {
-        const out = () => { const b = btn("pbtn ghost", "Back to the Arcade", leave); b.style.cssText = "margin-top:14px;color:#081B45"; return b; }, wait = el("p", null, "Getting your sub ready…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif);color:#04142E;text-align:center"; me.root.replaceChildren(wait);
+        const out = () => { const b = btn("pbtn ghost", backTo(ctx), leave); b.style.cssText = "margin-top:14px;color:#081B45"; return b; }, wait = el("p", null, "Getting your sub ready…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif);color:#04142E;text-align:center"; me.root.replaceChildren(wait);
         const slow = setTimeout(() => { if (G === me && wait.isConnected) wait.append(document.createElement("br"), out()); }, 2500);   // a slow download can be left too
         let m = null; try { m = await load(); } catch (e) { m = null; } clearTimeout(slow); if (G !== me) return;
         if (m) { me.root.replaceChildren(); try { me.game = m.startDive(me.root, { ctx, stds: mine, bank: m.bank, bests: ctx.dives || (() => ({})), given: ctx.given || (() => null), full: me.full, best: me.best || best, leave }); } catch (e) { console.error(e); me.game = null; } if (me.game) return; }
