@@ -5,6 +5,7 @@
      peek.html?a=CODE          the assignment's student page as a practice run (do.html?peek=1): nothing is saved
      peek.html?g=CODE&u=ID     one student's Vault Raid screen, live, read only (play.html?watch=ID)
      peek.html?n=CODE&u=ID     one student's Live notes screen, live, read only (follow.html?watch=ID)
+     peek.html?h=1&gw=8.16&games=pace,chess&goal=15[&open=1]   the same, with a teacher's game work on (gamework.html, Dec 25)
      peek.html?h=1             the Student hub as a made-up student (hub.html?demo&preview, Dec 17): everything opens, nothing
                                is saved; "Hours" shows it open, after school, or on a day with no school
 ========================================== */
@@ -16,6 +17,8 @@ const SIZES = { cb: [1366, 768], ph: [390, 844] };   // a common Chromebook scre
 const code6 = (v) => (/^[0-9]{6}$/.test(v || "") ? v : "");
 const kind = qs.get("h") === "1" ? "h" : code6(qs.get("a")) ? "a" : code6(qs.get("g")) ? "g" : code6(qs.get("n")) ? "n" : "";
 const code = kind && kind !== "h" ? qs.get(kind) : "";
+/* game work to show: the standard, its games, how many right, and whether everything else is open */
+const gw = kind === "h" && /^[A-Za-z0-9. ]{2,14}$/.test(qs.get("gw") || "") && /^[a-z]{2,10}(,[a-z]{2,10}){0,30}$/.test(qs.get("games") || "") ? "&gamework=" + encodeURIComponent(qs.get("gw")) + "&games=" + qs.get("games") + "&goal=" + (parseInt(qs.get("goal"), 10) || 15) + (qs.get("open") === "1" ? "&open" : "") : "";
 let hrs = "";   // the hub preview: "" open, "closed" after school, "noschool" a day off
 let who = /^[A-Za-z0-9_-]{6,128}$/.test(qs.get("u") || "") ? qs.get("u") : "";
 let size = "cb"; try { size = localStorage.getItem("anchorboard-peek-size") === "ph" ? "ph" : "cb"; } catch (e) { /* ok */ }
@@ -31,13 +34,14 @@ try {
 const nameOf = (id) => (kids.find((x) => x.id === id) || {}).nm || "";
 
 function src() {
-    if (kind === "h") return "hub.html?demo&preview" + (hrs ? "&" + hrs : "");
+    if (kind === "h") return "hub.html?demo&preview" + (gw ? "&seen" + gw : "") + (hrs ? "&" + hrs : "");
     if (kind === "a") return "do.html?c=" + code + "&peek=1";
     if (kind === "g") return "play.html?code=" + code + "&watch=" + encodeURIComponent(who);
     if (kind === "n") return "follow.html?code=" + code + "&watch=" + encodeURIComponent(who);
     return "";
 }
 function words() {
+    if (gw) return ["Game work · teacher preview", "A made-up student with the game work you picked. Play the games and watch the count. <b>Nothing is saved.</b>"];
     if (kind === "h") return ["Student hub · teacher preview", "A made-up student, so you can open everything: the Arcade, the Store, Make it yours. <b>Nothing is saved</b> and the school-hours lock is skipped. Pick Hours to see what students see when it's locked."];
     const what = kind === "a" ? "Assignment " + code : kind === "g" ? "Vault Raid " + code : "Live notes " + code;
     if (kind === "a") return [what + " · practice run", "It opens as you, with no code or name to pick, so you can click through every question. <b>Nothing is saved</b>: no entry, no work, no score, and you won't show up on the Students list or the heat map."];

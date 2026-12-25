@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Work | Anchor Board</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+    <script src="js/scheme.js?v=4"></script>
+    <link rel="stylesheet" href="css/board.css?v=57">
+    <link rel="stylesheet" href="css/console.css?v=72">
+    <link rel="stylesheet" href="css/theme-rings.css?v=2">
+    <link rel="stylesheet" href="css/progress.css?v=20">
+    <link rel="stylesheet" href="css/gamework.css?v=1">
+    <link rel="stylesheet" href="css/skin.css?v=4">
+    <link rel="stylesheet" href="css/topbar.css?v=4">
+    <meta name="theme-color" content="#081B45">
+</head>
+<body class="console page">
+    <header class="cbar">
+        <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
+        <span class="live" id="status" role="status">Connecting…</span>
+        <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
+    </header>
+    <script src="js/topbar.js?v=7"></script>
+    <main>
+        <h1>Game work</h1>
+        <p class="sub">Pick a standard. Pick the games. Students get one card that takes them straight in.</p>
+        <div id="cards" class="gpPers" role="group" aria-label="Class"></div>
+        <div id="out"><div class="pgSkel" aria-hidden="true"><i></i><i></i><i></i></div></div>
+        <details class="pgHow">
+            <summary>How game work works</summary>
+            <ul>
+                <li><b>Where students see it.</b> One card, first thing in the main lobby on their student page. It has only the games that count. Play opens the game itself. A student who is already on the page sees it in about a minute.</li>
+                <li><b>What the games ask.</b> Only the standard you picked, until they finish.</li>
+                <li><b>What counts.</b> Right answers on that standard, in any mix of the games you ticked. A miss never takes one away. Free play in the Arcade doesn't count, and neither does a race with a classmate.</li>
+                <li><b>Everything else waits.</b> With the switch on, the Arcade, the town, My Path and the Wardrobe open when they finish. My work, live class games and any path steps you sent stay open.</li>
+                <li><b>Closed doors.</b> The games you give open from the card even if you closed the Arcade, Harbor Park or the fair for that class. School hours still apply.</li>
+                <li><b>Changing it.</b> Same standard with other games, another number or the switch: everyone keeps their count. A new standard starts everyone at 0.</li>
+                <li><b>It is practice.</b> It never goes in the gradebook. XP and coins work the way they always do.</li>
+            </ul>
+        </details>
+    </main>
+    <div id="say" class="gpSay" role="status"></div>
+    <script type="module">
+        import { mountStudentsShell } from "./js/studentsShell.js?v=21";
+        mountStudentsShell("gamework.html");
+        import { mountGameWork } from "./js/gameWorkPage.js?v=1";
+        mountGameWork();
+    </script>
+</body>
+</html>
