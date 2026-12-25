@@ -14,9 +14,9 @@ import { makeCrowd, jog } from "./crowd3d.js?v=3";
 import { makeLevel } from "./outLevel.js?v=1";
 import { ZIP } from "./fairPlan.js?v=1";
 import { when, climb, chase, on as spotOn, BOARD, ASHORE, LEAVE, ARRIVE, CLIMB } from "./fairRide.js?v=1";
-import { SIT } from "./fairZip.js?v=1";
-import { openFairWorld } from "./fairWorld.js?v=1";
-import { openFloor } from "./fairFloor.js?v=1";
+import { SIT } from "./fairZip.js?v=2";
+import { openFairWorld } from "./fairWorld.js?v=2";
+import { openFloor } from "./fairFloor.js?v=2";
 import { PLACES, placeOf } from "./fairPlaces.js?v=1";
 const { rgb, clamp, mixN, smooth } = G;
 

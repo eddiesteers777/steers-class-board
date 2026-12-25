@@ -12,8 +12,8 @@
 ========================================== */
 import { PIER, END, landD, CAROUSEL, WHEEL, ZIP } from "./fairPlan.js?v=1";
 import { on, ASHORE } from "./fairRide.js?v=1";
-import { TRACK } from "./fairKart.js?v=1";
-import { SLIDE, SWINGS, BAND } from "./fairRides.js?v=1";
+import { TRACK } from "./fairKart.js?v=2";
+import { SLIDE, SWINGS, BAND } from "./fairRides.js?v=2";
 /** How far down the beach you can go: the ground is about 23 lower there than the grass, and the water starts at 46. */
 export const SHORE = -18;
 

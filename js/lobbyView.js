@@ -12,7 +12,7 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { SUN } from "./coastLight.js?v=4";
-import { ARCADEBOX, BAYBOX, WARDBOX, LOBBY, SIDE, CORNER, townToLobby, toTown, landD } from "./townMap.js?v=10";
+import { ARCADEBOX, BAYBOX, WARDBOX, LOBBY, SIDE, CORNER, townToLobby, toTown, landD } from "./townMap.js?v=11";
 const { D2R, clamp, mixN } = G;
 export const VIEW = { x: 0, y: 104, z: 290 };
 /** The picture: from FRONT degrees left to right of straight ahead takes SHARE of its width. Its foot, a line, and its top, in degrees up, and where the line is. */

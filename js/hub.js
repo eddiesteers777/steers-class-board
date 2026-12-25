@@ -53,13 +53,13 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { SOLO } from "./soloGames.js?v=25";
-import { makeArcade } from "./hubArcade.js?v=69";
+import { SOLO } from "./soloGames.js?v=26";
+import { makeArcade } from "./hubArcade.js?v=70";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
-import { makeCrossing, endCrossing } from "./crossing.js?v=10";     // Dec 24: the ferry between the town and My Path
-import { makeLobby } from "./lobbyPage.js?v=12";     // Dec 23: the main lobby
+import { makeCrossing, endCrossing } from "./crossing.js?v=11";     // Dec 24: the ferry between the town and My Path
+import { makeLobby } from "./lobbyPage.js?v=13";     // Dec 23: the main lobby
 import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
@@ -712,7 +712,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=6"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=29"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=30"), pathCss()]);
 /** flat: as a list. over: the ferry's crossing that is on (js/crossing.js): they come in on it. */
 async function openMyPath(flat, over) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) { if (over) over.end(); return; }
@@ -753,7 +753,7 @@ let fairLook = null;   // the fair's styles, asked for once: a second try waits 
 const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=1"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
 async function openFair(over) {
     if (S.fair || S.fairBusy || S.studio || S.store || !canFair()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
-    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=1"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
+    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=2"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== "fair") { over.end(); return; }
     if (!m) { over.end(); toLobby("The fair didn't open", "Check the wifi and try again."); return; }
     if (!canFair()) { over.end(); fairDoor(); return; }   // it closed on the way

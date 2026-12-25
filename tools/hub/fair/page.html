@@ -3,7 +3,7 @@
 <body style="margin:0;background:#081B45"><div id="main"></div>
 <script type="module">
 // tools/hub/fair/page.html?arrive=1&flat=1&lk=... : the fair by itself (js/fairPage.js), for looking at and for page-e2e.mjs. No server, no sign-in, saves nothing. window.lefts: what left() was called with.
-import { makeFair } from "/js/fairPage.js?v=1";
+import { makeFair } from "/js/fairPage.js?v=2";
 const q = new URLSearchParams(location.search); window.lefts = [];
 window.page = makeFair({ nm: "Ava", per: "3rd", cls: q.get("cls") || "7th", sample: true, flat: q.has("flat"), arrive: q.has("arrive"), lk: () => q.get("lk") || "s2h3c1u0v0w1", left(why) { window.lefts.push(why); document.title = "left " + why; } });
 </script></body></html>

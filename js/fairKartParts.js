@@ -9,9 +9,9 @@
 import * as G from "./shape3d.js?v=2";
 import * as Buddy from "./buddy.js?v=3";
 import { bones, headPt } from "./kid3d.js?v=5";
-import { tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=4";
-import { flat } from "./fairSkin.js?v=1";
-import { kit, IRON, BRASS, ROPE, CREAM, FT } from "./townKit.js?v=3";
+import { tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=5";
+import { flat } from "./fairSkin.js?v=2";
+import { kit, IRON, BRASS, ROPE, CREAM, FT } from "./townKit.js?v=4";
 const { rgb, mul, tint: mix, turned, WORLD, TAU, D2R, clamp, mixN, smooth, unit, at } = G;
 const RUBBER = rgb("#24262B"), DARK = rgb("#2A2E38"), IVORY = rgb("#F1E8D3"), GOLD = rgb("#F2B33D"), NAVY = rgb("#1E3E7E"), INK = rgb("#081B45"), VARNISH = rgb("#A8622E");
 /** The color ways: hull, stripe, seat, engine cover. */
