@@ -265,14 +265,14 @@ async function build(box, o, way) {
     const ashore = () => { if (!afloat) return; const id = afloat; afloat = ""; go = null; inside = ""; const q = rooms.town.room && CARS[id](rooms.town.room); if (q) q.board(null); setLow(0); if (o.diving) o.diving(false); snap(spotOf(stop(id))); };
     /** Standing at the gangway: step aboard, and off she goes. At the zip line: to the foot of the stair, up it, into the seat, and away (js/townZip.js board). */
     function aboard() {
-        const me = ride, sea = me && rooms.town.room && CARS[me.id](rooms.town.room); if (dead) return; if (!me) { if (dock === "zip" && o.docked) o.docked("zip"); return; } if (!RUNS[me.id]() || !sea || !sea.board) { over2(false); if (me.id === "zip" && o.docked) o.docked("zip"); return; } me.on = true; stand = "spot"; if (set.jump) { inside = "on"; over2(true); return; }
+        const me = ride, sea = me && rooms.town.room && CARS[me.id](rooms.town.room); if (dead) return; if (!me) { if (dock in CARS && o.docked) o.docked(dock); return; } if (!RUNS[me.id]() || !sea || !sea.board) { over2(false); if (o.docked) o.docked(me.id); return; } me.on = true; stand = "spot"; if (set.jump) { inside = "on"; over2(true); return; }
         inside = "in"; afloat = me.id; if (o.diving) o.diving(true); const v = sea.board(0); let first = null;
         glide(v, 1.2, () => { go = { follow: (k) => sea.board(k), from: full(P), to: full(v), k: 0, dur: sea.OUT || SAIL, wait: 0, fast: first.fast, done: () => { inside = "on"; over2(true); } }; }); first = go;   // a key pressed on the way aboard hurries the rest too
     }
     /** Go to one of them, from anywhere, and ride. */
     const rideOff = (id) => { if (dead || !known(id) || !RUNS[id]() || inside === "in" || inside === "on") return Promise.resolve(false); over2(false); const p = new Promise((res) => { ride = { id, res, on: false }; }); api.visit(id, { then: aboard }); return p; };
     /** One of them stopped running while they were on it, or on the way to it: back beside it. At the zip line, whose panel says why. */
-    const called = () => { if (!ride || RUNS[ride.id]()) return; const { id, on } = ride; over2(false); if (on) { ashore(); if (id === "zip" && o.docked) o.docked("zip"); } };
+    const called = () => { if (!ride || RUNS[ride.id]()) return; const { id, on } = ride; over2(false); if (on) { ashore(); if (o.docked) o.docked(id); } };
     /** Coming in on the zip line (js/townZip.js land): over the water, through the hoop, onto the landing deck and off it, where they stand facing the town. A key or a tap hurries it. */
     function comeDown() { const z = rooms.town.room && rooms.town.room.zip; if (dead || R !== rooms.town.room || !z || inside || set.jump) return Promise.resolve(false); inside = "in"; const v = z.land(0); snap(v); if (o.diving) o.diving("in:zip"); return new Promise((res) => { go = { follow: (k) => z.land(k), settle: true, from: full(v), to: full(v), k: 0, dur: z.IN, wait: 0, fast: 1, done: () => { z.land(null); inside = ""; snap({ x: P.x, z: P.z, yaw: P.yaw, pitch: 0 }); if (o.diving) o.diving(false); res(true); } }; }); }
 
@@ -371,6 +371,7 @@ async function build(box, o, way) {
             can't be made or something else was asked meanwhile. */
         place(x, z, yaw, pitch = 0) {
             const r = roomAt(x, z), n = ++asked, put = () => {
+                if (go && go.settle) { const g = go; go = null; g.follow(1); g.done(); }   // still riding in to town: the ferry (or the seat) goes to its place first
                 over2(false); if (afloat) ashore(); over = null; swap(r.room); ways.forEach((q) => { q.doors.want = 0; q.doors.quick(); }); const p = R.land.stand(x, z); go = null; dock = null; sit = null; left = ""; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); return true; };
             return r.room ? Promise.resolve(put()) : load(r).then(() => !dead && n === asked && put(), () => false);
         },

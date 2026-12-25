@@ -177,10 +177,10 @@ export function makeHall(o) {
     }
     /** The game is over, or they left it: the hall comes back where it was. xp: paid out in tickets. */
     function back(xp) {
-        began = now(); away = passing = false; sound.rest(false); skipWords(); const framed = machine.up; machine.off(); body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; if (!framed) tv("hl-tvout"); fresh(); if (!hall) return;
+        began = now(); away = passing = false; sound.rest(false); skipWords(); const framed = machine.up; machine.off(); body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; if (!framed) tv("hl-tvout"); const was = toasting; fresh(); const news = toasting !== was ? note.textContent : ""; if (!hall) return;
         hall.sleep(false); const id = hall.dock, on = id && hall.inside === "on", cab = on && isCab(stop(id)); stale(); hall.frame(0, 0.001, true);   // the window may have changed while the hall slept: measure again before the view pulls out
         won = xp > 0 && cab ? { id, k: last && last.id === id ? last.k : 0, xp } : null; rest();
-        if (xp > 0 && !cab) toast("+" + xp + " XP"); if (on) { hall.surface(won ? xp : 0, () => landed(id)); hall.frame(0, 0.001); return; }   // the machine's own screen shows before the page folds away
+        if (xp > 0 && !cab) toast("+" + xp + " XP", news); if (on) { hall.surface(won ? xp : 0, () => landed(id)); hall.frame(0, 0.001); return; }   // the machine's own screen shows before the page folds away
         if (id && !hall.busy) landed(id);
     }
     /** The page has drawn itself again. */
@@ -200,7 +200,7 @@ export function makeHall(o) {
         if (toasting) return; const k = g.open && !gate ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; const words = k && g.t + "|" + g.msg; noteWas = k; if (!k) { show(note, false); noteSaid = ""; return; } if (words !== noteSaid) { noteSaid = words; say(gameWords(), true); }   // read out once, not each time someone joins
         const p = el("p"), b = btn("hl-main sm", g.busy ? "Joining\u2026" : "Join", () => o.join()), held = note.contains(document.activeElement); p.append(el("b", null, g.t), el("span", g.msg ? "" : "n", g.msg || g.n)); b.disabled = g.busy; note.replaceChildren(p, b); show(note, true); if (held) joining = true; if (joining && !g.busy) { joining = false; if (held || document.activeElement === body) b.focus({ preventScroll: true }); }   // a greyed-out Join can't keep the keyboard: it gets it back
     }
-    let shutWas = closed(), toasting = 0, joining = false, lit = false, noteWas = "", noteSaid = "", gameWords = () => { const g = o.tg(); return g.t + ". " + (g.msg || g.n); }, msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t, true); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
+    let shutWas = closed(), toasting = 0, joining = false, lit = false, noteWas = "", noteSaid = "", gameWords = () => { const g = o.tg(); return g.t + ". " + (g.msg || g.n); }, msgWas = o.tg().msg; const toast = (t, then) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t, true); toasting = setTimeout(() => { toasting = 0; if (dead) return; if (then) toast(then); else fresh(); }, 4200); };   // then: what is said after it
 
     /* ---------- the drawer: every game without walking, and Comfort ---------- */
     let open = "", from = null, listWas = "", relist = () => {}; const opener = (k) => tools.querySelector('[data-sheet="' + k + '"]');

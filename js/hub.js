@@ -749,7 +749,8 @@ async function openMyPath(flat, over) {
 const canFair = () => S.fr === true && S.arc && !S.teach && extrasOpen();
 /** The picture and the words between the town and the island (js/crossing.js). */
 const zipCard = (way, words) => makeCrossing({ way, by: "zip", words, calm: !rides() });
-const fairCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-fair]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=1"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
+let fairLook = null;   // the fair's styles, asked for once: a second try waits for the same file, and never opens the fair without it
+const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=1"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
 async function openFair(over) {
     if (S.fair || S.fairBusy || S.studio || S.store || !canFair()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
     const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=1"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
