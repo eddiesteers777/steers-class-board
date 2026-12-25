@@ -31,7 +31,7 @@ import * as MC from "./mastCore.js?v=5";   // Dec 23: Crow's Nest
 import * as GC from "./glassCore.js?v=4";   // Dec 23: Harbor Glass
 import * as SC from "./steadCore.js?v=11";   // Dec 23: Cloudstead
 import * as VC from "./coveCore.js?v=2";   // Dec 23: Lighthouse Defense
-import { makeDesk as makeIslands } from "./steadDesk.js?v=4";   // the islands waiting for the teacher's OK
+import { makeDesk as makeIslands } from "./steadDesk.js?v=5";   // the islands waiting for the teacher's OK
 import { makeBuilds } from "./steadBuilds.js?v=8";   // Blueprints: what students built, for the teacher
 import { makeJudge } from "./steadJudge.js?v=8";   // Build Battle: the math rules, the stars and the winners
 import * as RD from "./steadRounds.js?v=6";   // Rounds: up to four of Cloudstead's games in one room, each worth 100
@@ -1007,8 +1007,8 @@ function mastPlayStage(body, d) {
 let DS = null, dsLoading = null, TS = null, tsLoading = null;   // TS: js/steadTeachStage.js, the first time a missed one goes up
 /** The board's Cloudstead picture, the same way. */
 function steadPlayStage(body, d) {
-    if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=9").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
-    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=6").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
+    if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=10").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
+    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=7").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
     body.append(DS.steadStage(Object.assign({}, d, { mathText: V.mathText }), { top: [d.status === "done" ? el("p", "gwinlab", "Game over") : d.status === "rest" ? totalBox(d) : clockBox()], foot: d.status === "done" ? [] : [...(d.status === "rest" ? [] : [feedBox(d)]), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (n) => L.RT().get("rooms/" + d.code + "/s/" + n), TS));
 }
 /** Rounds, between two of them: where the clock was, how many rounds the totals are after. */

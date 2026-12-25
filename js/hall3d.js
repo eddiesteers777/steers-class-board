@@ -31,17 +31,17 @@ import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=5";
 import { tv } from "./hallTube.js?v=1";
 import { STOPS, BAYS, stop, facing, isCab, isPlay, isTable, TABLE_Y, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, OPEN_Y, EYE, WALK, TURN } from "./hallStops.js?v=13";
-import { DOCK, SQUARE, toTown, toHall, overCourt } from "./townMap.js?v=10";   // and it puts the town's stops in ROOMS
-import { within as inPark } from "./parkMap.js?v=8";
+import { DOCK, SQUARE, toTown, toHall, overCourt } from "./townMap.js?v=9";   // and it puts the town's stops in ROOMS
+import { within as inPark } from "./parkMap.js?v=7";
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=12";
 import { cabinet, topper } from "./hallCabs.js?v=10";
 import { furnish } from "./hallThings.js?v=13";
-import { SHOWS } from "./cabScreens.js?v=18";   // every machine's show, and the signs of the ones the Arcade page had first
+import { SHOWS } from "./cabScreens.js?v=17";   // every machine's show, and the signs of the ones the Arcade page had first
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=9";
 import { cabArts } from "./hallArt.js?v=10";
 import { posters, outBoard } from "./hallSigns.js?v=13";
-import { denArt } from "./hallDen.js?v=4";
-import { makePlaces } from "./hallPlace.js?v=21";
+import { denArt } from "./hallDen.js?v=3";
+import { makePlaces } from "./hallPlace.js?v=20";
 import { makeRig } from "./hallRig.js?v=13";
 import { makeGlow } from "./hallGlow.js?v=13";
 import { makeTickets } from "./hallTickets.js?v=17";
@@ -214,7 +214,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { town: () => import("./town3d.js?v=10"), ward: () => import("./ward3d.js?v=19") }, MAKE = { town: "openTown", ward: "openWard" };
+    const OPEN = { town: () => import("./town3d.js?v=9"), ward: () => import("./ward3d.js?v=18") }, MAKE = { town: "openTown", ward: "openWard" };
     /** Make a room (r: one of rooms), once. Its first pictures are drawn a few at a time inside the pictures of the room you are in (jobs), so nothing flickers. */
     function load(r) {
         return r.making || (r.making = (async () => {

@@ -12,13 +12,13 @@ import { sheet } from "./hallKit.js?v=5";
 import { bag, KINDS } from "./coastSkin.js?v=4";
 import { onlySeen } from "./onlySeen.js?v=2";
 import { kit, into, cut } from "./townKit.js?v=3";
-import * as P from "./parkMap.js?v=8";
-import { ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=10";
-import { place, art } from "./parkPlace.js?v=10";
-import { COURTS, courtArt, shelter } from "./parkCourts.js?v=8";
-import { LAND_STEPS, landArt, standArt, leaves } from "./parkLand.js?v=8";
-import { signOn } from "./cabScreens.js?v=18";
-import { mapArt, mapBoard } from "./townSquare.js?v=10";
+import * as P from "./parkMap.js?v=7";
+import { ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=9";
+import { place, art } from "./parkPlace.js?v=9";
+import { COURTS, courtArt, shelter } from "./parkCourts.js?v=7";
+import { LAND_STEPS, landArt, standArt, leaves } from "./parkLand.js?v=7";
+import { signOn } from "./cabScreens.js?v=17";
+import { mapArt, mapBoard } from "./townSquare.js?v=9";
 
 /** Every picture in the park on one sheet. In this order they fill it without holes (tools/hub/park-map.test.mjs checks that there is room). */
 export function parkArt(names, paint) { const land = landArt(names), field = art("field", names), board = mapArt(names, { here: P.BOARD }); return { ...land, ...field, board, ...art("hoop", names), ...standArt(names, paint), ...courtArt(names) }; }

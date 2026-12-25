@@ -15,7 +15,7 @@ import * as M from "./vendor/three.more.min.js?v=1";
 import { picture } from "./coastLight.js?v=4";
 import { flatQ } from "./coastSkin.js?v=4";
 import { X, WALL, EAST, TOP, TABLE_Y, STOPS } from "./hallStops.js?v=13";
-import { VIEW, LINES, parkShape } from "./denView.js?v=3";
+import { VIEW, LINES, parkShape } from "./denView.js?v=2";
 const HERE = (f) => "../art/hall/" + f;
 export const KINDS = { wood: [0, 78, 0.40, 0.5, 0.9], floor: [0, 96, 0.30, 0.5, 1], brick: [1, 64, 0.92, 1.3, 0.2], leather: [2, 40, 0.42, 0.9, 0.9], wool: [3, 27, 1, 1.1, 0.02], stone: [4, 90, 0.55, 1, 0.5], paper: [5, 104, 0.7, 0.45, 0.25], lacquer: [6, 60, 0.2, 0.12, 1.2], clay: [1, 40, 0.85, 0.4, 0.25], leaf: [6, 30, 0.42, 0.2, 0.6], velvet: [3, 9, 0.95, 0.35, 0.05], iron: [1, 40, 0.5, 0.5, 0.8] };
 const NAMES = Object.keys(KINDS);

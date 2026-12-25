@@ -5,7 +5,7 @@
    Before the button nothing in the picture says the answer: the hoop is down on the sand (or as high as the coach's table has it), and an angle that is asked for has only its letter.
    After a first miss what they did is left there to look at. The path of the serve, and the sizes of the angles, show only once it is over.
 ========================================== */
-import { heightAt, NET_X } from "./parkAim.js?v=3";
+import { heightAt, NET_X } from "./parkAim.js?v=2";
 const AMB = "#F2B33D", SKY = "#A9DCFF", WHITE = "#FFFFFF", RED = "#E2584C", INK = "#0E2756", GREEN = "#46D08A", D2R = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r2 = (v) => Math.round(v * 100) / 100, num = (v) => (v < 0 ? "−" + -v : String(v)), ease = (u) => u * u * (3 - 2 * u), same = (a, b) => Math.abs(a - b) < 1e-6, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const right = (c) => c.sfx(c.S().st > 2 ? "streak" : "right");
