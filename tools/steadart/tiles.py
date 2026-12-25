@@ -74,7 +74,7 @@ def seep(rgb, m):
     k = fblur(m, 4); s2 = np.stack([fblur(rgb[..., i] * m, 4) for i in range(3)], -1) / np.maximum(k, 1e-3)[..., None]; return np.where(m[..., None] > .5, rgb, np.clip(s2, 0, 1))
 
 # ---------- ground ----------
-GRASS = {"turf": ("#4FA03F", "#63B348", [("#418E3B", .5), ("#74C24F", .7), ("#98D65F", .5)]), "turfa": ("#C49A42", "#D3AE50", [("#A97F35", .5), ("#DFBE60", .7), ("#EDD483", .5)]), "turfb": ("#52AD72", "#66BD7C", [("#439A66", .5), ("#7CCB86", .65), ("#A2DC96", .4)])}
+GRASS = {"turf": ("#459842", "#57AA4A", [("#3A873F", .5), ("#68BB52", .7), ("#8ACD62", .45)]), "turfa": ("#C49A42", "#D3AE50", [("#A97F35", .5), ("#DFBE60", .7), ("#EDD483", .5)]), "turfb": ("#52AD72", "#66BD7C", [("#439A66", .5), ("#7CCB86", .65), ("#A2DC96", .4)])}
 MEADOW = {}
 for n, (p0, p1, tones) in GRASS.items():
     h, col = meadow(len(n) * 7 + 3, p0, p1, tones)
@@ -163,7 +163,7 @@ def short(cols, seed):
         r = np.random.default_rng(seed)
         for k in range(34): x = N * (.06 + .88 * (k + r.random()) / 34); g.polygon(blade(x, N + 6, (r.random() - .5) * .3, N * (.4 + .55 * r.random()), 5.2, (r.random() - .5) * .45), fill=cols[k % len(cols)])
     return d
-for n, c in {"turf": ["#4FA03F", "#63B348", "#83CB55", "#58AA43"], "turfa": ["#C49A42", "#D3AE50", "#E8CA72", "#CBA348"], "turfb": ["#52AD72", "#66BD7C", "#8CD28D", "#5CB577"]}.items(): add(n + "x", *sprite(short(c, 77)))
+for n, c in {"turf": ["#459842", "#57AA4A", "#78C35A", "#4EA146"], "turfa": ["#C49A42", "#D3AE50", "#E8CA72", "#CBA348"], "turfb": ["#52AD72", "#66BD7C", "#8CD28D", "#5CB577"]}.items(): add(n + "x", *sprite(short(c, 77)))
 
 names = list(T); rows = -(-len(names) // PER); sheet = Image.new("RGBA", (PER * OUT, rows * OUT))
 for i, n in enumerate(names):

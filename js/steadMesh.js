@@ -6,7 +6,7 @@
    Light: the sun and the open sky are passed down layer by layer, slanted, which gives soft shadows; lanterns spread outward.
    Dec 24 2026: each corner also carries what its face is (ext), so js/steadView.js can light it: which way it looks, which of its
    edges stick out (they catch the light), and how it is made. Trees get loose bunches of leaves and grass gets short blades.
-   makeLight(dims) -> { run(a), sun, sky, lamp }   mesh(a, dims, light, tiles, box, out) -> { solid, clear } arrays
+   makeLight(dims) -> { run(a), sun, sky, lamp }   mesh(a, dims, light, tiles, box, bare) -> { solid, clear, cards } arrays (cards: flowers, leaves and grass, thin and with holes)
    waterMesh(a, flow, dims, light, tiles) -> the water by itself, so when only water moves only water is made again
 ========================================== */
 import { BLOCKS, OPAQUE, SOLID, ID, boxes, joins } from "./steadBlocks.js?v=2";
@@ -61,26 +61,26 @@ function bag() {
 const MADE = new Uint8Array(BLOCKS.length), LEAFY = new Map(), SHORT = new Map(), TURNS = new Uint8Array(BLOCKS.length); export const MATTE = 0, SHINY = 1, LEAFS = 2, GLOWS = 3, WET = 4;
 for (const k of ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "white", "black", "marble", "gold", "marbleh"]) MADE[ID[k]] = SHINY; BLOCKS.forEach((b, i) => { if (b && b.c && !b.s) MADE[i] = WET; if (b && b.g) MADE[i] = GLOWS; });
 for (const k of ["leaf", "leafa", "leafb", "leafp"]) { MADE[ID[k]] = LEAFS; LEAFY.set(ID[k], k + "x"); } for (const k of ["turf", "turfa", "turfb"]) SHORT.set(ID[k], k + "x"); for (const k of ["turf", "turfa", "turfb", "snow", "soil", "sand", "leaf", "leafa", "leafb", "leafp", "stone", "field"]) TURNS[ID[k]] = 1;
-const S = bag(), C = bag(), B255 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255));
+const S = bag(), C = bag(), K = bag(), B255 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255));
 /**
  * The faces of the blocks in box [x0, z0, x1, z1]. tiles: { at(name) -> [u, v] of the picture's corner, px } in the atlas, in pixels.
  * Corners are in sixteenths of a block. lit: sun, sky, lantern, and a small change in tone from block to block.
- * ext: [which way the face looks (0 to 5, 6 for a leaf or a flower, 7 for short grass), which edges stick out (1 -u, 2 +u, 4 -v, 8 +v),
+ * ext: [which way the face looks (0 to 5, 6 for a leaf or a flower, 7 for short grass), which edges stick out (1 -u, 2 +u, 4 -v, 8 +v; on a card, 1: a loose bunch of leaves),
  * which corner of the face (u + 2v) + 4 * what it is made of, how far the wind moves it]. bare: no short grass (a blueprint's sheet lies there).
  */
 export function mesh(a, { w, h }, light, tiles, [x0, z0, x1, z1], bare = false) {
-    S.reset(); C.reset(); const layer = w * w, { sun, sky, lamp } = light, px = tiles.px, inn = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < w && z < w && y < h, idAt = (x, y, z) => (inn(x, y, z) ? a[(y * w + z) * w + x] : 0);
+    S.reset(); C.reset(); K.reset(); const layer = w * w, { sun, sky, lamp } = light, px = tiles.px, inn = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < w && z < w && y < h, idAt = (x, y, z) => (inn(x, y, z) ? a[(y * w + z) * w + x] : 0);
     const L4 = [0, 0, 0];
     const see = (x, y, z) => { if (!inn(x, y, z)) { L4[0] = 1; L4[1] = 1; L4[2] = 0; return; } const i = (y * w + z) * w + x; L4[0] = sun[i]; L4[1] = sky[i]; L4[2] = lamp[i] / 15; };
     let top = h; while (top > 0) { let any = false; for (let i = (top - 1) * layer; i < top * layer; i++) if (a[i]) { any = true; break; } if (any) break; top--; }
     const V = [[0, 0], [1, 0], [1, 1], [0, 1]], cs = [0, 0, 0, 0], ck = [0, 0, 0, 0], cl = [0, 0, 0, 0];
     /** Two crossed cards, seen from both sides: lo and hi are how far down and up they go, in sixteenths. */
-    const cards = (X, Y, Z, name, [ax, az, bx, bz], ox, oz, lo, hi, su, sk, la, tone, kind, wind, foot) => {
+    const cards = (X, Y, Z, name, [ax, az, bx, bz], ox, oz, lo, hi, su, sk, la, tone, kind, wind, foot, extra = 0) => {
         const [tu, tv] = tiles.at(name), f = (v) => Math.max(0, v), low = f(Y + lo), k = kind === 7 ? 0 : LEAFS * 4;
         for (const [px0, pz0, px1, pz1] of [[ax, az, bx, bz], [bx, az, ax, bz]]) for (const back of [0, 1]) {
-            const [qx0, qz0, qx1, qz1, u0, u1] = back ? [px1, pz1, px0, pz0, px, 0] : [px0, pz0, px1, pz1, 0, px], lw = foot ? 0 : wind; S.room();
-            S.put(f(X + qx0 + ox), low, f(Z + qz0 + oz), tu + u0, tv + px, su, sk * 0.72, la, tone, kind, 0, k, lw); S.put(f(X + qx1 + ox), low, f(Z + qz1 + oz), tu + u1, tv + px, su, sk * 0.72, la, tone, kind, 0, k + 1, lw);
-            S.put(f(X + qx1 + ox), Y + hi, f(Z + qz1 + oz), tu + u1, tv, su, sk, la, tone, kind, 0, k + 3, wind); S.put(f(X + qx0 + ox), Y + hi, f(Z + qz0 + oz), tu + u0, tv, su, sk, la, tone, kind, 0, k + 2, wind); S.quad(false);
+            const [qx0, qz0, qx1, qz1, u0, u1] = back ? [px1, pz1, px0, pz0, px, 0] : [px0, pz0, px1, pz1, 0, px], lw = foot ? 0 : wind; K.room();
+            K.put(f(X + qx0 + ox), low, f(Z + qz0 + oz), tu + u0, tv + px, su, sk * 0.72, la, tone, kind, extra, k, lw); K.put(f(X + qx1 + ox), low, f(Z + qz1 + oz), tu + u1, tv + px, su, sk * 0.72, la, tone, kind, extra, k + 1, lw);
+            K.put(f(X + qx1 + ox), Y + hi, f(Z + qz1 + oz), tu + u1, tv, su, sk, la, tone, kind, extra, k + 3, wind); K.put(f(X + qx0 + ox), Y + hi, f(Z + qz0 + oz), tu + u0, tv, su, sk, la, tone, kind, extra, k + 2, wind); K.quad(false);
         }
     };
     for (let y = 0; y < top; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
@@ -91,7 +91,7 @@ export function mesh(a, { w, h }, light, tiles, [x0, z0, x1, z1], bare = false) 
         }
         if (LEAFY.has(id)) {   // a loose bunch of leaves round each one that shows
             let su = 0, sk = 0, la = 0, n = 0; for (const { d } of FACES) if (!OPAQUE[idAt(x + d[0], y + d[1], z + d[2])]) { see(x + d[0], y + d[1], z + d[2]); su = Math.max(su, L4[0]); sk = Math.max(sk, L4[1]); la = Math.max(la, L4[2]); n++; }
-            if (n) { const p = Math.imul(x * 5 + y * 3 + 7, 29) ^ Math.imul(z + y + 3, 23), o = (p & 3) - 1.5; cards(X, Y, Z, LEAFY.get(id), p & 8 ? [-3, -7, 19, 23] : [-7, -3, 23, 19], o, -o, -6, 22, B255(su), B255(sk), B255(la), tone, 6, 46, false); }
+            if (n > 1) { const p = Math.imul(x * 5 + y * 3 + 7, 29) ^ Math.imul(z + y + 3, 23), o = (p & 3) - 1.5; cards(X, Y, Z, LEAFY.get(id), p & 8 ? [-3, -7, 19, 23] : [-7, -3, 23, 19], o, -o, -6, 22, B255(su), B255(sk), B255(la), tone, 6, 46, false, 1); }
         } else if (!bare && SHORT.has(id) && !idAt(x, y + 1, z) && y + 1 < h) {
             const p = (Math.imul(x + 11, 73) ^ Math.imul(z + 5, 151) ^ (y * 7)) >>> 0; if (p % 7 < 3) { see(x, y + 1, z); cards(X, Y + 16, Z, SHORT.get(id), [1, 1, 15, 15], (p & 3) - 1.5, ((p >> 3) & 3) - 1.5, 0, 6 + (p % 3), B255(L4[0]), B255(L4[1]), B255(L4[2]), tone, 7, 50, true); }
         }
@@ -119,7 +119,7 @@ export function mesh(a, { w, h }, light, tiles, [x0, z0, x1, z1], bare = false) 
             out.quad(sum[0] + sum[2] < sum[1] + sum[3]);
         }
     }
-    return { solid: S.done(), clear: C.done() };
+    return { solid: S.done(), clear: C.done(), cards: K.done() };
 }
 
 /* ---------- water ----------
