@@ -76,7 +76,7 @@ export const PLAY = [
     { id: "field", on: "soccer", t: "Set the Play", c: "#46D08A", x: -14, z: -1366, yaw: 90, ask: "Where does each runner go?" },
     { id: "stripe", on: "soccer", t: "Stripe Pass", c: "#7FD8FF", x: -14, z: -1965, yaw: 90, ask: "Which angle gets it there?" },
     { id: "pace", on: "track", t: "Pace Light", c: "#E2705C", x: -122, z: -2338, yaw: 70, ask: "How fast, and from where?" },
-    { id: "serve", on: "volley", t: "Thread the Serve", c: "#FFD98A", x: 1110, z: -1150, yaw: 0, ask: "How high is the ball there?" },
+    { id: "serve", on: "volley", t: "Thread the Serve", c: "#FFD98A", x: 1112, z: -1168, yaw: -38, ask: "How high is the ball there?" },
 ], STAND = { w: 132, h: 88, y: 98, at: 118 };
 /** Where a game's grid lies on its place: its (0, 0) and how many units one step is; y goes north, or, with a yaw, the grid is turned that far. js/parkPlace.js at() is the same thing round the game's own middle.
     serve: x runs down the volleyball court from the server's end line, y toward the sea. */
@@ -101,7 +101,7 @@ export function above(g, aspect, fill = 0.94) {
 /** Name signs: [place, x, z, yaw (all on its own map), wide, how high its middle is]. */
 export const SIGNS = [["soccer", 446, 500, 0, 190, 104], ["hoops", -232, 676, 0, 200, 104], ["volley", -170, 484, 0, 200, 104], ["tennis", 280, 372, 90, 130, 92], ["baseball", -778, -260, 90, 170, 92], ["track", 560, 158, 0, 130, 92]];
 /** Lamp posts along the ways, on the town's map; floodlights: [place, x, z, yaw] on its own. */
-export const LAMPS = [...LANES.flatMap((l) => [-520, -880].map((z) => [l.x + l.side * 40, z])), [-470, -1022], [-250, -1022], [180, -1022], [500, -1022], [1000, -1128], ...[-1250, -1500, -1865, -2130, -2360].map((z) => [2, z])];
+export const LAMPS = [...LANES.flatMap((l) => [-520, -880].map((z) => [l.x + l.side * 40, z])), [-470, -1022], [-250, -1022], [180, -1022], [500, -1022], [905, -1022], ...[-1250, -1500, -1865, -2130, -2360].map((z) => [2, z])];
 export const FLOODS = [["soccer", -650, -500, 52], ["soccer", 650, -500, -52], ["hoops", 446, -500, -60], ["hoops", 446, 500, -120]];
 
 /* ---------- what stops you. WALLS: boxes on the town's map; POSTS: [x, z, r] ---------- */
