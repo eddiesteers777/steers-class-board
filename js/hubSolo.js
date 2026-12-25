@@ -12,8 +12,8 @@
    makeSolo(ctx, id) -> { id, def, card(best), words(best), open(gone), view(), active(), busy(), stop(), warm(), race(at, net, done) }
    ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number), nms (who is in it) } -> the room; done({ v, q, early } | null)
 ========================================== */
-import { el, btn, homeOf, backTo } from "./hubClimb.js?v=28";
-import { makeFull } from "./hubDepth.js?v=27";
+import { el, btn, homeOf, backTo } from "./hubClimb.js?v=29";
+import { makeFull } from "./hubDepth.js?v=28";
 import { cabCard } from "./cabCard.js?v=22";
 import { SOLO } from "./soloGames.js?v=31";
 
@@ -28,7 +28,7 @@ function putAway(root) {
 
 export function makeSolo(ctx, id) {
     const def = SOLO[id]; let warmed = false, G = null;   // { root, frame, full, back(), race, ready }
-    const stds = () => { const s = ctx.stds() || {}; return { now: s.now || [], old: s.old || [] }; };
+    const stds = (start) => { const s = ctx.stds(start) || {}; return { now: s.now || [], old: s.old || [] }; };
 
     /** A game of Harbor Park while the teacher has the park closed for this class (Dec 24), or one of the fair's while the fair is (Dec 25). */
     const shutNow = () => !!(def.park && ctx.noPark && ctx.noPark()) || !!(def.fair && ctx.noFair && ctx.noFair());
@@ -48,7 +48,7 @@ export function makeSolo(ctx, id) {
     function heard(me, d) {
         if (d.t === "ready") {
             me.ready = true; me.frame.style.visibility = ""; try { me.frame.contentWindow.focus(); } catch (e) { /* ok */ }
-            const s = me.race && ctx.mix ? Object.assign({ now: [], old: [] }, ctx.mix()) : stds(); me.frame.contentWindow.postMessage({ t: "begin", g: id, home: homeOf(ctx), hand: ctx.hand && !me.race ? ctx.hand() : 10, need: ctx.need && !me.race ? ctx.need() : 0, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()), sd: me.race.net.sd || 0, nms: me.race.net.nms || [] } : null }, location.origin);
+            const s = me.race && ctx.mix ? Object.assign({ now: [], old: [] }, ctx.mix()) : stds(true); me.frame.contentWindow.postMessage({ t: "begin", g: id, home: homeOf(ctx), hand: ctx.hand && !me.race ? ctx.hand() : 10, need: ctx.need && !me.race ? ctx.need() : 0, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()), sd: me.race.net.sd || 0, nms: me.race.net.nms || [] } : null }, location.origin);
             if (me.race) follow(me);
         } else if (d.t === "tick") { if (ctx.tick && !me.race && Array.isArray(d.q)) ctx.tick({ g: id, q: d.q }); }   // Dec 25: one more answer, for the game work bar
         else if (d.t === "round") { if (d.r && d.r.g === id && d.r.n > 0) ctx.add(d.r, !!me.race); }

@@ -14,7 +14,7 @@
    makeDepth(ctx) -> { card(best), words(best), open(), view(), active(), busy(), stop() }
    ctx: { key, lk(), cl(), stds(), dives() -> { <standard>: feet }, given() -> { std, done } or null, add(run), xpFor(rights), redraw() }
 ========================================== */
-import { el, btn, icon, backTo } from "./hubClimb.js?v=28";
+import { el, btn, icon, backTo } from "./hubClimb.js?v=29";
 import { cabCard } from "./cabCard.js?v=22";
 import { topicOf } from "./findCore.js?v=2";
 import { DEPTH_STDS, DIVE_STDS } from "./diveStds.js?v=1";
@@ -54,8 +54,8 @@ export function makeFull() {
 
 /* ---------- loading: the game and its styles, once ---------- */
 let loading = null;
-function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=3", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
-function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=26"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
+function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=4", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
+function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=27"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
 
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
 /** Everything behind the dive is put away. Returns the undo. */
@@ -67,7 +67,7 @@ function putAway(root) {
 
 export function makeDepth(ctx) {
     let G = null;   // { root, full, back(), game (js/depthDive.js, once it has loaded), eye }
-    const mine = () => { const s = ctx.stds() || {}, f = (l) => (l || []).filter((x) => DIVE_STDS.includes(x)); return { now: f(s.now), old: f(s.old) }; };
+    const mine = (start, only) => { const s = ctx.stds(start, only) || {}, f = (l) => (l || []).filter((x) => DIVE_STDS.includes(x)); return { now: f(s.now), old: f(s.old) }; };
 
     function open() {
         if (G) return; const me = G = { root: el("div", "dive"), full: makeFull(), game: null }; me.full.enter();

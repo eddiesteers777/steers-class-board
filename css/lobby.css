@@ -147,7 +147,7 @@ body:has(>.lb) .hb-pv{position:fixed;left:0;right:0;top:0;z-index:56;margin:0}bo
 @media(prefers-reduced-motion:reduce){.cx,.cx-card{transition:none}}
 /* The game work bar (js/gameWorkBar.js): over every game that counts, and the game starts under it. */
 html.gw-on{--gwb:38px}
-.gw-bar{position:fixed;left:0;right:0;top:0;height:calc(38px + env(safe-area-inset-top,0px));z-index:61;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:env(safe-area-inset-top,0px) 16px 0;background:#081B45;border-bottom:1px solid rgba(185,211,238,.28);color:#F8F6F0;font:600 15px/1 "Instrument Sans",system-ui,sans-serif;pointer-events:none}
+.gw-bar{position:fixed;left:0;right:0;top:0;height:calc(38px + env(safe-area-inset-top,0px));z-index:59;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:env(safe-area-inset-top,0px) 16px 0;background:#081B45;border-bottom:1px solid rgba(185,211,238,.28);color:#F8F6F0;font:600 15px/1 "Instrument Sans",system-ui,sans-serif;pointer-events:none}
 .gw-bar b{flex:none;padding:5px 10px;border-radius:999px;background:rgba(242,179,61,.16);color:#FFD98A;font-weight:700}
 .gw-bt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5;color:#D3E4F5}
 .gw-bd{flex:1 1 120px;max-width:340px;margin-left:auto;display:flex;gap:4px}.gw-bd i{flex:1;height:8px;border-radius:3px;background:rgba(185,211,238,.24);transition:background .25s}.gw-bd i.on{background:#F2B33D}

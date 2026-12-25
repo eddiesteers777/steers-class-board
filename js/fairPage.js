@@ -146,7 +146,7 @@ export function makeFair(o) {
     const waiting = (words, more) => { const c = el("div", "fw-waitc"); c.setAttribute("role", "status"); c.append(el("i", "fw-spin"), el("p", null, words)); if (more) c.append(more); wait.replaceChildren(c); wait.hidden = false; root.classList.remove("ready"); };
     let voyage = o.over || null; const ashoreNow = () => { const c = voyage; voyage = null; if (c) c.end(); };   // the crossing's picture goes when there is something to see here
     const rested = () => { try { const t = +localStorage.getItem(REST); return t > 0 && Date.now() - t < REST_MS; } catch { return false; } }, webgl = () => { try { return !!window.WebGL2RenderingContext; } catch { return false; } };
-    const load3d = () => import("./fair3d.js?v=7").catch(() => null);
+    const load3d = () => import("./fair3d.js?v=8").catch(() => null);
     /** From the map back to the 3D (it was slow here last time, or it stopped). */
     async function walkAgain() { const m = await load3d(); if (dead || !flat) return; if (!m) { flash("The 3D didn't load. Check the wifi and try again."); return; } again = true; flat = shown = false; fails = 0; picked = ""; root.classList.remove("flat"); show(panel, false); try { localStorage.removeItem(REST); } catch { /* fine */ } start(m); }
     async function open() {

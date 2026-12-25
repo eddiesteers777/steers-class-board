@@ -12,7 +12,7 @@
 ========================================== */
 import * as C from "./climbCore.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
-import { el, btn, ls, icon, math, listOf, today, homeOf, backTo } from "./hubClimb.js?v=28";
+import { el, btn, ls, icon, math, listOf, today, homeOf, backTo } from "./hubClimb.js?v=29";
 import { cabCard } from "./cabCard.js?v=22";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 20, SKILL = "Signal Finder";
@@ -49,12 +49,12 @@ export function makeHunt(ctx, g) {
     const I = INFO[g], MEM = ctx.key + ":" + g, R = el("section", "ar-game cl-game hn-game hn-" + g);
     let G = null, bank = null;   // G: { step: load | fail | play | over, c, typed, pick, st: ask | fix | shown, line, found, fixed, at (the drone) }
 
-    const mine = () => { const s = ctx.stds() || {}, f = (l) => (l || []).filter((x) => SLIP_STDS.includes(x)); return g === "signal" ? { now: [SKILL], old: [] } : { now: f(s.now), old: f(s.old) }; };
+    const mine = (start) => { const s = ctx.stds(start) || {}, f = (l) => (l || []).filter((x) => SLIP_STDS.includes(x)); return g === "signal" ? { now: [SKILL], old: [] } : { now: f(s.now), old: f(s.old) }; };
     async function open() {
         const me = G = { step: "load" }; Cel.play("tap"); ctx.redraw();
         try { bank = bank || await I.load(); } catch (e) { if (G === me) { G.step = "fail"; ctx.redraw(); } return; }
         if (G !== me) return;
-        const s = mine(), m = ls.get(MEM), seed = Math.floor(Math.random() * 2147483646) + 1;
+        const s = mine(true), m = ls.get(MEM), seed = Math.floor(Math.random() * 2147483646) + 1;
         const c = C.newClimb({ now: s.now, old: s.old, cl: ctx.cl(), miss: m && Array.isArray(m.miss) ? m.miss : [], seed, bank, len: I.len, pre: g === "slip" ? "Slip " : "" });
         if (c && c.item) { G = { step: "play", c }; fresh(); } else G = { step: "fail" };
         ctx.redraw(); window.scrollTo(0, 0);

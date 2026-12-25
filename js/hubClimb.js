@@ -51,7 +51,7 @@ export function makeClimb(ctx) {
         const g = G = { step: "load" }; Cel.play("tap"); ctx.redraw();
         try { bank = bank || await import("./freshAll.js?v=4"); } catch (e) { if (G === g) { G.step = "fail"; ctx.redraw(); } return; }
         if (G !== g) return;   // they left while it loaded
-        const stds = ctx.stds() || {}, m = ls.get(MEM), seed = Math.floor(Math.random() * 2147483646) + 1;
+        const stds = ctx.stds(true) || {}, m = ls.get(MEM), seed = Math.floor(Math.random() * 2147483646) + 1;
         const c = C.newClimb({ now: stds.now, old: stds.old, cl: ctx.cl(), miss: m && Array.isArray(m.miss) ? m.miss : [], seed, bank });
         G = c && c.item ? { step: "play", c, typed: "", pick: "", st: "ask", ft0: ctx.ft() } : { step: "fail", none: true };
         ctx.redraw(); window.scrollTo(0, 0);
