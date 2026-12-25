@@ -8,7 +8,7 @@
    To the hub:    { t: "ready" }, { t: "round", r } ten answers (js/climbCore.js climbRound's shape, with bt: the best score), { t: "live", v, h, l } somewhere new,
                   { t: "done", v, q } a race is over (q: 1 or 0 for each answer; a game of turns adds b: all my moves, fo: their score, early: 1), { t: "leave", v, q }
 ========================================== */
-import { SOLO, isSolo } from "./soloGames.js?v=29";
+import { SOLO, isSolo } from "./soloGames.js?v=30";
 import { makeQs } from "./soloQs.js?v=1";
 import * as V from "./vaultCore.js?v=80";
 import * as Buddy from "./buddy.js?v=2";

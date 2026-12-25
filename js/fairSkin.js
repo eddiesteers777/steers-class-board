@@ -13,7 +13,7 @@
    Pure: no three.js and no page in here.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { KINDS } from "./coastSkin.js?v=7";
+import { KINDS } from "./coastSkin.js?v=8";
 export const LOOSE = [[0.14, 0.9, 2.4, 6], [0.22, 1.1, 2.8, 7], [0.6, 1.5, 3.4, 7.5]];
 /** What nobody looks at the outline of may be that much further off. */
 const ROUGH = Object.fromEntries([["rock", 3], ["rope", 1.8], ["land", 1.6], ["turf", 1.6], ["sand", 1.6], ["stone", 1.4], ["bark", 1.5]].map(([n, k]) => [Object.keys(KINDS).indexOf(n), k]));

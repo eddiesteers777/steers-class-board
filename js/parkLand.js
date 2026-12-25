@@ -9,10 +9,10 @@
      standArt(names, paint), gameStand(k, uv, p)   where a game is played from (js/parkMap.js PLAY)
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, place as moved } from "./coastSkin.js?v=7";
-import { kit, into, pic, signArt, marquee, lampPost, bench, flagpole, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, WARM } from "./townKit.js?v=6";
-import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=10";
-import { ball } from "./parkPlace.js?v=13";
+import { flat, tube, lathe, ell, place as moved } from "./coastSkin.js?v=8";
+import { kit, into, pic, signArt, marquee, lampPost, bench, flagpole, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, WARM } from "./townKit.js?v=7";
+import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=11";
+import { ball } from "./parkPlace.js?v=14";
 const { rgb, tint, mul, turned, WORLD, D2R, mixN } = G, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LEAF = rgb("#39532B");
 
 /* ---------- cut stone in rows, like the town's (js/townSquare.js slab()), from (x0, z0) to (x1, z1) ---------- */

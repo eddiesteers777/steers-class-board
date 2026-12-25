@@ -12,8 +12,8 @@
 import * as G from "./shape3d.js?v=2";
 import { flat as plain } from "./hallKit.js?v=5";
 import { UP, slab, edge } from "./hallShapes.js?v=3";
-import { flat, tube, lathe, ell, ring, surf, place, flatQ } from "./coastSkin.js?v=7";
-import { made, KINDS } from "./denSkin.js?v=6";
+import { flat, tube, lathe, ell, ring, surf, place, flatQ } from "./coastSkin.js?v=8";
+import { made, KINDS } from "./denSkin.js?v=7";
 import { DEN_WIN, DEN_WINS, HEARTH } from "./hallWins.js?v=10";
 import { STOPS, X, EAST, WALL, TOP, OPEN_Y, TABLE_Y } from "./hallStops.js?v=13";
 import { FOOT, MAN, SUIT } from "./tableArt.js?v=1";

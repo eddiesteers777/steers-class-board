@@ -9,7 +9,7 @@
    skins(T, M, A, rest, sunny) -> { solid, lamp, paint(map), mesh(T, shape, material), end }. sunny: what says how much sun and sky a place gets, if not js/coastLight.js's own SUNNY (js/parkLight.js).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { AIR, SUNNY, LAMP, picture } from "./coastLight.js?v=5";
+import { AIR, SUNNY, LAMP, picture } from "./coastLight.js?v=6";
 const { cross, sub, unit, dot, mul, len, WORLD, TAU } = G;
 const N = 512;
 /** Each surface (land is sand with turf growing over it: for those shapes g.b says how much is sand, 0 to 1): where it is in the picture, how big one tile of it is, how rough (0 a mirror, 1 chalk), how deep its relief looks, how much it shines. */

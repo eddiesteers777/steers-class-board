@@ -9,7 +9,7 @@
         or walked into), use(id) (E, Enter or Space), petted(), moved() (they have taken a step), ring(x, z | null), blink() }
 ========================================== */
 import { ground } from "./hallKit.js?v=5";
-import { BAYS, LOBBY, SIDE } from "./townMap.js?v=13";
+import { BAYS, LOBBY, SIDE } from "./townMap.js?v=14";
 import { WALK, TURN } from "./hallStops.js?v=13";
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const EYE = 98;

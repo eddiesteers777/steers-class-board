@@ -2,7 +2,7 @@
    AT: the island's place on the town's map (js/townMap.js) and how it is turned: the pier points at the town square, so the big wheel shows as a full circle from there.
    check.mjs measures the gaps to the town's shore, the ferry's way and the nearest My Path island. toTown(x, z): from the fair's map to the town's. */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, surf } from "./coastSkin.js?v=7";
+import { flat, tube, lathe, ell, surf } from "./coastSkin.js?v=8";
 import { ISLE, landD, WHEEL, CAROUSEL, PIER, GATE, BOOTHS, ZONES, ZIP, END, MIDWAY, WALKS } from "./fairPlan.js?v=1";
 const { rgb, mul, TAU, D2R } = G;
 export const AT = { x: 3597, z: 2161, yaw: -125 }, SEA = -46;

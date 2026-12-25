@@ -9,7 +9,7 @@
 
      mapOf(t, o) -> the coach's map, an SVG.     bounces(t, o) -> the graph of bounce by drop, an SVG.
 ========================================== */
-import { TALL, bounceOf, rigsOf, spotOf, ruler } from "./parkScale.js?v=2";
+import { TALL, bounceOf, rigsOf, spotOf, ruler } from "./parkScale.js?v=3";
 import { paper } from "./parkRuns.js?v=3";
 const AMB = "#F2B33D", WHITE = "#FFFFFF", RED = "#E2584C", GREEN = "#46D08A", INK = "#0E2756", BLUE = "#2B5BA8", ORANGE = "#E08A00", D2R = Math.PI / 180, DARK = { "#E2584C": "#C23B2E", "#3F86E0": "#2B5BA8", "#D8E84A": "#6B8E00" };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r2 = (v) => Math.round(v * 100) / 100, r1 = (v) => Math.round(v * 10) / 10, num = (v) => (v < 0 ? "−" + -v : String(v)), ease = (u) => u * u * (3 - 2 * u), same = (a, b) => Math.abs(a - b) < 0.006;

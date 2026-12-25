@@ -20,7 +20,7 @@ import { MORE, USES2, judgeMore } from "./parkMore.js?v=5";   // Pace Light and 
 import { AIM, USES3, judgeAim } from "./parkAim.js?v=2";   // Thread the Serve and Stripe Pass
 import { READ, USES4, judgeRead } from "./parkRead.js?v=3";   // Fast Break and Read the Keeper
 import { BANK, FAIR4, judgeBank } from "./fairBank.js?v=1";   // Bank Shot, at the fair
-import { SCALED, USES5, judgeScaled } from "./parkScale.js?v=2";   // Bounce Test and Coach's Map
+import { SCALED, USES5, judgeScaled } from "./parkScale.js?v=3";   // Bounce Test and Coach's Map
 import { climbStep, cleanCl } from "./climbCore.js?v=2";
 
 export const HOOP = [0, 8], COURT = { x: [-6, 6], y: [-4, 10] }, FIELD = { x: [-8, 8], y: [-5, 5] }, SET = 5;
