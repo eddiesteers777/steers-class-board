@@ -54,12 +54,12 @@ import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each stu
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
 import { SOLO } from "./soloGames.js?v=24";
-import { makeArcade } from "./hubArcade.js?v=66";
+import { makeArcade } from "./hubArcade.js?v=67";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
 import { makeCrossing, endCrossing } from "./crossing.js?v=8";     // Dec 24: the ferry between the town and My Path
-import { makeLobby } from "./lobbyPage.js?v=9";     // Dec 23: the main lobby
+import { makeLobby } from "./lobbyPage.js?v=10";     // Dec 23: the main lobby
 import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
