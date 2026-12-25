@@ -1,6 +1,6 @@
 /* Mock-up only (Dec 24 2026): Harbor Park, drawn with the town's own makers (../town/bits.js, js/coastSkin.js). park(U) -> a kit, with plants, ready for the town's draw(). */
 import * as G from "/js/shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring } from "/js/coastSkin.js?v=4";
+import { flat, tube, lathe, ell, ring } from "/js/coastSkin.js?v=6";
 import { kit, into, pic, signArt, anchorMark, marquee, lampPost, bench, flagpole, bunting, WHITE, STONE, NAVY, BRASS, IRON, WARM, CREAM, CEDAR, dice, bulbs, timber, FT } from "../town/bits.js";
 import { SQ, MT, FIELD, COURT, GATE, LOOKOUT, PLOTS, onField, onCourt } from "./plan.js";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R } = G;

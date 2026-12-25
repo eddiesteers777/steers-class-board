@@ -11,20 +11,16 @@
 import { LANE, TRACK_M } from "./parkMore.js?v=5";
 import * as H from "./parkShapes.js?v=3";
 import { serve, stripe } from "./parkShots.js?v=2";   // Thread the Serve and Stripe Pass
+import { fast, keeper, paper } from "./parkRuns.js?v=3";   // Fast Break and Read the Keeper, and the paper every graph here is drawn on
 import { bank } from "./fairBankShow.js?v=1";   // Bank Shot, at the fair
 const AMB = "#F2B33D", SKY = "#9BD6FF", WHITE = "#FFFFFF", RED = "#E2584C", TAPE = "#2F7FD6", PAINT = "#E9A92F", INK = "#0E2756", clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, num = (v) => (v < 0 ? "−" + -v : String(v));
 const LIGHT = LANE - 0.62, last = (l) => l[l.length - 1];
 
 /* ---------- meters by seconds ---------- */
-const W = 320, HT = 216, PL = 34, PB = 34, PT = 10, PR = 12;
 export function chartOf(t, o = {}) {
-    const shown = t.graph || t.seen, T = Math.max(last(t.seen)[0] + 1, o.upto || 0, t.goal ? Math.min(12, last(t.seen)[0] + 5) : 0), top = Math.max(...t.seen.map((p) => p[1]), t.rule[1] > last(t.seen)[1] ? t.rule[1] : 0, t.goal || 0), Y = Math.min(26, Math.ceil((top + 1) / 2) * 2), X = (x) => PL + (x * (W - PL - PR)) / T, V = (y) => HT - PB - (y * (HT - PB - PT)) / Y, l = [], big = Y > 14 ? 4 : 2;
-    for (let x = 0; x <= T; x++) l.push('<path d="M' + X(x) + " " + PT + "V" + V(0) + '" stroke="' + (x ? "#D5DEEA" : INK) + '" stroke-width="' + (x ? 1 : 2) + '"/>' + '<text x="' + X(x) + '" y="' + (HT - PB + 14) + '" text-anchor="middle">' + x + "</text>");
-    for (let y = 0; y <= Y; y++) { const m = y % big === 0; l.push('<path d="M' + PL + " " + V(y) + "H" + (W - PR) + '" stroke="' + (y ? (m ? "#B4C3D6" : "#E3EAF2") : INK) + '" stroke-width="' + (y ? 1 : 2) + '"/>' + (m ? '<text x="' + (PL - 6) + '" y="' + (V(y) + 4) + '" text-anchor="end">' + y + "</text>" : "")); }
-    const seg = ([m, b], to, c, w) => { let x0 = 0, x1 = to; const at = (x) => m * x + b; if (m) { const a = (0 - b) / m, z = (Y - b) / m; x0 = Math.max(x0, Math.min(a, z)); x1 = Math.min(x1, Math.max(a, z)); } else if (b < 0 || b > Y) return ""; return x1 > x0 ? '<path d="M' + r2(X(x0)) + " " + r2(V(at(x0))) + "L" + r2(X(x1)) + " " + r2(V(at(x1))) + '" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" fill="none"/>' : ""; };
+    const shown = t.graph || t.seen, T = Math.max(last(t.seen)[0] + 1, o.upto || 0, t.goal ? Math.min(12, last(t.seen)[0] + 5) : 0), top = Math.max(...t.seen.map((p) => p[1]), t.rule[1] > last(t.seen)[1] ? t.rule[1] : 0, t.goal || 0), Y = Math.min(26, Math.ceil((top + 1) / 2) * 2), { X, V, l, seg, svg } = paper(T, Y, { label: o.label });
     if (t.graph) { const [[a, b], [c, d]] = shown; l.push('<path d="M' + X(a) + " " + V(b) + "L" + X(c) + " " + V(d) + '" stroke="#2B5BA8" stroke-width="4" fill="none"/>'); } if (o.truth) l.push(seg(o.truth, T, "#2B5BA8", 7)); if (o.mine) l.push(seg(o.mine, Math.min(T, o.at == null ? T : o.at), "#E08A00", 3.4));
-    shown.forEach(([x, y]) => l.push('<circle cx="' + X(x) + '" cy="' + V(y) + '" r="5" fill="#2B5BA8" stroke="#fff" stroke-width="1.6"/>'));
-    return '<svg viewBox="0 0 ' + W + " " + HT + '" role="img" aria-label="' + (o.label || "A graph of meters by seconds.") + '" font-family="inherit" font-size="12" font-weight="700" fill="' + INK + '"><rect width="' + W + '" height="' + HT + '" rx="10" fill="#fff"/>' + l.join("") + '<text x="' + (PL + (W - PL - PR) / 2) + '" y="' + (HT - 5) + '" text-anchor="middle">Seconds</text><text transform="translate(10 ' + (PT + (HT - PT - PB) / 2) + ') rotate(-90)" text-anchor="middle">Meters</text></svg>';
+    shown.forEach(([x, y]) => l.push('<circle cx="' + X(x) + '" cy="' + V(y) + '" r="5" fill="#2B5BA8" stroke="#fff" stroke-width="1.6"/>')); return svg();
 }
 export const tableOf = (t) => [[(t.heads || ["Seconds"])[0], ...t.table.map((p) => p[0])], [(t.heads || ["", "Meters"])[1], ...t.table.map((p) => p[1])]];
 
@@ -71,4 +67,4 @@ function key(c) {
     }
     return { set, act, ticks() {} };
 }
-export const SHOWS = { pace, key, serve, stripe, bank };
+export const SHOWS = { pace, key, serve, stripe, fast, keeper, bank };

@@ -21,9 +21,9 @@
         gangway's foot stays on it (left out: 0).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, place, bag } from "./coastSkin.js?v=4";
-import { CEDAR, GREY, POST, IRON, BRASS, ROPE, WARM, CREAM, dice, timber, bent, lights as bulbs, lantern, gateway } from "./coastWalk.js?v=6";
-import { DOCK, BERTH, SEA, BOOTH, ARCHWAYS, CHAINED } from "./harborPlan.js?v=10";
+import { flat, tube, lathe, ell, ring, place, bag } from "./coastSkin.js?v=6";
+import { CEDAR, GREY, POST, IRON, BRASS, ROPE, WARM, CREAM, dice, timber, bent, lights as bulbs, lantern, gateway } from "./coastWalk.js?v=8";
+import { DOCK, BERTH, SEA, BOOTH, ARCHWAYS, CHAINED } from "./harborPlan.js?v=12";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN } = G;
 const WHITE = rgb("#EDE8DE"), NAVY = mul(rgb("#1E3E7E"), 0.85), INK = mul(rgb("#1E3E7E"), 0.5), AMBER = rgb("#E3A32B"), ROOF = rgb("#4A5470"), GOLD = rgb("#F2B33D"), GLASSY = tint(WARM, CREAM, 0.4);
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', CLOTH = ["#E3A32B", "#5FA4DC", "#E2584C", "#3DB277", "#8F74E0", "#F4F1EA"].map(rgb);

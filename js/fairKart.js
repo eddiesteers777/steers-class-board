@@ -5,13 +5,13 @@
    Everything (surface, lines, curbs, barriers, bridge) follows that curve: change CP and it all moves. Sizes: a real rental track is 16 to 25 feet wide, about 3.5 karts; ours is 180 wide for karts 69 wide. */
 import * as G from "./shape3d.js?v=2";
 import * as Buddy from "./buddy.js?v=3";
-import { tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=4";
-import { flat, atOnce } from "./fairSkin.js?v=1";
-import { kit, into, wall, lapped, pic, wpic, signArt, flagpole, bunting, post, sag, worn, dice, bulbs, timber, bent, lantern, STONE, SAND, NAVY, IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, WHITE, FT } from "./townKit.js?v=3";
-import { steps } from "./parkCourts.js?v=7";
-import { rowboat } from "./coastWalk.js?v=6";
-import { boulder } from "./coastTower.js?v=6";
-import { kart, DRIVE, helmet, helmetAt, numberArt, tire, WAYS } from "./fairKartParts.js?v=1";
+import { tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=6";
+import { flat, atOnce } from "./fairSkin.js?v=3";
+import { kit, into, wall, lapped, pic, wpic, signArt, flagpole, bunting, post, sag, worn, dice, bulbs, timber, bent, lantern, STONE, SAND, NAVY, IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, WHITE, FT } from "./townKit.js?v=5";
+import { steps } from "./parkCourts.js?v=9";
+import { rowboat } from "./coastWalk.js?v=8";
+import { boulder } from "./coastTower.js?v=8";
+import { kart, DRIVE, helmet, helmetAt, numberArt, tire, WAYS } from "./fairKartParts.js?v=3";
 const { rgb, mul, tint, dark, light, turned, WORLD, TAU, D2R, clamp, mixN, smooth, unit, cross } = G;
 const ASPHALT = rgb("#545862"), LINE = rgb("#F1E9D6"), NV = rgb("#1C3C7C"), GOLD = rgb("#F0AC2E"), IVORY = rgb("#EFE5CF"), STEEL = rgb("#2A4E93"), BED = rgb("#C9AE84"), CONCRETE = rgb("#B4ADA0");
 

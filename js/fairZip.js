@@ -4,9 +4,9 @@
    line(way, u) -> [x, y, z] on the fair's map: way "out" (town to fair) or "home", u 0 at the launch to 1 at the landing. rider(k, way, u, col): the trolley, ropes and seat there; it returns where the student sits.
    js/fairWorld.js puts it on the island, and the town (js/town3d.js) has the same station at the end of its seaside walk while the fair is open. */
 import * as G from "./shape3d.js?v=2";
-import { tube, lathe, ell, ring } from "./coastSkin.js?v=4";
-import { flat, atOnce } from "./fairSkin.js?v=1";
-import { kit, into, signArt, pic, post, worn, dice, bulbs, timber, flagpole, bunting, CEDAR, POST, ROPE, IRON, BRASS, WARM, CREAM, WHITE, NAVY } from "./townKit.js?v=3";
+import { tube, lathe, ell, ring } from "./coastSkin.js?v=6";
+import { flat, atOnce } from "./fairSkin.js?v=3";
+import { kit, into, signArt, pic, post, worn, dice, bulbs, timber, flagpole, bunting, CEDAR, POST, ROPE, IRON, BRASS, WARM, CREAM, WHITE, NAVY } from "./townKit.js?v=5";
 import { ZIP } from "./fairPlan.js?v=1";
 const { rgb, mul, light, dark, turned, WORLD, TAU, D2R, mixN } = G, CORAL = rgb("#E2584C"), GOLD = rgb("#F2B33D"), STEEL = rgb("#8D97A8"), H = ZIP.high, Z = ZIP, HALF = 50, ROOF = H + Z.hang + 26;
 const LONG = Z.far - Z.z;

@@ -13,10 +13,10 @@
      lamp()         the ferry's lantern now, [x, y, z, size, color], for one more place in the halos (it moves)
      tall(yes)      a picture taller than it is wide: the cameras stand elsewhere }
 ========================================== */
-import { makeHarbor, BOARD } from "./harbor.js?v=10";
-import { makeBoat } from "./ferryWake.js?v=10";
-import { camera, toHallView } from "./rideCourse.js?v=10";
-import { BERTH, LANDED, SEA, toTown } from "./harborPlan.js?v=10";
+import { makeHarbor, BOARD } from "./harbor.js?v=12";
+import { makeBoat } from "./ferryWake.js?v=12";
+import { camera, toHallView } from "./rideCourse.js?v=12";
+import { BERTH, LANDED, SEA, toTown } from "./harborPlan.js?v=12";
 const still = { lift: () => SEA }, clamp = (v) => Math.min(1, Math.max(0, v)), soft = (k) => { k = clamp(k); return k * k * (3 - 2 * k); };
 /** A camera on the hall's map as a place and what it looks at, on the town's. */
 function townView(c) { const [x, z] = toTown(c.x, c.z), d = 300 * Math.cos(c.pitch || 0), [tx, tz] = toTown(c.x - Math.sin(c.yaw) * d, c.z - Math.cos(c.yaw) * d); return { p: [x, c.y, z], t: [tx, c.y + 300 * Math.sin(c.pitch || 0), tz], fov: c.fov }; }

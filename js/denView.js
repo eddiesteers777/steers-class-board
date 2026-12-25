@@ -9,7 +9,7 @@
    hits(d): the place you see from VIEW along d.     parkShape(): that place as one shape, to hang the picture on.
 ========================================== */
 import { EAST, WALL } from "./hallStops.js?v=13";
-import { toTown, landD } from "./townMap.js?v=10";
+import { toTown, landD } from "./townMap.js?v=12";
 export const VIEW = { x: 590, y: 92, z: 286 };
 const D2R = Math.PI / 180, FAR = 2150, SEA = -46;
 /** Straight pieces from degrees to share of the picture: most of it goes to what is seen from the middle of the room. */

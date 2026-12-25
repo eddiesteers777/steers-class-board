@@ -12,10 +12,10 @@
    makeSolo(ctx, id) -> { id, def, card(best), words(best), open(gone), view(), active(), busy(), stop(), warm(), race(at, net, done) }
    ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number), nms (who is in it) } -> the room; done({ v, q, early } | null)
 ========================================== */
-import { el, btn } from "./hubClimb.js?v=22";
-import { makeFull } from "./hubDepth.js?v=21";
-import { cabCard } from "./cabCard.js?v=17";
-import { SOLO } from "./soloGames.js?v=25";
+import { el, btn } from "./hubClimb.js?v=24";
+import { makeFull } from "./hubDepth.js?v=23";
+import { cabCard } from "./cabCard.js?v=19";
+import { SOLO } from "./soloGames.js?v=27";
 
 export const LIVE_MS = 20e3, ASK_MS = 10e3, HOT_MS = 25e3, HOT_ASK = 2500, LONG_ASK = 4e3, REST_ASK = 15e3;   // hot: a Big Question was just answered, so for a little while the room hears and is asked sooner
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;background:#081B45;display:grid;place-items:center;color:#F4F7FB";

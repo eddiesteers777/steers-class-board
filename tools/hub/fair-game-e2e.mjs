@@ -1,4 +1,4 @@
-// Playing at the fair on the hub's sample page (QUEUE 388): from the island into a game at Castaway Greens and back to the same spot, on a computer with no 3D too, and what happens when the teacher closes the
+// Playing at the fair on the hub's sample page (QUEUE 389): from the island into a game at Castaway Greens and back to the same spot, on a computer with no 3D too, and what happens when the teacher closes the
 // fair in the middle of one. The rest of the trip: tools/hub/fair-trip-e2e.mjs. The game itself: tools/arena/bank.test.mjs.
 //   node tools/hub/fair-game-e2e.mjs [play | flat | lost | shut, or several, or all of them]      OUT=folder for pictures. Hold one of the three browser places first.
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import assert from "node:assert/strict"; import { createRequire } from "node:module";

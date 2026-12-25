@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what Bank Shot is played on (Dec 25 2026, QUEUE 388): one hole of Castaway Greens at a time, with the makers the island's own holes come from (js/fairPuttParts.js). Shapes only:
+   Anchor Board — what Bank Shot is played on (Dec 25 2026, QUEUE 389): one hole of Castaway Greens at a time, with the makers the island's own holes come from (js/fairPuttParts.js). Shapes only:
    js/parkScene.js lights them, draws them and moves them. js/fairBankFlat.js is the same hole drawn from above, for a device with no 3D.
 
    Every problem has a hole of its own (js/fairBank.js), so the lawn is made once and the hole again each time. t here is a problem whose points were moved so that the middle of its picture is (0, 0);
@@ -10,9 +10,9 @@
      HANDS, club(how) -> a student with a putter: "putt" (at the ball), "back", "thru", and the same three the other way round, "putt2"...
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=4";
-import { FELT, FY, CORAL, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, barrel, coil, crabBody, slabStone, lowLamp, tee as mat, boulder } from "./fairPuttParts.js?v=1";
-import { kit, into, pic, bench, lampPost, dice, WHITE, STONE, NAVY, BRASS, IRON, FT } from "./townKit.js?v=3";
+import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=6";
+import { FELT, FY, CORAL, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, barrel, coil, crabBody, slabStone, lowLamp, tee as mat, boulder } from "./fairPuttParts.js?v=3";
+import { kit, into, pic, bench, lampPost, dice, WHITE, STONE, NAVY, BRASS, IRON, FT } from "./townKit.js?v=5";
 import { DROP } from "./fairBank.js?v=1";
 const { rgb, mul, tint, WORLD, TAU } = G;
 export const U = 56, BALL = 6, HIGH = FY + 0.2;

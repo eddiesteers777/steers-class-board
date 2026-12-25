@@ -1,4 +1,4 @@
-/* Anchor Board — Bank Shot's hole drawn flat, straight from above, for a device with no 3D (Dec 25 2026, QUEUE 388). js/parkFlat.js hands over its picture (o) and how the grid lies on it: v.X(x), v.Y(y) and v.s, how
+/* Anchor Board — Bank Shot's hole drawn flat, straight from above, for a device with no 3D (Dec 25 2026, QUEUE 389). js/parkFlat.js hands over its picture (o) and how the grid lies on it: v.X(x), v.Y(y) and v.s, how
    big a square is. The same hole as js/fairBankPlace.js: t is a problem whose points were moved so that the middle of its picture is (0, 0), zero is where the grid's own (0, 0) went. */
 import { DROP } from "./fairBank.js?v=1";
 const TAU = Math.PI * 2, box = (o, v, x0, y0, x1, y1, c) => { o.fillStyle = c; o.fillRect(v.X(x0), v.Y(y1), (x1 - x0) * v.s, (y1 - y0) * v.s); }, dot = (o, x, y, r, c) => { o.fillStyle = c; o.beginPath(); o.arc(x, y, r, 0, TAU); o.fill(); }, line = (o, v, a, b, w, c) => { o.strokeStyle = c; o.lineWidth = w; o.beginPath(); o.moveTo(v.X(a[0]), v.Y(a[1])); o.lineTo(v.X(b[0]), v.Y(b[1])); o.stroke(); };

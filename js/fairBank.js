@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the math of Bank Shot at Castaway Greens, the fair's mini golf (Dec 25 2026, QUEUE 388): 8.22 and 8.23. Rules only, like js/parkMath.js, which takes it in: no page, no pictures, no
+   Anchor Board — the math of Bank Shot at Castaway Greens, the fair's mini golf (Dec 25 2026, QUEUE 389): 8.22 and 8.23. Rules only, like js/parkMath.js, which takes it in: no page, no pictures, no
    network. tools/arena/bank.test.mjs plays every problem, and plays them as students who don't know the math.
 
    A crab sits in the way of the straight putt, so the ball has to come off a rail. Aim at the cup's mirror image over the rail and it goes in: the reflection keeps every length and angle, so the bent path
@@ -88,7 +88,7 @@ function lay(o, sides, { slide = null, d = 0 } = {}) {
     const image = rails.reduce((p, r) => flip(p, r), C), t = { hole, rails, tee, cup, blocks: [], image, over: rails.map(name), look: seen(hole, [image]) }; if (to) t.to = to; return far(tee, image) > 5 && far(tee, C) >= 3.4 && plainly(t) && guard(o, t) && fair(t) ? t : null;
 }
 /** Picks where the rail is first, and how far the cup is from it, so that no side and no distance comes up more than the others, and then tries until a hole like that can be played. */
-const aside = (o, sides, f, n = 900) => { const s = one(o, sides), d = ri(o, 1, 5); for (let i = 0; i < n; i++) { const x = f(s, d); if (x) return x; } return null; };
+const aside = (o, sides, f, n = 900) => { const s = one(o, sides); for (let j = 0; j < 6; j++) { const d = ri(o, 1, 5); for (let i = 0; i < n; i++) { const x = f(s, d); if (x) return x; } } return null; };   // no hole fits that distance: another one, on the same side
 
 /* ---------- the words ---------- */
 /** Which side of a rail, in words: [where the cup is, where past it is]. */
@@ -155,7 +155,7 @@ export const BANK = {
         return shot(t, { say: "The cup is on a cart at " + pt(C) + ". When you putt, it slides by the rule " + rule(a, b) + " and stops. Bank the ball off the rail on " + LINE(r) + " and into the cup. Where do you aim?", slide: [a, b], slips: l, how: ["The cup slides first: " + pt(C) + " → " + pt(t.to) + ".", "Then reflect over " + LINE(r) + ": " + pt(t.to) + " → " + pt(im) + "."] });
     }) },
 };
-export const USES4 = { bank: ["8.23", "8.22"] };
+export const FAIR4 = { bank: ["8.23", "8.22"] };
 const inLine = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) === (b[1] - a[1]) * (c[0] - a[0]);
 /** put: the rail, laid where they said. */
 export const laid = (t, v) => [{ ...t.rails[0], v }];

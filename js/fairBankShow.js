@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what happens on the green in Bank Shot (Dec 25 2026, QUEUE 388). js/parkPlay.js is the page it runs on, js/fairBank.js makes and checks the problems, and its roll() says where a putt goes:
+   Anchor Board — what happens on the green in Bank Shot (Dec 25 2026, QUEUE 389). js/parkPlay.js is the page it runs on, js/fairBank.js makes and checks the problems, and its roll() says where a putt goes:
    the same numbers that decide it are what is drawn here. js/fairBankPlace.js (3D) and js/fairBankFlat.js (flat) are the hole.
 
    Before the button the picture shows only what the card says. After a first miss, the way the ball went and the point it was sent at stay, so they can be looked at. Only a right answer, or the second miss,

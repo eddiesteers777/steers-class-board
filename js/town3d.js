@@ -25,7 +25,7 @@ import * as M from "./vendor/three.more.min.js?v=1";
 import * as G from "./shape3d.js?v=2";
 import { sheet, halos } from "./hallKit.js?v=5";
 import { makeLight, heaven3, AIR, SUN, LAMPS } from "./coastLight.js?v=4";
-import { skins, bag, flat, lathe, KINDS } from "./coastSkin.js?v=4";
+import { skins, bag, flat, lathe, KINDS } from "./coastSkin.js?v=6";
 import { SEA } from "./pathIsles.js?v=4";
 import { makeSea } from "./seaWater.js?v=3";
 import { createPlants } from "./outsidePlants.js?v=4";
@@ -34,17 +34,17 @@ import { makeLife } from "./coastLife.js?v=7";
 import { ROOMS } from "./hallStops.js?v=13";
 import { HALF, HIGH, pairOf } from "./hallDoors.js?v=12";
 import { makeCrew } from "./hallCrew.js?v=5";
-import { makePort } from "./harborFerry.js?v=10";
-import { blocks, onDock } from "./harbor.js?v=10";
-import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, landD, outside, floor, toHall, toTown, ZIPGROUND } from "./townMap.js?v=10";
-import * as Q from "./townSquare.js?v=10";
-import * as L from "./townLobby.js?v=11";
-import * as B from "./townFronts.js?v=10";
-import { WARM, NAVY, cut } from "./townKit.js?v=3";
-import { SUNNY2, second } from "./parkLight.js?v=10";
-import { makePark } from "./park3d.js?v=10";
-import { plants as grown } from "./parkLand.js?v=7";
-import { LANES } from "./parkMap.js?v=7";
+import { makePort } from "./harborFerry.js?v=12";
+import { blocks, onDock } from "./harbor.js?v=12";
+import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, landD, outside, floor, toHall, toTown, ZIPGROUND } from "./townMap.js?v=12";
+import * as Q from "./townSquare.js?v=12";
+import * as L from "./townLobby.js?v=13";
+import * as B from "./townFronts.js?v=12";
+import { WARM, NAVY, cut } from "./townKit.js?v=5";
+import { SUNNY2, second } from "./parkLight.js?v=12";
+import { makePark } from "./park3d.js?v=12";
+import { plants as grown } from "./parkLand.js?v=9";
+import { LANES } from "./parkMap.js?v=9";
 const { rgb, light, dark, mul, turned, WORLD, TAU, clamp } = G;
 /** Where the gulls circle and the buoys ride: js/coastLife.js has them round 0, 0; here that is a place out in the harbor. */
 const OUT = 2100;
@@ -68,7 +68,7 @@ export async function openTown(T, o) {
     const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); }; { const [x, z] = toHall(0, 0); world.position.set(x, 0, z); world.rotation.y = -Math.PI / 2; } scene.add(world);
     const facing = (P) => Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0));   // the way they look, on the town's map
     try {
-        const Zip = fair ? await import("./townZip.js?v=1") : null, A = await makeLight(T, M, 0.7, { box: fair ? WIDER : BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const two = second(T, M); Object.assign(A, two.own); ends.push(() => two.end()); const S = await skins(T, M, A, rest, SUNNY2); ends.push(() => S.end()); await rest();
+        const Zip = fair ? await import("./townZip.js?v=3") : null, A = await makeLight(T, M, 0.7, { box: fair ? WIDER : BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const two = second(T, M); Object.assign(A, two.own); ends.push(() => two.end()); const S = await skins(T, M, A, rest, SUNNY2); ends.push(() => S.end()); await rest();
         const still = (x, cull = true) => { x.frustumCulled = cull; x.updateMatrix(); x.matrixAutoUpdate = false; world.add(x); return x; }, add = (g, m, cull) => (g ? still(S.mesh(g, m), cull) : null);
 
         /* ---------- the pictures: one sheet for everything painted, and a small one for what changes (the clock's faces and the banner) ---------- */
@@ -91,7 +91,7 @@ export async function openTown(T, o) {
         const house = {}; for (const id of ["arcade", "ward"]) { house[id] = [...cut(fronts[id].b.solid(), 4, (x, y, z) => (y > 300 ? 0 : z < -60 ? 1 : Math.abs(x) < 850 ? 2 : 3)).map((q) => { const x = add(q, S.solid); if (q.part) hid(x, q.part > 1 || null); return x; }), put([fronts[id]], S.lamp)].filter(Boolean); await rest(); }   // its top, its back, its front, its far side
         { const seen = await photo(T, "../art/hall/windows.webp?v=1"), rooms = [...fronts.arcade.rooms, ...fronts.ward.rooms]; if (seen) { ends.push(() => seen.dispose()); const x = S.rooms(seen, rooms); x.frustumCulled = false; world.add(x); } const den = fronts.arcade.den && await photo(T, "../art/hall/denin.webp?v=1"); if (den) { ends.push(() => den.dispose()); const x = S.rooms(den, fronts.arcade.den); world.add(x); house.arcade.push(x); } }
         // the lobby's own doors, shut: the lobby is a page of its own, so nothing is ever seen through them. Painted, not lit, like every pair (js/hallDoors.js)
-        { const m = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); ends.push(() => m.dispose()); const list = lobbyDoors.flatMap((id) => { const d = outside(id), F = turned(WORLD, [0, d.yaw, 0]), at = (a, y, c) => G.at([d.x, 0.6, d.z], F, a, y, c), f = flat(), nv = mul(NAVY, 0.3); f.quad(at(-HALF - 2, 0, -10.6), at(HALF + 2, 0, -10.6), at(HALF + 2, HIGH + 2, -10.6), at(-HALF - 2, HIGH + 2, -10.6), nv, { out: F[2] }); for (const s of [1, -1]) f.quad(at(s * HALF, 0, -10.6), at(s * HALF, 0, 0.4), at(s * HALF, HIGH, 0.4), at(s * HALF, HIGH, -10.6), mul(NAVY, 0.55), { out: F[0].map((v) => -s * v) }); f.quad(at(-HALF, HIGH, -10.6), at(HALF, HIGH, -10.6), at(HALF, HIGH, 0.4), at(-HALF, HIGH, 0.4), mul(NAVY, 0.4), { out: [0, -1, 0] }); return [G.place(pairOf(C, id), at(0, 0, -8), F), f.done()]; }); hid(add(plain(G.merge(list.map(plain))), m), true); }
+        { const m = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); ends.push(() => m.dispose()); const list = lobbyDoors.flatMap((id) => { const d = outside(id), F = turned(WORLD, [0, d.yaw, 0]), at = (a, y, c) => G.at([d.x, 0.6, d.z], F, a, y, c), f = flat(), nv = mul(NAVY, 0.3); f.quad(at(-HALF - 2, 0, -10.6), at(HALF + 2, 0, -10.6), at(HALF + 2, HIGH + 2, -10.6), at(-HALF - 2, HIGH + 2, -10.6), nv, { out: F[2] }); for (const s of [1, -1]) f.quad(at(s * HALF, 0, -10.6), at(s * HALF, 0, 0.4), at(s * HALF, HIGH, 0.4), at(s * HALF, HIGH, -10.6), mul(NAVY, 0.55), { out: F[0].map((v) => -s * v) }); f.quad(at(-HALF, HIGH, -10.6), at(HALF, HIGH, -10.6), at(HALF, HIGH, 0.4), at(-HALF, HIGH, 0.4), mul(NAVY, 0.4), { out: [0, -1, 0] }); return [G.place(facingOnly(pairOf(C, id)), at(0, 0, -8), F), f.done()]; }); hid(add(plain(G.merge(list.map(plain))), m), true); }
         // the clock, right to the minute, and the banner that says what the class is doing now
         const clock = add(G.merge(lobby.live.clock), matL), sign = lobby.live.banner, banner = [add(G.merge(sign.faces), matL), put([sign]), put([sign], S.lamp)].filter(Boolean); let said = null, told = -1;
         const keep = () => { const d = o.now ? o.now() : new Date(), m = d.getHours() * 60 + d.getMinutes(); if (m === told) return; told = m; L.paintClock(live, uv, d.getHours(), d.getMinutes()); live.work(); }, say = (w) => { w = String(w || "").trim(); if (w === said) return; said = w; banner.forEach((x) => { x.visible = !!w; }); if (w) { L.paintBanner(live, uv, w); live.work(); } next = 0; };
@@ -151,6 +151,8 @@ export async function openTown(T, o) {
         };
     } catch (e) { end(); throw e; }
 }
+/** A shut pair without the back of it: these never open, so nobody is ever behind them, and it is half of what they cost to draw. */
+const facingOnly = (g) => ({ ...g, i: g.i.filter((_, k) => { const a = k - (k % 3); return g.p[g.i[a] * 3 + 2] + g.p[g.i[a + 1] * 3 + 2] + g.p[g.i[a + 2] * 3 + 2] > -0.3; }) });
 /** Only what a painted shape needs, so shapes from both kits of tools can be joined. */
 const plain = (g) => ({ p: g.p, n: g.n, c: g.c, t: g.t, i: g.i });
 const size = ({ p }) => { const a = [Infinity, Infinity, Infinity], b = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < p.length; i++) { a[i % 3] = Math.min(a[i % 3], p[i]); b[i % 3] = Math.max(b[i % 3], p[i]); } return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };

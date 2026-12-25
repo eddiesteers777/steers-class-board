@@ -3,7 +3,7 @@
    lighthouse (js/coastLight.js, js/coastSkin.js, js/outsidePlants.js), the players are the students' own characters (js/crowd3d.js).
    It draws only when asked (draw()), so a page where nothing moves costs nothing. js/parkFlat.js is the same thing drawn flat, for a device with no 3D: the two answer to the same calls.
 
-   openPark(canvas, g, { calm, rest }) -> S.   g: a game of js/parkMath.js KINDS ("hoop", "field"... or "bank", the fair's mini golf).   Points [x, y] are the grid's; h is a height (a student stands 97 tall).
+   openPark(canvas, g, { calm, rest }) -> S.   g: one of js/parkMap.js GRID.   Points [x, y] are the grid's; h is a height (a student stands 97 tall).
      S.size(w, h, dpr, free)   the page's size, and the part of it nothing covers: { x0, y0, x1, y1 }. The whole place is moved and fitted into that part.
      S.project([x, y], h) -> [px, py]   S.head([x, y]) -> just over the head of someone standing there      S.pick(px, py) -> [x, y], where that spot of the page is on the ground, or null
      S.person(look) -> { at([x, y], face), pose(name, t), show(on), end(), spot }     face: a point to look at, or a turn in radians. pose: a name in POSE, "jog" (t: steps), or [a, b, how far]
@@ -18,21 +18,23 @@ import * as Buddy from "./buddy.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
 import { sheet } from "./hallKit.js?v=5";
 import { makeLight, heaven3, AIR, SUNNY } from "./coastLight.js?v=4";
-import { skins, bag } from "./coastSkin.js?v=4";
+import { skins, bag } from "./coastSkin.js?v=6";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=9";
-import { VIEW as LOOK, TRACK } from "./parkMap.js?v=7";
+import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=11";
+import { VIEW as LOOK, TRACK } from "./parkMap.js?v=9";
 
 /* ---------- poses ---------- */
 const pose = (d) => Object.assign(Buddy.poseAt("", 0, 1.2), d);
+/** The keeper goes all the way down to one side of the goal, both arms out. s: -1 to the left of whoever kicks, 1 to the right. */
+const DIVE = (s) => pose({ root: [0, 0, s * -62], pos: [0, 6, 0], spine: [4, 0, s * -10], neck: [-6, 0, s * 26], shr: 2, lSh: [-30, 0, s > 0 ? 150 : 128], rSh: [-30, 0, s > 0 ? -128 : -150], lEl: [-12, 0, 0], rEl: [-12, 0, 0], lFt: [s > 0 ? 24 : 12, s > 0 ? 18 : 8, -2], rFt: [s > 0 ? -12 : -24, s > 0 ? 8 : 18, -2], mouth: 2 });
 export const POSE = {
     stand: pose({}), ready: pose({ pos: [0, -2.6, 0], spine: [10, 0, 0], neck: [-8, 0, 0], lSh: [-22, 0, 22], rSh: [-22, 0, -22], lEl: [-40, 0, 0], rEl: [-40, 0, 0], lFt: [8, 4.2, 1], rFt: [-8, 4.2, 1] }),
     hold: pose({ pos: [0, -4, 0], spine: [12, 0, 0], neck: [-14, 0, 0], lSh: [-58, 0, 6], lEl: [-62, 0, 0], rSh: [-58, 0, -6], rEl: [-62, 0, 0], lFt: [6.5, 4.2, 1], rFt: [-6.5, 4.2, 1] }),
     shoot: pose({ pos: [0, 5, 0], spine: [-4, 0, 0], neck: [-12, 0, 0], shr: 2, lSh: [-150, 0, 16], lEl: [-24, 0, 0], rSh: [-160, 0, -10], rEl: [-14, 0, 0], lFt: [5.1, 9, 0], rFt: [-5.1, 9, 0], lToe: 26, rToe: 26, mouth: 1 }),
     kick: pose({ pos: [0, 0.6, -1], spine: [-6, 10, 0], neck: [6, 0, 0], lSh: [-30, 0, 46], lEl: [-20, 0, 0], rSh: [30, 0, -40], rEl: [-20, 0, 0], lFt: [5.1, 4.2, -2], rFt: [-4, 14, 17], rToe: 24 }),
     keep: pose({ pos: [0, -4, 0], spine: [12, 0, 0], neck: [-10, 0, 0], lSh: [-20, 0, 74], rSh: [-20, 0, -74], lEl: [-24, 0, 20], rEl: [-24, 0, -20], lFt: [11, 4.2, 1], rFt: [-11, 4.2, 1] }),
-    catch: pose({ spine: [4, 0, 0], lSh: [-78, 0, 16], rSh: [-78, 0, -16], lEl: [-34, 0, 0], rEl: [-34, 0, 0], mouth: 1 }), cheer: Buddy.poseAt("cheer", 0.46, 1.2), oops: Buddy.poseAt("oops", 0.6, 1.2),
+    catch: pose({ spine: [4, 0, 0], lSh: [-78, 0, 16], rSh: [-78, 0, -16], lEl: [-34, 0, 0], rEl: [-34, 0, 0], mouth: 1 }), diveL: DIVE(-1), diveR: DIVE(1), cheer: Buddy.poseAt("cheer", 0.46, 1.2), oops: Buddy.poseAt("oops", 0.6, 1.2),
 };
 const mix = (a, b, u) => { const o = {}; for (const k in a) { const x = a[k], y = b[k] == null ? x : b[k]; o[k] = Array.isArray(x) ? x.map((v, i) => v + (y[i] - v) * u) : typeof x === "number" && typeof y === "number" ? (k === "mouth" || k === "eyes" ? (u < 0.5 ? x : y) : x + (y - x) * u) : u < 0.5 ? x : y; } return o; };
 
@@ -44,6 +46,8 @@ const VIEW = {
     pace: { sun: [0.4, 0.8, 0.62], box: [[-620, -60, -700], [1900, 560, 460]] },
     stripe: { sun: [0.5, 0.86, 0.5], box: [[-1250, -60, -1000], [1250, 560, 620]] },
     serve: { sun: [-0.3, 0.8, 0.56], box: [[-560, -60, -760], [1560, 560, 560]] },
+    fast: { sun: [0.4, 0.8, 0.62], box: [[-420, -60, -760], [1660, 560, 420]] },
+    keeper: { sun: [-0.42, 0.82, 0.56], box: [[-760, -60, -640], [760, 560, 760]] },
     bank: { sun: [0.5, 0.82, 0.5], box: [[-1000, -60, -900], [1000, 420, 760]], pts: [[-7, -5, 0], [7, -5, 0], [7, 5, 0], [-7, 5, 0]], down: 54, fov: 26 },
 };
 
@@ -57,7 +61,7 @@ export async function openPark(canvas, g, o = {}) {
         const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /* the pictures on the signs and the floor */
         try { await Promise.race([Promise.all(['800 40px "Bricolage Grotesque"'].map((f) => document.fonts.load(f, "A"))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* the page's other letters will do */ }
-        const B = g === "bank" ? await import("./fairBankPlace.js?v=1") : null, names = sheet(1024), pics = B ? B.art(names) : g === "pace" || g === "serve" ? await Promise.all([import("./parkCourts.js?v=7"), import("./townKit.js?v=3")]).then(([C, K]) => ({ steps: g === "pace" ? C.COURTS.track : C.COURTS.volley.slice(0, 3), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0 })) : art(g, names); while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
+        const B = g === "bank" ? await import("./fairBankPlace.js?v=1") : null, names = sheet(1024), pics = B ? B.art(names) : g === "pace" || g === "serve" ? await Promise.all([import("./parkCourts.js?v=9"), import("./townKit.js?v=5")]).then(([C, K]) => ({ steps: g === "pace" ? C.COURTS.track : C.COURTS.volley.slice(0, 3), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0 })) : art(g, names); while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
         const put = (k, to) => { const out = [], s = k.b.solid(), l = k.b.lamp(); if (s) out.push(S.mesh(s, S.solid)); if (l) out.push(S.mesh(l, S.lamp)); if (k.faces.length) out.push(S.mesh(G.merge(k.faces), signs)); if (k.flags.length) out.push(S.mesh(G.merge(k.flags), S.flag)); out.forEach((x) => to.add(x)); return out; };
         const K = B ? B.lawn() : place(g, pics); await rest(); put(K, world); await rest();
         const plants = await createPlants(T, { spots: K.plants.map(([kind, x, z, h], i) => ({ kind, x, y: 0, z, h, turn: i * 2.4, hue: (i * 0.37) % 1, door: false })), air: A, look: { AIR, SUNNY }, quality: "medium", calm: true }); world.add(plants.group); ends.push(() => plants.dispose());
