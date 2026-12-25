@@ -1,6 +1,6 @@
 /* ==========================================
    Anchor Board — the Arcade Hall's words for the places that aren't games (Dec 22 2026, QUEUE 328, Phase 2): the class game's gate, Play a classmate,
-   My work, My path, My stats, the Store, Make it yours, and what is outside on the town's square (Dec 24, QUEUE 375): the Main Lobby's doors and the ferry to My Path; and what is due next, which is where a student's pet leads. No page and no
+   My work, My path, My stats, the Store, Make it yours, and what is outside on the town's square (Dec 24, QUEUE 375): the Main Lobby's doors, the ferry to My Path and the zip line to the fair (QUEUE 387); and what is due next, which is where a student's pet leads. No page and no
    database: tools/hub/hall-words.test.mjs runs these in node. js/hallPage.js shows them.
 
    you: what js/hub.js hallYou() gives, or null for the teacher:
@@ -8,18 +8,21 @@
        path: null (their teacher isn't sending steps) | { hold (on hold), steps: [{ id, t, n, why, go, ready, done (turned in, and the next one isn't here yet) }] },
        stats: { lv, xp, coins, games, next: { t, pct } | null }, tokens: number | null (no Store yet), look, pet, hd, hn, au (what they wear on, hold and stand in from the Store), title,
        me (what they have earned: js/hubLook.js earnedOf), shut (true: their teacher closed the Wardrobe), noPark (true: and Harbor Park), walk: null (their teacher has My Path closed right now, so the ferry isn't running) | { cls, lamps: { a standard: how many of its lamps are lit } },
+       fair (true: the zip line to Fairwinds, the fair's island, is running; false: their teacher has closed it; left out: this class has none, and nothing here says a word about it),
        sea (false: this class has no My Path at all, so there is no ferry), live (words when a class game is on, for the town's boards) }
    place(id, you, tg) -> { tag, d, facts: [[name, words]], go: [[button, what to open]] }. What to open: ["item", id], ["step", id], ["view", "work" | "path" |
      "stats"], ["store"], ["studio", a tab of Make it yours, or a number: one part of the character], ["join"], ["room", "make" | "join"], ["walk"] (My Path, js/pathPage.js) or ["walk", "flat"] (as a list), ["lobby", a bay of js/townMap.js]
-     (the Main Lobby, in at that door).
+     (the Main Lobby, in at that door), ["fair"] (the fair's island, js/fairPage.js).
 ========================================== */
 const many = (n) => (+n || 0).toLocaleString("en-US"), some = (n, one, more) => many(n) + " " + (n === 1 ? one : more);
 
 import { PARTS, earned, needText } from "./buddy.js?v=3";
 /** The places, in the order the drawer lists them. */
-export const PLACES = [["With your class", ["class", "duel"]], ["Your things", ["work", "path", "ferry", "stats"]], ["Wardrobe", ["me", "store", "style"]], ["Around town", ["town", "in", "lob-arcade"]]];
+export const PLACES = [["With your class", ["class", "duel"]], ["Your things", ["work", "path", "ferry", "stats"]], ["Wardrobe", ["me", "store", "style"]], ["Around town", ["town", "in", "lob-arcade", "zip"]]];
 /** The Wardrobe is closed: their teacher switched it off for their class (Students > Codes). */
-export const SHUT = "Your teacher closed the Wardrobe for now. It opens again when they say.", NOWALK = "The ferry isn't running today. Your teacher opens My Path when it's time.", NOPARK = "Your teacher closed Harbor Park for now. It opens again when they say.";
+export const SHUT = "Your teacher closed the Wardrobe for now. It opens again when they say.", NOWALK = "The ferry isn't running today. Your teacher opens My Path when it's time.", NOPARK = "Your teacher closed Harbor Park for now. It opens again when they say.", NOFAIR = "Your teacher closed the fair for now. It opens again when they say.";
+/** The fair opened while they were already in here: the zip line only stands in a town that is made after that. */
+export const FAIRNOW = "The fair just opened. Press Ride in the Game list to go.";
 const LOBBY = /^lob-/;
 
 /** What this student could do next: the assignment due soonest, or their path's next step when nothing is assigned. null: all caught up. */
@@ -31,7 +34,7 @@ export function nextUp(you) {
 /** What the pet carries: "2 to do", "Next step", or nothing. */
 export const signOf = (you) => { const n = nextUp(you); return !n ? "" : n.id === "path" ? "Next step" : many(you.work.length) + " to do"; };
 /** What the 3D needs to paint their places (js/hall3d.js "you"). */
-export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, dated, go }) => ({ t, ty, due, dated, go })), n: you.work.length, hold: !!(you.path && you.path.hold), path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, hd: you.hd, hn: you.hn, au: you.au, title: you.title, me: you.me, walk: you.walk || null, sea: you.sea !== false, noPark: !!you.noPark, live: you.live || "", shut: !!you.shut, sign: signOf(you) };
+export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, dated, go }) => ({ t, ty, due, dated, go })), n: you.work.length, hold: !!(you.path && you.path.hold), path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, hd: you.hd, hn: you.hn, au: you.au, title: you.title, me: you.me, walk: you.walk || null, sea: you.sea !== false, noPark: !!you.noPark, live: you.live || "", shut: !!you.shut, sign: signOf(you), ...(you.fair != null && { fair: you.fair === true }) };
 /** "your pet", or the small light that leads a student who has none. */
 export const guide = (you) => (you && you.pet ? "your pet" : "the light");
 
@@ -39,7 +42,7 @@ export const guide = (you) => (you && you.pet ? "your pet" : "the light");
 export function brief(id, you, tg) {
     if (id === "class") return tg && tg.open ? "Game open. Step up to join" : "No game right now"; if (id === "duel") return "Start a room or join one"; if (!you) return "";
     if (id === "work") return you.work.length ? some(you.work.length, "thing to do", "things to do") : "All caught up"; if (id === "path") return you.path && you.path.hold ? "On hold" : you.path && you.path.steps.length ? "See your next step" : "Nothing right now";
-    if (id === "ward") return you.shut ? "Closed for now" : "Step inside"; if (id === "in") return "Back to the games"; if (id === "town" || id === "out") return "Step outside"; if (id === "ferry") return you.walk ? "Get on board" : "Not running today"; if (LOBBY.test(id)) return "Go in"; if (id === "style") return "Colors and stickers for your page"; if (id in RACK) { const r = rackOf(id, you); return r.got + " of " + r.all + " unlocked"; }
+    if (id === "ward") return you.shut ? "Closed for now" : "Step inside"; if (id === "in") return "Back to the games"; if (id === "town" || id === "out") return "Step outside"; if (id === "ferry") return you.walk ? "Get on board" : "Not running today"; if (id === "zip") return you.fair == null ? "" : you.fair ? "Ride over to the fair" : "Closed for now"; if (LOBBY.test(id)) return "Go in"; if (id === "style") return "Colors and stickers for your page"; if (id in RACK) { const r = rackOf(id, you); return r.got + " of " + r.all + " unlocked"; }
     return id === "store" ? "You have " + some(you.tokens, "token", "tokens") : id === "stats" ? "See how you're doing" : id === "me" ? "Change your character" : "";
 }
 
@@ -62,6 +65,7 @@ export function place(id, you, tg = {}) {
         if (!you.walk) return { tag: "My Path", d: NOWALK, facts: [], go: [] }; const n = Object.values(you.walk.lamps || {}).reduce((s, x) => s + (+x || 0), 0);
         return { tag: "My Path", d: n ? "It goes to your lighthouse. Every island is one skill for the ACAP, and you light it up." : "It goes to your own lighthouse and a sea of islands. Every island is one skill for the ACAP, and you light it up.", facts: n ? [["Lamps lit", many(n)]] : [], go: [["Get on board", ["walk"]], ["See it as a list", ["walk", "flat"]]] };
     }
+    if (id === "zip") return { tag: "Fairwinds", d: you.fair === false ? NOFAIR : "Fairwinds is a fair on an island of its own. Climb the stairs, take a seat, and ride over the water to it.", facts: [], go: you.fair ? [["Ride the zip line", ["fair"]]] : [] };
     if (id === "style") return { tag: "Your page", d: "Pick colors, a background, effects and stickers for your Student Hub page.", facts: [], go: [["Style my page", ["studio", "looks"]]] };
     if (id in RACK) { const r = rackOf(id, you); return { tag: "Try it on", d: RACK[id][2] + " Trying on is free.", facts: [["Unlocked", r.got + " of " + r.all]].concat(r.next ? [["Next to open", r.next]] : []), go: [["Try them on", ["studio", RACK[id][0]]]] }; }
     if (id === "work") {

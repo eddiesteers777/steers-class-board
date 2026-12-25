@@ -6,7 +6,8 @@
                                     answers in it), cut down to what the lobby's board shows. Never read from the teacher's own plan, which has answers.
    liveNow(docs, per, t)            what the teacher has open for this period right now: a class game, a review game, live notes.
    doorsOf / shutAll / openAgain    the doors: the same switches as before (hubTeach arcOff, mpOff, wardOff), read and changed together, and Harbor Park (parkOff, Dec 24), which is out on
-                                    the Arcade's side of town: closed whenever the Arcade is.
+                                    the Arcade's side of town: closed whenever the Arcade is. The fair's island (fairOn, Dec 24, QUEUE 387) is the other way round: closed for
+                                    every class until the teacher opens it.
 ========================================== */
 const DAY = 864e5, NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 /** Plain words: no tags, no long runs. */
@@ -39,18 +40,20 @@ export function liveNow(docs, per, t) {
     const n = docs.notes; if (mine(n) && code(n) && n.status === "open" && near(n, 3 * 3600e3)) return { k: "notes", t: "Live notes", code: String(n.code) };
     return null;
 }
-const FIELD = { arc: "arcOff", mp: "mpOff", wd: "wardOff", pk: "parkOff" }, ALL = (v) => Object.fromEntries(Object.keys(FIELD).map((k) => [k, v]));
+const FIELD = { arc: "arcOff", mp: "mpOff", wd: "wardOff", pk: "parkOff", fr: "fairOn" }, SHUT = Object.fromEntries(Object.keys(FIELD).map((k) => [k, false]));
+/** The fair (Dec 24) starts closed: its list says who has it open. The others start open: their lists say who has them closed. */
+const starts = (k) => k !== "fr";
 export const DOORS = Object.keys(FIELD);
 const mapOf = (teach, k) => { const m = teach && teach[FIELD[k]]; return m && typeof m === "object" ? m : {}; };
-/** Which doors are open for a period: { arc, mp, wd, pk }. */
-export const doorsOf = (teach, per) => Object.fromEntries(DOORS.map((k) => [k, mapOf(teach, k)[per] !== true]));
-const put = (teach, per, on) => { const out = Object.assign({}, teach || {}); DOORS.forEach((k) => { if (typeof on[k] !== "boolean") return; const m = Object.assign({}, mapOf(out, k)); if (on[k]) delete m[per]; else m[per] = true; out[FIELD[k]] = m; }); return out; };
+/** Which doors are open for a period: { arc, mp, wd, pk, fr }. */
+export const doorsOf = (teach, per) => Object.fromEntries(DOORS.map((k) => [k, starts(k) ? mapOf(teach, k)[per] !== true : mapOf(teach, k)[per] === true]));
+const put = (teach, per, on) => { const out = Object.assign({}, teach || {}); DOORS.forEach((k) => { if (typeof on[k] !== "boolean") return; const m = Object.assign({}, mapOf(out, k)); if (on[k] === starts(k)) delete m[per]; else m[per] = true; out[FIELD[k]] = m; }); return out; };
 /** Change some of the doors. Changing one by hand forgets what "Everyone to the lobby" had put away. */
 export function setDoors(teach, per, on) { const out = put(teach, per, on), was = Object.assign({}, out.doorWas); delete was[per]; out.doorWas = was; return out; }
 /** Everyone to the lobby: all of them closed, and how they were is kept for openAgain. */
-export function shutAll(teach, per) { const now = doorsOf(teach, per), out = put(teach, per, ALL(false)), was = Object.assign({}, out.doorWas); if (DOORS.some((k) => now[k])) was[per] = now; out.doorWas = was; return out; }
-/** Open the doors again: as they were before, or all of them when nothing was kept. */
-export function openAgain(teach, per) { const was = teach && teach.doorWas && teach.doorWas[per]; return setDoors(teach, per, was && typeof was === "object" ? Object.fromEntries(DOORS.map((k) => [k, was[k] !== false])) : ALL(true)); }
+export function shutAll(teach, per) { const now = doorsOf(teach, per), out = put(teach, per, SHUT), was = Object.assign({}, out.doorWas); if (DOORS.some((k) => now[k])) was[per] = now; out.doorWas = was; return out; }
+/** Open the doors again: as they were before; when nothing was kept, the way they start. A door that starts closed opens only if it was open, or still is. */
+export function openAgain(teach, per) { const q = teach && teach.doorWas && teach.doorWas[per], was = q && typeof q === "object" ? q : {}, now = doorsOf(teach, per); return setDoors(teach, per, Object.fromEntries(DOORS.map((k) => [k, starts(k) ? was[k] !== false : was[k] === true || now[k]]))); }
 /** Is everything closed because the teacher called everyone to the lobby? */
 export const calledIn = (teach, per) => !!(teach && teach.doorWas && teach.doorWas[per]) && DOORS.every((k) => k === "pk" || !doorsOf(teach, per)[k]);   // the park goes with the Arcade
 /** "Bring the class in" lasts this long: a Chromebook opened later isn't carried off by an old tap. */

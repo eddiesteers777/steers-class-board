@@ -1,6 +1,6 @@
 /* The map of Anchor Harbor (js/townMap.js, QUEUE 375): every door and window of the three buildings is in the same place from inside and from outside, the ways between them can be
    walked, and the lighthouse is far out on the water. Run: node tools/hub/town-map.test.mjs */
-import assert from "node:assert/strict";
+import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
 import * as M from "../../js/townMap.js"; import { X, Z, EAST, WALL, W } from "../../js/hallStops.js"; import { mapFor } from "../../js/pathMap.js";
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok  " + name); }, near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, a + " is not " + b), D = Math.PI / 180;
 t("the lobby's front: seven pieces, edge to edge, inside and out", () => {
@@ -35,4 +35,27 @@ t("from every door to every other, and to the ferry, there is a way, never throu
 });
 t("wherever they walk they stay on the ground and out of the walls", () => { let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 500; k++) { const p = L.stand(...M.toHall((rnd() - 0.5) * 3400, rnd() * 1900 - 700)); for (let i = 0; i < 40; i++) L.slide(p, (rnd() - 0.5) * 30, (rnd() - 0.5) * 30); assert.ok(L.open(p.x, p.z), String(M.toTown(p.x, p.z))); } });
 t("the lighthouse is far out, straight ahead of the square, and no island of any class is in the ferry's way", () => { for (const c of ["7th", "8th", "8th-acc"]) for (const i of mapFor(c).isles) { const [x, z] = M.fromPath(i.x, i.z); assert.ok(z > 2600, i.code); assert.ok(z > M.LIGHT.z || Math.abs(x) > i.r + 160 + (M.LIGHT.z - z) * 0.2, i.code + " " + x + " " + z); } });
+
+/* ---------- the zip line to the fair's island (QUEUE 387): only in a town whose class has the fair ---------- */
+const FAR = await import("../../js/fairFar.js"), R = await import("../../js/fairRide.js"), S = await import("../../js/hallStops.js" + /hallStops\.js(\?v=\d+)/.exec(readFileSync(new URL("../../js/townMap.js", import.meta.url), "utf8"))[1]);   // the same copy of it js/townMap.js fills
+const plain = JSON.stringify(S.ROOMS.town.stops), FEET = [[72, 0, 70], [196, -26, 62], [-72, -30, 60]].map(([x, z, r]) => [...M.toHall(...M.zipAt(x, z)), r]);   // the feet of its station (js/fairZip.js station: solid)
+t("the numbers the town keeps for the zip line are the fair's own", () => {
+    for (const k of ["x", "z", "yaw"]) near(M.ZIPLINE[k], FAR.TOWNSTOP[k], 0.002);
+    for (const [ours, theirs] of [[M.ZIPFOOT, R.BOARD], [M.ZIPASHORE, R.ASHORE]]) { const [x, z] = M.zipAt(theirs.x, theirs.z); near(ours.x, x, 0.002); near(ours.z, z, 0.002); near(Math.sin(ours.yaw * D), Math.sin(M.ZIPLINE.yaw * D + theirs.yaw)); near(Math.cos(ours.yaw * D), Math.cos(M.ZIPLINE.yaw * D + theirs.yaw)); }
+    for (const [x, z] of [[72, 0], [-110, -106], [0, 400]]) { const [a, b] = M.zipOwn(...M.zipAt(x, z)); near(a, x); near(b, z); const f = R.on("town", x, 0, z), w = FAR.toTown(f[0], f[2]), o = M.zipAt(x, z); near(w[0], o[0], 0.01); near(w[1], o[1], 0.01); }
+});
+t("without the fair there is no zip line: not a stop of it, and the floor is the one it always was", () => {
+    assert.equal(S.stop("zip"), undefined); assert.ok(!S.inTown("zip")); assert.ok(!M.TOWN.some((s) => s.id === "zip")); assert.equal(M.fairStop(false), false); assert.equal(JSON.stringify(S.ROOMS.town.stops), plain);
+    assert.equal(M.fairStop(true), true); M.fairStop(true); assert.equal(S.ROOMS.town.stops.filter((s) => s.id === "zip").length, 1); assert.ok(S.inTown("zip")); assert.equal(S.ROOMS.town.stops.length, JSON.parse(plain).length + 1); M.fairStop(false); assert.equal(JSON.stringify(S.ROOMS.town.stops), plain);
+    const same = M.floor([[0, 350, 20], [-300, 420, 14], [300, 420, 14]], 20, []); for (let x = -1700; x <= 1500; x += 53) for (let z = -900; z <= 1200; z += 47) { const p = M.toHall(x, z), a = L.stand(...p), b = same.stand(...p); assert.equal(L.open(...p), same.open(...p)); assert.deepEqual([a.x, a.z], [b.x, b.z]); }
+    assert.ok(!L.open(...M.toHall(M.ZIPFOOT.x, M.ZIPFOOT.z)), "the stair's foot is ground only with the fair");
+});
+t("with it, there is a way to the zip line and back from every door in town, and every place it is used from can be stood on", () => {
+    M.fairStop(true); const F = M.floor([[0, 350, 20], [-300, 420, 14], [300, 420, 14], ...FEET], 20, M.ZIPGROUND), z = S.stop("zip"), foot = M.toHall(M.ZIPFOOT.x, M.ZIPFOOT.z), ashore = M.toHall(M.ZIPASHORE.x, M.ZIPASHORE.z), r0 = z.yaw * D;
+    const goal = [["the front of the tower", z.spot.x, z.spot.z], ["the round", z.x + Math.sin(r0) * 150, z.z + Math.cos(r0) * 150], ["the foot of the stair", ...foot], ["where they come in", ...ashore]]; for (const [name, x, y] of goal) assert.ok(F.open(x, y), name + " " + M.toTown(x, y).map(Math.round));
+    const from = M.TOWN.map((s) => { const r = s.yaw * D; return [s.id, s.x + Math.sin(r) * s.at, s.z + Math.cos(r) * s.at]; }); for (const a of from) assert.ok(F.open(a[1], a[2]), a[0]);
+    for (const a of from) for (const b of goal) for (const [p, q] of [[a, b], [b, a]]) { const w = F.way(p[1], p[2], q[1], q[2]); let was = null; for (let i = 0; i <= 300; i++) { const o = {}; w.at(i / 300, o); const g = F.stand(o.x, o.z); assert.ok(Math.hypot(g.x - o.x, g.z - o.z) < 6, p[0] + " to " + q[0] + ": " + M.toTown(o.x, o.z).map(Math.round)); if (was) assert.ok(Math.hypot(o.x - was.x, o.z - was.z) < 40); was = o; } near(was.x, q[1], 1); near(was.z, q[2], 1); }
+    let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 300; k++) { const p = F.stand(...M.toHall(950 + rnd() * 420, 450 + rnd() * 380)); for (let i = 0; i < 60; i++) F.slide(p, (rnd() - 0.5) * 30, (rnd() - 0.5) * 30); const w = M.toTown(p.x, p.z); assert.ok(F.open(p.x, p.z), String(w)); assert.ok(M.landD(...w) < M.FLAT + 2, "in the water at " + w); }
+    M.fairStop(false);
+});
 console.log(n + " of " + n + " pass");
