@@ -84,7 +84,13 @@ body.cp-on .bd-state{font:400 .62rem/1.5 var(--px);border-radius:7px;padding:8px
 .cp-has-deck .bd-buddy{right:calc(-6px*var(--cp-u));bottom:-4px;width:calc(74px*var(--cp-u))}.cp-has-deck .bd-bubble{right:calc(72px*var(--cp-u));bottom:calc(56px*var(--cp-u))}
 body.cp-on .bd-q:has(.ar-msg) .ar-rule{display:none}body.cp-on .bd-q .ar-msg{padding:8px 11px;gap:1px;font-size:.9rem;line-height:1.28}
 /* what is on the deck when there is nothing to type: the arrows, and the machine's own tools. While they type, the arrows are put away and the tools sit in the glass */
-.cp-has-deck .ar-game:has(.ar-keys) .bd-ctrls{display:none}
+.cp-has-deck .ar-game:has(.ar-keys,.bd-std .cl-chb:not(:disabled)) .bd-ctrls{display:none}
+/* Dec 25: a standard's question gets more of the glass, and shows its scroll bar when it is longer than that */
+.cp-has-deck .bd-stage:has(.bd-std){grid-template-columns:minmax(0,43%) minmax(0,1fr)}body.cp-on .bd-std{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--cp-c) 60%,transparent) transparent}
+body.cp-on .bd-std .cl-text{font-size:calc(1.3rem*var(--cp-r))}body.cp-on .bd-std.long .cl-text{font-size:calc(1.05rem*var(--cp-r))}body.cp-on .bd-std .cl-chb{min-height:44px}
+.cp-has-deck .bd-stage:has(.bd-std) .bd-card{--g:min(var(--in),calc(var(--cp-gw)*.3))}
+/* Dec 25: Next question has its place to itself: no move came of this one, so the arrows and the tools can wait. And the steps need the room: only their choice and the right one stay */
+.cp-has-deck .ar-game:has(.bd-q .bd-next) :is(.bd-ctrls,.bd-tools){display:none}body.cp-on .bd-std:not(:has(.cl-chb:not(:disabled))) .cl-chb:not(.ok):not(.no){display:none}
 .cp-has-deck .bd-pad{display:grid;grid-template-columns:repeat(3,var(--k));grid-auto-rows:var(--k);gap:calc(var(--cp-l)*.05);width:max-content}
 .cp-has-deck .bd-ctrls{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:calc(var(--cp-l)*.07);height:var(--k);transform:var(--cp-deck) translate(calc(var(--cp-x0) + var(--cp-l)*.13),calc(var(--cp-l)*.47 - var(--k)/2))}
 .cp-has-deck .bd-ctrls .bd-cbtn{flex:none}.cp-has-deck .bd-dropbtn{margin-left:calc(var(--k)*.4);flex:none}
@@ -92,9 +98,9 @@ body.cp-on .bd-q:has(.ar-msg) .ar-rule{display:none}body.cp-on .bd-q .ar-msg{pad
 .cp-has-deck .bd-tools{gap:calc(var(--cp-l)*.12);flex-wrap:nowrap;transform:var(--cp-deck) translate(calc(var(--cp-x1) - var(--cp-l)*.16),calc(var(--cp-l)*.48 - var(--k)*.55)) translateX(-100%)}
 .cp-has-deck .bd-tool{height:calc(var(--k)*1.1);padding:0 calc(var(--k)*.45);border-radius:calc(var(--k)*.55);gap:calc(var(--k)*.16);white-space:nowrap;font:800 calc(var(--k)*.32)/1 var(--display)}.cp-has-deck .bd-tool svg{width:calc(var(--k)*.44);height:calc(var(--k)*.44);stroke-width:2.6}
 .cp-has-deck .bd-tool[aria-pressed=true]{--bc:#F2B33D;color:#0A1024}
-.cp-has-deck .ar-game:has(.ar-keys) .bd-tools{position:static!important;transform:none}
-.cp-has-deck .ar-game:has(.ar-keys) .bd-tool{height:auto;min-height:36px;padding:3px 11px;border-radius:8px;border:1px solid color-mix(in srgb,var(--cp-c) 60%,#fff);background:rgba(3,7,22,.6);box-shadow:none;color:#fff;font:700 .85rem/1 var(--ui,inherit)}
-.cp-has-deck .ar-game:has(.ar-keys) .bd-tool svg{width:17px;height:17px}.cp-has-deck .ar-game:has(.ar-keys) .bd-tool:disabled{opacity:.45;color:#fff}.cp-has-deck .ar-game:has(.ar-keys) .bd-tool[aria-pressed=true]{background:#F2B33D;color:#0A1024}
+.cp-has-deck .ar-game:has(.ar-keys,.bd-std .cl-chb:not(:disabled)) .bd-tools{position:static!important;transform:none}
+.cp-has-deck .ar-game:has(.ar-keys,.bd-std .cl-chb:not(:disabled)) .bd-tool{height:auto;min-height:36px;padding:3px 11px;border-radius:8px;border:1px solid color-mix(in srgb,var(--cp-c) 60%,#fff);background:rgba(3,7,22,.6);box-shadow:none;color:#fff;font:700 .85rem/1 var(--ui,inherit)}
+.cp-has-deck .ar-game:has(.ar-keys,.bd-std .cl-chb:not(:disabled)) .bd-tool svg{width:17px;height:17px}.cp-has-deck .ar-game:has(.ar-keys,.bd-std .cl-chb:not(:disabled)) .bd-tool:disabled{opacity:.45;color:#fff}.cp-has-deck .ar-game:has(.ar-keys,.bd-std .cl-chb:not(:disabled)) .bd-tool[aria-pressed=true]{background:#F2B33D;color:#0A1024}
 .cp-has-deck .bd-keys-hint{display:none}
 .cp-has-deck .bd-ctrls.bd-openrow{display:flex}.bd-openbtn{align-items:center}
 
@@ -185,4 +191,6 @@ body.cp-on:not(.cp-has-deck) :is(.ar-key,.bd-cbtn){border-color:color-mix(in srg
     body.cp-on:not(.cp-has-deck) .ar-gmain{height:auto}body.cp-on:not(.cp-has-deck) .ar-stage{position:relative;inset:auto;width:100%}
     body.cp-on:not(.cp-has-deck) :is(.ar-side,.bd-q){padding:0;border:0;overflow:visible}body.cp-on:not(.cp-has-deck) .bd-stage{height:auto}body.cp-on:not(.cp-has-deck) .bd-q .bd-cwrap{flex:none;aspect-ratio:640/420}
 }
+/* Dec 25: a tablet held upright has no deck either: the question keeps its own height and the glass scrolls. It used to be squeezed to nothing above the board */
+@media(min-width:700px) and (max-width:899px){body.cp-on:not(.cp-has-deck) .bd-stage{height:auto}body.cp-on:not(.cp-has-deck) .bd-q{padding:0;border:0;overflow:visible}body.cp-on:not(.cp-has-deck) .bd-q .bd-cwrap{flex:none;aspect-ratio:640/420}}
 @media(max-height:519px) and (min-width:700px){body.cp-on:not(.cp-has-deck) .ar-gmain{grid-template-columns:minmax(0,1fr) minmax(0,42%)}body.cp-on:not(.cp-has-deck) .ar-keys{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}body.cp-on:not(.cp-has-deck) .ar-key{min-height:36px}body.cp-on:not(.cp-has-deck) .ar-keyfr{grid-column:auto}body.cp-on:not(.cp-has-deck) :is(.ar-keyfr span,.ar-rule,.ar-buddy){display:none}}

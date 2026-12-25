@@ -605,6 +605,11 @@ body.ar-ingame .hb-home{max-width:1200px}
 .cl-game .pbtn.ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(185,211,238,.4)}
 @media (max-width:980px){.cl-stage{grid-template-columns:minmax(0,1fr)}.cl-hill{max-width:260px;margin:0 auto;width:100%}.cl-keys{grid-template-columns:repeat(3,1fr)}.cl-side{text-align:center}}
 @media (max-width:520px){.cl-ch{grid-template-columns:minmax(0,1fr)}.cl-text{font-size:1.16rem}.cl-over h2{font-size:1.5rem}}
+/* Dec 25 (Game work): a standard's question on a puzzle board. The column is narrow, so the choices go one under the other, and a long question or long choices are set a little smaller */
+.bd-std .cl-ch{grid-template-columns:minmax(0,1fr);gap:8px}.bd-std .cl-chb{min-height:48px;padding:6px 12px}
+.bd-std.long .cl-text{font-size:1.08rem;line-height:1.42}.bd-std.long .cl-chb{font-size:.95rem;line-height:1.3}
+.bd-hint{display:block;margin-top:2px;color:var(--light)}
+@media (min-width:981px){.bd-stage:has(.bd-std.long){grid-template-columns:minmax(0,440px) minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.cl-hill .cl-buddy{transition:none}}
 
 /* Dec 22: Signal Finder and Spot the Slip (js/hubHunt.js) */

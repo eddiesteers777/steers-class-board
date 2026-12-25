@@ -10,7 +10,7 @@
    makeCabPlay({ calm() }) -> { on(id, s), off(), end(), get up() }
      on: s = { t (the name on the sign), c (its color) }. id: which machine (js/hallArt.js paints its sign). Draws the machine round the game
          that has the page. off: the machine goes, the page is as it was. end: for good.
-   planOf(W, H) -> where everything goes in a window that size, in CSS px. Small windows get the sign and the glass, and no deck.
+   planOf(W, H, bar) -> where everything goes in a window that size, in CSS px. bar: what the game work bar takes across the top (js/gameWorkBar.js); the machine starts under it. Small windows get the sign and the glass, and no deck.
 ========================================== */
 import { paint } from "./hallArt.js?v=10";
 import "./cabScreens.js?v=22";   // the signs of the three games that have no machine in the hall
@@ -20,9 +20,9 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), px = (n) => Math.round(n
 
 /** Where the machine's parts go. The eye is EYE window heights back from the glass; the deck runs from the glass toward the player. */
 const EYE = 1.75;
-export function planOf(W, H) {
-    const deck = W >= 900 && H >= 520, u = clamp(H / 700, 0.84, 1.8), row = W < 700 ? 46 : 0, top = Math.round((deck ? 58 : 50) * u) + row, side = deck ? Math.round(clamp(W * 0.034, 28, 90)) : Math.round(clamp(W * 0.02, 6, 26)), rim = Math.round((deck ? 13 : 7) * u), down = deck ? Math.round(clamp(Math.min(H * 0.245, W * 0.17), 142, 300)) : rim;
-    const glass = { x: side + rim, y: top + rim, w: W - 2 * (side + rim), h: H - top - down - rim * (deck ? 2 : 1) }, p = { W, H, u, row, top, side, rim, down, glass, deck: null }; if (!deck) return p;
+export function planOf(W, H, bar = 0) {
+    const deck = W >= 900 && H >= 520, u = clamp(H / 700, 0.84, 1.8), row = W < 700 ? 46 : 0, top = Math.round((deck ? 58 : 50) * u) + row + bar, side = deck ? Math.round(clamp(W * 0.034, 28, 90)) : Math.round(clamp(W * 0.02, 6, 26)), rim = Math.round((deck ? 13 : 7) * u), down = deck ? Math.round(clamp(Math.min(H * 0.245, W * 0.17), 142, 300)) : rim;
+    const glass = { x: side + rim, y: top + rim, w: W - 2 * (side + rim), h: H - top - down - rim * (deck ? 2 : 1) }, p = { W, H, u, row, bar, top, side, rim, down, glass, deck: null }; if (!deck) return p;
     // the deck: a flat board tipped away from the eye. near and far: how far toward the player each edge is. Its own size (w across, l front to back) is what the keys are laid out on
     const D = H * EYE, far = 16 * u, near = down * 1.18, lip = Math.round(12 * u), yFar = (H / 2 - down) * ((D - far) / D), yNear = (H / 2 - lip) * ((D - near) / D), l = Math.hypot(yNear - yFar, near - far), w = (W - 2 * side) * ((D - far) / D), a = (D - far) / D, b = -(near - far) / l / D, m = (yNear - yFar) / l;
     p.deck = { w, l, lip, css: "matrix3d(" + [1, 0, 0, 0, (W / 2) * b, (H / 2) * b + m, 0, b, 0, 0, 1, 0, (W / 2) * a - w / 2, (H / 2) * a + yFar, 0, a].map((n) => +n.toFixed(8)).join(",") + ")", at(x, y) { const k = a + b * y; return [((W / 2) * (a + b * y) + x - w / 2) / k, ((H / 2) * (a + b * y) + yFar + m * y) / k]; } };
@@ -112,10 +112,12 @@ export function makeCabPlay(o = {}) {
     stick.append(el("i", "cp-base"), el("i", "cp-rod")); stick.lastChild.append(el("i", "cp-ball")); deck.append(art, lip); for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "\u2212/+", "0", "\u232B"]) { const x = el("i"); x.textContent = k; rest.append(x); } root.append(back, top, deck, rest, glow); let now = null, plan = null, calmT = 0, outT = 0;
     const still = () => !!(o.calm && o.calm());
     const canvas = (e, w, h, draw) => { const k = Math.min(2, devicePixelRatio || 1); e.width = Math.round(w * k); e.height = Math.round(h * k); e.style.width = px(w); e.style.height = px(h); const g = e.getContext("2d"); g.scale(k, k); draw(g); };
+    /* Dec 25: the game work bar comes and goes while a machine is on; the sign and the Back button start under it */
+    const barNow = () => { const b = document.querySelector(".gw-bar"); return b ? Math.round(b.getBoundingClientRect().height) : 0; }, barring = new MutationObserver(() => { if (now && plan && barNow() !== plan.bar) fit(); });
     function fit() {
-        if (!now) return; const W = document.documentElement.clientWidth, H = innerHeight, p = (plan = planOf(W, H)), s = now.s, q = p.glass, big = p.deck ? Math.max(1, p.u) : 1, set = (k, x) => { for (const e of [body, root]) e.style.setProperty("--cp-" + k, x); };
-        for (const e of [body, root]) e.classList.toggle("cp-has-deck", !!p.deck); set("c", s.c); set("u", p.u); set("gx", px(q.x)); set("gy", px(q.y)); set("gw", px(q.w)); set("gh", px(q.h)); set("top", px(p.top)); set("by", px(p.row ? p.top - p.row - 3 : 0)); set("bh", px(p.row || p.top - 9 * p.u)); set("r", Math.min(1, p.u)); document.documentElement.style.fontSize = big > 1 ? px(16 * big) : ""; set("side", px(p.side));
-        canvas(back, W, H, (g) => { shell(g, p, s.c); tube(g, q, now.id, s.c, p.u); }); canvas(top, W, p.top, (g) => lamp(g, p, now.id, s)); if (!p.deck) return;
+        if (!now) return; const W = document.documentElement.clientWidth, H = innerHeight, p = (plan = planOf(W, H, barNow())), s = now.s, q = p.glass, big = p.deck ? Math.max(1, p.u) : 1, set = (k, x) => { for (const e of [body, root]) e.style.setProperty("--cp-" + k, x); };
+        for (const e of [body, root]) e.classList.toggle("cp-has-deck", !!p.deck); set("c", s.c); set("u", p.u); set("gx", px(q.x)); set("gy", px(q.y)); set("gw", px(q.w)); set("gh", px(q.h)); set("top", px(p.top)); set("by", px(p.row ? p.top - p.row - 3 : p.bar)); set("bh", px(p.row || p.top - p.bar - 9 * p.u)); set("r", Math.min(1, p.u)); document.documentElement.style.fontSize = big > 1 ? px(16 * big) : ""; set("side", px(p.side));
+        canvas(back, W, H, (g) => { shell(g, p, s.c); tube(g, q, now.id, s.c, p.u); }); top.style.top = px(p.bar); canvas(top, W, p.top - p.bar, (g) => lamp(g, { ...p, top: p.top - p.bar }, now.id, s)); if (!p.deck) return;
         const { w, l, lip: b, css, at } = p.deck, z = zones(w, l), [sx, sy] = at(z.stick, l * 0.56); set("deck", css); set("l", px(l)); set("x0", px(z.x0)); set("x1", px(z.x1)); set("pw", px(z.x1 - z.x0)); set("key", px(z.key)); set("lip", px(b)); set("sx", px(sx)); set("sy", px(sy)); set("st", px(l * 0.36));
         canvas(art, w, l, (g) => board(g, w, l, z, s.c));
     }
@@ -135,7 +137,7 @@ export function makeCabPlay(o = {}) {
        the words). A right answer lights the machine up. */
     let had = null, run = 0, yesT = 0, page = ""; const yes = () => { clearTimeout(yesT); root.classList.remove("cp-yes"); void root.offsetWidth; root.classList.add("cp-yes"); yesT = setTimeout(() => root.classList.remove("cp-yes"), 720); };
     function look() {
-        const m = main(); if (!now || !m) return; const all = () => [...main().querySelectorAll(".cl-chb,.sl-line")], live = all().filter((b) => !b.disabled), list = !plan || !plan.deck ? [] : live.length ? live : m.querySelector(".cl-chb") ? all().filter((b) => b.matches(".cl-chb")) : all(), key = list.map((b) => (b.querySelector("i") || b).textContent).join("|");
+        const m = main(); if (!now || !m) return; const all = () => [...main().querySelectorAll(".cl-chb,.sl-line")], live = all().filter((b) => !b.disabled), list = !plan || !plan.deck ? [] : live.length ? live : m.querySelector(".bd-std") ? [] : m.querySelector(".cl-chb") ? all().filter((b) => b.matches(".cl-chb")) : all(), key = list.map((b) => (b.querySelector("i") || b).textContent).join("|");
         if (more.dataset.key !== key) { more.dataset.key = key; more.replaceChildren(...list.map((b, k) => { const x = el("button"), i = b.querySelector("i"); x.type = "button"; x.tabIndex = -1; x.textContent = i ? i.textContent : "\u2713"; x.addEventListener("mousedown", (e) => e.preventDefault()); x.onclick = () => { const on = all().filter((q) => !q.disabled); if (on[k]) on[k].click(); }; return x; })); }
         list.forEach((b, k) => { const x = more.children[k]; x.disabled = b.disabled; x.classList.toggle("on", !b.disabled && b.getAttribute("aria-pressed") === "true"); });
         root.classList.toggle("cp-idle", !list.length && !m.querySelector(".ar-keys,.bd-ctrls,.bd-pad,.bd-pick,.cl-btns,.ar-overbtns") && !!m.querySelector(".ar-act,.fbz-count"));   // nothing to type just now: the keys stay on the deck with their lights off
@@ -146,11 +148,11 @@ export function makeCabPlay(o = {}) {
     const api = {
         on(id, s) {
             const first = !now; if (now && now.id === id) return; now = { id, s }; clearTimeout(outT); root.classList.remove("cp-out", "cp-yes");
-            if (first) { body.append(root, fx, more, stick); addEventListener("resize", fit); addEventListener("keydown", onKey, true); had = null; run = 0; const m = main(); if (m) seen.observe(m, { childList: true, subtree: true, characterData: true }); }
+            if (first) { barring.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); body.append(root, fx, more, stick); addEventListener("resize", fit); addEventListener("keydown", onKey, true); had = null; run = 0; const m = main(); if (m) seen.observe(m, { childList: true, subtree: true, characterData: true }); }
             fit(); body.classList.add("cp-on"); body.dataset.cab = id; page = ""; look(); clearTimeout(calmT); body.classList.toggle("cp-in", first && !still()); if (first) calmT = setTimeout(() => body.classList.remove("cp-in"), 860);
         },
         off() {
-            if (!now) return; now = null; grab = null; seen.disconnect(); clearTimeout(calmT); clearTimeout(heldT); body.classList.remove("cp-on", "cp-has-deck", "cp-in"); delete body.dataset.cab; for (const k of [...body.style].filter((x) => x.startsWith("--cp-"))) body.style.removeProperty(k); document.documentElement.style.fontSize = "";
+            if (!now) return; now = null; grab = null; seen.disconnect(); barring.disconnect(); clearTimeout(calmT); clearTimeout(heldT); body.classList.remove("cp-on", "cp-has-deck", "cp-in"); delete body.dataset.cab; for (const k of [...body.style].filter((x) => x.startsWith("--cp-"))) body.style.removeProperty(k); document.documentElement.style.fontSize = "";
             removeEventListener("resize", fit); removeEventListener("keydown", onKey, true); fx.remove(); stick.remove(); more.remove(); if (still()) { root.remove(); return; } void root.offsetWidth; root.classList.add("cp-out"); outT = setTimeout(() => root.remove(), 400);
         },
         end() { api.off(); clearTimeout(outT); root.remove(); }, get up() { return !!now; }, get plan() { return plan; },

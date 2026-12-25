@@ -283,7 +283,7 @@ export function makeBoards(ctx) {
             const xpAt = (r) => ctx.xpFor(rate5 ? r : 0, rate5 ? 0 : r, B.p);
             xp = Math.max(0, xpAt(r0 + 1) - xpAt(r0)); B.xp += xp;
             B.run.r++; B.run.cur++; B.run.st = Math.max(B.run.st, B.run.cur);
-        } else { B.run.cur = 0; if (B.p === "std" && ctx.aim(B.m)) lines = lines.concat("Only first tries count toward your " + ctx.aim(B.m).n + ".") ; }
+        } else { B.run.cur = 0; if (B.p === "std" && ctx.aim(B.m)) lines = lines.concat("Only first tries count toward your " + ctx.aim(B.m).n + "."); }
         B.run.n++; B.run.hi++; B.n = q.i + 1; mark(first);
         q.st = "move"; q.xp = xp;
         q.msg = { tone: "good", head: B.m === "drop" ? (first ? "Right on the first try! Here comes your piece." : "Right! Here comes your piece.") : B.m === "merge" ? (first ? "Right on the first try! You earned " + AB.PER_RIGHT.merge + " slides and an Undo." : "Right! You earned " + AB.PER_RIGHT.merge + " slides.") : first ? "Right on the first try! You earned a move and a perk." : "Right! You earned a move.", lines };
@@ -303,9 +303,9 @@ export function makeBoards(ctx) {
         if (q.k === "std") q.msg = { tone: "show", head: q.item.st && q.item.st.length ? "Not yet. Here's how:" : "Not yet.", steps: q.item.st || [], a: q.item.a, lines: [B.m === "merge" ? "No slides this time." : "No move this time."] };
         else if (q.k === "fact") q.msg = { tone: "show", head: "The answer is " + minus(F.answerOf(q.item)) + ".", lines: [(B.m === "merge" ? "No slides this time." : "No move this time.") + " The next one is yours."] };
         else if (q.k === "bridge") { const t = A.bridgeTry(q.item, q.item.x); q.msg = { tone: "show", head: "x = " + minus(q.item.x) + ". Here's how it balances:", lines: A.bridgeSteps(q.item).concat(["Both sides are " + minus(t.left) + ". " + (B.m === "merge" ? "No slides this time." : "No move this time.")]) }; }
-        else { const a = A.golfAnswer(q.item); q.shot = { ok: true, rise: a.rise, run: a.run, shown: true }; q.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + "/" + a.dx + (a.dx !== a.run ? " = " + minus(a.rise) + "/" + a.run : "") + ".", B.m === "merge" ? "No slides this time." : "No move this time."] }; }
+        else { const a = A.golfAnswer(q.item); q.shot = { ok: true, rise: a.rise, run: a.run, shown: true }; q.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + (a.dx > 1 ? "/" + a.dx : "") + (a.dx !== a.run ? " = " + minus(a.rise) + (a.run > 1 ? "/" + a.run : "") : "") + ".", B.m === "merge" ? "No slides this time." : "No move this time."] }; }
         if (stretchDone()) closeRun();
-        persist(); render();
+        persist(); render(); if (q.k === "std") scrollTo(document.body.classList.contains("cp-on") ? ".bd-q .ar-msg" : ".bd-q .bd-next");   // the steps can be long: they, and Next question, stay in sight
     }
 
     /* ---------- the board ---------- */
@@ -526,7 +526,7 @@ export function makeBoards(ctx) {
         head.append(el("span", null, "Question " + (q.i + 1)), dots); c.append(head);
         const asking = q.st === "ask";
         if (q.k === "std") {
-            const it = q.item, how = it.how.typed; c.classList.add("bd-std"); c.append(math("div", "cl-text", it.q));
+            const it = q.item, how = it.how.typed; c.classList.add("bd-std"); if (it.q.replace(/\[\[[\s\S]*?\]\]/g, "").length > 130 || (!how && it.ch.some((x) => String(x).length > 60))) c.classList.add("long"); c.append(math("div", "cl-text", it.q));
             c.append(how ? typedBox(it, asking || q.st === "shown" ? q.typed : it.a.replace(/^[xykn] = /, "").replace("§", "").replace(it.how.unit, ""), asking ? null : q.st === "move") : choiceList(it, q.pick, asking, (x) => { if (q.st === "ask") { q.pick = x; renderQ(); } }));
             if (asking) { const w = el("div", "bd-padwrap"), go = btn("pbtn go ar-act bd-check", "Check", check); go.disabled = !ready(q); go.setAttribute("aria-label", "Check (Enter)"); if (how) w.append(numKeys(type)); w.append(go); c.append(w); }
         } else if (q.k === "fact") {

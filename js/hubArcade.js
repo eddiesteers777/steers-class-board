@@ -378,7 +378,7 @@ export function makeArcade(ctx) {
         facts(id) { const f = hallCtx.words(id), c = counting(); if (c && c.gs.includes(id) && f.go.length) f.facts.unshift(["Counts today", rightSoFar(c)]); return f; },   // Dec 25: game work
         words(id) {
             const g = GAMES.find((x) => x.g === id), b = best(id);
-            if (g) return { tag: g.tag, d: g.d, facts: [["Your best", b.n ? b.b + " in a row" : "New"]], go: [["Play", () => startGame(id)]] };
+            if (g) return { tag: g.tag, d: g.d, facts: (aim(id) ? [["Asks", gwWork().s + ", your game work"]] : []).concat([["Your best", b.n ? b.b + " in a row" : "New"]]), go: [["Play", () => startGame(id)]] };
             if (id === "depth") { const w = depth.words(deepest()) || { tag: "", d: "", best: "", due: "" }; return { tag: w.tag, d: w.d, facts: (w.due ? [["From your teacher", w.due]] : []).concat([["Your deepest", w.best || "New"]]), go: [["Dive", () => depth.open()]] }; }   // Dec 22: The Climb had this machine
             if (id === "blitz") { const dl = daily(), can = dl && dl.left > 0; return { tag: "Facts", d: "One minute. How many facts can you get right?", facts: (dl ? [["Today's pick", shortName(dl.set)], ["Today", dl.b ? Math.round(dl.b * 10) / 10 + " a min" + (dl.goal && dl.b >= dl.goal ? ", goal met" : "") : dailyWords(dl)]] : []).concat([["Your best", blitzBest() || "New"]]), go: dl ? [[can ? "Play today's set" : "Practice today's set", () => blitz.open(dl.set, can)], ["Pick another set", () => blitz.open()]] : [["Play", () => blitz.open()]] }; }
             if (solos[id]) {
@@ -688,7 +688,7 @@ export function makeArcade(ctx) {
         G.shot = { ok, p: A.golfPath(h, rise, run) };
         const a = A.golfAnswer(h);
         if (ok) { Cel.play("in"); finishHole(true); G.msg = { tone: "good", head: G.tries === 1 ? "In on the first try!" : "In!", lines: ["Slope " + minus(rise) + "/" + run + (rise !== a.rise ? " is the same as " + minus(a.rise) + "/" + a.run : "") + ": " + (a.dy < 0 ? "down " : "up ") + Math.abs(a.dy) + ", across " + a.dx + " to the hole."].concat(firstOnly()) }; }
-        else if (G.tries >= A.TRIES) { Cel.play("miss"); finishHole(false); G.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + "/" + a.dx + (a.dx !== a.run ? " = " + minus(a.rise) + "/" + a.run : "") + "."] }; }
+        else if (G.tries >= A.TRIES) { Cel.play("miss"); finishHole(false); G.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + (a.dx > 1 ? "/" + a.dx : "") + (a.dx !== a.run ? " = " + minus(a.rise) + (a.run > 1 ? "/" + a.run : "") : "") + "."] }; }
         else {
             Cel.play("miss");
             const lines = A.golfMiss(h, rise, run);

@@ -9,7 +9,7 @@
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import { STANDARDS } from "../data/standards.js?v=68";
-import { GAMES, GOALS, gamesFor, whyNot, isDone, needsHelp } from "./gameWork.js?v=1";
+import { GAMES, GOALS, gamesFor, whyNot, fromBank, isDone, needsHelp } from "./gameWork.js?v=1";
 import { artOf, topic, inOrder } from "./gameWorkCard.js?v=1";
 
 const $ = (id) => document.getElementById(id), DEMO = new URLSearchParams(location.search).has("demo"), EVERY = 30e3;
@@ -109,7 +109,7 @@ export async function mountGameWork(opts = {}) {
     }
     function which(l) {
         const f = S.f, on = picked(), G = gamesFor(f.std), seg = el("div", "gpSeg", ...[["choice", "Let them choose"], ["one", "Everyone plays one"]].map(([k, t]) => { const b = btn("", "mode-" + k, () => go({ mode: k }), t); b.setAttribute("aria-pressed", String(f.mode === k)); return b; })); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "How they play");
-        const sec = el("section", "gpCard", head(2, "Which games?", l.length > 1 ? seg : ""));
+        const sec = el("section", "gpCard", head(2, "Which games?", l.length > 1 ? seg : ""), fromBank(f.std) ? el("p", "gpNote", svg("book"), el("span", "", "For " + f.std + " the games ask problems from your question bank, so one can come back, and it can be the same as one on a quiz you made from the bank.")) : "");
         const part = (t, sub, gs, k) => { if (!gs.length) return; const every = gs.every((g) => on.includes(g)); sec.append(el("div", "gpGh", el("h3", "", t), el("span", "", sub), f.mode === "choice" && gs.length > 2 ? btn("gpLink r", "tick-" + k, () => { const off = new Set(f.off); gs.forEach((g) => (every ? off.add(g) : off.delete(g))); go({ off }); }, every ? "Untick all" : "Tick all") : ""), el("div", "gpTiles", ...gs.map((g) => tile(g, on.includes(g))))); };
         part("Made for " + f.std, "The math is the game", G.made, "made"); part("Works with any standard", "Asks only " + f.std + " while this is on", G.any, "any");
         const d = el("details", "gpNo", el("summary", "", many(G.no.length, "game") + (G.no.length === 1 ? " doesn't" : " don't") + " fit " + f.std + ". See why"), el("ul", "", ...G.no.map((g) => el("li", "", B(GAMES[g].t), el("span", "", " " + whyNot(g)))))); d.open = !!f.no; d.ontoggle = () => { f.no = d.open; }; sec.append(d); return sec;
@@ -148,7 +148,7 @@ export async function mountGameWork(opts = {}) {
         const card = (t, list, body, cls) => el("section", "gpCard" + (cls || ""), head(0, t, el("span", "gpCount r", String(list.length))), body), names = (l, cls) => el("ul", "gpNames" + cls, ...l.map((k) => el("li", "", k.nm))), a = el("div", ""), b = el("div", "");
         if (help.length) a.append(card("Check in with", help, el("ul", "gpKids", ...help.map((k) => el("li", "help", B(k.nm), el("small", "", k.r + " right out of " + k.n + " answers, last in " + (GAMES[k.g] || { t: "a game" }).t)))), " need"));
         if (!all) a.append(card("Working on it", rest, rest.length ? el("ul", "gpKids", ...rest.map((k) => { const i = el("i"); i.style.width = Math.round((k.r / w.n) * 100) + "%"; return el("li", "", B(k.nm), el("span", "gpBar", i), el("span", "gpNo2", k.r + " of " + w.n), el("small", "", (GAMES[k.g] || { t: "" }).t + (k.at ? ", " + ago(t - k.at) : ""))); })) : el("p", "gpMute", help.length ? "Everyone else is done or hasn't started." : "Students show up here after their first few answers.")));
-        if (done.length) (all ? a : b).append(card("Done", done, names(done, ""))); if (not.length) b.append(card("Not started", not, names(not, " wait"))); b.append(el("div", "gpFoot", preview(w), el("p", "gpFine", "This page updates by itself. A count saves every 5 answers. The Climb, Spot the Slip and Depth Finder save at the end of a round, or when a student leaves.")));
+        if (done.length) (all ? a : b).append(card("Done", done, names(done, ""))); if (not.length) b.append(card("Not started", not, names(not, " wait"))); b.append(el("div", "gpFoot", preview(w), el("p", "gpFine", "This page updates by itself. A count saves every 5 answers. The Climb, Spot the Slip, Depth Finder, Slope Golf and Balance Bridge save at the end of a round, or when a student leaves.")));
         out.push(el("div", "gpCols", a, b)); return out;
     }
 
