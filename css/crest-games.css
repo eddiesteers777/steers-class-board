@@ -205,6 +205,10 @@ background:var(--cr-over);color:var(--cr-ink);border:0;box-shadow:var(--cr-sh2);
 /* a short Chromebook window: a name keeps to one line, so its price stays on its card */
 @media(max-height:640px) and (min-width:900px){.coveg:not(.slim) .cvbuy b{white-space:nowrap;font-size:.76rem;letter-spacing:-.015em;line-height:1.1}.coveg:not(.slim) .cvbuy{column-gap:4px}.coveg.short:not(.slim):not(.duel) .cvbuy .cvpic{width:44px!important;height:44px!important}}
 
+/* a race: the count before it starts, and who is where in Cloudstead */
+.wkcount{border:0;border-radius:16px;background:var(--cr-over);color:var(--cr-ink);box-shadow:var(--cr-sh)}.wkcount span{font-weight:600}.wkcount b{color:#234A55}
+.steadg .sdracer{color:var(--cr-soft)}.steadg .sdracer i{background:var(--cr-line)}.steadg .sdracer u{background:#8A959E}.steadg .sdracer.me{color:var(--cr-ink)}.steadg .sdracer.me u{background:var(--band)}
+
 /* ---------- Depth Finder ---------- (its words sit on the ocean, so the ocean stays as it is; this is its one real card, the question beside the big work space. css/depth.css loads later, so .dive.dive) */
 .dive.dive .sl-card{--band:#1B5566;--pl:18px;--pb:14px;--soft:var(--cr-soft);--gold2:var(--band);--gold:var(--band);padding:0 var(--pl) var(--pb);border-radius:14px;color:var(--cr-ink);box-shadow:var(--cr-sh);scrollbar-width:thin}
 .dive.dive[data-wide=""] .sl-card{--pl:13px;--pb:11px}.dive.dive .sl-card.fold{padding-bottom:0}

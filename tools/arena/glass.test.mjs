@@ -38,4 +38,7 @@ t("its styles touch nothing else on the board, the Remote or the student page", 
     const css = readFileSync(new URL("../../css/glass-game.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""), roots = new Set(); css.replace(/@media[^{]*\{|@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, "").split("}").forEach((r) => r.split("{")[0].split(",").forEach((s) => { const m = /^\.([\w-]+)/.exec(s.trim().replace(/^\.vrpanel (?=\.gl)/, "")); if (m) roots.add(m[1]); }));
     const dir = new URL("../../js/", import.meta.url), mine = /^(glass(Play|Stage|Desk|Core|Art|Draw)|wickPlay|wickStage|soloGame|arenaLive|arenaPlay|mast|stead|cove|tablePlay)/, bad = []; for (const f of readdirSync(dir)) if (f.endsWith(".js") && !mine.test(f)) { const x = readFileSync(new URL(f, dir), "utf8"); roots.forEach((c) => { if (!c.startsWith("wk") && new RegExp("[\"'` ]" + c + "[\"'` ]").test(x)) bad.push(c + " in " + f); }); } assert.deepEqual(bad, []);
 });
+t("a race's 3, 2, 1 is drawn over the game, not under it", () => {   // Dec 25: it was at 9 and the game at 40, so nobody racing could see it
+    const css = readFileSync(new URL("../../css/wick.css", import.meta.url), "utf8"), z = (c) => +css.match(new RegExp("^\\" + c + "\\{[^}]*z-index:(\\d+)", "m"))[1]; assert.ok(z(".wkcount") > z(".wickg"), z(".wkcount") + " over " + z(".wickg"));
+});
 console.log("Harbor Glass: " + n + " checks passed");
