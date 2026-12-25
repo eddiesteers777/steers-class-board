@@ -59,13 +59,13 @@ import { meFacts } from "./hubMe.js?v=7";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=13";   // Dec 16: Fact Blitz as an Arcade game
 import { cabCard, dressCabs, CABS } from "./cabCard.js?v=22";
 import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=19";
-import { makeClimb } from "./hubClimb.js?v=27";   // Dec 22: The Climb, fresh questions on the class's standards
-import { makeHunt } from "./hubHunt.js?v=24";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=26";   // Dec 22: Depth Finder, prompts with many right answers
+import { makeClimb } from "./hubClimb.js?v=28";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=25";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
+import { makeDepth } from "./hubDepth.js?v=27";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=2";
 import { tableRoom } from "./tableCards.js?v=1";   // Dec 24: chess, checkers, four in a row, Crazy Eights
 import { SOLO } from "./soloGames.js?v=31";   // Dec 23: class games played alone or raced (Crow's Nest)
-import { makeSolo } from "./hubSolo.js?v=33";
+import { makeSolo } from "./hubSolo.js?v=34";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
 import { makeRooms } from "./hubRooms.js?v=41";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
@@ -134,7 +134,7 @@ export function makeArcade(ctx) {
     function saveSoon() {
         if (saveT || ctx.demo || over) return;
         saveT = setTimeout(function go() {
-            if ((midPlay() && !(walking && keptRuns().length >= 10) && !(gwPlay && soloOn())) || busy) { saveT = setTimeout(go, 4e3); return; }
+            if ((midPlay() && !(walking && keptRuns().length >= 10) && !(soloOn() && (gwPlay || aim(soloOn().id)))) || busy) { saveT = setTimeout(go, 4e3); return; }
             saveT = 0; if (waiting()) flush(false);
         }, Math.max(1500, lastSave + SAVE_GAP - Date.now()));
     }
@@ -228,8 +228,10 @@ export function makeArcade(ctx) {
     /* Game work (Dec 25, QUEUE 391): the standard their teacher gave the class. While it is on and they haven't finished, each game in it asks only that standard, hands in five answers at a
        time (not ten), saves while it is being played, and opens even if its door or its place is closed. Races keep the usual mix, so everyone in one is asked the same kind of thing. */
     let gwPlay = "";   // the game they opened from the game work card: it stays on the standard until they leave it, finished or not
-    const gwWork = () => (ctx.gw ? ctx.gw() : null), gwNow = () => { const w = gwWork(); if (!w) return null; const had = Work.cleanDone((ctx.me() || {}).gw, w), t = Work.tally(w, keptRuns()), r = had.r + t.r; return { w, r, n: had.n + t.n, done: Work.isDone(w, r) }; };
-    const aim = (id) => { const x = gwNow(); return !!x && x.w.gs.includes(id) && (!x.done || gwPlay === id); };
+    const heard = (id) => { const a = ar(); return a.lb === id || (Array.isArray(a.ls) && a.ls.includes(id)); };   // did the server get this bundle? A lid shut mid-save leaves it here too, and its answers are in the count already
+    const gwWork = () => (ctx.gw ? ctx.gw() : null), gwNow = () => { const w = gwWork(); if (!w) return null; const had = Work.cleanDone((ctx.me() || {}).gw, w), t = Work.tally(w, (pend.out && !heard(pend.out.id) ? pend.out.runs : []).concat(pend.runs)), r = had.r + t.r; return { w, r, n: had.n + t.n, done: Work.isDone(w, r) }; };
+    const onIt = (id, w) => w.gs.includes(id) || (gwPlay === id && Work.fits(id, w.s));   // one their teacher just unticked still counts until they leave it
+    const aim = (id) => { const x = gwNow(); return !!x && onIt(id, x.w) && (!x.done || gwPlay === id); };
     const aimCtx = (id) => Object.assign({}, stdCtx, { mix: stdCtx.stds, stds: () => (aim(id) ? { now: [gwWork().s], old: [] } : stdCtx.stds()), given: () => (id === "depth" && aim(id) ? { std: gwWork().s, done: false } : stdCtx.given()),
         noPark: () => !aim(id) && !!(ctx.noPark && ctx.noPark()), noFair: () => !aim(id) && !!(ctx.noFair && ctx.noFair()), one: () => !!aim(id), hand: () => (aim(id) ? 5 : 10), need: () => { const x = gwNow(); return aim(id) && !x.done ? x.w.n - x.r : 0; }, home: () => (gwPlay === id ? "my games" : "") });
     const climb = makeClimb(aimCtx("climb")), signal = makeHunt(stdCtx, "signal"), slip = makeHunt(aimCtx("slip"), "slip"), depth = makeDepth(aimCtx("depth"));
@@ -311,8 +313,8 @@ export function makeArcade(ctx) {
         card.append(back); box.append(card); return box;
     }
 
-    function addRun(run) {
-        if (!run || !run.n) return; const was = gwNow(); if (was && Work.fits(run.g, was.w.s)) run.w = was.w.id;   // Dec 25: marked for the game work that is on; the server counts the answers on its standard
+    function addRun(run, race) {
+        if (!run || !run.n) return; const was = gwNow(); if (was && !race && onIt(run.g, was.w)) run.w = was.w.id;   // Dec 25: marked for the game work that is on, when it is one of its games and not a race; the server counts the answers on its standard
         paid(() => { pend.runs.push(run); if (pend.runs.length > 20) pend.runs = pend.runs.slice(-20); }); keep(); state = ""; saveSoon();
         if (was && !was.done && gwNow().done) setTimeout(() => { if (over) return; flush(false); if (ctx.gwDone) ctx.gwDone(gwNow()); }, 0);   // that was the last one they needed: saved now, so their teacher sees it, and they are told
     }

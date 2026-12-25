@@ -14,13 +14,13 @@ export { counts, addDone, okId } from "./shared/gameWork.js";
 const mapOf = (teach) => { const m = teach && teach.gw; return m && typeof m === "object" && !Array.isArray(m) ? m : {}; };
 export const workOf = (teach, per) => (Object.prototype.hasOwnProperty.call(mapOf(teach), per) ? G.cleanWork(mapOf(teach)[per]) : null);
 export const shown = (w) => (w ? { id: w.id, s: w.s, gs: w.gs, n: w.n, lk: w.lk } : null);
-/** d: { pers, std (null: take it back), gs, n, lk }. The same standard keeps its id, so changing the games, the number or the switch never sets anyone back. */
+/** d: { pers, std (null: take it back), gs, n, lk, again }. The same standard keeps its id, so changing the games, the number or the switch never sets anyone back. again: the periods that finished it and get it once more, from 0. */
 export function given(teach, d, id, t) {
     const all = Object.assign({}, mapOf(teach));
     if (d.std === null) d.pers.forEach((p) => { delete all[p]; });
     else {
         for (const p of d.pers) {
-            const had = workOf(teach, p), same = !!had && had.s === d.std, w = G.cleanWork({ id: same ? had.id : id, s: d.std, gs: d.gs, n: d.n, lk: d.lk, at: same ? had.at : t });
+            const had = workOf(teach, p), same = !!had && had.s === d.std && !(d.again || []).includes(p), w = G.cleanWork({ id: same ? had.id : id, s: d.std, gs: d.gs, n: d.n, lk: d.lk, at: same ? had.at : t });
             if (!w || !G.GOALS.includes(d.n) || typeof d.lk !== "boolean") return { bad: "Pick a standard and at least one game that works with it." };
             all[p] = w;
         }

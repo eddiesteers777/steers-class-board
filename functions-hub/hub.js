@@ -84,7 +84,7 @@
        tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
          dive { <period>: { s, at } }, and the student's board returns dive { s, at }
        tGames {pers}              -> { per: { <period>: { w: its game work or null, kids: [{ nm, r: right, n: tries, g: last game, at }] } }, hrs, now }   Dec 25 (games.js)
-       tGame {pers, std | null, gs, n, lk} -> the same for those periods   give them game work, change it, or take it back. work and lobby return it to the students as gw
+       tGame {pers, std | null, gs, n, lk, again?} -> the same for those periods   give them game work, change it, or take it back. work and lobby return it to the students as gw
        tDiveDone {per}             -> { dive, kids: [{ nm, ft: their best on that standard, done: a full dive on it since it was given }] }
        tPin {pin, nm} | {pin: null} | {unlock: true}   the teacher's own PIN and game name (Dec 18); tCheck {pin} -> { ok, nm } | { bad, left } | { locked, until } | { none }
          (the teacher's Remote checks a Vault Raid or Live Arena "Teacher sign-in" with it)
@@ -873,7 +873,7 @@ export function makeHub(store, opts = {}) {
         async tGame(d, auth) {
             const uid = await teacherOf(auth), pers = persOf(d.pers), id = randomBytes(5).toString("hex");
             if (!pers.length || (d.std !== null && !K.okStd(d.std))) no("invalid-argument", "Pick a class and a standard.");
-            const r = await store.tx("hubTeach/" + uid, (cur) => { const x = GW.given(cur, { pers, std: d.std, gs: d.gs, n: d.n, lk: d.lk }, id, now()); return { data: x.data || null, out: x }; });
+            const r = await store.tx("hubTeach/" + uid, (cur) => { const x = GW.given(cur, { pers, std: d.std, gs: d.gs, n: d.n, lk: d.lk, again: persOf(d.again) }, id, now()); return { data: x.data || null, out: x }; });
             cache.delete("hubTeach/" + uid); if (r.bad) no("invalid-argument", r.bad);
             return gamesOf(uid, pers, r.data);
         },

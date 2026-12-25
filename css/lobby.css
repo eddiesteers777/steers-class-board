@@ -103,15 +103,16 @@
 @media(hover:hover){.gw button.gw-t:hover{border-color:#F2B33D}.gw button.gw-t:hover .gw-go{background:#FFC65A}.gw.quiet button.gw-t:hover .gw-go{background:rgba(185,211,238,.28)}}
 .gw button.gw-t:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .gw.one .gw-g{grid-template-columns:minmax(0,1fr)}.gw.one .gw-t{flex-direction:row}.gw.one .gw-t img{width:min(46%,420px)}.gw.one .gw-x{padding:20px 24px;justify-content:center;gap:14px}.gw.one .gw-x b{flex:none;font-size:1.5rem}.gw.one .gw-go{min-height:56px;max-width:320px;font-size:1.2rem}
-.lb-work{display:grid;gap:14px}.lb-rest{display:grid;grid-template-columns:minmax(200px,1fr) 2fr;gap:12px}.lb-work[hidden],.lb[data-mode=work] .lb-week{display:none}.lb-rest .lb-door:only-child{grid-column:1/-1}
+.lb-work{display:grid;gap:14px}.lb-rest{display:grid;grid-template-columns:minmax(200px,1fr) 2fr;gap:12px}.lb-work[hidden],.lb[data-mode=work]:not(.peekwk) .lb-week{display:none}.lb[data-mode=work] .lb-week>.lb-more{display:none}.lb .lb-work>.lb-more{display:flex;justify-self:start}.lb[data-mode=work] .lb-week{order:2}.lb-rest.three{grid-template-columns:1fr 1fr 2fr}.lb-rest .lb-door:only-child{grid-column:1/-1}
 .lb[data-mode=work] .lb-in,.lb[data-mode=work] .hl-top{max-width:1180px;width:100%;margin-inline:auto}.lb.flat .lb-work{grid-column:1/-1}
-@media(max-width:44em){.gw{padding:14px;border-radius:18px}.gw-h{margin-bottom:12px}.gw h2{font-size:1.45rem}.gw-p{flex:1 1 100%}.gw-g{grid-template-columns:1fr 1fr;gap:10px}.gw-x{padding:8px 9px 9px}.gw-x b{font-size:.97rem}.lb-rest{grid-template-columns:minmax(0,1fr)}
+@media(max-width:44em){.gw{padding:14px;border-radius:18px}.gw-h{margin-bottom:12px}.gw h2{font-size:1.45rem}.gw-p{flex:1 1 100%}.gw-g{grid-template-columns:1fr 1fr;gap:10px}.gw-x{padding:8px 9px 9px}.gw-x b{font-size:.97rem}.lb-rest,.lb-rest.three{grid-template-columns:minmax(0,1fr)}
 .gw.one .gw-t{flex-direction:column}.gw.one .gw-t img{width:100%}.gw.one .gw-x{padding:14px}.gw.one .gw-go{max-width:none}}
 
 /* it is done: told once, over whatever game is on, and nothing stops */
 .gw-done{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:80;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;width:max-content;max-width:calc(100vw - 24px);padding:14px 16px 14px 20px;border-radius:20px;background:#0A1F4C;border:2px solid #46D08A;color:#F8F6F0;box-shadow:0 18px 50px rgba(2,6,20,.6);font:600 1.03rem/1.35 "Instrument Sans",system-ui,sans-serif}
 .gw-done p{margin:0;flex:1 1 240px}.gw-done b{display:block;font:800 1.3rem/1.15 "Bricolage Grotesque","Instrument Sans",sans-serif}.gw-done div{display:flex;gap:8px}.gw-done button{min-height:46px;padding:0 16px;border-radius:13px;border:1px solid rgba(185,211,238,.4);background:rgba(185,211,238,.13);color:#fff;font:700 1rem/1 "Instrument Sans",system-ui,sans-serif}
 @media(hover:hover){.gw-done button:hover{background:rgba(185,211,238,.26);border-color:#fff}}
+.gw-done.news{border-color:#F2B33D}.gw-done.news button:first-child{background:#F2B33D;border-color:#F2B33D;color:#1B1300}   /* new work came while they were in a game */
 
 /* ---------- on the way out ---------- */
 .lb.going .lb-in,.lb.going .hl-top,.lb.going .lb-back{opacity:0;transition:opacity .25s;pointer-events:none}

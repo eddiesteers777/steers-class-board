@@ -47,11 +47,13 @@ After Give, the same page shows who is done, who is working and in what, who has
 3. **Fill the gaps.** Pick a few students instead of the class; the puzzle games, Slope Golf and Balance Bridge asking his standard; questions for the Algebra I standards that have none. Each needs his go.
 
 ## Step 1 as built
-- **The student's card is a page of its own in the main lobby**, after the week's question. The 3D lobby isn't loaded until they go there, so the card comes up sooner. Under it: My work, and one line that says what opens when they finish (or a way into the lobby, when nothing waits).
+- **The student's card is a page of its own in the main lobby**, after the week's question. The 3D lobby isn't loaded until they go there, so the card comes up sooner. Under it: My work, My Path when the teacher sent steps, what opens when they finish (or a way into the lobby, when nothing waits), and See the week.
 - **While they work**, the Arcade, the town, the fair, My Path and the Wardrobe say "After your game work". My Path opens for steps the teacher sent. Live class games, notes and My work never wait.
 - **A game ends back at the card.** At the goal the game says "You did it" once, over the game, with Keep playing and Main lobby. Everything opens then.
-- **Races and free play don't count.** A race keeps the class's usual mix.
-- **Same standard, same count:** changing the games, the number or the switch keeps everyone's count. A new standard starts at 0, and the dashboard asks first when some haven't finished the old one.
+- **Only the games the teacher ticked count,** and a race never does. A race keeps the class's usual mix.
+- **Given while they are in a game:** a message over the game says so, with Go to it and Finish this first. While everything else waits, it asks again a minute and a half later.
+- **When it saves:** every 5 answers. The Climb, Spot the Slip and Depth Finder save at the end of a round, or when the student leaves.
+- **Same standard, same count:** changing the games, the number or the switch keeps everyone's count. A new standard starts at 0, and the dashboard asks first when some haven't finished the old one. When everyone is done, Give something new can be the same standard again, from 0.
 - **School hours still hold.** Outside them there is no card, and the lobby says when it opens.
 - **The dashboard asks the server every 30 seconds** for the class on the screen, only while the page is showing and that class has game work.
 - Code: js/gameWork.js (the list and the rules, shared), functions-hub/games.js, js/gameWorkPage.js, js/gameWorkCard.js, the game work parts of js/hub.js, hubArcade.js, lobbyPage.js. Sample: gamework.html?demo and hub.html?demo&seen&gamework=8.16.
