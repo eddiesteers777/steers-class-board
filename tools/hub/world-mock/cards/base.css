@@ -58,3 +58,6 @@
 /* a Chromebook's short screen */
 .parkg.low .pkcard{top:76px;max-height:calc(100% - 88px)}.parkg.low .pkhead{padding:13px 22px 0}.parkg.low .pkbody{padding:7px 22px 8px}.parkg.low .pkfoot{padding:2px 22px 16px}.parkg.low .pkq p{font-size:1.06rem;line-height:1.42}.parkg.low .pkkey{height:37px!important}.parkg.low .pkboxes input{height:42px!important}.parkg.low .pktools{margin-top:11px}.parkg.low :is(.pkgo,.pkpadb){min-height:45px}.parkg.low .pkkeys{margin-top:10px}.parkg.low .again .pkq p{font-size:1rem;line-height:1.34}.parkg.low .again .pkmiss{padding:8px 13px;margin-bottom:8px}
 .pkcard:has(.pkover) .pkbody{padding-top:22px!important}.parkg.low .pkcard:has(.pkover) .pkbody{padding-top:16px!important}
+/* a Chromebook with its tabs and address bar showing (about 641 high: the game's own "low" starts under 600) */
+@media (max-height:690px){.parkg:not(.tall):not(.low) .pkkey{height:41px!important}.parkg:not(.tall):not(.low) .pkboxes input{height:46px!important}.parkg:not(.tall):not(.low) :is(.pkgo,.pkpadb){min-height:47px}.parkg:not(.tall):not(.low) .pktools{margin-top:12px}.parkg:not(.tall):not(.low) .pkkeys{margin-top:11px}.parkg:not(.tall):not(.low) .pkfoot{padding-bottom:17px}.parkg:not(.tall):not(.low) .pkq p{line-height:1.43}}
+.pkhint,.parkg .pkhint{color:var(--k-soft)!important;opacity:1}

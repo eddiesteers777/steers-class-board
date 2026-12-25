@@ -1,0 +1,9 @@
+/* C in full color: the whole card is the place's color, white words, a white answer box and a white button */
+.parkg,.hl,.hl-panel.at,.hb-item,.hb-item.t-quiz,.hb-item.t-practice,.ar-signs{--k-bg:var(--band);--k-top:transparent;--k-ink:#fff;--k-soft:rgba(255,255,255,.82);--k-line:rgba(255,255,255,.24);--k-inl:rgba(255,255,255,.44);--k-in:rgba(255,255,255,.1);--k-keys:rgba(255,255,255,.06);--k-hov:rgba(255,255,255,.14);--k-acc:#fff;--k-go:#fff;--k-gol:#fff;--k-goi:color-mix(in srgb,var(--band) 88%,#000);--k-yes:#fff}
+:is(.pkcard,.hl-panel,.hl-sheet,.lb-ask,.hb-item,.ar-signs>.ar-tg,.ar-signs>.ar-today){background:linear-gradient(180deg,color-mix(in srgb,var(--band) 90%,#fff),var(--band) 34%)!important;border:1px solid rgba(255,255,255,.2)!important}
+.pkcard:has(.pkover.good){background:#1B6B47!important;--k-goi:#14523a}
+:is(.pkhead,.hb-itop,.hl-panel .hl-tag,.hl-panel h2,.lb-ask .hl-tag,.lb-ask h2,.hl-shead,.pkover h2,.pkover.good h2,.ar-lobby .ar-signs .ar-tag){background:none!important}.pkhead{padding-bottom:0}.hb-itop{padding-bottom:0}.ar-lobby .ar-signs .ar-tag{margin-bottom:0;padding-bottom:4px!important}.hl-panel h2,.lb-ask h2{padding-bottom:0;margin-bottom:0}
+.pkboxes input,.pkboxes.three input{background:#fff!important;color:#1D2126!important;border-color:#fff!important}.pkboxes input:focus{outline:3px solid rgba(255,255,255,.4)!important}
+.pktag.you{background:var(--band);color:#fff;border-color:#fff}.hb-views{--k-bg:#fff;--k-soft:#626A73;--k-go:#234A55;--k-goi:#fff}
+.ar-lobby{--k-room:#241833}
+:is(.hl-tag,.hl-panel dt,.hl-sheet h3,.hl-list small,.hl-walk,.pkboxes label,.pkboxes i,.pknote,.hb-st,.hb-note,.hb-due,.ar-signs p){opacity:1!important}body :is(.hl-panel dt,.hl-sheet h3,.hl-hint,.hl-list small,.hl-tag),body .hl .hl-walk,body .pkboxes label,body .pkboxes.three label,body .pkboxes i,body .pkover .pknote{color:rgba(255,255,255,.86)!important}
