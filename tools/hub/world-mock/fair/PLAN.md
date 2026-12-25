@@ -2,7 +2,7 @@
 
 Dec 24 2026. Eddie: "add a go cart and put put place that is a separate island ... Maybe it can have carnival games too. It could look like a fair. Give me mock ups and make this great." Then: "make the way you get to it a zip line."
 
-**Where it stands.** Step 1 (the island, the zip line, walking around, your open and closed switch) is built on a branch and not live. There is nothing to play yet: every booth, the karts and the putt-putt say "Not open yet". The game pictures below are still mock-ups. Fairwinds is a working name.
+**Where it stands.** Step 1 (the island, the zip line, walking around, your open and closed switch) is live since Dec 25, closed for every class until you open it. There is nothing to play yet: every booth, the karts and the putt-putt say "Not open yet". The game pictures below are still mock-ups. Fairwinds is a working name.
 
 ## What is on the island
 | Place | Where | What is there |
@@ -58,14 +58,14 @@ Same rule as the park games: what the student enters **is** the move. There's no
 Outside code and models were looked at and left out; the reasons and the real fairs, tracks and courses we took ideas from are in `SOURCES.md`.
 
 ## Suggested order
-1. **The island by itself (built, not live).** Zip line there and back, walk around, no games. The same way Harbor Park started. It includes your open and closed switch.
+1. **The island by itself (live Dec 25, closed).** Zip line there and back, walk around, no games. The same way Harbor Park started. It includes your open and closed switch.
 2. **Castaway Greens: Bank Shot.** The strongest math of the three, and it reuses the most.
 3. **Kart track: Drive the Graph.**
 4. **Midway booths, one at a time.** Duck Harbor first, for 7th grade.
 
 ## What a build would touch
 - **Your Remote:** one more door on the hub's open and closed list. (Done in step 1.)
-- **The hub's server:** the new switch is written and goes live with "push it". Until then the Remote doesn't show it. Each game's name also has to be on the server's list or its XP is dropped, so every game needs its own push.
+- **The hub's server:** the new switch went live with step 1. Each game's name also has to be on the server's list or its XP is dropped, so every game needs its own push.
 - **The end of the seaside walk** in town, for the tower. The town's sheet of sign lettering is full, so the new signs need a small sheet of their own.
 - **Not touched:** the lesson board, Vault Raid, week files, grades, the database rules.
 
