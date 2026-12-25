@@ -1,7 +1,7 @@
 /* Mock-up only (Dec 24 2026): the fair from above, in the style of the harbor's own guide maps. map.html?view=fair | sea. Every place is read from the plan the 3D uses, so the map can't drift from it. */
 import * as P from "/js/fairPlan.js?v=1";
-import { TRACK } from "/js/fairKart.js?v=4";
-import { HOLES } from "/js/fairPutt.js?v=4";
+import { TRACK } from "/js/fairKart.js?v=5";
+import { HOLES } from "/js/fairPutt.js?v=5";
 import { SLIDE, SWINGS } from "/js/fairRides.js?v=4";
 import { toTown, TOWNSTOP } from "/js/fairFar.js?v=4";
 import * as M from "/js/townMap.js?v=13";

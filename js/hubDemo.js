@@ -30,7 +30,7 @@ export function demoBoard(me, day) {
     const ta = [["Kai", "6th", 31], ["Jordan", "1st", 27], ["Nina", "2nd", 25], ["Maya", "1st", 24], ["Leo", "1st", 19.5]].concat(mineB ? [["Avery B.", "1st", mineB]] : []).sort((x, y) => y[2] - x[2]);
     const daily = { date: day, set: "sq", goal: 20, tries: 1, n: fd ? fd.n : 0, b: mineB, board: { mine: { top: pm(tm), you: null, count: tm.length }, all: { top: pm(ta), you: null, count: ta.length } } };
     const fbAll = {}; Object.keys(fb).forEach((k) => { fbAll[k] = Object.assign({}, fb[k], { gr: { 7: { top: fb[k].all.top.filter((r) => g7.has(r.per)), you: null, count: 9 }, 8: { top: fb[k].all.top.filter((r) => !g7.has(r.per)), you: null, count: 22 } } }); });
-    return { wk: "", per: "1st", climb: { now: ["8.14", "8.16"], old: ["8.4", "8.9", "8.11", "8.28"] }, mine: rank(mine.map(([nm, wx]) => ({ nm, wx }))), all: rank(all.map(([nm, per, wx]) => ({ nm, per, wx }))), fb,
+    return { wk: "", per: "1st", climb: { now: ["8.14", "8.16"], old: ["8.4", "8.9", "8.11", "8.28"].concat(new URLSearchParams(location.search).has("fair") ? ["8.22", "8.23"] : []) }, mine: rank(mine.map(([nm, wx]) => ({ nm, wx }))), all: rank(all.map(([nm, per, wx]) => ({ nm, per, wx }))), fb,
         daily: new URLSearchParams(location.search).has("noday") ? null : daily, xp, fbAll, grades: [7, 8], myGrade: 8 };
 }
 /** The same student before their latest lock and their last 120 XP (?demo&away shows what changed). */

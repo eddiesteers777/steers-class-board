@@ -8,6 +8,8 @@
      S.project([x, y], h) -> [px, py]   S.head([x, y]) -> just over the head of someone standing there      S.pick(px, py) -> [x, y], where that spot of the page is on the ground, or null
      S.person(look) -> { at([x, y], face), pose(name, t), show(on), end(), spot }     face: a point to look at, or a turn in radians. pose: a name in POSE, "jog" (t: steps), or [a, b, how far]
      S.ball([x, y, h] | null, roll)     S.balls([{ p, c }])     S.marks(list) js/parkPlace.js lines()     S.draw()     S.slow(ms) tells it how long a frame took     S.end()
+   bank only (its shapes: js/fairBankPlace.js), points moved so that the middle of the picture is (0, 0):
+     S.hole(t, zero) this problem's hole, and the picture fitted to it     S.cup([x, y] | null)     S.rail({ ax, v, a, b, out } | null) one the student lays     a person's pose may be "putt", "back", "thru" (or "putt2"...): they hold a putter
 ========================================== */
 import * as T from "./vendor/three.min.js?v=3";
 import * as M from "./vendor/three.more.min.js?v=1";
@@ -19,7 +21,7 @@ import { makeLight, heaven3, AIR, SUNNY } from "./coastLight.js?v=5";
 import { skins, bag } from "./coastSkin.js?v=7";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=12";
+import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=13";
 import { VIEW as LOOK, GRID, TRACK } from "./parkMap.js?v=10";
 
 /* ---------- poses ---------- */
@@ -46,6 +48,7 @@ const VIEW = {
     serve: { sun: [-0.3, 0.8, 0.56], box: [[-560, -60, -760], [1560, 560, 560]] },
     fast: { sun: [0.4, 0.8, 0.62], box: [[-420, -60, -760], [1660, 560, 420]] },
     keeper: { sun: [-0.42, 0.82, 0.56], box: [[-760, -60, -640], [760, 560, 760]] },
+    bank: { sun: [0.5, 0.82, 0.5], box: [[-1000, -60, -900], [1000, 420, 760]], pts: [[-7, -5, 0], [7, -5, 0], [7, 5, 0], [-7, 5, 0]], down: 54, fov: 26 },
     bounce: { cast: 1, sun: [0.46, 0.8, 0.5], box: [[-520, -60, -700], [520, 560, 420]] },
     coach: { cast: 1, sun: [0.5, 0.82, 0.36], box: [[-900, -60, -1050], [900, 560, 260]] },
 };
@@ -63,9 +66,9 @@ export async function openPark(canvas, g, o = {}) {
         const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /* the pictures on the signs and the floor */
         try { await Promise.race([Promise.all(['800 40px "Bricolage Grotesque"'].map((f) => document.fonts.load(f, "A"))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* the page's other letters will do */ }
-        const names = sheet(1024), pics = OWN[g] ? await Promise.all([import("./parkCourts.js?v=10"), import("./townKit.js?v=6")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names); while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
+        const B = g === "bank" ? await import("./fairBankPlace.js?v=2") : null, names = sheet(1024), pics = B ? B.art(names) : OWN[g] ? await Promise.all([import("./parkCourts.js?v=11"), import("./townKit.js?v=6")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names); while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
         const put = (k, to) => { const out = [], s = k.b.solid(), l = k.b.lamp(); if (s) out.push(S.mesh(s, S.solid)); if (l) out.push(S.mesh(l, S.lamp)); if (k.faces.length) out.push(S.mesh(G.merge(k.faces), signs)); if (k.flags.length) out.push(S.mesh(G.merge(k.flags), S.flag)); out.forEach((x) => to.add(x)); return out; };
-        const K = place(g, pics); await rest(); put(K, world); await rest();
+        const K = B ? B.lawn() : place(g, pics); await rest(); put(K, world); await rest();
         const plants = await createPlants(T, { spots: K.plants.map(([kind, x, z, h], i) => ({ kind, x, y: 0, z, h, turn: i * 2.4, hue: (i * 0.37) % 1, door: false })), air: A, look: { AIR, SUNNY }, quality: "medium", calm: true }); world.add(plants.group); ends.push(() => plants.dispose());
         const sky = heaven3(T, A); scene.add(sky.x); ends.push(() => sky.end());
         const sun = new T.DirectionalLight("#FFD9B0", 2.5), fill = new T.HemisphereLight("#C4D3F5", "#8A7A5C", 1.55); sun.position.set(...V.sun.map((v) => v * 800)); scene.add(sun, fill); scene.environment = S0.scene.environment; scene.environmentIntensity = 0.45; world.updateMatrixWorld(true); await A.bake(ren, scene, world, [sky.x], rest); if (dead) throw new Error("closed");
@@ -75,25 +78,37 @@ export async function openPark(canvas, g, o = {}) {
         const dt = new T.CanvasTexture(dark), dm = new T.MeshBasicMaterial({ map: dt, transparent: true, depthWrite: false, opacity: 0.5 }), dg = new T.BufferGeometry(); dg.setAttribute("position", new T.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); dg.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); dg.setIndex([0, 1, 2, 0, 2, 3]); ends.push(() => { dt.dispose(); dm.dispose(); dg.dispose(); });
         const shade = (r) => { const x = new T.Mesh(dg, dm); x.scale.set(r, 1, r); x.position.y = 4.2; x.renderOrder = 2; world.add(x); return x; };
 
+        const v = new T.Vector3();
         /* ---------- the players ---------- */
-        const crowd = makeCrowd(T), poseOf = (n, t) => (n === "jog" ? jog(pose({}), t, 1) : Array.isArray(n) ? mix(POSE[n[0]], POSE[n[1]], n[2]) : POSE[n] || POSE.stand);
+        if (B) for (const n in B.HANDS) if (!POSE[n]) POSE[n] = pose(B.HANDS[n]); const crowd = makeCrowd(T), poseOf = (n, t) => (n === "jog" ? jog(pose({}), t, 1) : Array.isArray(n) ? mix(POSE[n[0]], POSE[n[1]], n[2]) : POSE[n] || POSE.stand);
         function person(look) {
             const b = crowd.body(look, 0.4), s = shade(34); world.add(b.mesh); const me = {
                 spot: [0, 0], turn: 0, at(p, face) { me.spot = p; const [x, z] = at(g, p); b.mesh.position.set(x, 1, z); s.position.x = x + 8; s.position.z = z - 6; if (typeof face === "number") me.turn = face; else if (face) { const [fx, fz] = at(g, face); if (Math.hypot(fx - x, fz - z) > 1) me.turn = Math.atan2(fx - x, fz - z); } b.mesh.rotation.y = me.turn; return me; },
-                pose(n, t = 0) { b.set(poseOf(n, t), 1.2 + t); return me; }, show(on) { b.mesh.visible = s.visible = !!on; return me; }, end() { if (!kids.delete(me)) return; b.dispose(); world.remove(s); } }; me.pose("stand"); kids.add(me); return me;
+                pose(n, t = 0) { b.set(poseOf(n, t), 1.2 + t); if (B) hold(me, b.mesh, B.club(n)); return me; }, show(on) { b.mesh.visible = s.visible = !!on; return me; }, end() { if (!kids.delete(me)) return; b.dispose(); world.remove(s); } }; me.pose("stand"); kids.add(me); return me;
         }
+
+        /** Their putter, in their hands at p, its head at q: made the first time it is needed. */
+        function hold(me, mesh, at2) { if (!at2) { if (me.club) me.club.visible = false; return; } const [p, q] = at2; if (!me.club) { me.club = new T.Group(); put(B.putter(Math.hypot(...G.sub(q, p))), me.club); mesh.add(me.club); } me.club.visible = true; me.club.position.set(...p); me.club.quaternion.setFromUnitVectors(v.set(0, -1, 0), new T.Vector3(...G.unit(G.sub(q, p)))); }
 
         /** The light lights the track around it. */
         const halo = () => { const x = document.createElement("canvas"); x.width = x.height = 64; const c = x.getContext("2d"), q = c.createRadialGradient(32, 32, 3, 32, 32, 32); q.addColorStop(0, "rgba(255,240,170,1)"); q.addColorStop(0.35, "rgba(255,214,96,.75)"); q.addColorStop(1, "rgba(255,196,60,0)"); c.fillStyle = q; c.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(x), m = new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }); t.colorSpace = T.SRGBColorSpace; ends.push(() => { t.dispose(); m.dispose(); }); return m; };
         /* ---------- the ball and the marks ---------- */
-        const bm = g === "pace" ? S.mesh(bag().put("lamp", ...ballOf(g)).lamp(), S.lamp) : S.mesh(bag().put("smooth", ...ballOf(g)).solid(), S.solid), bs = shade(17); if (g === "pace") bs.material = halo(); bm.visible = bs.visible = false; bm.frustumCulled = false; world.add(bm);
-        const ball = (p, roll = 0) => { bm.visible = bs.visible = !!p; if (!p) return; const [x, z] = at(g, p); bm.position.set(x, p[2] + 1, z); bm.rotation.set(-roll, roll * 0.35, 0); bs.position.x = x + p[2] * 0.12; bs.position.z = z - p[2] * 0.08; const r = g === "pace" ? 62 : 17 + p[2] * 0.03; bs.scale.set(r, 1, r); };
+        const bm = g === "pace" ? S.mesh(bag().put("lamp", ...ballOf(g)).lamp(), S.lamp) : S.mesh(bag().put("smooth", ...(B ? B.ball() : ballOf(g))).solid(), S.solid), bs = shade(17); if (g === "pace") bs.material = halo(); bm.visible = bs.visible = false; bm.frustumCulled = false; world.add(bm);
+        const ball = (p, roll = 0) => { bm.visible = bs.visible = !!p; if (!p) return; const [x, z] = at(g, p); bm.position.set(x, p[2] + 1, z); bm.rotation.set(-roll, roll * 0.35, 0); bs.position.x = x + p[2] * 0.12; bs.position.z = z - p[2] * 0.08; const r = g === "pace" ? 62 : B ? 10 : 17 + p[2] * 0.03; bs.scale.set(r, 1, r); };
         /** Several balls at once, each its own color: [{ p: [x, y, h], c }]. */
         const many = []; const balls = (list) => { list.forEach((q, i) => { let o = many[i]; if (!o || o.c !== q.c) { if (o) { world.remove(o.m, o.s); o.m.geometry.dispose(); } o = many[i] = { c: q.c, m: S.mesh(bag().put("smooth", ...ballOf(g, 11, q.c)).solid(), S.solid), s: shade(17) }; o.m.frustumCulled = false; world.add(o.m); } const [x, z] = at(g, q.p); o.m.position.set(x, q.p[2] + 1, z); o.s.position.x = x + q.p[2] * 0.12; o.s.position.z = z - q.p[2] * 0.08; const r = 17 + q.p[2] * 0.03; o.s.scale.set(r, 1, r); }); many.forEach((o, i) => { o.m.visible = o.s.visible = i < list.length; }); };
         let drawn = []; const marks = (list) => { drawn.forEach((x) => { world.remove(x); x.geometry.dispose(); }); drawn = list && list.length ? put(lines(g, list), world) : []; };
 
+        /* ---------- Bank Shot: this problem's hole, the cup (its own piece, since it can slide), the rail a student lays, and what stands beside the hole ---------- */
+        const drop = (o) => { if (!o) return null; world.remove(o); o.traverse((x) => { if (x.geometry && x.geometry !== dg) x.geometry.dispose(); }); return null; }, group = (k, more = []) => { const o = new T.Group(); put(k, o); more.forEach((x) => o.add(x)); world.add(o); return o; }, spot = (x, z, r) => { const m = new T.Mesh(dg, dm); m.scale.set(r, 1, r); m.position.set(x, 4.4, z); m.renderOrder = 2; return m; };
+        let green = null, cupG = null, pinG = null, barG = null; const sides = B ? [0, 1, 2, 3].map((i) => group(B.side(pics, i))) : [];
+        const golf = B && {
+            hole(t, zero) { green = drop(green); cupG = drop(cupG); pinG = drop(pinG); barG = drop(barG); green = group(B.green(t, zero), B.dark(t).map((q) => spot(...q))); cupG = group(B.cup(pics, { flag: !t.flag, cart: !!t.to })); golf.cup(t.cup); if (t.flag) { pinG = group(B.pin(pics)); const [x, z] = at(g, t.flag); pinG.position.set(x, 0, z); } B.corners(t).forEach(([x, z], i) => { sides[i].position.set(x, 0, z); }); const [a, b, c, d] = t.look; P3 = [[a, b, 0], [c, b, 0], [a, d, 0], [c, d, 0]].map(([x, y, h]) => { const [e, f] = at(g, [x, y]); return [e, h, f]; }); mid = [0, 0, 0]; frame(); { const q = sides[1].position; sides[1].visible = W > H && project([q.x / U[g], -q.z / U[g]], 88)[1] > 0; } },
+            cup(p) { if (!cupG) return; cupG.visible = !!p; if (p) { const [x, z] = at(g, p); cupG.position.set(x, 0, z); } }, rail(r) { barG = drop(barG); if (r) barG = group(B.bar(r)); },
+        };
+
         /* ---------- the camera: everything in VIEW fits the free part of the page ---------- */
-        const v = new T.Vector3(), P3 = V.pts.map(([x, y, h]) => { const [a, b] = at(g, [x, y]); return [a, h, b]; }), mid = P3.reduce((s, p) => [s[0] + p[0] / P3.length, 0, s[2] + p[2] / P3.length], [0, 0, 0]);
+        let P3 = V.pts.map(([x, y, h]) => { const [a, b] = at(g, [x, y]); return [a, h, b]; }), mid = P3.reduce((s, p) => [s[0] + p[0] / P3.length, 0, s[2] + p[2] / P3.length], [0, 0, 0]);
         function frame() {
             cam.aspect = W / H; const f = free || { x0: 0, y0: 0, x1: W, y1: H }, fw = Math.max(60, f.x1 - f.x0), fh = Math.max(60, f.y1 - f.y0), a = (V.down * Math.PI) / 180, round = ((V.turn || 0) * Math.PI) / 180, box = (d) => { cam.position.set(mid[0] + Math.sin(round) * Math.cos(a) * d, Math.sin(a) * d, mid[2] + Math.cos(round) * Math.cos(a) * d); cam.lookAt(mid[0], 0, mid[2]); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const b = [1e9, 1e9, -1e9, -1e9]; for (const p of P3) { v.set(...p).project(cam); const x = (v.x * 0.5 + 0.5) * W, y = (0.5 - v.y * 0.5) * H; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
             let lo = 700, hi = 16000; for (let i = 0; i < 26; i++) { const d = (lo + hi) / 2, b = box(d); if (b[2] - b[0] <= fw && b[3] - b[1] <= fh) hi = d; else lo = d; } A.haze.value = Math.max(9000, hi * 3.2); const b = box(hi), sx = (f.x0 + f.x1) / 2 - (b[0] + b[2]) / 2, sy = (f.y0 + f.y1) / 2 - (b[1] + b[3]) / 2;
@@ -106,6 +121,6 @@ export async function openPark(canvas, g, o = {}) {
         /* slower than 24 pictures a second for a while: fewer dots first, then plainer light */
         let late = 0; const slow = (ms) => { late = ms > 42 ? late + 1 : Math.max(0, late - 0.5); if (late < 14) return; late = 0; if (dpr > 1) { dpr = Math.max(1, dpr - 0.5); } else if (A.lvl.value < 2) A.lvl.value += 1; else if (dpr > 0.7) dpr = 0.7; else return; ren.setPixelRatio(dpr); ren.setSize(W, H, false); };
         size(canvas.clientWidth || 800, canvas.clientHeight || 500, 1);
-        return { kind: "3d", size, project, head, pick, person, ball, balls, marks, draw, slow, end, info: () => ({ tris: ren.info.render.triangles, calls: ren.info.render.calls, dpr, lvl: A.lvl.value }), rim: RIM };
+        return { kind: "3d", size, project, head, pick, person, ball, balls, marks, ...golf, draw, slow, end, info: () => ({ tris: ren.info.render.triangles, calls: ren.info.render.calls, dpr, lvl: A.lvl.value }), rim: RIM };
     } catch (e) { end(); throw e; }
 }

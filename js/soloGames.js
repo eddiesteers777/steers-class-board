@@ -66,6 +66,8 @@ export const SOLO = {
     bounce: park("bounce", { t: "Bounce Test", c: "#E9A06B", d: "Every ball bounces back its own share of the drop. Find the share, then make it just reach the bar.", only: ["7.2"] }),
     coach: park("coach", { t: "Coach's Map", c: "#8FC4FF", d: "The map is a scale drawing of the field. Send your fielder exactly as far as it says.", only: ["7.17"] }),
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
+    /* The fair's games (Dec 25 2026, QUEUE 389): played from their places on the fair's island (js/fairPage.js), and nowhere else. The same page and engine as the park's. */
+    bank: park("bank", { park: false, fair: "putt", t: "Bank Shot", c: "#6FE0A0", d: "A crab blocks the way. Aim at the cup's mirror image and bank the ball in.", only: ["8.23", "8.22"] }),
     /* The Game Table (Dec 24 2026; Eddie: "Let's rename that room and add real board games"; "chess or checkers. Board games on another table and cards"): js/tableGames.js has the rules,
        js/tableCore.js how right answers earn turns. turns: it goes move by move, so a room is for two, and a move goes out as soon as it is made (js/hubSolo.js). */
     chess: table("chess", { short: "Checkmate wins.", t: "Chess", c: "#E8B65A", d: "Trap the other king. Right answers earn your moves." }),
@@ -89,12 +91,13 @@ function table(g, o) {
 /**
  * The games of the sports park (js/parkMath.js, js/parkPlay.js; Dec 24 2026). They make their own problems, and only from the standards in only, so a class sees the machine once one
  * of those is marked. No race: they have no clock (secs 0, race ""). One look for all: css/park.css. park: the teacher can close them with the park (js/hub.js noPark).
+ * fair: the place on the fair's island it belongs to instead (js/fairPlaces.js). The Arcade page and the hall leave it out, and it closes with the fair.
  */
 function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
     return Object.assign({
         park: true, tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
-        load: () => Promise.all([import("./parkMath.js?v=11"), import("./parkPlay.js?v=14")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        load: () => Promise.all([import("./parkMath.js?v=12"), import("./parkPlay.js?v=15")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
         /** What this class can play: one line of questions for each kind of problem, or null. */
         built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
         fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },

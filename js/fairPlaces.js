@@ -3,7 +3,7 @@
    tools/hub/fair-floor.test.mjs walks to every one of them in node, and checks each name against the one painted on its sign.
 
    PLACES [{ id, t (the name on its sign), d (one plain line), g (the part of the fair it is in, GROUPS), c (its color), at: { x, z, yaw (radians: which way you look) }, r (this near counts as there),
-             pin: [x, z] (its middle), dot: [x, z] (where its number goes on the map), kind: "zip" (the way home) | "soon" (nothing to play there yet) }]    everything on the fair's map (js/fairPlan.js)
+             pin: [x, z] (its middle), dot: [x, z] (where its number goes on the map), kind: "zip" (the way home) | "game" (one of js/soloGames.js is played there, the one whose fair is this id) | "soon" (nothing to play there yet) }]    everything on the fair's map (js/fairPlan.js)
    placeOf(id) -> one of them, or null
 ========================================== */
 import { on, BOARD } from "./fairRide.js?v=1";
@@ -32,6 +32,6 @@ export const PLACES = [
     soon("slide", "rides", "Lighthouse Slide", CORAL, "A slide that winds down a lighthouse.", 1040, -556, 1.85, [1205, -610], 80),
     soon("band", "rides", "Bandstand", GREEN, "A stage for class awards.", 890, -310, 1.77, [1012, -334], 64),
     soon("kart", "play", "Crosstide Kart Track", CORAL, "A track that crosses over itself on a bridge.", -436, 215, W, [-950, 0], 92),
-    soon("putt", "play", "Castaway Greens", GREEN, "Nine holes of mini golf.", 548, 215, E, [950, 400], 92),
+    { ...soon("putt", "play", "Castaway Greens", GREEN, "Mini golf. Bank Shot is played at the crab's hole.", 548, 215, E, [950, 400], 92), kind: "game" },
 ];
 export const placeOf = (id) => PLACES.find((p) => p.id === id) || null;
