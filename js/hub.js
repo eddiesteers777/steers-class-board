@@ -860,7 +860,7 @@ function arcade() {
             return call(Object.assign({}, d, { op, s: sv.s }));
         },
         redraw: () => { if (S.step === "home") draw(); },
-        gw: () => (S.teach ? null : S.gw), gwDone, toWork: () => toLobby(),   // Dec 25: game work
+        gw: () => (S.teach ? null : S.gw), gwDone, topic, toWork: () => toLobby(),   // Dec 25: game work
         noPark: () => S.pk === false && !S.teach,   // Dec 24: Harbor Park is closed for this class
         noFair: () => !canFair(),   // Dec 25: the fair's games close with the fair
         toFair(go) { if (!canFair()) return false; if (go) { S.view = "fair"; S.hallAt = ""; const over = zipCard("out"); S.arcade.leave(); draw(); window.scrollTo(0, 0); openFair(over, true); } return true; },   // the way there for a computer with no 3D

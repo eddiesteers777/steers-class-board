@@ -60,7 +60,7 @@ function load() { return (loading = loading || Promise.all([import("./depthDive.
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
 /** Everything behind the dive is put away. Returns the undo. */
 function putAway(root) {
-    const page = document.documentElement, was = page.style.overflow, off = [...document.body.children].filter((n) => n !== root && !n.inert && !n.classList.contains("cel") && !/^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(n.tagName));
+    const page = document.documentElement, was = page.style.overflow, off = [...document.body.children].filter((n) => n !== root && !n.inert && !n.classList.contains("cel") && !n.classList.contains("gw-bar") && !/^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(n.tagName));
     off.forEach((n) => { n.inert = true; }); page.style.overflow = "hidden"; page.classList.add("dive-on");
     return () => { off.forEach((n) => { n.inert = false; }); page.style.overflow = was; page.classList.remove("dive-on"); };
 }

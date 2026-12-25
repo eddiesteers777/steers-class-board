@@ -21,7 +21,7 @@ export const LIVE_MS = 20e3, ASK_MS = 10e3, HOT_MS = 25e3, HOT_ASK = 2500, LONG_
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;background:#081B45;display:grid;place-items:center;color:#F4F7FB";
 /** Everything behind the game is put away. Returns the undo. */
 function putAway(root) {
-    const page = document.documentElement, was = page.style.overflow, off = [...document.body.children].filter((n) => n !== root && !n.inert && !n.classList.contains("cel") && !/^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(n.tagName));
+    const page = document.documentElement, was = page.style.overflow, off = [...document.body.children].filter((n) => n !== root && !n.inert && !n.classList.contains("cel") && !n.classList.contains("gw-bar") && !/^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(n.tagName));
     off.forEach((n) => { n.inert = true; }); page.style.overflow = "hidden"; page.classList.add("dive-on");
     return () => { off.forEach((n) => { n.inert = false; }); page.style.overflow = was; page.classList.remove("dive-on"); };
 }
@@ -50,7 +50,8 @@ export function makeSolo(ctx, id) {
             me.ready = true; me.frame.style.visibility = ""; try { me.frame.contentWindow.focus(); } catch (e) { /* ok */ }
             const s = me.race && ctx.mix ? Object.assign({ now: [], old: [] }, ctx.mix()) : stds(); me.frame.contentWindow.postMessage({ t: "begin", g: id, home: homeOf(ctx), hand: ctx.hand && !me.race ? ctx.hand() : 10, need: ctx.need && !me.race ? ctx.need() : 0, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()), sd: me.race.net.sd || 0, nms: me.race.net.nms || [] } : null }, location.origin);
             if (me.race) follow(me);
-        } else if (d.t === "round") { if (d.r && d.r.g === id && d.r.n > 0) ctx.add(d.r, !!me.race); }
+        } else if (d.t === "tick") { if (ctx.tick && !me.race && Array.isArray(d.q)) ctx.tick({ g: id, q: d.q }); }   // Dec 25: one more answer, for the game work bar
+        else if (d.t === "round") { if (d.r && d.r.g === id && d.r.n > 0) ctx.add(d.r, !!me.race); }
         else if (d.t === "live") { if (me.race) { if (def.big && me.now && d.h !== me.now.h) me.hot = Date.now(); me.now = { v: d.v, h: d.h, l: d.l, ...(d.b || def.turns ? { b: d.b || "" } : {}) }; me.told = false; if (def.turns) { if (!!d.w !== !!me.wait) me.waitAt = Date.now(); me.wait = !!d.w; if (me.kick) me.kick(); } } }
         else if (d.t === "done") score(me, Object.assign({ v: d.v, q: d.q }, def.turns ? { early: 1, b: d.b, fo: d.fo } : {}));
         else if (d.t === "leave") { if (me.race) score(me, d.q && d.q.length ? Object.assign({ v: d.v, q: d.q, early: 1 }, def.turns ? { b: d.b, fo: d.fo } : {}) : null); else leave(); }
@@ -87,7 +88,7 @@ export function makeSolo(ctx, id) {
     }
     function leave() { if (!shut()) return; ctx.redraw(); if (def.fair) return; const p = document.querySelector('[data-cab="' + id + '"] .ar-play'); if (p) p.focus({ preventScroll: true }); }
     const me = {
-        id, def, view: () => el("section", "ar-game dp-away"), open: (gone) => { if (!shutNow()) show(null, gone); }, closed: shutNow, active: () => !!G, busy: () => !!G,
+        id, def, view: () => el("section", "ar-game dp-away"), open: (gone) => { if (!shutNow()) show(null, gone); }, closed: shutNow, active: () => !!G, busy: () => !!G, racing: () => !!(G && G.race),
         stop() { if (!G) return; const x = G; try { const s = x.frame.contentWindow.__soloEnd; if (typeof s === "function") { const r = s(); if (r && r.n > 0) ctx.add(r, !!x.race); } } catch (e) { /* it never loaded */ } if (x.race && !x.scored) { x.scored = true; const cb = x.race.done; shut(); cb(null); } else shut(); },
         /** What it is, in words, or null when the class has no standards marked. best: { bt: their best score, … } (js/hubArcade.js best). */
         words(best) { const s = stds(), all = [...s.now, ...s.old]; if (!all.length || (def.only && !all.some((x) => def.only.some((c) => String(x) === c || String(x).startsWith(c + " "))))) return null; return { tag: def.tag, d: def.d, best: best && best.bt ? def.unit(best.bt) : "" }; },

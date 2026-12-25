@@ -65,7 +65,7 @@ export function makeClimb(ctx) {
     const ready = () => (G.c.item.how.typed ? !!C.readNum(G.typed) : !!G.pick);
     function check() {
         if (!G || G.step !== "play" || G.st !== "ask" || !ready()) return;
-        G.c = C.climbAnswer(G.c, G.c.item.how.typed ? G.typed : G.pick, today()); G.st = "shown";
+        G.c = C.climbAnswer(G.c, G.c.item.how.typed ? G.typed : G.pick, today()); G.st = "shown"; if (ctx.tick) ctx.tick(C.climbRound(G.c));
         const L = G.c.last; Cel.play(L.ok ? (L.up || L.top ? "win" : "in") : "miss"); paint();
         const b = R.querySelector(".cl-buddy"); if (b && L.ok) { try { Buddy.animate(b, { move: L.up || L.top ? "dance" : "cheer" }); } catch (e) { /* ok */ } }
         const m = R.querySelector(".cl-msg"); if (m && window.innerWidth < 900) m.scrollIntoView({ block: "nearest", behavior: "smooth" });

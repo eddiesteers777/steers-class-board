@@ -280,7 +280,8 @@ export function startDive(root, o) {
         if (dark) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = dark; g.fillRect(0, 0, c.width, c.height); } c.setAttribute("aria-hidden", "true"); return c;
     }
     function landed() {
-        [...caps.children].forEach((c) => c.remove()); landAt = performance.now(); const p = d.plan[d.i], b = d.best, more = !!b && !p.solo && !d.deeper && b.pts < 100, last = d.i + 1 >= d.plan.length, s = el("section"), w = el("div", "dv-words"), f = el("div", "dv-row"), next = btn("dv-go", null, onward); next.append(el("span", null, last ? "See your dive" : "Next"), icon("next"));
+        [...caps.children].forEach((c) => c.remove()); landAt = performance.now(); const p = d.plan[d.i], b = d.best; if (ctx.tick) ctx.tick({ g: "depth", q: d.log.concat([["Depth " + p.std, 1, b && b.first ? 1 : 0]]) });   // this prompt counts as soon as they land (send below counts it the same way)
+        const more = !!b && !p.solo && !d.deeper && b.pts < 100, last = d.i + 1 >= d.plan.length, s = el("section"), w = el("div", "dv-words"), f = el("div", "dv-row"), next = btn("dv-go", null, onward); next.append(el("span", null, last ? "See your dive" : "Next"), icon("next"));
         if (!b) { const kept = "You lost no depth. " + (at ? "You're still at " + FT(at) + "." : last ? "" : "The next one is a fresh start."); if (p.solo) w.append(step(math("p", "dv-was2", qWords(p)), 0), step(how(p), 1), step(el("p", "dv-fine", kept), 2)); else w.append(...(j.why ? [step(math("p", "dv-lead", pretty(j.why)), 0)] : []), step(el("h2", "dv-h", "These all work"), 0), step(exList(p), 1), step(el("p", "dv-fine", kept), 2)); }
         else {
             const up = j.up, h = el("h2", "dv-big"); h.append(el("b", null, num(up || b.ft)), el("span", null, up ? (j.had ? "ft deeper" : "ft down") : "ft kept")); w.append(step(rankMark(b.pts), 0), step(h, 0), step(math("p", "dv-ans", mine(p, b.text)), 1));

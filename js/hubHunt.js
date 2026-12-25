@@ -65,7 +65,7 @@ export function makeHunt(ctx, g) {
     const paint = () => { if (R.isConnected) draw(); else ctx.redraw(); };
     const ready = () => (g === "signal" ? !!C.readNum(G.typed) : G.st === "fix" ? G.fixed !== "" : G.line != null);
     function finish(given) {
-        G.c = C.climbAnswer(G.c, given, today()); G.st = "shown"; const L = G.c.last; Cel.play(L.ok ? (L.up || L.top ? "win" : "in") : "miss"); paint();
+        G.c = C.climbAnswer(G.c, given, today()); G.st = "shown"; if (ctx.tick) ctx.tick(C.climbRound(G.c, g)); const L = G.c.last; Cel.play(L.ok ? (L.up || L.top ? "win" : "in") : "miss"); paint();
         const m = R.querySelector(".cl-msg"); if (m && window.innerWidth < 900) m.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
     function check() {
