@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the zip line's end in Anchor Harbor (Dec 24 2026, QUEUE 384): the station at the east end of the seaside walk, the lines out over the water, the fair's island far off, the empty seat, and
+   Anchor Board — the zip line's end in Anchor Harbor (Dec 24 2026, QUEUE 386): the station at the east end of the seaside walk, the lines out over the water, the fair's island far off, the empty seat, and
    the ride out and in as the student sees it from the seat. js/town3d.js loads this file (and with it js/fairZip.js, js/fairFar.js and js/fairRide.js) only for a class that has the fair (you.fair is true or
    false, not left out). The station itself is js/fairZip.js's, the same one that stands on the fair's pier; where the seat and the eyes are at every moment is js/fairRide.js's, so the town and the fair draw
    two halves of one ride. Where it stands: js/townMap.js ZIPLINE. Everything given back is on the town's map, but the two cameras, which are on the hall's, as js/hall3d.js wants them.

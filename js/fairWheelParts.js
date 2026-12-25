@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 384): what the big wheel, the carousel (js/fairWheel.js) and the ride corner (js/fairRides.js) share: striped canopies, lattice trusses, rows of bulbs, turning a kit any way,
+/* Anchor Board (Dec 24 2026, QUEUE 386): what the big wheel, the carousel (js/fairWheel.js) and the ride corner (js/fairRides.js) share: striped canopies, lattice trusses, rows of bulbs, turning a kit any way,
    how a student sits, the painted sea creatures to ride (dolphin, seahorse, turtle), the little boat, and the painted panels. Shapes only, each in its own frame; our own designs. */
 import * as G from "./shape3d.js?v=2";
 import { tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=4";

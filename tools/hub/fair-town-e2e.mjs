@@ -1,4 +1,4 @@
-// The zip line to the fair, in town, on the hub's sample page (QUEUE 384): not a trace of it for a class with no fair; with it, the walk to it, the ride out, the ride in, the keyboard alone, less motion, and their
+// The zip line to the fair, in town, on the hub's sample page (QUEUE 386): not a trace of it for a class with no fair; with it, the walk to it, the ride out, the ride in, the keyboard alone, less motion, and their
 // teacher closing the fair while they are on the way. The fair's own page is stood in for by a few lines (its own test: tools/hub/fair/page-e2e.mjs), so what is asked for here is the town's half only.
 //   node tools/hub/fair-town-e2e.mjs [none | ride | keys | shut | late | calm, or several, or all of them] [OUT=folder for pictures]
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import assert from "node:assert/strict"; import { createRequire } from "node:module";

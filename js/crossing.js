@@ -2,7 +2,7 @@
    Anchor Board — from one place of the Student hub's world to the next (Dec 24 2026, QUEUE 375). The town and My Path are pages of their own, each with its own 3D, so between them the
    ferry really crosses (js/ride.js), and the place it goes to is made while it does. Before the ferry's first picture, after Skip, and where there is no ride (less motion, no 3D), a
    picture of the ferry and a few words stand there instead: never an empty screen.
-   The zip line to the fair's island (js/fairRide.js, QUEUE 384) is drawn by the two places themselves, so between them there is only the picture and the words.
+   The zip line to the fair's island (js/fairRide.js, QUEUE 386) is drawn by the two places themselves, so between them there is only the picture and the words.
 
    makeCrossing({ way: "out" | "home", look, cls, lamps, calm, by: "zip" (left out: the ferry), words (instead of the usual ones) }) -> {
      up() -> a promise: the ferry is on the screen, or won't be. What comes next is made from here on, so the ride starts at once

@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 384). Fairwinds: a separate island that looks like a seaside fair. Eddie: "add a go cart and put put place that is a
+/* Anchor Board (Dec 24 2026, QUEUE 386). Fairwinds: a separate island that looks like a seaside fair. Eddie: "add a go cart and put put place that is a
    separate island ... Maybe it can have carnival games too. It could look like a fair."
    Units as everywhere in the hub's 3D: a student stands about 97 tall (so about 62 to a meter). The fair's own map: 0, 0 is the middle of the island, x right on a map (east), z toward its pier (south).
    Every piece reads its places from here, so they fit together. Zones are boxes { x: [west, east], z: [north, south] }: a piece stays inside its own. */

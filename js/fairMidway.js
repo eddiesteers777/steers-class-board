@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 384): Fairwinds' midway, eight games down both sides of the walk, each on one shared booth frame (js/fairMidwayParts.js booth()) with its own roof, sign and insides.
+/* Anchor Board (Dec 24 2026, QUEUE 386): Fairwinds' midway, eight games down both sides of the walk, each on one shared booth frame (js/fairMidwayParts.js booth()) with its own roof, sign and insides.
    Every one is a game of skill where the student's move can be the math later: rows and columns to throw at, a scale to climb, numbered ducks to add. The back walls keep a clean panel for numbers.
    Two carts, picnic tables and a prize stand (for show, no prices) stand between them. POND: the numbered ducks' places, for a game screen drawn over midwayPond. */
 import * as G from "./shape3d.js?v=2";

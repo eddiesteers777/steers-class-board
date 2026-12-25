@@ -11,7 +11,7 @@
    o: { data: { pick (the machine under the spotlight), games, open (is a class game open?), you }, board (js/hallBoard.js), free() (the part of the window the page leaves clear),
         you: what is this student's own, or null (the teacher): { work: [{ t, ty, due, go }], n (how many are to do), path: [{ t, n }] | null, stats: { lv, xp,
         coins, games }, tokens (null: no Store), look (their character), pet (js/pets3d.js id, or "": a small light leads them instead), sign (what it carries: "2 to do") }
-        fair: true (the zip line to the fair's island runs), false (it stands there, and nobody can ride), or left out: this class has no fair, and nothing of it is there or loaded (QUEUE 384),
+        fair: true (the zip line to the fair's island runs), false (it stands there, and nobody can ride), or left out: this class has no fair, and nothing of it is there or loaded (QUEUE 386),
         sea: false when this class has no My Path at all (no ferry), walk: null when the ferry isn't running today, live: words when a class game is on (the town's boards show it)
         start: { room ("hall" | "town" | "ward"), x, z, yaw, pitch }: begin somewhere else than just inside the front door (yaw as h.place has it). That room is made first,
         and only that one; if it can't be, they begin in the hall and stuck(room) is told. rooms: { town: loader, ward: loader } (tests: a stand-in room).
@@ -216,7 +216,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { town: () => import("./town3d.js?v=9"), ward: () => import("./ward3d.js?v=18") }, MAKE = { town: "openTown", ward: "openWard" };
+    const OPEN = { town: () => import("./town3d.js?v=10"), ward: () => import("./ward3d.js?v=18") }, MAKE = { town: "openTown", ward: "openWard" };
     /** Make a room (r: one of rooms), once. Its first pictures are drawn a few at a time inside the pictures of the room you are in (jobs), so nothing flickers. */
     function load(r) {
         return r.making || (r.making = (async () => {

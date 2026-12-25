@@ -1,4 +1,4 @@
-/* Anchor Board — Fairwinds, the fair's page (js/fairPage.js), Dec 24 2026 (QUEUE 384). Loaded only when a student rides out to it. The same solid navy boards in brass as My Path (css/mypath.css), the same in
+/* Anchor Board — Fairwinds, the fair's page (js/fairPage.js), Dec 24 2026 (QUEUE 386). Loaded only when a student rides out to it. The same solid navy boards in brass as My Path (css/mypath.css), the same in
    light and dark. Every name starts with fw-. */
 .fw{--deep:#0B2150;--sky:#B9D3EE;--am:#F2B33D;--ink:#F8F6F0;--soft:#C6D6EC;--line:rgba(185,211,238,.26);--face:linear-gradient(180deg,#17357F,#0E2560);--foot:#0E2560;--gold:linear-gradient(180deg,#FFE7B0,#F2B33D 34%,#C27E1C 74%,#7C4A0B);--plate:#0A1B49;--edge:#2D4B92;--c:#F2B33D;--show:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;--out:cubic-bezier(.2,.8,.2,1);
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:max(16px,env(safe-area-inset-left,0px));--sr:max(16px,env(safe-area-inset-right,0px));--hd:58px;

@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 384): what js/fairMidway.js and js/fairGate.js are made of. One booth frame for every game (booth()), five canvas roofs to put on it, painted signs and
+/* Anchor Board (Dec 24 2026, QUEUE 386): what js/fairMidway.js and js/fairGate.js are made of. One booth frame for every game (booth()), five canvas roofs to put on it, painted signs and
    back walls, and small things: buoys, bottles, ducks, plush, balloons, carts, tables.
    A booth's own map: x along its counter (left to right as the player sees it), y up, z out toward the player; the counter's face is z = 0 and its back wall z = -d. */
 import * as G from "./shape3d.js?v=2";

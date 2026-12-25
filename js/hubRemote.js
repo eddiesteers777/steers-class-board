@@ -11,7 +11,7 @@ import { blueprintFor } from "./readiness.js?v=1";
 const ICON = { arc: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>', mp: '<path d="M9 21h6M10 21l.8-11h2.4l.8 11M10.5 10V6.5L12 4l1.5 2.5V10M4 7.5l3.4.9M20 7.5l-3.4.9"/>', wd: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>', pk: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6.2 5.8c3.4 3.4 3.4 9 0 12.4M17.8 5.8c-3.4 3.4-3.4 9 0 12.4"/>', fr: '<circle cx="12" cy="10.5" r="7.5"/><path d="M12 3v15M4.5 10.5h15M6.7 5.2l10.6 10.6M17.3 5.2 6.7 15.8M8.5 21 12 10.5 15.5 21M7 21h10"/>' };
 const DOORS = [["arc", "Arcade", "#F2B33D"], ["mp", "My Path", "#3FD6C8"], ["wd", "Wardrobe", "#A98BFF"], ["pk", "Harbor Park", "#46D08A"], ["fr", "Fair island", "#FF8A80"]];
 /** Is this door open to them? The park (Dec 24) is out past the Arcade, so it is closed whenever the Arcade is; a server from before it had a switch has it open.
-    The fair's island (Dec 24, QUEUE 384) is a zip line from the town, so it is closed with the Arcade too, and it starts closed for every class. */
+    The fair's island (Dec 24, QUEUE 386) is a zip line from the town, so it is closed with the Arcade too, and it starts closed for every class. */
 const openTo = (d, k) => (k === "pk" ? d.pk !== false && !!d.arc : k === "fr" ? d.fr === true && !!d.arc : !!d[k]);
 const LIVE = { notes: "Live notes are open", room: "A review game is open", arena: "A Live Arena game is open", game: "The class game is open" };
 const FOLD = "anchor-hub-card", EVERY = 30e3, WHO = 120e3;

@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 384): Castaway Greens, nine holes of mini golf on the fair island's east side, inside js/fairPlan.js ZONES.putt, entered from the west.
+/* Anchor Board (Dec 24 2026, QUEUE 386): Castaway Greens, nine holes of mini golf on the fair island's east side, inside js/fairPlan.js ZONES.putt, entered from the west.
    The makers and the exact outlines are in js/fairPuttParts.js; here is where everything stands, the ground and the water, the hut, the students and the cameras.
      HOLES  in playing order: { n, name, about, tee: [x, z], cup: [x, z], edge: [[x, z], ...] (the green's outline, rounded ends in few points), rail: (the same with every point), big }  all on the fair's map
      BANK   hole 4, 11 by 5 squares of 44: { o: [x, z] of (0, 0), u, ax, ay, tee, cup, box: [x0, y0, x1, y1] the low box in the way, path: the bank shot, all in squares }

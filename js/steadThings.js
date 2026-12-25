@@ -4,7 +4,7 @@
    student's hand. All the loose blocks are one draw however many there are, with the island's own pictures and light.
    makeThings(view) -> { loose(life, light, t), crack(box, k), hand(what), pose(...), stop() }
 ========================================== */
-import { tiles, CLOSE } from "./steadView.js?v=2";
+import { tiles, CLOSE, LIT } from "./steadView.js?v=3";
 import { BLOCKS, boxes, at, inside } from "./steadBlocks.js?v=2";
 import { ell, tube, merge, lathe, rgb, light as paler, TAU } from "./shape3d.js?v=2";
 
@@ -37,7 +37,7 @@ export function makeThings(V) {
         const g = cube(T), at3 = (n, k) => { const b = new T.InstancedBufferAttribute(new Float32Array(most * k), k); g.setAttribute(n, b); return b; }, bMin = at3("bMin", 3), bSize = at3("bSize", 3), tTop = at3("tTop", 2), tSide = at3("tSide", 2), tBot = at3("tBot", 2), li = at3("li", 4);
         const m = new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true,
             vertexShader: "attribute vec3 bMin,bSize;attribute vec2 tTop,tSide,tBot;attribute vec4 li;varying vec2 vUv;varying vec4 vL;varying float vD;uniform vec2 uSize;void main(){" + FACE + "vUv=(o+clamp(f,.004,.996)*" + tiles.px.toFixed(1) + ")/uSize;vec3 n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);float s=n.y>0.?mix(.62,1.,n.y):mix(.62,.5,-n.y);s+=max(0.,dot(n,normalize(vec3(.55,.2,.36))))*.24;vL=vec4(li.xyz,s*li.w);vec4 w=modelMatrix*instanceMatrix*vec4(q-.5,1.);vec4 e=viewMatrix*w;vD=-e.z;gl_Position=projectionMatrix*e;" + (close ? CLOSE : "") + "}",
-            fragmentShader: "uniform sampler2D uMap;uniform vec3 uSun,uSky,uFloor,uFog;uniform float uFar;varying vec2 vUv;varying vec4 vL;varying float vD;void main(){vec4 t=texture2D(uMap,vUv);if(t.a<.3)discard;t.rgb/=t.a;vec3 d=uSun*vL.x+uSky*vL.y+uFloor;float g=vL.z*vL.z;d+=vec3(1.18,.86,.52)*g*(1.-.62*clamp(dot(d,vec3(.34)),0.,1.));vec3 c=t.rgb*d*vL.w;float f=1.-exp(-vD*vD*uFar*uFar);gl_FragColor=vec4(mix(c,uFog,f),t.a>.85?1.:t.a);}" });
+            fragmentShader: LIT + "uniform sampler2D uMap;uniform vec3 uFog;uniform float uFar;varying vec2 vUv;varying vec4 vL;varying float vD;void main(){vec4 t=texture2D(uMap,vUv);if(t.a<.3)discard;t.rgb/=t.a;vec3 c=lit(t.rgb,.78,vL.x,vL.y,vL.z,vL.w);float f=1.-exp(-vD*vD*uFar*uFar);gl_FragColor=vec4(mix(c,uFog,f),t.a>.85?1.:t.a);}" });
         const o = new T.InstancedMesh(g, m, most); o.count = 0; o.frustumCulled = false; scene.add(o); let n = 0; const M = o.instanceMatrix.array;
         return { o, begin() { n = 0; },
             /** One block: its middle at x, y, z, turned by q round the middle, this big. l: [sun, sky, lantern]. */

@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 384): the kart track of Fairwinds, "Crosstide". One closed road that crosses over itself: from the start line past the pit, round the south sweeper, up a timber
+/* Anchor Board (Dec 24 2026, QUEUE 386): the kart track of Fairwinds, "Crosstide". One closed road that crosses over itself: from the start line past the pit, round the south sweeper, up a timber
    trestle and over a steel span (the start road runs under it), down to the north-east corner, along the top, a hairpin, two bends and back under the bridge. The karts are js/fairKartParts.js.
      TRACK  { at(t) -> [x, y, z] the middle of the road, dir(t) -> [dx, dz], length, half, along(d) -> t (d units past the start line, measured along the middle), start,
               up(t) how high above the ground, pitch(t) radians, place(t, a) -> [x, y, z] a units left of the middle (minus: right) }     t: 0 to 1 once round, in driving direction

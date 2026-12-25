@@ -20,7 +20,7 @@ const tall = (t, n) => (t.dig ? (n ? Math.abs(n) + (n < 0 ? " below 0" : " above
 
 /** The sheet in the sky. view: js/steadView.js. box: the board's picture, which the height labels sit on. */
 export function makeSheet(view, box) {
-    const { T } = view, all = new T.Group(), world = view.world({ w: W, h: H }), island = planIsland(20), G = { extra: {}, over: false, paused: () => false }, st = { ks: ["fn"], tk: [0, 1, 1], tn: 0, bd: 0, n: 99, of: 0 }, tags = el("div", "rttags");
+    const { T } = view, all = new T.Group(), world = view.world({ w: W, h: H }, { bare: true }), island = planIsland(20), G = { extra: {}, over: false, paused: () => false }, st = { ks: ["fn"], tk: [0, 1, 1], tn: 0, bd: 0, n: 99, of: 0 }, tags = el("div", "rttags");
     all.position.set(AT[0] - MID, AT[1] - GROUND, AT[2] - MID); view.scene.add(all); all.add(world.group); box.append(tags); const plain = (t, c, x) => el(t, c, x), bp = drafting({ U: { el, btn: (c, x) => el("button", c, x), mathEl: plain, RA: null, sfx() {} }, G, S: () => st, icon: () => el("i"), host: { a: null } }); bp.attach({ T, scene: all }); view.ren.outputColorSpace = T.SRGBColorSpace;   // as on a Chromebook, so the sheet is the same blue
     let key = "", t = null, laid = null, goal = [], drawn = -1, went = 0, cam = null, list = [], tops = 0;
     const put = (u, v, h) => (t.type === "pts" ? [MID + u, Y0 + h, MID - v] : [X0 + u, Y0 + h, Z0 - v]), mine = () => t.slots.filter((s) => s.h == null);
@@ -64,7 +64,7 @@ export function makeSheet(view, box) {
             bp.light(view.now); if (went < 1 && here) { went = Math.min(1, went + dt / UP_S); const n = Math.ceil(done0() * went); if (n !== drawn) lay(n); if (went >= 1) burst(); }
             for (const x of list) { const now = x.i < 0 ? x.h : (part(went >= 1 ? 1e6 : drawn)[x.i] || 0), [a, b, c] = put(x.s.u, x.s.v, Math.max(0, now)); v3.set(a + 0.5, b + 0.25, c + 0.5).add(all.position).project(view.cam); const s = "translate(-50%,-100%) translate(" + (((v3.x + 1) / 2) * box.clientWidth).toFixed(1) + "px," + (((1 - v3.y) / 2) * (box.querySelector("canvas").clientHeight || 1)).toFixed(1) + "px)"; if (x.at !== s) x.e.style.transform = x.at = s; const on = here && (x.i < 0 || went >= 1 || !!had[x.i]); if (x.on !== on) { x.on = on; x.e.classList.toggle("on", on); } }
         },
-        stop() { bp.stop(); world.stop(); view.scene.remove(all); tags.remove(); },
+        world, stop() { bp.stop(); world.stop(); view.scene.remove(all); tags.remove(); },
     };
     function burst() { const l = t.type === "tow" ? mine().map((s, i) => (goal[i] ? [s.u, s.v, Math.max(0, goal[i])] : null)).filter((x, i) => x && !had[i]) : goal; if (key.split("|")[4] !== "2") return; l.filter((_, i) => i % Math.ceil(l.length / 10) === 0).forEach(([u, v, h]) => { const [x, y, z] = put(u, v, h); view.burst(x + 0.5 + all.position.x, y + 0.7 + all.position.y, z + 0.5 + all.position.z, 5, [[1, 0.85, 0.4], [1, 1, 0.9], [0.55, 0.8, 1]], { up: 4, out: 1.6, life: 0.9 }); }); }
 }

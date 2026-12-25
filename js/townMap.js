@@ -97,7 +97,7 @@ export const TOWN = [
 ];
 ROOMS.town.stops.splice(0, 99, ...TOWN);   // js/hallStops.js stop("in"), stop("ferry") ... find them from now on
 
-/* ---------- the zip line to the fair's island (QUEUE 384), at the end of the seaside walk. Only in a town whose class has the fair (js/town3d.js you.fair): without it nothing below is used ---------- */
+/* ---------- the zip line to the fair's island (QUEUE 386), at the end of the seaside walk. Only in a town whose class has the fair (js/town3d.js you.fair): without it nothing below is used ---------- */
 /** The middle of its station on the ground, and the way it looks: at the fair. js/fairFar.js TOWNSTOP works these out; they stand here too, so a town without a fair loads nothing of it (tools/hub/town-map.test.mjs keeps them the same). */
 export const ZIPLINE = { x: 1272.218, z: 740.702, yaw: 55 };
 /** A place on the station's own map (js/fairRide.js: +z toward the fair, the tower at x 72, the deck you land on at x -72), on the town's; and a way to look, in degrees. */
