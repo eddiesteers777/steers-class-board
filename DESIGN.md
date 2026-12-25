@@ -156,6 +156,12 @@ simpler, one less thing.
 - **Vault Raid board pictures (Dec 21).** The Deep Dive sea, submarines, chest, vault and podium are finished 3D pictures in
   `art/raid`, made by `tools/raidart` (see its README). The board only moves them with CSS. Change the art there and pack it
   again; don't mix in drawn SVG pieces or live 3D during play.
+- **Student cards: Crest (Dec 25, Eddie: "C2 it is").** Every card a student reads is white (`#1D2126` text, `#5C646D` small text,
+  hairline `#DFE2E5`) with a band across the top in the place's own color (`--band`), a line drawing of the place in a ring
+  (`--pic`), and a fine line along the band. The main button is the band's color with white text; other buttons are white with a
+  hairline. Right turns the band green (`#1B6B47`) with a check. Set a new place's `--band` and `--pic` in `css/crest.css`; write
+  nothing else. White on a band must reach 4.5 to 1. Not for the arcade machines, the board or teacher pages. A card over a 3D
+  scene is `--cr-over`, not solid white: next to a big solid card Chrome can stop painting the scene.
 - **Student game modes (Dec 21).** Island Grab, Kraken, Reef Builder and Deep or Done share one frame: the scene fills the
   left, the clock and standings sit on the right, the news runs under the scene (`js/modeStage.js`, `css/modes.css`). The
   scene is kept between redraws and updated in place. Pictures are in `art/modes`, made by `tools/raidart/modes`. Scores
