@@ -10,26 +10,33 @@
    A student's part of it: { id, r: right answers, n: tries, g: the last game, at: the last save }. It only goes up.
    Practice: nothing here is a grade, and nothing reads it for one.
 ========================================== */
-import { DIVE_STDS } from "./diveStds.js?v=1";
+import { DIVE_STDS, BANK_STDS } from "./diveStds.js?v=1";
 
 const G = (g, l) => l.split(" ").map((n) => g + n);
-/** Standards with fresh questions (js/freshAll.js): what the nine games that ask any question can ask. */
+/** Standards with fresh questions (js/freshAll.js). */
 export const FRESH_STDS = [...G("7.", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 20 21 22"), ...G("8.", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 27 28 30"), ...G("Alg I.", "1 2 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20")];
+/** What the games that ask any question can ask: fresh ones, and the question bank's own problems where there are none (js/gameBank.js). */
+const ANY = [...FRESH_STDS, ...BANK_STDS];
+/** Do games ask this one from the question bank? Then a problem can come back, and a quiz can hold the same one. */
+export const fromBank = (std) => BANK_STDS.includes(std);
 /** Spot the Slip's (js/hubHunt.js SLIP_STDS). */
 const SLIPS = [...G("7.", "3 4 5 6 8 9"), ...G("8.", "3 4 5 6 9 11 14 16 25 28"), "Alg I.8", "Alg I.11"];
 
 /** Every game a student can play alone. t: its name. any: it works with nearly any standard. on: the standards it can ask; none: it never asks one standard (why, in a few words). d: one line for a student. */
 export const GAMES = {
-    climb: { t: "The Climb", any: true, on: FRESH_STDS, d: "Ten questions up a mountain" },
+    climb: { t: "The Climb", any: true, on: ANY, d: "Ten questions up a mountain" },
     depth: { t: "Depth Finder", any: true, on: DIVE_STDS, d: "Seven prompts, deeper each time" },
-    mast: { t: "Crow's Nest", any: true, on: FRESH_STDS, d: "Jump to the top of a tall ship" },
-    cove: { t: "Lighthouse Defense", any: true, on: FRESH_STDS, d: "Build defenses and pop balloons" },
-    stead: { t: "Cloudstead", any: true, on: FRESH_STDS, d: "Build your own sky island" },
-    glass: { t: "Harbor Glass", any: true, on: FRESH_STDS, d: "Draw a stained glass window" },
-    four: { t: "Four in a Row", any: true, on: FRESH_STDS, d: "Drop discs and line up four" },
-    chess: { t: "Chess", any: true, on: FRESH_STDS, d: "Right answers earn your moves" },
-    checkers: { t: "Checkers", any: true, on: FRESH_STDS, d: "Jump pieces and get crowned" },
-    eights: { t: "Crazy Eights", any: true, on: FRESH_STDS, d: "Be first out of cards" },
+    mast: { t: "Crow's Nest", any: true, on: ANY, d: "Jump to the top of a tall ship" },
+    cove: { t: "Lighthouse Defense", any: true, on: ANY, d: "Build defenses and pop balloons" },
+    stead: { t: "Cloudstead", any: true, on: ANY, d: "Build your own sky island" },
+    glass: { t: "Harbor Glass", any: true, on: ANY, d: "Draw a stained glass window" },
+    four: { t: "Four in a Row", any: true, on: ANY, d: "Drop discs and line up four" },
+    chess: { t: "Chess", any: true, on: ANY, d: "Right answers earn your moves" },
+    checkers: { t: "Checkers", any: true, on: ANY, d: "Jump pieces and get crowned" },
+    eights: { t: "Crazy Eights", any: true, on: ANY, d: "Be first out of cards" },
+    drop: { t: "Block Drop", any: true, on: ANY, d: "Right answers bring falling pieces" },
+    merge: { t: "Number Merge", any: true, on: ANY, d: "Right answers slide the tiles" },
+    grid: { t: "Safe Grid", any: true, on: ANY, d: "Right answers open safe squares" },
     slip: { t: "Spot the Slip", on: SLIPS, d: "Find the step that went wrong" },
     hoop: { t: "Shot Range", on: ["8.27", "8.28"], d: "Work out how far the shot is" },
     field: { t: "Set the Play", on: ["8.22", "8.23"], d: "Slide, flip and turn the play" },
@@ -41,9 +48,10 @@ export const GAMES = {
     key: { t: "Paint the Key", on: ["7.20", "7.22"], d: "Work out the paint for the court" },
     keeper: { t: "Read the Keeper", on: ["7.14", "7.15"], d: "Work out the chance, then kick" },
     bounce: { t: "Bounce Test", on: ["7.2"], d: "Find how much of the drop comes back" },
+    golf: { t: "Slope Golf", on: ["8.9"], d: "Type the slope and sink the putt" },
+    bridge: { t: "Balance Bridge", on: ["7.9", "8.11"], d: "Solve for x and cross the bridge" },
     coach: { t: "Coach's Map", on: ["7.17"], d: "Turn map inches into real feet" },
-    blitz: { t: "Fact Blitz", none: "facts, not a standard" }, signal: { t: "Signal Finder", none: "integers only" }, golf: { t: "Slope Golf", none: "slopes only" }, bridge: { t: "Balance Bridge", none: "equations only" },
-    drop: { t: "Block Drop", none: "a puzzle" }, merge: { t: "Number Merge", none: "a puzzle" }, grid: { t: "Safe Grid", none: "a puzzle" },
+    blitz: { t: "Fact Blitz", none: "facts, not a standard" }, signal: { t: "Signal Finder", none: "integers only" },
 };
 export const IDS = Object.keys(GAMES), GOALS = [10, 15, 20];
 /** A student to check in with: this many tries and under half of them right. */

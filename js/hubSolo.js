@@ -94,7 +94,7 @@ export function makeSolo(ctx, id) {
         words(best) { const s = stds(), all = [...s.now, ...s.old]; if (!all.length || (def.only && !all.some((x) => def.only.some((c) => String(x) === c || String(x).startsWith(c + " "))))) return null; return { tag: def.tag, d: def.d, best: best && best.bt ? def.unit(best.bt) : "" }; },
         card(best) { const w = me.words(best); return w && cabCard({ id, t: def.t, tag: w.tag, d: w.d, off: shutNow() ? "Closed" : "", note: shutNow() ? "Your teacher closed Harbor Park for now." : "", best: w.best ? "Best: " + w.best : "", open: () => show(null) }); },
         /** Fetch it ahead of time (a room is open), so nobody is still loading when the race starts. */
-        warm() { if (warmed) return; warmed = true; Promise.all([def.load(), import("./freshAll.js?v=4")]).catch(() => { warmed = false; }); (def.art || []).forEach((u) => { new Image().src = new URL("../" + u, import.meta.url).href; }); },
+        warm() { if (warmed) return; warmed = true; Promise.all([def.load(), import("./gameBank.js?v=1").then((m) => { const s = stds(); return m.bankFor(s.now, s.old); })]).catch(() => { warmed = false; }); (def.art || []).forEach((u) => { new Image().src = new URL("../" + u, import.meta.url).href; }); },
         race(at, net, done) { show({ at, net, done }); },
     };
     return me;

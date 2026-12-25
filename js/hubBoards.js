@@ -24,9 +24,16 @@
    arcadeApply), and the server keeps each board's best (bt; Number Merge sends its biggest tile as a power of 2, so
    2048 is 11). Each mode card shows that best, so it follows the student to any Chromebook.
 
+   Dec 25 (QUEUE 391, Game work): while a board counts for a student's game work it opens straight onto the standard their
+   teacher gave (practice "std"): the questions The Climb asks (js/gameBank.js, js/soloQs.js), typed with three tries or
+   picked with one, and how to do it after a miss. Those rounds keep each answer on its standard and go in every 5 answers.
+   A question got on a later try still earns its move; only first tries count, as for XP. The board itself is the same one.
+
    makeBoards(ctx) -> { open(board?), words(board), view(), active(), now(), busy(), stop(), saved() }
    ctx: { key (this browser's storage key), cls, lk(), redraw(), add(run), best(board) (saved + waiting: { b, hi, n, bt }),
-          xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
+          xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice),
+          aim(board) -> { s: standard, t: its topic, need: right answers still to go } or null, on(board, standard or "") (which
+          questions the board has now), tick(run) (the answers not handed in yet), cl() (their record by standard), home() }
 ========================================== */
 import * as A from "./arcadeCore.js?v=4";
 import { rowClear } from "./rowClear.js?v=1";
@@ -35,6 +42,9 @@ import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { GROUPS, shortName } from "./hubBlitz.js?v=13";
+import { math, typeNum, numKeys, typedBox, choiceList, keyFor, today } from "./hubClimb.js?v=29";
+import { climbRight, readNum } from "./climbCore.js?v=2";
+import { makeQs } from "./soloQs.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -72,7 +82,7 @@ export const MODES = [
     { m: "grid", t: "Safe Grid", d: "Each right answer opens a square. A number counts the mines touching it. You never have to guess.", perk: "Right on the 1st try: a Safe Probe, save up to 3" },
 ];
 /** 5 XP a right answer for the two games, 1 for a fact (the Fact Blitz rate). */
-export const gameRate = (p) => p === "golf" || p === "bridge";
+export const gameRate = (p) => p === "golf" || p === "bridge" || p === "std";
 const practiceName = (p) => (GAMES.find((x) => x.p === p) || {}).t || shortName(p);
 /* Slope Golf's typed slope (Dec 19, Eddie: "Just 1"): the box that shows what they typed, and the pad. Used here and by
    the Arcade's own Slope Golf (js/hubArcade.js), so both look and work the same. */
@@ -139,7 +149,7 @@ export function makeBoards(ctx) {
     const R = el("section", "ar-game ar-bd");   // one root, kept across redraws, so the board and Buddy's moves stay put
     const buddyEl = el("div", "bd-buddy"), bubbleEl = el("div", "bd-bubble");
     bubbleEl.setAttribute("aria-live", "polite");
-    let B = null, P = null, bubbleT = 0, overT = 0, sure = "", fallT = 0, fallKey = "", slideT = 0, slideKey = "", slideLeft = 0, slideAll = 1, slideAt = 0;
+    let B = null, P = null, Q = null, bubbleT = 0, overT = 0, sure = "", fallT = 0, fallKey = "", slideT = 0, slideKey = "", slideLeft = 0, slideAll = 1, slideAt = 0;
 
     /* ---------- what they picked, what is kept ---------- */
     function pickOf() {
@@ -158,41 +168,54 @@ export function makeBoards(ctx) {
         if (m === "grid" && !(typeof b.c === "string" && b.c.length === b.w * b.h)) return null;
         if (m === "grid") b = AB.gridFair(b);   // a board from before Dec 23 that would need a guess starts fresh; its totals stay
         const run = s.run && typeof s.run === "object" ? s.run : null;
-        return { b, n: Math.max(0, +s.n || 0), seed: +s.seed || b.s, p: okPractice(s.p) ? s.p : "", run, qt: s.qt && typeof s.qt === "object" ? s.qt : null, xp: +s.xp || 0 };
+        return { b, n: Math.max(0, +s.n || 0), seed: +s.seed || b.s, p: s.p === "std" || okPractice(s.p) ? s.p : "", run, qt: s.qt && typeof s.qt === "object" ? s.qt : null, xp: +s.xp || 0 };
     }
     function persist() {
         if (!B || B.step !== "play") return;
         const q = B.q, qt = q && q.k !== "wait" && q.st === "ask" && q.tries ? { i: q.i, tries: q.tries } : null;
         ls.set(saveKey(B.m), { v: 1, b: B.b, n: B.n, seed: B.seed, p: B.p, run: B.run, qt, xp: B.xp });
     }
-    const blankRun = () => ({ n: 0, r: 0, hi: 0, st: 0, cur: 0 });
-    const roundOf = (run, m, p, b) => ({ g: m, p, n: run.n, r: run.r, st: run.st, hi: run.hi, bt: btHere(b) });
+    const blankRun = (std) => ({ n: 0, r: 0, hi: 0, st: 0, cur: 0, ...(std && { std, q: [] }) });   // std: q is each answer, [standard, level, 1 or 0]
+    const roundOf = (run, m, p, b) => ({ g: m, p, n: run.n, r: run.r, st: run.st, hi: run.hi, bt: btHere(b), ...(p === "std" && { q: (Array.isArray(run.q) ? run.q : []).slice(0, 10) }) });
+    /** Is this stretch ready to go in? 12 questions; on game work 5, or the last right answer they need. */
+    const stretchDone = () => { if (B.p !== "std") return B.run.n >= STRETCH; const a = ctx.aim(B.m); return B.run.n >= (a ? 5 : 10) || !!(a && a.need > 0 && B.run.r >= a.need); };
     /** The questions since the last round become one Arcade round (every 12, and when they leave). */
     function closeRun() {
         if (!B || B.step !== "play" || !B.run.n) return;
-        ctx.add(roundOf(B.run, B.m, B.p, B.b)); B.run = blankRun(); persist();
+        const run = B.run; B.run = blankRun(B.std); persist(); ctx.add(roundOf(run, B.m, B.p, B.b));
     }
 
     /* ---------- starting ---------- */
-    function begin(fresh) {
-        const m = P.m, p = P.p, k = fresh ? null : kept(m);
+    /** Their teacher's standard on this board: fetch its questions, then straight in. */
+    async function openStd(m, std) {
+        const me = B = { step: "load", m, std }; Cel.play("tap"); render(); let bank = null;
+        try { bank = await (await import("./gameBank.js?v=1")).bankFor([std], []); } catch (e) { bank = null; } if (B !== me) return;
+        Q = bank && makeQs({ now: [std], old: [], cl: ctx.cl(), bank, seed: Math.floor(Math.random() * 2147483646) + 1, n: 1 }); if (!Q) { me.fail = true; render(); return; }
+        Q.used = false; begin(false, m, std);
+    }
+    function begin(fresh, stdBoard, std) {
+        const m = stdBoard || P.m, p = std ? "std" : P.p, k = fresh ? null : kept(m), same = !!(k && k.p === p && (!std || (k.run && k.run.std === std && Array.isArray(k.run.q))));
         bubbleEl.classList.remove("on"); clearTimeout(overT); sure = "";
         buddyEl.innerHTML = Buddy.svg(ctx.lk(), { size: 110 });
-        if (k && k.run && k.run.n && k.p && k.p !== p) ctx.add(roundOf(k.run, m, k.p, k.b));   // last time's questions were a different practice
+        if (k && k.run && k.run.n && k.p && !same) ctx.add(roundOf(k.run, m, k.p, k.b));   // last time's questions were a different practice
         const seed = k ? k.seed : (Date.now() % 2147483646) || 7;
-        B = { step: "play", m, p, seed, b: k ? k.b : AB.newBoard(m, seed), n: k ? k.n : 0, run: k && k.run && k.p === p ? Object.assign(blankRun(), k.run) : blankRun(),
+        B = { step: "play", m, p, std: std || "", seed, b: k ? k.b : AB.newBoard(m, seed), n: k ? k.n : 0, run: k && k.run && same ? Object.assign(blankRun(std), k.run) : blankRun(std),
             xp: k ? k.xp : 0, flag: false, cursor: 27, over: null, q: null, deck: null };
+        if (ctx.on) { ctx.on(m, B.std); if (std) ctx.tick(roundOf(B.run, m, p, B.b)); }
         B.q = waiting() ? { k: "wait", st: "move", i: B.n } : newQ();
-        if (k && k.qt && k.qt.i === B.q.i && B.q.k !== "wait") B.q.tries = Math.min(A.TRIES - 1, +k.qt.tries || 0);   // a reload does not reset the tries
+        if (!std && k && k.qt && k.qt.i === B.q.i && B.q.k !== "wait") B.q.tries = Math.min(A.TRIES - 1, +k.qt.tries || 0);   // a reload does not reset the tries
         persist(); Cel.play("tap"); render(); window.scrollTo(0, 0);
     }
     /** Classic: the game as it plays now (Slope Golf, Balance Bridge or a Fact Blitz run). */
     function classic() { const p = P.p; B = null; ctx.classic(p); }
+    /** Out of the board: from game work back where they came from; otherwise to the picker. */
+    function away() { closeRun(); persist(); clearTimeout(overT); B = null; ctx.redraw(); window.scrollTo(0, 0); }
     function toPicker() { closeRun(); persist(); clearTimeout(overT); B = { step: "pick" }; render(); window.scrollTo(0, 0); }
 
     /* ---------- questions (the real Arcade and Fact Blitz rules) ---------- */
     function newQ() {
         const i = B.n, rand = A.rng(B.seed + i * 7919);
+        if (B.p === "std") { if (Q.used) Q.next(0); Q.used = true; return { k: "std", i, item: Q.item(0), tries: 0, st: "ask", typed: "", pick: "", msg: null }; }
         if (B.p === "golf") return { k: "golf", i, item: A.golfHole(i % A.ROUND, rand), tries: 0, st: "ask", typed: "", msg: null, shot: null };
         if (B.p === "bridge") return { k: "bridge", i, item: A.bridgeEq(i % A.ROUND, rand), tries: 0, st: "ask", typed: "", msg: null };
         if (!B.deck) B.deck = F.deck(B.p, 12, B.seed, 200);
@@ -207,6 +230,7 @@ export function makeBoards(ctx) {
     function type(k) {
         const q = B.q; if (!q || q.st !== "ask" || q.k === "wait") return;
         if (q.k === "golf") { q.typed = A.typeSlope(q.typed, k); q.shot = null; Cel.play("tap"); renderQ(); return; }   // Dec 19: the slope is typed
+        if (q.k === "std") { if (!q.item.how.typed) return; const t = typeNum(q.typed, k); if (t !== q.typed) { q.typed = t; Cel.play("tap"); renderQ(); } return; }
         if (k === "/") return;
         let v = q.typed;
         if (k === "del") v = v.slice(0, -1);
@@ -217,7 +241,10 @@ export function makeBoards(ctx) {
     function check() {
         const q = B.q; if (!q || q.st !== "ask" || q.k === "wait") return;
         let ok = false, lines = [], head = "Not yet, try again";
-        if (q.k === "fact") {
+        if (q.k === "std") {
+            if (!ready(q)) return; ok = climbRight(q.item, q.item.how.typed ? q.typed : q.pick);
+            if (!ok) { lines = ["You typed " + minus(q.typed.trim()) + "."]; if (q.tries === 1 && q.item.st && q.item.st.length > 1) q.hint = q.item.st[0]; }   // before the last try: the first step
+        } else if (q.k === "fact") {
             if (!/\d/.test(q.typed)) return;
             ok = F.isRight(q.item, q.typed);
             if (!ok) lines = ["You typed " + minus(q.typed) + "."];
@@ -238,12 +265,16 @@ export function makeBoards(ctx) {
         }
         q.tries++;
         if (ok) return gotIt(q, lines);
-        if (q.tries >= A.TRIES) return showAnswer(q);
+        if (q.tries >= triesOf(q)) return showAnswer(q);
         Cel.play("miss");
         q.typed = "";   // Dec 19: a missed Slope Golf shot stays drawn; the next slope is typed fresh
-        lines.push("Try " + (q.tries + 1) + " of " + A.TRIES + ".");
+        lines.push("Try " + (q.tries + 1) + " of " + triesOf(q) + ".");
         q.msg = { tone: "miss", head, lines }; persist(); renderQ();
     }
+    const triesOf = (q) => (q.k === "std" && !q.item.how.typed ? 1 : A.TRIES);   // a pick from four gets one try, as in Depth Finder
+    const ready = (q) => (q.item.how.typed ? !!readNum(q.typed) : !!q.pick);
+    /** Game work: this answer on its standard, in the stretch and on their count. */
+    function mark(ok) { if (B.p !== "std") return; const x = Q.mark(0, ok, today()); if (x) B.run.q.push(x); ctx.tick(roundOf(B.run, B.m, B.p, B.b)); }
     /** Right: one move (and the perk on the 1st try), XP on the 1st try. */
     function gotIt(q, lines) {
         const first = q.tries === 1, rate5 = gameRate(B.p), r0 = B.run.r;
@@ -252,14 +283,14 @@ export function makeBoards(ctx) {
             const xpAt = (r) => ctx.xpFor(rate5 ? r : 0, rate5 ? 0 : r, B.p);
             xp = Math.max(0, xpAt(r0 + 1) - xpAt(r0)); B.xp += xp;
             B.run.r++; B.run.cur++; B.run.st = Math.max(B.run.st, B.run.cur);
-        } else B.run.cur = 0;
-        B.run.n++; B.run.hi++; B.n = q.i + 1;
+        } else { B.run.cur = 0; if (B.p === "std" && ctx.aim(B.m)) lines = lines.concat("Only first tries count toward your " + ctx.aim(B.m).n + ".") ; }
+        B.run.n++; B.run.hi++; B.n = q.i + 1; mark(first);
         q.st = "move"; q.xp = xp;
         q.msg = { tone: "good", head: B.m === "drop" ? (first ? "Right on the first try! Here comes your piece." : "Right! Here comes your piece.") : B.m === "merge" ? (first ? "Right on the first try! You earned " + AB.PER_RIGHT.merge + " slides and an Undo." : "Right! You earned " + AB.PER_RIGHT.merge + " slides.") : first ? "Right on the first try! You earned a move and a perk." : "Right! You earned a move.", lines };
         const prev = B.b; B.b = AB.earn(B.b, first); B.fx = true; after(prev);
         Cel.play("in");
         say(B.m === "drop" ? "Here it comes!" : first ? (B.m === "merge" ? "Undo saved!" : "Safe Probe saved!") : B.m === "merge" ? "Nice! Slide away." : "Nice! Your move.", "cheer");
-        if (B.run.n >= STRETCH) closeRun();
+        if (stretchDone()) closeRun();
         persist();
         if (!waiting()) q.st = "shown";   // no move came of it (cannot happen today): never leave them stuck without a Next
         render();
@@ -267,12 +298,13 @@ export function makeBoards(ctx) {
     }
     function showAnswer(q) {
         Cel.play("miss");
-        B.run.cur = 0; B.run.n++; B.n = q.i + 1;
-        q.st = "shown";
-        if (q.k === "fact") q.msg = { tone: "show", head: "The answer is " + minus(F.answerOf(q.item)) + ".", lines: [(B.m === "merge" ? "No slides this time." : "No move this time.") + " The next one is yours."] };
+        B.run.cur = 0; B.run.n++; B.n = q.i + 1; mark(false);
+        q.st = "shown"; q.hint = "";
+        if (q.k === "std") q.msg = { tone: "show", head: q.item.st && q.item.st.length ? "Not yet. Here's how:" : "Not yet.", steps: q.item.st || [], a: q.item.a, lines: [B.m === "merge" ? "No slides this time." : "No move this time."] };
+        else if (q.k === "fact") q.msg = { tone: "show", head: "The answer is " + minus(F.answerOf(q.item)) + ".", lines: [(B.m === "merge" ? "No slides this time." : "No move this time.") + " The next one is yours."] };
         else if (q.k === "bridge") { const t = A.bridgeTry(q.item, q.item.x); q.msg = { tone: "show", head: "x = " + minus(q.item.x) + ". Here's how it balances:", lines: A.bridgeSteps(q.item).concat(["Both sides are " + minus(t.left) + ". " + (B.m === "merge" ? "No slides this time." : "No move this time.")]) }; }
         else { const a = A.golfAnswer(q.item); q.shot = { ok: true, rise: a.rise, run: a.run, shown: true }; q.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + "/" + a.dx + (a.dx !== a.run ? " = " + minus(a.rise) + "/" + a.run : "") + ".", B.m === "merge" ? "No slides this time." : "No move this time."] }; }
-        if (B.run.n >= STRETCH) closeRun();
+        if (stretchDone()) closeRun();
         persist(); render();
     }
 
@@ -396,7 +428,7 @@ export function makeBoards(ctx) {
     function view() {
         if (!B) return null;
         R.replaceChildren();
-        if (B.step === "pick") pickView(); else { playView(); B.fx = false; }
+        if (B.step === "pick") pickView(); else if (B.step === "load") loadView(); else { playView(); B.fx = false; }
         setTimeout(() => { keepFall(); keepSlide(); }, 0);   // R is on the page by then
         return R;
     }
@@ -409,6 +441,14 @@ export function makeBoards(ctx) {
         const snd = btn("ar-gsnd", null, () => { Cel.setSound(!Cel.soundOn()); Cel.play("tap"); render(); });
         snd.append(icon(Cel.soundOn() ? "on" : "off")); snd.setAttribute("aria-label", Cel.soundOn() ? "Sound on. Tap to turn it off" : "Sound off. Tap to turn it on");
         b.append(snd); return b;
+    }
+
+    const homeWord = () => (ctx.home && ctx.home(B.m) ? "My games" : "Arcade"), homeSay = () => "Back to " + ((ctx.home && ctx.home(B.m)) || "the Arcade");
+    /* fetching the standard's questions */
+    function loadView() {
+        R.className = "ar-game ar-bd"; const info = MODES.find((x) => x.m === B.m), c = el("div", "bd-q cl-wait"), m = B.m, s = B.std, out = () => { B = null; ctx.redraw(); }; c.setAttribute("role", "status");
+        c.append(el("h3", null, B.fail ? "The questions didn't load" : "Getting your questions…")); if (B.fail) c.append(el("p", "bd-ask", "Check the wifi and try again."), btn("pbtn go ar-act", "Try again", () => openStd(m, s)));
+        R.append(bar(homeWord(), homeSay(), out, info.t, s), c);
     }
 
     /* the picker: what to practise, how to play */
@@ -453,6 +493,7 @@ export function makeBoards(ctx) {
 
         const go = el("div", "bd-go"), p = el("p"), info = MODES.find((x) => x.m === P.m), k = P.m !== "classic" && kept(P.m);
         if (P.m === "classic") p.append("Classic: ", el("b", null, gameRate(P.p) ? practiceName(P.p) : "Fact Blitz, " + practiceName(P.p)), gameRate(P.p) ? ", a round of 9." : ", a one-minute run.");
+        else if (ctx.aim && ctx.aim(P.m)) p.append(el("b", null, info.t), " is in your game work, so it asks ", el("b", null, ctx.aim(P.m).s), k ? ". Your board is waiting." : ".");
         else p.append(el("b", null, info.t), " with ", el("b", null, practiceName(P.p)), k ? ". Your board is waiting." : ".");
         const bt = el("div", "bd-gobtns");
         if (k) {
@@ -460,7 +501,7 @@ export function makeBoards(ctx) {
             if (sure === P.m) f.classList.add("sure");
             bt.append(f);
         }
-        const play = btn("ar-play bd-playbtn", null, () => (P.m === "classic" ? classic() : begin(false)));
+        const play = btn("ar-play bd-playbtn", null, () => { const a = P.m !== "classic" && ctx.aim ? ctx.aim(P.m) : null; if (P.m === "classic") classic(); else if (a) openStd(P.m, a.s); else begin(false); });
         play.append(icon("play"), el("span", null, P.m === "classic" ? "Play Classic" : k ? "Keep playing" : "Play"));
         bt.append(play); go.append(p, bt); wrap.append(go);
         R.append(wrap);
@@ -470,7 +511,7 @@ export function makeBoards(ctx) {
     function playView() {
         R.className = "ar-game ar-bd bd-" + B.m;
         const info = MODES.find((x) => x.m === B.m);
-        R.append(bar("Boards", "Back to the board games", toPicker, info.t, practiceName(B.p) + (B.q.k === "wait" ? "" : " · Question " + (B.q.i + 1)), SCORE[B.m](B.b)));
+        R.append(bar(B.std ? homeWord() : "Boards", B.std ? homeSay() : "Back to the board games", B.std ? away : toPicker, info.t, (B.std || practiceName(B.p)) + (B.q.k === "wait" ? "" : " · Question " + (B.q.i + 1)), SCORE[B.m](B.b)));
         const stage = el("div", "bd-stage"); stage.append(qCard(), boardCard()); R.append(stage);
     }
     function qCard() {
@@ -480,11 +521,15 @@ export function makeBoards(ctx) {
             c.append(turnLine()); return c;
         }
         const head = el("div", "bd-qhead"), dots = el("span", "bd-dots");
-        for (let k = 0; k < A.TRIES; k++) dots.append(el("i", k < q.tries && !(q.st === "move" && k === q.tries - 1) ? "used" : ""));
-        dots.setAttribute("aria-label", q.st === "ask" ? "Try " + (q.tries + 1) + " of " + A.TRIES : q.tries + (q.tries === 1 ? " try" : " tries"));
+        const most = triesOf(q); for (let k = 0; k < most; k++) dots.append(el("i", k < q.tries && !(q.st === "move" && k === q.tries - 1) ? "used" : ""));
+        dots.setAttribute("aria-label", q.st === "ask" ? "Try " + (q.tries + 1) + " of " + most : q.tries + (q.tries === 1 ? " try" : " tries"));
         head.append(el("span", null, "Question " + (q.i + 1)), dots); c.append(head);
         const asking = q.st === "ask";
-        if (q.k === "fact") {
+        if (q.k === "std") {
+            const it = q.item, how = it.how.typed; c.classList.add("bd-std"); c.append(math("div", "cl-text", it.q));
+            c.append(how ? typedBox(it, asking || q.st === "shown" ? q.typed : it.a.replace(/^[xykn] = /, "").replace("§", "").replace(it.how.unit, ""), asking ? null : q.st === "move") : choiceList(it, q.pick, asking, (x) => { if (q.st === "ask") { q.pick = x; renderQ(); } }));
+            if (asking) { const w = el("div", "bd-padwrap"), go = btn("pbtn go ar-act bd-check", "Check", check); go.disabled = !ready(q); go.setAttribute("aria-label", "Check (Enter)"); if (how) w.append(numKeys(type)); w.append(go); c.append(w); }
+        } else if (q.k === "fact") {
             const f = F.showFact(q.item), pr = el("div", "bd-prompt" + (f.length > 14 ? " xlong" : f.length > 8 ? " long" : ""));
             pr.append(el("span", "bd-f", minus(f)), el("span", "bd-eqs", "="), el("span", "bd-ans" + (asking ? "" : " done"), asking ? (q.typed === "" ? "?" : minus(q.typed)) : minus(F.answerOf(q.item))));
             c.append(pr);
@@ -506,7 +551,9 @@ export function makeBoards(ctx) {
         if (q.msg) {
             const m = el("div", "ar-msg " + q.msg.tone); m.setAttribute("role", "status");
             const hd = el("b", null, q.msg.head); if (q.st === "move" && q.xp) hd.append(el("span", "bd-xp", "+" + q.xp + " XP"));
-            m.append(hd); q.msg.lines.forEach((l) => m.append(el("span", null, l)));
+            m.append(hd); if (q.msg.steps && q.msg.steps.length) { const ol = el("ol", "cl-steps"); q.msg.steps.forEach((s) => ol.append(math("li", null, s))); m.append(ol); }
+            if (q.msg.a) { const an = el("span", "cl-was"); an.append("The answer is ", math("b", null, q.msg.a), "."); m.append(an); }
+            q.msg.lines.forEach((l) => m.append(el("span", null, l))); if (q.hint && q.st === "ask") { const h = el("span", "bd-hint"); h.append("Start here: ", math("span", null, q.hint)); m.append(h); }
             c.append(m);
         }
         if (q.st === "move") c.append(turnLine());
@@ -705,7 +752,9 @@ export function makeBoards(ctx) {
         if (document.querySelector(".cel")) return;   // a celebration card is open over the game
         if (ev.repeat && (ev.key === " " || ev.key === "Enter")) { ev.preventDefault(); return; }   // Dec 21: a held Space drops one piece, not the next one too
         const k = ev.key, lk = k.length === 1 ? k.toLowerCase() : k, q = B.q, hit = (fn) => { ev.preventDefault(); fn(); };
-        if (q.st === "ask" && q.k !== "wait") {
+        if (q.st === "ask" && q.k === "std") {
+            if (k === "Enter") return hit(check); const x = keyFor(q.item, k); if (x) return hit(() => { if (x.pick != null) { q.pick = x.pick; renderQ(); } else type(x); });
+        } else if (q.st === "ask" && q.k !== "wait") {
             if (k === "/" && q.k === "golf") return hit(() => type("/"));
             if (/^[0-9]$/.test(k)) return hit(() => type(k));
             if (k === "-") return hit(() => type("±"));
@@ -734,13 +783,15 @@ export function makeBoards(ctx) {
 
     return {
         /** From the Arcade's lobby: the picker. m: with that board already picked (Dec 22: its own machine in the Arcade Hall, js/hallPage.js). */
-        open(m) { P = pickOf(); if (m && MODES.some((x) => x.m === m)) { P.m = m; keepPick(); } sure = ""; B = { step: "pick" }; Cel.play("tap"); ctx.redraw(); },
+        open(m) { const a = m && ctx.aim ? ctx.aim(m) : null; P = pickOf(); sure = ""; if (a) { P.m = m; openStd(m, a.s); return; } if (m && MODES.some((x) => x.m === m)) { P.m = m; keepPick(); } sure = ""; B = { step: "pick" }; Cel.play("tap"); ctx.redraw(); },
         view,
         active: () => !!B,
         /** Which board: the one being played, or the one picked. */
         now: () => (B && B.m) || P.m,
+        /** The board being played, "" on the picker. */
+        playing: () => (B && B.step !== "pick" ? B.m : ""),
         /** In the middle of something (a question with a try used, a move to make, a board flash): no save just now. */
-        busy: () => !!(B && B.step === "play" && (B.over || waiting() || (B.q.st === "ask" && (B.q.tries || B.q.typed)))),
+        busy: () => !!(B && B.step === "play" && (B.over || waiting() || (B.q.st === "ask" && (B.q.tries || B.q.typed || B.q.pick)))),
         /** Leaving the Arcade or the page: the questions since the last round count, and the board is kept. */
         stop() { if (B && B.step === "play") { closeRun(); persist(); } clearTimeout(overT); if (clr) clr.stop(); B = null; keepFall(); keepSlide(); },
         /** One board in words, for its machine in the Arcade Hall: what it is, the board waiting for them, their best, what they last practised. */

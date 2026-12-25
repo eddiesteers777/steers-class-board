@@ -179,7 +179,7 @@ export function makeArcade(ctx) {
     const worthSaving = () => {
         if (keptFb().length) return true;
         const runs = keptRuns().filter(sendable); if (!runs.length) return false;
-        if (runs.some((r) => LOGGED.includes(r.g))) return true;   // Dec 22: results by standard, with or without XP
+        if (runs.some((r) => LOGGED.includes(r.g) || Array.isArray(r.q))) return true;   // Dec 22: results by standard, with or without XP
         const u = usedToday(), xp = A.arcadeXp(gameRights(runs), factRights(runs), u.full, u.slow).xp;
         return xp > 0 || SENDS.some((g) => { const s = (ar().g || {})[g] || {}; return runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0) || (+r.bt || 0) > (+s.bt || 0))); });
     };
@@ -218,9 +218,11 @@ export function makeArcade(ctx) {
     /* Dec 17: the board games. A round of 12 questions goes in the same waiting list as Slope Golf's rounds. */
     const boards = makeBoards({ key: ctx.key, cls: ctx.cls, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun, best: (m) => best(m),
         xpFor: (gr, fr, p) => { const [g, b] = pendRights(); return xpFor(g + gr, b + A.factXp(fr, cold(p))).xp - xpFor(g, b).xp; },
-        classic: (p) => { if (p === "golf" || p === "bridge") startGame(p); else blitz.open(p); } });
+        classic: (p) => { if (p === "golf" || p === "bridge") startGame(p); else blitz.open(p); },
+        /* Dec 25 (QUEUE 391): a board in their game work asks the standard their teacher gave */
+        aim: (m) => (aim(m) ? { s: gwWork().s, n: gwWork().n, need: gwNeed(m) } : null), on: (m, s) => { asks = { id: m, s }; bar(); }, tick: (run) => { live = run.n ? run : null; bar(); }, cl: () => climbNow().cl, home: (m) => (gwPlay === m ? "my games" : "") });
     /* Dec 22: The Climb. Its record by standard (cl) and height (ar.g.climb.ft) come from the server; climbs still waiting to save are added on. */
-    const climbNow = () => keptRuns().filter((r) => LOGGED.includes(r.g) && Array.isArray(r.q)).reduce((t, r) => { const x = climbApply(t.cl, r.q, today()); return { cl: x.cl, ft: t.ft + (r.g === "climb" ? x.ft : 0) }; }, { cl: (ctx.me() || {}).cl || {}, ft: +((ar().g || {}).climb || {}).ft || 0 });
+    const climbNow = () => keptRuns().filter((r) => Array.isArray(r.q)).reduce((t, r) => { const x = climbApply(t.cl, r.q, today()); return { cl: x.cl, ft: t.ft + (r.g === "climb" ? x.ft : 0) }; }, { cl: (ctx.me() || {}).cl || {}, ft: +((ar().g || {}).climb || {}).ft || 0 });
     const stdCtx = { key: ctx.key, lk: ctx.lk, noPark: ctx.noPark, noFair: ctx.noFair, redraw: () => ctx.redraw(), add: addRun, cl: () => climbNow().cl, ft: () => climbNow().ft, stds: () => (B.data && !B.data.off ? B.data.climb : null),
         /* Depth Finder (Dec 22, round 2): their best on each standard, dives waiting to save included, and the dive their teacher gave the class ({ std, done }: a full one since then). */
         dives: () => { const by = {}, had = ((ar().g || {}).depth || {}).by || {}; Object.keys(had).forEach((s) => { by[s] = +had[s].ft || 0; }); keptRuns().forEach((r) => { if (r.g === "depth" && r.std) by[r.std] = Math.max(by[r.std] || 0, +r.ft || 0); }); return by; },
@@ -234,9 +236,10 @@ export function makeArcade(ctx) {
     const onIt = (id, w) => w.gs.includes(id) || (gwPlay === id && Work.fits(id, w.s));   // one their teacher just unticked still counts until they leave it
     /** The games that count for this student right now: none once they have finished, or outside school hours. */
     const counting = () => { const x = gwNow(); return x && !x.done && !(ctx.closed && ctx.closed()) ? { gs: x.w.gs, r: x.r, n: x.w.n } : null; }, rightSoFar = (c) => c.r + " of " + c.n + " right";
+    const gwNeed = (id) => { const x = gwNow(); return aim(id) && !x.done ? x.w.n - x.r : 0; };   // right answers still to go
     const aim = (id) => { const x = gwNow(); return !!x && onIt(id, x.w) && (!x.done || gwPlay === id); };
     /* The bar over a game that counts (js/gameWorkBar.js). live: the answers in the game on now that it hasn't handed in yet. They show on the bar and count nowhere else until they are handed in. */
-    let live = null; const nowOn = () => (climb.active() ? "climb" : slip.active() ? "slip" : depth.active() ? "depth" : (soloOn() || {}).id || "");
+    let live = null; const nowOn = () => (climb.active() ? "climb" : slip.active() ? "slip" : depth.active() ? "depth" : boards.playing() || (G && G.g) || (soloOn() || {}).id || "");
     /* asks: { id, s }, the standard the round that is on really asks ("" for the usual mix), noted when its questions are picked. The bar never names another one: their teacher can change the standard while a game is on, and a game played again after they finish is back to the mix. */
     let asks = null;
     function bar() {
@@ -245,7 +248,7 @@ export function makeArcade(ctx) {
         const r = x.r + (live ? Work.tally(x.w, [Object.assign({}, live, { w: x.w.id })]).r : 0); gameBar({ s: x.w.s, t: ctx.topic ? ctx.topic(x.w.s) : "", r, n: x.w.n, save: !x.done });
     }
     const aimCtx = (id) => Object.assign({}, stdCtx, { tick: (run) => { live = run; bar(); }, mix: stdCtx.stds, stds: (start, only) => { const on = aim(id); if (start) { asks = { id, s: only || (on ? gwWork().s : "") }; bar(); } return on ? { now: [gwWork().s], old: [] } : stdCtx.stds(); }, given: () => (id === "depth" && aim(id) ? { std: gwWork().s, done: false } : stdCtx.given()),
-        noPark: () => !aim(id) && !!(ctx.noPark && ctx.noPark()), noFair: () => !aim(id) && !!(ctx.noFair && ctx.noFair()), one: () => !!aim(id), hand: () => (aim(id) ? 5 : 10), need: () => { const x = gwNow(); return aim(id) && !x.done ? x.w.n - x.r : 0; }, home: () => (gwPlay === id ? "my games" : SOLO[id] && SOLO[id].fair && !atFair ? "the Arcade" : "") });
+        noPark: () => !aim(id) && !!(ctx.noPark && ctx.noPark()), noFair: () => !aim(id) && !!(ctx.noFair && ctx.noFair()), one: () => !!aim(id), hand: () => (aim(id) ? 5 : 10), need: () => gwNeed(id), home: () => (gwPlay === id ? "my games" : SOLO[id] && SOLO[id].fair && !atFair ? "the Arcade" : "") });
     const climb = makeClimb(aimCtx("climb")), signal = makeHunt(stdCtx, "signal"), slip = makeHunt(aimCtx("slip"), "slip"), depth = makeDepth(aimCtx("depth"));
     const solos = Object.fromEntries(Object.keys(SOLO).map((id) => [id, makeSolo(Object.assign({ nm: ctx.nm }, aimCtx(id)), id)]));
     /* Dec 18: rooms students start themselves (js/hubRooms.js); only where the page can reach the server's room calls */
@@ -382,7 +385,7 @@ export function makeArcade(ctx) {
                 const s = solos[id], w = s.words(best(id)), park = !!s.def.park; if (park && s.closed()) return { tag: "Harbor Park", d: "Your teacher closed Harbor Park for now. It opens again when they say.", facts: [], go: [] }; if (park && !w) return { tag: "Harbor Park", d: s.def.d + " It opens when your class gets to its math.", facts: [], go: [] };   // its stand is out there for every class (js/parkMap.js PLAY)
                 return { tag: w ? w.tag : "", d: w ? w.d : "", facts: [["Your best", (w && w.best) || "New"]], go: [[s.def.table ? "Play the computer" : "Play", () => s.open()]].concat(rooms && s.def.race ? [[s.def.table ? "Play a classmate" : "Race a classmate", () => rooms.open("make", id)]] : []) };   // Dec 23
             }
-            const w = boards.words(id); return { tag: "Puzzle", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
+            const w = boards.words(id); return { tag: "Puzzle", d: w.d, facts: [aim(id) ? ["Asks", gwWork().s + ", your game work"] : ["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
         },
         left(why) {
             hall = null; earned = 0; hallMsg = HALL_LEFT[why] || ""; if (why === "slow") ls.set(HALL_REST, Date.now()); if (over) return; if (!why && ctx.out && !api.inGame()) { ctx.out(); return; }   // Dec 23: out of the hall is back in the main lobby
@@ -565,11 +568,15 @@ export function makeArcade(ctx) {
     function startGame(g) {
         const seed = Date.now() % 2147483646 || 7;
         G = { g, rand: A.rng(seed), i: 0, holes: [], tries: 0, done: false, over: false, item: null, guess: g === "golf" ? { s: "" } : { x: "" }, msg: null, shot: null };
+        G.std = aim(g) ? gwWork().s : ""; asks = { id: g, s: G.std }; live = null;   // Dec 25: in their game work, every one is on the standard their teacher gave
         G.item = makeItem(); Cel.play("tap"); ctx.redraw();
     }
-    const makeItem = () => (G.g === "golf" ? A.golfHole(G.i, G.rand) : A.bridgeEq(G.i, G.rand));
+    function makeItem() {
+        G.lvl = G.g === "golf" ? A.golfLevel(G.i) : 0; if (G.g === "golf") return A.golfHole(G.i, G.rand);
+        if (!G.std) return A.bridgeEq(G.i, G.rand); const x = A.bridgeFor(G.std, G.i, G.rand); G.lvl = x.lvl; return x.eq;
+    }
     function endGame(toLobby) {
-        if (G && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; }
+        if (G && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes, G.std)); G.saved = true; }
         if (toLobby) { G = null; } ctx.redraw();
     }
     function nextHole() {
@@ -578,14 +585,17 @@ export function makeArcade(ctx) {
         G.item = makeItem(); G.guess = G.g === "golf" ? { s: "" } : { x: "" }; ctx.redraw();
     }
     function finishHole(ok) {
-        G.done = true; G.holes.push({ ok, tries: G.tries });
+        G.done = true; G.holes.push({ ok, tries: G.tries, lvl: G.lvl }); if (G.std) { live = A.roundResult(G.g, G.holes, G.std); bar(); }
         const st = document.querySelector(".ar-buddy"); if (st && ok) Buddy.animate(st, { move: "cheer" });
     }
 
+    const outWords = () => (gwPlay && G && gwPlay === G.g ? "Back to my games" : "Back to the Arcade");
+    /** Game work: in, but not on the first try. */
+    const firstOnly = () => (G.std && G.tries > 1 && aim(G.g) ? ["Only first tries count toward your " + gwWork().n + "."] : []);
     function gameView() {
         const box = el("section", "ar-game ar-" + G.g), info = GAMES.find((x) => x.g === G.g);
         const bar = el("div", "ar-gbar");
-        const back = btn("ar-gx", null, () => { endGame(true); }); back.append(icon("back"), el("span", null, "Arcade")); back.setAttribute("aria-label", "Back to the Arcade");
+        const back = btn("ar-gx", null, () => { endGame(true); }); back.append(icon("back"), el("span", null, gwPlay === G.g ? "My games" : "Arcade")); back.setAttribute("aria-label", outWords());
         const tt = el("div", "ar-gtitle"); tt.append(el("b", null, info.t), el("span", null, G.over ? "Round done" : info.unit + " " + (G.i + 1) + " of " + A.ROUND));
         const stars = el("div", "ar-gstars"); const total = G.holes.reduce((s, h) => s + A.starsFor(h.tries, h.ok), 0);
         stars.append(icon("star", "on"), el("b", null, String(total))); stars.setAttribute("aria-label", total + " stars this round");
@@ -608,7 +618,7 @@ export function makeArcade(ctx) {
         [["Best in a row", String(r.st)], ["Finished", r.hi + " of " + A.ROUND], ["XP", "+" + xp]].forEach(([k, v]) => { const f = el("div", "ar-fact"); f.append(el("b", null, v), el("span", null, k)); facts.append(f); });
         t.append(facts, el("p", "ar-overnote", xp ? "Your XP saves when you leave the Arcade." : "Right on the first try earns XP. You've got this."));
         const b = el("div", "ar-overbtns");
-        b.append(btn("pbtn ghost", "Back to the Arcade", () => { G = null; ctx.redraw(); }), btn("pbtn go", "Play again", () => startGame(G.g)));
+        b.append(btn("pbtn ghost", outWords(), () => { G = null; ctx.redraw(); }), btn("pbtn go", "Play again", () => startGame(G.g)));
         t.append(b); c.append(ch, t);
         return c;
     }
@@ -677,7 +687,7 @@ export function makeArcade(ctx) {
         const ok = A.golfIn(h, rise, run);
         G.shot = { ok, p: A.golfPath(h, rise, run) };
         const a = A.golfAnswer(h);
-        if (ok) { Cel.play("in"); finishHole(true); G.msg = { tone: "good", head: G.tries === 1 ? "In on the first try!" : "In!", lines: ["Slope " + minus(rise) + "/" + run + (rise !== a.rise ? " is the same as " + minus(a.rise) + "/" + a.run : "") + ": " + (a.dy < 0 ? "down " : "up ") + Math.abs(a.dy) + ", across " + a.dx + " to the hole."] }; }
+        if (ok) { Cel.play("in"); finishHole(true); G.msg = { tone: "good", head: G.tries === 1 ? "In on the first try!" : "In!", lines: ["Slope " + minus(rise) + "/" + run + (rise !== a.rise ? " is the same as " + minus(a.rise) + "/" + a.run : "") + ": " + (a.dy < 0 ? "down " : "up ") + Math.abs(a.dy) + ", across " + a.dx + " to the hole."].concat(firstOnly()) }; }
         else if (G.tries >= A.TRIES) { Cel.play("miss"); finishHole(false); G.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + "/" + a.dx + (a.dx !== a.run ? " = " + minus(a.rise) + "/" + a.run : "") + "."] }; }
         else {
             Cel.play("miss");
@@ -743,7 +753,7 @@ export function makeArcade(ctx) {
         const x = parseInt(G.guess.x, 10); if (!isFinite(x)) return;
         const e = G.item, t = A.bridgeTry(e, x); G.tries++;
         G.shot = Object.assign({ x }, t);
-        if (t.ok) { Cel.play("in"); finishHole(true); G.msg = { tone: "good", head: G.tries === 1 ? "Balanced on the first try!" : "Balanced!", lines: ["Both sides are " + minus(t.left) + " when x = " + minus(x) + "."] }; }
+        if (t.ok) { Cel.play("in"); finishHole(true); G.msg = { tone: "good", head: G.tries === 1 ? "Balanced on the first try!" : "Balanced!", lines: ["Both sides are " + minus(t.left) + " when x = " + minus(x) + "."].concat(firstOnly()) }; }
         else if (G.tries >= A.TRIES) { Cel.play("miss"); finishHole(false); G.shot = Object.assign({ x: e.x }, A.bridgeTry(e, e.x)); G.msg = { tone: "show", head: "Here's how it balances", lines: A.bridgeSteps(e) }; }
         else {
             Cel.play("miss");
@@ -788,7 +798,7 @@ export function makeArcade(ctx) {
             if (!keepalive) { climb.stop(); signal.stop(); slip.stop(); depth.stop(); stopSolo(); }   // The Climb: the questions done so far count
             if (!keepalive) gwPlay = "";
             if (!keepalive) boards.stop();   // a board game: the questions since its last round count; the board is kept
-            if (!keepalive) { if (G && !G.over && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; } G = null; }   // a round half done counts when they leave it
+            if (!keepalive) { if (G && !G.over && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes, G.std)); G.saved = true; } G = null; }   // a round half done counts when they leave it
             if (!keepalive) bar(); return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
         },
         retry: () => flush(false),
@@ -807,7 +817,7 @@ export function makeArcade(ctx) {
         async joinClass() { for (let i = 0; T.busy && i < 40; i++) await new Promise((ok) => setTimeout(ok, 100)); await tgCheck(true); return T.joined || T.armed ? "" : T.msg || "That class game just closed."; },
         /** Game work (Dec 25): { w, r, n, done } with what is still waiting to save counted in, or null. play: straight into one of its games -> did it open? */
         gw: gwNow,
-        play(id) { const w = gwWork(), x = { climb, depth, slip }[id] || solos[id]; if (over || !w || !w.gs.includes(id) || !x || api.inGame()) return false; gwPlay = id; x.open(); if (x.active()) return true; gwPlay = ""; return false; },
+        play(id) { const w = gwWork(), x = { climb, depth, slip }[id] || solos[id] || (id === "golf" || id === "bridge" ? { open: () => startGame(id), active: () => !!G } : { open: () => boards.open(id), active: () => boards.active() }); if (over || !w || !w.gs.includes(id) || !x || api.inGame()) return false; gwPlay = id; x.open(); if (x.active()) return true; gwPlay = ""; return false; },
         /** Look now whether a class game is open. */
         look: () => tgCheck(false),
         /** Dec 24: the teacher closed Harbor Park, or opened it again. A game there ends, and what they finished in it counts. */

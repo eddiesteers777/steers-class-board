@@ -663,7 +663,7 @@ function makeOne(o, r, stds, plan, last, before, i) {
     const used = (t) => plan.filter((p) => p.kind === t.id).length * 10 + (last.kinds.includes(t.id) ? 3 : 0), list = r.shuffle(o.bank.templatesFor(std)).map((t) => ({ t, c: used(t) + Math.abs(t.lvl - lv) + (t.lvl > lv ? 0.5 : 0) })).sort((a, b) => a.c - b.c);
     for (const { t } of list) for (let k = 0; k < 4; k++) {
         const p = o.bank.build(t.id, o.seed + "-" + i + "-" + k); if (!p || !Array.isArray(p.ch) || !p.ch.includes(p.a) || !ONE[p.lvl] || before.includes(p.q) || plan.some((y) => y.q === p.q)) continue;
-        return { solo: true, kind: t.id, q: p.q, a: p.a, ch: p.ch, st: p.st || [], std, lvl: p.lvl, name: t.name || "One right answer", how: answerKind(p), keys: ["-", "/", "."], ex: [p.a] };
+        return { solo: true, kind: t.id, q: p.q, a: p.a, ch: p.ch, st: p.st || [], std, lvl: p.lvl, name: t.name || "One right answer", how: p.how || answerKind(p), keys: ["-", "/", "."], ex: [p.a] };
     }
     return null;
 }

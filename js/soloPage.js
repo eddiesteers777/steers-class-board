@@ -28,7 +28,7 @@ async function begin(o) {
     if (race) me.start = Date.now() + Math.max(0, +race.at || 0);
     const store = { get: (k) => { try { return localStorage.getItem(k === "mute" ? "anchorboard-play-mute" : pre + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem(k === "mute" ? "anchorboard-play-mute" : pre + k, v); } catch (e) { /* private window */ } } };   // sound on or off is the one from class
     main.replaceChildren(Object.assign(el("section", "pcard"), { innerHTML: "" })); main.firstChild.append(el("p", "plead", "Getting your questions…"));
-    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./freshAll.js?v=4")]); } catch (e) { G = null; card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
+    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./gameBank.js?v=1").then((m) => m.bankFor(o.now, o.old))]); } catch (e) { G = null; card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
     if (G !== me) return; const [{ R, mount }, bank] = parts;
     /* Some games can be played more than one way alone: pick first. Each way keeps its own place on this Chromebook. */
     let way = null; const ways = !race && !o.sets && def.ways ? def.ways(R, o) : null; if (ways) { way = await pickWay(me, ways); if (G !== me || !way) return; if (way.k !== "free") pre += way.k + ":"; } const built = way && way.ks ? way : def.built ? def.built(R, o) : null;

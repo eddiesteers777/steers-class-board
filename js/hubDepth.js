@@ -55,7 +55,7 @@ export function makeFull() {
 /* ---------- loading: the game and its styles, once ---------- */
 let loading = null;
 function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=4", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
-function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=27"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
+function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=27"), import("./gameBank.js?v=1").catch(() => null), css()]).then(([m, Q]) => ({ startDive: m.startDive, Q })).catch((e) => { loading = null; throw e; })); }
 
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
 /** Everything behind the dive is put away. Returns the undo. */
@@ -81,11 +81,16 @@ export function makeDepth(ctx) {
         me.key = (ev) => { if (G === me && !me.game && ev.key === "Escape" && !me.full.on()) { ev.preventDefault(); leave(); } }; document.addEventListener("keydown", me.key);   // before the game is there to listen itself
         begin(me);
     }
+    /** The questions with one right answer. Without them a dive still has its own prompts, on a standard that has some. */
+    async function bankOf(Q) {
+        const s = mine(), g = ctx.given ? ctx.given() : null, now = g ? s.now.concat(g.std) : s.now;
+        try { return await Q.bankFor(now, s.old); } catch (e) { if (!now.concat(s.old).some((x) => DEPTH_STDS.includes(x))) throw e; return null; }
+    }
     async function begin(me) {
         const out = () => { const b = btn("pbtn ghost", backTo(ctx), leave); b.style.cssText = "margin-top:14px;color:#081B45"; return b; }, wait = el("p", null, "Getting your sub ready…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif);color:#04142E;text-align:center"; me.root.replaceChildren(wait);
         const slow = setTimeout(() => { if (G === me && wait.isConnected) wait.append(document.createElement("br"), out()); }, 2500);   // a slow download can be left too
-        let m = null; try { m = await load(); } catch (e) { m = null; } clearTimeout(slow); if (G !== me) return;
-        if (m) { me.root.replaceChildren(); try { me.game = m.startDive(me.root, { ctx, stds: mine, bank: m.bank, bests: ctx.dives || (() => ({})), given: ctx.given || (() => null), full: me.full, best: me.best || best, leave }); } catch (e) { console.error(e); me.game = null; } if (me.game) return; }
+        let m = null, bank = null; try { m = await load(); bank = await bankOf(m.Q); } catch (e) { m = null; } clearTimeout(slow); if (G !== me) return;
+        if (m) { me.root.replaceChildren(); try { me.game = m.startDive(me.root, { ctx, stds: mine, bank, bests: ctx.dives || (() => ({})), given: ctx.given || (() => null), full: me.full, best: me.best || best, leave }); } catch (e) { console.error(e); me.game = null; } if (me.game) return; }
         const w = el("div"); w.setAttribute("role", "alert"); w.style.cssText = "display:grid;gap:14px;justify-items:center;text-align:center;padding:20px;color:#04142E;font-weight:600";
         const again = btn("pbtn go", "Try again", () => begin(me)); w.append(el("h2", null, "The dive didn't load"), el("p", null, "Check the wifi and try again."), again, out()); me.root.className = "dive"; me.root.style.cssText = SHELL; me.root.replaceChildren(w); again.focus();
     }

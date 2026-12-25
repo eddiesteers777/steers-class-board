@@ -369,7 +369,7 @@ export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid", "clim
 /** Dec 18: the board games and the most each board's best can be (rows on one 10 × 16 grid, kept to 99; a 4 × 4 merge
     board's biggest tile is 2^17; an 8 × 8 Safe Grid has 54 safe squares). GAME_PRACTICE earns the full 5 a right answer. */
 export const BOARDS = { drop: 99, merge: 17, grid: 54 };
-export const GAME_PRACTICE = ["golf", "bridge"];
+export const GAME_PRACTICE = ["golf", "bridge", "std"];   // std (Dec 25, Game work): the standard their teacher gave the class
 /** Dec 22: games that send a log of what each question was on (cleanClimbLog) and keep a record by standard (kids[key].cl). */
 export const LOGGED = ["climb", "signal", "slip", "depth", "path", "mast", "glass", "stead", "cove", "hoop", "field", "pace", "key", "serve", "stripe", "fast", "keeper", "bank", "bounce", "coach", "chess", "checkers", "four", "eights"];
 /** Dec 24: the games of Harbor Park (js/soloGames.js park). The teacher can close the park for a period (lobby.js pk). */
@@ -556,6 +556,9 @@ export const factRun = (x) => !!BOARDS[x.g] && !GAME_PRACTICE.includes(x.p);
 export function cleanRuns(runs) {
     return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g) && (!BOARDS[x.g] || okPractice(x.p))).map((x) => {
         if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).filter((y) => x.g !== "path" || PATH_CODE.test(y[0])).slice(0, x.g === "depth" ? 7 : x.g === "path" ? 8 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(/^[a-z0-9]{6,16}$/.test(x.w || "") && { w: x.w }), ...(isSolo(x.g) ? { bt: int(x.bt, SOLO[x.g].max) } : {}), ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * DIVE_ONE)), ...(okStd(x.std) && q.every((y) => y[0] === "Depth " + x.std) ? { std: x.std } : {}) } : {}) }; }
+        /* Dec 25 (QUEUE 391): a puzzle board, Slope Golf or Balance Bridge played for game work keeps each answer on its standard, like The Climb's; the rest of its rounds are only counted. */
+        if (Array.isArray(x.q) && (x.p === "std" || !BOARDS[x.g])) { const q = cleanClimbLog(x.q), r = q.filter((y) => y[2]).length; return { g: x.g, ...(BOARDS[x.g] ? { p: "std", bt: int(x.bt, BOARDS[x.g]) } : {}), n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: Math.max(r, Math.min(q.length, int(x.hi, CLIMB.len))), q, ...(/^[a-z0-9]{6,16}$/.test(x.w || "") && { w: x.w }) }; }
+        if (x.p === "std") return { n: 0 };   // no answers came with it
         const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
         return BOARDS[x.g] ? { g: x.g, p: x.p, n, r, st, hi, bt: int(x.bt, BOARDS[x.g]) } : { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);
@@ -730,7 +733,7 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
         const g = ar.g[x.g] || (ar.g[x.g] = BOARDS[x.g] ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 });
         g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r;
         if (BOARDS[x.g] || isSolo(x.g)) g.bt = Math.max(g.bt || 0, x.bt || 0);
-        if (LOGGED.includes(x.g)) { const c = climbApply(kid.cl, x.q, day); kid.cl = c.cl; if (x.g === "path") kid.mp = lampsAfter(kid.mp, x.q); if (x.g === "climb") g.ft = (g.ft || 0) + c.ft; if (x.g === "depth") { g.ft = Math.max(g.ft || 0, x.ft || 0); if (x.std && ((g.by || {})[x.std] || Object.keys(g.by || {}).length < CLIMB.stds)) { const b = diveBest(ar, x.std); g.by = Object.assign({}, g.by, { [x.std]: { ft: Math.max(b.ft, x.ft || 0), d: x.n >= 7 ? day : b.d } }); } } }
+        if (LOGGED.includes(x.g) || x.q) { const c = climbApply(kid.cl, x.q, day); kid.cl = c.cl; if (x.g === "path") kid.mp = lampsAfter(kid.mp, x.q); if (x.g === "climb") g.ft = (g.ft || 0) + c.ft; if (x.g === "depth") { g.ft = Math.max(g.ft || 0, x.ft || 0); if (x.std && ((g.by || {})[x.std] || Object.keys(g.by || {}).length < CLIMB.stds)) { const b = diveBest(ar, x.std); g.by = Object.assign({}, g.by, { [x.std]: { ft: Math.max(b.ft, x.ft || 0), d: x.n >= 7 ? day : b.d } }); } } }
         if (factRun(x)) factRight += factXp(x.r, cold(x.p)); else right += x.r;
     });
     const fb = {};

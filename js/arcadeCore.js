@@ -122,6 +122,17 @@ export function bridgeEq(i, rand) {
     }
     return { x: 3, L: side(2, 1), R: side(0, 7) };
 }
+/* Dec 25 (QUEUE 391, Game work): the standards these two games are on, and a round on one of them only.
+   Slope Golf: 8.9 (part b: the slope of the line through two points). Balance Bridge: 7.9 (part a: px + q = r and p(x + q) = r) and 8.11 (parentheses, then x on both sides). */
+export const GOLF_STDS = ["8.9"], BRIDGE_STDS = ["7.9", "8.11"];
+/** Plank i of a round on one standard: { eq, lvl }. The same equations as bridgeEq, only the kinds that standard has. */
+export function bridgeFor(std, i, rand) {
+    const paren = std === "7.9" ? i >= 4 && i % 2 === 0 : i < 3, two = std === "7.9" && !paren;
+    for (let k = 0; k < 400; k++) { const e = bridgeEq(two ? 4 : 7, rand); if (two || (paren ? !!e.L.p : !e.L.p && !!e.R.a)) return { eq: e, lvl: std === "7.9" ? (two ? 1 : 2) : paren ? 1 : 2 }; }
+    return { eq: bridgeEq(4, rand), lvl: 1 };
+}
+/** Hole i's level: up from the corner first, then downhill and from anywhere. */
+export const golfLevel = (i) => (i < 3 ? 1 : 2);
 /** "3x + 4", "-x - 2", "2(x + 5)", "12": the way a side is read. */
 export function sideText(s, v = "x") {
     if (s.p) return s.p[0] + "(" + v + (s.p[1] < 0 ? " − " + -s.p[1] : " + " + s.p[1]) + ")";
@@ -182,10 +193,11 @@ export function bridgeSteps(eq) {
 /** Stars for the try it took: first 3, second 2, third 1, shown the answer 0. */
 export const starsFor = (tries, ok) => (ok ? Math.max(1, TRIES + 1 - tries) : 0);
 /** A round's result for the server (functions-hub/core.js cleanRuns): { g, n, r, st, hi }. */
-export function roundResult(g, holes) {
+/** std: the standard a round was on (Game work). Its holes are then kept one by one, like The Climb's questions: right on the first try, or not. */
+export function roundResult(g, holes, std) {
     let st = 0, run = 0, r = 0;
     holes.forEach((h) => { if (h.ok && h.tries === 1) { r++; run++; st = Math.max(st, run); } else run = 0; });
-    return { g, n: holes.length, r, st, hi: holes.filter((h) => h.ok).length };
+    return { g, n: holes.length, r, st, hi: holes.filter((h) => h.ok).length, ...(std && { q: holes.map((h) => [std, h.lvl, h.ok && h.tries === 1 ? 1 : 0]) }) };
 }
 /** XP the page shows for a round before it is saved (the server caps it per day). */
 export const XP_RIGHT = 5, DAY_CAP = 60, SLOW_CAP = 1000;

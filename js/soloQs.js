@@ -18,14 +18,14 @@ export function asLive(p) {
 }
 /**
  * o: { now, old (standards), cl (their record), bank (js/freshAll.js), seed, n (24), sets (a teacher's own questions, instead) }. Null when there is nothing to ask.
- * -> { qs, std(i), next(i) -> a new question in place i (the same standard, new numbers) or null, mark(i, ok, day) -> [standard, level, 1 or 0] for the save, or null }
+ * -> { qs, std(i), item(i) -> the problem itself, with how it is answered (js/hubBoards.js), next(i) -> a new question in place i (the same standard, new numbers) or null, mark(i, ok, day) -> [standard, level, 1 or 0] for the save, or null }
  */
 export function makeQs(o) {
     if (Array.isArray(o.sets) && o.sets.length) return { qs: o.sets.slice(), std: () => "", next: () => null, mark: () => null };
     const rand = rng(o.seed), n = o.n || 24, has = (l) => [...new Set(l || [])].filter((s) => okStd(s) && o.bank.templatesFor(s).length), now = has(o.now), old = has(o.old).filter((s) => !now.includes(s)), cl = cleanCl(o.cl), used = {};
     const A = now.length ? now : old, B = now.length ? old : []; if (!A.length) return null; const at = [], items = []; let turn = 0;
     function make(std) {
-        const lv = (cl[std] || {}).lv || 1, far = (t) => Math.abs(t.lvl - lv) + (t.lvl > lv ? 0.5 : 0), all = o.bank.templatesFor(std).map((t) => [t, (used[t.id] || 0) * 1.5 + far(t) + rand() * 0.4]).sort((x, y) => x[1] - y[1]);
+        const lv = (cl[std] || {}).lv || 1, far = (t) => Math.abs(t.lvl - lv) + (t.lvl > lv ? 0.5 : 0), all = o.bank.templatesFor(std).map((t) => [t, (used[t.id] || 0) * (t.same ? 10 : 1.5) + far(t) + rand() * 0.4]).sort((x, y) => x[1] - y[1]);
         for (const [t] of all) for (let k = 0; k < 4; k++) { const p = o.bank.build(t.id, o.seed + "-" + turn++ + "-" + k); if (p && Array.isArray(p.ch) && p.ch.includes(p.a)) { used[t.id] = (used[t.id] || 0) + 1; return p; } }
         return null;
     }
@@ -33,7 +33,7 @@ export function makeQs(o) {
     for (let i = 0, a = 0, b = 0; i < n; i++) { const std = B.length && i % 5 >= 3 ? B[(off[1] + b++) % B.length] : A[(off[0] + a++) % A.length], p = make(std); if (p) { items.push(p); at.push(std); } }   // 3 on what they're learning, then 2 from before
     if (!items.length) return null;
     return {
-        qs: items.map(asLive), std: (i) => at[i] || "",
+        qs: items.map(asLive), std: (i) => at[i] || "", item: (i) => (items[i] ? Object.assign({}, items[i], { how: items[i].how || answerKind(items[i]) }) : null),
         next(i) { const p = make(at[i]); if (!p) return null; items[i] = p; return asLive(p); },
         mark(i, ok, day) { const p = items[i]; if (!p) return null; cl[p.std] = climbStep(cl[p.std], p.lvl, ok ? 1 : 0, day); return [p.std, p.lvl, ok ? 1 : 0]; },
     };
