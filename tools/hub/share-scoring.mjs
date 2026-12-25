@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.
 // Dec 22: a js/ file may also import a file from data/ (js/readiness.js reads data/acap.js). It goes in functions-hub/data/, so
 // "../data/acap.js" means the same thing there as it does on the site.
 const from = (f) => (f.startsWith("data/") ? path.join(ROOT, f) : path.join(ROOT, "js", f)), HUB = path.join(ROOT, "functions-hub"), to = (f) => (f.startsWith("data/") ? path.join(HUB, f) : path.join(HUB, "shared", f));
-export const ENTRY = ["assignCore.js", "extTest.js", "carry.js", "pathScores.js", "bellScores.js"];   // Dec 17: carry.js for op carry (carryAhead.js). Dec 22: pathScores.js for op mypath (myPath.js). Dec 23: bellScores.js for the bell ringer students start themselves (bell.js)
+export const ENTRY = ["assignCore.js", "extTest.js", "carry.js", "pathScores.js", "bellScores.js", "gameWork.js"];   // Dec 17: carry.js for op carry (carryAhead.js). Dec 22: pathScores.js for op mypath (myPath.js). Dec 23: bellScores.js for the bell ringer students start themselves (bell.js). Dec 25: gameWork.js for game work (games.js)
 /** The bank files whose choices that bell ringer shows (functions-hub/bell.js bankOf), one per course. */
 export const BANKS = ["g6", "g7", "g8", "alg1", "alg2", "geo", "afm", "mm", "precalc"].map((n) => "data/stdbank/" + n + ".js");
 
@@ -47,6 +47,7 @@ if (process.argv.includes("--check")) {
     if (typeof CY.carryFor !== "function") need.push("carry.carryFor");
     ["periodLines", "startedOf", "sign", "hasMap"].forEach((k) => { if (typeof PS[k] !== "function") need.push("pathScores." + k); });
     const BS = await load("bellScores.js"); ["stdOf", "lineFor", "setId", "putSets"].forEach((k) => { if (typeof BS[k] !== "function") need.push("bellScores." + k); });
+    const GW = await load("gameWork.js"); ["cleanWork", "cleanDone", "counts", "addDone", "fits"].forEach((k) => { if (typeof GW[k] !== "function") need.push("gameWork." + k); });
     for (const b of BANKS) if (!Array.isArray(((await load(b)).default || {}).items)) need.push(b);
     if (need.length) { console.error("functions-hub/shared does not have " + need.join(", ") + " (functions-hub/fixAhead.js, carryAhead.js, workDone.js and myPath.js need them)"); process.exit(1); }
     console.log("functions-hub/shared is up to date (" + files.length + " files) and loads");

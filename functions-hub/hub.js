@@ -9,6 +9,7 @@
                              hrs: hub hours (Dec 17, core.js cleanHours): outside them style, look, arcade, join, buy, wear and
                              board are refused or empty; work returns hrs { on, open, why, s, e, until },
                              dive: { <period>: { s: standard, at } }, the Depth Finder dive given to a period (Dec 22),
+                             gw: { <period>: { id, s, gs, n, lk, at } }, the game work a period has (Dec 25, games.js),
                              wardOff: { <period>: true } for each period with the Wardrobe (the Store and Make it yours) closed (Dec 22):
                              style, look, buy and wear are refused, work returns wd: false, and game tells open pages
    Written for the teacher's own pages: teacher/{uid}/settings/hubLinks, the same { links } (the board's Student link
@@ -82,6 +83,8 @@
        tPath {per, on}             -> { mpOff }   My Path on or off for a period (Dec 22); tLinks returns mpOff
        tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
          dive { <period>: { s, at } }, and the student's board returns dive { s, at }
+       tGames {pers}              -> { per: { <period>: { w: its game work or null, kids: [{ nm, r: right, n: tries, g: last game, at }] } }, hrs, now }   Dec 25 (games.js)
+       tGame {pers, std | null, gs, n, lk} -> the same for those periods   give them game work, change it, or take it back. work and lobby return it to the students as gw
        tDiveDone {per}             -> { dive, kids: [{ nm, ft: their best on that standard, done: a full dive on it since it was given }] }
        tPin {pin, nm} | {pin: null} | {unlock: true}   the teacher's own PIN and game name (Dec 18); tCheck {pin} -> { ok, nm } | { bad, left } | { locked, until } | { none }
          (the teacher's Remote checks a Vault Raid or Live Arena "Teacher sign-in" with it)
@@ -99,6 +102,7 @@ import { makeRosterMove, newGen } from "./rosterMove.js";   // Dec 22: a record 
 import { makeMyPath } from "./myPath.js";   // Dec 22: a student's own readiness for My Path (op mypath)
 import { makeBell, bellSet } from "./bell.js";   // Dec 23: the bell ringer students start themselves (ops bell, bellAns, tBell)
 import * as L from "./lobby.js";   // Dec 23: the main lobby (the agenda, the doors, what is open right now)
+import * as GW from "./games.js";   // Dec 25: game work, a standard given to a class with the games that count (ops tGames, tGame)
 import * as W from "./workDone.js";   // Dec 17: how far a student is on test corrections (To do / Done)
 
 export class HubError extends Error { constructor(code, message) { super(message); this.code = code; } }
@@ -241,6 +245,12 @@ export function makeHub(store, opts = {}) {
         if (!K.cleanHours(hrs).on) return K.hoursNow(null, t);
         const day = K.hoursDay(hrs, t), plan = await planOf(uid, day).catch(() => null);
         return K.hoursNow(hrs, t, plan, grace || 0);
+    }
+    /** Dec 25: game work, as the teacher's page shows it. */
+    const persOf = (l) => [...new Set((Array.isArray(l) ? l : []).filter((p) => K.okPer(p)))].slice(0, 12);
+    async function gamesOf(uid, pers, tc) {
+        const per = {}; await Promise.all(pers.map(async (p) => { const w = GW.workOf(tc, p), names = await namesOf(uid, p), doc = w ? await store.get("teacher/" + uid + "/profiles/" + K.perKey(p)) : null; per[p] = { w, kids: GW.classList(w, names, doc, K) }; }));
+        const h = await hoursOf(uid).catch(() => K.hoursNow(null, now())); return { per, hrs: { on: h.on, open: h.open, s: h.s, e: h.e }, now: now() };
     }
     /** Dec 23: was this student in the class game that just ran (its run saves a little after it ends)? */
     const ranTogether = (go, nm) => !!go && +go.at > 0 && now() - go.at < 10 * 60e3 && now() >= go.at && Array.isArray(go.in) && go.in.includes(nm);
@@ -429,7 +439,7 @@ export function makeHub(store, opts = {}) {
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
             const tk = await claimTokens(x, k, items, bd).catch((e) => (oops("tokens for work", e), Object.assign(K.tkSlim(k.tk), { got: [] })));   // a failure here never stops the page
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), ...(!L.doorsOf(tc, x.per).pk && { pk: false }), ...(L.doorsOf(tc, x.per).fr && { fr: true }), tk, now: t, lb: await labelOf(tc, x.per),
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), ...(!L.doorsOf(tc, x.per).pk && { pk: false }), ...(L.doorsOf(tc, x.per).fr && { fr: true }), gw: GW.shown(GW.workOf(tc, x.per)), tk, now: t, lb: await labelOf(tc, x.per),
                 hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until },
                 ag: await weekOf(x.uid, x.cls || "", K.localDay(d.date, t)).catch((e) => (oops("the lobby's week", e), null)), seen: (k.seen && typeof k.seen.h === "string" && k.seen.h) || "", lv: noCode(await liveOf(x.uid, x.per).catch(() => null)),
                 bl: h.open ? await bell.brief(x.uid, x.per, x.cls || "", x.nm, K.localDay(d.date, t), tc).catch((e) => (oops("the bell ringer", e), null)) : null };
@@ -491,7 +501,9 @@ export function makeHub(store, opts = {}) {
             const sent = K.cleanRuns(d.runs), sentFb = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
             if (!sent.length && !sentFb.length) no("invalid-argument", "Nothing to save.");
             // the teacher turned the Arcade off for this period: its rounds count for nothing (a round that was going as the door closed still does, for a few minutes). My Path (Dec 22), Harbor Park's games (Dec 24) and the fair's (Dec 25) have their own switches.
-            const tcs = await teachDocOf(x.uid), on = K.arcOn(tcs, x.per) || L.justShut(tcs, x.per, "arc", now()), pOn = K.pathOn(tcs, x.per) || L.justShut(tcs, x.per, "mp", now()), kOn = on && (L.doorsOf(tcs, x.per).pk || L.justShut(tcs, x.per, "pk", now())), fOn = on && (L.doorsOf(tcs, x.per).fr || L.justShut(tcs, x.per, "fr", now())), runs = sent.filter((r) => (r.g === "path" ? pOn : K.PARK.includes(r.g) ? kOn : K.FAIR.includes(r.g) ? fOn : on)), blitz = on || (sentFb.length && ranTogether(await goOf(x.uid, x.per, 5e3).catch(() => null), x.nm)) ? sentFb : [];   // Dec 23: with the Arcade's door closed, a class game run still counts
+            // Dec 25: a game the teacher gave them as game work counts whatever is closed: its rounds carry the work's id (js/hubArcade.js). An id this copy of the server hasn't heard of is looked up again first.
+            let tcs = await teachDocOf(x.uid); if (sent.some((r) => r.w && r.w !== (GW.workOf(tcs, x.per) || {}).id)) tcs = await cached("hubTeach/" + x.uid, 3e3);
+            const gw = GW.workOf(tcs, x.per), on = K.arcOn(tcs, x.per) || L.justShut(tcs, x.per, "arc", now()), pOn = K.pathOn(tcs, x.per) || L.justShut(tcs, x.per, "mp", now()), kOn = on && (L.doorsOf(tcs, x.per).pk || L.justShut(tcs, x.per, "pk", now())), fOn = on && (L.doorsOf(tcs, x.per).fr || L.justShut(tcs, x.per, "fr", now())), runs = sent.filter((r) => GW.counts(gw, r) || (r.g === "path" ? pOn : K.PARK.includes(r.g) ? kOn : K.FAIR.includes(r.g) ? fOn : on)), blitz = on || (sentFb.length && ranTogether(await goOf(x.uid, x.per, 5e3).catch(() => null), x.nm)) ? sentFb : [];   // Dec 23: with the Arcade's door closed, a class game run still counts
             if (!runs.length && !blitz.length) return { ok: true, xp: 0, off: true };
             await mustBeOpen(x.uid, K.HOURS.grace);   // Dec 17: outside hub hours the rounds stay on the Chromebook (a game finished just after closing still saves)
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
@@ -502,6 +514,7 @@ export function makeHub(store, opts = {}) {
                 const kid = was && typeof was === "object" ? was : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
                 const r = K.arcadeApply(kid, runs, day, d.id, blitz, daily, today);
                 if (r.again) return { data: null, out: { xp: 0, kid, hits: 0 } };
+                const gd = GW.addDone(kid.gw, gw, runs, now()); if (gd) r.kid.gw = gd;
                 kids[key] = r.kid;
                 return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: { xp: r.xp, kid: r.kid, hits: r.hits || 0, pb: K.pbCount(kid, r.kid) } };
             });
@@ -547,7 +560,7 @@ export function makeHub(store, opts = {}) {
             const l = await cached("hubLinks/" + d.k, 60e3); if (!l || !K.okUid(l.uid) || !K.okPer(l.per)) return { d: null, lv: null, b: null, now: now() };
             const [tc, lv] = await Promise.all([cached("hubTeach/" + l.uid, 10e3), liveOf(l.uid, l.per)]);
             const bs = bellSet(tc, l.per, K.localDay(d.date, now()));
-            return { d: L.doorsOf(tc, l.per), lv: noCode(lv), b: L.bringOf(tc, l.per, now()), bl: bs.on && !bs.x, now: now() };
+            return { d: L.doorsOf(tc, l.per), lv: noCode(lv), b: L.bringOf(tc, l.per, now()), bl: bs.on && !bs.x, gw: GW.shown(GW.workOf(tc, l.per)), now: now() };
         },
         async go(d) {
             const { x } = await sessionOf(d.s), lv = await liveOf(x.uid, x.per); if (!lv) return { none: 1 };
@@ -851,6 +864,18 @@ export function makeHub(store, opts = {}) {
             const dv = K.diveOf(await store.get("hubTeach/" + uid), d.per); if (!dv) return { dive: null, kids: [] };
             const names = await namesOf(uid, d.per), doc = await store.get("teacher/" + uid + "/profiles/" + K.perKey(d.per)), from = K.dayUTC(dv.at);
             return { dive: dv, kids: names.map((nm) => { const b = K.diveBest((K.kidIn(doc && doc.kids, nm) || {}).ar, dv.s); return { nm, ft: b.ft, done: !!b.d && b.d >= from }; }) };
+        },
+        /* Dec 25 (QUEUE 390): game work, for the teacher's page (js/gameWorkPage.js). One read of the class list, and one a period that has some. */
+        async tGames(d, auth) {
+            const uid = await teacherOf(auth), pers = persOf(d.pers), tc = await store.get("hubTeach/" + uid); cache.set("hubTeach/" + uid, { at: now(), data: tc });
+            return gamesOf(uid, pers, tc);
+        },
+        async tGame(d, auth) {
+            const uid = await teacherOf(auth), pers = persOf(d.pers), id = randomBytes(5).toString("hex");
+            if (!pers.length || (d.std !== null && !K.okStd(d.std))) no("invalid-argument", "Pick a class and a standard.");
+            const r = await store.tx("hubTeach/" + uid, (cur) => { const x = GW.given(cur, { pers, std: d.std, gs: d.gs, n: d.n, lk: d.lk }, id, now()); return { data: x.data || null, out: x }; });
+            cache.delete("hubTeach/" + uid); if (r.bad) no("invalid-argument", r.bad);
+            return gamesOf(uid, pers, r.data);
         },
         /* Dec 16: the all-classes Arcade leaderboard on or off for every period (Students > Codes). */
         async tArcadeAll(d, auth) {

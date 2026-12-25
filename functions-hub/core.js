@@ -239,7 +239,7 @@ export function slimKid(k) {
         b: (Array.isArray(k.b) ? k.b : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20)),
         best: { c: num(k.best && k.best.c), acc: num(k.best && k.best.acc, 1), st: num(k.best && k.best.st, 1e4) },
         fd: k.fd && typeof k.fd === "object" && typeof k.fd.d === "string" ? { d: str(k.fd.d, 10), s: str(k.fd.s, 6), n: num(k.fd.n, 99), b: num(k.fd.b, 1000) } : null,
-        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar), cl: cleanCl(k.cl), mp: cleanLamps(k.mp) };
+        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar), cl: cleanCl(k.cl), mp: cleanLamps(k.mp), ...(k.gw && typeof k.gw === "object" && { gw: { id: str(k.gw.id, 16), r: num(k.gw.r, 1e5), n: num(k.gw.n, 1e5) } }) };   // gw (Dec 25): their count on the class's game work (games.js)
     Object.entries(k.t && typeof k.t === "object" ? k.t : {}).slice(0, 80).forEach(([key, t]) => {
         if (!t || typeof t !== "object") return;
         out.t[String(key).slice(0, 40)] = { l: str(t.l, 60), a: num(t.a), r: num(t.r), h: str(t.h, 20).replace(/[^01]/g, ""), d: num(t.d, 1e4), m: str(t.m, 10) };
@@ -555,7 +555,7 @@ export const factRun = (x) => !!BOARDS[x.g] && !GAME_PRACTICE.includes(x.p);
     A board round also needs what it practised (p), and its board best (bt) is kept to what that board can hold. */
 export function cleanRuns(runs) {
     return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g) && (!BOARDS[x.g] || okPractice(x.p))).map((x) => {
-        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).filter((y) => x.g !== "path" || PATH_CODE.test(y[0])).slice(0, x.g === "depth" ? 7 : x.g === "path" ? 8 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(isSolo(x.g) ? { bt: int(x.bt, SOLO[x.g].max) } : {}), ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * DIVE_ONE)), ...(okStd(x.std) && q.every((y) => y[0] === "Depth " + x.std) ? { std: x.std } : {}) } : {}) }; }
+        if (LOGGED.includes(x.g)) { const q = cleanClimbLog(x.q).filter((y) => x.g !== "path" || PATH_CODE.test(y[0])).slice(0, x.g === "depth" ? 7 : x.g === "path" ? 8 : CLIMB.len), r = q.filter((y) => y[2]).length; return { g: x.g, n: q.length, r, st: Math.min(r, int(x.st, CLIMB.len)), hi: r, q, ...(/^[a-z0-9]{6,16}$/.test(x.w || "") && { w: x.w }), ...(isSolo(x.g) ? { bt: int(x.bt, SOLO[x.g].max) } : {}), ...(x.g === "depth" ? { ft: int(x.ft, Math.min(DIVE_MAX, q.length * DIVE_ONE)), ...(okStd(x.std) && q.every((y) => y[0] === "Depth " + x.std) ? { std: x.std } : {}) } : {}) }; }
         const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
         return BOARDS[x.g] ? { g: x.g, p: x.p, n, r, st, hi, bt: int(x.bt, BOARDS[x.g]) } : { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);
