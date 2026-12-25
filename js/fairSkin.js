@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — how Fairwinds stays light (Dec 24 2026, QUEUE 383). The fair's island has some 9,000 shapes on it, and from the zip line all of it is in view at once. So every shape is there in four versions:
+   Anchor Board — how Fairwinds stays light (Dec 24 2026, QUEUE 384). The fair's island has some 9,000 shapes on it, and from the zip line all of it is in view at once. So every shape is there in four versions:
    the true one for up close, and three simpler ones, each allowed to be a little further from the true shape (LOOSE, in lengths; a student is 97 tall): fewer sides on what is round, fewer rows on what is straight, no
    cut-off edges on a timber, and what would be smaller than a dot not at all. All four use the same points, so they cost only the order the points are drawn in, and going from one to the next is one number
    (three.js drawRange): nothing is made again while walking, and there are no more draws. What moves, the ground and the plants have ways of their own (js/fairWorld.js).

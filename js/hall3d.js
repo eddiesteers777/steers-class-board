@@ -11,11 +11,12 @@
    o: { data: { pick (the machine under the spotlight), games, open (is a class game open?), you }, board (js/hallBoard.js), free() (the part of the window the page leaves clear),
         you: what is this student's own, or null (the teacher): { work: [{ t, ty, due, go }], n (how many are to do), path: [{ t, n }] | null, stats: { lv, xp,
         coins, games }, tokens (null: no Store), look (their character), pet (js/pets3d.js id, or "": a small light leads them instead), sign (what it carries: "2 to do") }
+        fair: true (the zip line to the fair's island runs), false (it stands there, and nobody can ride), or left out: this class has no fair, and nothing of it is there or loaded (QUEUE 384),
         sea: false when this class has no My Path at all (no ferry), walk: null when the ferry isn't running today, live: words when a class game is on (the town's boards show it)
         start: { room ("hall" | "town" | "ward"), x, z, yaw, pitch }: begin somewhere else than just inside the front door (yaw as h.place has it). That room is made first,
         and only that one; if it can't be, they begin in the hall and stuck(room) is told. rooms: { town: loader, ward: loader } (tests: a stand-in room).
         progress(0..1), quit() (true: the student left while it was opening), tier, force, manual (tests),
-        near(stop | null), leaving(id), docked(id), undocked(), diving(on), dockKey(e, id), pressed(id, k) (a click on the machine
+        near(stop | null), leaving(id), docked(id), undocked(), diving(on) (true or false; coming in to town on the ferry "home", on the zip line "in:zip"), dockKey(e, id), pressed(id, k) (a click on the machine
         in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), entered(room), opening(room | "park" | "") (they are standing at a door and what is behind it isn't ready yet), stuck(room) (it won't open), soon(e) (this click is the second half of a double
         click that brought you here: it may start a look round, never a step), petted() (a tap on their pet), used(e) (this key press already did something on the page), blink(), gone("lost" | "slow") }
    Where you are: dock is the stop you stepped up to (or are walking up to), inside is "" out in the hall, "in" moving into a screen, "on" the page
@@ -31,7 +32,7 @@ import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=5";
 import { tv } from "./hallTube.js?v=1";
 import { STOPS, BAYS, stop, facing, isCab, isPlay, isTable, TABLE_Y, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, EYE, WALK, TURN } from "./hallStops.js?v=13";
-import { DOCK, SQUARE, toTown, toHall, overCourt } from "./townMap.js?v=7";   // and it puts the town's stops in ROOMS
+import { DOCK, SQUARE, toTown, toHall, overCourt, fairStop } from "./townMap.js?v=7";   // and it puts the town's stops in ROOMS
 import { within as inPark } from "./parkMap.js?v=5";
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=12";
 import { cabinet, topper } from "./hallCabs.js?v=10";
@@ -144,7 +145,7 @@ async function build(box, o, way) {
        Wardrobe: js/ward3d.js), so nobody waits for it on the way in ---------- */
     const level = makeLevel({ gl: ren.getContext(), slot: o.force ? null : undefined, start: o.force ? o.level || 0 : null }); ends.push(level.end); let beenOut = false;   // how detailed the outside is on this device: High, Medium or Low
     const HALL = { id: "hall", scene, stops: STOPS, land, at: [] }, rooms = { hall: { id: "hall", room: HALL }, town: { id: "town", room: null, making: null }, ward: { id: "ward", room: null, making: null } }; let R = HALL, ward = null, over = null, trying = null, view = ["body", 0]; const jobs = [];
-    const built = STOPS.some((s) => s.id === "town") ? WAYS : [], noFerry = !!you && you.sea === false, townStops = built.length ? ROOMS.town.stops.filter((s) => !(noFerry && (s.id === "ferry" || s.id === "lob-ferry"))) : [], NOROOM = {};   // the teacher's hall has its doors painted on the wall, and nothing behind them
+    const built = STOPS.some((s) => s.id === "town") ? WAYS : [], noFerry = !!you && you.sea === false, fair = fairStop(!!built.length && !!you && you.fair != null), townStops = built.length ? ROOMS.town.stops.filter((s) => !(noFerry && (s.id === "ferry" || s.id === "lob-ferry"))) : [], NOROOM = {};   // the teacher's hall has its doors painted on the wall, and nothing behind them
     /** Every pair of doors, seen from the room its name is on (from). deep(p): how far past the door p is (under 0 on the from side), across(p): how far to its side, at(d): the
         place d past it, toward(x, z): how much of a step goes in. yaw: looking in. out: looking back. box: the corners of the doorway. doors: made when a room they are in is. */
     const ways = built.map((q) => {
@@ -168,6 +169,7 @@ async function build(box, o, way) {
         everything from the front of its buttons to the top of its name. */
     function spotOf(s) {
         const [a, b] = facing(s.yaw + (s.view || 0)), q = room(), wide = q.w * aspect(), half = (s.wide || 64) / 2 + 2, most = roomy(s, s.yaw + (s.view || 0), 560, 120); let d, y, up = 0, k;   // k: how much there is to see, up and down
+        if (s.kind === "zip") { const tall = aspect() < 0.8, { spot: p, mid: m } = s; return { x: p.x, z: p.z, y: EYE, yaw: Math.atan2(p.x - m.x, p.z - m.z) + (tall ? 0.2 : 0), pitch: 0.26, fov: clamp((2 * Math.atan(0.66 / wide)) / D2R, 60, 84), sx: q.x, sy: q.y }; }   // back on the walk, so the whole station is in the picture
         if (isTable(s)) { const tall = aspect() < 0.8, d = tall ? (s.id === "four" ? 98 : 88) : 63; return { x: s.x + a * d, z: s.z + b * d, y: tall ? 92 : 84, yaw: Math.atan2(a, b), pitch: tall ? -0.36 : -0.33, fov: tall ? 74 : 60, sx: q.x, sy: q.y }; }   // sitting down
         if (isCab(s)) { y = 106; d = 88; do { d += 4; const top = Math.atan((142 - y) / (d - 10)), low = Math.atan((y - 71) / (d - 31)); up = (top - low) / 2; k = Math.max(Math.tan((top + low) / 2) / q.h, half / (d - 31) / wide); } while (k > tanD(74) && d < most); }
         else { const out = s.kind === "board" ? 0 : 8, need = Math.max(s.fit[1] / q.h, (s.fit[0] + (sit ? 44 : 0)) / wide) / 2; y = s.fit[2]; d = clamp(need / tanD(74) + out, s.at, 560); k = need / (d - out); }
@@ -253,15 +255,21 @@ async function build(box, o, way) {
     /** Which room a place on the map is in. */
     const roomAt = (x, z) => (!ways.length || (z < Z + 8 && x > -X - WALL && x < EAST + WALL) ? rooms.hall : z > WARDROOM.N - 8 && Math.abs(x) < WARDROOM.X + WALL ? rooms.ward : rooms.town);
 
-    /* ---------- the ferry. ride: { res (tell whoever asked: true at sea, false called off), on (they are aboard) }. afloat: the town has moved the ferry, and the view goes with it ---------- */
-    let ride = null, afloat = false, asked = 0; const over2 = (yes) => { const r = ride; ride = null; if (r) r.res(yes); }, running = () => !!you && !!you.walk && !noFerry; ends.push(() => over2(false));
-    const ashore = () => { if (!afloat) return; afloat = false; go = null; inside = ""; if (rooms.town.room) rooms.town.room.board(null); setLow(0); if (o.diving) o.diving(false); snap(spotOf(stop("ferry"))); };
-    /** Standing at the gangway: step aboard, and off she goes. */
+    /* ---------- the ferry and the zip line. ride: { id ("ferry" or "zip"), res (tell whoever asked: true at sea, false called off), on (they are aboard) }. afloat: "", or the one that has them: the town has moved it, and the view goes with it ---------- */
+    let ride = null, afloat = "", asked = 0; const over2 = (yes) => { const r = ride; ride = null; if (r) r.res(yes); }, RUNS = { ferry: () => !!you && !!you.walk && !noFerry, zip: () => fair && you.fair === true }, CARS = { ferry: (t) => t, zip: (t) => t.zip }; ends.push(() => over2(false));
+    const ashore = () => { if (!afloat) return; const id = afloat; afloat = ""; go = null; inside = ""; const q = rooms.town.room && CARS[id](rooms.town.room); if (q) q.board(null); setLow(0); if (o.diving) o.diving(false); snap(spotOf(stop(id))); };
+    /** Standing at the gangway: step aboard, and off she goes. At the zip line: to the foot of the stair, up it, into the seat, and away (js/townZip.js board). */
     function aboard() {
-        const me = ride, sea = rooms.town.room; if (!me || dead) return; if (!running() || !sea || !sea.board) { over2(false); return; } me.on = true; stand = "spot"; if (set.jump) { inside = "on"; over2(true); return; }
-        inside = "in"; afloat = true; if (o.diving) o.diving(true); const v = sea.board(0); let first = null;
-        glide(v, 1.2, () => { go = { follow: (k) => sea.board(k), from: full(P), to: full(v), k: 0, dur: SAIL, wait: 0, fast: first.fast, done: () => { inside = "on"; over2(true); } }; }); first = go;   // a key pressed on the way aboard hurries the rest too
+        const me = ride, sea = me && rooms.town.room && CARS[me.id](rooms.town.room); if (dead) return; if (!me) { if (dock === "zip" && o.docked) o.docked("zip"); return; } if (!RUNS[me.id]() || !sea || !sea.board) { over2(false); if (me.id === "zip" && o.docked) o.docked("zip"); return; } me.on = true; stand = "spot"; if (set.jump) { inside = "on"; over2(true); return; }
+        inside = "in"; afloat = me.id; if (o.diving) o.diving(true); const v = sea.board(0); let first = null;
+        glide(v, 1.2, () => { go = { follow: (k) => sea.board(k), from: full(P), to: full(v), k: 0, dur: sea.OUT || SAIL, wait: 0, fast: first.fast, done: () => { inside = "on"; over2(true); } }; }); first = go;   // a key pressed on the way aboard hurries the rest too
     }
+    /** Go to one of them, from anywhere, and ride. */
+    const rideOff = (id) => { if (dead || !known(id) || !RUNS[id]() || inside === "in" || inside === "on") return Promise.resolve(false); over2(false); const p = new Promise((res) => { ride = { id, res, on: false }; }); api.visit(id, { then: aboard }); return p; };
+    /** One of them stopped running while they were on it, or on the way to it: back beside it. At the zip line, whose panel says why. */
+    const called = () => { if (!ride || RUNS[ride.id]()) return; const { id, on } = ride; over2(false); if (on) { ashore(); if (id === "zip" && o.docked) o.docked("zip"); } };
+    /** Coming in on the zip line (js/townZip.js land): over the water, through the hoop, onto the landing deck and off it, where they stand facing the town. A key or a tap hurries it. */
+    function comeDown() { const z = rooms.town.room && rooms.town.room.zip; if (dead || R !== rooms.town.room || !z || inside || set.jump) return Promise.resolve(false); inside = "in"; const v = z.land(0); snap(v); if (o.diving) o.diving("in:zip"); return new Promise((res) => { go = { follow: (k) => z.land(k), settle: true, from: full(v), to: full(v), k: 0, dur: z.IN, wait: 0, fast: 1, done: () => { z.land(null); inside = ""; snap({ x: P.x, z: P.z, yaw: P.yaw, pitch: 0 }); if (o.diving) o.diving(false); res(true); } }; }); }
 
     /** Coming in on the ferry (js/harborFerry.js land): over their own shoulder at the bow till it lies at the dock, then ashore, where they stand facing the town. A key or a tap hurries it. */
     async function comeIn() {
@@ -309,8 +317,8 @@ async function build(box, o, way) {
             glide(intoOf(s), own ? 1.15 : slowOf(s), () => { inside = "on"; cb(); }, { wait: calm || own ? 0 : 0.32, into: !own }); return true;
         },
         /** Any key or tap during the push: finish it now. */
-        /** They have come back on the ferry: it brings them in. Only when they began on the dock (start). -> a promise: true once they are ashore, false when there is no ferry to come in on. */
-        comeIn,
+        /** They have come back on the ferry: it brings them in. Only when they began on the dock (start). "in:zip": on the zip line, beginning at its landing. -> a promise: true once they are ashore, false when there is no ferry (or zip line) to come in on. */
+        comeIn: (by = "in:dock") => (by === "in:zip" ? comeDown() : comeIn()),
         hurry() { if (inside !== "in" || !go || go.fast === 6) return; go.fast = 6; const q = scrOf(dock); if (q && q.mode === "ready") q.m0 = Math.min(q.m0, t - (SLOW + 0.3) * 0.72); },
         /** Back out of the screen, then done. n: XP just earned, paid out as tickets. Called before the push has landed, it turns round where it is. */
         surface(n = 0, done) {
@@ -322,12 +330,12 @@ async function build(box, o, way) {
         refit() { if (dead || !dock || over || afloat) return;   // on the way through a door the walk ends where it ends, whatever the window does
             const s = stop(dock), to = viewOf(s); if (!go) { snap(to); return; } go.to = full(to); if (inside === "out" && go.k < 0.1) go.from = full(intoOf(s)); },
         /** Something of the student's changed: their work, their path, their numbers, their tokens, their character or their pet. Only what is different is made again. */
-        mine(v) { if (dead || !you || !v) return; Object.assign(you, v); F.mine(v); ys.work(); crew.dress(v); for (const r of [rooms.town, rooms.ward]) if (r.room) r.room.dress(v); if (ride && !running()) { over2(false); ashore(); } },   // the ferry stopped running while they were on it: back on the dock
+        mine(v) { if (dead || !you || !v) return; Object.assign(you, v); if (!fair) delete you.fair; F.mine(v); ys.work(); crew.dress(v); for (const r of [rooms.town, rooms.ward]) if (r.room) r.room.dress(v); called(); },   // the ferry stopped running while they were on it: back on the dock
         /** The ferry to My Path: walk to it if need be, step aboard, and away it goes with them (with less motion they are just aboard). true: they are at sea and the page takes
             over; surface() brings them back to the dock. false: it isn't running, or they changed their mind on the way. A key or a tap on the way out hurries it (hurry). */
-        sail() {
-            if (dead || !known("ferry") || !running() || inside === "in" || inside === "on") return Promise.resolve(false); over2(false); const p = new Promise((res) => { ride = { res, on: false }; }); api.visit("ferry", { then: aboard }); return p;
-        },
+        sail: () => rideOff("ferry"),
+        /** The zip line to the fair's island: the same, up its stair and away over the water. */
+        zip: () => rideOff("zip"),
         /** Which room they are in: "hall", "town" or "ward". */
         get room() { return R.id; }, get crossing() { return !!over; },
         /** Trying on, while the Store or Make it yours is open beside the Wardrobe's stage. v: { look, pet, hd, hn, au, title, note, part ("head" | "body" | "feet"), back }, or null: what is really theirs. */
@@ -362,7 +370,7 @@ async function build(box, o, way) {
             return r.room ? Promise.resolve(put()) : load(r).then(() => !dead && n === asked && put(), () => false);
         },
         /** What is going on in here (tests). */
-        info: () => ({ room: R.id, door: wardWay ? wardWay.doors.k : 0, doors: Object.fromEntries(ways.map((w) => [w.id, w.doors.k])), ward: ward ? ward.info() : null, town: rooms.town.room ? rooms.town.room.info() : null, afloat, pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, level: level.info(), fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
+        info: () => ({ room: R.id, door: wardWay ? wardWay.doors.k : 0, doors: Object.fromEntries(ways.map((w) => [w.id, w.doors.k])), ward: ward ? ward.info() : null, town: rooms.town.room ? rooms.town.room.info() : null, afloat: !!afloat, riding: afloat, pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, level: level.info(), fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
         /** What a tap at this place on the page would mean (tests): "pet", a stop's id, or "floor". */
         under(x, y) { const h = hit(x, y); return !h ? "" : h.pet ? "pet" : h.s ? h.s.id : "floor"; },
         /** One moment by hand (tests). quiet: move everything on, draw nothing. */
@@ -381,14 +389,14 @@ async function build(box, o, way) {
             e.preventDefault(); if (!e.repeat) api.visit(near.id); }
     }, up = (e) => { keys.delete(KEY[e.code]); }, blur = () => { keys.clear(); stick.x = stick.y = 0; drag = null; };
     addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", blur); ends.push(() => { removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur); });
-    /* Each stop's own numbers, worked out once. a, b: which way it faces. tx, tz: the place in front of it, and near: how close to that is close enough. */
-    const BOX = { pitch: [70, 0, 150], cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170], gate: [74, 0, 150], show: [68, 40, 162], store: [86, 0, 182], case: [76, 0, 208], rack: [58, 0, 176], easel: [40, 0, 140], stage: [44, 0, 146], door: [60, 0, 168], mouth: [62, 0, 150], table: [38, 0, 96] }, FRONT = { pitch: [118, 150], board: [120, 170], gate: [84, 120], store: [96, 130], case: [84, 120], rack: [84, 84], easel: [72, 84], stage: [90, 74], door: [100, 130], mouth: [104, 150], table: [64, 86] };   // how far each side, from, up to; and where you would stand, and how close to that is close enough
-    const atOf = (list) => list.map((s) => { const [a, b] = facing(s.yaw), [d, near] = FRONT[s.kind] || [60, 96], hit = BOX[s.kind]; return { s, a, b, tx: s.x + a * d, tz: s.z + b * d, near, hit: s.wide ? [s.wide / 2 + 6, hit[1], hit[2]] : hit }; }); HALL.at = atOf(STOPS);
+    /* Each stop's own numbers, worked out once (a stop with more than one side, js/townMap.js more, once for each). x, z: where it stands. a, b: which way it faces. tx, tz: the place in front of it, and near: how close to that is close enough. */
+    const BOX = { pitch: [70, 0, 150], cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170], gate: [74, 0, 150], show: [68, 40, 162], store: [86, 0, 182], case: [76, 0, 208], rack: [58, 0, 176], easel: [40, 0, 140], stage: [44, 0, 146], door: [60, 0, 168], mouth: [62, 0, 150], table: [38, 0, 96], zip: [150, 0, 560] }, FRONT = { pitch: [118, 150], board: [120, 170], gate: [84, 120], store: [96, 130], case: [84, 120], rack: [84, 84], easel: [72, 84], stage: [90, 74], door: [100, 130], mouth: [104, 150], table: [64, 86], zip: [150, 190] };   // how far each side, from, up to; and where you would stand, and how close to that is close enough
+    const atOf = (list) => list.flatMap((s) => { const [a, b] = facing(s.yaw), [d, near] = FRONT[s.kind] || [60, 96], hit = BOX[s.kind]; return [{ s, a, b, x: s.x, z: s.z, tx: s.x + a * d, tz: s.z + b * d, near, hit: s.wide ? [s.wide / 2 + 6, hit[1], hit[2]] : hit }, ...(s.more || []).map((q) => { const [c, e] = facing(q.yaw); return { ...q, s, a: c, b: e }; })]; }); HALL.at = atOf(STOPS);
     const V = new T.Vector3(), HIT = { s: null, pet: false, x: 0, z: 0, k: 0, side: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
     /** What is under the pointer: their pet (pet), a stop (s), or a place on the floor (x, z). */
     function hit(cx, cy) {
         const r = cv.getBoundingClientRect(), p = cam.position; if (!r.width || !r.height) return null; V.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); HIT.s = null; HIT.pet = false; HIT.k = Infinity; const wk = R === HALL ? wallAhead(p.x, p.y, p.z, V.x, V.y, V.z) : Infinity;   // wk: the wall in the way, of the rooms off the hall
-        for (const q of R.at) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.s.x + q.a * off - p.x) * q.a + (q.s.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k || k > wk) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.s.x) * q.b - (p.z + V.z * k - q.s.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; HIT.side = Math.abs(side); } } }
+        for (const q of R.at) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.x + q.a * off - p.x) * q.a + (q.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k || k > wk) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.x) * q.b - (p.z + V.z * k - q.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; HIT.side = Math.abs(side); } } }
         const pk = R === HALL ? crew.hit(p, V) : R.crew ? R.crew.hit(p, V) : Infinity; if (pk < HIT.k) { HIT.s = null; HIT.pet = true; HIT.k = pk; return HIT; }
         let fk = V.y < -0.02 ? -p.y / V.y : Infinity; if (fk < 1400 && fk > wk) fk = Math.max(0, wk - 20); if (HIT.s && HIT.k < fk + 30) return HIT; if (fk >= 1400) return null; HIT.s = null; HIT.x = p.x + V.x * fk; HIT.z = p.z + V.z * fk; return HIT;
     }
@@ -417,7 +425,7 @@ async function build(box, o, way) {
 
     /* ---------- one moment ---------- */
     /** How good a place this is to step up from: small is best, -1 is not close enough or not in front of you. */
-    const reach = (q) => { const mine = q.s.id === left, d = Math.hypot(q.tx - P.x, q.tz - P.z); if (d >= q.near && !mine) return -1; const w = Math.atan2(P.x - q.s.x, P.z - q.s.z) - P.yaw, ang = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))); return ang < 0.95 ? (mine ? 0 : d + ang * 60) : -1; };   // the one they just stepped back from comes first, until they walk
+    const reach = (q) => { const mine = q.s.id === left, d = Math.hypot(q.tx - P.x, q.tz - P.z); if (d >= q.near && !mine) return -1; const w = Math.atan2(P.x - q.x, P.z - q.z) - P.yaw, ang = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))); return ang < 0.95 ? (mine ? 0 : d + ang * 60) : -1; };   // the one they just stepped back from comes first, until they walk
     function step(dt) {
         if (go) {
             if (go.wait > 0) go.wait -= dt * go.fast; else go.k = Math.min(1, go.k + (dt * go.fast) / go.dur);
@@ -436,7 +444,7 @@ async function build(box, o, way) {
         }
         // what is close enough, and in front of you (a stroll only lets go of it: nothing is offered while you pass by)
         if (!dock && !inside) { let best = null, w = 1e9; if (go) { if (near) for (const q of R.at) if (q.s === near && reach(q) >= 0) best = near; } else for (const q of R.at) { const v = reach(q); if (v >= 0 && v < w) { w = v; best = q.s; } } setNear(best); if (dead) return; }
-        doorStep(dt); if (dead) return; if (ride && !ride.on && !over && dock !== "ferry") over2(false);   // they went somewhere else instead
+        doorStep(dt); if (dead) return; if (ride && !ride.on && !over && dock !== ride.id) over2(false);   // they went somewhere else instead
         // the machines wake up as you come near, and doze off again behind you
         for (const q of screens) { const d = Math.hypot(q.s.x - P.x, q.s.z - P.z), on = dock === q.s.id || d < (q.awake ? 262 : 205); if (on !== q.awake) { q.awake = on; glow.level(q.s.id, on ? 1 : 0); if (on && drawn > 2 && !inside) { bump(q.s.id, 0.05); glow.flash(q.s.id, 0.9); } } }
         tickets.step(dt); if (tickets.fed && !dock && !inside && !tickets.busy) { const q = tickets.stop; if (Math.hypot(q.x - P.x, q.z - P.z) > 330) tickets.clear(); } party.step(dt);

@@ -1,4 +1,4 @@
-// The whole trip to the fair on the hub's sample page, every part of it real (QUEUE 383): out of the lobby, the zip line in town, the island, a walk, the zip line home, and a second trip. And what
+// The whole trip to the fair on the hub's sample page, every part of it real (QUEUE 384): out of the lobby, the zip line in town, the island, a walk, the zip line home, and a second trip. And what
 // happens when the teacher closes the fair, or the Arcade, while they are there, and when the fair doesn't load. The parts alone: tools/hub/fair-town-e2e.mjs, tools/hub/fair/page-e2e.mjs.
 //   node tools/hub/fair-trip-e2e.mjs [trip | twice | shut | arcade | noload | hang | leave, or several, or all of them]      OUT=folder for pictures, W and H the window. Hold one of the three browser places first.
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import assert from "node:assert/strict"; import { createRequire } from "node:module"; import { toTown, ZIPASHORE } from "../../js/townMap.js";

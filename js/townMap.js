@@ -96,6 +96,22 @@ export const TOWN = [
     ...PLAY.map((p) => out(p.id, "pitch", p.t, p.c, [p.x, p.z], p.yaw, { at: STAND.at, fit: [STAND.w + 14, STAND.h + 16, STAND.y] })),
 ];
 ROOMS.town.stops.splice(0, 99, ...TOWN);   // js/hallStops.js stop("in"), stop("ferry") ... find them from now on
+
+/* ---------- the zip line to the fair's island (QUEUE 384), at the end of the seaside walk. Only in a town whose class has the fair (js/town3d.js you.fair): without it nothing below is used ---------- */
+/** The middle of its station on the ground, and the way it looks: at the fair. js/fairFar.js TOWNSTOP works these out; they stand here too, so a town without a fair loads nothing of it (tools/hub/town-map.test.mjs keeps them the same). */
+export const ZIPLINE = { x: 1272.218, z: 740.702, yaw: 55 };
+/** A place on the station's own map (js/fairRide.js: +z toward the fair, the tower at x 72, the deck you land on at x -72), on the town's; and a way to look, in degrees. */
+export const zipAt = (x, z) => { const a = ZIPLINE.yaw * D2R; return [ZIPLINE.x + x * Math.cos(a) + z * Math.sin(a), ZIPLINE.z - x * Math.sin(a) + z * Math.cos(a)]; }, zipOwn = (x, z) => { const a = ZIPLINE.yaw * D2R, dx = x - ZIPLINE.x, dz = z - ZIPLINE.z; return [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)]; };
+/** The round place in front of its stair, the ground added up to it, and the hedge that goes round that instead of straight on (from and to, x and z). */
+export const ZIPROUND = { x: 1185, z: 592, r: 112 }, ZIPGROUND = [{ x0: 1080, x1: 1330, z0: 480, z1: 700 }], ZIPHEDGE = { from: 1066, row: [[760, 586, 1066, 586], [1066, 586, 1066, 466], [1066, 466, 1398, 466]] };
+/** What grew or stood there goes: is (x, z) in the way of the station, its round, or the line out over the beach? */
+export const zipTakes = (x, z, p = 0) => { if (Math.hypot(x - ZIPROUND.x, z - ZIPROUND.z) < ZIPROUND.r + 20 + p) return true; const [a, b] = zipOwn(x, z); return a > -170 - p && a < 290 + p && b > -140 - p && b < 560; };
+/** Where you stand to get on, at the foot of the stair, and where you stand when you have come in (js/fairRide.js BOARD and ASHORE). */
+export const ZIPFOOT = (() => { const [x, z] = zipAt(162, -106); return { x, z, yaw: ZIPLINE.yaw + 0.36 / D2R }; })(), ZIPASHORE = (() => { const [x, z] = zipAt(-110, -106); return { x, z, yaw: ZIPLINE.yaw + 180 }; })();
+/** The stop: the front of the tower, offered from the round and (more) from the foot of the stair. spot: where you stand for it, on the walk, with the whole station and the fair behind it in the picture; mid: what that looks at. */
+const ZIPSTOP = (() => { const s = [72, -58], v = [-60, -300], far = (id) => { const [x, z] = toHall(...zipAt(...id)); return { x, z }; }, yaw = ZIPLINE.yaw + Math.atan2(v[0] - s[0], v[1] - s[1]) / D2R; return out("zip", "zip", "Zip line to the fair", "#FF9A62", zipAt(...s), yaw, { at: 276, fit: [360, 420, 94], spot: far(v), mid: far([52, 0]), more: [{ ...far([196, -26]), yaw: toHallYaw(ZIPLINE.yaw + 180), tx: far([162, -106]).x, tz: far([162, -106]).z, near: 92, hit: [62, 0, 350] }] }); })();
+/** The town's stops with the zip line's among them, or without it (as they always are for a class with no fair). */
+export function fairStop(on) { const l = ROOMS.town.stops, i = l.findIndex((s) => s.id === "zip"); if (on && i < 0) l.splice(l.findIndex((s) => s.id === "ferry") + 1, 0, ZIPSTOP); else if (!on && i >= 0) l.splice(i, 1); return !!on; }
 /** The view from over a park game's court, looking north, on the hall's map (js/hall3d.js flies up to it from the stand as the game opens). */
 export const overCourt = (id, aspect) => { const v = above(id, aspect), [x, z] = toHall(v.x, v.z); return { x, z, y: v.y, yaw: toHallYaw(0) * D2R, pitch: -v.down, fov: v.fov, sx: v.sx, sy: v.sy }; };
 /** Where you stand when you come off the ferry, and which way you look (town). */
@@ -106,13 +122,13 @@ export const LANDED = { x: 0, z: BERTH.z - 60, yaw: 180 };
 export const YARD = [{ x0: -FRONT, x1: FRONT, z0: -330, z1: 800 }, { x0: PROMENADE.x0, x1: PROMENADE.x1, z0: 600, z1: 800 }], GROUNDS = [...YARD, ...YARDS];
 /**
  * The floor out here, for js/hall3d.js (the same calls as js/hallKit.js ground), on the hall's map. solid: [[x, z, r]] on the town's, what can't be walked through.
- * me: how far from a wall your eyes stay. Doors: right up to them (BY) in front of a doorway.
+ * me: how far from a wall your eyes stay. Doors: right up to them (BY) in front of a doorway. more: more ground than GROUNDS (ZIPGROUND, for a town with the zip line).
  */
-export function floor(solid = [], me = 20) {
+export function floor(solid = [], me = 20, more = []) {
     const boxes = [ARCADEBOX, WARDBOX, LOBBYBOX, BAYBOX, ...WALLS].map((b) => ({ x0: b.x0 - me, x1: b.x1 + me, z0: b.z0 - me, z1: b.z1 + me })), Q = [...solid, ...POSTS, [BOWED.x, BOWED.z, BOWED.r], ...COLUMNS.at.map((a) => [BOWED.x - COLUMNS.r * Math.sin(a * D2R), BOWED.z + COLUMNS.r * Math.cos(a * D2R), COLUMNS.thick])].map(([x, z, r]) => [x, z, r + me]);
     const C = 130, bins = new Map(), NONE = [], bin = (i, j) => i * 4096 + j, by = (x, z) => bins.get(bin(Math.floor(x / C), Math.floor(z / C))) || NONE; for (const q of Q) for (let i = Math.floor((q[0] - q[2] - 2) / C); i <= Math.floor((q[0] + q[2] + 2) / C); i++) for (let j = Math.floor((q[1] - q[2] - 2) / C); j <= Math.floor((q[1] + q[2] + 2) / C); j++) { const k = bin(i, j); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(q); }   // what stands near each place, so a step asks about a few of them, not all
-    const pier = { x0: DOCK.x - DOCK.w + me, x1: DOCK.x + DOCK.w - me, z0: DOCK.z0 - 40, z1: DOCK.z1 - me }, within = (r, x, z, s = 0) => x >= r.x0 - s && x <= r.x1 + s && z >= r.z0 - s && z <= r.z1 + s;
-    const ground = (x, z, s = 0) => within(pier, x, z, s) || (GROUNDS.some((r) => within(r, x, z, s)) && landD(x, z) <= FLAT + s * 2), clearOf = (x, z, s = 0) => !boxes.some((b) => within(b, x, z, -s - 1e-6)) && by(x, z).every(([a, b, r]) => Math.hypot(x - a, z - b) >= r - s), ok = (x, z, s = 0.3) => ground(x, z, s) && clearOf(x, z, s);
+    const LAND = more.length ? [...GROUNDS, ...more] : GROUNDS, pier = { x0: DOCK.x - DOCK.w + me, x1: DOCK.x + DOCK.w - me, z0: DOCK.z0 - 40, z1: DOCK.z1 - me }, within = (r, x, z, s = 0) => x >= r.x0 - s && x <= r.x1 + s && z >= r.z0 - s && z <= r.z1 + s;
+    const ground = (x, z, s = 0) => within(pier, x, z, s) || (LAND.some((r) => within(r, x, z, s)) && landD(x, z) <= FLAT + s * 2), clearOf = (x, z, s = 0) => !boxes.some((b) => within(b, x, z, -s - 1e-6)) && by(x, z).every(([a, b, r]) => Math.hypot(x - a, z - b) >= r - s), ok = (x, z, s = 0.3) => ground(x, z, s) && clearOf(x, z, s);
     /** Out of whatever p is in, and onto the ground. False if there is no place right there. */
     function settle(p) {
         for (let i = 0; i < 8; i++) {
@@ -120,7 +136,7 @@ export function floor(solid = [], me = 20) {
             for (const b of boxes) if (within(b, p.x, p.z)) { const d = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], k = d.indexOf(Math.min(...d)); if (k < 2) p.x = k ? b.x1 : b.x0; else p.z = k > 2 ? b.z1 : b.z0; }
             for (const [x, z, r] of by(p.x, p.z)) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const k = r / Math.max(d, 0.01); p.x = x + dx * k; p.z = z + (d < 0.01 ? r : dz * k); } }
             if (!ground(p.x, p.z)) {   // the nearest of the places there are
-                let bx = p.x, bz = p.z, bd = Infinity; for (const r of [pier, ...GROUNDS]) { let x = clamp(p.x, r.x0, r.x1), z = clamp(p.z, r.z0, r.z1); if (r !== pier) for (let k = 0; k < 6 && landD(x, z) > FLAT; k++) { const d = landD(x, z), a = landD(x + 1, z) - d, b = landD(x, z + 1) - d, q = (d - FLAT + 0.5) / (Math.hypot(a, b) || 1); x -= a * q; z -= b * q; } const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; bx = x; bz = z; } }
+                let bx = p.x, bz = p.z, bd = Infinity; for (const r of [pier, ...LAND]) { let x = clamp(p.x, r.x0, r.x1), z = clamp(p.z, r.z0, r.z1); if (r !== pier) for (let k = 0; k < 6 && landD(x, z) > FLAT; k++) { const d = landD(x, z), a = landD(x + 1, z) - d, b = landD(x, z + 1) - d, q = (d - FLAT + 0.5) / (Math.hypot(a, b) || 1); x -= a * q; z -= b * q; } const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; bx = x; bz = z; } }
                 p.x = bx; p.z = bz;
             }
         }

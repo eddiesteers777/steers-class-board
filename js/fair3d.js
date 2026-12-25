@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Fairwinds in 3D (Dec 24 2026, QUEUE 383): the fair's island, walked with the student's own character. The same feel as My Path (js/path3d.js): arrow keys or W A S D, Shift to run, drag to look
+   Anchor Board — Fairwinds in 3D (Dec 24 2026, QUEUE 384): the fair's island, walked with the student's own character. The same feel as My Path (js/path3d.js): arrow keys or W A S D, Shift to run, drag to look
    round, tap to walk there. The world is js/fairWorld.js, where you can walk js/fairFloor.js, the places js/fairPlaces.js, the numbers of the ride js/fairRide.js, the page round it js/fairPage.js.
 
    Everything here runs on the student's device. It never saves and never asks a server for anything.

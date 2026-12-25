@@ -2,12 +2,12 @@
    the real ones; only the walking is this page's own, and the doors stay shut, since the rooms behind them are js/hall3d.js's. index.html beside it; build.mjs makes one file of it. */
 import * as T from "../../../../js/vendor/three.min.js?v=3";
 import * as G from "../../../../js/shape3d.js?v=2";
-import * as Map3 from "../../../../js/townMap.js?v=5";
-import { stop as stopOf } from "../../../../js/hallStops.js?v=11";
+import * as Map3 from "../../../../js/townMap.js?v=7";
+import { stop as stopOf } from "../../../../js/hallStops.js?v=13";
 import { makeStage } from "../../../../js/stage3d.js?v=2";
-import { makeDoors } from "../../../../js/hallDoors.js?v=10";
+import { makeDoors } from "../../../../js/hallDoors.js?v=12";
 import { lookOf } from "../../../../js/hubLook.js?v=4";
-import { openTown } from "../../../../js/town3d.js?v=5";
+import { openTown } from "../../../../js/town3d.js?v=7";
 const $ = (id) => document.getElementById(id), bar = (k, t) => { $("bar").style.setProperty("--k", k + "%"); if (t) $("told").textContent = t; };
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches; $("calm").checked = still;
 /** ?level=0 to 2: how detailed. ?fair: with the zip line to the fair (?fair=0: closed today). ?look: stand still for look.mjs, which takes pictures and counts what is drawn. */
@@ -51,11 +51,11 @@ async function start() {
     };
     /** One picture for look.mjs. v: { x, z (town's map), yaw or tx, tz (what to look at), y, pitch, fov, w, h, pic (give the picture too), ride: ["board" | "land", 0 to 1] (the zip line) } -> { draws, tris, pic } */
     const look = (v) => {
-        const [x, z] = toHall(v.x || 0, v.z || 0), V = v.ride ? R.zip[v.ride[0]](v.ride[1]) : { x, z, y: v.y || EYE, yaw: (v.tx == null ? v.yaw || 0 : Math.atan2(v.x - v.tx, v.z - v.tz)) + Math.PI / 2, pitch: v.pitch || 0, fov: v.fov || 66 }; if (v.w) ren.setSize(v.w, v.h, false); cam.aspect = v.w ? v.w / v.h : cam.aspect; cam.fov = V.fov || 66; cam.updateProjectionMatrix(); cam.position.set(V.x, V.y, V.z); cam.rotation.set(V.pitch || 0, V.yaw, 0); cam.updateMatrixWorld();
+        const [x, z] = toHall(v.x || 0, v.z || 0), V = v.ride ? R.zip[v.ride[0]](v.ride[1]) : { x, z, y: v.y || EYE, yaw: (v.tx == null ? v.yaw || 0 : Math.atan2(v.tx - v.x, v.tz - v.z)) + Math.PI / 2, pitch: v.pitch || 0, fov: v.fov || 66 }; if (v.w) ren.setSize(v.w, v.h, false); cam.aspect = v.w ? v.w / v.h : cam.aspect; cam.fov = V.fov || 66; cam.updateProjectionMatrix(); cam.position.set(V.x, V.y, V.z); cam.rotation.set(V.pitch || 0, V.yaw, 0); cam.updateMatrixWorld();
         for (let i = v.ride ? 0 : 3; i >= 0; i--) R.tick(v.dt || 0.016, v.t || 1, V, { here: true, open: [], aspect: cam.aspect, calm: true, inside: v.ride ? "in" : "" }); ren.info.reset(); ren.render(R.scene, cam); return { draws: ren.info.render.calls, tris: ren.info.render.triangles, pic: v.pic ? $("see").toDataURL("image/jpeg", 0.92) : "", by: v.by ? parts() : null };
     };
-    /** What each shape in the last picture came to (only those with more than a few triangles). */
-    const parts = () => { const out = []; R.scene.traverse((q) => { if (!q.isMesh || !q.visible) return; for (let p = q.parent; p; p = p.parent) if (!p.visible) return; const f = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); if (q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = g.index ? g.index.count : g.attributes.position.count; out.push([q.name || q.parent.name || "", Math.round((Math.min(n - g.drawRange.start, g.drawRange.count) / 3) * (q.isInstancedMesh ? q.count : 1))]); }); return out; };
+    /** What each shape in the picture comes to, the big ones first: [draws so far, triangles, where it stands on the town's map (x0, x1, z0, z1), how high]. */
+    const parts = () => { const out = [], undo = []; let was = 0; R.scene.traverse((q) => { if (!q.isMesh) return; const f = q.onAfterRender; undo.push(() => { q.onAfterRender = f; }); q.onAfterRender = (...a) => { f.apply(q, a); const n = ren.info.render.triangles, g = q.geometry; if (!g.boundingBox) g.computeBoundingBox(); const { min: a0, max: b0 } = g.boundingBox; out.push([n - was, (q.name || (q.parent.name || "") + (q.isInstancedMesh ? " x" + q.count : "")).trim(), [a0.x, b0.x, a0.z, b0.z, b0.y].map(Math.round).join(" ")]); was = n; }; }); ren.info.reset(); ren.render(R.scene, cam); undo.forEach((f) => f()); return out.sort((a, b) => b[0] - a[0]); };
     put(0, 610, Math.PI, 0.14); R.tick(0.016, 0, P, { here: true, open: [], aspect: 1 }); cam.position.set(P.x, P.y, P.z); cam.rotation.set(P.pitch, P.yaw, 0); ren.render(R.scene, cam); R.only.on(true); bar(100); $("wait").style.opacity = 0; setTimeout(() => $("wait").remove(), still ? 0 : 520); see.focus({ preventScroll: true }); if (ASKED.has("look")) { for (let i = 0; i < 60; i++) R.tick(0.05, 1 + i / 20, P, { here: true, open: [], aspect: 1 }); if (R.park) await R.park.build(); window.town = Object.assign(look, { R, Map3 }); return; } requestAnimationFrame((x) => { was = x; frame(x); });
 }
 start().catch((e) => { console.error(e); $("told").textContent = "The town couldn't open here. " + (e && e.message ? e.message : ""); $("bar").hidden = true; });

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the world of Fairwinds, the fair's island (Dec 24 2026, QUEUE 383): the ground and its pier, the lit gate, the midway, the carousel and the big wheel, the slide, the swings and the bandstand,
+   Anchor Board — the world of Fairwinds, the fair's island (Dec 24 2026, QUEUE 384): the ground and its pier, the lit gate, the midway, the carousel and the big wheel, the slide, the swings and the bandstand,
    the kart track, the putt-putt course and the zip line's station, in the late sun of the town (js/coastLight.js), with the sea round it and Anchor Harbor and the lighthouse across the water. No students in it,
    and no games yet. Everything is on the fair's own map (js/fairPlan.js: a student stands 97 tall, 0, 0 is the middle of the island, z toward the pier).
      the ground                    js/fairLand.js          the gate            js/fairGate.js        the midway     js/fairMidway.js

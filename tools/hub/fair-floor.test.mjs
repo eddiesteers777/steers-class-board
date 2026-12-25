@@ -1,4 +1,4 @@
-/* Walking on Fairwinds, the fair's island (js/fairFloor.js, js/fairPlaces.js, QUEUE 383): every place can be walked to from where the zip line lets you off and from every other place, the way never goes through anything
+/* Walking on Fairwinds, the fair's island (js/fairFloor.js, js/fairPlaces.js, QUEUE 384): every place can be walked to from where the zip line lets you off and from every other place, the way never goes through anything
    that really stands there (the shapes of all seven parts of the fair are made here and laid out on a grid), nobody gets into the water, and every name is the one painted on its sign. Run: node tools/hub/fair-floor.test.mjs */
 import assert from "node:assert/strict";
 import { openFloor, SHORE } from "../../js/fairFloor.js"; import { PLACES, GROUPS, placeOf } from "../../js/fairPlaces.js"; import { on, BOARD, ASHORE } from "../../js/fairRide.js"; import { landD, onPier, ISLE } from "../../js/fairPlan.js"; import { openLand } from "../../js/fairLand.js";

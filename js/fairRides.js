@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 383): the ride corner, north-east of the midway: the Lighthouse Slide, the Wave Swings and the bandstand for class awards, with the boardwalk that joins them.
+/* Anchor Board (Dec 24 2026, QUEUE 384): the ride corner, north-east of the midway: the Lighthouse Slide, the Wave Swings and the bandstand for class awards, with the boardwalk that joins them.
    What each place gives is in js/fairWorld.js. Built to turn later: swinger(uv, turn) is everything on the swings that goes round, made round its own middle at 0, 0, 0, and swingAt(i, turn) says where seat i and whoever is
    in it are; the column under it stands still. slideAt(t) says where a mat is, 0 at the top to 1 at the landing. */
 import * as G from "./shape3d.js?v=2";

@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 383): the big wheel at the north end of the midway and the sea carousel on its round plaza. What each place gives is in js/fairWorld.js.
+/* Anchor Board (Dec 24 2026, QUEUE 384): the big wheel at the north end of the midway and the sea carousel on its round plaza. What each place gives is in js/fairWorld.js.
    Built to turn later: wheelRim() is everything that goes round, made round its own hub at 0, 0, 0 (turn it about z); gondola(i) hangs from its own pivot at 0, 0, 0 and stays level, and pivotOf(i, turn)
    says where that pivot is; wheelFrame() stands still. carouselTop(turn) is all of the carousel that goes round, about y; carouselBase() stands still; riderOf(slot, turn) says where a creature and its rider are. */
 import * as G from "./shape3d.js?v=2";

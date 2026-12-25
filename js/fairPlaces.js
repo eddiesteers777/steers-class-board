@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the places of Fairwinds, the fair's island (Dec 24 2026, QUEUE 383): what each is called, what it is, and where you stand to look at it. Numbers and words only (no page, no 3D):
+   Anchor Board — the places of Fairwinds, the fair's island (Dec 24 2026, QUEUE 384): what each is called, what it is, and where you stand to look at it. Numbers and words only (no page, no 3D):
    tools/hub/fair-floor.test.mjs walks to every one of them in node, and checks each name against the one painted on its sign.
 
    PLACES [{ id, t (the name on its sign), d (one plain line), g (the part of the fair it is in, GROUPS), c (its color), at: { x, z, yaw (radians: which way you look) }, r (this near counts as there),

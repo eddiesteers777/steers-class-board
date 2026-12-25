@@ -637,7 +637,7 @@ function takeLobby(r) {
 }
 /** Harbor Park (Dec 24): its gates, and its games wherever they open from. A game that is on ends, and what they finished in it counts (js/hubArcade.js park). */
 function takePark(open) { if (S.pk === open || S.teach) return; S.pk = open; if (S.arcade) S.arcade.park(open); if (S.step === "home" && S.view === "arcade" && S.arc) draw(); }
-/** The fair's island (Dec 24, QUEUE 383): closed for every class until their teacher opens it. frWas: it has been open while this page was up, so the zip line's tower stands in town, and says it is closed. */
+/** The fair's island (Dec 24, QUEUE 384): closed for every class until their teacher opens it. frWas: it has been open while this page was up, so the zip line's tower stands in town, and says it is closed. */
 function takeFair(open) {
     if (S.teach) return; if (open) S.frWas = true; if (S.fr === open) { if (!canFair()) fairDoor(); return; } S.fr = open; if (!open) fairDoor(); if (S.step === "home" && S.view === "arcade" && S.arc) draw();
 }
@@ -745,7 +745,7 @@ async function openMyPath(flat, over) {
     });
     draw();
 }
-/* ---------- Fairwinds, the fair's island (Dec 24, QUEUE 383, js/fairPage.js). In at the zip line in town, out the same way or straight to the lobby. Nothing there saves ---------- */
+/* ---------- Fairwinds, the fair's island (Dec 24, QUEUE 384, js/fairPage.js). In at the zip line in town, out the same way or straight to the lobby. Nothing there saves ---------- */
 const canFair = () => S.fr === true && S.arc && !S.teach && extrasOpen();
 /** The picture and the words between the town and the island (js/crossing.js). */
 const zipCard = (way, words) => makeCrossing({ way, by: "zip", words, calm: !rides() });
