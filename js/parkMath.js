@@ -21,7 +21,7 @@ import { AIM, USES3, judgeAim } from "./parkAim.js?v=2";   // Thread the Serve a
 import { READ, USES4, judgeRead } from "./parkRead.js?v=3";   // Fast Break and Read the Keeper
 import { BANK, FAIR4, judgeBank } from "./fairBank.js?v=1";   // Bank Shot, at the fair
 import { SCALED, USES5, judgeScaled } from "./parkScale.js?v=4";   // Bounce Test and Coach's Map
-import { climbStep, cleanCl } from "./climbCore.js?v=2";
+import { climbStep, cleanCl } from "./climbCore.js?v=3";
 
 export const HOOP = [0, 8], COURT = { x: [-6, 6], y: [-4, 10] }, FIELD = { x: [-8, 8], y: [-5, 5] }, SET = 5;
 const RUN_X = 7, RUN_Y = 5;   // how far out a runner is ever sent

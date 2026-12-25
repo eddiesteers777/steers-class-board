@@ -38,7 +38,7 @@
           daily() -> { set, goal, tries, left } | null, dailyDone(run) }
 ========================================== */
 import * as F from "./factCore.js?v=3";
-import { ranks } from "./arcadeCore.js?v=4";
+import { ranks } from "./arcadeCore.js?v=5";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 

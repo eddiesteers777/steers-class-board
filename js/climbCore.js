@@ -108,9 +108,9 @@ export function newClimb(o) {
 }
 function makeItem(c, bank) {
     const s = c.plan[c.i], rand = rng(c.seed + 7919 * (c.i + 1)), rec = c.cl[c.pre + s.std], lv = rec ? rec.lv : 1;
-    // a kind not seen yet at their level; then one seen once that they got right; then the nearest level; then any
+    // a kind not seen yet at their level; then one seen once that they got right (new numbers; not a bank problem, which would be the same one); then the nearest level; then any
     const all = shuffled(bank.templatesFor(s.std), rand), times = (t) => c.used.filter((x) => x === t.id).length, far = (t) => Math.abs(t.lvl - lv) + (t.lvl > lv ? 0.5 : 0);
-    const rank = (t) => (times(t) === 0 ? far(t) : t.lvl === lv && times(t) === 1 && !c.miss[t.id] ? 0.2 : 10 + times(t));
+    const rank = (t) => (times(t) === 0 ? far(t) : t.lvl === lv && times(t) === 1 && !t.same && !c.miss[t.id] ? 0.2 : 10 + times(t));
     const order = s.t ? [bank.template(s.t)] : all.sort((a, b) => rank(a) - rank(b));
     for (const t of order) for (let k = 0; k < 4; k++) {
         const p = t && bank.build(t.id, c.seed + "-" + c.i + "-" + k);

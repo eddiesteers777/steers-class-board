@@ -21,7 +21,7 @@
    In order: reading what they typed, exact numbers, solving, the ideas, judging, the prompts, a dive, the ocean.
 ========================================== */
 import { stream } from "./freshCore.js?v=2";
-import { readNum, sameNum, answerKind } from "./climbCore.js?v=2";
+import { readNum, sameNum, answerKind } from "./climbCore.js?v=3";
 export const DEPTH = { len: 7, ft: 50, tries: 3, max: 35000, chars: 40, floor: 35876, quick: 0.1 };   // floor: the bottom of the Challenger Deep; quick: the most a fast first try adds
 const EPS = 1e-9, near = (a, b) => Math.abs(a - b) <= EPS * Math.max(Math.abs(a), Math.abs(b), 1e-300);
 
@@ -663,7 +663,7 @@ function makeOne(o, r, stds, plan, last, before, i) {
     const used = (t) => plan.filter((p) => p.kind === t.id).length * 10 + (last.kinds.includes(t.id) ? 3 : 0), list = r.shuffle(o.bank.templatesFor(std)).map((t) => ({ t, c: used(t) + Math.abs(t.lvl - lv) + (t.lvl > lv ? 0.5 : 0) })).sort((a, b) => a.c - b.c);
     for (const { t } of list) for (let k = 0; k < 4; k++) {
         const p = o.bank.build(t.id, o.seed + "-" + i + "-" + k); if (!p || !Array.isArray(p.ch) || !p.ch.includes(p.a) || !ONE[p.lvl] || before.includes(p.q) || plan.some((y) => y.q === p.q)) continue;
-        return { solo: true, kind: t.id, q: p.q, a: p.a, ch: p.ch, st: p.st || [], std, lvl: p.lvl, name: t.name || "One right answer", how: answerKind(p), keys: ["-", "/", "."], ex: [p.a] };
+        return { solo: true, kind: t.id, q: p.q, a: p.a, ch: p.ch, st: p.st || [], std, lvl: p.lvl, name: t.name || "One right answer", how: p.how || answerKind(p), keys: ["-", "/", "."], ex: [p.a] };
     }
     return null;
 }

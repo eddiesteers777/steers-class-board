@@ -150,6 +150,19 @@
 .gpNames.wait li{background:var(--k-track);color:var(--c-mute)}
 .gpFoot .gpSee{margin:0}
 
+/* step 3: a few students with their own */
+.gpWho .gpPill{min-width:76px}
+.gpWho+.gpMute{margin-top:12px;font-size:.9375rem}
+.gpAlso{margin-top:14px}
+.gpFew{display:grid;grid-template-columns:1fr auto;gap:14px 22px;align-items:start}
+.gpFew h2{margin:2px 0 4px}
+.gpFew .wide{grid-column:1/-1}
+.gpFew .gpActs{grid-auto-flow:column;min-width:0}
+.gpK2{color:var(--s-acc);font-weight:700;font-size:.875rem}
+.gpKids .gpBar.ok i{background:#1F8A50}
+.gpKids .low small{color:var(--c-ink);font-weight:600}
+.gpElse{margin-top:12px}
+
 .gpSay{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#081B45;color:#fff;border-radius:14px;padding:13px 20px;font-weight:700;box-shadow:0 18px 40px -14px rgba(8,27,69,.6);z-index:40;display:flex;gap:10px;align-items:center;max-width:calc(100vw - 32px);box-sizing:border-box;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 .gpSay.on{opacity:1;visibility:visible;transition:opacity .2s}
 .gpSay .gpI{color:#46D08A}
@@ -159,6 +172,8 @@
   .gpBuild,.gpCols{grid-template-columns:minmax(0,1fr)}
   .gpSide{position:static}
   .gpLive{grid-template-columns:auto 1fr}
+  .gpFew{grid-template-columns:minmax(0,1fr)}
+  .gpFew .gpActs{grid-auto-flow:row}
   .gpActs{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));min-width:0}
 }
 @media(max-width:560px){

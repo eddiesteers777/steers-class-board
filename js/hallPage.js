@@ -29,7 +29,7 @@
 import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, W as WARDROOM, isCab, isGame, isPlay, isTable, inWard, inTown } from "./hallStops.js?v=13";
 import { LANDED, ZIPASHORE, outside, fairStop, toHall, toHallYaw } from "./townMap.js?v=15";
 import { PLACES, SHUT, NOWALK, NOPARK, NOFAIR, FAIRNOW, place, brief, dues, nextUp, paintOf, guide } from "./hallWords.js?v=10";
-import { makeCabPlay } from "./cabPlay.js?v=20";
+import { makeCabPlay } from "./cabPlay.js?v=21";
 import { makeSound } from "./hallSound.js?v=4";
 import { pic } from "./crossing.js?v=15";
 import { soundOn, setSound } from "./hubCelebrate.js?v=4";

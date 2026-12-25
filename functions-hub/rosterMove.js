@@ -10,13 +10,15 @@
    Nothing is ever deleted: a record a new student would have landed on is put away in hubLeft and can be given back.
 
    What moves: hubKids (code, tokens, Store, page look), the student's sign-ins (hubSess), their game record (profiles
-   kids[key]: XP, levels, Arcade, character) and their My path steps (hubPaths). Not assignments: those keep the name they
+   kids[key]: XP, levels, Arcade, character), their My path steps (hubPaths) and, inside the same period, their place in a group
+   with its own game work (hubTeach gwx, games.js; Dec 25). Not assignments: those keep the name they
    were done under, and hubKids.was remembers it so the hub still finds them.
      hubLeft/{id} = { uid, per, nm, at, hub (the hubKids document or null), kid (the game record or null) }   server only
      hubKids .was = [{ n: a name they had in this period, at: until when }], .from = when a new student took over a name
 ========================================== */
 import { randomInt } from "node:crypto";
 import * as K from "./core.js";
+import { regroup } from "./games.js";
 
 export const MOVES_MAX = 80;
 /** A new record's sign-in number starts somewhere random, so an old Chromebook's sign-in can never fit it. */
@@ -97,7 +99,8 @@ export function makeRosterMove(store, { now, no, clear }) {
             // everything is read first (a transaction's rule), then worked out, then written
             const ids = [...new Set(moves.map((m) => m.fid).filter(Boolean).concat(tids))], hub = new Map(), sess = new Map(), left = new Map(), prof = new Map(), path = new Map();
             const pers = [...new Set(moves.flatMap((m) => [m.f.per, m.t.per]).concat(fresh.map((m) => m.t.per)).filter(Boolean))];
-            await Promise.all([
+            let teach = null; await Promise.all([
+                tx.get("hubTeach/" + uid).then((x) => { teach = x; }),
                 ...ids.map(async (id) => { hub.set(id, await tx.get("hubKids/" + id)); }),
                 ...moves.filter((m) => m.f.left).map(async (m) => { const x = await tx.get("hubLeft/" + m.f.left); if (x && x.uid === uid) left.set(m.f.left, x); }),
                 ...(only ? [] : pers.map(async (per) => { prof.set(K.perKey(per), await tx.get(profPath(uid, per))); path.set(K.perKey(per), await tx.get(pathPath(uid, per))); })),
@@ -144,6 +147,7 @@ export function makeRosterMove(store, { now, no, clear }) {
             left.forEach((x, id) => tx.del("hubLeft/" + id));
             dirty.forEach((p) => { const per = pers.find((q) => K.perKey(q) === p); tx.set(profPath(uid, per), Object.assign({ v: 1, per: String(per).slice(0, 20) }, prof.get(p) || {}, { kids: kids.get(p), at: t })); });
             pathDirty.forEach((p) => { const per = pers.find((q) => K.perKey(q) === p); tx.set(pathPath(uid, per), Object.assign({}, path.get(p), { kids: steps.get(p) })); });
+            const grouped = teach && regroup(teach, { moves: moves.filter((m) => !m.f.left).concat(moves.filter((m) => m.f.left).map((m) => ({ f: {}, t: m.t }))), fresh: fr }, (per, nm) => K.rosterNames(lists, per).includes(nm), randomInt(1e9, 9e9).toString(36).padStart(6, "0")); if (grouped) tx.set("hubTeach/" + uid, grouped);
             if (!only) tx.set(rosterPath(uid), Object.assign({}, ros || {}, { periods, at: t }));
             return { ok: 1, at: only ? 0 : t, moved, kept: kept.length };
         });

@@ -20,11 +20,11 @@
    The ride in and out saves nothing. With less motion there is no ride: it opens in the lighthouse's room, as it does without `arrive`.
 ========================================== */
 import * as R from "./pathReady.js?v=1";
-import * as Q from "./pathStop.js?v=1";
+import * as Q from "./pathStop.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
-import { readNum } from "./climbCore.js?v=2";
+import { readNum } from "./climbCore.js?v=3";
 import { topicOf } from "./findCore.js?v=2";
-import { math } from "./hubClimb.js?v=29";
+import { math } from "./hubClimb.js?v=30";
 import { mapFor } from "./pathMap.js?v=4";
 import { catOf } from "./readiness.js?v=1";
 

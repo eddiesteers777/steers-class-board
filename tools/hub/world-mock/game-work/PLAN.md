@@ -44,7 +44,7 @@ After Give, the same page shows who is done, who is working and in what, who has
 ## Steps
 1. **Give it and play it. Built.** The dashboard, the student's card, 22 games aimed at the given standard, the count, who is done, and the rest waiting.
 2. **The city shows it.** The two signs on every machine, court and table, the counter in every game, the pet leading to a game that counts, and a small Game work card on the Remote.
-3. **Fill the gaps.** Pick a few students instead of the class; the puzzle games, Slope Golf and Balance Bridge asking his standard; questions for the Algebra I standards that have none. Each needs his go.
+3. **Fill the gaps.** Pick a few students instead of the class; the puzzle games, Slope Golf and Balance Bridge asking his standard; questions for the Algebra I standards that have none. Each needs his go. **Built ("Start step 3"); see Step 3 as built.**
 
 ## Step 1 as built
 - **The student's card is a page of its own in the main lobby**, after the week's question. The 3D lobby isn't loaded until they go there, so the card comes up sooner. Under it: My work, My Path when the teacher sent steps, what opens when they finish (or a way into the lobby, when nothing waits), and See the week.
@@ -67,6 +67,19 @@ After Give, the same page shows who is done, who is working and in what, who has
 - **The Remote:** a Game work part on the Student hub card: the standard, how many are done, who to check in with, who hasn't started, and a button to the dashboard on that class. With none given, the button says Give game work.
 - **What it costs:** one read more each time the Remote's card refreshes (every 30 seconds while it is open), and only for a class that has game work. Students' pages read and save nothing more than in step 1. The 3D sign is one draw for a whole room, made only for a student with game work to finish.
 - Code: js/gameWorkBar.js, js/countSign.js, the game work parts of js/hubArcade.js, hallPage.js, hallWords.js, hall3d.js, fairPage.js, fair3d.js, hubRemote.js, functions-hub/games.js (brief) and hub.js (tHub).
+
+## Step 3 as built (Dec 25 2026)
+- **A few students.** "Who gets it?" on the dashboard: Everyone, or Pick students by first name. They get their own standard, games and number in place of the class's. At most four groups a class, and a student is in one at a time. Each group has its own card: how each student is doing, Change it, Take it back. "Check in with" has a button that opens the form with those students already picked; nothing is given without a tap.
+- **Counts.** On the class's own standard (a smaller goal, say) they keep the count they have. On another standard they start at 0, and going back to the class's work brings back the count they had on it. Students who finished a standard and get it again start at 0; the form says which before Give. A round that is under way when their work changes counts for XP only, as it does when the class's changes.
+- **Two screens.** If a group was changed on another screen since the form was opened, saving says so and shows the change; nothing is written over.
+- **Private.** The lobby's check is one answer for a whole class, so it says only that something changed, and each page then asks for its own student's work. No student's page is sent a name, a group or anyone else's work.
+- **The class list.** Rename a student and they keep their place in the group. Someone who leaves, or moves to another class, is out of it. A new student with an old name doesn't get it.
+- **Every standard has games now:** 22 of 22 in 7th, 30 of 30 in 8th, all 41 of Algebra I. For the 26 with no fresh numbers (7.18, 7.19, 8.26, 8.29, Algebra I 3 and 21 to 41) the games ask problems from the question bank, the same ones a quiz can use, so one can come back or match one on a quiz. The dashboard says so when one of those is picked. No new problems were written and the bank is unchanged.
+- **Every bank problem the games can ask was solved again without the key** (853, all matched). Ten have wording a student could read two ways, so the games leave them out (SKIP in js/gameBank.js): 7.19-04, AlgI.21-10, AlgI.22-19, AlgI.26-14, AlgI.26-18, AlgI.26-40, AlgI.31-14, AlgI.32-26, AlgI.36-14, AlgI.40-35.
+- **Block Drop, Number Merge and Safe Grid ask the standard** in place of a fact while they are game work. **Slope Golf counts for 8.9, Balance Bridge for 7.9 and 8.11**, the standards they teach, and for nothing else.
+- **Fixed on the way:** in the Arcade hall the bar covered the top of the machine, its Back button too (live since step 2). The machine starts under it now. On an upright tablet a machine's question could be squeezed to nothing.
+- **What it costs:** nothing more for a class with no groups. In a class with some, one small request from each open page when the teacher changes something.
+- Code: js/gameBank.js, js/gameWork.js, js/hubBoards.js, js/hubArcade.js, js/cabPlay.js, functions-hub/games.js (groupsOf, workFor, regroup), hub.js (tFew, myGw), rosterMove.js. Sample: gamework.html?demo&given&few.
 
 ## How step 1 fits what is there
 - Kept in the teacher's hub record beside the assigned dive (`hubTeach/{uid}`), through the hub server. **No rules change, no new problem store, no change to the week file.**

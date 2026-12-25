@@ -1,6 +1,7 @@
 // Depth Finder (js/depthCore.js): reading what they type, judging, ideas, a dive, and the save. node tools/hub/depth.test.mjs [show]
 import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
-import * as D from "../../js/depthCore.js"; import * as K from "../../functions-hub/core.js"; import * as L from "../../js/diveStds.js"; import { DIVE as SHOW } from "../../js/hallScreens.js"; import * as BANK from "../../js/freshAll.js"; import { figuresIn } from "../../js/figures.js"; import { okStd, climbApply, readNum } from "../../js/climbCore.js";
+import * as D from "../../js/depthCore.js"; import * as K from "../../functions-hub/core.js"; import * as L from "../../js/diveStds.js"; import { DIVE as SHOW } from "../../js/hallScreens.js"; import * as FRESH from "../../js/freshAll.js"; import { withBank } from "../../js/gameBank.js"; import { figuresIn } from "../../js/figures.js"; import { okStd, climbApply, readNum } from "../../js/climbCore.js";
+const BANK = withBank(FRESH, (await Promise.all(["g7", "g8", "alg1"].map((f) => import("../../data/stdbank/" + f + ".js")))).flatMap((m) => m.default.items));   // Dec 25: what the page hands it (js/gameBank.js)
 const K1 = (id) => D.kinds().find((k) => k.id === id), mk = (id, s = 1, std) => D.makePrompt(K1(id), std || K1(id).stds[0], s);
 /* The prompt of this kind whose words match. */
 const find = (id, re, std) => { for (let s = 0; s < 6000; s++) { const p = mk(id, s, std); if (re.test(p.q)) return p; } throw new Error("no " + id + " prompt like " + re); };
@@ -189,7 +190,7 @@ assert.equal(D.newDive({ now: ["8.99"], old: [], seed: 1 }), null);
     for (const s of L.DIVE_STDS) for (let i = 0; i < 6; i++) { const d = D.newDive({ std: s, now: ["7.4"], old: ["8.2"], bank: BANK, seed: s + i }); assert.ok(d, s); assert.equal(d.plan.length, 7, s); assert.ok(d.plan.every((p) => p.std === s), "every prompt is on " + s); assert.equal(new Set(d.plan.map((p) => p.q)).size, 7, "nothing asked twice: " + s); assert.equal(d.std, s); assert.ok(okStd(s)); }
     // every picture comes out of its question whole, and the words left behind read as words
     let pics = 0; for (const s of L.DIVE_STDS) for (const t of BANK.templatesFor(s)) for (let i = 0; i < 6; i++) { const p = BANK.build(t.id, "pic" + i); if (!p) continue; const l = p.q.match(D.PIC) || [], words = p.q.replace(D.PIC, ""); assert.equal(l.length, figuresIn(p.q).length, p.q); assert.ok(words.length > 8 && !/\[\[|\]\]|[{,]"|":/.test(words), words); l.forEach((x) => assert.equal(figuresIn(x).length, 1, x)); pics += l.length; } assert.ok(pics > 500, "pictures " + pics);
-    assert.equal(D.newDive({ std: "7.18", bank: BANK, seed: 1 }), null); assert.ok(D.newDive({ std: "7.4", bank: null, seed: 1 }), "without the questions, the open prompts still make a dive"); assert.equal(D.newDive({ std: "7.10", bank: null, seed: 1 }), null);
+    assert.equal(D.newDive({ std: "7.18", bank: FRESH, seed: 1 }), null, "no fresh questions on 7.18: it needs the question bank"); assert.ok(D.newDive({ std: "7.4", bank: null, seed: 1 }), "without the questions, the open prompts still make a dive"); assert.equal(D.newDive({ std: "7.10", bank: null, seed: 1 }), null);
 }
 /* ---------- questions with one right answer (Dec 22) ---------- */
 {   let typedOnes = 0, picks = 0, total = 0; const opens = { 0: 0, 1: 0 };
