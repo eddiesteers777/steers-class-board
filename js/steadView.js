@@ -36,9 +36,10 @@ export function blockIcon(im, b, size) {
 }
 function atlas(T, im) {
     const c = document.createElement("canvas"); c.width = AW; c.height = AH; const g = c.getContext("2d", { willReadFrequently: false });
+    /* the picture file smears a block's last pixel into its neighbor, so each is read from two pixels in; its border is then its own edge again */
     TILES.forEach((n, i) => {
-        const [sx, sy] = from(i), [x, y] = SPOT[n], P = PADN; for (const [a, b, w, h, X, Y, WW, HH] of [[0, 0, PX, 1, x, y - P, PX, P], [0, PX - 1, PX, 1, x, y + PX, PX, P], [0, 0, 1, PX, x - P, y, P, PX], [PX - 1, 0, 1, PX, x + PX, y, P, PX], [0, 0, 1, 1, x - P, y - P, P, P], [PX - 1, 0, 1, 1, x + PX, y - P, P, P], [0, PX - 1, 1, 1, x - P, y + PX, P, P], [PX - 1, PX - 1, 1, 1, x + PX, y + PX, P, P]]) g.drawImage(im, sx + a, sy + b, w, h, X, Y, WW, HH);
-        g.drawImage(im, sx, sy, PX, PX, x, y, PX, PX);
+        const [sx, sy] = from(i), [x, y] = SPOT[n], P = PADN, E = PX - 4, L = [[0, x - P, P], [PX - 5, x + PX, P], [0, x, PX, E]], M = [[0, y - P, P], [PX - 5, y + PX, P], [0, y, PX, E]];
+        for (const [a, X, W, w = 1] of L) for (const [b, Y, H, h = 1] of M) g.drawImage(im, sx + 2 + a, sy + 2 + b, w, h, X, Y, W, H);
     });
     const t = new T.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; t.premultiplyAlpha = true; return t;   // so a flower's edge never picks up the color of what isn't there
 }
