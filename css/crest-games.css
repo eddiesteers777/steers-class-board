@@ -125,6 +125,8 @@ body:not(.cp-on) .ar-rmp.mine{border-color:var(--band)}body:not(.cp-on) .ar-rmp.
 body:not(.cp-on) .ar-rmfoot{border-radius:0 0 16px 16px;border-top:1px solid var(--cr-line);background:rgba(255,255,255,.96);-webkit-backdrop-filter:none;backdrop-filter:none}
 @media(max-width:760px){body:not(.cp-on) .ar-gbar .ar-gtitle{padding-left:0}body:not(.cp-on) .ar-gbar .ar-gtitle::before{display:none}}
 
+/* game work's bar, over any game: game work's own color, white dots, green when it's all done */
+.gw-bar{--band:#234A55;border-bottom:0;background:var(--band);color:#fff;box-shadow:inset 0 -3px 0 var(--band),inset 0 -4px 0 rgba(255,255,255,.36)}.gw-bar b{padding:4px 10px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;font-weight:600}.gw-bar .gw-bt{color:rgba(255,255,255,.9)}.gw-bar .gw-bd i{background:rgba(255,255,255,.26)}.gw-bar .gw-bd i.on,.gw-bar.done .gw-bd i.on{background:#fff}.gw-bar .gw-bn,.gw-bar.done .gw-bn{color:#fff}.gw-bar.done{--band:var(--cr-yes)}
 /* ==== solo.html ==== */
 /* ---------- Crow's Nest, Harbor Glass, Cloudstead, Lighthouse Defense and the Game Table (css/wick.css and each game's own file) ---------- */
 .wickg{--band:#234A55;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 6.3l1.9 3.8 3.8 1.9-3.8 1.9L12 17.7l-1.9-3.8L6.3 12l3.8-1.9z'/%3E%3C/svg%3E")}
