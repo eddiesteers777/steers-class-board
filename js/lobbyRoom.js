@@ -31,7 +31,7 @@ import { makeShell, BOARD, HATCH } from "./lobbyShell.js?v=8";
 import { lobbySkin, KINDS } from "./lobbySkin.js?v=6";
 import { makeTank } from "./lobbyTank.js?v=4";
 import { makeWalk, EYE } from "./lobbyWalk.js?v=8";
-import { paintAgenda, AW, AH } from "./lobbyBoard.js?v=1";
+import { paintAgenda, AW, AH } from "./lobbyBoard.js?v=3";
 const { rgb, mul, merge, D2R, clamp } = G;
 export { VIEW };
 /** What each door is called under its name, and the color of its line on the floor. */

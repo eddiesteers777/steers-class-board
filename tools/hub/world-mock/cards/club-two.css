@@ -1,0 +1,11 @@
+/* C two-tone: the band on top, white for the reading, a pale tint of the same color where they answer */
+.parkg,.hl,.hl-panel.at,.hb-item,.ar-lobby{--tint:color-mix(in srgb,var(--band) 11%,#fff);--k-line:color-mix(in srgb,var(--band) 20%,#fff);--k-inl:color-mix(in srgb,var(--band) 38%,#fff)}
+.hb-item.t-quiz,.hb-item.t-practice{--tint:color-mix(in srgb,var(--band) 11%,#fff)}
+.pkbody{padding-bottom:16px}.pkfoot{background:var(--tint);border-top:1px solid var(--k-line);padding:16px 24px 22px}.pkboxes{margin-top:0}.pkboxes input,.pkboxes.three input{background:#fff!important}.pkpadb{background:#fff!important}
+.pkfoot:empty{display:none}.pkover .pbtn{margin:0}
+.hl-panel .hl-row{background:var(--tint)!important;border-top:1px solid var(--k-line);padding:18px 26px 22px;margin-top:6px}.hl-panel dl div{border-bottom:0!important}.hl-panel .hl-ghost{background:#fff!important}
+.lb-ask>:last-child{background:var(--tint);margin:6px -28px -28px!important;padding:18px 28px 22px;border-top:1px solid var(--k-line);border-radius:0 0 15px 15px}.lb .lb-ask button{background:#fff!important}
+.hl-list.next{background:var(--tint);margin:0 -26px;padding:0 26px}
+.hb-item{background:linear-gradient(to top,var(--tint) 86px,var(--k-line) 86px 87px,#fff 87px)!important;padding-bottom:18px!important}.hb-item .hb-open{margin-top:auto}.hb-item>:nth-last-child(2){margin-bottom:22px}
+.ar-signs>:is(.ar-tg,.ar-today)>:last-child{background:var(--tint);margin:auto -24px -24px!important;padding:14px 24px 16px;border-top:1px solid var(--k-line);width:calc(100% + 48px)!important;max-width:none!important;box-sizing:border-box;border-radius:0 0 15px 15px}.ar-signs .ar-ghost{background:#fff!important}
+.parkg.low .pkbody{padding-bottom:8px}.parkg.low .pkfoot{padding:9px 22px 11px}
