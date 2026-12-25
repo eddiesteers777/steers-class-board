@@ -21,15 +21,15 @@ import * as Buddy from "./buddy.js?v=3";
 import { makeStage } from "./stage3d.js?v=2";
 import { makeCrowd } from "./crowd3d.js?v=3";
 import { halos, sheet } from "./hallKit.js?v=5";
-import { makeLight, heaven3, AIR, SUNNY, SUN2, LAMPS } from "./coastLight.js?v=4";
-import { skins } from "./coastSkin.js?v=6";
+import { makeLight, heaven3, AIR, SUNNY, SUN2, LAMPS } from "./coastLight.js?v=7";
+import { skins } from "./coastSkin.js?v=9";
 import { makeSea } from "./seaWater.js?v=3";
 import { makeLevel } from "./outLevel.js?v=1";
 import { mapFor } from "./pathMap.js?v=4";
-import { makeBoat } from "./ferryWake.js?v=12";
-import { skyline, lightland, posts } from "./rideFar.js?v=12";
-import { at, camera, LEAVE, CROSS, ARRIVE, TURN } from "./rideCourse.js?v=12";
-import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=12";
+import { makeBoat } from "./ferryWake.js?v=15";
+import { skyline, lightland, posts } from "./rideFar.js?v=15";
+import { at, camera, LEAVE, CROSS, ARRIVE, TURN } from "./rideCourse.js?v=15";
+import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=15";
 const { rgb, mul, light, clamp } = G;
 
 /* ---------- once a day the whole ride, then it can be skipped ---------- */

@@ -79,10 +79,13 @@ export const PLAY = [
     { id: "stripe", on: "soccer", t: "Stripe Pass", c: "#7FD8FF", x: -14, z: -1965, yaw: 90, ask: "Which angle gets it there?" },
     { id: "pace", on: "track", t: "Pace Light", c: "#E2705C", x: -122, z: -2338, yaw: 70, ask: "How fast, and from where?" },
     { id: "serve", on: "volley", t: "Thread the Serve", c: "#FFD98A", x: 1112, z: -1168, yaw: -38, ask: "How high is the ball there?" },
+    { id: "bounce", on: "tennis", t: "Bounce Test", c: "#E9A06B", x: -836, z: -905, yaw: -90, ask: "How high does it bounce?" },
+    { id: "coach", on: "baseball", t: "Coach's Map", c: "#8FC4FF", x: 812, z: -876, yaw: 90, ask: "How far is it really?" },
 ], STAND = { w: 132, h: 88, y: 98, at: 118 };
 /** Where a game's grid lies on its place: its (0, 0) and how many units one step is; y goes north, or, with a yaw, the grid is turned that far. js/parkPlace.js at() is the same thing round the game's own middle.
-    serve: x runs down the volleyball court from the server's end line, y toward the sea. fast: x runs down the basketball court from its far end line, 3 meters to the field's side of its middle, y toward the benches. keeper: the ball in front of the west goal, y to the goal. */
-export const GRID = { hoop: { x: 0, z: 0, u: SCALE.hoops }, key: { x: 0, z: 0, u: SCALE.hoops }, field: { x: 0, z: 0, u: SCALE.soccer }, stripe: { x: 0, z: 0, u: SCALE.soccer }, pace: { x: TRACK.x0, z: TRACK.z0 + 2 * TRACK.lane, u: SCALE.track }, serve: { x: 0, z: -VOLLEY.hl, u: SCALE.volley, yaw: -90 }, fast: { x: -3 * SCALE.hoops, z: -COURT.hz, u: SCALE.hoops, yaw: -90 }, keeper: { x: 5 * BODY - FIELD.hx, z: 0, u: BODY, yaw: 90 } };
+    serve: x runs down the volleyball court from the server's end line, y toward the sea. fast: x runs down the basketball court from its far end line, 3 meters to the field's side of its middle, y toward the benches. keeper: the ball in front of the west goal, y to the goal.
+    bounce: up the near side of the tennis court, y to the net. coach: home plate, y to second base, in feet. */
+export const GRID = { hoop: { x: 0, z: 0, u: SCALE.hoops }, key: { x: 0, z: 0, u: SCALE.hoops }, field: { x: 0, z: 0, u: SCALE.soccer }, stripe: { x: 0, z: 0, u: SCALE.soccer }, pace: { x: TRACK.x0, z: TRACK.z0 + 2 * TRACK.lane, u: SCALE.track }, serve: { x: 0, z: -VOLLEY.hl, u: SCALE.volley, yaw: -90 }, fast: { x: -3 * SCALE.hoops, z: -COURT.hz, u: SCALE.hoops, yaw: -90 }, keeper: { x: 5 * BODY - FIELD.hx, z: 0, u: BODY, yaw: 90 }, bounce: { x: 0, z: 140, u: BODY }, coach: { x: 0, z: 0, u: SCALE.baseball, yaw: 45 } };
 /** What must be in the picture while a game is played, on its grid [x, y, height], and from where it is looked at: degrees down, from the grid's near side; turn: that many degrees round to its right (under 0: to its left). js/parkScene.js plays it from there, and js/hall3d.js flies there from the stand. */
 export const VIEW = {
     hoop: { pts: [[-6.4, -4.4, 0], [6.4, -4.4, 0], [-6.4, 10.6, 0], [6.4, 10.6, 0], [0, 9, 300], [-6, 9, 110], [6, 9, 110]], down: 41, fov: 30 },
@@ -92,6 +95,8 @@ export const VIEW = {
     serve: { pts: [[-1.9, -3.6, 0], [16.9, -4.6, 0], [-1.9, 3.6, 0], [16.9, 4, 0], [0.5, 0, 330], [15.5, 0, 330]], down: 26, turn: -24, fov: 30 },
     fast: { pts: [[-1.5, -2.2, 0], [21.6, -2.2, 0], [-1.5, 2.6, 0], [21.6, 2.6, 0], [0, 1.5, 300], [20, 1.5, 300]], down: 27, fov: 30 },
     keeper: { pts: [[-3.3, -1.5, 0], [3.3, -1.5, 0], [-3.3, 5, 0], [3.3, 5, 0], [-2.9, 5, 215], [2.9, 5, 215]], down: 27, fov: 32 },
+    bounce: { pts: [[-4.8, -0.9, 0], [5.2, -0.9, 0], [-4.8, 1.2, 0], [5.1, 1.2, 0], [-4.6, 0, 236], [4.6, 0, 236]], down: 25, fov: 30 },
+    coach: { pts: [[-146, 146, 0], [146, 146, 0], [0, 204, 0], [0, -18, 0], [-110, 165, 60], [110, 165, 60]], down: 40, fov: 30 },
     pace: { pts: [[-1.8, -4.6, 0], [26, -4.6, 0], [-1.8, 3.2, 0], [26, 3.2, 0], [0, 2.6, 330], [25, 2.6, 330]], down: 25, fov: 30 },
 };
 /** The camera over a game's court, for a picture this wide for its height: where it stands on the town's map, which way it is turned (degrees, 0: looking north), how far it looks down (radians), and how far to move the picture so its middle is right. */

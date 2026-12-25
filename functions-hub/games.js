@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Game work, the server's part (Dec 25 2026, QUEUE 390): the standard a teacher gives a class and the games that count for it.
+   Anchor Board — Game work, the server's part (Dec 25 2026, QUEUE 391): the standard a teacher gives a class and the games that count for it.
    The rules and the list of games are the site's own (js/gameWork.js, copied to ./shared by tools/hub/share-scoring.mjs).
 
    Kept: hubTeach/{uid}.gw { <period>: work } (what is given now, one a period), and each student's count with the rest of their game record

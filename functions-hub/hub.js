@@ -865,7 +865,7 @@ export function makeHub(store, opts = {}) {
             const names = await namesOf(uid, d.per), doc = await store.get("teacher/" + uid + "/profiles/" + K.perKey(d.per)), from = K.dayUTC(dv.at);
             return { dive: dv, kids: names.map((nm) => { const b = K.diveBest((K.kidIn(doc && doc.kids, nm) || {}).ar, dv.s); return { nm, ft: b.ft, done: !!b.d && b.d >= from }; }) };
         },
-        /* Dec 25 (QUEUE 390): game work, for the teacher's page (js/gameWorkPage.js). One read of the class list, and one a period that has some. */
+        /* Dec 25 (QUEUE 391): game work, for the teacher's page (js/gameWorkPage.js). One read of the class list, and one a period that has some. */
         async tGames(d, auth) {
             const uid = await teacherOf(auth), pers = persOf(d.pers), tc = await store.get("hubTeach/" + uid); cache.set("hubTeach/" + uid, { at: now(), data: tc });
             return gamesOf(uid, pers, tc);

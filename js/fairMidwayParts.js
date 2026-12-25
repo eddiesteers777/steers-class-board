@@ -2,9 +2,9 @@
    back walls, and small things: buoys, bottles, ducks, plush, balloons, carts, tables.
    A booth's own map: x along its counter (left to right as the player sees it), y up, z out toward the player; the counter's face is z = 0 and its back wall z = -d. */
 import * as G from "./shape3d.js?v=2";
-import { tube, lathe, ell, ring } from "./coastSkin.js?v=6";
-import { flat, striped } from "./fairSkin.js?v=3";
-import { kit, into, pic, lapped, wall, timber, dice, FT, IRON, BRASS, CEDAR, POST } from "./townKit.js?v=5";
+import { tube, lathe, ell, ring } from "./coastSkin.js?v=9";
+import { flat, striped } from "./fairSkin.js?v=6";
+import { kit, into, pic, lapped, wall, timber, dice, FT, IRON, BRASS, CEDAR, POST } from "./townKit.js?v=8";
 const { rgb, mul, tint, light, sub, unit, cross, len, WORLD, TAU, D2R, mixN, turned } = G;
 export const HUE = { navy: rgb("#1E3E7E"), ink: rgb("#081B45"), gold: rgb("#F2B33D"), cream: rgb("#EDE8DE"), sky: rgb("#8FBCE6"), coral: rgb("#E2584C"), green: rgb("#3DB277"), violet: rgb("#8F74E0") };
 export const HEX = { navy: "#1E3E7E", ink: "#081B45", gold: "#F2B33D", cream: "#F3EBDA", sky: "#B9D3EE", coral: "#E2584C", green: "#2F9E68", violet: "#7C61D0" };

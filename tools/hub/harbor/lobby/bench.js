@@ -1,6 +1,6 @@
 /* The main lobby by itself, to try (Anchor Harbor piece 3). Not hosted: build.mjs puts it in one folder. The page and the room are the real ones (js/lobbyPage.js, js/lobbyRoom.js);
    only the student, the week and the teacher's switches along the bottom are made up. Nothing is saved or sent. */
-import { makeLobby } from "../../../../js/lobbyPage.js?v=14";
+import { makeLobby } from "../../../../js/lobbyPage.js?v=17";
 const $ = (id) => document.getElementById(id), on = (id) => $(id).checked, out = $("out"), NAME = { ward: "The Wardrobe is through this door", work: "My work opens here", ferry: "The ferry leaves from here", arcade: "The Arcade is across the square", town: "Out on the square" }, PIC = { ferry: "ferry", town: "town", ward: "ward", arcade: "arcade" };
 const DAYS = [["Mon", "Ratios and rates review"], ["Tue", "Guided notes: unit rates", "", "I can find the unit rate from a table or graph.", ["Bell ringer", "Guided notes: unit rates", "Partner practice", "Exit ticket"]], ["Wed", "Practice stations and review"], ["Thu", "Quiz: ratios and unit rates", "Quiz"], ["Fri", "Graph proportional lines"]].map(([d, l, tag = "", lt = "", steps = []]) => ({ d, l, tag, lt, steps, off: false, note: "" }));
 const TEACHER = "Your teacher closed it for now.", AG = { h: "week", monday: "2027-01-11", days: DAYS }; let seen = "", from = "", lob = null;

@@ -38,8 +38,9 @@ const hues = (d) => { const at = (a, b) => lerp(a, b, d); return {
     sunC: mul(at([1, 0.56, 0.36], [1, 0.72, 0.46]), 3.3 + 1.2 * d), skyC: at([0.34, 0.42, 0.74], [0.46, 0.60, 0.92]), lowC: at([0.24, 0.19, 0.24], [0.34, 0.27, 0.24]),
     zenC: at([0.055, 0.115, 0.34], [0.085, 0.215, 0.56]), midC: at([0.34, 0.33, 0.56], [0.40, 0.55, 0.82]), horC: at([1.05, 0.50, 0.30], [1.20, 0.78, 0.46]), antC: at([0.44, 0.34, 0.50], [0.62, 0.60, 0.70]), glowC: at([1.5, 0.62, 0.26], [1.7, 0.95, 0.48]),
     cloudC: at([1.75, 0.86, 0.62], [2.05, 1.42, 1.0]), shadeC: at([0.20, 0.19, 0.34], [0.30, 0.33, 0.47]) }; };
-export async function makeLight(T, M, dawn, { flat = false, box = BOX, ao = 1024 } = {}) {
-    const d = clamp(dawn, 0, 1), dir = flat ? SUN2 : SUN, v3 = (c) => ({ value: new T.Vector3(c[0], c[1], c[2]) }), AOW = ao, AOH = ao, empty = new M.DepthTexture(1, 1); empty.compareFunction = M.LessEqualCompare; empty.needsUpdate = true;
+/** sun: the way toward the sun, if a place has its own (then its shadows fall that way too). */
+export async function makeLight(T, M, dawn, { flat = false, box = BOX, ao = 1024, sun = null } = {}) {
+    const d = clamp(dawn, 0, 1), dir = sun ? unit(sun) : flat ? SUN2 : SUN, v3 = (c) => ({ value: new T.Vector3(c[0], c[1], c[2]) }), AOW = ao, AOH = ao, empty = new M.DepthTexture(1, 1); empty.compareFunction = M.LessEqualCompare; empty.needsUpdate = true;
     const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; const sky = await texture(T, M, "../art/coast/sky.webp?v=1", { anisotropy: 1 });
     const A = {
         sunD: v3(dir), ...Object.fromEntries(Object.entries(hues(d)).map(([k, c]) => [k, v3(c)])), stars: { value: clamp(1 - d * 1.5, 0, 1) },

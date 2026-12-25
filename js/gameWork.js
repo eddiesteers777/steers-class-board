@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Game work: a standard a teacher gives a class, and the games that count for it (Dec 25 2026, QUEUE 390). Eddie: "an easy way to
+   Anchor Board — Game work: a standard a teacher gives a class, and the games that count for it (Dec 25 2026, QUEUE 391). Eddie: "an easy way to
    assign students work and sometimes they can play the game of their choice while doing it. Some games though are to specific standards".
 
    The one list of games, and which standards each can ask. The teacher's page (js/gameWorkPage.js), the student's card (js/gameWorkCard.js), the Arcade
@@ -40,6 +40,8 @@ export const GAMES = {
     stripe: { t: "Stripe Pass", on: ["7.21", "8.25"], d: "Find the missing angle" },
     key: { t: "Paint the Key", on: ["7.20", "7.22"], d: "Work out the paint for the court" },
     keeper: { t: "Read the Keeper", on: ["7.14", "7.15"], d: "Work out the chance, then kick" },
+    bounce: { t: "Bounce Test", on: ["7.2"], d: "Find how much of the drop comes back" },
+    coach: { t: "Coach's Map", on: ["7.17"], d: "Turn map inches into real feet" },
     blitz: { t: "Fact Blitz", none: "facts, not a standard" }, signal: { t: "Signal Finder", none: "integers only" }, golf: { t: "Slope Golf", none: "slopes only" }, bridge: { t: "Balance Bridge", none: "equations only" },
     drop: { t: "Block Drop", none: "a puzzle" }, merge: { t: "Number Merge", none: "a puzzle" }, grid: { t: "Safe Grid", none: "a puzzle" },
 };

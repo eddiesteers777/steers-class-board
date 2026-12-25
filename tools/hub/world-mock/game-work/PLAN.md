@@ -1,17 +1,17 @@
 # Game work: assign a standard, and the games that fit it
 
-**Mock-up and plan only (Dec 25 2026). Nothing is built or live.** Open `page.html`, or make one file with `node build.mjs OUT.html`.
+**Step 1 is built (Dec 25 2026), on the branch, not live.** The mock-up it was approved from: open `page.html`, or make one file with `node build.mjs OUT.html`.
 
 Eddie: "I want an easy way to assign students work and sometimes they can play the game of their choice while doing it. Some games though are to specific standards but some can be any standards. Can you build a super premium user friendly dashboard ... Think practically on how I would execute this bc I would want them wondering around the world trying to find which games they can play and can't."
 Read as: he does **not** want them wandering.
 
 ## What is there now (read from the code)
-27 games a student can play alone, in five places: the Arcade page, the Arcade hall, the board game room, Harbor Park and the fair.
+29 games a student can play alone, in five places: the Arcade page, the Arcade hall, the board game room, Harbor Park and the fair.
 
 | Kind | Games |
 |---|---|
 | **Any standard** (10) | The Climb, Depth Finder, Crow's Nest, Lighthouse Defense, Cloudstead, Harbor Glass, Four in a Row, Chess, Checkers, Crazy Eights |
-| **Made for some standards** (10) | Shot Range 8.27 8.28; Set the Play 8.22 8.23; Bank Shot 8.22 8.23; Pace Light 8.16; Thread the Serve 8.14; Fast Break 8.12; Stripe Pass 7.21 8.25; Paint the Key 7.20 7.22; Read the Keeper 7.14 7.15; Spot the Slip on 16 of 7th and 8th grade's standards |
+| **Made for some standards** (12) | Shot Range 8.27 8.28; Set the Play 8.22 8.23; Bank Shot 8.22 8.23; Pace Light 8.16; Thread the Serve 8.14; Fast Break 8.12; Stripe Pass 7.21 8.25; Paint the Key 7.20 7.22; Read the Keeper 7.14 7.15; Bounce Test 7.2; Coach's Map 7.17; Spot the Slip on 16 of 7th and 8th grade's standards |
 | **Never one standard** (7) | Fact Blitz, Slope Golf, Balance Bridge, Signal Finder, Block Drop, Number Merge, Safe Grid |
 
 How many standards the any-standard games have questions for (each one asked for 24 questions in a row):
@@ -42,9 +42,19 @@ After Give, the same page shows who is done, who is working and in what, who has
 - Practice only: never in the gradebook, never taken away, no clock added.
 
 ## Steps
-1. **Give it and play it.** The dashboard, the student's card, 20 games aimed at the given standard, the count, who is done, and the rest waiting on the Arcade page and in the Game list.
+1. **Give it and play it. Built.** The dashboard, the student's card, 22 games aimed at the given standard, the count, who is done, and the rest waiting.
 2. **The city shows it.** The two signs on every machine, court and table, the counter in every game, the pet leading to a game that counts, and a small Game work card on the Remote.
 3. **Fill the gaps.** Pick a few students instead of the class; the puzzle games, Slope Golf and Balance Bridge asking his standard; questions for the Algebra I standards that have none. Each needs his go.
+
+## Step 1 as built
+- **The student's card is a page of its own in the main lobby**, after the week's question. The 3D lobby isn't loaded until they go there, so the card comes up sooner. Under it: My work, and one line that says what opens when they finish (or a way into the lobby, when nothing waits).
+- **While they work**, the Arcade, the town, the fair, My Path and the Wardrobe say "After your game work". My Path opens for steps the teacher sent. Live class games, notes and My work never wait.
+- **A game ends back at the card.** At the goal the game says "You did it" once, over the game, with Keep playing and Main lobby. Everything opens then.
+- **Races and free play don't count.** A race keeps the class's usual mix.
+- **Same standard, same count:** changing the games, the number or the switch keeps everyone's count. A new standard starts at 0, and the dashboard asks first when some haven't finished the old one.
+- **School hours still hold.** Outside them there is no card, and the lobby says when it opens.
+- **The dashboard asks the server every 30 seconds** for the class on the screen, only while the page is showing and that class has game work.
+- Code: js/gameWork.js (the list and the rules, shared), functions-hub/games.js, js/gameWorkPage.js, js/gameWorkCard.js, the game work parts of js/hub.js, hubArcade.js, lobbyPage.js. Sample: gamework.html?demo and hub.html?demo&seen&gamework=8.16.
 
 ## How step 1 fits what is there
 - Kept in the teacher's hub record beside the assigned dive (`hubTeach/{uid}`), through the hub server. **No rules change, no new problem store, no change to the week file.**

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Game work, the teacher's dashboard (gamework.html, Students > Assignments > Game work; Dec 25 2026, QUEUE 390). Eddie: "I want an easy way to
+   Anchor Board — Game work, the teacher's dashboard (gamework.html, Students > Assignments > Game work; Dec 25 2026, QUEUE 391). Eddie: "I want an easy way to
    assign students work and sometimes they can play the game of their choice while doing it. Some games though are to specific standards".
 
    Pick a class. No game work yet: three questions (the standard, the games, when they are done) and Give. Given: who is done, who is working, who hasn't
@@ -63,10 +63,11 @@ export async function mountGameWork(opts = {}) {
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.all && !S.busy && Date.now() - S.at > 15e3) load(pers); });
 
     /* ---------- the page ---------- */
-    const go = (o) => { Object.assign(S.f, o); S.oops = ""; S.sure = ""; draw(); };
+    const go = (o) => { hush(); Object.assign(S.f, o); S.oops = ""; S.sure = ""; draw(); };
     /** What the page starts from when nothing is given: the newest standard marked Teaching, for the teacher to change or give. */
     function start(p) { const m = marked(CLS[p]); return form({ std: m.length && m[0][1] !== "taught" ? m[0][0] : "" }); }
-    function pick(p) { S.per = p; saveSharedPeriod(p); S.f = null; S.sure = ""; S.oops = ""; draw(); if (of(p).w) load([p]); }
+    const hush = () => { clearTimeout(tt); $("say").classList.remove("on"); };
+    function pick(p) { hush(); S.per = p; saveSharedPeriod(p); S.f = null; S.sure = ""; S.oops = ""; draw(); if (of(p).w) load([p]); }
     function draw(soft) {
         const at = document.activeElement, f = at && at.dataset ? at.dataset.f : "", caret = at && at.tagName === "INPUT" ? at.selectionStart : -1, y = scrollY; cards(); const live = S.all && of(S.per).w && !(S.f && S.f.edit);
         if (!soft || live || !$("out").querySelector(".gpBuild")) $("out").replaceChildren(...(S.err ? [problem()] : !S.all ? [...$("out").childNodes] : live ? liveView() : builder()));   // soft: news from the server. What the teacher is filling in stays as it is.
@@ -75,7 +76,7 @@ export async function mountGameWork(opts = {}) {
     const problem = () => { const b = el("section", "gpCard gpErr", el("h2", "", "Game work isn't loading"), el("p", "", S.err), btn("btn", "again", () => { S.err = ""; $("out").replaceChildren(el("p", "gpMute", "Trying again…")); load(pers); }, "Try again")); b.setAttribute("role", "alert"); return b; };
     function cards() {
         $("cards").replaceChildren(...PER.map(([p, c]) => {
-            const { w, kids } = of(p), d = doneIn(p), b = btn("gpPer", "per-" + p, () => pick(p), B(p + " period"), el("small", "", nameOf(c)), el("small", "", !S.all ? (S.err ? "Not loaded" : "Loading…") : w ? w.s + ", " + d + " of " + kids.length + " done" : "Nothing given")); b.setAttribute("aria-pressed", String(p === S.per));
+            const { w, kids } = of(p), d = doneIn(p), b = btn("gpPer", "per-" + p, () => pick(p), B(p + " period"), el("small", "", nameOf(c)), el("small", "", !S.all ? (S.err ? "Not loaded" : "Loading…") : w ? w.s + (kids.length ? ", " + d + " of " + kids.length + " done" : " given") : "Nothing given")); b.setAttribute("aria-pressed", String(p === S.per));
             if (w) { const i = el("i"); i.style.width = (kids.length ? Math.round((d / kids.length) * 100) : 0) + "%"; b.append(el("span", "gpBar", i)); } return b;
         }));
     }
@@ -138,11 +139,11 @@ export async function mountGameWork(opts = {}) {
     }
     function liveView() {
         const { w, kids } = of(S.per), done = kids.filter((k) => isDone(w, k.r)), not = kids.filter((k) => !k.n && !isDone(w, k.r)), on = kids.filter((k) => k.n && !isDone(w, k.r)), help = on.filter((k) => needsHelp(w, k)), rest = on.filter((k) => !help.includes(k)).sort((a, b) => b.r - a.r), tries = kids.reduce((a, k) => a + k.n, 0), right = kids.reduce((a, k) => a + k.r, 0), t = Date.now() + S.skew, all = kids.length > 0 && done.length === kids.length;
-        const change = () => { const l = games(w.s); S.f = form({ edit: true, std: w.s, n: w.n, lk: w.lk, mode: w.gs.length === 1 && l.length > 1 ? "one" : "choice", one: w.gs[0], off: new Set(l.filter((g) => !w.gs.includes(g))) }); if (w.gs.length === 1) S.f.off = new Set(); S.sure = ""; draw(); scrollTo(0, 0); }, fresh = () => { S.f = Object.assign(start(S.per), { edit: true }); if (S.f.std === w.s) S.f.std = ""; S.sure = ""; draw(); scrollTo(0, 0); };
+        const change = () => { hush(); const l = games(w.s); S.f = form({ edit: true, std: w.s, n: w.n, lk: w.lk, mode: w.gs.length === 1 && l.length > 1 ? "one" : "choice", one: w.gs[0], off: new Set(l.filter((g) => !w.gs.includes(g))) }); if (w.gs.length === 1) S.f.off = new Set(); S.sure = ""; draw(); scrollTo(0, 0); }, fresh = () => { S.f = Object.assign(start(S.per), { edit: true }); if (S.f.std === w.s) S.f.std = ""; S.sure = ""; draw(); scrollTo(0, 0); };
         const acts = el("div", "gpActs"); if (all) acts.append(btn("btn go", "next", fresh, "Give something new")); acts.append(btn("btn ghost", "change", change, "Change it"), btn("btn ghost", "lkl", () => save({ pers: [S.per], std: w.s, gs: w.gs, n: w.n, lk: !w.lk }, w.lk ? "Everything is open for " + S.per + " period." : "Everything else waits until they finish."), w.lk ? "Open everything now" : "Make the rest wait"), btn("btn ghost", "back", () => { S.sure = "take"; draw(); const n = document.querySelector('[data-f="no"]'); if (n) n.focus({ preventScroll: true }); }, "Take it back")); acts.querySelectorAll("button").forEach((b) => { b.disabled = !!S.busy; });
         const top = el("section", "gpCard gpLive", ring(done.length, kids.length), el("div", "", el("h2", "", w.s + " " + topic(w.s)), el("p", "gpMute", (w.gs.length === 1 ? "Everyone plays " + GAMES[w.gs[0]].t : "Their choice of " + w.gs.length + " games") + ". Done at " + w.n + " right."), el("div", "gpFacts", el("span", "", all ? "Everyone is done" : tries ? right + " right of " + tries + " answered so far" : "Nobody has started yet"), el("span", "", w.lk ? "Everything else waits" : "Everything else is open"))), acts);
         const left = on.length + not.length, out = [top]; if (S.sure === "take") top.append(el("div", "gpAsk wide", el("p", "", "Take it back from ", B(S.per + " period"), "? " + (left && tries ? many(left, "student") + (left === 1 ? " hasn't" : " haven't") + " finished. " : "") + "The card goes away and everything opens. The XP they earned stays."), btn("btn go", "yes", () => save({ pers: [S.per], std: null }, "Taken back from " + S.per + " period."), "Take it back"), btn("btn ghost", "no", () => { S.sure = ""; draw(); }, "Leave it on")));
-        if (S.oops) { const o = el("p", "gpBad wide", S.oops); o.setAttribute("role", "alert"); top.append(o); } const n = shut(); if (n) { n.classList.add("wide"); top.append(n); }
+        if (S.oops) { const o = el("p", "gpBad wide", S.oops); o.setAttribute("role", "alert"); top.append(o); } const n = shut(); if (n) { n.classList.add("wide"); top.append(n); } if (!kids.length) top.append(el("p", "gpNote wide", svg("book"), el("span", "", "This class has no students on its list yet, so nobody can see it. Add them on the Rosters page.")));
         const card = (t, list, body, cls) => el("section", "gpCard" + (cls || ""), head(0, t, el("span", "gpCount r", String(list.length))), body), names = (l, cls) => el("ul", "gpNames" + cls, ...l.map((k) => el("li", "", k.nm))), a = el("div", ""), b = el("div", "");
         if (help.length) a.append(card("Check in with", help, el("ul", "gpKids", ...help.map((k) => el("li", "help", B(k.nm), el("small", "", k.r + " right out of " + k.n + " answers, last in " + (GAMES[k.g] || { t: "a game" }).t)))), " need"));
         if (!all) a.append(card("Working on it", rest, rest.length ? el("ul", "gpKids", ...rest.map((k) => { const i = el("i"); i.style.width = Math.round((k.r / w.n) * 100) + "%"; return el("li", "", B(k.nm), el("span", "gpBar", i), el("span", "gpNo2", k.r + " of " + w.n), el("small", "", (GAMES[k.g] || { t: "" }).t + (k.at ? ", " + ago(t - k.at) : ""))); })) : el("p", "gpMute", help.length ? "Everyone else is done or hasn't started." : "Students show up here after their first few answers.")));

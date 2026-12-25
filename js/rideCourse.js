@@ -13,7 +13,7 @@
    camera(way, part, k, pose, o) -> { p, t, fov }: the town's map. y counts from the ground; the ferry's own height is pose.y (js/ferryWake.js float()), else still water.
    toLight(v): a pose or a place [x, y, z] on the lighthouse's own map. toHallView(c): a camera as js/hall3d.js wants it: { x, y, z, yaw, pitch }, on the hall's map.
 ========================================== */
-import { BERTH, MOORED, SEA, LIGHT, fromPath, toHall } from "./harborPlan.js?v=12";
+import { BERTH, MOORED, SEA, LIGHT, fromPath, toHall } from "./harborPlan.js?v=15";
 export const LEAVE = 3, CROSS = 4.5, ARRIVE = 3, RIDE_S = LEAVE + CROSS + ARRIVE;
 const WAIT = 0.5, UP = 2.5, DOWN = 3, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, soft = (k) => { k = clamp(k); return k * k * (3 - 2 * k); };
 const LIGHT_AT = fromPath(MOORED.x, MOORED.z);

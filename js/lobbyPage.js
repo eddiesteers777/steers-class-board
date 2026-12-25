@@ -14,7 +14,7 @@
    ctx.from  the door they come in by, "" if none: read once. The doors stand in the order of the wall itself (js/townMap.js BAYS).
 
    One set of words and buttons. First it shows as a plain page, so nobody waits for the 3D; when the room (js/lobbyRoom.js) is up the same buttons lie
-   over its doors. Game work (Dec 25 2026, QUEUE 390) has the page to itself: its card is the first thing they see, on the plain page, and the room isn't made until they go
+   over its doors. Game work (Dec 25 2026, QUEUE 391) has the page to itself: its card is the first thing they see, on the plain page, and the room isn't made until they go
    on to it, so a class starts sooner. Simple view stays on the plain page, and so does a device that can't do 3D. The room is let go before anything else opens.
    In the room they are on foot (Dec 24 2026, QUEUE 385; Eddie: "I want the main lobby area that they start in to be walkable"): arrow keys, a drag, a tap on the floor, or the pad on a
    touch screen. A door, the desk or the board can still be tapped from anywhere, so a class starts just as fast. The buttons over the doors are there for the keyboard and for screen
@@ -22,7 +22,7 @@
 ========================================== */
 import * as Q from "./lobbyCore.js?v=1";
 import * as C3 from "./char3d.js?v=4";
-import { pic } from "./crossing.js?v=12";
+import { pic } from "./crossing.js?v=15";
 import { workCard, topic } from "./gameWorkCard.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -115,7 +115,7 @@ export function makeLobby(ctx) {
     async function raise() {
         if (room || dead || plain || aside()) return; const my = ++making; root.classList.add("making");
         try {
-            const [m] = await Promise.all([import("./lobbyRoom.js?v=13"), document.fonts ? Promise.all(["800 40px 'Bricolage Grotesque'", "700 40px 'Bricolage Grotesque'", "600 40px 'Instrument Sans'"].map((f) => document.fonts.load(f).catch(() => 0))) : 0]); if (dead || my !== making || plain) return;
+            const [m] = await Promise.all([import("./lobbyRoom.js?v=16"), document.fonts ? Promise.all(["800 40px 'Bricolage Grotesque'", "700 40px 'Bricolage Grotesque'", "600 40px 'Instrument Sans'"].map((f) => document.fonts.load(f).catch(() => 0))) : 0]); if (dead || my !== making || plain) return;
             cv = el("canvas", "lb-c"); const r = await m.openLobby(cv, { agenda: Q.boardOf(now.ag, today), shut: now.doors, from: came, live: now.live ? now.live.t : "", todo: now.todo || "", path: now.path, pet: now.pet || "", calm: less.matches, rest: () => new Promise((ok) => setTimeout(ok, 0)), stepped: (q) => { near = q ? q.id : ""; showNear(); }, use: step, moved: walked,
                 gone(why) { if (dead) return; room = null; up = false; if (cv) cv.remove(); if (why === "slow") { mem.set(REST, String(Date.now())); plain = true; toast("The 3D lobby runs slowly here", "This is the simple view. Everything is on it."); } else plain = true; paint(); } });
             if (dead || my !== making || plain) { r.end(); return; } room = r; stage.replaceChildren(cv); room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); place(true); room.shot(); window.__lobby = room;

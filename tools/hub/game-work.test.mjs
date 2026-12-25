@@ -1,4 +1,4 @@
-// Game work (Dec 25 2026, QUEUE 390): which games fit which standards, checked against the games' own question makers, and the real server code with a pretend
+// Game work (Dec 25 2026, QUEUE 391): which games fit which standards, checked against the games' own question makers, and the real server code with a pretend
 // database: give, change, take back, count, and who is done. Run: node tools/hub/share-scoring.mjs && node tools/hub/game-work.test.mjs
 import assert from "node:assert/strict";
 import * as G from "../../js/gameWork.js"; import * as Bank from "../../js/freshAll.js"; import { SOLO } from "../../js/soloGames.js"; import { makeQs } from "../../js/soloQs.js"; import { newClimb } from "../../js/climbCore.js";
@@ -26,7 +26,7 @@ await ok("Depth Finder, Spot the Slip, the park's games and Bank Shot each fit j
 });
 await ok("the numbers in the plan: 20 of 22 in 7th, 28 of 30 in 8th and 47 of 71 in Accelerated have games that take nearly any standard", () => {
     const many = (c) => STANDARDS[c].standards.filter((s) => G.gamesFor(s.code).any.length >= 9).length; assert.deepEqual([many("7th"), many("8th"), many("8th-acc")], [20, 28, 47]); const any = (c) => STANDARDS[c].standards.filter((s) => G.gamesFor(s.code).any.length).length; assert.deepEqual([any("7th"), any("8th"), any("8th-acc")], [20, 29, 48], "8.26 has Depth Finder only");
-    const x = G.gamesFor("8.16"); assert.deepEqual(x.made, ["slip", "pace"]); assert.equal(x.any.length, 10); assert.equal(x.no.length, 15); assert.equal(G.whyNot("hoop"), "only 8.27, 8.28"); assert.equal(G.whyNot("blitz"), "facts, not a standard");
+    const x = G.gamesFor("8.16"); assert.deepEqual(x.made, ["slip", "pace"]); assert.equal(x.any.length, 10); assert.equal(x.no.length, 17); assert.equal(G.whyNot("hoop"), "only 8.27, 8.28"); assert.equal(G.whyNot("blitz"), "facts, not a standard");
 });
 await ok("a student's count: only marked rounds, only that standard (Depth Finder and Spot the Slip say theirs with a word in front), and it only goes up", () => {
     const w = G.cleanWork({ id: "work01", s: "8.16", gs: ["pace", "hoop", "chess", "junk"], n: 12, lk: "yes", at: 5 }); assert.deepEqual(w, { id: "work01", s: "8.16", gs: ["chess", "pace"], n: 15, lk: false, at: 5 }); assert.equal(G.cleanWork({ id: "work01", s: "8.29", gs: G.IDS, n: 10 }), null); assert.equal(G.cleanWork(null), null);

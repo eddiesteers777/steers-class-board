@@ -88,7 +88,7 @@
 .lb .hl-brand span{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}
 
 .lb-near{display:none}
-/* ---------- game work (Dec 25 2026, QUEUE 390; js/gameWorkCard.js): the card with the games that count. It has the lobby's page to itself, and the teacher's page shows the same one ---------- */
+/* ---------- game work (Dec 25 2026, QUEUE 391; js/gameWorkCard.js): the card with the games that count. It has the lobby's page to itself, and the teacher's page shows the same one ---------- */
 .gw{border:2px solid rgba(242,179,61,.75);border-radius:22px;padding:18px 20px 20px;background:rgba(5,15,42,.6);color:#F4F7FB;text-align:left}.gw *{box-sizing:border-box}.gw p,.gw h2{margin:0}
 .gw-h{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-bottom:16px}.gw-h>div:first-child{flex:1 1 380px;min-width:0}.gw-k{color:#F2B33D;font-weight:700}
 .gw h2{font:800 1.9rem/1.12 var(--show,"Bricolage Grotesque",sans-serif);margin:2px 0 5px;text-wrap:balance;outline:0}.gw-h p:last-child{color:#E4ECF8;font-size:1.06rem;line-height:1.35}
@@ -99,6 +99,7 @@
 .gw-x small{display:block;margin-top:3px;color:#F2B33D;font:700 .875rem/1.2 "Instrument Sans",system-ui,sans-serif}.gw-s{color:#D5E2F4;font-size:1.03rem;line-height:1.35}
 .gw-go{display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;border-radius:12px;background:#F2B33D;color:#1B1300;font-weight:800;font-size:1.03rem}.gw-go::before{content:"";border:6px solid transparent;border-left:10px solid currentColor;border-right:0}
 .gw.quiet .gw-go{background:rgba(185,211,238,.16);color:#fff}
+@media(min-width:44.01em){.gw.few .gw-g{grid-template-columns:repeat(4,minmax(0,1fr))}}   /* two to four games: bigger, so the row isn't lost on a wide card */
 @media(hover:hover){.gw button.gw-t:hover{border-color:#F2B33D}.gw button.gw-t:hover .gw-go{background:#FFC65A}.gw.quiet button.gw-t:hover .gw-go{background:rgba(185,211,238,.28)}}
 .gw button.gw-t:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .gw.one .gw-g{grid-template-columns:minmax(0,1fr)}.gw.one .gw-t{flex-direction:row}.gw.one .gw-t img{width:min(46%,420px)}.gw.one .gw-x{padding:20px 24px;justify-content:center;gap:14px}.gw.one .gw-x b{flex:none;font-size:1.5rem}.gw.one .gw-go{min-height:56px;max-width:320px;font-size:1.2rem}

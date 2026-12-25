@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Game work (gamework.html, Dec 25 2026, QUEUE 390). The site's own colors, corners, shadows and fonts: the names come from css/skin.css, so a teacher's color
+   Anchor Board — Game work (gamework.html, Dec 25 2026, QUEUE 391). The site's own colors, corners, shadows and fonts: the names come from css/skin.css, so a teacher's color
    scheme and Night work here too. Amber is the one next thing to do.
 ========================================== */
 .gpI{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -34,7 +34,7 @@
 .gpCard .btn,.gpBack .btn,.gpFoot .btn{min-height:44px}
 
 /* 1. the standard */
-.gpStds{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.gpStds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .gpStd{text-align:left;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);border-radius:14px;padding:10px 12px;min-height:92px;display:grid;gap:3px;align-content:start;font:inherit;cursor:pointer}
 .gpStd:hover{border-color:var(--s-edge)}
 .gpTop{display:flex;align-items:center;gap:8px}

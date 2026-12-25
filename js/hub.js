@@ -53,13 +53,13 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { SOLO } from "./soloGames.js?v=28";
-import { makeArcade } from "./hubArcade.js?v=72";
+import { SOLO } from "./soloGames.js?v=31";
+import { makeArcade } from "./hubArcade.js?v=75";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
-import { makeCrossing, endCrossing } from "./crossing.js?v=12";     // Dec 24: the ferry between the town and My Path
-import { makeLobby } from "./lobbyPage.js?v=14";     // Dec 23: the main lobby
+import { makeCrossing, endCrossing } from "./crossing.js?v=15";     // Dec 24: the ferry between the town and My Path
+import { makeLobby } from "./lobbyPage.js?v=17";     // Dec 23: the main lobby
 import * as GW from "./gameWork.js?v=1";   // Dec 25: game work
 import { topic } from "./gameWorkCard.js?v=1";
 import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
@@ -558,7 +558,7 @@ const lobbyCtx = {
     async seen(h) { S.seen = h; setTimeout(() => celebrate("While you were away"), 1600); if (DEMO) return; const sv = saved.get(); if (sv) for (let i = 0; i < 3; i++) { try { await call({ op: "seen", s: sv.s, h }); return; } catch (e) { if (e.code !== "net") return; await new Promise((ok) => setTimeout(ok, 4e3)); } } },
     out: PREVIEW ? null : () => signOut(),
 };
-/* ---------- game work (Dec 25, QUEUE 390; js/gameWork.js): a standard their teacher gave the class and the games that count for it. S.gw: what the class has, S.me.gw: this student's count ---------- */
+/* ---------- game work (Dec 25, QUEUE 391; js/gameWork.js): a standard their teacher gave the class and the games that count for it. S.gw: what the class has, S.me.gw: this student's count ---------- */
 const GW_AFTER = "It opens when you finish your game work.";
 /** { w, r, n, done } with what is still waiting to save counted in, or null. */
 const gwNow = () => (S.gw && !S.teach && S.step === "home" ? arcade().gw() : null);
@@ -750,7 +750,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=6"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=31"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=34"), pathCss()]);
 /** flat: as a list. over: the ferry's crossing that is on (js/crossing.js): they come in on it. */
 async function openMyPath(flat, over) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) { if (over) over.end(); return; }
@@ -791,7 +791,7 @@ let fairLook = null;   // the fair's styles, asked for once: a second try waits 
 const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=2"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
 async function openFair(over, flat) {   // flat: as the map and the list
     if (S.fair || S.fairBusy || S.studio || S.store || !canFair()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
-    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=4"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
+    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=7"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== "fair") { over.end(); return; }
     if (!m) { over.end(); toLobby("The fair didn't open", "Check the wifi and try again."); return; }
     if (!canFair()) { over.end(); fairDoor(); return; }   // it closed on the way

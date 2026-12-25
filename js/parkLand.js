@@ -9,10 +9,10 @@
      standArt(names, paint), gameStand(k, uv, p)   where a game is played from (js/parkMap.js PLAY)
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, place as moved } from "./coastSkin.js?v=6";
-import { kit, into, pic, signArt, marquee, lampPost, bench, flagpole, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, WARM } from "./townKit.js?v=5";
-import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=9";
-import { ball } from "./parkPlace.js?v=12";
+import { flat, tube, lathe, ell, place as moved } from "./coastSkin.js?v=9";
+import { kit, into, pic, signArt, marquee, lampPost, bench, flagpole, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, WARM } from "./townKit.js?v=8";
+import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=12";
+import { ball } from "./parkPlace.js?v=15";
 const { rgb, tint, mul, turned, WORLD, D2R, mixN } = G, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LEAF = rgb("#39532B");
 
 /* ---------- cut stone in rows, like the town's (js/townSquare.js slab()), from (x0, z0) to (x1, z1) ---------- */
@@ -51,8 +51,8 @@ export function sign(k, uv, x, z, yaw, w = 190, y = 104) {
     const q = kit(), f = flat(), h = (w * 0.22) / 2; for (const s of [1, -1]) { f.beam([s * (w / 2 - 14), (y + h) / 2 - 6, 0], WORLD, [4, (y + h) / 2 + 6, 1.6], WHITE, 0.6); q.b.put("metal", ell([s * (w / 2 - 14), y + h + 9, 0], [5, 5, 5], GOLD, { nu: 10, nv: 7 })); }
     f.beam([0, y, 0], WORLD, [w / 2 + 5, h + 5, 2.6], NV, 1); q.b.put("paint", f); for (const s of [1, -1]) pic(q.faces, uv, [-s * w / 2, y - h, s * 3.1], [s * w / 2, y - h, s * 3.1], [s * w / 2, y + h, s * 3.1], [-s * w / 2, y + h, s * 3.1], [0, 0, s]); into(k, q, [x, 0, z], yaw);
 }
-/** The picture on a game's stand: its lit sign, the same one its machine has (paint, js/cabScreens.js signOn), and what it asks. */
-export const standArt = (names, paint) => Object.fromEntries(PLAY.map((p) => ["g-" + p.id, names.put(450, 300, (g, w, h) => {
+/** Five to a row on the sheet. The picture on a game's stand: its lit sign, the same one its machine has (paint, js/cabScreens.js signOn), and what it asks. */
+export const standArt = (names, paint) => Object.fromEntries(PLAY.map((p) => ["g-" + p.id, names.put(400, 266, (g, w, h) => {
     const W = 540, H = 360, top = 178; g.scale(w / W, h / H); g.fillStyle = "#081B45"; g.fillRect(0, 0, W, H); g.save(); g.beginPath(); g.rect(0, 0, W, top); g.clip(); g.scale(1, top / 166); paint(g, W, 166, p.id); g.restore(); const q = g.createLinearGradient(0, top, 0, H); q.addColorStop(0, "#14387E"); q.addColorStop(1, "#0B2455"); g.fillStyle = q; g.fillRect(0, top, W, H - top); g.fillStyle = p.c; g.fillRect(0, top, W, 7);
     const words = p.ask.split(" "), lines = [""]; g.textAlign = "center"; g.textBaseline = "middle"; g.font = '700 50px "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif'; for (const w of words) { const t = (lines[lines.length - 1] + " " + w).trim(); if (g.measureText(t).width > W - 70 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; } g.fillStyle = "#FFF3D6"; lines.forEach((t, i) => g.fillText(t, W / 2, (top + H) / 2 + 5 + (i - (lines.length - 1) / 2) * 58)); g.strokeStyle = "#F2B33D"; g.lineWidth = 9; g.strokeRect(4.5, 4.5, W - 9, H - 9);
 })]));
@@ -61,7 +61,7 @@ export function gameStand(k, uv, p) {
     const q = kit(), f = flat(), { w, h, y } = STAND, W = w / 2, H = h / 2; for (const s of [1, -1]) { f.beam([s * (W + 6), (y + H) / 2 + 1, -1], WORLD, [4.4, (y + H) / 2 + 1, 4.4], WHITE, 0.8); f.beam([s * (W + 6), 5, -1], WORLD, [8, 6, 10], mul(STONE, 0.94), 1, { low: false }); f.beam([s * (W + 6), y + H + 3.4, -1], WORLD, [6, 1.6, 6], WHITE, 0); }
     f.beam([0, y, -1], WORLD, [W + 2, H + 3, 3], NV, 0.8); f.beam([0, y + H + 2.4, -1], WORLD, [W + 2, 1.8, 4.6], GD, 0); f.beam([0, y - H - 4, -1], WORLD, [W + 2, 1.8, 4.6], GD, 0); q.b.put("paint", f); pic(q.faces, uv["g-" + p.id], [-W, y - H, 2.6], [W, y - H, 2.6], [W, y + H, 2.6], [-W, y + H, 2.6], [0, 0, 1]);
     for (let i = 0; i < 6; i++) q.b.put("lamp", ell([(i - 2.5) * (w / 6.4), y + H + 5.6, -1], [2.4, 2.4, 2.4], WARM, { nu: 8, nv: 6 })); q.shines.push([0, y, 30, 150, mul(WARM, 0.1), 24]);
-    if (["hoop", "field", "serve", "fast", "keeper"].includes(p.id)) q.b.put("smooth", ...ball(p.id, p.id === "hoop" || p.id === "fast" ? 11 : 10).map((g) => moved(g, [W - 22, 11.4, 15])));
+    if (["hoop", "field", "serve", "fast", "keeper", "bounce", "coach"].includes(p.id)) q.b.put("smooth", ...ball(p.id, p.id === "hoop" || p.id === "fast" ? 11 : 10).map((g) => moved(g, [W - 22, 11.4, 15])));
     else if (p.id === "stripe") for (const [x, z, c] of [[W - 18, 12, "#FF7A3D"], [W - 44, 20, "#FFD23F"]]) q.b.put("smooth", lathe([x, 0, z], [[9.5, 0], [9.5, 1.6], [6.4, 2], [2, 17], [0, 17.4]], rgb(c), { nu: 14 }));
     else if (p.id === "key") { q.b.put("metal", lathe([W - 24, 0, 14], [[8.4, 0.4], [10.4, 19], [11, 19], [11, 20.4], [9.8, 20.4], [9.4, 17]], mul(COOL, 1.2), { nu: 20 })); q.b.put("paint", lathe([W - 24, 0, 14], [[9.5, 17.2], [0, 17.4]], GD, { nu: 20 }), lathe([W - 24, 0, 14], [[9.8, 6], [10.4, 13]], GD, { nu: 20 })); }
     else for (let i = 0; i < 3; i++) { const b = flat(); b.beam([W - 48 + i * 20, 5, 15], WORLD, [7, 5, 7], NV, 1); q.b.put("paint", b); q.b.put("lamp", ell([W - 48 + i * 20, 10, 15], [5, 3.4, 5], rgb("#7CF0A0"), { nu: 12, nv: 6 })); }
