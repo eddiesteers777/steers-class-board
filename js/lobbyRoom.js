@@ -28,7 +28,7 @@ import { picture } from "./coastLight.js?v=4";
 import { BAYS, LOBBY } from "./townMap.js?v=8";
 import { VIEW, townShape } from "./lobbyView.js?v=8";
 import { makeShell, BOARD, HATCH } from "./lobbyShell.js?v=1";
-import { lobbySkin } from "./lobbySkin.js?v=1";
+import { lobbySkin, KINDS } from "./lobbySkin.js?v=1";
 import { makeTank } from "./lobbyTank.js?v=1";
 import { makeWalk, EYE } from "./lobbyWalk.js?v=1";
 import { paintAgenda, AW, AH } from "./lobbyBoard.js?v=1";
@@ -51,8 +51,8 @@ export async function openLobby(canvas, o) {
     /* ---------- the room ---------- */
     const shell = makeShell({ C, sh, ns, E, path, todo }); await breathe(); const lamps = pickLamps(shell.lights), skin = lobbySkin(T, { lamps, path }); ends.push(() => skin.end());
     const count = (l) => l.reduce((n, g) => n + g.p.length / 3, 0), parts = [...shell.always, ...shell.ferry, ...shell.plain], counts = [count(shell.always), path ? count(shell.ferry) : 0, path ? 0 : count(shell.plain)];
-    const solid = skin.solid(joined(parts)); solid.matrixAutoUpdate = false; scene.add(solid); await breathe(); const tiles = skin.floor(joined(shell.floor)); scene.add(tiles);
-    const twins = [], mirror = (m, q = new T.Mesh(m.geometry, m.material)) => { q.scale.y = -1; q.renderOrder = m.renderOrder > 0 ? 0 : -1; if (m.boundingSphere) q.boundingSphere = m.boundingSphere; scene.add(q); twins.push(q); return q; }; mirror(solid, skin.twin(solid));
+    const whole = joined(parts), solid = skin.solid(whole); solid.matrixAutoUpdate = false; scene.add(solid); await breathe(); const tiles = skin.floor(joined(shell.floor)); scene.add(tiles);
+    const twins = [], mirror = (m, q = new T.Mesh(m.geometry, m.material)) => { q.scale.y = -1; q.renderOrder = m.renderOrder > 0 ? 0 : -1; if (m.boundingSphere) q.boundingSphere = m.boundingSphere; scene.add(q); twins.push(q); return q; }; mirror(solid, skin.twin(solid, whole.few));
     shell.lit.push(G.place(plate(logo, 80, 80), [0, 306, LOBBY.BACK - 8], G.turned(G.WORLD, [0, 180, 0])));
     function plate(uv, w, h, col = white) { const f = flat(); f.quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0], col, { uv }); return f.done(); }
 
@@ -154,8 +154,13 @@ export async function openLobby(canvas, o) {
     raf = requestAnimationFrame(frame);
     return { size, look, roam, through, enter, set, spots, end, walk: me, stick: (x, y) => me.stick(x, y), get near() { return me.near; }, get lit() { return skin.lit; }, info: () => ({ draws: ren.info.render.calls, tris: ren.info.render.triangles, slow, lit: skin.lit, counts, at: [V.x, V.z, V.yaw], seen: only.info() }), shot(dt = 0) { step(dt); }, get moving() { return !!go || me.busy; } };
 }
-/** Shapes in one, each point keeping what it is made of. */
-function joined(list) { const g = merge(list.length > 1 ? list : [list[0], { p: new Float32Array(0), n: new Float32Array(0), c: new Float32Array(0), t: new Float32Array(0), i: new Uint32Array(0) }]), k = new Float32Array(g.p.length); let a = 0; for (const q of list) { k.set(q.k, a); a += q.k.length; } g.k = k; return g; }
+/** Shapes in one, each point keeping what it is made of. few: the triangles the floor bothers to mirror: not cushions, leaves, sails or anything smaller than a hand is long. */
+function joined(list) {
+    const g = merge(list.length > 1 ? list : [list[0], { p: new Float32Array(0), n: new Float32Array(0), c: new Float32Array(0), t: new Float32Array(0), i: new Uint32Array(0) }]), k = new Float32Array(g.p.length), few = []; let a = 0, at = 0;
+    for (const q of list) { k.set(q.k, a); a += q.k.length; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let j = 0; j < q.p.length; j++) { const x = q.p[j], d = j % 3; if (x < lo[d]) lo[d] = x; if (x > hi[d]) hi[d] = x; } if (!SOFT.has(q.k[2]) && Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) > 34) for (let j = at; j < at + q.i.length; j++) few.push(g.i[j]); at += q.i.length; }
+    g.k = k; g.few = new Uint32Array(few); return g;
+}
+const SOFT = new Set(["leather", "leaf", "wool"].map((k) => Object.keys(KINDS).indexOf(k)));
 /** The six lights whose shine you see in what is polished: the wheel in the middle twice (its two sides), the four lanterns. */
 function pickLamps(l) { const balls = l.filter((q) => q.kind === "ball" && q.r === 10), hub = balls.slice(0, 8), k = (c, r) => mul(c, r * r); return [[...mid(hub.slice(0, 4)), k(hub[0].c, 20)], [...mid(hub.slice(4)), k(hub[0].c, 20)], ...balls.slice(8, 12).map((q) => [...q.at, k(q.c, q.r)])]; }
 const mid = (l) => [0, 1, 2].map((k) => l.reduce((n, q) => n + q.at[k], 0) / l.length);
