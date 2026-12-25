@@ -16,15 +16,15 @@
    Nothing in here saves or fetches a thing.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { bag, lathe, tube, made } from "./coastSkin.js?v=6";
-import { kit, into, dice, STONE, SAND, COOL, WHITE } from "./townKit.js?v=5";
+import { bag, lathe, tube, made } from "./coastSkin.js?v=7";
+import { kit, into, dice, STONE, SAND, COOL, WHITE } from "./townKit.js?v=6";
 import { sheet } from "./hallKit.js?v=5";
-import { flat, lodJoin, boxOf } from "./fairSkin.js?v=3";
-import { station, swing, art } from "./fairZip.js?v=3";
-import { fairFar, toTown, AT } from "./fairFar.js?v=3";
+import { flat, lodJoin, boxOf } from "./fairSkin.js?v=4";
+import { station, swing, art } from "./fairZip.js?v=4";
+import { fairFar, toTown, AT } from "./fairFar.js?v=4";
 import { on, line, seat, climb, eyes, when, BOARD, ASHORE, LEAVE, ARRIVE, CLIMB } from "./fairRide.js?v=1";
-import { ZIPLINE, ZIPROUND, PROMENADE, toHall } from "./townMap.js?v=12";
-import { slab } from "./townSquare.js?v=12";
+import { ZIPLINE, ZIPROUND, PROMENADE, toHall } from "./townMap.js?v=13";
+import { slab } from "./townSquare.js?v=13";
 const { rgb, mul, tint, mixN, clamp, TAU } = G, EYE = 94, SIT = 0.5, OFF = 1.1, OUT = CLIMB + SIT + LEAVE, IN = ARRIVE + OFF, soft = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 /** How far from the true shape the station may be drawn (js/fairSkin.js), and from how far off it is: High, Medium, Low. The island is only ever seen from far. */
 const LOOSE = [[0.4, 1, 3, 9, 16, 24], [0.5, 1.2, 3.4, 11, 16, 24], [0.9, 2, 4.2, 14, 18, 24]], BULBS = [0.4, 1, 1.5, 2, 99, 99], FROM = [[240, 560, 1050, 1500, 2300], [200, 480, 900, 1250, 2200], [150, 400, 760, 1050, 2000]], AWAY = [3, 4, 6];

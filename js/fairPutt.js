@@ -4,10 +4,10 @@
      BANK   hole 4, 11 by 5 squares of 44: { o: [x, z] of (0, 0), u, ax, ay, tee, cup, box: [x0, y0, x1, y1] the low box in the way, path: the bank shot, all in squares }
    To check: ./shoot.sh OUT "only=putt" 1280 720 puttWide puttEye puttAim puttClose puttFalls */
 import * as G from "./shape3d.js?v=2";
-import { tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=6";
-import { flat, atOnce } from "./fairSkin.js?v=3";
-import { kit, into, pic, wall, lapped, signArt, marquee, lampPost, bench, timber, bent, sag, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, POST, ROPE, FT } from "./townKit.js?v=5";
-import { SHAPE, FY, RAIL, FELT, CORAL, GREEN, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, offset, ccw, sheetOf, rails, corners, sights, cup, flag, ball, tee, teeSign, barrel, coil, windmill, whale, clock, crab, rowboat, buoy, lighthouse, drawbridge, chest, warm, bulbs, slabStone, footbridge, lowLamp, falls, boulder } from "./fairPuttParts.js?v=3";
+import { tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=7";
+import { flat, atOnce } from "./fairSkin.js?v=4";
+import { kit, into, pic, wall, lapped, signArt, marquee, lampPost, bench, timber, bent, sag, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, POST, ROPE, FT } from "./townKit.js?v=6";
+import { SHAPE, FY, RAIL, FELT, CORAL, GREEN, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, offset, ccw, sheetOf, rails, corners, sights, cup, flag, ball, tee, teeSign, barrel, coil, windmill, whale, clock, crab, rowboat, buoy, lighthouse, drawbridge, chest, warm, bulbs, slabStone, footbridge, lowLamp, falls, boulder } from "./fairPuttParts.js?v=4";
 import { ZONES } from "./fairPlan.js?v=1";
 const { rgb, tint, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G, Z = ZONES.putt;
 

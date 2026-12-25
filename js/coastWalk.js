@@ -5,7 +5,7 @@
    walkway(b), decks(b), lookout(b, solid), arches(b, flags, solid) -> { glass, tips }, gateway(b, uv, half) -> { face, lamps }, rowboat() all put their shapes into b, a bag().
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, place, bag, made } from "./coastSkin.js?v=6";
+import { flat, tube, lathe, ell, ring, surf, place, bag, made } from "./coastSkin.js?v=7";
 import { onWalk, HOME_R } from "./pathMap.js?v=4";
 import { PIER, REST, WALKS, ARCHES, WALK2, LONG, landD } from "./coastMap.js?v=10";
 import { SEA } from "./pathIsles.js?v=4";

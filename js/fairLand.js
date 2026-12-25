@@ -10,11 +10,11 @@
    laying(places)        the same a piece at a time: js/fairWorld.js lets the page breathe at every yield
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { lathe, tube, ground } from "./coastSkin.js?v=6";
-import { flat, atOnce } from "./fairSkin.js?v=3";
-import { boulder } from "./coastTower.js?v=8";
+import { lathe, tube, ground } from "./coastSkin.js?v=7";
+import { flat, atOnce } from "./fairSkin.js?v=4";
+import { boulder } from "./coastTower.js?v=9";
 import { heightAt } from "./coastMap.js?v=10";
-import { kit, lampPost, bench, bunting, piling, post, worn, sag, STONE, COOL, SAND, NAVY, WARM, POST, ROPE, dice, bulbs, timber, bent } from "./townKit.js?v=5";
+import { kit, lampPost, bench, bunting, piling, post, worn, sag, STONE, COOL, SAND, NAVY, WARM, POST, ROPE, dice, bulbs, timber, bent } from "./townKit.js?v=6";
 import * as P from "./fairPlan.js?v=1";
 const { rgb, tint, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G;
 

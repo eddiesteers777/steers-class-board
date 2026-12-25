@@ -1,11 +1,11 @@
 /* Anchor Board (Dec 24 2026, QUEUE 387): the way in to Fairwinds, at the top of the pier. Two striped towers with canvas caps, a bowed sign between them in letters of bulbs, a compass star with the
    ring anchor at its crown, low painted wings, a greeter's hut and a board with the map. The canvas, bulbs and small things are the midway's (js/fairMidwayParts.js). The middle 240 is clear to walk. */
 import * as G from "./shape3d.js?v=2";
-import { tube, lathe, ell, ring } from "./coastSkin.js?v=6";
-import { flat, atOnce } from "./fairSkin.js?v=3";
-import { kit, into, pic, timber, bunting, flagpole, anchorMark, dice, FT, IRON, BRASS, CEDAR, STONE, WARM } from "./townKit.js?v=5";
+import { tube, lathe, ell, ring } from "./coastSkin.js?v=7";
+import { flat, atOnce } from "./fairSkin.js?v=4";
+import { kit, into, pic, timber, bunting, flagpole, anchorMark, dice, FT, IRON, BRASS, CEDAR, STONE, WARM } from "./townKit.js?v=6";
 import * as Buddy from "./buddy.js?v=3";
-import { HUE, BULB, bulbRow, bulbAt, line, cloth, valance, ROOFS, fairSign, disc, box, lit, planter, plush } from "./fairMidwayParts.js?v=3";
+import { HUE, BULB, bulbRow, bulbAt, line, cloth, valance, ROOFS, fairSign, disc, box, lit, planter, plush } from "./fairMidwayParts.js?v=4";
 import * as P from "./fairPlan.js?v=1";
 const { rgb, mul, WORLD, TAU, D2R, mixN, turned } = G, { navy, ink, gold, cream, sky, coral } = HUE, Z = P.GATE.z;
 const TX = 190, TR = 43, HUT = { x: 322, z: 1034, yaw: -28 }, MAP = { x: -300, z: 1040, yaw: 24 };

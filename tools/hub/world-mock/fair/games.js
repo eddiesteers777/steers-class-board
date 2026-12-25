@@ -1,13 +1,13 @@
 /* Mock-up only (Dec 24 2026): how a game at each of the three places could look to a student. Pictures, not games: the details come later, with Eddie. Every number is from numbers.js (check.mjs).
    piece(id, state): what the moment adds to the island (scene.js takes it as one more piece). GAMES[id]: its words, labels and view. state: ask | right | wrong. */
 import * as G from "/js/shape3d.js?v=2";
-import { flat, tube, ell, lathe, ring } from "/js/coastSkin.js?v=6";
-import { kit } from "/js/townKit.js?v=5";
+import { flat, tube, ell, lathe, ring } from "/js/coastSkin.js?v=7";
+import { kit } from "/js/townKit.js?v=6";
 import { NUM as N } from "./numbers.js";
-import { BANK } from "/js/fairPutt.js?v=3";
-import { TRACK, driver } from "/js/fairKart.js?v=3";
-import { kart } from "/js/fairKartParts.js?v=3";
-import { POND } from "/js/fairMidway.js?v=3";
+import { BANK } from "/js/fairPutt.js?v=4";
+import { TRACK, driver } from "/js/fairKart.js?v=4";
+import { kart } from "/js/fairKartParts.js?v=4";
+import { POND } from "/js/fairMidway.js?v=4";
 const { rgb, mul, WORLD, turned, D2R } = G, AMBER = rgb("#F2B33D"), GOOD = rgb("#46D08A"), BAD = rgb("#FF6B5E"), SKY = rgb("#8FD0FF"), WHITE = rgb("#FFFFFF"), num = (n) => String(n).replace("-", "−");
 
 /* ---------- the bank shot ---------- */

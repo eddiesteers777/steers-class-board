@@ -10,7 +10,7 @@
    makeTank(T, { hatch (js/lobbyShell.js HATCH), calm }) -> { list (meshes to add), load(rest, low) -> did it come, show(yes), level(k), tick(t, P, dt), end() }. P: { x, z }, where the student is.
 ========================================== */
 import * as M from "./vendor/three.more.min.js?v=1";
-import { picture } from "./coastLight.js?v=4";
+import { picture } from "./coastLight.js?v=5";
 import { onlySeen } from "./onlySeen.js?v=2";
 const F = (v) => Number(v).toFixed(3);
 /** Each kind, in the picture's order: how high its picture is for its length, how it is made (reef.mjs), and who there is of it: how many, how long, how fast, where (see school()). */

@@ -9,7 +9,7 @@
 
      mapOf(t, o) -> the coach's map, an SVG.     bounces(t, o) -> the graph of bounce by drop, an SVG.
 ========================================== */
-import { TALL, bounceOf, rigsOf, spotOf, ruler } from "./parkScale.js?v=1";
+import { TALL, bounceOf, rigsOf, spotOf, ruler } from "./parkScale.js?v=2";
 import { paper } from "./parkRuns.js?v=3";
 const AMB = "#F2B33D", WHITE = "#FFFFFF", RED = "#E2584C", GREEN = "#46D08A", INK = "#0E2756", BLUE = "#2B5BA8", ORANGE = "#E08A00", D2R = Math.PI / 180, DARK = { "#E2584C": "#C23B2E", "#3F86E0": "#2B5BA8", "#D8E84A": "#6B8E00" };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r2 = (v) => Math.round(v * 100) / 100, r1 = (v) => Math.round(v * 10) / 10, num = (v) => (v < 0 ? "−" + -v : String(v)), ease = (u) => u * u * (3 - 2 * u), same = (a, b) => Math.abs(a - b) < 0.006;
@@ -50,7 +50,7 @@ export function bounce(c) {
         L.forEach((q, i) => {
             c.tag("arm" + i, q.d == null ? "" : inch(q.d) + (q.d > TOP ? " is over the top" : ""), [X[i], 0], { h: over(q.d || 0) + 2 * BALL + 12, dy: -14, cls: q.seen || q.given ? "mate" : "you", keep: true }); c.tag("bar" + i, q.bar == null ? "" : inch(q.bar), [X[i], 0], { h: over(q.bar), cls: q.seen || q.fixed ? "leg" : "you", dx: side(), keep: true });
             if (q.said == null) return; const ok = same(q.up, q.bar), one = q.n > 1 || L.length < 2, near = ok || one ? 99 : apart(q.up, q.bar), off = near < 27 ? (q.up >= q.bar ? -1 : 1) * Math.ceil((27 - near) / 2) : 0;   // two numbers close together move apart
-            if (q.n > 1) c.tag("first" + i, "First: " + inch(q.tops[1]), [X[i], 0], { h: over(q.tops[1]), dx: -side() - 12, cls: "mate", keep: true }); c.tag("up" + i, q.said, [X[i], 0], { h: over(q.up), dx: one ? -side() : side(), dy: off, cls: ok ? "hyp" : "miss", keep: true }); if (ok || off) c.tag("bar" + i, ok ? "" : inch(q.bar), [X[i], 0], { h: over(q.bar), dx: side(), dy: -off, cls: q.fixed ? "leg" : "you", keep: true });
+            if (q.n > 1) c.tag("first" + i, "First: " + inch(q.tops[1]), [X[i], 0], { h: over(q.tops[1]), dx: -side() - 12, dy: -Math.max(0, 27 - apart(q.tops[1], q.up)), cls: "mate", keep: true }); c.tag("up" + i, q.said, [X[i], 0], { h: over(q.up), dx: one ? -side() : side(), dy: off, cls: ok ? "hyp" : "miss", keep: true }); if (ok || off) c.tag("bar" + i, ok ? "" : inch(q.bar), [X[i], 0], { h: over(q.bar), dx: side(), dy: -off, cls: q.fixed ? "leg" : "you", keep: true });
         });
         L.forEach((q, i) => {
             c.tag("name" + i, t().balls.length > 1 ? t().balls[q.x][0] : "", [X[i], 0], { dy: 20, cls: "tick" });
@@ -117,7 +117,7 @@ export function coach(c) {
     const stand = (r, text, cls = "you", face = -1) => { const p = t(), at = toward(p.way, clamp(r, 7, FENCE + 7)); run().at(at, toward(p.way, face < 0 ? 0 : 400)); c.tag("run", text, at, { head: 1, cls, keep: true }); };
     const start = () => { const p = t(); return p.start || COLD; }, hide = () => { ball = null; c.stage().ball(null); };
     function home() { const p = t(); fill = []; spill = []; ring = null; c.untag(/^(ball|tarp|side|far)/); hide(); if (p.rect) { const [w, h] = p.rect; me().at(onBase(-9, 12), onBase(60, 60)).pose("ready"); run().at(onBase(-9, h - 6), onBase(60, 60)).pose("ready"); c.tag("run", "", [0, 0]); void w; } else { me().at(YOU, toward(p.way, 60)).pose("ready"); stand(start(), mate(), "mate"); run().pose("ready"); } marks(); }
-    function set() { const p = t(); c.who("you", c.YOU); c.who("run", c.kit(mate())); home(); c.chart(mapOf(p), true); if (p.K) { const [x, y] = known(p).map((v) => v * (p.K[0] === "fence" ? 0.66 : 0.5)); c.tag("known", { base: "90 ft", plate: "60 1/2 ft", fence: "200 ft" }[p.K[0]], [x, y], { cls: "blue", ...(p.K[0] === "base" ? { dx: 34, dy: 10 } : p.K[0] === "plate" ? { dx: p.way >= 0 ? -44 : 44 } : { dx: -34, dy: 10 }), keep: true }); } }
+    function set() { const p = t(); c.who("you", c.YOU); c.who("run", c.kit(mate())); home(); c.chart(mapOf(p), true); if (p.K) { const [x, y] = known(p).map((v) => v * (p.K[0] === "fence" ? 0.66 : 0.5)); c.tag("known", { base: "90 ft", plate: "60 1/2 ft", fence: "200 ft" }[p.K[0]], [x, y], { cls: "blue", ...(p.K[0] === "base" ? { dx: p.rect ? 42 : 34, dy: p.rect ? 14 : 10 } : p.K[0] === "plate" ? { dx: p.way >= 0 ? -44 : 44 } : { dx: p.way > 0 ? 30 : -34, dy: p.way > 0 ? -9 : 10 }), keep: true }); } }
     /** The fielder goes from r0 to r1 feet out. */
     async function go(r0, r1, text) { const d = Math.abs(clamp(r1, 7, FENCE + 7) - clamp(r0, 7, FENCE + 7)); if (d > 0.4) await c.tween(clamp(d * 15, 380, 2100), (u) => { stand(r0 + (r1 - r0) * u, mate(), "you", r1 > r0 ? 1 : -1); run().pose("jog", d * u * 0.15); }, "run"); stand(r1, text); run().pose("ready"); }
     async function hit(caught) {
@@ -134,7 +134,7 @@ export function coach(c) {
         await go(start(), spotOf(p, v), say(v)); await c.wait(200); await hit(a.ok); if (a.ok) { ring = { p: toward(p.way, p.land), c: GREEN }; marks(); right(c); run().pose("cheer"); me().pose("cheer"); c.tag("run", p.form === "run" ? "Ran in " + ft(p.start - p.land) : ft(p.land), run().spot, { head: 1, cls: "hyp", keep: true }); c.chart(mapOf(p, { end: true }), true); c.draw(); await c.wait(500); return; }
         c.sfx("miss"); run().pose("oops"); me().pose("oops"); c.draw(); await c.wait(700); if (!a.shown) return; await c.wait(500); const from = p.form === "run" ? p.start : spotOf(p, v); c.untag(/^ball/); ring = null; hide(); marks(); run().pose("ready"); await go(clamp(from, 7, FENCE + 7), p.land, say(w)); await hit(true); ring = { p: toward(p.way, p.land), c: GREEN }; marks(); me().pose("stand"); c.sfx("tap"); c.tag("run", p.form === "run" ? "Ran in " + ft(p.start - p.land) : ft(p.land), run().spot, { head: 1, cls: "hyp", keep: true }); c.chart(mapOf(p, { end: true }), true); c.draw(); await c.wait(250);
     }
-    function sides() { const [w, h] = t().rect; c.tag("side0", ft(w), onBase(w / 2, 0), { cls: "leg", dx: 34, dy: 10, keep: true }); c.tag("side1", ft(h), onBase(0, h / 2), { cls: "leg", dx: -34, dy: 10, keep: true }); }
+    function sides() { const [w, h] = t().rect; c.tag("known", ""); c.tag("side0", ft(w), onBase(w / 2, 0), { cls: "leg", dx: 34, dy: 10, keep: true }); c.tag("side1", ft(h), onBase(0, h / 2), { cls: "leg", dx: -34, dy: 10, keep: true }); }
     return { set, act, ticks() {} };
 }
 void r1;

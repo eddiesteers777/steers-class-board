@@ -7,10 +7,10 @@
      steps(), shelter()                            benches and a team shelter, for the soccer field too
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, ground } from "./coastSkin.js?v=6";
-import { kit, into, pic, signArt, bench, WHITE, STONE, NAVY, IRON, CEDAR, dice, timber } from "./townKit.js?v=5";
-import { paintLine, volley } from "./parkPlace.js?v=11";
-import { REAL, SHORT, SCALE, BODY, BODY_FT, VOLLEY, TENNIS, DIAMOND, TRACK, placeOf } from "./parkMap.js?v=9";
+import { flat, tube, lathe, ell, ring, ground } from "./coastSkin.js?v=7";
+import { kit, into, pic, signArt, bench, WHITE, STONE, NAVY, IRON, CEDAR, dice, timber } from "./townKit.js?v=6";
+import { paintLine, volley } from "./parkPlace.js?v=12";
+import { REAL, SHORT, SCALE, BODY, BODY_FT, VOLLEY, TENNIS, DIAMOND, TRACK, placeOf } from "./parkMap.js?v=10";
 const { rgb, mul, turned, WORLD, TAU, D2R } = G;
 const LINE = rgb("#F6F4EC"), GOLDC = rgb("#E7A92F"), NV = mul(NAVY, 0.85), GRAY = rgb("#C9D1DA"), CLAY = rgb("#C87A50"), BRICK = rgb("#BE6148"), GRASS = [rgb("#6FA648"), rgb("#558C36")], EDGE = rgb("#5B9040");
 

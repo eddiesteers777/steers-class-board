@@ -12,8 +12,8 @@
      lit plainly.
 ========================================== */
 import * as M from "./vendor/three.more.min.js?v=1";
-import { picture } from "./coastLight.js?v=4";
-import { flatQ } from "./coastSkin.js?v=6";
+import { picture } from "./coastLight.js?v=5";
+import { flatQ } from "./coastSkin.js?v=7";
 const HERE = (f) => "../art/harbor/" + f;
 export const KINDS = { marble: [0, 190, 0.16, 0.05, 1.1, 0], stone: [1, 120, 0.55, 0.5, 0.45, 0], wood: [2, 84, 0.36, 0.5, 1, 0], leather: [3, 44, 0.40, 0.9, 0.9, 0], wool: [4, 27, 1, 1.1, 0.02, 0], brass: [5, 60, 0.26, 0.12, 1, 1], paint: [6, 90, 0.34, 0.12, 0.8, 0], damask: [7, 118, 0.62, 0.5, 0.35, 0], leaf: [6, 30, 0.42, 0.2, 0.7, 0], velvet: [4, 9, 0.95, 0.35, 0.05, 0] };
 const NAMES = Object.keys(KINDS), LAYERS = 8;

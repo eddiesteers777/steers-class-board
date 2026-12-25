@@ -1,7 +1,7 @@
 /* For tests only: opens js/fairWorld.js and lets world.mjs count in it and take pictures. window.fw: { build, look, walk, rides, shot, V }. */
 import * as T from "/js/vendor/three.min.js?v=3";
 import { makeStage } from "/js/stage3d.js?v=2";
-import { openFairWorld } from "/js/fairWorld.js?v=3";
+import { openFairWorld } from "/js/fairWorld.js?v=4";
 import * as P from "/js/fairPlan.js?v=1";
 import * as R from "/js/fairRide.js?v=1";
 const q = new URLSearchParams(location.search), rank = +(q.get("rank") || 0);

@@ -12,8 +12,8 @@
    a: directions as on the map (js/pathMap.js): 0 is toward the landing and the town, then round to the right.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { bag, flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=6";
-import { lantern, IRON, BRASS, CREAM, WARM, CEDAR, POST, dice } from "./coastWalk.js?v=8";
+import { bag, flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=7";
+import { lantern, IRON, BRASS, CREAM, WARM, CEDAR, POST, dice } from "./coastWalk.js?v=9";
 import { STATES } from "./pathIsles.js?v=4";
 const { TAU, D2R, mixN, clamp, rgb, tint, light, turned, WORLD } = G, mul = G.mul;
 
