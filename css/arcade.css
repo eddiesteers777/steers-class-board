@@ -610,6 +610,8 @@ body.ar-ingame .hb-home{max-width:1200px}
 .bd-std.long .cl-text{font-size:1.08rem;line-height:1.42}.bd-std.long .cl-chb{font-size:.95rem;line-height:1.3}
 .bd-hint{display:block;margin-top:2px;color:var(--light)}
 @media (min-width:981px){.bd-stage:has(.bd-std.long){grid-template-columns:minmax(0,440px) minmax(0,1fr)}}
+/* a typed answer: Check beside the box, not under the keys, so it is on a Chromebook's screen even under a graph. The machines have their own deck. */
+@media (min-width:981px){body:not(.cp-on) .bd-std:has(.cl-ans):has(.bd-check){display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;column-gap:12px}body:not(.cp-on) .bd-std:has(.cl-ans):has(.bd-check)>*{grid-column:1/-1}body:not(.cp-on) .bd-std:has(.bd-check)>.cl-ans{grid-area:3/1}body:not(.cp-on) .bd-std:has(.cl-ans)>.bd-padwrap:has(.bd-check){display:contents}body:not(.cp-on) .bd-std:has(.cl-ans) .bd-padwrap>*{grid-area:4/1/5/-1}body:not(.cp-on) .bd-std:has(.cl-ans) .bd-padwrap>.bd-check{grid-area:3/2;align-self:center;width:auto;min-width:112px;margin:0}}
 @media (prefers-reduced-motion:reduce){.cl-hill .cl-buddy{transition:none}}
 
 /* Dec 22: Signal Finder and Spot the Slip (js/hubHunt.js) */
