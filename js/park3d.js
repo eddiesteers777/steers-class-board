@@ -14,11 +14,11 @@ import { onlySeen } from "./onlySeen.js?v=2";
 import { kit, into, cut } from "./townKit.js?v=5";
 import * as P from "./parkMap.js?v=9";
 import { ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=12";
-import { place, art } from "./parkPlace.js?v=11";
-import { COURTS, courtArt, shelter } from "./parkCourts.js?v=9";
-import { LAND_STEPS, landArt, standArt, leaves } from "./parkLand.js?v=9";
+import { place, art } from "./parkPlace.js?v=12";
+import { COURTS, courtArt, shelter } from "./parkCourts.js?v=10";
+import { LAND_STEPS, landArt, standArt, leaves } from "./parkLand.js?v=10";
 import { signOn } from "./cabScreens.js?v=19";
-import { mapArt, mapBoard } from "./townSquare.js?v=12";
+import { mapArt, mapBoard } from "./townSquare.js?v=13";
 
 /** Every picture in the park on one sheet. In this order they fill it without holes (tools/hub/park-map.test.mjs checks that there is room). */
 export function parkArt(names, paint) { const land = landArt(names), field = art("field", names), courts = courtArt(names), board = mapArt(names, { here: P.BOARD }); return { ...land, ...field, board, ...art("hoop", names), ...standArt(names, paint), ...courts }; }   /* in this order nothing is left half empty on the sheet */

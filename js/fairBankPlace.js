@@ -11,7 +11,7 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=6";
-import { FELT, FY, CORAL, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, barrel, coil, crabBody, slabStone, lowLamp, tee as mat, boulder } from "./fairPuttParts.js?v=3";
+import { FELT, FY, CORAL, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, barrel, coil, crabBody, slabStone, lowLamp, tee as mat, boulder } from "./fairPuttParts.js?v=4";
 import { kit, into, pic, bench, lampPost, dice, WHITE, STONE, NAVY, BRASS, IRON, FT } from "./townKit.js?v=5";
 import { DROP } from "./fairBank.js?v=1";
 const { rgb, mul, tint, WORLD, TAU } = G;

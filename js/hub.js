@@ -53,8 +53,8 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { SOLO } from "./soloGames.js?v=27";
-import { makeArcade } from "./hubArcade.js?v=71";
+import { SOLO } from "./soloGames.js?v=28";
+import { makeArcade } from "./hubArcade.js?v=72";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
@@ -489,7 +489,7 @@ function openStore(tab, fit) {
     if (S.store || S.studio || !S.tk || !dressOpen()) return;
     late3d(); S.fit = fit || null;
     const send = async (data) => {
-        if (DEMO) { const { demoStore } = await import("./hubDemo.js?v=10"); return demoStore(S.tk, data, Me.meFacts(S.me).lv); }   // made-up page: nothing leaves this Chromebook
+        if (DEMO) { const { demoStore } = await import("./hubDemo.js?v=11"); return demoStore(S.tk, data, Me.meFacts(S.me).lv); }   // made-up page: nothing leaves this Chromebook
         const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
         const r = await call(Object.assign({ s: sv.s }, data));
         if ((saved.get() || {}).s !== sv.s) throw { message: "Signed out." };
@@ -560,7 +560,7 @@ async function openBell() {
     if (S.bell || S.lobGo || !S.lob) return; const L = S.lob, nm = S.nm; S.lobGo = true; S.lob = null; S.view = "bell"; const bye = L.leaving("Opening the bell ringer"); let m = null;
     try { [m] = await Promise.all([import("./bellPage.js?v=1"), new Promise((ok) => { if (document.querySelector("link[data-bell]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/bell.css?v=1"; l.dataset.bell = "1"; l.onload = l.onerror = () => ok(); document.head.append(l); })]); } catch (e) { m = null; }
     S.lobGo = false; if (S.step !== "home" || S.nm !== nm || S.view !== "bell") { bye(); return; } if (!m) { bye(); toLobby("The bell ringer didn't open", "Check the wifi and try again."); return; }
-    const ask = async (d) => { if (DEMO) return (await import("./hubDemo.js?v=10")).demoBell(d); const sv = saved.get(); if (!sv) throw { message: "Sign in again." }; return call(Object.assign({ s: sv.s, date: localDay() }, d)); };
+    const ask = async (d) => { if (DEMO) return (await import("./hubDemo.js?v=11")).demoBell(d); const sv = saved.get(); if (!sv) throw { message: "Sign in again." }; return call(Object.assign({ s: sv.s, date: localDay() }, d)); };
     S.bell = m.makeBellPage({
         nm, per: S.per, load: () => ask({ op: "bell" }), join: () => goLive(), live() { const g = S.lv && GO_WORDS[S.lv.k]; return g ? { go: g[0] } : null; },
         async answer(id, y, own) { const b = await ask({ op: "bellAns", id, y }); if (b.m && S.bl) { const fin = b.ok || b.left === 0; if (fin) { S.bl = Object.assign({}, S.bl, { done: Math.min(S.bl.n, S.bl.done + 1), first: S.bl.first + (b.m[0] && !own ? 1 : 0) }); } } return b; },
@@ -750,10 +750,10 @@ const canFair = () => S.fr === true && S.arc && !S.teach && extrasOpen();
 /** The picture and the words between the town and the island (js/crossing.js). */
 const zipCard = (way, words) => makeCrossing({ way, by: "zip", words, calm: !rides() });
 let fairLook = null;   // the fair's styles, asked for once: a second try waits for the same file, and never opens the fair without it
-const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=1"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
+const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=2"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
 async function openFair(over, flat) {   // flat: as the map and the list
     if (S.fair || S.fairBusy || S.studio || S.store || !canFair()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
-    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=3"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
+    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=4"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== "fair") { over.end(); return; }
     if (!m) { over.end(); toLobby("The fair didn't open", "Check the wifi and try again."); return; }
     if (!canFair()) { over.end(); fairDoor(); return; }   // it closed on the way
@@ -789,7 +789,7 @@ function arcade() {
         },
         saved(r) { if (r && r.me) S.me = r.me; if (r && r.tk) gotTokens(r.tk); celebrate("Nice playing"); if (S.step === "home") draw(); },
         async board() {   // Dec 16: the leaderboards, read when the Arcade opens (op board; writes nothing)
-            if (DEMO) { const { demoBoard } = await import("./hubDemo.js?v=10"); return demoBoard(S.me, localDay()); }
+            if (DEMO) { const { demoBoard } = await import("./hubDemo.js?v=11"); return demoBoard(S.me, localDay()); }
             const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
             return call({ op: "board", s: sv.s, date: localDay() });   // their own day, for today's Fact Blitz
         },
@@ -958,7 +958,7 @@ async function signOut() {
 }
 async function start() {
     if (DEMO) {
-        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=10");
+        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=11");
         Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (q.has("off")) S.path = null;   // ?demo&off: a teacher who isn't sending steps
         if (q.has("wdoff")) S.wd = false;   // ?demo&wdoff: a teacher who closed the Wardrobe for this period
         if (q.has("parkoff")) S.pk = false;   // ?demo&parkoff: a teacher who closed Harbor Park for this period
@@ -970,7 +970,7 @@ async function start() {
         if (q.has("noschool")) S.hrs = { on: true, open: false, why: "off", s: "08:00", e: "15:30", until: 0 };
         S.view = q.get("view") || "lobby"; S.today = S.ag ? S.ag.demoDay : ""; if (S.ag && q.has("seen")) S.seen = S.ag.h; if (q.has("noweek")) S.ag = null;   // ?demo&seen: the week's question answered; &noweek: nothing posted
         if (GO_WORDS[q.get("live")]) S.lv = { k: q.get("live"), t: "" };   // ?demo&live=notes, room, arena or game: something is open right now
-        if (q.has("bell")) { const { demoBell } = await import("./hubDemo.js?v=10"), n = +q.get("bell") || 0; S.bl = demoBell({ op: "start", n }); if (q.has("up")) setTimeout(() => takeLobby({ bl: false, lv: S.lv }), +q.get("up") || 0); }   // ?demo&bell: there is one to start; &bell=2: two done; &up=4000: time's up after that
+        if (q.has("bell")) { const { demoBell } = await import("./hubDemo.js?v=11"), n = +q.get("bell") || 0; S.bl = demoBell({ op: "start", n }); if (q.has("up")) setTimeout(() => takeLobby({ bl: false, lv: S.lv }), +q.get("up") || 0); }   // ?demo&bell: there is one to start; &bell=2: two done; &up=4000: time's up after that
         if (q.has("shut")) { const t = q.get("shut"); setTimeout(() => takeLobby({ d: { arc: !/arcade|all/.test(t), mp: !/path|all/.test(t), wd: !/ward|all/.test(t), pk: !/park|all/.test(t), fr: S.fr === true && !/fair|all/.test(t) }, lv: S.lv, b: null }), +q.get("in") || 0); }   // ?demo&shut=arcade&in=4000: that door closes while they are here
         if (PREVIEW) {   // one strip at the top; the rest is the student's page as it is
             const pv = el("div", "hb-pv"); pv.setAttribute("role", "note"); pv.append(svg("eye"), el("b", null, "Teacher preview: nothing saves."), el("span", null, "A made-up student, so you can open everything."));
