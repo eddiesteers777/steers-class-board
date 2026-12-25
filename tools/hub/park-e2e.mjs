@@ -1,7 +1,7 @@
 // The Harbor Park games (Dec 24 2026; js/parkPlay.js, js/parkMath.js, js/parkMore.js: Shot Range, Set the Play, Pace Light, Paint the Key) from the student's side, with the hub's real server code over a pretend network:
 // which classes see the cards, ten answers typed the way a student types them, what is saved and how often, the record by standard, leaving and coming back
 // in the middle of a problem, the keyboard alone, and the 3D stopping. The 3D is drawn by software here, so this says nothing about speed.
-//   node tools/hub/park-e2e.mjs [cards | hoop | field | pace | key | serve | stripe | back | keys | keys2 | lost | lost2 | shut ...]     PARK_SHOTS=folder keeps pictures
+//   node tools/hub/park-e2e.mjs [cards | hoop | field | pace | key | serve | stripe | back | keys | keys2 | lost | lost2 | shut | lines ...]     PARK_SHOTS=folder keeps pictures
 import assert from "node:assert/strict"; import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 import { makeHub } from "../../functions-hub/hub.js"; import { fakeStore, UID, seed, T } from "./fixture.mjs"; import * as R from "../../js/parkMath.js"; import { door as lobbyDoor } from "./doors.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.."), SHOTS = process.env.PARK_SHOTS || "", PARTS = process.argv.slice(2).length ? process.argv.slice(2) : ["cards", "hoop", "field", "pace", "key", "serve", "stripe", "back", "keys", "keys2", "lost", "lost2", "shut"];
@@ -70,9 +70,15 @@ const PART = {
         await hub({ op: "tDoors", per: "1st", pk: true }, teach); await page.waitForFunction(() => document.querySelector('[data-cab="pace"] button:not([disabled])'), null, { timeout: 60000 }); ok("and it opens again with no reload"); await ctx.close();
     },
     lost2: async () => { await PART.lost("serve", "8.14"); await PART.lost("stripe", "8.25"); },
+    /** The right side of a long equation stays on one line, wherever the line has to break. */
+    async lines() {
+        const { ctx, page } = await student(["8.14"]), f = await start(page, "serve"); let n = 0; for (let i = 0; i < 40 && n < 4; i++) { const say = await f.evaluate(() => { const t = document.querySelector(".pkq p").textContent; return t; }), m = /=[ \u00a0](−?[\d.]+x²( |\u00a0)[+−]( |\u00a0)[\d.]+x( |\u00a0)[+−]( |\u00a0)[\d.]+)/.exec(say); if (m && m[0].length < 24) { n++; assert.ok(!m[1].includes(" "), JSON.stringify(m[0])); } await reply(page, f, "serve", true); await f.locator(".pkgo").click(); await f.waitForTimeout(60); }
+        assert.ok(n > 0, "no long equation came up"); ok("a long equation breaks after its = or not at all: " + n + " looked at"); await ctx.close();
+    },
     async lost(g = "hoop", mark = "8.27") {
         const { ctx, page } = await student([mark], { three: true }), f = await start(page, g); assert.equal(await f.evaluate(() => window.__park.stage.kind), "3d"); const say = await f.evaluate(() => window.__park.t.say), v = (await wants(f)).want.split(","); await f.locator(".pkboxes input").first().fill(v[0]);
         await f.evaluate(() => { const c = document.querySelector(".pkcanvas"), g = c.getContext("webgl2"); g.getExtension("WEBGL_lose_context").loseContext(); }); await f.waitForFunction(() => window.__park.stage && window.__park.stage.kind === "2d", null, { timeout: 20000 }); assert.equal(await f.evaluate(() => window.__park.t.say), say); await reply(page, f, g, true); assert.equal(await f.locator(".pkover.good").count(), 1); await shot(page, "lost-" + g); ok(g + ": the 3D stopping in the middle: the same problem goes on, seen from above, and it still counts"); await ctx.close();
+        if (g === "hoop") { const { ctx, page } = await student([mark], { three: true, calm: false }), f = await start(page, g), v = (await wants(f)).want.split(","); for (let i = 0; i < v.length; i++) await f.locator(".pkboxes input").nth(i).fill(v[i]); await f.locator(".pkgo").click(); await f.waitForTimeout(350); assert.equal(await f.evaluate(() => window.__park.busy), true); await f.evaluate(() => document.querySelector(".pkcanvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()); await f.waitForSelector(".pkover.good", { timeout: 20000 }); ok("the 3D stopping while the ball is in the air: the shot still counts, and Next is there"); await ctx.close(); }
     },
 };
 try { for (const p of PARTS) await PART[p](); assert.deepEqual(errs, []); console.log("all passed (" + n + ")"); } catch (e) { console.log("not ok " + (n + 1) + "\n" + (e.stack || e)); if (errs.length) console.log("page errors: " + errs.join("\n")); process.exitCode = 1; } finally { await browser.close(); server.close(); }

@@ -71,8 +71,14 @@ export function makeFair(o) {
     let note = null;
     /** What is played at a place: null when nothing is. Its words, for a place whose game isn't ready. */
     const gameAt = (p) => (p && p.kind === "game" && o.game ? o.game(p.id) : null), notYet = (g) => (g.state === "wait" ? ["Checking what your class is learning", "One moment"] : g.state === "err" ? [g.t + " didn't load. It tries again in a minute.", SHUT] : [g.t + " opens when your class gets to its math.", SHUT]);
-    const openNow = () => { const l = []; PLACES.forEach((p) => { const g = gameAt(p), yes = !!g && g.state === "ready", b = rows.get(p.id), e = b && b.querySelector("em"); if (e) { e.textContent = yes ? OPEN : SHUT; e.classList.toggle("yes", yes); } if (yes) l.push(p.t); }); return l; };
-    function openMap() { if (dead || riding || (!P && !flat)) return; if (!note) note = build(); const ready = openNow(); playB.hidden = true; panel.querySelector(".fw-shead").hidden = flat; note.textContent = flat ? (because ? because + " " : "") + (ready.length ? ready.join(" and ") + (ready.length > 1 ? " are" : " is") + " open to play. Pick a place to see what it is." : "Nothing is open to play yet. Pick a place to see what it is.") : "Pick a place and you'll walk there."; if (flat && can3d) { const b = btn("fw-ghost", null, () => walkAgain()); b.append(icon("walk"), el("span", null, "Walk the island in 3D")); playB.after(b); } else { const b = panel.querySelector(".fw-ghost"); if (b) b.remove(); }
+    const openNow = () => { const l = []; PLACES.forEach((p) => { const g = gameAt(p), yes = !!g && g.state === "ready", b = rows.get(p.id), e = b && b.querySelector("em"); if (e) { e.textContent = yes ? OPEN : g && g.state === "wait" ? "Checking…" : SHUT; e.classList.toggle("yes", yes); } if (yes) l.push(p.t); }); return l; };
+    /** The line over the list, and the word on each row. While a game is still being asked about it says so, and looks again until it knows. */
+    function sum() {
+        const ready = openNow(), gs = PLACES.map(gameAt), of = (k) => gs.find((g) => g && g.state === k), asks = of("wait"), bad = of("err");
+        const x = flat ? (because ? because + " " : "") + (ready.length ? ready.join(" and ") + (ready.length > 1 ? " are" : " is") + " open to play." : asks ? "Checking what is open to play…" : bad ? notYet(bad)[0] : "Nothing is open to play yet.") + " Pick a place to see what it is." : "Pick a place and you'll walk there."; if (note.textContent !== x) note.textContent = x;
+        if (asks || bad) lookAgain(() => { if (shown && !(flat && picked)) sum(); });
+    }
+    function openMap() { if (dead || riding || (!P && !flat)) return; if (!note) note = build(); playB.hidden = true; panel.querySelector(".fw-shead").hidden = flat; sum(); if (flat && can3d) { const b = btn("fw-ghost", null, () => walkAgain()); b.append(icon("walk"), el("span", null, "Walk the island in 3D")); playB.after(b); } else { const b = panel.querySelector(".fw-ghost"); if (b) b.remove(); }
         shown = true; if (P) { P.letGo(); P.over(true); } here(); mark(picked); show(panel, true); bMap.setAttribute("aria-expanded", "true"); tidy(); if (!flat) { panel.scrollTop = 0; (rows.get(spot ? spot.id : "zip") || panel).focus({ preventScroll: true }); say("The map, and a list of " + PLACES.length + " places."); } }
     function close() { if (flat || !shown) return; shown = false; bMap.setAttribute("aria-expanded", "false"); if (P) P.over(false); show(panel, false); tidy(); rest(); }
     /** With no 3D: a place's line under the map, and its game's button. */
@@ -103,8 +109,8 @@ export function makeFair(o) {
     function play(p) {
         const g = gameAt(p); if (!g || g.state !== "ready" || playing || dead || riding) return false; playing = true; target = ""; hideTip(true); show(toast, false); if (P) { P.letGo(); P.over(true); P.pause(true); }
         const back = (xp) => {
-            if (!playing) return; playing = false; if (dead) return; if (P) { P.pause(false); P.over(shown); } if (after) { const f = after; after = null; f(); return; } tidy(); if (flat) { tell(p); (playB.hidden ? panel : playB).focus({ preventScroll: true }); } else rest();
-            const t = xp > 0 ? "+" + xp + " XP from " + g.t + "." : ""; if (t && !flat) flash(t); say("You're back at " + p.t + "." + (t ? " You earned " + xp + " XP." : ""));
+            if (!playing) return; playing = false; if (dead) return; if (P) { P.pause(false); P.over(shown); } const t = xp > 0 ? "+" + xp + " XP from " + g.t + "." : "", told = "You're back at " + p.t + "." + (t ? " You earned " + xp + " XP." : ""); if (after) { const f = after; after = null; f(); if (t) { if (flat) note.append(" " + t); else flash(t); say(told); } return; } tidy(); if (flat) { tell(p); if (t) note.append(" " + t); (playB.hidden ? panel : playB).focus({ preventScroll: true }); } else rest();
+            if (t && !flat) flash(t); say(told);
         }; if (!g.play(back)) back(0); return true;
     }
     function flash(t, ms = 5200) { toast.replaceChildren(el("p", null, t)); show(toast, true); never(toastT); toastT = later(() => show(toast, false), ms); }

@@ -131,6 +131,11 @@
 .parkg.tall .pkkey{height:38px}
 .parkg.tall .pktag{font-size:.8rem;padding:4px 7px}
 .parkg.tall .pktag.tick{font-size:.68rem;padding:0}
+/* Bank Shot is read off its grid, and there is room for full-size keys */
+.parkg.bank .pktag.tick{font-size:max(.75rem,12px)}
+.parkg.bank .pkkey{height:44px}
+.parkg.bank.low .tight .pkkey{height:36px}
+@media (max-height:700px){.parkg.bank .tight .pkkey{height:36px}}
 .parkg.tall .pkload{right:0;top:24%}
 .parkg.tall .pkwork{left:8px;right:8px;top:66px;bottom:auto;height:36%}
 .parkg.tall .pktile{min-height:44px}

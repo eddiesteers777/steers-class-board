@@ -60,16 +60,19 @@ export function mountPark(U, m) {
 
     /* ---------- moving things: one loop for everything that is moving, and the picture is drawn once each time ---------- */
     const jobs = new Set(); let raf = 0, before = 0, hurry = 1, room = { x0: 0, y0: 0, x1: 9999, y1: 9999 };
-    const draw = () => { if (!stage) return; stage.draw(); label.forEach((q) => { const [x, y] = q.head ? stage.head(q.p) : stage.project(q.p, q.h); q.e.style.transform = "translate(" + Math.round(q.w ? clamp(x + q.dx, room.x0 + q.w, room.x1 - q.w) : x + q.dx) + "px," + Math.round(q.w ? clamp(y + q.dy, room.y0 + 16, room.y1 - 16) : y + q.dy) + "px) translate(-50%,-50%)"; }); };
+    const where = (q, dx = q.dx, dy = q.dy) => { const [x, y] = q.head ? stage.head(q.p) : stage.project(q.p, q.h); return q.w ? [clamp(x + dx, room.x0 + q.w, room.x1 - q.w), clamp(y + dy, room.y0 + 16, room.y1 - 16)] : [x + dx, y + dy]; };   // the middle of a name, in pixels
+    const draw = () => { if (!stage) return; stage.draw(); label.forEach((q) => { const [x, y] = where(q); q.e.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px) translate(-50%,-50%)"; }); };
     const loop = (now) => { raf = 0; if (dead) return; const dt = before ? Math.min(100, now - before) : 16; if (before && stage) stage.slow(now - before); before = now; for (const j of [...jobs]) { j.u = Math.min(1, j.u + (dt * hurry) / j.ms); j.fn(j.u); if (j.u >= 1) { jobs.delete(j); j.ok(); } } draw(); if (jobs.size) raf = requestAnimationFrame(loop); else before = 0; };
     /** fn(0 to 1) over ms milliseconds. key: a new one with the same key takes over from the old one. */
     const tween = (ms, fn, key) => new Promise((ok) => { if (key) for (const j of [...jobs]) if (j.key === key) { jobs.delete(j); j.ok(); } if (quiet || !stage) { fn(1); draw(); ok(); return; } jobs.add({ ms, fn, ok, key, u: 0 }); if (!raf) { before = 0; raf = requestAnimationFrame(loop); } });
     const wait = (ms) => tween(ms, () => {});
+    /** Everything that is moving stops where it is, and whoever waits for it goes on: the 3D stopping in the middle of a shot must not leave the card waiting. */
+    const halt = () => { const l = [...jobs]; jobs.clear(); l.forEach((j) => j.ok()); };
 
     /* ---------- people, words on the picture ---------- */
     const who = (id, look) => { let p = people.get(id); if (!p) { p = stage.person(look); people.set(id, p); } p.show(true); p.on = true; return p; };
     const crew = () => { people.forEach((p) => { p.on = false; p.show(false); }); };
-    function tag(id, text, p, { h = 0, head = 0, dx = 0, dy = 0, cls = "", keep: inside = false } = {}) { let q = label.get(id); if (!text) { if (q) { q.e.remove(); label.delete(id); } return; } if (!q) { q = { e: el("span") }; label.set(id, q); tags.append(q.e); } q.e.className = "pktag " + cls; if (q.e.textContent !== text) { q.e.textContent = text; q.w = 0; } if (!inside) q.w = 0; else if (!q.w) q.w = Math.max(24, q.e.offsetWidth / 2) + 4; Object.assign(q, { p, h, head, dx, dy }); }
+    function tag(id, text, p, { h = 0, head = 0, dx = 0, dy = 0, cls = "", keep: inside = false } = {}) { let q = label.get(id); if (!text) { if (q) { q.e.remove(); label.delete(id); } return; } if (!q) { q = { e: el("span") }; label.set(id, q); tags.append(q.e); } q.e.className = "pktag " + cls; if (q.e.textContent !== text) { q.e.textContent = text; q.w = 0; } if (!inside) q.w = 0; else if (!q.w) q.w = Math.max(24, q.e.offsetWidth / 2) + 4; Object.assign(q, { p, h, head, dx, dy, at0: [dx, dy] }); }
     const untag = (re) => { [...label.keys()].forEach((k) => { if (!re || re.test(k)) tag(k, ""); }); };
     function ticks() { if (show) { show.ticks(); return; } if (g === "hoop") { for (const x of [-6, -4, -2, 2, 4, 6]) tag("tick x" + x, R.num(x), [x, 0], { cls: "tick", dy: 11 }); for (const y of [-4, -2, 2, 4, 6]) tag("tick y" + y, R.num(y), [0, y], { cls: "tick", dx: -11 }); } else { for (let x = -8; x <= 8; x += 2) if (x) tag("tick x" + x, R.num(x), [x, 0], { cls: "tick", dy: 11 }); for (const y of [-4, -2, 2, 4]) tag("tick y" + y, R.num(y), [0, y], { cls: "tick", dx: -11 }); } }
 
@@ -81,7 +84,7 @@ export function mountPark(U, m) {
 
     async function open(flat) {
         const c = canvas = el("canvas", "pkcanvas"); c.tabIndex = g === "field" ? 0 : -1; if (g === "field") { c.setAttribute("role", "application"); c.setAttribute("aria-label", "The field. Arrow keys move the marker, Enter sends the runner there."); field(c); } else c.setAttribute("aria-hidden", "true"); view.querySelectorAll("canvas").forEach((x) => x.remove()); view.prepend(c);
-        const lost = () => { if (dead || shut) return; const x = stage; stage = null; people.clear(); if (x) try { x.end(); } catch (e) { /* gone */ } turn++; jobs.clear(); open(true); };
+        const lost = () => { if (dead || shut) return; const x = stage; stage = null; people.clear(); if (x) try { x.end(); } catch (e) { /* gone */ } turn++; halt(); open(true); };
         let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=10"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=7"); s = X.openPark(c, g); }
         if (dead) { if (s) s.end(); return; } stage = s; root_.classList.remove("wait"); root_.classList.toggle("flat", s.kind === "2d"); fit(); ticks(); set();
     }
@@ -89,7 +92,7 @@ export function mountPark(U, m) {
     /* ---------- a problem ---------- */
     const YOU = m.lk || Buddy.seedLook("you"), AMBER = (n) => kit(n, 2, 0), BLUE = (n) => kit(n, 1, 9);
     function set() {   // put everyone where the problem starts
-        if (!stage || !t) return; turn++; jobs.forEach((j) => jobs.delete(j)); crew(); untag(/^(?!tick)/); stage.marks([]); hurry = 1; if (show) { show.set(); draw(); return; }
+        if (!stage || !t) return; turn++; halt(); crew(); untag(/^(?!tick)/); stage.marks([]); hurry = 1; if (show) { show.set(); draw(); return; }
         if (g === "hoop") {
             const T = t.to, from = t.start || t.from, line = t.colX != null, me = who("you", YOU); me.at(line ? [t.colX + (t.colX > 0 ? 0.9 : -0.9) * (Math.abs(t.colX) > 5 ? -1 : 1), -4.2] : from, t.via || T).pose("hold"); stage.ball([...near(me.spot, t.via || T, 0.22), 62]);
             tag("you", line ? "You" : "You " + R.pt(from), me.spot, { head: 1, cls: "you" }); { const near = (sd) => Math.min(9, ...[from, t.via || T].filter((p) => p[1] > 4 && far(p, R.HOOP) > 0.1).map((p) => Math.abs(p[0] - sd * 2.2))); tag("hoop", "Hoop " + R.pt(R.HOOP), R.HOOP, { h: 0, dx: (near(1) >= near(-1) ? 1 : -1) * (root_.classList.contains("tall") ? 48 : 58), dy: 6, cls: "spot" }); }   // on the side with more room
@@ -100,7 +103,7 @@ export function mountPark(U, m) {
         } draw();
     }
     /** The games with a show of their own (js/parkShows.js) get what they need of this page from here. */
-    const show = SHOWS[g] ? SHOWS[g]({ stage: () => stage, t: () => t, S: () => S, person: (id) => people.get(id), who, hide(id) { const p = people.get(id); if (p) p.show(false); tag(id, ""); }, kit: AMBER, YOU, tag, untag, tween, wait, draw: () => draw(), sfx: (n) => U.sfx(n), chart(svg, asks) { chartBox.hidden = !svg; chartBox.classList.toggle("asks", !!asks); if (svg) chartBox.innerHTML = svg; } }) : null;
+    const show = SHOWS[g] ? SHOWS[g]({ stage: () => stage, t: () => t, S: () => S, person: (id) => people.get(id), who, hide(id) { const p = people.get(id); if (p) p.show(false); tag(id, ""); }, kit: AMBER, YOU, tag, untag, label, where, tween, wait, draw: () => draw(), sfx: (n) => U.sfx(n), chart(svg, asks) { chartBox.hidden = !svg; chartBox.classList.toggle("asks", !!asks); if (svg) chartBox.innerHTML = svg; } }) : null;
     const near = (p, q, d) => (far(p, q) < 0.05 ? p : along(p, q, d));
     const marksNow = (more = []) => stage && stage.marks([...(t.squad ? t.squad[0].map((p) => ({ k: "ring", a: p, c: SKY })) : []), ...t.from.map((p) => ({ k: "ring", a: p, c: AMB, dot: 1 })), ...more]);
     /** The blue squad runs its move: A, B, C to A′, B′, C′, each in a straight line. */
@@ -108,7 +111,7 @@ export function mountPark(U, m) {
     /** Someone jogs from a to b. */
     function jogTo(k, a, b, key) { const L = far(a, b); if (L < 0.05) return Promise.resolve(); return tween(clamp(L * (g === "hoop" ? 190 : 210), 260, 1500), (u) => { const p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; k.at(p, b).pose("jog", L * u * (g === "hoop" ? 0.62 : 0.85)); if (u >= 1) k.pose("ready"); }, key); }
 
-    const speak = (x) => { const b = U.RA && U.RA.speakBtn(() => ({ q: x })); return b || ""; }, whole = (x) => String(x).replace(/\([^()]*\)( → \([^()]*\))*/g, (z) => z.replace(/ /g, "\u00a0")).replace(/([xy])-axis/g, "$1\u2060-\u2060axis").replace(/−?[√\w².]+( [+−×÷=≈] −?[√\w².]+)+/g, (z) => (z.length < 21 ? z.replace(/ /g, "\u00a0") : z)), word = (tg, c, x) => U.mathEl(tg, c, whole(x));   // whole: a point, a rule, a short equation or the name of an axis stays on one line
+    const speak = (x) => { const b = U.RA && U.RA.speakBtn(() => ({ q: x })); return b || ""; }, glue = (z) => z.replace(/ /g, "\u00a0"), whole = (x) => String(x).replace(/\([^()]*\)( → \([^()]*\))*/g, glue).replace(/([xy])-axis/g, "$1\u2060-\u2060axis").replace(/−?[√\w².]+( [+−×÷=≈] −?[√\w².]+)+/g, (z) => (z.length < 21 ? glue(z) : z.replace(/[√\w².]+( [+−×÷≈] [√\w².]+)+/g, (q) => (q.length < 21 ? glue(q) : q)))), word = (tg, c, x) => U.mathEl(tg, c, whole(x));   // whole: a point, a rule, a short equation or the name of an axis stays on one line, and so does the right side of a long equation
     function ask(again = false) {
         t = R.now(S); if (dead) return; if (!again) { placed = t.g === "field" ? t.from.map(() => null) : []; sel = 0; cur = null; fixed = []; if (U.pad) U.pad.clear(); } busy = false; chips(); if (!again) set();
         const K = R.KINDS[t.k], head = el("div", "pkhead"), body = el("div", "pkbody"), foot = el("div", "pkfoot"), err = el("p", "pkerr"); head.append(el("span", "pklv", K.n), el("small", null, S.std[S.ks.indexOf(t.k)] + " · Level " + t.lv)); err.setAttribute("role", "alert"); err.hidden = true;
@@ -148,7 +151,7 @@ export function mountPark(U, m) {
         if (busy || dead || S.done) return; const r = t.g !== "field" ? boxes.map((b) => b.value).join() : placed.map((p) => (p ? p.join() : "")).join(" ").trim(), lv0 = (S.cl[S.std[S.ks.indexOf(t.k)]] || {}).lv || 1, a = R.answer(S, r, new Date().toISOString().slice(0, 10));
         if (a.nudge) { err.textContent = a.say; err.hidden = false; U.sfx("tap"); focusIn(); return; }
         x0 = boxes.map((b) => b.value); bad0 = a.bad == null ? boxes.length - 1 : a.bad; redo0 = a.redo || null; keep(); if (a.first) { try { U.answered(a.i, a.ok, { first: true, lv: a.lv }); } catch (e) { console.error(e); } } if (U.send) U.send(); busy = true; point(null); paper(true); go.disabled = true; card.classList.add("off"); const my = turn;
-        try { if (show) { if (stage) await show.act(a, g === "serve" || g === "stripe" ? typedAim(x0) : g === "bank" ? typedBank(x0) : typedMore(t, x0)); } else if (t.g === "hoop") await shoot(a); else await run(a); } catch (e) { console.error(e); } if (dead || (my !== turn && stage)) { if (dead) return; } card.classList.remove("off"); hurry = 1; if (!a.ok && !a.shown) { if (a.at) sel = Math.max(0, a.at.findIndex((x) => !x)); fixed = a.at || []; ask(true); return; } over(a, lv0);
+        try { if (show) { if (stage) await show.act(a, g === "serve" || g === "stripe" ? typedAim(x0) : g === "bank" ? typedBank(x0) : typedMore(t, x0)); } else if (t.g === "hoop") await shoot(a); else await run(a); } catch (e) { if (my === turn) console.error(e); } if (dead || (my !== turn && stage)) { if (dead) return; } card.classList.remove("off"); hurry = 1; if (!a.ok && !a.shown) { if (a.at) sel = Math.max(0, a.at.findIndex((x) => !x)); fixed = a.at || []; ask(true); return; } over(a, lv0);
     }
     /** What they typed, as a number. */
     const typed = () => { const v = R.read(x0[x0.length - 1]); return v ? v.v : 0; };

@@ -74,6 +74,14 @@ test("what is said about a miss is true", () => {
     }); assert.deepEqual(Object.keys(seen).sort(), ["across", "add", "mine", "over", "past", "two"]);
 });
 
+test("the crab, the line and where the cup is: said only when it is so", () => {
+    let on = 0, off = 0, crab = 0, moved = 0; each((t, k, id) => {
+        if (k !== "put") for (const [v, w] of t.slips) { if (/crab/.test(w)) { crab++; assert.equal(B.roll(t, v).end, "crab", id + " | " + v + " " + w); } if (t.to) { moved++; assert.doesNotMatch(w, /the cup is from|the cup's x and y|across from the cup\b|where the cup is\./, id + " | " + w); } }
+        if (k === "both" && t.hint) { assert.equal(t.hint, "The ways in off only one rail are blocked."); for (const r of t.rails) assert.notEqual(B.roll(t, clean(mirror(t.cup, [r.ax, r.v]))).end, "cup", id); }
+        if (k !== "put") for (const q of aims(t)) { if (D(q, t.image) < 0.1) continue; const r = P.judge(t, [...(k === "count" ? [t.d] : []), ...q].join()); if (!r.ok) continue; const u = [q[0] - t.tee[0], q[1] - t.tee[1]], v = [t.image[0] - t.tee[0], t.image[1] - t.tee[1]], same = u[0] * v[1] === u[1] * v[0]; same ? on++ : off++; assert.equal(/on the same line/.test(r.note), same, id + " | " + q + " " + r.note); assert.equal(/isn't the mirror image/.test(r.note), !same); }
+    }); assert.ok(on > 5 && off > 50 && crab > 100 && moved > 1000, [on, off, crab, moved].join()); console.log("   aims that go in besides the image: " + on + " on its line, " + off + " near enough to it");
+});
+
 /* ---------- students who don't know reflections ---------- */
 const right = (t) => t.want, words = (t) => (neg(t.say).match(/-?\d+/g) || ["1"]).map(Number), at = (t, q) => (t.k === "count" ? [t.d, ...q].join() : t.k === "put" ? String(q[t.line === "y" ? 1 : 0]) : q.join()), C = (t) => t.cup, rail1 = (t) => t.rails[0], j1 = (t) => (rail1(t).ax === "y" ? 1 : 0), swap = (t, p, v) => (j1(t) ? [p[0], v] : [v, p[1]]);
 const never = (t, i = 1) => (t.k === "put" ? String(t.line === "y" ? (t.cup[1] === +t.want ? t.flag[1] : t.cup[1]) : t.cup[0]) : at(t, [t.cup[0], t.cup[1]])) || String(i);
@@ -99,6 +107,10 @@ test("a student who doesn't know reflections can't score, however they play", ()
 test("one trick is never enough for any one kind of problem", () => { const R = rng(9); let worst = [0, ""]; for (const k of KS) for (const [nm, how] of tricks(k)) { const n = ALL[k].filter((t) => P.judge(t, how(t, R, 0)).ok).length / N; if (n > worst[0]) worst = [n, k + ": " + nm]; } console.log("   the best trick: " + worst[1] + ", " + Math.round(worst[0] * 100) + "%");
     for (const k of KS) for (const [nm, how] of tricks(k)) { const n = ALL[k].filter((t) => P.judge(t, how(t, R, 0)).ok).length / N; assert.ok(n < 0.35 || (k === "axis" && (n < 0.6 || nm === "takes the cup from the rail")), k + ": " + nm + " gets " + n); } });
 test("a student who has only one of the two standards plays that one", () => { for (const std of P.USES.bank) { for (const nm of ["always changes the sign of y", "makes any common mistake", "goes some squares past the rail, and guesses how many"]) { const x = season(swapIn(LOST[nm], 3), 11, 300, [std]); assert.ok(x.share <= (/guesses how many/.test(nm) ? 0.25 : 0.2), std + " " + nm + " " + x.share); } const x = season(right, 11, 60, [std]); assert.equal(x.share, 1); assert.deepEqual(Object.keys(x.G.cl), [std]); } });
+test("with both standards marked, each has a kind of its own at every level, so nobody new is given Level 2 or 3", () => {
+    for (const c of P.USES.bank) for (const lv of [1, 2, 3]) assert.equal(KS.filter((k) => P.KINDS[k].std === c && P.KINDS[k].lv === lv).length, 1, c + " level " + lv); const ks = P.kindsFor("bank", P.USES.bank), std = ks.map((k) => P.stdOf(k, P.USES.bank));
+    for (let seed = 1; seed <= 300; seed++) { const G = P.fresh({ g: "bank", ks, std, cl: {}, seed: seed * 7919 }), lv = []; for (let i = 0; i < 4; i++) { const t = P.now(G); lv.push(t.lv); P.answer(G, right(t)); P.onward(G); } assert.deepEqual(lv.slice(0, 2), [1, 1], "seed " + seed + ": " + lv); }
+});
 test("a student who knows it goes up a level every two right, and never runs out", () => { const x = season(right); assert.equal(x.share, 1); assert.equal(x.top, 3); assert.equal(x.best, 240); assert.ok(Object.values(x.G.cl).every((c) => c.lv === 3)); });
 test("a missed one comes back with new numbers, the second try earns no first-try credit, and the shown answer never comes again", () => {
     const ks = P.kindsFor("bank", P.USES.bank), S1 = P.fresh({ g: "bank", ks, std: ks.map((k) => P.stdOf(k, P.USES.bank)), cl: {}, seed: 77 }), t = P.now(S1); let a = P.answer(S1, never(t)); assert.ok(a.first && !a.ok && !a.shown); assert.deepEqual(P.now(S1), t, "the same one, for the second try"); a = P.answer(S1, right(t)); assert.ok(a.ok && !a.first); assert.deepEqual([S1.n, S1.r, S1.set], [1, 0, [1]]);
