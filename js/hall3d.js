@@ -31,9 +31,9 @@ import { makeMats, geo } from "./kid3d.js?v=5";
 import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=5";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, BAYS, stop, facing, isCab, isPlay, isTable, TABLE_Y, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, EYE, WALK, TURN } from "./hallStops.js?v=13";
-import { DOCK, SQUARE, toTown, toHall, overCourt, fairStop } from "./townMap.js?v=7";   // and it puts the town's stops in ROOMS
-import { within as inPark } from "./parkMap.js?v=5";
+import { STOPS, BAYS, stop, facing, isCab, isPlay, isTable, TABLE_Y, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, OPEN_Y, EYE, WALK, TURN } from "./hallStops.js?v=13";
+import { DOCK, SQUARE, toTown, toHall, overCourt, fairStop } from "./townMap.js?v=8";   // and it puts the town's stops in ROOMS
+import { within as inPark } from "./parkMap.js?v=6";
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=12";
 import { cabinet, topper } from "./hallCabs.js?v=10";
 import { furnish } from "./hallThings.js?v=13";
@@ -41,14 +41,14 @@ import { SHOWS } from "./cabScreens.js?v=16";   // every machine's show, and the
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=9";
 import { cabArts } from "./hallArt.js?v=10";
 import { posters, outBoard } from "./hallSigns.js?v=13";
-import { denArt } from "./hallDen.js?v=1";
-import { makePlaces } from "./hallPlace.js?v=18";
+import { denArt } from "./hallDen.js?v=2";
+import { makePlaces } from "./hallPlace.js?v=19";
 import { makeRig } from "./hallRig.js?v=13";
 import { makeGlow } from "./hallGlow.js?v=13";
 import { makeTickets } from "./hallTickets.js?v=17";
 import { makeParty } from "./hallParty.js?v=13";
 import { makeCrew } from "./hallCrew.js?v=5";
-import { onlySeen } from "./onlySeen.js?v=1";
+import { onlySeen } from "./onlySeen.js?v=2";
 import { makeLevel } from "./outLevel.js?v=1";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
 
@@ -99,7 +99,7 @@ async function build(box, o, way) {
 
     await breathe(0.46); const F = furnish(T, { scene, mats, C, sh, ns, ys, put, signs, yours, glowSigns, board: o.board, data: o.data, calm, ends }), { lbX } = F; await breathe(0.5);
     const posterRects = posters(sh), outRect = STOPS.some((s) => s.id === "town") ? outBoard(sh, !(o.data.you && o.data.you.sea === false)) : null; await ink(sh, 0.5, 0.57); await ink(ys, 0.57, 0.6); await ink(ns, 0.6, 0.62); const denRects = dsh && denArt(dsh); if (dsh) await ink(dsh, 0.62, 0.63);
-    const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), yPaint = new T.MeshBasicMaterial({ map: ys.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), morePaint = msh && bouncy(new T.MeshBasicMaterial({ map: msh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); const denPaint = dsh && new T.MeshBasicMaterial({ map: dsh.tex(), vertexColors: true, toneMapped: false }); ends.push(() => { if (dsh) { denPaint.dispose(); dsh.end(); } paint.dispose(); yPaint.dispose(); cabPaint.dispose(); if (msh) { morePaint.dispose(); msh.end(); } lit.dispose(); sh.end(); csh.end(); ns.end(); ys.end(); });
+    const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), yPaint = new T.MeshBasicMaterial({ map: ys.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), morePaint = msh && bouncy(new T.MeshBasicMaterial({ map: msh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); ends.push(() => { if (dsh) dsh.end(); paint.dispose(); yPaint.dispose(); cabPaint.dispose(); if (msh) { morePaint.dispose(); msh.end(); } lit.dispose(); sh.end(); csh.end(); ns.end(); ys.end(); });
 
     /* ---------- the floor and its shine ---------- */
     const right = BAYS.length ? EAST : X, tiles = add(floor(C, { COLS: Math.round((right + X) / 56), ROWS: Math.round((NZ + Z) / 56), FZ: (Z - NZ) / 2 })), slid = (tiles.x.position.x = (right - X) / 2), fm = tiles.x.material, was = fm.onBeforeCompile; fm.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.);diffuseColor.a=mix(1.,mix(.93,.62,fz),saturate((1.-opacity)/.13));\n#include <opaque_fragment>"); }; fm.customProgramCacheKey = () => "hall-tile";
@@ -121,8 +121,13 @@ async function build(box, o, way) {
     /* ---------- light, tickets, confetti, the room ---------- */
     await breathe(0.72); const glow = makeGlow(T, { scene, C, calm, pick: o.data.pick, bn: BN, open: !!o.data.open }); ends.push(() => glow.end());
     const party = makeParty(T, { scene, calm }), tickets = makeTickets(T, { scene, calm, floor: fm, done(s) { const [a, b] = facing(s.yaw); bump(s.id, 0.04); glow.flash(s.id, 1); party.burst([s.x + a * 10, 150, s.z + b * 10], { n: 60, colors: [rgb(s.c), C.am, [1, 1, 1]], up: 170, wide: 130 }); } }); ends.push(() => { tickets.end(); party.end(); });
-    await breathe(0.75); ren.shadowMap.autoUpdate = false; const places = makePlaces(T, { scene, ren, C, mats, paint, posterRects, out: outRect, mirrorAll, calm, denRects, denPaint }); ends.push(() => places.end()); await places.build(() => breathe(0.76)); await breathe(0.78); const rig = makeRig(T, { S, scene, ren, C }); rig.look();
+    /** How plain the board game room is drawn on a slow device (js/denSkin.js level). */
+    const plainer = () => (tier > 2 ? 2 : tier ? 1 : 0);
+    await breathe(0.75); ren.shadowMap.autoUpdate = false; const places = makePlaces(T, { scene, ren, C, mats, paint, posterRects, out: outRect, mirrorAll, calm, denRects, denPic: dsh && dsh.tex(), low: plainer() }); ends.push(() => places.end()); await places.build(() => breathe(0.76)); await breathe(0.78); const rig = makeRig(T, { S, scene, ren, C }); rig.look();
     const only = onlySeen(T, { round: BAYS.length ? [120, -110] : [0, -110] }); only.all(scene, (x) => x.material.isShaderMaterial && !screens.some((q) => q.m === x.material)); ends.push(only.end);   // of the joined shapes, only what is in view is drawn
+    // from inside the board game room, looking away from the hall, none of the hall is drawn: its machines, its sky, its shine go to a layer no camera looks at
+    const DEN = BAYS.find((b) => b.den), rest = []; let shutOut = false; if (DEN) { only.behind({ x: X + WALL / 2, z0: DEN.z0 - 12, z1: DEN.z1 + 12, o0: DEN.o0, o1: DEN.o1, top: OPEN_Y }); const B = new T.Vector3(); scene.updateMatrixWorld(true); scene.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.geometry.attributes.position) return; const g = m.geometry; g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox; B.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2).applyMatrix4(m.matrixWorld); const wide = Math.max(b.x - a.x, b.z - a.z); if (m.scale.y < 0 || m.renderOrder <= -3 || (wide < 400 && !(B.x > X && B.z > DEN.z0 - 12 && B.z < DEN.z1 + 12)) || m === tiles.x) rest.push([m, m.layers.mask]); }); }
+    const veil = () => { const on = DEN && !only.peek(cam); if (on === shutOut) return; shutOut = on; for (const [m, was] of rest) if (on) m.layers.set(2); else m.layers.mask = was; };
     // a ring on the floor where a tap sends you
     const rg = geo(T, merge([ring([0, 0, 0], WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), ring([0, 0, 0], WORLD, 8, 0.9, C.lt, { nu: 5, nv: 24 })])), rm = new T.Mesh(rg, mats("glow")); rm.visible = false; scene.add(rm); ends.push(() => rg.dispose());
 
@@ -211,7 +216,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { town: () => import("./town3d.js?v=7"), ward: () => import("./ward3d.js?v=16") }, MAKE = { town: "openTown", ward: "openWard" };
+    const OPEN = { town: () => import("./town3d.js?v=8"), ward: () => import("./ward3d.js?v=17") }, MAKE = { town: "openTown", ward: "openWard" };
     /** Make a room (r: one of rooms), once. Its first pictures are drawn a few at a time inside the pictures of the room you are in (jobs), so nothing flickers. */
     function load(r) {
         return r.making || (r.making = (async () => {
@@ -500,14 +505,14 @@ async function build(box, o, way) {
             if (back && back < 8) { a = b = -1; c = d = 1; }   // standing in the doorway: it could be anywhere
             a = clamp(a, -1, 1); b = clamp(b, -1, 1); c = clamp(c, -1, 1); d = clamp(d, -1, 1); if (back < 8 && c > a && d > b) { const X0 = Math.floor(((a + 1) / 2) * w), Y0 = Math.floor(((b + 1) / 2) * h); ren.setScissor(X0, Y0, Math.ceil(((c + 1) / 2) * w) - X0, Math.ceil(((d + 1) / 2) * h) - Y0); ren.setScissorTest(true); const r = beyond(q); lens(r.id); crop(X0, Y0, Math.ceil(((c + 1) / 2) * w) - X0, Math.ceil(((d + 1) / 2) * h) - Y0, w, h); ren.render(r.room.scene, cam); crop(); lens(R.id); ren.clearDepth(); ren.setScissorTest(false); }
         }
-        ren.render(R.scene, cam); cam.layers.enable(1);
+        if (R === HALL) veil(); ren.render(R.scene, cam); cam.layers.enable(1);
     }
     /** Measure the box. A hidden one has no size: keep what we had. */
     function size() { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const q = R.id === "town" ? level.is : { sharp: 9, dots: Infinity }, k = Math.min(SHARP[tier], q.sharp, devicePixelRatio || 1, Math.sqrt(Math.min(DOTS[tier], q.dots) / (w * h))); if (W !== w || H !== h || px !== k) { const moved = W && (W !== w || H !== h); W = w; H = h; px = k; ren.setSize(Math.round(w * k), Math.round(h * k), false); if (moved) api.refit(); } }
 
     /* ---------- the clock, and keeping up: too slow for a while and the shine goes, then some sharpness, then the shadows ---------- */
     let n = 0, sum = 0, bad = 0, since = 0, strikes = 0, fine = 0, told = false, acc = 0, lastDraw = 0, slips = 0, shade = true;
-    function settle() { const on = tier === 0; crew.shine(on); buff(on && R === HALL ? 1 : 0); if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } px = 0; if (!o.force && tier) level.lower(tier); }
+    function settle() { const on = tier === 0; places.level(plainer()); crew.shine(on); buff(on && R === HALL ? 1 : 0); if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } px = 0; if (!o.force && tier) level.lower(tier); }
     /** gap: how long the last picture took, in ms. Two seconds or so of mostly slow ones is a step down; one hiccup never is. Four slow spells with no
         good stretch between them is too slow. Good stretches take spells back, so a few in a long visit (another tab loading) don't add up, as in
         js/buddy3d.js. What was put away stays away: bringing it back would freeze the picture again. */

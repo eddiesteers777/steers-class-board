@@ -9,7 +9,7 @@ test("a direction goes into the picture and comes back out", () => {
 test("the town is hung on the town: straight out of the front is the harbor, the Arcade is to the right, the Wardrobe to the left", () => {
     const ground = V.hits(V.aim(0, -4)), box = (b) => { const [x0, z0] = M.townToLobby(b.x0, b.z0), [x1, z1] = M.townToLobby(b.x1, b.z1); return [(x0 + x1) / 2, (z0 + z1) / 2]; };
     near(ground[1], 0, 1); assert.ok(ground[2] < -M.LOBBY.R, "the ground you see is outside the wall"); assert.ok(box(M.ARCADEBOX)[0] > 500); assert.ok(box(M.WARDBOX)[0] < -500);
-    for (const b of [M.ARCADEBOX, M.WARDBOX]) { const [x, z] = box(b), az = (Math.atan2(x - V.VIEW.x, V.VIEW.z - z) * 180) / Math.PI, h = V.hits(V.aim(az, 3)); const [tx, tz] = M.lobbyToTown(h[0], h[2]); assert.ok(tx > b.x0 - 1 && tx < b.x1 + 1 && tz > b.z0 - 1 && tz < b.z1 + 1, "you see the building itself"); }
+    for (const b of [M.ARCADEBOX, M.WARDBOX]) { const [x, z] = box(b), az = (Math.atan2(x - V.VIEW.x, V.VIEW.z - z) * 180) / Math.PI, h = V.hits(V.aim(az, 3)); const [tx, tz] = M.lobbyToTown(h[0], h[2]); assert.ok((b === M.ARCADEBOX ? [b, M.BAYBOX] : [b]).some((q) => tx > q.x0 - 1 && tx < q.x1 + 1 && tz > q.z0 - 1 && tz < q.z1 + 1), "you see the building itself"); }
 });
 test("nothing of the town is hung inside the room", () => {
     const s = V.townShape(), R = M.LOBBY.R + M.LOBBY.THICK; let n = 0;

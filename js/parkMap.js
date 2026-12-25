@@ -24,7 +24,7 @@ export const inPark = (x, z) => z < (x < -SIDE_X ? LINE.west : x > SIDE_X ? LINE
 
 /* ---------- the ways ---------- */
 /** One down each side of the lobby (side: -1 west, 1 east). x: its middle, w: half as wide. mouth: where it leaves the square. fence, end: how far out the tall fence beside it stands, and where it meets the building in front. */
-export const LANES = [-1, 1].map((side) => ({ side, x: side * 694, w: 50, z0: -1030, z1: -300, mouth: -344, fence: side * 760, end: side < 0 ? -154 : -96 }));
+export const LANES = [-1, 1].map((side) => ({ side, x: side * 694, w: 50, z0: -1030, z1: -300, mouth: -344, fence: side * 760, end: side < 0 ? -602 : -96 }));
 export const FENCE = { high: 128, thick: 8, z0: -1020 };
 /** Paved, as boxes { x0, x1, z0, z1 }: the walk behind the lobby, and the one between the field and the court to the lookout. */
 export const WALKS = [{ x0: -790, x1: 1300, z0: -1120, z1: -1030 }, { x0: 24, x1: 138, z0: -2512, z1: -1120 }], LOOKOUT = { x: 81, z: -2572, r: 92 }, GATE = { x: 81, z: -1140, hw: 78 };
@@ -149,7 +149,7 @@ export function over(x, z) {
 /** The same from the park, looking back at the town: past the lobby on either side, west of the Arcade and east of the Wardrobe. tall: what stands higher than the lanes' fences shows over them too. */
 export function openings(x, z, tall = false) {
     if (tall && z > -400) return [{ s0: -1e6, s1: 1e6 }]; const out = tall ? [] : gaps(x, z), at = (X, Z) => (X - x) / (Z - z);
-    if (tall) { const past = [NEAR, ...(z < FAR - 1 ? [FAR] : [])], e = { s0: Math.max(...past.map((q) => at(WALLX, q))), s1: at(SIDE_X, -96) }, w = { s0: at(-SIDE_X, -154), s1: Math.min(...past.map((q) => at(-WALLX, q))) }; for (const q of [e, w]) if (q.s0 < q.s1) out.push(q); }
+    if (tall) { const past = [NEAR, ...(z < FAR - 1 ? [FAR] : [])], e = { s0: Math.max(...past.map((q) => at(WALLX, q))), s1: at(SIDE_X, -96) }, w = { s0: at(-SIDE_X, z < LANES[0].end - 1 ? LANES[0].end : -154), s1: Math.min(...past.map((q) => at(-WALLX, q))) }; for (const q of [e, w]) if (q.s0 < q.s1) out.push(q); }
     out.push({ s0: at(1312, -96), s1: 1e6 }, { s0: -1e6, s1: at(-1968, -154) }); return out;
 }
 /** Standing in a lane, or north of the buildings: then the park is all round them. */

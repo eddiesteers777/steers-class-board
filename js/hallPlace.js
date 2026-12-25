@@ -7,9 +7,10 @@ import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=5";
 import { flat, halos, stand } from "./hallKit.js?v=5";
 import { STOPS, POSTERS, BAYS, GROUPS, isCab, facing, bayAt, rightWall, signs, X, Z, NZ, EAST, WALL, OPEN_Y, TOP, EYE, RINGS } from "./hallStops.js?v=13";
-import { makeDen, FLAMES, flame } from "./hallDen.js?v=1";
+import { makeDen, FLAME } from "./hallDen.js?v=2";
+import { denSkin } from "./denSkin.js?v=1";
 import { porch } from "./hallDoors.js?v=12";
-import { RIB, HIGH_WINS, HIGH_WIN, VIEW } from "./hallWins.js?v=9";
+import { RIB, HIGH_WINS, HIGH_WIN, VIEW, DEN_WIN, DEN_WINS } from "./hallWins.js?v=10";
 const { rgb, tint, light, dark, tube, lathe, ring, place, turned, WORLD, mul, merge, D2R, TAU, mixN, clamp, smooth, sub, dot, cross } = G;
 
 /* ---------- small helpers ---------- */
@@ -91,9 +92,9 @@ export function skyline(T, C, far, seed, o = {}) {
 }
 
 export function makePlaces(T, o) {
-    const { scene, ren, C, mats, paint, posterRects, out: outRect, mirrorAll, calm, denRects, denPaint } = o, CABS = STOPS.filter(isCab), navy = tint(C.nv, C.bl, 0.35), steel = tint(C.bl, C.lt, 0.35), warm = light(C.am, 0.3);
+    const { scene, ren, C, mats, paint, posterRects, out: outRect, mirrorAll, calm, denRects, denPic, low } = o, CABS = STOPS.filter(isCab), navy = tint(C.nv, C.bl, 0.35), steel = tint(C.bl, C.lt, 0.35), warm = light(C.am, 0.3);
     const by = {}, own = [], bulbs = [], lamps = [], art = [], put = (k, g) => (by[k] = by[k] || []).push(g), hold = (p) => { scene.add(p.x); own.push(() => { scene.remove(p.x); p.end(); }); return p; }, bar = (a, b, r, c, k = "glow", nu = 6, caps = false) => put(k, tube([a, b], r, c, { nu, nv: 1, caps }));
-    const box = (k, x0, y0, z0, x1, y1, z1, col) => { const f = flat(); f.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), col); put(k, f.done()); }; let night = null, den = null, fire = null;
+    const box = (k, x0, y0, z0, x1, y1, z1, col) => { const f = flat(); f.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), col); put(k, f.done()); }; let night = null, den = null, skin = null, dressed = null;
     /** The sky: a ball round everything, colored by which way you look. */
     function dome() {
         const g = geo(T, G.surf(32, 16, (u, v) => { const a = u * TAU, e = (v - 0.5) * Math.PI; return [1500 * Math.sin(a) * Math.cos(e), EYE + 1500 * Math.sin(e), -1500 * Math.cos(a) * Math.cos(e)]; }, [1, 1, 1], { round: false, flip: false })), N = cloudy(T), a = MOON.az * D2R, e = MOON.el * D2R, s = new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
@@ -114,8 +115,16 @@ export function makePlaces(T, o) {
         night = hold(dome()); await rest(); const round = { from: 0.9, to: 1.6, rep: 2.1 }; hold(skyline(T, C, 1, 77, { ...round, R: 2300, y0: -470, tall: 1086 })); hold(skyline(T, C, 0, 1234, { ...round, R: 1700, y0: -430, tall: 860 })); hold(seaView()); await rest(); const walls = hall(), twins = [];   // the city is not on the harbor's side: the sea is
         const show = (g, mat, twin) => { const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m); if (twin) twins.push(m); own.push(() => { scene.remove(m); g.dispose(); }); return m; };
         for (const k in by) { await rest(); const s = merge(by[k]); const flatly = k === "glow" || k === "mat"; if (!flatly) shade(s, walls, lamps); show(geo(T, s), mats(k === "mat" ? "glow" : k), k !== "metal" && k !== "mat").receiveShadow = !flatly; }   // mat: the carpet and the lamps' bright undersides, painted and left out of the shine; nobody misses the pipes in it either
-        if (art.length) show(geo(T, merge(art)), paint, true); if (den) { show(geo(T, merge(den.art)), denPaint, false); fire = FLAMES.map(([a, h, r, p]) => { const m = show(geo(T, flame(h, r)), mats("glow"), false); m.position.set(den.hearth.x - a, 7, den.hearth.z - 12); m.userData.p = p; return m; }); } const hl = hold(halos(bulbs.length)); bulbs.forEach((b, i) => hl.put(i, ...b)); hl.done(); ren.shadowMap.needsUpdate = true; mirrorAll(twins, own);
+        if (art.length) show(geo(T, merge(art)), paint, true); if (den) await denIn(rest); const hl = hold(halos(bulbs.length)); bulbs.forEach((b, i) => hl.put(i, ...b)); hl.done(); ren.shadowMap.needsUpdate = true; mirrorAll(twins, own);
     }
+
+    /** The board game room's own things (js/denSkin.js): four draws, none of them mirrored in the hall's tiles, since its floor covers those. Its pictures come in while they walk about. */
+    async function denIn(rest) {
+        const at = FLAME(den.hearth), S = (skin = denSkin(T, { win: DEN_WIN, wins: DEN_WINS, lamps: [...den.shine.filter((l) => l.kind === "disc"), ...den.shine.filter((l) => l.kind === "ball" && !l.up)].slice(0, 5).map((l) => [...l.at, mul(l.c, l.r * l.r)]).concat([[at[0], 24, at[2], mul(rgb("#FF9A4A"), 1500)]]) })); own.push(() => S.end()); S.level(low);
+        for (const m of [S.solid(merge2(den.solid)), S.pic(merge(den.art), denPic), S.view(), S.fire(at)]) { m.matrixAutoUpdate = false; scene.add(m); own.push(() => scene.remove(m)); await rest(); } dressed = S.dress(() => new Promise((r) => setTimeout(r, 24)), low > 0).catch((e) => console.warn("The board game room's pictures:", e));
+    }
+    /** Shapes joined, each point keeping what it is made of. */
+    const merge2 = (list) => { const g = merge(list), k = new Float32Array(g.p.length); let a = 0; for (const q of list) { k.set(q.k, a); a += q.k.length; } g.k = k; return g; };
 
     /** A dish lamp over a machine. */
     function dish(x, y, z, c) {
@@ -234,5 +243,5 @@ export function makePlaces(T, o) {
         return [[0, X, 0.45, 26], [0, -X, 0.45, 26], [2, Z, 0.45, 26], [2, -NZ, 0.35, 26], ...(BAYS.length ? [[0, EAST, 0.45, 26]] : []), [1, 0, 0.5, 22], [1, TOP, 0.35, 16]];
     }
 
-    return { build, tick(t) { night.tick(calm ? 3 : t); if (fire && !calm) for (const m of fire) { const q = t * 7 + m.userData.p; m.scale.set(1 + 0.08 * Math.sin(q * 1.7), 1 + 0.16 * Math.sin(q) + 0.09 * Math.sin(q * 2.3), 1); m.rotation.z = 0.1 * Math.sin(q * 0.9); } }, end() { own.forEach((f) => f()); } };
+    return { build, tick(t) { night.tick(calm ? 3 : t); if (skin) skin.tick(calm ? 3 : t); }, /** 0 High, 1 Medium, 2 Low: how much the board game room shows of itself. */ level(k) { if (skin) skin.level(k); }, get dressed() { return dressed; }, end() { own.forEach((f) => f()); } };
 }
