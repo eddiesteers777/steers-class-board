@@ -52,8 +52,8 @@ const put = (teach, per, on) => { const out = Object.assign({}, teach || {}); DO
 export function setDoors(teach, per, on) { const out = put(teach, per, on), was = Object.assign({}, out.doorWas); delete was[per]; out.doorWas = was; return out; }
 /** Everyone to the lobby: all of them closed, and how they were is kept for openAgain. */
 export function shutAll(teach, per) { const now = doorsOf(teach, per), out = put(teach, per, SHUT), was = Object.assign({}, out.doorWas); if (DOORS.some((k) => now[k])) was[per] = now; out.doorWas = was; return out; }
-/** Open the doors again: as they were before; when nothing was kept, the way they start. A door that starts closed opens only if it was open. */
-export function openAgain(teach, per) { const q = teach && teach.doorWas && teach.doorWas[per], was = q && typeof q === "object" ? q : {}; return setDoors(teach, per, Object.fromEntries(DOORS.map((k) => [k, starts(k) ? was[k] !== false : was[k] === true]))); }
+/** Open the doors again: as they were before; when nothing was kept, the way they start. A door that starts closed opens only if it was open, or still is. */
+export function openAgain(teach, per) { const q = teach && teach.doorWas && teach.doorWas[per], was = q && typeof q === "object" ? q : {}, now = doorsOf(teach, per); return setDoors(teach, per, Object.fromEntries(DOORS.map((k) => [k, starts(k) ? was[k] !== false : was[k] === true || now[k]]))); }
 /** Is everything closed because the teacher called everyone to the lobby? */
 export const calledIn = (teach, per) => !!(teach && teach.doorWas && teach.doorWas[per]) && DOORS.every((k) => k === "pk" || !doorsOf(teach, per)[k]);   // the park goes with the Arcade
 /** "Bring the class in" lasts this long: a Chromebook opened later isn't carried off by an old tap. */

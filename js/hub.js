@@ -613,7 +613,7 @@ async function goLive() {
 async function joinClassGame() {
     if (S.joining) return; S.clsGame = S.joining = true; let why = ""; S.view = "arcade";   // the page changes once they are in, or say why not
     try { why = await arcade().joinClass(); } catch (e) { why = "That didn't go through. Try again."; }
-    S.joining = false; if (S.step !== "home") return; if (why) { S.clsGame = false; toLobby("You're not in yet", why); return; } draw(); window.scrollTo(0, 0);
+    S.joining = false; if (S.step !== "home") return; if (why) { S.clsGame = false; toLobby("You're not in yet", why); return; } endCrossing(); draw(); window.scrollTo(0, 0);   // brought in on the way between two places: the game shows, not the card
 }
 /** Every 20 seconds while the page is in front: which doors are open, what is on now, and did the teacher call the class in? */
 let lobT = 0, lobAt = 0;
@@ -641,10 +641,12 @@ function takePark(open) { if (S.pk === open || S.teach) return; S.pk = open; if 
 function takeFair(open) {
     if (S.teach) return; if (open) S.frWas = true; if (S.fr === open) { if (!canFair()) fairDoor(); return; } S.fr = open; if (!open) fairDoor(); if (S.step === "home" && S.view === "arcade" && S.arc) draw();
 }
+/** Why there is no town to go back to: the hours ended, or the Arcade closed. Nothing when there is one. */
+const noTown = () => (!extrasOpen() ? ["The fair is closed now", hoursShort()] : !S.arc ? ["Your teacher closed the Arcade", "The fair closes with it."] : null);
 /** It closed (or the Arcade did, and the town with it) while they were there: back to the town's end of the line, or to the lobby. A ride that is on ends first. */
 function fairDoor() {
     if (canFair() || S.step !== "home" || S.view !== "fair") return; if (S.fair && S.fair.busy) { clearTimeout(S.fairT); S.fairT = setTimeout(fairDoor, 700); return; }
-    if (!S.arc || !extrasOpen()) { toLobby(extrasOpen() ? "Your teacher closed the Arcade" : "The fair is closed now", extrasOpen() ? "The fair closes with it." : hoursShort()); return; }
+    if (noTown()) { toLobby(...noTown()); return; }
     shutFair(); fairHome("Your teacher closed the fair");
 }
 /** My Path's door closed while they are in it: the question they are on is theirs to finish first. */
@@ -750,7 +752,7 @@ const zipCard = (way, words) => makeCrossing({ way, by: "zip", words, calm: !rid
 const fairCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-fair]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=1"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
 async function openFair(over) {
     if (S.fair || S.fairBusy || S.studio || S.store || !canFair()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
-    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.all([import("./fairPage.js?v=1"), fairCss()]); } catch (e) { m = null; }
+    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=1"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== "fair") { over.end(); return; }
     if (!m) { over.end(); toLobby("The fair didn't open", "Check the wifi and try again."); return; }
     if (!canFair()) { over.end(); fairDoor(); return; }   // it closed on the way
@@ -759,7 +761,7 @@ async function openFair(over) {
 /** Back to town along the line, to the lobby when the town can't open. words: why, when it wasn't their idea. */
 function fairHome(words) {
     const town = S.arc && !S.teach && extrasOpen() && arcade().canWalk(), over = zipCard("home", words); S.hallAt = "";
-    if (!town) { over.end(); toLobby(words || ""); return; }
+    if (!town) { over.end(); toLobby(...(noTown() || [words || ""])); return; }
     S.view = "arcade"; draw(); intoTown("in:zip", over).then((yes) => { if (!yes && S.step === "home" && S.view === "arcade") toLobby(words || ""); });
 }
 function shutFair() { clearTimeout(S.fairT); const p = S.fair; if (!p) return; S.fair = null; p.close(); }
@@ -924,7 +926,7 @@ async function loadWork(shown) {
         const r = await call({ op: "work", s: sv.s, date: localDay() });
         if (+r.now) S.skew = +r.now - Date.now();
         const b0 = r.nm === S.nm ? S.bl : null, bl = r.bl || null; if (S.view !== "bell") S.bl = b0 && bl && b0.n === bl.n && b0.done > bl.done ? b0 : bl;   // a server that hasn't heard the last answer yet doesn't take it back
-        if (r.nm !== S.nm) S.hallAt = "";   // another student signed in from a second tab: no way back to a hall they were never in
+        if (r.nm !== S.nm) { S.hallAt = ""; if (S.view === "fair") { shutFair(); S.view = "lobby"; } }   // another student signed in from a second tab: no way back to a hall they were never in
         Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, lb: r.lb || "", uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, mp: r.mp === true, at: Date.now(), err: "", hrs: r.hrs || null, wd: r.wd !== false, pk: r.pk !== false, fr: r.fr === true, frWas: r.fr === true || (r.nm === S.nm && !!S.frWas), ag: r.ag || null, seen: r.seen || "", lv: r.lv || null, today: localDay() });
         hoursTimer(); if (!S.teach && Date.now() - lobAt > 15e3) askLobby();
         dressShut(); fairDoor(); if (!extrasOpen()) pathHours();   // the window just closed, or their teacher closed the Wardrobe

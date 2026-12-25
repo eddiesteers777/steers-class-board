@@ -1,8 +1,8 @@
-# Fairwinds: a fair on its own island (mock-up and plan only)
+# Fairwinds: a fair on its own island
 
 Dec 24 2026. Eddie: "add a go cart and put put place that is a separate island ... Maybe it can have carnival games too. It could look like a fair. Give me mock ups and make this great." Then: "make the way you get to it a zip line."
 
-Nothing here is on the site. `tools/` is never hosted. These are pictures, not games you can play yet. Fairwinds is a working name.
+**Where it stands.** Step 1 (the island, the zip line, walking around, your open and closed switch) is built on a branch and not live. There is nothing to play yet: every booth, the karts and the putt-putt say "Not open yet". The game pictures below are still mock-ups. Fairwinds is a working name.
 
 ## What is on the island
 | Place | Where | What is there |
@@ -21,6 +21,7 @@ Nothing here is on the site. `tools/` is never hosted. These are pictures, not g
 - **They sit, they don't hang.** The characters' arms don't reach above their heads.
 - **It doesn't use the dock**, so closing My Path won't shut the fair.
 - **A Skip button**, like the ferry has. Students who have motion turned down on their computer get a short card in place of the ride.
+- **Closed until you open it.** Each class has its own switch on the Remote. If you close it while they are there, they go back to town and are told why.
 
 ## How it could play (three pictures)
 Same rule as the park games: what the student enters **is** the move. There's no question tacked on after.
@@ -57,28 +58,28 @@ Same rule as the park games: what the student enters **is** the move. There's no
 Outside code and models were looked at and left out; the reasons and the real fairs, tracks and courses we took ideas from are in `SOURCES.md`.
 
 ## Suggested order
-1. **The island by itself.** Zip line there and back, walk around, no games. The same way Harbor Park started. It includes your open and closed switch.
+1. **The island by itself (built, not live).** Zip line there and back, walk around, no games. The same way Harbor Park started. It includes your open and closed switch.
 2. **Castaway Greens: Bank Shot.** The strongest math of the three, and it reuses the most.
 3. **Kart track: Drive the Graph.**
 4. **Midway booths, one at a time.** Duck Harbor first, for 7th grade.
 
 ## What a build would touch
-- **Your Remote:** one more door on the hub's open and closed list.
-- **The hub's server:** step 1 needs a new switch key, and each game's name has to be on the server's list or its XP is dropped. Those go live when you say "push it", not before.
+- **Your Remote:** one more door on the hub's open and closed list. (Done in step 1.)
+- **The hub's server:** the new switch is written and goes live with "push it". Until then the Remote doesn't show it. Each game's name also has to be on the server's list or its XP is dropped, so every game needs its own push.
 - **The end of the seaside walk** in town, for the tower. The town's sheet of sign lettering is full, so the new signs need a small sheet of their own.
 - **Not touched:** the lesson board, Vault Raid, week files, grades, the database rules.
 
-## The biggest job: making it light enough for Chromebooks
-The mock-up draws everything at full detail. That is fine for pictures and too heavy for class.
+## Light enough for Chromebooks
+The mock-up drew everything at full detail: about 1,570,000 triangles in its heaviest view. The built island draws plainer shapes for anything far away, and a guard makes a view plainer still before it can go over. Counted from 439 standing places looking 8 ways, in wide and tall windows, and along both zip line rides (`tools/hub/fair/world.sh count 0,1,2`):
 
-| | Mock-up, heaviest view | The town's limit |
-|---|---|---|
-| Triangles | about 1,570,000 | 420,000 on High, 320,000 on Medium, 220,000 on Low |
-| Draws | 95 | 100 |
+| | Most triangles | Limit | Most draws (limit 100) |
+|---|---|---|---|
+| High | 384,000 | 420,000 | 83 |
+| Medium | 285,000 | 320,000 | 86 |
+| Low | 192,000 | 220,000 | 88 |
 
-- **On the island:** draws are already inside the limit. Triangles have to come down to about a quarter on High and a seventh on Low: plainer shapes for anything far away, the way the town's buildings already do it. That work belongs in step 1.
-- **In town:** the tower and the far-off island add about 31,000 to 35,000 triangles and 1 or 2 draws on Low in the two views measured. The town's heaviest view on Low is already at 216,500 of 220,000, so they must be trimmed, or left out of that view.
-- **The island is its own page**, like My Path, so its full detail never loads while students are in town.
+- **The island is its own page**, like My Path, so its detail never loads while students are in town.
+- **A computer that can't keep up** gets the fair as a map and a list, and can go back to the 3D.
 - **Not tested on a real Chromebook.** Step 1 isn't done until it is.
 
 ## Not decided yet
@@ -88,4 +89,6 @@ The mock-up draws everything at full detail. That is fine for pictures and too h
 - Real students driving or putting together at once. Everyone would be on their own to begin with.
 
 ## Files
-`scene.js` the island and all its pieces, `plan.js` the shared places and sizes, `zip.js`, `gate.js`, `midway.js`, `kart.js`, `putt.js`, `wheel.js`, `rides.js` the places (`...Parts.js` their parts), `far.js` the island seen from town, `games.js` and `map.js` the game screens and maps, `check.mjs` the numbers, `shoot.sh`, `town.sh`, `games.sh` and `sheet.mjs` the pictures.
+**On the site:** `js/fairPage.js` the page, `js/fair3d.js` walking and riding, `js/fairWorld.js` the whole island, `js/fairSkin.js` the plainer shapes, `js/fairFloor.js` where you can walk, `js/fairPlaces.js` the 17 places and their words, `js/fairRide.js` the ride's numbers, `js/fairPlan.js` places and sizes, `js/fairLand.js`, `fairZip.js`, `fairGate.js`, `fairMidway.js`, `fairKart.js`, `fairPutt.js`, `fairWheel.js`, `fairRides.js` the parts, `js/townZip.js` and `js/fairFar.js` the tower and the far-off island in town.
+**Tests:** `tools/hub/fair.test.mjs`, `fair-floor.test.mjs`, `lobby.test.mjs` (the switch), `fair-trip-e2e.mjs` (the whole trip), `fair-town-e2e.mjs`, `fair/page.sh`, `fair/world.sh`.
+**The mock-up, in this folder:** `scene.js` puts the same parts together at full detail for pictures, `games.js` and `map.js` the game screens and maps, `check.mjs` the numbers, `shoot.sh`, `town.sh`, `games.sh` and `sheet.mjs` the pictures.
