@@ -4,19 +4,19 @@
 
    Every place here has its (0, 0) in the middle: the court's center circle, the field's center spot (stripe: the field again, with none of its inside lines; serve, the beach court: the middle of the
    server's end line, 1 is a meter; pace, the track: the start line, between lanes 2 and 3, 1 is a meter; its shapes are
-   js/parkCourts.js, which js/parkScene.js hands in; key: the court again, with a fresh floor where the shapes are painted; fast: the court lying on its side, from the end line the ball is thrown
+   js/parkCourts.js, which js/parkScene.js hands in; key: the court again, with a fresh floor where the shapes are painted; bounce: the tennis court, 1 is 60 units; coach: the baseball field from behind home plate, 1 is a foot; fast: the court lying on its side, from the end line the ball is thrown
    from, down a lane on the near side, 1 is a meter; keeper: the field turned so its goal is straight ahead, 5 meters from the ball at 0, 0). at(g, [x, y]) turns a point of the grid into a place on the ground:
    x to the right (+x), y away from you (−z). U[g] units to a meter (a square on the field); a student stands 97 tall.
    place(g, art, island) -> a kit { b: shapes by material, faces: pictures, flags: cloth, plants: [[kind, x, z, height]], ground: [near z, far z, half width] }.
    island (true: the one that stands in Harbor Park, js/park3d.js): its own ground only, both hoops, and the lines of a real court or field without the problems' grid.
-   art(g, sheet) paints the pictures (signs, the backboard) onto a js/hallKit.js sheet.  ball(g, r) -> shapes for its ball, at 0.   lines(list) -> marks painted on the ground.
+   art(g, sheet) paints the pictures (signs, the backboard) onto a js/hallKit.js sheet.  ball(g, r, color) -> shapes for its ball, at 0.   lines(list) -> marks painted on the ground.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, place as moved, bag } from "./coastSkin.js?v=6";
 import { IRON, BRASS, WARM, CREAM, CEDAR, dice, timber } from "./coastWalk.js?v=8";
 const { rgb, tint, mul, turned, WORLD, TAU, D2R } = G;
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', WHITE = rgb("#EDE8DE"), STONE = rgb("#A9A294"), NAVY = rgb("#1E3E7E"), NV = mul(NAVY, 0.85), LINE = rgb("#F6F4EC"), GOLD = rgb("#E7A92F");
-export const U = { hoop: 60, field: 85, key: 60, pace: 50, stripe: 85, serve: 48, fast: 60, keeper: 60 }, RIM = 183, HOOP_Y = 8, GOAL = { w: 300, h: 130, d: 88 };
+export const U = { hoop: 60, field: 85, key: 60, pace: 50, stripe: 85, serve: 48, fast: 60, keeper: 60, bounce: 60, coach: 3.85 }, RIM = 183, HOOP_Y = 8, GOAL = { w: 300, h: 130, d: 88 };
 export const at = (g, [x, y]) => [x * U[g], -y * U[g]];
 
 const kit = () => ({ b: bag(), faces: [], flags: [], plants: [], ground: null });
@@ -49,7 +49,8 @@ function paintDisc(f, cx, cz, r, y, c) { const n = Math.max(12, Math.ceil((TAU *
  * What a problem draws on the ground. list: [{ k: "line" | "dash" | "ring" | "arrow" | "corner", a, b (points of the grid), c (a color), w (how wide), r }]. corner: the little square of a right angle at a,
  * between the ways to b and to d.  { k: "arc", pts: [[x, y, height]] }: a dotted path in the air.  { k: "quads", l: [[four points]...] }: paint.  { k: "path", p: [points] }: a line through all of them.
  * { k: "lamp", a, r }: a light.  { k: "wedge", a, from, to (degrees from the right, turning left), r (steps of the grid), fill }: an angle.  { k: "hoop", a, h (its middle), box }: a hoop on its pole, facing
- * along x, standing on a box that tall.  { k: "machine", a, h, up }: what serves the ball in a straight line, up: how steep.  y: how high above the ground it is drawn, so one can lie on another.
+ * along x, standing on a box that tall.  { k: "machine", a, h, up, yaw }: what serves the ball in a straight line, up: how steep, yaw: which way (0: along x).
+ * { k: "pole", a, h, top }: a pole behind a ball with an arm that holds it from above, its hand h high.  { k: "bar", a, h, w (half as wide), tape }: a bar held out from the pole on both sides of a ball, its top h high, so the ball's bottom and the bar can be compared from anywhere.  y: how high above the ground it is drawn, so one can lie on another.
  */
 export function lines(g, list) {
     const k = kit(), f = flat(); for (const m of list) {
@@ -64,8 +65,10 @@ export function lines(g, list) {
         else if (m.k === "lamp") k.b.put("lamp", ell([x0, m.y || 6, z0], [m.r || 5, m.r || 5, m.r || 5], c, { nu: 10, nv: 7 }));
         else if (m.k === "wedge") { const r = m.r * U[g], a = (m.from + 90) * D2R, b = (m.to + 90) * D2R; if (m.fill) { const n = Math.max(4, Math.ceil((b - a) * 9)), q = rgb(m.fill), p = (i) => { const e = a + ((b - a) * i) / n; return [x0 + Math.sin(e) * r, Y - 0.3, z0 + Math.cos(e) * r]; }; for (let i = 0; i < n; i++) f.quad(p(i), p(i + 1), [x0, Y - 0.3, z0], [x0, Y - 0.3, z0], q, { out: [0, 1, 0] }); } paintArc(f, x0, z0, r, a, b, w, Y, c); }
         else if (m.k === "hoop") { const R = 24, b = m.box || 0, h = m.h - R; k.b.put("smooth", ring([x0, m.h, z0], turned(WORLD, [0, 0, 90]), R, 2.7, c, { nu: 8, nv: 36 })); k.b.put("metal", lathe([x0, b, z0], [[15, 0], [15, 3], [5, 6], [3, 7]], mul(NAVY, 0.7), { nu: 16 })); if (h > b + 6) k.b.put("metal", tube([[x0, b + 5, z0], [x0, h, z0]], 2.7, mul(NAVY, 0.9), { nu: 10, nv: 1 })); if (b) { const q = flat(); q.beam([x0, b / 2, z0], WORLD, [21, b / 2, 21], CEDAR, 1.4); k.b.put("wood", q); } }
-        else if (m.k === "machine") { const q = flat(), X = x0 - 34, low = m.h - 19, F = turned(WORLD, [0, 0, Math.atan(m.up) / D2R]), P = (d) => [X + F[0][0] * d, m.h + F[0][1] * d, z0]; if (low > 4) { for (const e of [1, -1]) for (const d of [1, -1]) timber(q, [X + e * (17 + low * 0.05), 0, z0 + d * (17 + low * 0.05)], [X + e * 14, low, z0 + d * 14], 2.4, 2.4, WHITE, 0.5); for (let y = low; y > 70; y -= 64) for (const d of [1, -1]) q.beam([X, y - 32, z0 + d * (15.5 + (low - y + 32) * 0.05)], WORLD, [15, 1.8, 1.4], WHITE, 0.4); }
-            q.beam([X, m.h, z0], F, [21, 19, 19], NV, 3); q.beam([X, m.h + 10, z0], F, [21.6, 2.6, 19.6], GOLD, 0.6); k.b.put("paint", q); k.b.put("metal", tube([P(20), P(33)], 15, mul(rgb("#C9D1DA"), 0.9), { nu: 20, nv: 1 }), tube([P(32), P(33.6)], 12, rgb("#101A30"), { nu: 20, nv: 1 })); }
+        else if (m.k === "machine") { const M = kit(), q = flat(), X = -34, low = m.h - 19, F = turned(WORLD, [0, 0, Math.atan(m.up) / D2R]), P = (d) => [X + F[0][0] * d, m.h + F[0][1] * d, 0]; if (low > 4) { for (const e of [1, -1]) for (const d of [1, -1]) timber(q, [X + e * (17 + low * 0.05), 0, d * (17 + low * 0.05)], [X + e * 14, low, d * 14], 2.4, 2.4, WHITE, 0.5); for (let y = low; y > 70; y -= 64) for (const d of [1, -1]) q.beam([X, y - 32, d * (15.5 + (low - y + 32) * 0.05)], WORLD, [15, 1.8, 1.4], WHITE, 0.4); }
+            q.beam([X, m.h, 0], F, [21, 19, 19], NV, 3); q.beam([X, m.h + 10, 0], F, [21.6, 2.6, 19.6], GOLD, 0.6); M.b.put("paint", q); M.b.put("metal", tube([P(20), P(33)], 15, mul(rgb("#C9D1DA"), 0.9), { nu: 20, nv: 1 }), tube([P(32), P(33.6)], 12, rgb("#101A30"), { nu: 20, nv: 1 })); into(k, M, [x0, 0, z0], m.yaw || 0); }
+        else if (m.k === "pole") { const z = z0 - 34, y = m.h + 3, q = flat(); k.b.put("metal", lathe([x0, 0, z], [[15, 0], [15, 3], [5, 6], [3.2, 8], [3, m.top]], mul(NAVY, 0.9), { nu: 14 })); q.beam([x0, y + 3, z + 13], WORLD, [2.4, 2.4, 19], WHITE, 0.6).beam([x0, y + 3, z], WORLD, [5, 5.4, 5], GOLD, 0.8).beam([x0, y + 1.4, z0], WORLD, [6.5, 1.6, 6.5], GOLD, 0.6); k.b.put("paint", q); }
+        else if (m.k === "bar") { const q = flat(); for (const e of [1, -1]) q.beam([x0 + e * (13 + w) / 2, m.h - 1.6, z0 + (m.tape ? 1.5 : 0)], WORLD, [(w - 13) / 2, m.tape ? 1.7 : 1.5, 1.4], c, 0.3); if (!m.tape) for (const e of [1, -1]) q.beam([x0 + e * 13, m.h - 1.6, z0 - 17], WORLD, [1.3, 1.3, 17], c, 0.3); k.b.put("lamp", q); }
         else if (m.k === "arc") for (const [x, y, h] of m.pts) { const [a, b] = at(g, [x, y]); k.b.put("lamp", ell([a, h, b], [3.4, 3.4, 3.4], c, { nu: 8, nv: 6 })); }
     } k.b.put("paint", f); return k;
 }
@@ -73,7 +76,9 @@ export function lines(g, list) {
 /* ---------- balls, at 0 ---------- */
 /** A volleyball at o (js/parkCourts.js racks them too). */
 export function volley(o, r = 12) { const F = turned(WORLD, [24, 30, 10]), l = [ell(o, [r, r, r], rgb("#F7F3E4"), { nu: 24, nv: 16 })]; for (const [H, c] of [[F, GOLD], [turned(F, [90, 0, 0]), NV], [turned(F, [0, 0, 90]), GOLD]]) for (const s of [0.34, -0.34]) l.push(ring(G.at(o, H, 0, s * r, 0), H, r * Math.sqrt(1 - 0.34 ** 2) * 0.985, r * 0.055, c, { nu: 5, nv: 30 })); return l; }
-export function ball(g, r = 11) {
+export function ball(g, r = 11, c = "") {
+    if (g === "bounce") return [ell([0, 0, 0], [r, r, r], rgb(c || "#D8E84A"), { nu: 22, nv: 16 }), ring([0, 0, 0], turned(WORLD, [40, 20, 30]), r * 0.99, r * 0.06, LINE, { nu: 4, nv: 26 })];
+    if (g === "coach") { const l = [ell([0, 0, 0], [r, r, r], rgb("#F7F5EF"), { nu: 22, nv: 16 })], F = turned(WORLD, [20, 34, 12]); for (const s of [0.5, -0.5]) l.push(ring(G.at([0, 0, 0], F, 0, s * r, 0), F, r * Math.sqrt(1 - 0.25) * 0.99, r * 0.055, rgb("#C8372D"), { nu: 4, nv: 26 })); return l; }
     if (g === "pace") return [ell([0, 0, 0], [17, 8, 17], rgb("#FFE27A"), { nu: 18, nv: 10 })];   // the light
     if (g === "serve") return volley([0, 0, 0], r * 1.06);
     if (g === "hoop" || g === "key" || g === "fast") { const S = rgb("#2A1710"), F = turned(WORLD, [20, 34, 12]), l = [ell([0, 0, 0], [r, r, r], rgb("#D9702A"), { nu: 24, nv: 16 })]; for (const H of [F, turned(F, [90, 0, 0]), turned(F, [0, 0, 90])]) l.push(ring([0, 0, 0], H, r * 0.985, r * 0.05, S, { nu: 5, nv: 30 })); return l; }
@@ -109,7 +114,7 @@ function rack(k, x, z) { const r = flat(); for (const y of [18, 46]) for (const 
 const floor = (f, x0, z0, x1, z1, c, y, size = 150) => { const nx = Math.ceil((x1 - x0) / size), nz = Math.ceil((z1 - z0) / size); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, m = z0 + ((z1 - z0) * j) / nz, n = z0 + ((z1 - z0) * (j + 1)) / nz; f.quad([a, y, n], [b, y, n], [b, y, m], [a, y, m], c, { out: [0, 1, 0], at: [a, -n] }); } };
 
 /* ---------- the two places ---------- */
-export const place = (g, A, island = false) => (g === "hoop" ? court(A, island) : g === "key" ? court(A, false, true) : g === "pace" ? track(A) : g === "serve" ? beach(A) : g === "fast" ? lane(A) : g === "keeper" ? shootout(A) : field(A, island, g === "stripe"));
+export const place = (g, A, island = false) => (g === "hoop" ? court(A, island) : g === "key" ? court(A, false, true) : g === "pace" ? track(A) : g === "serve" ? beach(A) : g === "fast" ? lane(A) : g === "keeper" ? shootout(A) : g === "bounce" ? clay(A) : g === "coach" ? diamond(A) : field(A, island, g === "stripe"));
 function court(A, island, fresh = false) {
     const k = kit(), m = U.hoop, W = 360, H = 600, f = flat(), l = flat(), lawn = flat(), deck = rgb("#4C86BE"), key = rgb("#E3A02E"), P = (x, y) => at("hoop", [x, y]);
     if (!island) { floor(lawn, -2600, -1050, 2600, 1100, rgb("#5E9141"), -1.5, 260); k.b.put("turf", lawn); }
@@ -160,6 +165,17 @@ function beach(A) {
     const k = kit(), q = A.kit(), s = flat(), w = flat(), l = flat(), X1 = 16 * U.serve; A.steps.forEach((f) => f(q, A.uv)); into(k, q, [X1 / 2, 0, 0], 90); floor(s, -2600, -900, 3400, 1500, rgb("#D9BC88"), -1.5, 260); floor(s, -2600, -980, 3400, -900, rgb("#C7A878"), -5, 260); k.b.put("sand", s); floor(w, -9000, -9000, 10000, -960, rgb("#2C7E9E"), -12, 1500); k.b.put("glass", w);
     const z = 4.75 * U.serve; paintLine(l, 0, z, X1, z, 13, 3.4, rgb("#FFF3D6")); for (let i = 0; i <= 16; i++) paintLine(l, i * U.serve, z - (i % 4 ? 5 : 9), i * U.serve, z + (i % 4 ? 5 : 9), i % 4 ? 2.4 : 4, 3.9, rgb("#0E2756")); k.b.put("paint", l);   // a measuring tape along the near side, a mark every meter
     k.plants = [["palm", -420, -620, 200], ["palm", 260, -760, 180], ["palm", 1180, -640, 210], ["palm", 1500, -420, 190], ["shrub", 1120, -300, 20], ["shrub", -330, -420, 20], ["flower", 1090, -270, 15]]; return k;
+}
+/** The tennis court alone, from the near end: the balls drop halfway between the net and that end's line. On both sides a post banded every 10 inches, with a string from one to the other every 20, right where the balls fall. Its steps are js/parkCourts.js, handed in like the track's. */
+function clay(A) {
+    const k = kit(), q = A.kit(), IN = 1.6, X = 4.15 * U.bounce, z = 0, f = flat(), top = 124 * IN; A.steps.forEach((s) => s(q, A.uv, true)); into(k, q, [0, 0, -A.z0]); around(k, -2600, 2600);
+    for (const e of [1, -1]) { for (let i = 0; i < 12; i++) f.beam([e * X, (i + 0.5) * 10 * IN, z], WORLD, [4.6, 5 * IN, 4.6], i % 2 ? WHITE : NV, 0.3); f.beam([e * X, top + 1, z], WORLD, [6.4, 5, 6.4], GOLD, 1); f.beam([e * X, 2.5, z], WORLD, [15, 2.5, 15], NV, 1); } k.b.put("paint", f); for (let i = 1; i <= 6; i++) k.b.put("rope", tube([[-X, i * 20 * IN, z], [X, i * 20 * IN, z]], 0.9, WHITE, { nu: 5, nv: 1, caps: false }));
+    k.plants = [["palm", -640, -900, 200], ["palm", -240, -980, 190], ["palm", 260, -960, 210], ["palm", 680, -880, 200], ["palm", -560, -420, 190], ["palm", 600, -360, 200], ["shrub", -420, -760, 20], ["shrub", 420, -760, 20], ["flower", -350, -740, 16], ["flower", 350, -740, 16]]; return k;
+}
+/** The baseball field alone, turned so that home plate is nearest and second base is straight ahead: 1 is a foot. */
+function diamond(A) {
+    const k = kit(), q = A.kit(); A.steps.forEach((s) => s(q, A.uv, true)); into(k, q, [0, 0, 0], -45); around(k, -2600, 2600);
+    k.plants = [["palm", -760, -760, 200], ["palm", -430, -930, 190], ["palm", 430, -930, 210], ["palm", 780, -740, 200], ["palm", -980, -420, 190], ["palm", 1000, -400, 190], ["shrub", -600, -700, 20], ["shrub", 600, -700, 20], ["flower", -540, -730, 16], ["flower", 540, -730, 16]]; return k;
 }
 /** The track alone, lying so that 0 meters is at (0, 0). A.steps, A.uv: js/parkCourts.js (that file takes paintLine from this one, so it is handed in). */
 function track(A) {

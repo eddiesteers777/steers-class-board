@@ -171,6 +171,8 @@
 .pkchart{position:absolute;left:16px;top:78px;width:min(30%,330px);border-radius:12px;box-shadow:0 8px 24px rgba(3,9,28,.4);pointer-events:none}
 .pktag.part{background:#fff;color:#081B45;border-color:#081B45}
 .pkchart.asks{width:min(40%,430px)}
+.parkg.bounce .pkchart.asks{width:min(32%,360px)}
+.parkg.coach .pkchart.asks{width:min(36%,390px)}
 .parkg.low .pkboxes.rule em{height:42px}
 .parkg.low .pkchart{width:min(26%,240px);top:68px}
 .parkg.low .pkchart.asks{width:min(34%,340px)}
@@ -179,6 +181,8 @@
 /* Read the Keeper: three spots to choose from, over the number (Dec 25 2026) */
 .pkboxes.picks label{font-size:1rem}
 .pkpick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pkpick.four{grid-template-columns:repeat(4,1fr);gap:6px}
+.pkpick.four .pkway{padding:0 2px;font-size:.96rem}
 .pkway{min-height:48px;border-radius:12px;border:2px solid var(--light,#B9D3EE);background:transparent;color:#fff;font:800 1.02rem var(--ui,sans-serif)}
 .pkway[aria-pressed=true]{background:var(--amber,#F2B33D);border-color:var(--amber,#F2B33D);color:#081B45}
 .pkway:focus-visible{outline:3px solid rgba(242,179,61,.6);outline-offset:2px}

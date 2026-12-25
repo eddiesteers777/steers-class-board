@@ -12,6 +12,7 @@ import { LANE, TRACK_M } from "./parkMore.js?v=5";
 import * as H from "./parkShapes.js?v=3";
 import { serve, stripe } from "./parkShots.js?v=2";   // Thread the Serve and Stripe Pass
 import { fast, keeper, paper } from "./parkRuns.js?v=3";   // Fast Break and Read the Keeper, and the paper every graph here is drawn on
+import { bounce, coach } from "./parkMeasure.js?v=1";   // Bounce Test and Coach's Map
 const AMB = "#F2B33D", SKY = "#9BD6FF", WHITE = "#FFFFFF", RED = "#E2584C", TAPE = "#2F7FD6", PAINT = "#E9A92F", INK = "#0E2756", clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, num = (v) => (v < 0 ? "−" + -v : String(v));
 const LIGHT = LANE - 0.62, last = (l) => l[l.length - 1];
 
@@ -21,7 +22,7 @@ export function chartOf(t, o = {}) {
     if (t.graph) { const [[a, b], [c, d]] = shown; l.push('<path d="M' + X(a) + " " + V(b) + "L" + X(c) + " " + V(d) + '" stroke="#2B5BA8" stroke-width="4" fill="none"/>'); } if (o.truth) l.push(seg(o.truth, T, "#2B5BA8", 7)); if (o.mine) l.push(seg(o.mine, Math.min(T, o.at == null ? T : o.at), "#E08A00", 3.4));
     shown.forEach(([x, y]) => l.push('<circle cx="' + X(x) + '" cy="' + V(y) + '" r="5" fill="#2B5BA8" stroke="#fff" stroke-width="1.6"/>')); return svg();
 }
-export const tableOf = (t) => [[(t.heads || ["Seconds"])[0], ...t.table.map((p) => p[0])], [(t.heads || ["", "Meters"])[1], ...t.table.map((p) => p[1])]];
+export const tableOf = (t) => t.rows || [[(t.heads || ["Seconds"])[0], ...t.table.map((p) => p[0])], [(t.heads || ["", "Meters"])[1], ...t.table.map((p) => p[1])]];
 
 function pace(c) {
     const at = (r, x) => r[0] * x + r[1], on = (d) => [clamp(d, -1.3, TRACK_M + 0.9), LIGHT], photo = ([x, d]) => x + " s: " + d + " m";
@@ -66,4 +67,4 @@ function key(c) {
     }
     return { set, act, ticks() {} };
 }
-export const SHOWS = { pace, key, serve, stripe, fast, keeper };
+export const SHOWS = { pace, key, serve, stripe, fast, keeper, bounce, coach };
