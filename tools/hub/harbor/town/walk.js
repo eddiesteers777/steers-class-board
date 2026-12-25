@@ -7,7 +7,7 @@ import { stop as stopOf } from "../../../../js/hallStops.js?v=13";
 import { makeStage } from "../../../../js/stage3d.js?v=2";
 import { makeDoors } from "../../../../js/hallDoors.js?v=12";
 import { lookOf } from "../../../../js/hubLook.js?v=4";
-import { openTown } from "../../../../js/town3d.js?v=9";
+import { openTown } from "../../../../js/town3d.js?v=10";
 const $ = (id) => document.getElementById(id), bar = (k, t) => { $("bar").style.setProperty("--k", k + "%"); if (t) $("told").textContent = t; };
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches; $("calm").checked = still;
 const breathe = () => new Promise((ok) => setTimeout(ok, 0));
