@@ -5,7 +5,7 @@
 
    Nothing here saves or fetches: it tells the hub's page, and the Arcade's one save carries it.
    From the hub:  { t: "begin", g, home: "my games" when it was opened from game work, hand: answers in a round (10; 5 for game work), need: right answers left to finish it (0: none; that one is handed in at once), key, nm, lk, now, old, cl, sets, race: { at: ms until the start, sd: the race's own number, the same for everyone in it, nms: who is in it } | null }, { t: "rivals", list: [{ nm, v, h, l, lk, b, out (they left), fin (my score, when the room already has one) }] }
-   To the hub:    { t: "ready" }, { t: "round", r } ten answers (five for game work) (js/climbCore.js climbRound's shape, with bt: the best score), { t: "live", v, h, l } somewhere new,
+   To the hub:    { t: "ready" }, { t: "round", r } ten answers (five for game work) (js/climbCore.js climbRound's shape, with bt: the best score), { t: "tick", q } the answers since the last round, after each one (for the game work bar), { t: "live", v, h, l } somewhere new,
                   { t: "done", v, q } a race is over (q: 1 or 0 for each answer; a game of turns adds b: all my moves, fo: their score, early: 1), { t: "leave", v, q }
 ========================================== */
 import { SOLO, isSolo } from "./soloGames.js?v=31";
@@ -53,7 +53,7 @@ async function begin(o) {
         /* A game of turns against a classmate (js/tablePlay.js): who is at the table, "I moved", and "it is over, show who won". */
         names: (race && race.nms) || [], live() { if (G === me && me.game && race && !me.told) say(Object.assign({ t: "live" }, now())); }, finish() { if (G === me && race) finish(me); },
         /** An answer went in. Returns the question to put in its place next time: the same standard with new numbers. */
-        answered(i, ok, bp) { if (bp && !bp.first) return null; if (i >= Q.qs.length) { const x = X && X.mark(i - Q.qs.length, ok, day()); me.all.push(ok ? 1 : 0); if (x) me.log.push(x); return null; } const x = built ? [built.std[i], bp.lv, ok ? 1 : 0] : Q.mark(i, ok, day()); me.all.push(ok ? 1 : 0); if (x) { me.log.push(x); const there = o.need > 0 && !me.there && me.all.filter(Boolean).length >= o.need; if (there) me.there = true; if (there || me.log.length >= (o.hand === 5 ? 5 : 10)) setTimeout(round, 0); } const q = Q.next(i); return q ? R.show(R.hide(q, i, form(q)), i) : null; },
+        answered(i, ok, bp) { if (bp && !bp.first) return null; if (i >= Q.qs.length) { const x = X && X.mark(i - Q.qs.length, ok, day()); me.all.push(ok ? 1 : 0); if (x) me.log.push(x); return null; } const x = built ? [built.std[i], bp.lv, ok ? 1 : 0] : Q.mark(i, ok, day()); me.all.push(ok ? 1 : 0); if (x) { me.log.push(x); const there = o.need > 0 && !me.there && me.all.filter(Boolean).length >= o.need; if (there) me.there = true; if (there || me.log.length >= (o.hand === 5 ? 5 : 10)) setTimeout(round, 0); else if (!race) say({ t: "tick", q: me.log }); } const q = Q.next(i); return q ? R.show(R.hide(q, i, form(q)), i) : null; },
         leave: () => out() };
     me.round = round; me.take = take; me.news = news; me.rivals = (l) => { rivals = (Array.isArray(l) ? l : []).slice(0, 8); news(); };
     const out = () => { if (G !== me) return; if (me.game) round(); const x = me.game ? now() : { v: 0 }; say(Object.assign({ t: "leave", v: Math.round(x.v), q: me.all }, def.turns ? { b: x.b, fo: x.over ? x.fo : 100 } : {})); shut(); };

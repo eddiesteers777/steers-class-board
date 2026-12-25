@@ -1,6 +1,6 @@
 # Game work: assign a standard, and the games that fit it
 
-**Step 1 is live (Dec 25 2026, PR #416).** The mock-up it was approved from: open `page.html`, or make one file with `node build.mjs OUT.html`.
+**Steps 1 and 2 are live (Dec 25 2026, PRs #416 and #417).** The mock-up it was approved from: open `page.html`, or make one file with `node build.mjs OUT.html`.
 
 Eddie: "I want an easy way to assign students work and sometimes they can play the game of their choice while doing it. Some games though are to specific standards but some can be any standards. Can you build a super premium user friendly dashboard ... Think practically on how I would execute this bc I would want them wondering around the world trying to find which games they can play and can't."
 Read as: he does **not** want them wandering.
@@ -35,8 +35,8 @@ After Give, the same page shows who is done, who is working and in what, who has
 
 ## One set of rules for the whole city
 - **One card** in the lobby opens the game itself. Nobody has to walk anywhere.
-- **Two signs**, the same in the hall, the board game room, the park and the fair: *Counts today* and *Opens when you finish*.
-- **One counter**, the same corner of every game.
+- **Two signs** (built as one: see Step 2 as built), the same in the hall, the board game room, the park and the fair: *Counts today* and *Opens when you finish*.
+- **One counter**, the same corner of every game (built as one slim bar across the top: see Step 2 as built).
 - **One picture and one name** for each game, on his page and theirs.
 - **An assigned game opens even if its door is closed.** Bank Shot can be given while the fair stays shut.
 - Practice only: never in the gradebook, never taken away, no clock added.
@@ -57,6 +57,16 @@ After Give, the same page shows who is done, who is working and in what, who has
 - **School hours still hold.** Outside them there is no card, and the lobby says when it opens.
 - **The dashboard asks the server every 30 seconds** for the class on the screen, only while the page is showing and that class has game work.
 - Code: js/gameWork.js (the list and the rules, shared), functions-hub/games.js, js/gameWorkPage.js, js/gameWorkCard.js, the game work parts of js/hub.js, hubArcade.js, lobbyPage.js. Sample: gamework.html?demo and hub.html?demo&seen&gamework=8.16.
+
+## Step 2 as built (Dec 25 2026)
+- **One bar over every game that counts:** the standard, its name and "6 of 10 right", across the very top, with the game starting under it. The plan said the same corner of every game; no corner is free in all 22 (names and coins, sound and Leave, and on a phone the answers).
+- **It counts as they answer.** What isn't handed in yet is in it. The Climb, Spot the Slip and Depth Finder save when a round ends, so at the goal the bar says "Finish this round to save it", and "You did it" comes with the save. No bar in a race, in a game that doesn't count, or without game work. It only ever names the standard the open game is asking: if the standard changes in the middle of a game, or they play again on the usual mix after they finish, there is no bar.
+- **One sign, "Counts today"**, not two: over the machines, the board game tables, the park's stands and Bank Shot's place at the fair, on the Arcade page's cards, and on the panel with their count. The second sign, "Opens when you finish", belongs on the doors, where step 1 put it: while everything else waits nobody can walk among the machines, so no machine ever needs it. The signs go when they finish, and follow a change or a take back.
+- **The Game list** has "Counts today, 3 of 10 right" first, with every game that counts in it, wherever it stands or if its door is closed.
+- **The pet leads to a game that counts** and carries the count. An assignment that is due stays in Do next under it.
+- **The Remote:** a Game work part on the Student hub card: the standard, how many are done, who to check in with, who hasn't started, and a button to the dashboard on that class. With none given, the button says Give game work.
+- **What it costs:** one read more each time the Remote's card refreshes (every 30 seconds while it is open), and only for a class that has game work. Students' pages read and save nothing more than in step 1. The 3D sign is one draw for a whole room, made only for a student with game work to finish.
+- Code: js/gameWorkBar.js, js/countSign.js, the game work parts of js/hubArcade.js, hallPage.js, hallWords.js, hall3d.js, fairPage.js, fair3d.js, hubRemote.js, functions-hub/games.js (brief) and hub.js (tHub).
 
 ## How step 1 fits what is there
 - Kept in the teacher's hub record beside the assigned dive (`hubTeach/{uid}`), through the hub server. **No rules change, no new problem store, no change to the week file.**

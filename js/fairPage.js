@@ -10,7 +10,7 @@
    makeFair(o) -> { close(), busy, root }
    o: { nm, per, cls, lk() their character, left(why), arrive: true to come in on the zip line, flat: true to open as the map and the list,
         over: the crossing that is on while this page is made (js/crossing.js), or nothing,
-        game(place): what is played there, or null: { t, d, state: "ready" | "none" | "wait" | "err", play(done(xp)) } (js/hubArcade.js fair). Left out: nothing is }
+        game(place): what is played there, or null: { t, d, counts (it counts for their game work: "3 of 10 right"; or ""), state: "ready" | "none" | "wait" | "err", play(done(xp)) } (js/hubArcade.js fair). Left out: nothing is }
    left why: "" they left, "zip" they rode home to town. Called once, when the page is already gone. close(): it goes without that. busy: they are on the zip line, wait a moment.
    With less motion there is no ride: they stand where the line lets you off, and the way home is at once.
 ========================================== */
@@ -21,7 +21,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const ICON = { x: '<path d="M6 6l12 12M18 6 6 18"/>', map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>', out: '<path d="M14 4h5v16h-5M4 12h10M10 8l4 4-4 4"/>', zip: '<path d="M2 5l20 5M12 7.5V10M12 10l-3.5 5M12 10l3.5 5M7.5 15h9v3h-9z"/>', skip: '<path d="M5 5l8 7-8 7zM13 5l8 7-8 7z"/>', walk: '<circle cx="13" cy="4.5" r="1.7"/><path d="m9 21 2.5-6.5L9 12l1-4.5 4 1 1.5 3 3 1M14 15l2.5 6M10 7.5 7 9.5l-.5 3"/>' };
 const icon = (k) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "fw-i"); s.innerHTML = ICON[k]; return s; };
-const SHUT = "Not open yet", OPEN = "Open to play", SEEN = "anchorboard-fair-seen", REST = "anchor-3d-fair", REST_MS = 3 * 864e5, LONG = 14000;   // REST: the 3D ran slowly here, so the map opens first for three days. LONG: the 3D is taking a while, so there is a way round it
+const SHUT = "Not open yet", OPEN = "Open to play", COUNTS = "Counts today", SEEN = "anchorboard-fair-seen", REST = "anchor-3d-fair", REST_MS = 3 * 864e5, LONG = 14000;   // REST: the 3D ran slowly here, so the map opens first for three days. LONG: the 3D is taking a while, so there is a way round it
 /** What of the island the map shows: [west, north, how wide, how tall], in the fair's own units. */
 const VIEW = [-1770, -1330, 3540, 3100];
 
@@ -71,7 +71,7 @@ export function makeFair(o) {
     let note = null;
     /** What is played at a place: null when nothing is. Its words, for a place whose game isn't ready. */
     const gameAt = (p) => (p && p.kind === "game" && o.game ? o.game(p.id) : null), notYet = (g) => (g.state === "wait" ? ["Checking what your class is learning", "One moment"] : g.state === "err" ? [g.t + " didn't load. It tries again in a minute.", SHUT] : [g.t + " opens when your class gets to its math.", SHUT]);
-    const openNow = () => { const l = []; PLACES.forEach((p) => { const g = gameAt(p), yes = !!g && g.state === "ready", b = rows.get(p.id), e = b && b.querySelector("em"); if (e) { e.textContent = yes ? OPEN : g && g.state === "wait" ? "Checking…" : SHUT; e.classList.toggle("yes", yes); } if (yes) l.push(p.t); }); return l; };
+    const openNow = () => { const l = []; PLACES.forEach((p) => { const g = gameAt(p), yes = !!g && g.state === "ready", b = rows.get(p.id), e = b && b.querySelector("em"); if (e) { e.textContent = yes ? (g.counts ? COUNTS : OPEN) : g && g.state === "wait" ? "Checking…" : SHUT; e.classList.toggle("yes", yes); } if (yes) l.push(p.t); }); return l; };
     /** The line over the list, and the word on each row. While a game is still being asked about it says so, and looks again until it knows. */
     function sum() {
         const ready = openNow(), gs = PLACES.map(gameAt), of = (k) => gs.find((g) => g && g.state === k), asks = of("wait"), bad = of("err");
@@ -83,7 +83,7 @@ export function makeFair(o) {
     function close() { if (flat || !shown) return; shown = false; bMap.setAttribute("aria-expanded", "false"); if (P) P.over(false); show(panel, false); tidy(); rest(); }
     /** With no 3D: a place's line under the map, and its game's button. */
     function tell(p) {
-        const g = gameAt(p), yes = !!g && g.state === "ready", w = g && !yes ? notYet(g) : null; note.replaceChildren(el("b", null, p.t), document.createTextNode(" " + (yes ? g.d : w ? w[0] + (/[.]$/.test(w[0]) ? "" : ".") : p.d) + " "), ...(yes ? [] : [el("em", null, w ? w[1] : SHUT)]));
+        const g = gameAt(p), yes = !!g && g.state === "ready", w = g && !yes ? notYet(g) : null; note.replaceChildren(el("b", null, p.t), document.createTextNode(" " + (yes ? (g.counts ? COUNTS + ", " + g.counts + ". " : "") + g.d : w ? w[0] + (/[.]$/.test(w[0]) ? "" : ".") : p.d) + " "), ...(yes ? [] : [el("em", null, w ? w[1] : SHUT)]));
         playB.hidden = !yes; if (yes) { playB.replaceChildren(el("span", null, "Play " + g.t)); playB.scrollIntoView({ block: "nearest" }); note.scrollIntoView({ block: "nearest" }); } openNow(); if (g && (g.state === "wait" || g.state === "err")) lookAgain(() => { if (flat && picked === p.id) tell(p); });
     }
     /** What a class is learning is on its way: look again in a second. */
@@ -99,9 +99,11 @@ export function makeFair(o) {
     /* ---------- what floats over the picture ---------- */
     /** What they are standing at, once they are there: walking past a place on the way to another says nothing. */
     const there = () => (spot && !(P && P.going && target && target !== spot.id) ? spot : null);
+    const tag = () => { if (P) P.counts(PLACES.filter((p) => { const g = gameAt(p); return g && g.counts && g.state === "ready"; }).map((p) => p.id)); };
     function tidy() {
-        const s = !shown && !riding && P && !flat ? there() : null, zip = !!s && s.kind === "zip", g = s && !zip ? gameAt(s) : null, yes = !!g && g.state === "ready", k = s ? s.id + (g ? " " + g.state : "") : ""; root.classList.toggle("riding", !!riding); root.classList.toggle("paneled", shown); bSkip.hidden = !riding; bMap.hidden = !!riding || flat || !P; bZip.hidden = !!riding; bLeave.hidden = riding === "out";
-        if (s && carded !== k) { if (zip) pw.replaceChildren(el("b", null, "Ride the zip line"), el("span", null, "Back to town")); else if (yes) pw.replaceChildren(el("b", null, "Play " + g.t), el("span", null, g.d)); else { const w = g ? notYet(g) : [s.d, SHUT]; card.replaceChildren(el("b", null, s.t), el("p", null, w[0]), el("em", null, w[1])); } (zip || yes ? prompt : card).style.setProperty("--c", s.c); say(zip ? "Ride the zip line back to town. Press E." : yes ? s.t + ". " + g.d + " Press E to play " + g.t + "." : s.t + ". " + card.querySelector("p").textContent + " " + card.querySelector("em").textContent + "."); }
+        tag();
+        const s = !shown && !riding && P && !flat ? there() : null, zip = !!s && s.kind === "zip", g = s && !zip ? gameAt(s) : null, yes = !!g && g.state === "ready", k = s ? s.id + (g ? " " + g.state + g.counts : "") : ""; root.classList.toggle("riding", !!riding); root.classList.toggle("paneled", shown); bSkip.hidden = !riding; bMap.hidden = !!riding || flat || !P; bZip.hidden = !!riding; bLeave.hidden = riding === "out";
+        if (s && carded !== k) { if (zip) pw.replaceChildren(el("b", null, "Ride the zip line"), el("span", null, "Back to town")); else if (yes) pw.replaceChildren(el("b", null, "Play " + g.t), el("span", null, g.counts ? COUNTS + ", " + g.counts : g.d)); else { const w = g ? notYet(g) : [s.d, SHUT]; card.replaceChildren(el("b", null, s.t), el("p", null, w[0]), el("em", null, w[1])); } (zip || yes ? prompt : card).style.setProperty("--c", s.c); say(zip ? "Ride the zip line back to town. Press E." : yes ? s.t + ". " + (g.counts ? COUNTS + ", " + g.counts + ". " : "") + g.d + " Press E to play " + g.t + "." : s.t + ". " + card.querySelector("p").textContent + " " + card.querySelector("em").textContent + "."); }
         carded = k; show(prompt, zip || yes); show(card, !!s && !zip && !yes); if (g && (g.state === "wait" || g.state === "err")) lookAgain(tidy);
     }
     function use() { if (shown || riding || !P) return; const s = there(); if (s && s.kind === "zip") zipHome(); else if (s && play(s)) return; else if (s) { card.classList.remove("nod"); void card.offsetWidth; card.classList.add("nod"); say(s.t + ". " + SHUT + "."); } }
@@ -144,7 +146,7 @@ export function makeFair(o) {
     const waiting = (words, more) => { const c = el("div", "fw-waitc"); c.setAttribute("role", "status"); c.append(el("i", "fw-spin"), el("p", null, words)); if (more) c.append(more); wait.replaceChildren(c); wait.hidden = false; root.classList.remove("ready"); };
     let voyage = o.over || null; const ashoreNow = () => { const c = voyage; voyage = null; if (c) c.end(); };   // the crossing's picture goes when there is something to see here
     const rested = () => { try { const t = +localStorage.getItem(REST); return t > 0 && Date.now() - t < REST_MS; } catch { return false; } }, webgl = () => { try { return !!window.WebGL2RenderingContext; } catch { return false; } };
-    const load3d = () => import("./fair3d.js?v=7").catch(() => null);
+    const load3d = () => import("./fair3d.js?v=8").catch(() => null);
     /** From the map back to the 3D (it was slow here last time, or it stopped). */
     async function walkAgain() { const m = await load3d(); if (dead || !flat) return; if (!m) { flash("The 3D didn't load. Check the wifi and try again."); return; } again = true; flat = shown = false; fails = 0; picked = ""; root.classList.remove("flat"); show(panel, false); try { localStorage.removeItem(REST); } catch { /* fine */ } start(m); }
     async function open() {

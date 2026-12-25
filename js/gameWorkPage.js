@@ -30,7 +30,7 @@ export async function mountGameWork(opts = {}) {
     const demo = DEMO ? await import("./gameWorkDemo.js?v=1") : null, weeks = demo ? null : await import("../data/weeks.js?v=64"), PER = opts.periods || (demo ? demo.PERIODS : weeks.PERIODS), CLS = Object.fromEntries(PER);
     const listOf = (c) => (STANDARDS[c] && STANDARDS[c].standards) || [], nameOf = (c) => { const w = ((weeks && weeks.WEEKS) || []).find((x) => x.classes && x.classes[c] && x.classes[c].label); return (w && String(w.classes[c].label).slice(0, 40)) || (STANDARDS[c] || {}).label || ""; };
     const games = (std) => { const g = gamesFor(std); return g.made.concat(g.any); }, last = keep();
-    const S = { per: PER.some((x) => x[0] === sharedPeriod("")) ? sharedPeriod("") : PER[0][0], all: null, at: 0, skew: 0, hrs: null, marks: {}, err: "", busy: "", sure: "", oops: "", f: null };
+    const want = new URLSearchParams(location.search).get("per"), S = { per: PER.some((x) => x[0] === want) ? want /* from the Remote */ : PER.some((x) => x[0] === sharedPeriod("")) ? sharedPeriod("") : PER[0][0], all: null, at: 0, skew: 0, hrs: null, marks: {}, err: "", busy: "", sure: "", oops: "", f: null };
     const form = (o) => Object.assign({ std: "", mode: "choice", off: new Set(), one: "", n: GOALS.includes(last.n) ? last.n : 15, lk: last.lk !== false, also: new Set(), list: false, q: "", edit: false, again: false }, o);
     const of = (p) => (S.all && S.all[p]) || { w: null, kids: [] }, doneIn = (p) => { const { w, kids } = of(p); return w ? kids.filter((k) => isDone(w, k.r)).length : 0; };
     /** The standards marked on the Standards page for this class: Teaching, then Reteach, then the ones taught last. Only ones a game can ask. */

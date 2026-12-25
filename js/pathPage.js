@@ -24,7 +24,7 @@ import * as Q from "./pathStop.js?v=1";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { readNum } from "./climbCore.js?v=2";
 import { topicOf } from "./findCore.js?v=2";
-import { math } from "./hubClimb.js?v=28";
+import { math } from "./hubClimb.js?v=29";
 import { mapFor } from "./pathMap.js?v=4";
 import { catOf } from "./readiness.js?v=1";
 

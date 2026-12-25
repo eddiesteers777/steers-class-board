@@ -51,7 +51,7 @@ export function makeClimb(ctx) {
         const g = G = { step: "load" }; Cel.play("tap"); ctx.redraw();
         try { bank = bank || await import("./freshAll.js?v=4"); } catch (e) { if (G === g) { G.step = "fail"; ctx.redraw(); } return; }
         if (G !== g) return;   // they left while it loaded
-        const stds = ctx.stds() || {}, m = ls.get(MEM), seed = Math.floor(Math.random() * 2147483646) + 1;
+        const stds = ctx.stds(true) || {}, m = ls.get(MEM), seed = Math.floor(Math.random() * 2147483646) + 1;
         const c = C.newClimb({ now: stds.now, old: stds.old, cl: ctx.cl(), miss: m && Array.isArray(m.miss) ? m.miss : [], seed, bank });
         G = c && c.item ? { step: "play", c, typed: "", pick: "", st: "ask", ft0: ctx.ft() } : { step: "fail", none: true };
         ctx.redraw(); window.scrollTo(0, 0);
@@ -65,7 +65,7 @@ export function makeClimb(ctx) {
     const ready = () => (G.c.item.how.typed ? !!C.readNum(G.typed) : !!G.pick);
     function check() {
         if (!G || G.step !== "play" || G.st !== "ask" || !ready()) return;
-        G.c = C.climbAnswer(G.c, G.c.item.how.typed ? G.typed : G.pick, today()); G.st = "shown";
+        G.c = C.climbAnswer(G.c, G.c.item.how.typed ? G.typed : G.pick, today()); G.st = "shown"; if (ctx.tick) ctx.tick(C.climbRound(G.c));
         const L = G.c.last; Cel.play(L.ok ? (L.up || L.top ? "win" : "in") : "miss"); paint();
         const b = R.querySelector(".cl-buddy"); if (b && L.ok) { try { Buddy.animate(b, { move: L.up || L.top ? "dance" : "cheer" }); } catch (e) { /* ok */ } }
         const m = R.querySelector(".cl-msg"); if (m && window.innerWidth < 900) m.scrollIntoView({ block: "nearest", behavior: "smooth" });

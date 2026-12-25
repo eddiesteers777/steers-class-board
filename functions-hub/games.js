@@ -7,6 +7,7 @@
    workOf(teach, per)          what a period has, or null.        shown(work)   the same for a student's page: no more than it needs.
    given(teach, d, id, t)      a teacher's change made safe: { data } the new hubTeach document, or { bad: why }.
    classList(work, names, doc, K) one line for each student on the list.
+   brief(work, kids)           the same class in a few numbers, for the Remote (hub.js op tHub): { s, n, lk, g (how many games), of, done, not: [no try yet], help: [names to check on] }.
 ========================================== */
 import * as G from "./shared/gameWork.js";
 export { counts, addDone, okId } from "./shared/gameWork.js";
@@ -28,3 +29,4 @@ export function given(teach, d, id, t) {
     return { data: Object.assign({}, teach || {}, { gw: all }) };
 }
 export const classList = (w, names, doc, K) => names.map((nm) => { const x = G.cleanDone((K.kidIn(doc && doc.kids, nm) || {}).gw, w); return { nm, r: x.r, n: x.n, g: x.g, at: x.at }; });
+export const brief = (w, kids) => (w ? { s: w.s, n: w.n, lk: w.lk, g: w.gs.length, of: kids.length, done: kids.filter((k) => G.isDone(w, k.r)).length, not: kids.filter((k) => !k.n).map((k) => k.nm), help: kids.filter((k) => G.needsHelp(w, k)).map((k) => k.nm) } : null);
