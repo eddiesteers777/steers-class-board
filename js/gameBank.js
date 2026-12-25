@@ -12,7 +12,7 @@
    bankFor(now, old)       loads what those standards need -> { templatesFor, build, template, isPic }, the shape of js/freshAll.js
    withBank(fresh, items)  the same, from what is already loaded (pure: tools/hub/game-bank.test.mjs)
 ========================================== */
-import { fromBank } from "./pathStop.js?v=1";
+import { fromBank } from "./pathStop.js?v=2";
 
 export const ROOM = { q: 300, ch: 120 };   // the most letters in a question, and in one choice
 const FILES = [["7.", () => import("../data/stdbank/g7.js?v=6")], ["8.", () => import("../data/stdbank/g8.js?v=6")], ["Alg I.", () => import("../data/stdbank/alg1.js?v=6")]];

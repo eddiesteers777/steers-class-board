@@ -8,7 +8,7 @@
    makeClimb(ctx) -> { card(stds), open(), words(best), view(), active(), busy(), stop() }
    ctx: { key, lk(), cl() (their record, waiting rounds included), ft(), stds(), add(run), xpFor(rights), redraw() }
 ========================================== */
-import * as C from "./climbCore.js?v=2";
+import * as C from "./climbCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { mathText } from "./vaultCore.js?v=80";

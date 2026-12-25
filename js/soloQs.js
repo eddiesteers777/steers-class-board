@@ -4,7 +4,7 @@
    own level on each (js/climbCore.js: two right in a row moves up, two misses eases down). Shaped like Live Arena's: { q, a, al, ch, f, c }.
    A set the teacher typed or picked can be handed in instead (sets): those questions are asked as they are.
 ========================================== */
-import { climbStep, cleanCl, answerKind, okStd } from "./climbCore.js?v=2";
+import { climbStep, cleanCl, answerKind, okStd } from "./climbCore.js?v=3";
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const money = (t) => String(t == null ? "" : t).replace(/§/g, "$");

@@ -14,7 +14,7 @@
    mountPark(U, m) -> { el, state(), view(), stop() }. U and m: js/soloPage.js. Nothing here saves to the network: S is kept on this Chromebook (U.store), and U.answered() hands each first
    try to the Arcade, whose one save carries it.
 ========================================== */
-import * as R from "./parkMath.js?v=14";
+import * as R from "./parkMath.js?v=15";
 import { typedMore } from "./parkMore.js?v=5";
 import { typedAim } from "./parkAim.js?v=2";
 import { typedRead } from "./parkRead.js?v=3";

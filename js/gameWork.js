@@ -10,7 +10,7 @@
    A student's part of it: { id, r: right answers, n: tries, g: the last game, at: the last save }. It only goes up.
    Practice: nothing here is a grade, and nothing reads it for one.
 ========================================== */
-import { DIVE_STDS, BANK_STDS } from "./diveStds.js?v=1";
+import { DIVE_STDS, BANK_STDS } from "./diveStds.js?v=2";
 
 const G = (g, l) => l.split(" ").map((n) => g + n);
 /** Standards with fresh questions (js/freshAll.js). */

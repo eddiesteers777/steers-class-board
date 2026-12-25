@@ -71,7 +71,7 @@ function gameEl(head, p, r) {
     const { el } = api, w = r.gw, xs = r.gwx || []; if (w === undefined) return; const say = (t) => body.appendChild(el("p", "shp", /[.]$/.test(t) ? t : t + ".")), go = el("a", "shbtn", w || xs.length ? "Open Game work" : "Give game work"); go.href = "gamework.html?per=" + encodeURIComponent(p); go.dataset.k = "gw";
     head("Game work", !w ? (xs.length ? "A few have their own" : "None right now") : w.of ? w.done + " of " + w.of + " done" : "");
     if (w) {
-        if (!topic) import("./gameWorkCard.js?v=1").then((m) => { topic = m.topic; drawn = ""; draw(); }).catch(() => { /* the code says it too */ });
+        if (!topic) import("./gameWorkCard.js?v=2").then((m) => { topic = m.topic; drawn = ""; draw(); }).catch(() => { /* the code says it too */ });
         const l = el("p", "shgw"), t = topic && topic(w.s); l.append(el("b", null, w.s), ...(t && t !== w.s ? [document.createTextNode(" " + t)] : [])); body.appendChild(l); if (w.of) { const bar = el("div", "shbar"), i = el("i"); i.style.width = Math.round((w.done / w.of) * 100) + "%"; bar.appendChild(i); body.appendChild(bar); }
         say(w.n + " right in " + (w.g === 1 ? "one game" : "any of " + w.g + " games") + (w.lk ? ". Everything else waits until they finish." : ".")); if (w.help.length) say("Check in with " + some(w.help)).classList.add("shcheck");
         if (!w.of) say(xs.length ? "Everyone in this class has their own." : "No class list for this period yet."); else if (w.done === w.of) say("Everyone is done."); else if (w.not.length && w.not.length < w.of) say("Not started: " + some(w.not)); else if (w.not.length) say("Nobody has started yet.");

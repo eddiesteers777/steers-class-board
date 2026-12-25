@@ -35,16 +35,16 @@
           aim(board) -> { s: standard, t: its topic, need: right answers still to go } or null, on(board, standard or "") (which
           questions the board has now), tick(run) (the answers not handed in yet), cl() (their record by standard), home() }
 ========================================== */
-import * as A from "./arcadeCore.js?v=4";
+import * as A from "./arcadeCore.js?v=5";
 import { rowClear } from "./rowClear.js?v=1";
 import * as AB from "./arcadeBoards.js?v=7";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
-import { GROUPS, shortName } from "./hubBlitz.js?v=13";
-import { math, typeNum, numKeys, typedBox, choiceList, keyFor, today } from "./hubClimb.js?v=29";
-import { climbRight, readNum } from "./climbCore.js?v=2";
-import { makeQs } from "./soloQs.js?v=1";
+import { GROUPS, shortName } from "./hubBlitz.js?v=14";
+import { math, typeNum, numKeys, typedBox, choiceList, keyFor, today } from "./hubClimb.js?v=30";
+import { climbRight, readNum } from "./climbCore.js?v=3";
+import { makeQs } from "./soloQs.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };

@@ -3,7 +3,7 @@
    the class. Read from the period's profiles document (kids[key].cl, js/climbCore.js), which the page already watches.
    Shown apart, like card checks: it never changes a score, group, target, readiness square or grade.
 ========================================== */
-import { cleanCl } from "./climbCore.js?v=2";
+import { cleanCl } from "./climbCore.js?v=3";
 import { shortNames } from "./vaultCore.js?v=80";
 import { kidKey } from "./profileCore.js?v=2";
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

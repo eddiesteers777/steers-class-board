@@ -1,5 +1,5 @@
 /* Game work's sample classes (gamework.html?demo): made-up first names and counts, the same rules as the hub server (js/gameWork.js). Nothing is read or saved. */
-import { cleanWork, gamesFor, FEW } from "./gameWork.js?v=1";
+import { cleanWork, gamesFor, FEW } from "./gameWork.js?v=2";
 export const PERIODS = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
 const m = (s, d) => ({ s, d }), G8 = { "8.14": m("teaching", "2026-12-14"), "8.16": m("teaching", "2026-12-16"), "8.11": m("reteach", "2026-12-10"), "8.9": m("taught", "2026-12-04"), "8.7": m("taught", "2026-11-20") };
 export const MARKS = { "8th": G8, "7th": { "7.4": m("teaching", "2026-12-15"), "7.3": m("reteach", "2026-12-09"), "7.2": m("taught", "2026-12-01"), "7.1": m("taught", "2026-11-17") }, "8th-acc": { "8.12": m("teaching", "2026-12-15"), "Alg I.10": m("teaching", "2026-12-11"), "8.28": m("reteach", "2026-12-08"), "8.27": m("taught", "2026-12-01") } };

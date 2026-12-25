@@ -11,7 +11,7 @@
    A finished stop goes in the Arcade's waiting list as one round { g: "path", q: [[standard, level, 1 or 0], ...] } and is
    saved with everything else in one save. The server (functions-hub/core.js lampsAfter) works out the lamps from that list.
 ========================================== */
-import { answerKind, climbRight } from "./climbCore.js?v=2";
+import { answerKind, climbRight } from "./climbCore.js?v=3";
 
 export const NEED = 3, MOST = 8;
 export const LEVEL = { 1: "Warm-up", 2: "On level", 3: "Stretch" };

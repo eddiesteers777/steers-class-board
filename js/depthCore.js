@@ -21,7 +21,7 @@
    In order: reading what they typed, exact numbers, solving, the ideas, judging, the prompts, a dive, the ocean.
 ========================================== */
 import { stream } from "./freshCore.js?v=2";
-import { readNum, sameNum, answerKind } from "./climbCore.js?v=2";
+import { readNum, sameNum, answerKind } from "./climbCore.js?v=3";
 export const DEPTH = { len: 7, ft: 50, tries: 3, max: 35000, chars: 40, floor: 35876, quick: 0.1 };   // floor: the bottom of the Challenger Deep; quick: the most a fast first try adds
 const EPS = 1e-9, near = (a, b) => Math.abs(a - b) <= EPS * Math.max(Math.abs(a), Math.abs(b), 1e-300);
 

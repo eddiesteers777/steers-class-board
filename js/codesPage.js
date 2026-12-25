@@ -186,7 +186,7 @@ export async function mountCodes(opts = {}) {
     /* ---------- Assign a dive (Dec 22): one standard for this period's Depth Finder ---------- */
     async function loadDive(p = S.period) {
         if (!S.stds) {
-            try { const [{ topicOf }, { DIVE_STDS }] = await Promise.all([import("./findCore.js?v=2"), import("./diveStds.js?v=1")]); S.stds = DIVE_STDS.map((s) => [s, topicOf(s) || s]); } catch (e) { S.stds = null; }
+            try { const [{ topicOf }, { DIVE_STDS }] = await Promise.all([import("./findCore.js?v=2"), import("./diveStds.js?v=2")]); S.stds = DIVE_STDS.map((s) => [s, topicOf(s) || s]); } catch (e) { S.stds = null; }
             draw();
         }
         if (!S.dive[p]) return;

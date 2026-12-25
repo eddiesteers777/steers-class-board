@@ -10,8 +10,8 @@
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import { STANDARDS } from "../data/standards.js?v=68";
-import { GAMES, GOALS, gamesFor, whyNot, fromBank, isDone, needsHelp, FEW, mark } from "./gameWork.js?v=1";
-import { artOf, topic, inOrder } from "./gameWorkCard.js?v=1";
+import { GAMES, GOALS, gamesFor, whyNot, fromBank, isDone, needsHelp, FEW, mark } from "./gameWork.js?v=2";
+import { artOf, topic, inOrder } from "./gameWorkCard.js?v=2";
 
 const $ = (id) => document.getElementById(id), DEMO = new URLSearchParams(location.search).has("demo"), EVERY = 30e3;
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null && k !== "" && k !== false)); return e; };
@@ -29,7 +29,7 @@ const ago = (ms) => (ms < 9e4 ? "just now" : ms < 36e5 ? Math.round(ms / 6e4) + 
 
 export async function mountGameWork(opts = {}) {
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
-    const demo = DEMO ? await import("./gameWorkDemo.js?v=1") : null, weeks = demo ? null : await import("../data/weeks.js?v=64"), PER = opts.periods || (demo ? demo.PERIODS : weeks.PERIODS), CLS = Object.fromEntries(PER);
+    const demo = DEMO ? await import("./gameWorkDemo.js?v=2") : null, weeks = demo ? null : await import("../data/weeks.js?v=64"), PER = opts.periods || (demo ? demo.PERIODS : weeks.PERIODS), CLS = Object.fromEntries(PER);
     const listOf = (c) => (STANDARDS[c] && STANDARDS[c].standards) || [], nameOf = (c) => { const w = ((weeks && weeks.WEEKS) || []).find((x) => x.classes && x.classes[c] && x.classes[c].label); return (w && String(w.classes[c].label).slice(0, 40)) || (STANDARDS[c] || {}).label || ""; };
     const games = (std) => { const g = gamesFor(std); return g.made.concat(g.any); }, last = keep();
     const want = new URLSearchParams(location.search).get("per"), S = { per: PER.some((x) => x[0] === want) ? want /* from the Remote */ : PER.some((x) => x[0] === sharedPeriod("")) ? sharedPeriod("") : PER[0][0], all: null, at: 0, skew: 0, hrs: null, marks: {}, err: "", busy: "", sure: "", oops: "", f: null };
