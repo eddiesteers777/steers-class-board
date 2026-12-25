@@ -9,7 +9,7 @@
      the board are on screen, 0 to 1, or null when they are out of view), stick(x, y) (the walking pad), near (the stop in front of them, or null), info(), end() }
    o: { agenda (js/lobbyCore.js boardOf, or null), shut: { arcade, ferry, ward }, live (words, or ""), todo (words), path (false: this class has no My Path, so a plain wall where the
         ferry's door is, as outside), from (the door they come in by, or ""), pet (js/pets3d.js id, or ""), calm (less motion), gone("lost" | "slow"), rest() (let the page breathe),
-        stepped(stop | null) (something is in front of them now), use(id) (E, or a tap on a door, the desk or the board), petted(), moved() (their first step) }
+        stepped(stop | null) (something is in front of them now), use(id) (E, or a tap on a door, the desk or the board), moved() (their first step) }
    look(where): they are shown something: where is { x, y, z, yaw, pitch, fov, off: [how far the picture sits to the side, down] }. roam(where): they are on foot. Where they stand is
    their own; only the first time, or with now, does it come from where; fov and off always do.
    enter(id): you are at that door looking in, and turn round to where you start.   VIEW: where the picture in the windows is taken from (js/lobbyView.js).
@@ -51,8 +51,8 @@ export async function openLobby(canvas, o) {
     /* ---------- the room ---------- */
     const shell = makeShell({ C, sh, ns, E, path, todo }); await breathe(); const lamps = pickLamps(shell.lights), skin = lobbySkin(T, { lamps, path }); ends.push(() => skin.end());
     const count = (l) => l.reduce((n, g) => n + g.p.length / 3, 0), parts = [...shell.always, ...shell.ferry, ...shell.plain], counts = [count(shell.always), path ? count(shell.ferry) : 0, path ? 0 : count(shell.plain)];
-    const whole = joined(parts), solid = skin.solid(whole); solid.matrixAutoUpdate = false; scene.add(solid); await breathe(); const tiles = skin.floor(joined(shell.floor)); scene.add(tiles);
-    const twins = [], mirror = (m, q = new T.Mesh(m.geometry, m.material)) => { q.scale.y = -1; q.renderOrder = m.renderOrder > 0 ? 0 : -1; if (m.boundingSphere) q.boundingSphere = m.boundingSphere; scene.add(q); twins.push(q); return q; }; mirror(solid, skin.twin(solid, whole.few));
+    const whole = joined(parts), solid = skin.solid(whole), over = skin.part(solid, whole.high); scene.add(solid); scene.add(over); await breathe(); const tiles = skin.floor(joined(shell.floor)); scene.add(tiles);
+    const twins = [], mirror = (m, q = new T.Mesh(m.geometry, m.material)) => { q.scale.y = -1; q.renderOrder = m.renderOrder > 0 ? 0 : -1; if (m.boundingSphere) q.boundingSphere = m.boundingSphere; scene.add(q); twins.push(q); return q; }; mirror(solid, skin.part(solid, whole.few, true)); mirror(over, skin.part(solid, whole.fewHigh, true));
     shell.lit.push(G.place(plate(logo, 80, 80), [0, 306, LOBBY.BACK - 8], G.turned(G.WORLD, [0, 180, 0])));
     function plate(uv, w, h, col = white) { const f = flat(); f.quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0], col, { uv }); return f.done(); }
 
@@ -81,15 +81,15 @@ export async function openLobby(canvas, o) {
     const town = await (async () => { const g = geo(T, townShape()); let m; try { const im = await picture("../art/harbor/lobbyview.webp?v=2"), c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; ends.push(() => t.dispose()); m = new T.MeshBasicMaterial({ map: t, toneMapped: false, side: T.DoubleSide }); } catch (e) { m = new T.MeshBasicMaterial({ color: 0x8fb4de, side: T.DoubleSide }); }   // no picture: a plain evening sky
         const q = new T.Mesh(g, m); q.renderOrder = -5; scene.add(q); mirror(q); ends.push(() => m.dispose()); return q; })(); void town; await breathe();
     const tank = makeTank(T, { hatch: HATCH, calm: !!o.calm }); ends.push(() => tank.end()); for (const m of tank.list) scene.add(m); mirror(tank.list[0]);
-    const only = onlySeen(T, { round: [0, -60], cells: 40 }); only.add(solid); only.add(twins[0]); only.add(glowing); ends.push(() => only.end());
+    const only = onlySeen(T, { round: [0, -60], cells: 40 }); for (const m of [solid, over, twins[0], twins[1], glowing]) only.add(m); ends.push(() => only.end());
     // light for the pet, which is made of the characters' own stuff
     const hemi = scene.children.find((x) => x.isHemisphereLight); hemi.color.setRGB(...rgb("#C9D6F2")); hemi.groundColor.setRGB(...rgb("#C9B79A")); hemi.intensity = 1.25; S.key.color.setRGB(...rgb("#FFE2B8")); S.key.intensity = 1.5; S.key.position.set(120, 620, 260); S.key.target.position.set(0, 0, -100); S.back.intensity = 0.7; scene.environmentIntensity = 0.4;
 
     /* ---------- on foot ---------- */
     const mark = (() => { const g = merge([G.ring([0, 0, 0], G.WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), G.ring([0, 0, 0], G.WORLD, 8, 0.9, C.bl, { nu: 5, nv: 24 })]), m = solo(g); m.visible = false; return m; })(), rayV = new T.Vector3();
     const me = makeWalk({
-        canvas, solid: shell.solid, path, calm: !!o.calm, near: (s) => { if (o.stepped) o.stepped(s); }, tap: (id) => { if (o.use) o.use(id); }, use: (id) => { if (o.use) o.use(id); }, petted: () => { if (o.petted) o.petted(); }, moved: () => { if (o.moved) o.moved(); }, ring(x, z) { mark.visible = x != null; if (x != null) mark.position.set(x, 1.8, z); dirty = true; },
-        ray(x, y) { const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return null; const p = cam.position; rayV.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); return { p: [p.x, p.y, p.z], d: [rayV.x, rayV.y, rayV.z] }; }, pet: (p, d) => crew.hit({ x: p[0], y: p[1], z: p[2] }, { x: d[0], y: d[1], z: d[2] }),
+        canvas, solid: shell.solid, path, calm: !!o.calm, near: (s) => { if (o.stepped) o.stepped(s); }, tap: (id) => { if (o.use) o.use(id); }, use: (id) => { if (o.use) o.use(id); }, petted: () => {}, moved: () => { if (o.moved) o.moved(); }, ring(x, z) { mark.visible = x != null; if (x != null) mark.position.set(x, 1.8, z); dirty = true; },
+        ray(x, y) { const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return null; const p = cam.position; rayV.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); return { p: [p.x, p.y, p.z], d: [rayV.x, rayV.y, rayV.z] }; }, pet: () => Infinity,   // a tap on the pet is a tap on the floor under it: it comes along by itself
     }); ends.push(() => me.end());
     const crew = makeCrew(T, { scene, mats, calm: !!o.calm, land: me.land, home: { x: -90, z: 60 }, C }); ends.push(() => crew.end()); crew.dress({ pet: o.pet || "", sign: "" }); crew.shine(true);
 
@@ -138,9 +138,11 @@ export async function openLobby(canvas, o) {
         t += dt; me.step(dt); if (dead) return;
         if (go) { go.k = Math.min(1, go.k + dt / go.dur); const k = ease(go.k), a = go.from, b = go.to; for (const q in V) V[q] = mix(a[q], b[q], k); if (go.door) doors[go.door].step(dt); if (go.k >= 1) { const f = go.done; go = null; dirty = true; if (f) f(); if (dead) return; } }
         else if (foot) { V.x = P.x; V.z = P.z; V.yaw = P.yaw; V.pitch = P.pitch; V.y = EYE; const e = 1 - Math.exp(-7 * dt); let far = 0; for (const q of ["fov", "ox", "oy"]) { const d = lens[q] - V[q]; V[q] += d * e; far += Math.abs(d) * (q === "fov" ? 1 : 60); } if (far > 0.05) more = true; else Object.assign(V, lens); }
-        aim(); if (mark.visible) { const k = 1 + 0.12 * Math.sin(t * 7); mark.scale.set(k, 1, k); } crew.step(dt, t, V, W / H, !(foot || !go), null, null); tank.tick(t, P, dt); draw(); if (more) { more = false; dirty = true; }
+        aim(); if (mark.visible) { const k = 1 + 0.12 * Math.sin(t * 7); mark.scale.set(k, 1, k); } crew.step(dt, t, V, W / H, !(foot || !go), null, null); tank.tick(t, P, dt); tank.show(level < 3 && inView(GLASS)); draw(); if (more) { more = false; dirty = true; }
     }
     let more = false;
+    /** Is any of the tank's glass in the picture? */
+    const GLASS = [-1, 1].flatMap((s) => [HATCH.y0, HATCH.y1].map((y) => [s * HATCH.w, y, HATCH.z])), viewM = new T.Matrix4(); function inView(pts) { const o = [0, 0, 0, 0, 0]; viewM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const e = viewM.elements; for (const p of pts) { const [x, y, , w] = [0, 1, 2, 3].map((k) => e[k] * p[0] + e[4 + k] * p[1] + e[8 + k] * p[2] + e[12 + k]); o[0] += x < -w; o[1] += x > w; o[2] += y < -w; o[3] += y > w; o[4] += w < 1; } return !o.includes(pts.length); }
     function draw() { dirty = false; drawn = performance.now(); ren.info.reset(); ren.render(scene, cam); }
     /** Where the doors, the desk and the board are in the picture: { id: [left, top, right, bottom] }, each 0 to 1, or null. */
     function spots() {
@@ -154,11 +156,12 @@ export async function openLobby(canvas, o) {
     raf = requestAnimationFrame(frame);
     return { size, look, roam, through, enter, set, spots, end, walk: me, stick: (x, y) => me.stick(x, y), get near() { return me.near; }, get lit() { return skin.lit; }, info: () => ({ draws: ren.info.render.calls, tris: ren.info.render.triangles, slow, lit: skin.lit, counts, at: [V.x, V.z, V.yaw], seen: only.info() }), shot(dt = 0) { step(dt); }, get moving() { return !!go || me.busy; } };
 }
-/** Shapes in one, each point keeping what it is made of. few: the triangles the floor bothers to mirror: not cushions, leaves, sails or anything smaller than a hand is long. */
+/** Shapes in one, each point keeping what it is made of. high: the triangles overhead, a draw of their own, because they are in view when the walls under them are not; i is left with the rest. few, fewHigh: of each, what the
+    floor bothers to mirror: not cushions, leaves, sails or anything smaller than a hand is long. */
 function joined(list) {
-    const g = merge(list.length > 1 ? list : [list[0], { p: new Float32Array(0), n: new Float32Array(0), c: new Float32Array(0), t: new Float32Array(0), i: new Uint32Array(0) }]), k = new Float32Array(g.p.length), few = []; let a = 0, at = 0;
-    for (const q of list) { k.set(q.k, a); a += q.k.length; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let j = 0; j < q.p.length; j++) { const x = q.p[j], d = j % 3; if (x < lo[d]) lo[d] = x; if (x > hi[d]) hi[d] = x; } if (!SOFT.has(q.k[2]) && Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) > 34) for (let j = at; j < at + q.i.length; j++) few.push(g.i[j]); at += q.i.length; }
-    g.k = k; g.few = new Uint32Array(few); return g;
+    const g = merge(list.length > 1 ? list : [list[0], { p: new Float32Array(0), n: new Float32Array(0), c: new Float32Array(0), t: new Float32Array(0), i: new Uint32Array(0) }]), k = new Float32Array(g.p.length), low = [], high = [], few = [], fewHigh = []; let a = 0, at = 0;
+    for (const q of list) { k.set(q.k, a); a += q.k.length; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let j = 0; j < q.p.length; j++) { const x = q.p[j], d = j % 3; if (x < lo[d]) lo[d] = x; if (x > hi[d]) hi[d] = x; } const up = lo[1] > 358 || (hi[1] > 380 && lo[1] > 300 && hi[0] - lo[0] < 60), much = !SOFT.has(q.k[2]) && Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) > 34; for (let j = at; j < at + q.i.length; j++) { (up ? high : low).push(g.i[j]); if (much) (up ? fewHigh : few).push(g.i[j]); } at += q.i.length; }
+    g.k = k; g.i = new Uint32Array(low); g.high = new Uint32Array(high); g.few = new Uint32Array(few); g.fewHigh = new Uint32Array(fewHigh); return g;
 }
 const SOFT = new Set(["leather", "leaf", "wool"].map((k) => Object.keys(KINDS).indexOf(k)));
 /** The six lights whose shine you see in what is polished: the wheel in the middle twice (its two sides), the four lanterns. */

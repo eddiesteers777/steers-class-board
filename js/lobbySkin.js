@@ -7,8 +7,8 @@
    made(kind, shape)      says what a shape is made of (shapes from js/coastSkin.js's makers know how a grain runs)
    FLOOR      where the floor's light is in art/harbor/lobbylight.webp: { x, z (its middle), w, d }. Every other point has its own, in art/harbor/lobbypoints.png, in the order js/lobbyShell.js
               makes them: what is always there, then the ferry's door, then the plain wall a class without My Path has instead.
-   lobbySkin(T, o) -> { solid(shape), floor(shape), twin(mesh), level(k), dress(rest, low), lit, end }. o: { lamps: [[x, y, z, color]] (up to six, for the shine), path }
-     twin: the same thing as the floor mirrors it. level: 0 all of it, 1 no relief and no mirrored room, 2 only color and light. Until dress() is done, or if its pictures never come, it is
+   lobbySkin(T, o) -> { solid(shape), floor(shape), part(mesh, triangles, two), level(k), dress(rest, low), lit, end }. o: { lamps: [[x, y, z, color]] (up to six, for the shine), path }
+     part: some of the same points as a draw of its own; two: as the floor mirrors it. level: 0 all of it, 1 no relief and no mirrored room, 2 only color and light. Until dress() is done, or if its pictures never come, it is
      lit plainly.
 ========================================== */
 import * as M from "./vendor/three.more.min.js?v=1";
@@ -56,7 +56,7 @@ export function lobbySkin(T, o) {
     const shape = (g, own) => { const b = new T.BufferGeometry(); b.setAttribute("position", new T.BufferAttribute(g.p, 3)); b.setAttribute("normal", new T.BufferAttribute(g.n, 3)); b.setAttribute("color", new T.BufferAttribute(g.c, 3)); b.setAttribute("k3", new T.BufferAttribute(g.k, 3)); if (own) { b.setAttribute("e4", new T.BufferAttribute(new Uint8Array((g.p.length / 3) * 4).fill(90), 4, true)); late.push([b, g]); } b.setIndex(new T.BufferAttribute(g.i, 1)); ends.push(() => b.dispose()); return b; };
     const flat = mat({ uniforms: Object.assign({ two: { value: 1 } }, U), vertexShader: VERT, fragmentShader: SOLID }), full = mat({ uniforms: Object.assign({ two: { value: 0 } }, U), vertexShader: VERT, fragmentShader: SOLID });
     const me = {
-        lit: false, solid: (g) => new T.Mesh(shape(g, true), full), floor: (g) => new T.Mesh(shape(g, false), mat({ uniforms: U, vertexShader: VERT.replace("attribute vec4 e4;", "").replace("e=e4;", ""), fragmentShader: FLOORS, transparent: true })), /** few: which of its triangles the floor shows. */ twin(m, few) { const a = m.geometry, b = new T.BufferGeometry(); for (const k in a.attributes) b.setAttribute(k, a.attributes[k]); b.setIndex(new T.BufferAttribute(few || a.index.array.slice(), 1)); ends.push(() => b.dispose()); return new T.Mesh(b, flat); },
+        lit: false, solid: (g) => new T.Mesh(shape(g, true), full), floor: (g) => new T.Mesh(shape(g, false), mat({ uniforms: U, vertexShader: VERT.replace("attribute vec4 e4;", "").replace("e=e4;", ""), fragmentShader: FLOORS, transparent: true })), /** The same points again with triangles of its own. two: as the floor mirrors it. */ part(m, index, two) { const a = m.geometry, b = new T.BufferGeometry(); for (const k in a.attributes) b.setAttribute(k, a.attributes[k]); b.setIndex(new T.BufferAttribute(index, 1)); ends.push(() => b.dispose()); return new T.Mesh(b, two ? flat : full); },
         level(k) { U.lvl.value = k; }, shine(on) { U.shine.value = on ? 1 : 0; }, end() { gone = true; ends.forEach((f) => f()); },
         /** The pictures. counts: how many points [what is always there, the ferry's door, the plain wall] have. low: a slow device, so half as fine. */
         async dress(counts, rest = async () => {}, low = false) {

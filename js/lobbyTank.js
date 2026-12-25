@@ -7,14 +7,15 @@
       art/harbor/lobbyreef.png      numbers, not a picture: the shapes, their colors and their light (read by shapes() here, packed by reef.mjs)
       art/harbor/lobbyreefskin.webp what rock, sand, polyps, brain coral, sponge and soft coral are like close up: six gray tiles
       art/harbor/lobbyfish.webp     the fish from the side, one kind under another (KINDS). The big one is Microsoft's "Barramundi Fish" from the Khronos glTF sample models (CC0 1.0)
-   makeTank(T, { hatch (js/lobbyShell.js HATCH), calm }) -> { list (meshes to add), load(rest, low) -> did it come, level(k), tick(t, P, dt), end() }. P: { x, z }, where the student is.
+   makeTank(T, { hatch (js/lobbyShell.js HATCH), calm }) -> { list (meshes to add), load(rest, low) -> did it come, show(yes), level(k), tick(t, P, dt), end() }. P: { x, z }, where the student is.
 ========================================== */
 import * as M from "./vendor/three.more.min.js?v=1";
 import { picture } from "./coastLight.js?v=4";
+import { onlySeen } from "./onlySeen.js?v=2";
 const F = (v) => Number(v).toFixed(3);
 /** Each kind, in the picture's order: how high its picture is for its length, how it is made (reef.mjs), and who there is of it: how many, how long, how fast, where (see school()). */
 const KINDS = [
-    { id: "clown", h: 0.30, n: 3, long: 15, fast: 0.26, by: [-117, 104, 84], wide: 17, tall: 9, home: true }, { id: "bluetang", h: 0.33, n: 4, long: 25, fast: 0.17 }, { id: "yellowtang", h: 0.40, n: 5, long: 23, fast: 0.15 }, { id: "emperor", h: 0.38, n: 1, long: 33, fast: 0.10 }, { id: "idol", h: 0.50, n: 2, long: 25, fast: 0.12 },
+    { id: "clown", h: 0.30, n: 3, long: 15, fast: 0.26, by: [-134, 108, 62], wide: 19, tall: 8, home: true }, { id: "bluetang", h: 0.33, n: 4, long: 25, fast: 0.17 }, { id: "yellowtang", h: 0.40, n: 5, long: 23, fast: 0.15 }, { id: "emperor", h: 0.38, n: 1, long: 33, fast: 0.10 }, { id: "idol", h: 0.50, n: 2, long: 25, fast: 0.12 },
     { id: "copperband", h: 0.38, n: 2, long: 22, fast: 0.13 }, { id: "chromis", h: 0.25, n: 18, long: 11, fast: 0.2, school: true, up: 0.66 }, { id: "gramma", h: 0.25, n: 3, long: 11, fast: 0.2, low: true }, { id: "anthias", h: 0.25, n: 12, long: 12.5, fast: 0.23, school: true, up: 0.78 }, { id: "big", h: 0.27, n: 1, long: 58, fast: 0.055, far: true },
 ];
 
@@ -87,7 +88,7 @@ gl_FragColor=vec4(film(through(o,p)*1.15),1.);}`;
             else if (q.far) { a = [0.15, q.fast, y0 + 70, w - 74]; b = [0, 50, 24, 1]; } else { a = [(Math.floor(i / 2) + 0.12 * (i % 2)) / q.n + rnd() * 0.05, (Math.floor(i / 2) % 2 ? -1 : 1) * q.fast * (0.9 + 0.2 * rnd()), y0 + (q.low ? 26 + 30 * rnd() : 44 + (H - 84) * rnd()), q.low ? 40 + 30 * rnd() : 70 + rnd() * 70]; b = [(rnd() - 0.5) * (q.low ? 220 : 90), 20 + rnd() * 34, 9 + rnd() * 8, 1]; }
             A.set(a, i * 4); B.set(b, i * 4); } g.setAttribute("a4", new T.InstancedBufferAttribute(A, 4)); g.setAttribute("b4", new T.InstancedBufferAttribute(B, 4));
     }
-    const show = (x, ro = 0) => { x.renderOrder = ro; x.frustumCulled = true; more.push(x); sea.parent.add(x); return x; };
+    const show = (x, ro = 0) => { x.renderOrder = ro; x.visible = shown; more.push(x); sea.parent.add(x); return x; };
     async function load(rest = async () => {}, low = false) {
         const get = (f) => picture("../art/harbor/" + f + "?v=1").catch(() => null), [a, b, c] = await Promise.all([get("lobbyreef.png"), get("lobbyreefskin.webp"), get("lobbyfish.webp")]); if (gone || !a || !b || !c || !sea.parent) return false; await rest();
         const cv = document.createElement("canvas"), read = (im, W, H, ...how) => { cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true }); g.clearRect(0, 0, W, H); g.drawImage(im, ...(how.length ? how : [0, 0])); return g.getImageData(0, 0, W, H).data; }, [reef, ...fish] = shapes(read(a, a.width, a.height)); await rest(); if (gone) return false;
@@ -100,7 +101,7 @@ gl_FragColor=vec4(film(through(o,p)*1.15),1.);}`;
         }
         {
             const g = keep(new T.BufferGeometry()), { m, cols: k } = reef, P = new Float32Array(m * 3), N = new Int8Array(m * 4), C = new Uint8Array(m * 4), L = new Uint8Array(m * 4), E = new Float32Array(m * 3); for (let i = 0; i < m; i++) { P[i * 3] = (k[0][i] - 32768) / 64; P[i * 3 + 1] = (k[1][i] - 32768) / 64; P[i * 3 + 2] = (k[2][i] - 32768) / 64 + z; for (let j = 0; j < 3; j++) { N[i * 4 + j] = k[3 + j][i] - 128; C[i * 4 + j] = k[6 + j][i]; L[i * 4 + j] = k[9 + j][i]; } L[i * 4 + 3] = k[12][i]; E[i * 3] = k[13][i]; E[i * 3 + 1] = calm ? 0 : k[14][i] / 100; }
-            buf(g, "position", P, 3); buf(g, "normal", N, 4, true); buf(g, "color", C, 4, true); buf(g, "l4", L, 4, true); buf(g, "k3", E, 3); g.setIndex(new T.BufferAttribute(m < 65535 ? new Uint16Array(reef.i) : reef.i, 1)); g.computeBoundingSphere(); show(new T.Mesh(g, mat(REEF_V, REEF_F, { side: T.DoubleSide }))); await rest(); if (gone) return false;
+            buf(g, "position", P, 3); buf(g, "normal", N, 4, true); buf(g, "color", C, 4, true); buf(g, "l4", L, 4, true); buf(g, "k3", E, 3); g.setIndex(new T.BufferAttribute(m < 65535 ? new Uint16Array(reef.i) : reef.i, 1)); const x = new T.Mesh(g, mat(REEF_V, REEF_F, { side: T.DoubleSide })), part = onlySeen(T, { line: [1, 0], cells: 24 }); part.add(x); part.on(true); ends.push(() => part.end()); show(x); await rest();   // up close, only the stretch of it in front of you is drawn if (gone) return false;
         }
         fish.forEach((s, j) => { const q = KINDS[j], g = keep(new T.BufferGeometry()), { m, cols: k } = s, P = new Float32Array(m * 3), N = new Int8Array(m * 4), V = new Float32Array(m * 2), E = new Float32Array(m); for (let i = 0; i < m; i++) { for (let e = 0; e < 3; e++) { P[i * 3 + e] = (k[e][i] - 32768) / 1024; N[i * 4 + e] = k[3 + e][i] - 128; } V[i * 2] = k[6][i] / 65535; V[i * 2 + 1] = k[7][i] / 65535; E[i] = k[8][i]; } buf(g, "position", P, 3); buf(g, "normal", N, 4, true); buf(g, "uv", V, 2); buf(g, "s", E, 1); g.setIndex(new T.BufferAttribute(new Uint16Array(s.i), 1)); school(q, g); const x = new T.InstancedMesh(g, mat(FISH_V(q), FISH_F(q, j), { side: T.DoubleSide }), q.n); x.boundingSphere = ball; ends.push(() => x.dispose()); show(x); });
         {   // bubbles from two stones in the sand, and specks adrift
@@ -109,8 +110,8 @@ gl_FragColor=vec4(film(through(o,p)*1.15),1.);}`;
         }
         return true;
     }
-    let near = 0; return {
-        list, more, load, level(k) { U.lvl.value = k; },
+    let near = 0, shown = true; return {
+        list, load, show(on) { if (shown === on) return; shown = on; for (const x of [...list, ...more]) x.visible = on; }, level(k) { U.lvl.value = k; },
         tick(t, P, dt = 0.03) { if (!calm) U.t.value = t; const k = clamp((330 - Math.hypot(P.x * 0.6, P.z - z)) / 150) * (Math.abs(P.x) < w + 40 ? 1 : 0); near += (k - near) * (1 - Math.exp(-dt * 1.2)); U.me.value.x += (Math.max(60 - w, Math.min(w - 60, P.x)) - U.me.value.x) * (1 - Math.exp(-dt * 1.6)); U.me.value.y = near; },
         end() { gone = true; ends.forEach((f) => f()); },
     };

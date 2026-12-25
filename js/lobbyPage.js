@@ -13,6 +13,9 @@
 
    One set of words and buttons. First it shows as a plain page, so nobody waits for the 3D; when the room (js/lobbyRoom.js) is up the same buttons lie
    over its doors. Simple view stays on the plain page, and so does a device that can't do 3D. The room is let go before anything else opens.
+   In the room they are on foot (Dec 24 2026, QUEUE 385; Eddie: "I want the main lobby area that they start in to be walkable"): arrow keys, a drag, a tap on the floor, or the pad on a
+   touch screen. A door, the desk or the board can still be tapped from anywhere, so a class starts just as fast. The buttons over the doors are there for the keyboard and for screen
+   readers; a finger or a mouse goes through them to the room, which knows what was tapped.
 ========================================== */
 import * as Q from "./lobbyCore.js?v=1";
 import * as C3 from "./char3d.js?v=4";
@@ -41,9 +44,12 @@ export function makeLobby(ctx) {
     const note = el("div", "hl-note hl-pop off"), nb = el("b"), ns = el("span"), np = el("p"); note.setAttribute("role", "status"); np.append(nb, ns); note.append(np);
     const week = el("section", "lb-week"), ask = el("section", "lb-ask"), join = btn("lb-go", null, () => { if (!join.disabled) { join.disabled = true; ctx.join().finally(() => { join.disabled = false; }); } }), jt = el("span"), doors = el("nav", "lb-doors"), back = btn("hl-tool lb-back", "Back to the lobby", () => turn("room"));
     week.setAttribute("aria-label", "This week"); doors.setAttribute("aria-label", "Doors"); ask.setAttribute("aria-labelledby", "lb-q"); join.append(icon("go"), jt);
-    scroll.append(week, ask, join, doors); ui.append(top, note, scroll, back); root.append(stage, ui, cover, live);
+    const peek = btn("hl-tool lb-peek", null, () => { roaming = false; whole = false; paint(); if (room && up) place(); }); peek.append(icon("cal"), el("span", null, "Week and doors"));
+    scroll.append(week, ask, join, doors, peek);
+    // on foot: what is in front of them, how to get about, and the walking pad for a finger
+    const prompt = btn("hl-prompt hl-pop off", null, () => { if (near) step(near); }), pw = el("span"), pb = el("b"), ps = el("span"), tip = el("ul", "hl-tip hl-pop off"), pad = el("div", "hl-pad"), nub = el("i"); pw.append(pb, ps); prompt.append(el("kbd", null, "E"), pw); prompt.inert = true; pad.append(nub); pad.setAttribute("aria-hidden", "true"); ui.append(top, note, scroll, back, tip, pad, prompt); root.append(stage, ui, cover, live);
 
-    let now = ctx.now(), today = Q.todayAt(now.ag, now.day), plain = !!mem.get(PLAIN) || !can3d(), room = null, up = false, dead = false, mode = "room", want = "", done = "", touched = 0, making = 0, whole = false, wrong = new Set(), sig = "";
+    let now = ctx.now(), today = Q.todayAt(now.ag, now.day), plain = !!mem.get(PLAIN) || !can3d(), room = null, up = false, dead = false, mode = "room", want = "", done = "", touched = 0, making = 0, whole = false, near = "", roaming = false, began = false, wrong = new Set(), sig = "";
     const less = matchMedia("(prefers-reduced-motion: reduce)"), tall = matchMedia("(max-aspect-ratio:1/1), (max-width:44em)"), ends = [], on = (t, n, f, o) => { t.addEventListener(n, f, o); ends.push(() => t.removeEventListener(n, f, o)); };
     let saying = 0; const say = (t) => { clearTimeout(saying); live.textContent = ""; saying = setTimeout(() => { live.textContent = t; }, 40); };
     /** Has this student still to answer for the week on the board? */
@@ -72,42 +78,59 @@ export function makeLobby(ctx) {
     const D = {}; for (const [id, t, s, c] of DOORS) { const b = btn("lb-door", null, () => open(id)), w = el("span"), sm = el("small"); b.style.setProperty("--c", c); w.append(el("b", null, t), sm); b.append(icon(id), w); D[id] = { b, sm, s, ic: id }; doors.append(b); }
     const boardB = btn("lb-board", null, () => turn("board")); boardB.setAttribute("aria-label", "See the week up close"); doors.append(boardB);
     function paint() {
-        const shut = now.doors; who.textContent = [now.nm, now.per ? now.per + " period" : ""].filter(Boolean).join(", "); root.classList.toggle("three", up && !plain); root.classList.toggle("flat", !(up && !plain)); root.dataset.mode = mode; root.classList.toggle("whole", whole); root.classList.toggle("live", !!now.live); root.classList.toggle("calm", less.matches);
+        const shut = now.doors; who.textContent = [now.nm, now.per ? now.per + " period" : ""].filter(Boolean).join(", "); root.classList.toggle("three", up && !plain); root.classList.toggle("flat", !(up && !plain)); root.dataset.mode = mode; root.classList.toggle("whole", whole); root.classList.toggle("live", !!now.live); root.classList.toggle("calm", less.matches); root.classList.toggle("roaming", roaming && mode === "room"); root.classList.toggle("docked", !(up && !plain && mode === "room"));
         plainB.textContent = plain ? "3D lobby" : "Simple view"; plainB.hidden = plain && !C3.can(); townB.hidden = plain || !now.town; week.replaceChildren(...weekEl());
         const a = mode === "ask" && due(), key = a ? now.ag.h + ":" + today : ""; ask.hidden = !a && !(mode === "ask"); if (mode === "ask" && a && ask.dataset.k !== key) { ask.dataset.k = key; ask.replaceChildren(...askEl()); }
         join.hidden = !now.live || (now.live.self && mode === "ask"); if (now.live) { jt.textContent = now.live.go; join.setAttribute("aria-label", now.live.go + ". " + now.live.t + "."); }
         doors.hidden = mode !== "room"; back.hidden = !(mode === "board" && up && !plain); boardB.hidden = !now.ag;
         for (const id in D) { const d = D[id], why = shut[id] || ""; d.b.hidden = id === "ferry" && !now.path; d.b.classList.toggle("shut", !!why); d.b.setAttribute("aria-disabled", String(!!why)); const k = why ? "lock" : id; if (d.ic !== k) { d.ic = k; d.b.firstChild.replaceWith(icon(k)); } d.sm.textContent = why ? "Closed for now" : id === "work" && now.todo ? now.todo : d.s; }
-        lay();
+        lay(); showNear();
     }
     /** In the room, the buttons lie right over the doors and the board. */
     function lay() {
         const over = up && !plain && room && !tall.matches; root.classList.toggle("over", !!over); for (const id in D) D[id].b.style.cssText = "--c:" + DOORS.find((d) => d[0] === id)[3]; boardB.style.cssText = ""; if (!over || mode !== "room" || room.moving) return;
-        const at = room.spots(), W = stage.clientWidth, H = stage.clientHeight, put = (b, r) => { if (!r) return; const x = Math.max(0, r[0] * W), y = Math.max(64, r[1] * H), x2 = Math.min(W, r[2] * W), y2 = Math.min(H, r[3] * H); Object.assign(b.style, { left: x + "px", top: y + "px", width: x2 - x + "px", height: y2 - y + "px" }); };
+        const at = room.spots(), W = stage.clientWidth, H = stage.clientHeight, put = (b, r) => { if (!r) { Object.assign(b.style, { left: "50%", top: "50%", width: "1px", height: "1px" }); return; } const x = Math.max(0, r[0] * W), y = Math.max(64, r[1] * H), x2 = Math.min(W, r[2] * W), y2 = Math.min(H, r[3] * H); Object.assign(b.style, { left: x + "px", top: y + "px", width: x2 - x + "px", height: y2 - y + "px" }); };
         for (const id in D) put(D[id].b, at[id]); put(boardB, at.board);
     }
 
     /* ---------- the room ---------- */
-    const VIEW = () => { const t = tall.matches, W = stage.clientWidth || 1, H = stage.clientHeight || 1; if (t) { const ph = mode === "ask" || mode === "board"; return ph ? { x: 0, y: 190, z: 190, pitch: 0.02, fov: 76, off: [0, 0.29] } : { z: 262, fov: 74, off: [0, 0.17] }; }
+    const VIEW = () => { const t = tall.matches, W = stage.clientWidth || 1, H = stage.clientHeight || 1; if (t) { const ph = mode === "ask" || mode === "board"; return ph ? { x: 0, y: 190, z: 190, pitch: 0.02, fov: 76, off: [0, 0.29] } : { z: 262, fov: 74, off: [0, roaming ? 0 : 0.17] }; }
         if (mode === "ask") return { x: 0, y: 214, z: -88 + Math.max(0, 1.6 - W / H) * 260, fov: 47, off: [0.165, -0.035] }; if (mode === "board") return { x: 0, y: 214, z: -96 + Math.max(0, 1.5 - W / H) * 220, fov: 49, off: [0, 0] }; return { z: 262, fov: Math.min(88, 66 * Math.max(1, 1.72 / (W / H))) }; };
-    let cv = null, ro = null, came = ctx.from || ""; const fit = () => { if (!room || !up) return; room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); room.look(VIEW(), true); lay(); };
+    let cv = null, ro = null, came = ctx.from || ""; const fit = () => { if (!room || !up) return; room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); place(true); lay(); }, /** Shown something, or on foot where they were. */ place = (at) => (mode === "room" ? room.roam(VIEW(), at) : room.look(VIEW(), at));
     async function raise() {
         if (room || dead || plain) return; const my = ++making; root.classList.add("making");
         try {
             const [m] = await Promise.all([import("./lobbyRoom.js?v=8"), document.fonts ? Promise.all(["800 40px 'Bricolage Grotesque'", "700 40px 'Bricolage Grotesque'", "600 40px 'Instrument Sans'"].map((f) => document.fonts.load(f).catch(() => 0))) : 0]); if (dead || my !== making || plain) return;
-            cv = el("canvas", "lb-c"); const r = await m.openLobby(cv, { agenda: Q.boardOf(now.ag, today), shut: now.doors, from: came, live: now.live ? now.live.t : "", todo: now.todo || "", path: now.path, pet: now.pet || "", calm: less.matches, rest: () => new Promise((ok) => setTimeout(ok, 0)),
+            cv = el("canvas", "lb-c"); const r = await m.openLobby(cv, { agenda: Q.boardOf(now.ag, today), shut: now.doors, from: came, live: now.live ? now.live.t : "", todo: now.todo || "", path: now.path, pet: now.pet || "", calm: less.matches, rest: () => new Promise((ok) => setTimeout(ok, 0)), stepped: (q) => { near = q ? q.id : ""; showNear(); }, use: step, moved: walked,
                 gone(why) { if (dead) return; room = null; up = false; if (cv) cv.remove(); if (why === "slow") { mem.set(REST, String(Date.now())); plain = true; toast("The 3D lobby runs slowly here", "This is the simple view. Everything is on it."); } else plain = true; paint(); } });
-            if (dead || my !== making || plain) { r.end(); return; } room = r; stage.replaceChildren(cv); room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); room.look(VIEW(), true); room.shot(); window.__lobby = room;
+            if (dead || my !== making || plain) { r.end(); return; } room = r; stage.replaceChildren(cv); room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); place(true); room.shot(); window.__lobby = room;
             swap();
         } catch (e) { if (dead || my !== making) return; console.warn("The 3D lobby didn't open:", e); room = null; up = false; root.classList.remove("making"); plain = true; paint(); }
     }
     /** The plain page gives way to the room, but never under a finger: someone in the middle of the question finishes it first. */
     function swap() { if (dead || !room || up) return; if (mode === "ask" && Date.now() - touched < 6000 && touched) { setTimeout(swap, 1000); return; } up = true; root.classList.remove("making"); fit(); paint(); if (came && room.enter && mode === "room" && !less.matches) { const c = came; room.enter(c); settle(); } came = ""; }
+    /* ---------- on foot ---------- */
+    /** What E, or a tap on a door, the desk or the board does. */
+    function step(id) { if (id === "board") { if (now.ag) turn("board"); } else open(id); }
+    /** The words over what is in front of them. */
+    function showNear() {
+        const on = !!near && up && !plain && mode === "room" && !(near === "board" && !now.ag) && !(tall.matches && !roaming), d = DOORS.find((q) => q[0] === near); root.classList.toggle("near", on); prompt.classList.toggle("off", !on); prompt.inert = !on; const f = up && !plain && mode === "room" && !began && !(tall.matches && !roaming); tip.classList.toggle("off", !f); if (!on) return;
+        const why = d && now.doors[near]; pb.textContent = d ? d[1] : "This week"; ps.textContent = why ? "Closed for now" : !d ? "See it up close" : near === "work" ? now.todo || "Assignments and tests" : near === "ferry" ? "Take the ferry" : "Go in"; prompt.style.setProperty("--c", why ? "#7F93B5" : d ? d[3] : "#F2B33D"); prompt.setAttribute("aria-label", pb.textContent + ". " + ps.textContent);
+    }
+    /** Their first step: on a phone the sheet makes room for the walking pad, and how to get about has been read. */
+    function walked() { if (!roaming) { roaming = true; if (tall.matches && mode === "room") { paint(); if (room && up) place(); } else root.classList.add("roaming"); } if (!began) setTimeout(() => { began = true; if (!dead) showNear(); }, 2600); }
+    const hands = (t) => { root.classList.toggle("touch", t); tip.replaceChildren(...(t ? [["Pad", "Walk"], ["Drag", "Look"], ["Tap", "Go there"]] : [["Arrow keys", "Walk"], ["Drag", "Look"], ["Click", "Go there"], ["E", "Step up"]]).map(([a, b]) => { const li = el("li"); li.append(el("kbd", null, a), el("span", null, b)); return li; })); };
+    hands(matchMedia("(pointer: coarse)").matches); on(window, "pointerdown", (e) => { if (e.pointerType === "touch" && !root.classList.contains("touch")) hands(true); }, true);   // a Chromebook with a touch screen gets the pad at the first touch
+    on(window, "keydown", (e) => { if (root.classList.contains("touch") && !matchMedia("(pointer: coarse)").matches && /^(Arrow|Key[WASDE]$)/.test(e.code)) hands(false); });
+    let pid = null; const letGo = () => { pid = null; nub.style.transform = ""; if (room) room.stick(0, 0); }, padMove = (e) => { const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } nub.style.transform = "translate(" + x * R * 0.55 + "px," + y * R * 0.55 + "px)"; const z = (v) => (Math.abs(v) < 0.14 ? 0 : v); if (room) room.stick(z(x), z(y)); };
+    pad.addEventListener("pointerdown", (e) => { if (pid !== null) return; pid = e.pointerId; try { pad.setPointerCapture(pid); } catch (q) { /* fine */ } padMove(e); }); pad.addEventListener("pointermove", (e) => { if (e.pointerId === pid) padMove(e); }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(n, (e) => { if (e.pointerId === pid) letGo(); }); on(window, "blur", letGo);
+    let was = false; const watch = setInterval(() => { if (!room || !up) return; const m = room.moving; if (m === was) return; was = m; root.classList.toggle("moving", m); if (!m) lay(); }, 120); ends.push(() => clearInterval(watch));
+
     /** The buttons lie on the doors again once the room stands still. */
     const settle = () => { const t = setInterval(() => { if (dead || !room || !room.moving) { clearInterval(t); if (!dead) lay(); } }, 60); };
-    function drop() { making++; up = false; root.classList.remove("making"); if (room) { room.end(); room = null; } if (cv) { cv.remove(); cv = null; } }
+    function drop() { making++; up = false; near = ""; root.classList.remove("making"); if (room) { room.end(); room = null; } if (cv) { cv.remove(); cv = null; } }
     function turn(m) {
-        if (dead) return; mode = m; paint(); if (room && !up) swap(); if (room && up) { room.look(VIEW()); settle(); }
+        if (dead) return; mode = m; paint(); if (room && !up) swap(); if (room && up) { place(); settle(); }
         const f = m === "ask" ? ask.querySelector("button:not(:disabled)") : m === "board" ? back : null; if (f && document.activeElement !== document.body) f.focus({ preventScroll: true }); if (m === "room") say("Main lobby. " + DOORS.filter((d) => d[0] !== "ferry" || now.path).map((d) => d[1] + (now.doors[d[0]] ? ", closed" : "")).join(". ") + "."); if (m === "board" && now.ag) say(week.textContent);
     }
     /** A door was tapped. */
@@ -121,7 +144,7 @@ export function makeLobby(ctx) {
         if (dead) return; const was = now; now = ctx.now(); today = Q.todayAt(now.ag, now.day); const s = JSON.stringify([now.doors, now.live, now.bell, now.todo, now.path, now.town, now.ag && now.ag.h, now.day, now.seen, now.nm]); if (s === sig) return; const first = !sig; sig = s;
         if (now.path !== was.path && room) { const p = plain; drop(); plain = p; raise(); }   // the wall itself changes: the room is made again
         else if (room) room.set({ agenda: Q.boardOf(now.ag, today), shut: now.doors, live: now.live ? now.live.t : "", todo: now.todo || "" });
-        if (first) mode = due() && (!now.live || now.live.self) ? "ask" : "room"; else if (mode === "ask" && !due()) mode = "room"; paint(); if (!first && mode !== root.dataset.was && room && up) room.look(VIEW()); root.dataset.was = mode;
+        if (first) mode = due() && (!now.live || now.live.self) ? "ask" : "room"; else if (mode === "ask" && !due()) mode = "room"; paint(); if (!first && mode !== root.dataset.was && room && up) place(); root.dataset.was = mode;
         if (!first && now.live && !was.live) say(now.live.t + ". " + now.live.go + " is at the bottom.");
     }
     function close() { if (dead) return; dead = true; clearTimeout(toasting); if (ro) ro.disconnect(); ends.forEach((f) => f()); drop(); root.remove(); if (!document.querySelector("body>.hl:not(.lb)")) body.classList.remove("hl-on"); if (window.__lobby) window.__lobby = null; }
