@@ -22,19 +22,20 @@ let G = null;   // the game on this page
 
 const card = (title, sub, ...more) => { const c = el("section", "pcard"); c.setAttribute("role", "status"); c.append(el("h1", null, title), el("p", "plead", sub), ...more); main.replaceChildren(c); };
 
+const backTo = (def) => (def.fair ? "Back to the fair" : "Back to the Arcade");   // where a game was opened from
 async function begin(o) {
     if (G || !isSolo(o.g)) return; const def = SOLO[o.g], me = G = { o, def, game: null, log: [], all: [], sent: 0, start: 0 }, race = o.race || null; let pre = "anchorboard-solo-" + o.key + ":" + o.g + ":" + (race ? "race:" : "");
     if (race) me.start = Date.now() + Math.max(0, +race.at || 0);
     const store = { get: (k) => { try { return localStorage.getItem(k === "mute" ? "anchorboard-play-mute" : pre + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem(k === "mute" ? "anchorboard-play-mute" : pre + k, v); } catch (e) { /* private window */ } } };   // sound on or off is the one from class
     main.replaceChildren(Object.assign(el("section", "pcard"), { innerHTML: "" })); main.firstChild.append(el("p", "plead", "Getting your questions…"));
-    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./freshAll.js?v=4")]); } catch (e) { G = null; card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", "Back to the Arcade", () => say({ t: "leave", v: 0, q: [] }))); return; }
+    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./freshAll.js?v=4")]); } catch (e) { G = null; card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", backTo(def), () => say({ t: "leave", v: 0, q: [] }))); return; }
     if (G !== me) return; const [{ R, mount }, bank] = parts;
     /* Some games can be played more than one way alone: pick first. Each way keeps its own place on this Chromebook. */
     let way = null; const ways = !race && !o.sets && def.ways ? def.ways(R, o) : null; if (ways) { way = await pickWay(me, ways); if (G !== me || !way) return; if (way.k !== "free") pre += way.k + ":"; } const built = way && way.ks ? way : def.built ? def.built(R, o) : null;
     /* The visit: its questions and where the climb began. Alone, one from the last few hours goes on where it stopped. */
     let vis = null; if (!race && !o.sets) try { vis = JSON.parse(store.get("visit") || "null"); } catch (e) { vis = null; }
     const seed = Math.floor(Math.random() * 2147483646) + 1, Q = built ? { qs: built.ks.map((k, i) => ({ q: R.KINDS[k].n, a: "", c: built.std[i], ch: null, f: "" })), next: () => null, mark: () => null } : def.built ? null : makeQs({ now: o.now, old: o.old, cl: o.cl, sets: o.sets, bank, seed });   /* def.built: the game makes its own problems, so the problem templates aren't even loaded */
-    if (!Q || (def.built && !built)) { card("No questions for this class yet", "Your teacher hasn't marked a standard this game can use.", btn("pbtn go", "Back to the Arcade", () => say({ t: "leave", v: 0, q: [] }))); return; }
+    if (!Q || (def.built && !built)) { card("No questions for this class yet", "Your teacher hasn't marked a standard this game can use.", btn("pbtn go", backTo(def), () => say({ t: "leave", v: 0, q: [] }))); return; }
     const form = (q) => (q.f != null && q.f !== "" ? q.f : q.ch ? "mc" : V.answerKind(q.a) || "");
     if (!(vis && Date.now() - vis.at < REST_MS && vis.stds === String([o.now, o.old]) && vis.n === Q.qs.length)) vis = { id: "v" + seed, at: Date.now(), stds: String([o.now, o.old]), n: Q.qs.length };
     const X = race && def.big ? makeQs({ now: o.now, old: o.old, cl: Object.fromEntries([...(o.now || []), ...(o.old || [])].map((s) => [s, { lv: 2 }])), sets: o.sets, bank, seed: race.sd || 1, n: def.big }) : null, more = X ? X.qs.slice(0, def.big) : [];   // Big Questions: made from the race's own number, on level, so everyone in it gets the same ones

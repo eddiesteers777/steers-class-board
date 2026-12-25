@@ -62,6 +62,8 @@ export const SOLO = {
     serve: park("serve", { t: "Thread the Serve", c: "#FFD98A", d: "Use the rule to work out how high the ball is. The hoop goes exactly as high as you say.", only: ["8.14"] }),
     stripe: park("stripe", { t: "Stripe Pass", c: "#7FD8FF", d: "Work out the missing angle. The ball leaves at exactly the angle you say.", only: ["8.25", "7.21"] }),
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
+    /* The fair's games (Dec 25 2026, QUEUE 388): played from their places on the fair's island (js/fairPage.js), and nowhere else. The same page and engine as the park's. */
+    bank: park("bank", { park: false, fair: "putt", t: "Bank Shot", c: "#6FE0A0", d: "A crab blocks the way. Aim at the cup's mirror image and bank the ball in.", only: ["8.23", "8.22"] }),
     /* The Game Table (Dec 24 2026; Eddie: "Let's rename that room and add real board games"; "chess or checkers. Board games on another table and cards"): js/tableGames.js has the rules,
        js/tableCore.js how right answers earn turns. turns: it goes move by move, so a room is for two, and a move goes out as soon as it is made (js/hubSolo.js). */
     chess: table("chess", { short: "Checkmate wins.", t: "Chess", c: "#E8B65A", d: "Trap the other king. Right answers earn your moves." }),
@@ -85,6 +87,7 @@ function table(g, o) {
 /**
  * The games of the sports park (js/parkMath.js, js/parkPlay.js; Dec 24 2026). They make their own problems, and only from the standards in only, so a class sees the machine once one
  * of those is marked. No race: they have no clock (secs 0, race ""). One look for all: css/park.css. park: the teacher can close them with the park (js/hub.js noPark).
+ * fair: the place on the fair's island it belongs to instead (js/fairPlaces.js). The Arcade page and the hall leave it out, and it closes with the fair.
  */
 function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));

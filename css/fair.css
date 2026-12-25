@@ -71,6 +71,7 @@ border:solid transparent;border-width:calc(18px*var(--k)) calc(15px*var(--k)) ca
 .fw-row i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#050B1F;font:800 .8125rem/1 var(--show)}
 .fw-row em{flex:none}.fw-row span{flex:1 1 0;line-height:1.25}.fw-row b{display:block;font-weight:700}.fw-row small{display:block;color:var(--soft);font-size:.875rem;text-wrap:pretty}
 .fw .fw-row[aria-current=true]{border-color:var(--am)}
+.fw-row em.yes{color:var(--am);font-weight:700}.fw .fw-go{justify-self:start;align-self:start;margin-top:10px;padding:9px 22px;border-radius:10px;background:var(--am);color:#050B1F;font-weight:700}
 .fw .fw-ghost{display:inline-flex;align-items:center;justify-content:center;gap:7px;justify-self:start;background:#1D3C84;border:1px solid #4A6CB8;border-radius:9px;padding:0 16px;font-weight:600;min-height:48px}
 @media(hover:hover){.fw :is(.fw-row,.fw-ghost,.fw-x):hover{border-color:rgba(185,211,238,.75)}}
 

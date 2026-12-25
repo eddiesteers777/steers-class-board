@@ -218,7 +218,7 @@ export function makeArcade(ctx) {
         classic: (p) => { if (p === "golf" || p === "bridge") startGame(p); else blitz.open(p); } });
     /* Dec 22: The Climb. Its record by standard (cl) and height (ar.g.climb.ft) come from the server; climbs still waiting to save are added on. */
     const climbNow = () => keptRuns().filter((r) => LOGGED.includes(r.g) && Array.isArray(r.q)).reduce((t, r) => { const x = climbApply(t.cl, r.q, today()); return { cl: x.cl, ft: t.ft + (r.g === "climb" ? x.ft : 0) }; }, { cl: (ctx.me() || {}).cl || {}, ft: +((ar().g || {}).climb || {}).ft || 0 });
-    const stdCtx = { key: ctx.key, lk: ctx.lk, noPark: ctx.noPark, redraw: () => ctx.redraw(), add: addRun, cl: () => climbNow().cl, ft: () => climbNow().ft, stds: () => (B.data && !B.data.off ? B.data.climb : null),
+    const stdCtx = { key: ctx.key, lk: ctx.lk, noPark: ctx.noPark, noFair: ctx.noFair, redraw: () => ctx.redraw(), add: addRun, cl: () => climbNow().cl, ft: () => climbNow().ft, stds: () => (B.data && !B.data.off ? B.data.climb : null),
         /* Depth Finder (Dec 22, round 2): their best on each standard, dives waiting to save included, and the dive their teacher gave the class ({ std, done }: a full one since then). */
         dives: () => { const by = {}, had = ((ar().g || {}).depth || {}).by || {}; Object.keys(had).forEach((s) => { by[s] = +had[s].ft || 0; }); keptRuns().forEach((r) => { if (r.g === "depth" && r.std) by[r.std] = Math.max(by[r.std] || 0, +r.ft || 0); }); return by; },
         given: () => { const g = B.data && !B.data.off ? B.data.dive : null; if (!g || !g.s) return null; const b = (((ar().g || {}).depth || {}).by || {})[g.s]; return { std: g.s, done: !!(b && b.d && b.d >= new Date(+g.at || 0).toISOString().slice(0, 10)) || keptRuns().some((r) => r.g === "depth" && r.std === g.s && r.n >= 7) }; },
@@ -306,10 +306,10 @@ export function makeArcade(ctx) {
 
     /* ---------- the Arcade Hall (Dec 22): a 3D way in, over this page. Nothing here saves or reads ---------- */
     const HALL_REST = "anchor-3d-hall", REST_MS = 3 * 864e5;   // this Chromebook was too slow for the hall: only this page for three days, then try again
-    let hall = null, hallBusy = false, hallMsg = "", hallY = 0, earned = 0, asked3d = false;
+    let hall = null, hallBusy = false, hallMsg = "", hallY = 0, earned = 0, asked3d = false, atFair = false;   // atFair: a game of the fair's is on, so what it earns is told there
     /** XP a finished round is worth, kept for the hall's tickets (what the page shows as waiting, before and after). */
-    function paid(add) { const was = pendingXp(); add(); if (hall) earned += Math.max(0, pendingXp() - was); }
-    const hallOk = () => { if (C3.is3d()) { const m = ls.get(HALL_REST); return !(typeof m === "number" && Date.now() - m < REST_MS); } if (!asked3d) { asked3d = true; C3.onReady(() => { if (!over && document.querySelector(".ar-lobby")) ctx.redraw(); }); } return false; };
+    function paid(add) { const was = pendingXp(); add(); if (hall || atFair) earned += Math.max(0, pendingXp() - was); }
+    const resting = () => { const m = ls.get(HALL_REST); return typeof m === "number" && Date.now() - m < REST_MS; }, hallOk = () => { if (C3.is3d()) return !resting(); if (!asked3d) { asked3d = true; C3.onReady(() => { if (!over && document.querySelector(".ar-lobby")) ctx.redraw(); }); } return false; };
     async function walkAround(at, ride) {   // at: the place to come back to (js/hub.js "Back to the hall"); ride: the ferry's crossing that is on meanwhile (js/crossing.js)
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
@@ -335,7 +335,7 @@ export function makeArcade(ctx) {
         waiting: () => (state === "held" ? "It's kept on this Chromebook and saves next time the hub is open." : state === "fail" ? "Not saved yet. It tries again in a minute." : waiting() && pendingXp() ? "It saves by itself." : ""),
         tg: () => { const open = T.st === "lobby" || T.st === "count"; return { open: open && !T.joined, t: "Fact Blitz with your class: " + shortName(T.set), n: kids() + (kids() === 1 ? " student has" : " students have") + " joined. Everyone starts together.", kids: kids(), msg: T.msg, busy: !!(T.busy && T.join), joined: T.joined || T.armed, soon: T.armed || (T.st === "count" && !!T.at) }; },
         /** The class games they can play alone (js/soloGames.js): each has a machine in the hall when the Arcade page has one. */
-        solo: () => Object.values(solos).filter((s) => s.words(best(s.id))).map((s) => s.id),
+        solo: () => Object.values(solos).filter((s) => !s.def.fair && s.words(best(s.id))).map((s) => s.id),
         /** The games with no machine in the hall, for its Game list: the page's own cabinets, and their own Play. */
         more: () => [climb.card(false, best("climb")), ...newCabs()].filter(Boolean).map((c) => ({ t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })),
         /** The machine they are playing on (js/cabPlay.js), or null: Depth Finder is full screen (and so are the class games played alone), and the Store isn't a game. In the order pageNow looks. */
@@ -366,7 +366,7 @@ export function makeArcade(ctx) {
     /** Signal Finder and Spot the Slip: their cabinets, for a class they have something for. */
     const newCabs = () => [signal.card(best("signal")), slip.card(best("slip"))].filter(Boolean);
     /** Dec 23: class games played alone (js/soloGames.js), for a class with standards marked. */
-    const soloCabs = () => Object.values(solos).filter((s) => !s.def.table).map((s) => s.card(best(s.id))).filter(Boolean);
+    const soloCabs = () => Object.values(solos).filter((s) => !s.def.table && !s.def.fair).map((s) => s.card(best(s.id))).filter(Boolean);
     /** Dec 24: the board and card games, at a table of their own. */
     const tables = () => tableRoom(Object.values(solos).filter((s) => s.def.table).map((s) => ({ s, w: s.words(best(s.id)) })).filter((x) => x.w).map(({ s, w }) => ({ id: s.id, t: s.def.t, d: s.def.short, best: w.best, open: () => s.open(), mate: rooms ? () => rooms.open("make", s.id) : null })));
 
@@ -378,6 +378,7 @@ export function makeArcade(ctx) {
         ht.append(h2, el("p", null, "Games for what you're learning. Right on the first try earns XP toward new character pieces."));
         const side = el("div", "ar-headr"); side.append(statusChip()); head.append(ht, side); box.append(head);
         if (hallOk()) { const w = btn("ar-walk", null, () => walkAround()); w.append(icon("walk"), el("span", null, hallBusy ? "Opening\u2026" : "Walk around")); w.disabled = hallBusy; w.setAttribute("aria-label", hallBusy ? "Opening the hall" : "Walk around the Arcade in 3D"); side.append(w); }   // Dec 22: the Arcade Hall
+        else if ((resting() || !C3.can()) && ctx.toFair && ctx.toFair()) { const w = btn("ar-walk", null, () => ctx.toFair(true)); w.append(icon("walk"), el("span", null, "Go to the fair")); side.append(w); }   // Dec 25: no 3D here, so no town and no zip line: the fair opens as its map and list
         if (hallMsg) { const p = el("p", "ar-hallmsg", hallMsg); p.setAttribute("role", "status"); box.append(p); }
         if (ctx.board) loadBoard();
         const signs = el("div", "ar-signs");   // Dec 22: the three lit signs over the machines
@@ -769,6 +770,16 @@ export function makeArcade(ctx) {
         look: () => tgCheck(false),
         /** Dec 24: the teacher closed Harbor Park, or opened it again. A game there ends, and what they finished in it counts. */
         park(open) { const s = soloOn(); if (open && /Harbor Park/.test(hallMsg)) hallMsg = ""; if (open || !s || !s.def.park) return; s.stop(); if (!hall) hallMsg = "Your teacher closed Harbor Park for now. What you finished is kept."; },
+        /** Dec 25 (QUEUE 388): the fair's games, each played from its own place on the island (js/fairPage.js).
+            game(place) -> null when that place has none, or { t, d, state, play(done) }. state: "ready", "none" (their class hasn't got to its math), "wait" (still asking what the class is on) or "err" (that didn't load; it is asked again).
+            done(xp): the game is off the page, and what it earned. shut(): the fair closed. A game there ends and what they finished in it counts -> true when there was one. */
+        fair: {
+            game(place) {
+                const s = Object.values(solos).find((x) => x.def.fair === place); if (!s) return null; if (!B.data) loadBoard(); const w = s.words(best(s.id));
+                return { t: s.def.t, d: s.def.d, state: w ? "ready" : B.data ? "none" : B.err ? "err" : "wait", play(done) { if (!w || s.closed() || soloOn()) return false; atFair = true; earned = 0; s.open(() => { const xp = earned; atFair = false; earned = 0; done(xp); }); return s.active(); } };
+            },
+            shut() { const s = soloOn(); if (!s || !s.def.fair) return false; s.stop(); return true; },
+        },
         together: () => T.joined || T.armed || blitz.tg(),
         /** Dec 22: this student is done here (signed out, or someone else signed in). Nothing more is sent from this one; what is kept waits for their next visit. */
         stop() { closeHall(); depth.stop(); stopSolo(); over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },
