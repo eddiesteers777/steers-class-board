@@ -10,9 +10,9 @@
      HANDS, club(how) -> a student with a putter: "putt" (at the ball), "back", "thru", and the same three the other way round, "putt2"...
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=8";
-import { FELT, FY, CORAL, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, barrel, coil, crabBody, slabStone, lowLamp, tee as mat, boulder } from "./fairPuttParts.js?v=6";
-import { kit, into, pic, bench, lampPost, dice, WHITE, STONE, NAVY, BRASS, IRON, FT } from "./townKit.js?v=7";
+import { flat, tube, lathe, ell, ring, surf, place, bag } from "./coastSkin.js?v=9";
+import { FELT, FY, CORAL, AMBER, SKY, VIOLET, HONEY, INKY, SHELL, barrel, coil, crabBody, slabStone, lowLamp, tee as mat, boulder } from "./fairPuttParts.js?v=7";
+import { kit, into, pic, bench, lampPost, dice, WHITE, STONE, NAVY, BRASS, IRON, FT } from "./townKit.js?v=8";
 import { DROP } from "./fairBank.js?v=1";
 const { rgb, mul, tint, WORLD, TAU } = G;
 export const U = 56, BALL = 6, HIGH = FY + 0.2;

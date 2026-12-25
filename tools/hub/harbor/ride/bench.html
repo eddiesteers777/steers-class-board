@@ -6,7 +6,7 @@
 // ?cls=8th&how=0.5&lvl=0. window.P is what openPath gives; at(name) stands somewhere; ride(s) is s seconds into the ride in; run(n, dt) moves time on without drawing.
 import { mapFor } from "/js/pathMap.js?v=4";
 import { lookOf } from "/js/hubLook.js?v=4";
-import { openPath } from "/js/path3d.js?v=19";
+import { openPath } from "/js/path3d.js?v=20";
 const q = new URLSearchParams(location.search), cls = q.get("cls") || "8th", rd = +(q.get("how") || 0.5), map = mapFor(cls), isles = {}, cats = {}; let n = 0, t = 1000, P = null;
 map.isles.forEach((i) => { const r0 = Math.sin(++n * 12.9898) * 43758.5453, r = r0 - Math.floor(r0), x = r + (rd - 0.5); isles[i.code] = { st: x > 0.72 ? "secure" : x > 0.42 ? "developing" : x > 0.2 ? "notyet" : "none", lamps: x > 0.8 ? 3 : x > 0.55 ? 2 : x > 0.34 ? 1 : 0 }; });
 map.cats.forEach((c) => { const w = { secure: 1, developing: 0.5 }; cats[c.id] = c.codes.reduce((s, k) => s + (w[isles[k].st] || 0), 0) / c.codes.length; });

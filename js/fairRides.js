@@ -2,11 +2,11 @@
    What each place gives is in js/fairWorld.js. Built to turn later: swinger(uv, turn) is everything on the swings that goes round, made round its own middle at 0, 0, 0, and swingAt(i, turn) says where seat i and whoever is
    in it are; the column under it stands still. slideAt(t) says where a mat is, 0 at the top to 1 at the landing. */
 import * as G from "./shape3d.js?v=2";
-import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=8";
-import { flat, atOnce } from "./fairSkin.js?v=5";
-import { kit, into, signArt, lampPost, bench, bunting, post, timber, flagpole, NAVY, BRASS, WARM, STONE, COOL, SAND, CEDAR, POST, IRON, dice, worn, FT } from "./townKit.js?v=7";
+import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=9";
+import { flat, atOnce } from "./fairSkin.js?v=6";
+import { kit, into, signArt, lampPost, bench, bunting, post, timber, flagpole, NAVY, BRASS, WARM, STONE, COOL, SAND, CEDAR, POST, IRON, dice, worn, FT } from "./townKit.js?v=8";
 import { DOORS } from "./fairPlan.js?v=1";
-import { HUE, AMBERLIT, MILK, mood, setIn, bead, dot, stud, beads, bar, litSign, canopy, pickets, tub, sit, SEAT, board, tall, panel } from "./fairWheelParts.js?v=5";
+import { HUE, AMBERLIT, MILK, mood, setIn, bead, dot, stud, beads, bar, litSign, canopy, pickets, tub, sit, SEAT, board, tall, panel } from "./fairWheelParts.js?v=6";
 const { rgb, tint, light, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G;
 
 /** Where they stand on the fair's own map (map.js and far.js read these; everything here is built from them). SLIDE: its middle, how far out it reaches on the ground, the top of its roof. SWINGS: its middle, how far out the seats reach. */

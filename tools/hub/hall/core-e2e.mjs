@@ -11,7 +11,7 @@ let n = 0; const ok = (t) => { n++; console.log("ok " + n + " - " + t + " (" + (
 const SITE = fs.readdirSync(path.join(ROOT, "js")).filter((f) => /\.js$/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, "js", f), "utf8")).join("\n") + fs.readFileSync(path.join(ROOT, "hub.html"), "utf8"), today = (t) => t.replace(/([\w-]+\.js)\?v=(\d+)/g, (m, f, v) => f + "?v=" + Math.max(+v, ...[...SITE.matchAll(new RegExp("/" + f.replace(".", "\\.") + "\\?v=(\\d+)", "g"))].map((q) => +q[1])));
 const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Hall core</title><style>html,body{margin:0;height:100%;background:#081B45;overflow:hidden}#stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%}</style><div id="stage"></div>
 <script type="module">
-import { openHall, HOME } from "/js/hall3d.js?v=37"; import { layout, STOPS, RACKS, W as ROOM, GLASS, DRESS, BAYS, facing, isCab, isGame, stop, wardrobe } from "/js/hallStops.js?v=13"; import { lookOf } from "/js/hubLook.js?v=4"; import { makeBoard } from "/js/hallBoard.js?v=13"; import { demoBoard } from "/js/hubDemo.js?v=11";
+import { openHall, HOME } from "/js/hall3d.js?v=38"; import { layout, STOPS, RACKS, W as ROOM, GLASS, DRESS, BAYS, facing, isCab, isGame, stop, wardrobe } from "/js/hallStops.js?v=13"; import { lookOf } from "/js/hubLook.js?v=4"; import { makeBoard } from "/js/hallBoard.js?v=13"; import { demoBoard } from "/js/hubDemo.js?v=11";
 // what the hall leaves behind: window listeners, graphics contexts, clocks
 const W = window.watch = { on: 0, gl: [], raf: 0, box: null }, add = window.addEventListener.bind(window), rem = window.removeEventListener.bind(window), live = new Set();
 window.addEventListener = (t, f, o) => { if (!live.has(f)) { live.add(f); W.on++; } add(t, f, o); }; window.removeEventListener = (t, f, o) => { if (live.delete(f)) W.on--; rem(t, f, o); };
@@ -209,7 +209,7 @@ job(async ({ page, clean }) => {
     await ctx.close();
 });
 job(async ({ page, clean }) => {
-    const { ctx, p } = await page({ viewport: { width: 200, height: 120 } }), start = await p.evaluate(async () => { await import("/js/buddy3d.js?v=4"); await import("/js/ward3d.js?v=23"); return left(); });
+    const { ctx, p } = await page({ viewport: { width: 200, height: 120 } }), start = await p.evaluate(async () => { await import("/js/buddy3d.js?v=4"); await import("/js/ward3d.js?v=24"); return left(); });
     // leaving, or losing the graphics, at each step while it is being made
     const q = await p.evaluate(async () => { const out = []; for (let k = 0; k < 9; k++) { const h = await open({ manual: false }); let done = false; const w = h.ward().then(() => { done = true; }, () => { done = true; }); for (let i = 0; i < [0, 1, 2, 4, 8, 16, 32, 64, 128][k] && !done; i++) await wait(0); const early = !done, lose = k % 3 === 2; if (lose) { h.el.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext(); await wait(20); } h.stop(); await w; await wait(0); const e = h.info(); out.push([early, e.geos, e.texs]); if (!early) break; } return out; });   // the real path (it builds between pictures), left after 0, 1, 2, 4, 8 ... steps
     assert.ok(q.filter((x) => x[0]).length > 6, "left early " + JSON.stringify(q)); assert.ok(q.every((x) => !x[1] && !x[2]), JSON.stringify(q)); assert.deepEqual(await p.evaluate(() => left()), start); clean("leaving while it is made"); ok("leaving, or losing the graphics, at " + q.length + " steps while the Wardrobe is being made: nothing left, no errors"); await ctx.close();
@@ -271,7 +271,7 @@ job(async ({ page, clean }) => {
 job(async ({ page, clean }) => {
     const { ctx, p } = await page(); const r = await p.evaluate(async () => {
         const bad = [], must = (yes, t) => { if (!yes && bad.length < 12) bad.push(t); }; let seed = 11; const R = (a, z) => a + ((seed = (seed * 16807) % 2147483647) / 2147483647) * (z - a);
-        const M = await import("/js/townMap.js?v=14"), h = await open(), P = h.P; await h.ready("town"); await h.ward(); const go = () => { let n = 0; do settle(h); while ((h.busy || h.crossing) && n++ < 20); };
+        const M = await import("/js/townMap.js?v=15"), h = await open(), P = h.P; await h.ready("town"); await h.ward(); const go = () => { let n = 0; do settle(h); while ((h.busy || h.crossing) && n++ < 20); };
         // never in a building or in the water, by the map
         const dry = () => { const [x, z] = M.toTown(P.x, P.z), into = (b) => x > b.x0 + 2 && x < b.x1 - 2 && z > b.z0 + 2 && z < b.z1 - 2, pier = Math.abs(x) <= M.DOCK.w && z >= 600 && z <= M.DOCK.z1; return (pier || M.landD(x, z) < 0) && ![M.ARCADEBOX, M.WARDBOX, M.LOBBYBOX].some(into) && Math.hypot(x - M.BOWED.x, z - M.BOWED.z) > M.BOWED.r; }, fine = (t) => must(h.room === "town" && dry(), t + " " + h.room + " " + M.toTown(P.x, P.z).map(Math.round));
         const front = M.toHall(0, 0)[1] - M.FRONT, wide = [M.toHall(0, 1180)[0], M.toHall(0, -330)[0]];
@@ -304,7 +304,7 @@ job(async ({ page, clean }) => {
 });
 job(async ({ page, clean }) => {
     const { ctx, p } = await page(); const r = await p.evaluate(async () => {
-        const bad = [], must = (yes, t) => { if (!yes && bad.length < 12) bad.push(t); }, M = await import("/js/townMap.js?v=14"), log = [], more = (o) => Object.assign({ entered: (r) => log.push("in " + r), stuck: (r) => log.push("stuck " + r), opening: (r) => { if (r) log.push("opening " + r); } }, o), made = (h) => [h.info().town ? "town" : "", h.info().ward ? "ward" : ""].join(""), quiet = console.warn;
+        const bad = [], must = (yes, t) => { if (!yes && bad.length < 12) bad.push(t); }, M = await import("/js/townMap.js?v=15"), log = [], more = (o) => Object.assign({ entered: (r) => log.push("in " + r), stuck: (r) => log.push("stuck " + r), opening: (r) => { if (r) log.push("opening " + r); } }, o), made = (h) => [h.info().town ? "town" : "", h.info().ward ? "ward" : ""].join(""), quiet = console.warn;
         // beginning somewhere else: there, and only what is needed is made
         const [dx, dz] = M.toHall(M.LANDED.x, M.LANDED.z), dock = { room: "town", x: dx, z: dz, yaw: 1 }, inside = { room: "ward", x: 0, z: ROOM.N + 92, yaw: Math.PI };
         for (const manual of [true, false]) {

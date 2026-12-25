@@ -3,7 +3,7 @@
 <body><div id="main"></div>
 <script type="module">
 // tools/path/page.html?cls=7th&how=0.5&flat=1 : My Path by itself, for looking at and for tools/path/*.mjs. Saves nothing.
-import { makeMyPath } from "/js/pathPage.js?v=33"; import { samplePath } from "/js/pathSample.js?v=1"; import { lampsAfter } from "/js/pathStop.js?v=1";
+import { makeMyPath } from "/js/pathPage.js?v=34"; import { samplePath } from "/js/pathSample.js?v=1"; import { lampsAfter } from "/js/pathStop.js?v=1";
 const q = new URLSearchParams(location.search), cls = q.get("cls") || "7th", s = samplePath(cls, q.has("how") ? +q.get("how") : 0.5); let lamps = s.lamps; const log = window.saves = [];
 window.page = makeMyPath({ nm: "Ava", per: "3rd", cls, sample: true, flat: q.has("flat"), lk: () => q.get("lk") || "s2h3c1u0v0w1", load: async () => { if (q.has("fail") && !window.tried) { window.tried = 1; throw { message: "Your path didn't load. Check the wifi and try again." }; } return q.has("off") ? { off: true } : { me: s.me, t: s.t }; }, lamps: () => lamps, add(r) { log.push(["add", r]); lamps = lampsAfter(lamps, r.q); return r.r * 5; }, ferry: () => !q.has("noferry") && !window.ferryOff, arrive: q.has("arrive"), flush() { log.push(["flush"]); }, left(w) { log.push(["left", w]); document.getElementById("main").textContent = "left " + w; } });
 </script></body></html>

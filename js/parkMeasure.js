@@ -9,9 +9,9 @@
 
      mapOf(t, o) -> the coach's map, an SVG.     bounces(t, o) -> the graph of bounce by drop, an SVG.
 ========================================== */
-import { TALL, bounceOf, rigsOf, spotOf, ruler } from "./parkScale.js?v=3";
+import { TALL, bounceOf, rigsOf, spotOf, ruler } from "./parkScale.js?v=4";
 import { paper } from "./parkRuns.js?v=3";
-const AMB = "#F2B33D", WHITE = "#FFFFFF", RED = "#E2584C", GREEN = "#46D08A", INK = "#0E2756", BLUE = "#2B5BA8", ORANGE = "#E08A00", D2R = Math.PI / 180, DARK = { "#E2584C": "#C23B2E", "#3F86E0": "#2B5BA8", "#D8E84A": "#6B8E00" };
+const AMB = "#F2B33D", SKY = "#3FA9FF", WHITE = "#FFFFFF", RED = "#E2584C", GREEN = "#46D08A", INK = "#0E2756", BLUE = "#2B5BA8", ORANGE = "#E08A00", D2R = Math.PI / 180, DARK = { "#E2584C": "#C23B2E", "#3F86E0": "#2B5BA8", "#D8E84A": "#6B8E00" };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r2 = (v) => Math.round(v * 100) / 100, r1 = (v) => Math.round(v * 10) / 10, num = (v) => (v < 0 ? "−" + -v : String(v)), ease = (u) => u * u * (3 - 2 * u), same = (a, b) => Math.abs(a - b) < 0.006;
 const right = (c) => c.sfx(c.S().st > 2 ? "streak" : "right"), inch = (v) => num(r2(v)) + " in.";
 
@@ -39,7 +39,7 @@ export function bounces(t, end) {
 export function bounce(c) {
     let L = [], X = [], tapes = []; const YOU = [4.75, -0.2], t = () => c.t(), me = () => c.person("you"), at = (i, h) => [X[i], 0, over(h) + BALL], color = (q) => t().balls[q.x][1];
     /** The arms and the bars. */
-    const marks = () => c.stage().marks([...L.flatMap((q, i) => [{ k: "pole", a: [X[i], 0], h: over(q.d == null ? TOP : q.d) + 2 * BALL, top: (TOP + 14) * IN }, ...(q.bar == null ? [] : [{ k: "bar", a: [X[i], 0], h: over(q.bar), c: q.seen || t().form === "wrong" && !q.mine ? WHITE : AMB, w: 46 }])]), ...tapes.map(([i, h, col]) => ({ k: "bar", a: [X[i], 0], h: over(h), c: col, w: 34, tape: 1 }))]);
+    const marks = () => c.stage().marks([...L.flatMap((q, i) => [{ k: "pole", a: [X[i], 0], h: over(q.d == null ? TOP : q.d) + 2 * BALL, top: (TOP + 14) * IN }, ...(q.bar == null ? [] : [{ k: "bar", a: [X[i], 0], h: over(q.bar), c: q.seen || t().form === "wrong" && !q.mine ? WHITE : q.fixed ? SKY : AMB, w: 46 }])]), ...tapes.map(([i, h, col]) => ({ k: "bar", a: [X[i], 0], h: over(h), c: col, w: 34, tape: 1 }))]);
     const hang = () => c.stage().balls(L.map((q, i) => ({ p: q.d == null ? [X[i], 0, BALL] : at(i, q.d), c: color(q) })));
     /** Pixels for a step of the grid; and how far beside a ball its words go: past the bar if there is room, or else on the bar's end, never on the ball. */
     const step = () => c.stage().project([1, 0])[0] - c.stage().project([0, 0])[0], side = () => { const s = step(), bar = (46 / 60) * s, gap = (X.length > 1 ? X[1] - X[0] : 9) * s - 2 * bar; return Math.round(bar + clamp(gap - 30, -8, 36)); };

@@ -1,7 +1,7 @@
 /* Mock-up only (Dec 24 2026): Harbor Park's four new places, drawn with the town's own makers (../town/bits.js, js/coastSkin.js) and the park's painted lines (../park/park.js).
    courts(U) -> a kit, with plants, ready for the town's draw(). The park keeps its edging, benches in steps and team shelter to itself, so the ones here are made again, smaller. */
 import * as G from "/js/shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, ground } from "/js/coastSkin.js?v=8";
+import { flat, tube, lathe, ell, ring, ground } from "/js/coastSkin.js?v=9";
 import { kit, into, pic, signArt, lampPost, bench, WHITE, STONE, NAVY, IRON, CEDAR, dice, timber } from "../town/bits.js";
 import { paintLine } from "../park/park.js";
 import { REAL, SHORT, SCALE, BODY, BODY_FT, VOLLEY, TENNIS, BASEBALL, TRACK, PLOTS, onDiamond, onTrack } from "./plan.js";

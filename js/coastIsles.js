@@ -7,9 +7,9 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import * as I from "./pathIsles.js?v=4";
-import { tube, lathe, surf, place, made, guess, KINDS } from "./coastSkin.js?v=8";
-import { boulder } from "./coastTower.js?v=10";
-import { dice } from "./coastWalk.js?v=10";
+import { tube, lathe, surf, place, made, guess, KINDS } from "./coastSkin.js?v=9";
+import { boulder } from "./coastTower.js?v=11";
+import { dice } from "./coastWalk.js?v=11";
 const { rgb, tint, mul, TAU } = G, SAND = rgb("#CDB48C"), ROCK = rgb("#7F776D"), PINE = rgb("#2C4A2E"), TRUNK = rgb("#5B4636"), KIND = Object.keys(KINDS);
 
 /** A pine: skirts of boughs, each with a ragged edge, darker underneath. */

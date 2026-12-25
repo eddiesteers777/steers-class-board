@@ -3,7 +3,7 @@
 <body style="margin:0;background:#081B45"><div id="main"></div>
 <script type="module">
 // tools/hub/fair/page.html?arrive=1&flat=1&lk=... : the fair by itself (js/fairPage.js), for looking at and for page-e2e.mjs. No server, no sign-in, saves nothing. window.lefts: what left() was called with. &game=wait (or err, none, ready): Castaway Greens has a game, window.gm.state is how it is, and window.gm.done(xp) ends it.
-import { makeFair } from "/js/fairPage.js?v=6";
+import { makeFair } from "/js/fairPage.js?v=7";
 const q = new URLSearchParams(location.search); window.lefts = []; window.gm = { state: q.get("game") };
 window.page = makeFair({ nm: "Ava", per: "3rd", cls: q.get("cls") || "7th", sample: true, ...(gm.state ? { game: (id) => (id === "putt" ? { t: "Bank Shot", d: "Bank the ball off the rail.", state: gm.state, play(f) { gm.done = f; return true; } } : null) } : {}), flat: q.has("flat"), arrive: q.has("arrive"), lk: () => q.get("lk") || "s2h3c1u0v0w1", left(why) { window.lefts.push(why); document.title = "left " + why; } });
 </script></body></html>

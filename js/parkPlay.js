@@ -14,13 +14,13 @@
    mountPark(U, m) -> { el, state(), view(), stop() }. U and m: js/soloPage.js. Nothing here saves to the network: S is kept on this Chromebook (U.store), and U.answered() hands each first
    try to the Arcade, whose one save carries it.
 ========================================== */
-import * as R from "./parkMath.js?v=13";
+import * as R from "./parkMath.js?v=14";
 import { typedMore } from "./parkMore.js?v=5";
 import { typedAim } from "./parkAim.js?v=2";
 import { typedRead } from "./parkRead.js?v=3";
 import { typedBank } from "./fairBank.js?v=1";
-import { typedScaled } from "./parkScale.js?v=3";
-import { SHOWS, tableOf } from "./parkShows.js?v=10";
+import { typedScaled } from "./parkScale.js?v=4";
+import { SHOWS, tableOf } from "./parkShows.js?v=11";
 import * as Buddy from "./buddy.js?v=2";
 import { can } from "./char3d.js?v=4";
 import { calm } from "./playKit.js?v=4";
@@ -96,7 +96,7 @@ export function mountPark(U, m) {
     async function open(flat) {
         const c = canvas = el("canvas", "pkcanvas"); c.tabIndex = g === "field" ? 0 : -1; if (g === "field") { c.setAttribute("role", "application"); c.setAttribute("aria-label", "The field. Arrow keys move the marker, Enter sends the runner there."); field(c); } else c.setAttribute("aria-hidden", "true"); view.querySelectorAll("canvas").forEach((x) => x.remove()); view.prepend(c);
         const lost = () => { if (dead || shut) return; const x = stage; stage = null; people.clear(); if (x) try { x.end(); } catch (e) { /* gone */ } turn++; halt(); open(true); };
-        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=15"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=12"); s = X.openPark(c, g); }
+        let s = null; if (!flat && can()) try { const X = await import("./parkScene.js?v=16"); s = await X.openPark(c, g, { lost, level: (navigator.hardwareConcurrency || 4) >= 8 ? 0 : 1 }); } catch (e) { console.warn("The 3D didn't start:", e); if (!dead) return open(true); } else { const X = await import("./parkFlat.js?v=13"); s = X.openPark(c, g); }
         if (dead) { if (s) s.end(); return; } stage = s; root_.classList.remove("wait"); root_.classList.toggle("flat", s.kind === "2d"); fit(); ticks(); set(); if (!chartBox.hidden) fit();
     }
 

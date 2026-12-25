@@ -29,7 +29,7 @@ export function makeCrossing(o) {
     const done = (w) => { if (why != null) return; why = w; if (w !== "there") { words.textContent = say[1]; box.classList.remove("riding"); } shown(); came(w); };
     const late = setTimeout(() => { if (!isUp) done(""); }, SOON), last = setTimeout(() => end(), LATEST);
     if (o.calm || zip) done("");
-    else import("./ride.js?v=14").then((m) => (dead || why != null ? null : m.openRide(box, { way: out ? "out" : "home", look: o.look, cls: o.cls, lamps: o.lamps || {}, ready, skip: true, on: { done: (w) => done(w === "there" ? "there" : "skip") } }))).then((r) => {
+    else import("./ride.js?v=15").then((m) => (dead || why != null ? null : m.openRide(box, { way: out ? "out" : "home", look: o.look, cls: o.cls, lamps: o.lamps || {}, ready, skip: true, on: { done: (w) => done(w === "there" ? "there" : "skip") } }))).then((r) => {
         if (!r) return; if (dead || why != null) { r.end(); return; } ride = r; isUp = true; box.classList.add("riding"); const b = box.querySelector(".rd-skip"); if (b) b.focus({ preventScroll: true }); shown();
     }).catch((e) => { console.warn("The ferry's ride didn't open:", e); done(""); });
     function end(cut) {
