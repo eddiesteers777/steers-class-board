@@ -1,4 +1,4 @@
-// The fair's page from the student's side (js/fairPage.js, js/fair3d.js, QUEUE 386), by itself: tools/hub/fair/page.html, no server and no sign-in. In on the zip line, walking by keys and by a tap, the map by keyboard, by a tap
+// The fair's page from the student's side (js/fairPage.js, js/fair3d.js, QUEUE 387), by itself: tools/hub/fair/page.html, no server and no sign-in. In on the zip line, walking by keys and by a tap, the map by keyboard, by a tap
 // and by the list, a place's "Not open yet" card, the ride home, Leave; a phone with less motion; and no 3D. After it closes nothing is left running, and all it ever asks for is the site's own files.
 // tools/hub/fair/page.sh [pictures-dir] [flat,phone,visit,odd3d,stall]      (left out: the first three, a little over a minute; page.sh waits for a free browser place: three at once on this computer)
 import assert from "node:assert/strict"; import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";

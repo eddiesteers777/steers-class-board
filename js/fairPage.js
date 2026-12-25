@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Fairwinds, the page round the 3D (Dec 24 2026, QUEUE 386): the fair on its own island, one zip line away from Anchor Harbor. The island and its places, nothing to play yet.
+   Anchor Board — Fairwinds, the page round the 3D (Dec 24 2026, QUEUE 387): the fair on its own island, one zip line away from Anchor Harbor. The island and its places, nothing to play yet.
 
    js/hub.js loads this file and css/fair.css only when a student rides out to it. It lies over the hub's page, which stays as it is underneath. Everything here is words, buttons and the map; the island is
    js/fair3d.js, its places js/fairPlaces.js. Nothing here saves and nothing is asked of a server. (Two small notes stay on the device: that the 3D was slow here, and that the tip has been seen.)

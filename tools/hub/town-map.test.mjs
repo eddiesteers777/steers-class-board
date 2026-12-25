@@ -36,7 +36,7 @@ t("from every door to every other, and to the ferry, there is a way, never throu
 t("wherever they walk they stay on the ground and out of the walls", () => { let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 500; k++) { const p = L.stand(...M.toHall((rnd() - 0.5) * 3400, rnd() * 1900 - 700)); for (let i = 0; i < 40; i++) L.slide(p, (rnd() - 0.5) * 30, (rnd() - 0.5) * 30); assert.ok(L.open(p.x, p.z), String(M.toTown(p.x, p.z))); } });
 t("the lighthouse is far out, straight ahead of the square, and no island of any class is in the ferry's way", () => { for (const c of ["7th", "8th", "8th-acc"]) for (const i of mapFor(c).isles) { const [x, z] = M.fromPath(i.x, i.z); assert.ok(z > 2600, i.code); assert.ok(z > M.LIGHT.z || Math.abs(x) > i.r + 160 + (M.LIGHT.z - z) * 0.2, i.code + " " + x + " " + z); } });
 
-/* ---------- the zip line to the fair's island (QUEUE 386): only in a town whose class has the fair ---------- */
+/* ---------- the zip line to the fair's island (QUEUE 387): only in a town whose class has the fair ---------- */
 const FAR = await import("../../js/fairFar.js"), R = await import("../../js/fairRide.js"), S = await import("../../js/hallStops.js" + /hallStops\.js(\?v=\d+)/.exec(readFileSync(new URL("../../js/townMap.js", import.meta.url), "utf8"))[1]);   // the same copy of it js/townMap.js fills
 const plain = JSON.stringify(S.ROOMS.town.stops), FEET = [[72, 0, 70], [196, -26, 62], [-72, -30, 60]].map(([x, z, r]) => [...M.toHall(...M.zipAt(x, z)), r]);   // the feet of its station (js/fairZip.js station: solid)
 t("the numbers the town keeps for the zip line are the fair's own", () => {

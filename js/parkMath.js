@@ -1,6 +1,6 @@
 /* ==========================================
    Anchor Board — the math of the park games in the Student hub's Arcade (Dec 24 2026): Shot Range on the basketball court and Set the Play on the
-   soccer field, and the game they all run on. Pace Light and Paint the Key are js/parkMore.js. Rules only: no page, no pictures, no network, so tools/arena/park.test.mjs can play every problem.
+   soccer field, and the game they all run on. Pace Light and Paint the Key are js/parkMore.js, Thread the Serve and Stripe Pass js/parkAim.js. Rules only: no page, no pictures, no network, so tools/arena/park.test.mjs can play every problem.
 
    Eddie's rule for every math game: "do they actually really have to know the standard they're being questioned on?" and "doing something, they answer a
    question ... it requires them to do and know at the same time". So here what they do IS the answer:
@@ -16,7 +16,8 @@
    Places: the court is x −6 to 6, y −4 to 10 in meters, (0, 0) the center circle and the hoop at (0, 8). The field is x −8 to 8, y −5 to 5, (0, 0) the center spot.
 ========================================== */
 import { rnd } from "./arenaCore.js?v=8";
-import { MORE, USES2, judgeMore } from "./parkMore.js?v=4";   // Pace Light and Paint the Key
+import { MORE, USES2, judgeMore } from "./parkMore.js?v=5";   // Pace Light and Paint the Key
+import { AIM, USES3, judgeAim } from "./parkAim.js?v=2";   // Thread the Serve and Stripe Pass
 import { climbStep, cleanCl } from "./climbCore.js?v=2";
 
 export const HOOP = [0, 8], COURT = { x: [-6, 6], y: [-4, 10] }, FIELD = { x: [-8, 8], y: [-5, 5] }, SET = 5;
@@ -155,7 +156,7 @@ export const KINDS = {
         t.squad = [S.l, S.q]; t.ask = "Tap the field where D and E should go."; t.how[0] = "It is " + nm + ". " + (FLIP[w] ? flipSay(w) : TURN[w] ? turnSay[w] : "Add " + num(a) + " to x and " + num(b) + " to y."); return t;
     } },
 };
-Object.assign(KINDS, MORE);
+Object.assign(KINDS, MORE, AIM);
 export const KEYS = Object.keys(KINDS);
 /** Level with their target, then straight back b. The place must have a clean way back on the court. */
 function leg(o, a, b, hoop) { for (let i = 0; i < 40; i++) { const T = hoop ? HOOP : [ri(o, ...COURT.x), ri(o, ...COURT.y)], P = [T[0] + sgn(o) * a, T[1]]; if (!onCourt(P) || !onCourt([P[0], T[1] - b]) || (!hoop && far(T, HOOP) < 3) || far([P[0], T[1] - b], HOOP) < 3 || far(P, HOOP) < 2) continue; return { T, P }; } return null; }
@@ -167,7 +168,7 @@ function legSlips(a, s, c) {
 /* ---------- which kinds a class gets ---------- */
 const code = (s) => (String(s).match(/^\d+\.\d+/) || [""])[0], codes = (l) => new Set([].concat(l || []).map(code));
 /** The standards each game can use, for the Arcade page (js/soloGames.js lists the same ones, so it needn't load this). */
-export const USES = { hoop: ["8.27", "8.28"], field: ["8.23", "8.22"], ...USES2 };
+export const USES = { hoop: ["8.27", "8.28"], field: ["8.23", "8.22"], ...USES2, ...USES3 };
 export const kindsFor = (g, stds) => { const s = codes(stds); return KEYS.filter((k) => KINDS[k].g === g && (s.has(KINDS[k].std) || s.has(KINDS[k].also))); };
 /** The standard a kind counts for in this class. */
 export const stdOf = (k, stds) => { const s = codes(stds), K = KINDS[k]; return s.has(K.std) || !K.also || !s.has(K.also) ? K.std : K.also; };
@@ -220,7 +221,7 @@ function judgeField(t, r) {
     return { ok: false, say, at };
 }
 /** r: what they typed ("5", "√41", "3,4,5") or where they sent the runners ("6,1 4,4 2,1"). */
-export const judge = (t, r) => (t.g === "hoop" ? judgeHoop(t, r) : t.g === "field" ? judgeField(t, r) : judgeMore(t, r));
+export const judge = (t, r) => (t.g === "hoop" ? judgeHoop(t, r) : t.g === "field" ? judgeField(t, r) : USES3[t.g] ? judgeAim(t, r) : judgeMore(t, r));
 
 /* ---------- a game ----------
    S: { g, ks, std, cl (their record on these standards), n: problems done, r: right the first time, st, best (in a row), tk: [kind, number], tr: tries used on this one, say: what was wrong with the first, back: a kind to bring back, set: how each one in this set of five went (2 first try, 1 second try, 0 shown), r32 }. */

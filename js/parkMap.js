@@ -74,28 +74,34 @@ export const PLAY = [
     { id: "hoop", on: "hoops", t: "Shot Range", c: "#FF9F4A", x: 176, z: -1440, yaw: -90, ask: "How far is the shot?" },
     { id: "key", on: "hoops", t: "Paint the Key", c: "#F2B33D", x: 176, z: -1690, yaw: -90, ask: "How much paint does it take?" },
     { id: "field", on: "soccer", t: "Set the Play", c: "#46D08A", x: -14, z: -1366, yaw: 90, ask: "Where does each runner go?" },
+    { id: "stripe", on: "soccer", t: "Stripe Pass", c: "#7FD8FF", x: -14, z: -1965, yaw: 90, ask: "Which angle gets it there?" },
     { id: "pace", on: "track", t: "Pace Light", c: "#E2705C", x: -122, z: -2338, yaw: 70, ask: "How fast, and from where?" },
+    { id: "serve", on: "volley", t: "Thread the Serve", c: "#FFD98A", x: 1112, z: -1168, yaw: -38, ask: "How high is the ball there?" },
 ], STAND = { w: 132, h: 88, y: 98, at: 118 };
-/** Where a game's grid lies on its place: its (0, 0) and how many units one step is; y goes north. js/parkPlace.js at() is the same thing round the game's own middle. */
-export const GRID = { hoop: { x: 0, z: 0, u: SCALE.hoops }, key: { x: 0, z: 0, u: SCALE.hoops }, field: { x: 0, z: 0, u: SCALE.soccer }, pace: { x: TRACK.x0, z: TRACK.z0 + 2 * TRACK.lane, u: SCALE.track } };
-/** What must be in the picture while a game is played, on its grid [x, y, height], and from where it is looked at: degrees down, always from the south. js/parkScene.js plays it from there, and js/hall3d.js flies there from the stand. */
+/** Where a game's grid lies on its place: its (0, 0) and how many units one step is; y goes north, or, with a yaw, the grid is turned that far. js/parkPlace.js at() is the same thing round the game's own middle.
+    serve: x runs down the volleyball court from the server's end line, y toward the sea. */
+export const GRID = { hoop: { x: 0, z: 0, u: SCALE.hoops }, key: { x: 0, z: 0, u: SCALE.hoops }, field: { x: 0, z: 0, u: SCALE.soccer }, stripe: { x: 0, z: 0, u: SCALE.soccer }, pace: { x: TRACK.x0, z: TRACK.z0 + 2 * TRACK.lane, u: SCALE.track }, serve: { x: 0, z: -VOLLEY.hl, u: SCALE.volley, yaw: -90 } };
+/** What must be in the picture while a game is played, on its grid [x, y, height], and from where it is looked at: degrees down, from the grid's near side; turn: that many degrees round to its right (under 0: to its left). js/parkScene.js plays it from there, and js/hall3d.js flies there from the stand. */
 export const VIEW = {
     hoop: { pts: [[-6.4, -4.4, 0], [6.4, -4.4, 0], [-6.4, 10.6, 0], [6.4, 10.6, 0], [0, 9, 300], [-6, 9, 110], [6, 9, 110]], down: 41, fov: 30 },
     key: { pts: [[-5.9, -0.9, 0], [5.9, -0.9, 0], [-5.9, 10.5, 0], [5.9, 10.5, 0], [0, 9, 250]], down: 52, fov: 30 },
     field: { pts: [[-8.7, -5.3, 0], [8.7, -5.3, 0], [-8.7, 5.3, 0], [8.7, 5.3, 0], [-7, 5, 115], [7, 5, 115]], down: 54, fov: 28 },
+    stripe: { pts: [[-6.6, -4.5, 0], [6.6, -4.5, 0], [-6.6, 4.5, 0], [6.6, 4.5, 0], [-5, 4.2, 100], [5, 4.2, 100]], down: 66, fov: 28 },
+    serve: { pts: [[-1.9, -3.6, 0], [16.9, -4.6, 0], [-1.9, 3.6, 0], [16.9, 4, 0], [0.5, 0, 330], [15.5, 0, 330]], down: 26, turn: -24, fov: 30 },
     pace: { pts: [[-1.8, -4.6, 0], [26, -4.6, 0], [-1.8, 3.2, 0], [26, 3.2, 0], [0, 2.6, 330], [25, 2.6, 330]], down: 25, fov: 30 },
 };
-/** The camera over a game's court, for a picture this wide for its height: where it stands on the town's map, how far it looks down (radians), and how far to move the picture so its middle is right. */
+/** The camera over a game's court, for a picture this wide for its height: where it stands on the town's map, which way it is turned (degrees, 0: looking north), how far it looks down (radians), and how far to move the picture so its middle is right. */
 export function above(g, aspect, fill = 0.94) {
-    const V = VIEW[g], q = GRID[g], p = placeOf(PLAY.find((s) => s.id === g).on), a = V.down * D2R, S = Math.sin(a), C = Math.cos(a), t = Math.tan((V.fov * D2R) / 2), pts = V.pts.map(([x, y, h]) => { const [X, Z] = from(p, q.x + x * q.u, q.z - y * q.u); return [X, h, Z]; }), mx = pts.reduce((s, v) => s + v[0], 0) / pts.length, mz = pts.reduce((s, v) => s + v[2], 0) / pts.length;
-    const box = (d) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const [x, h, z] of pts) { const y = h - S * d, n = z - mz - C * d, deep = -y * S - n * C, u = (x - mx) / (deep * t * aspect), v = (y * C - n * S) / (deep * t); b[0] = Math.min(b[0], u); b[1] = Math.min(b[1], v); b[2] = Math.max(b[2], u); b[3] = Math.max(b[3], v); } return b; };
-    let lo = 500, hi = 16000; for (let i = 0; i < 26; i++) { const d = (lo + hi) / 2, b = box(d); if (b[2] - b[0] <= 2 * fill && b[3] - b[1] <= 2 * fill) hi = d; else lo = d; } const b = box(hi); return { x: mx, y: S * hi, z: mz + C * hi, down: a, fov: V.fov, sx: -(b[0] + b[2]) / 2, sy: -(b[1] + b[3]) / 2 };
+    const V = VIEW[g], q = GRID[g], p = placeOf(PLAY.find((s) => s.id === g).on), yaw = p.yaw + (q.yaw || 0) + (V.turn || 0), [oy, ox] = turn(yaw), [gs, gc] = turn(q.yaw || 0), a = V.down * D2R, S = Math.sin(a), C = Math.cos(a), t = Math.tan((V.fov * D2R) / 2);
+    const pts = V.pts.map(([x, y, h]) => { const [X, Z] = from(p, q.x + x * q.u * gc - y * q.u * gs, q.z - x * q.u * gs - y * q.u * gc); return [X, h, Z]; }), mx = pts.reduce((s, v) => s + v[0], 0) / pts.length, mz = pts.reduce((s, v) => s + v[2], 0) / pts.length;   // [oy, ox]: from the middle toward the camera, x and z
+    const box = (d) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const [x, h, z] of pts) { const e = (x - mx) * ox - (z - mz) * oy, y = h - S * d, n = (x - mx) * oy + (z - mz) * ox - C * d, deep = -y * S - n * C, u = e / (deep * t * aspect), v = (y * C - n * S) / (deep * t); b[0] = Math.min(b[0], u); b[1] = Math.min(b[1], v); b[2] = Math.max(b[2], u); b[3] = Math.max(b[3], v); } return b; };
+    let lo = 500, hi = 16000; for (let i = 0; i < 26; i++) { const d = (lo + hi) / 2, b = box(d); if (b[2] - b[0] <= 2 * fill && b[3] - b[1] <= 2 * fill) hi = d; else lo = d; } const b = box(hi); return { x: mx + C * hi * oy, y: S * hi, z: mz + C * hi * ox, yaw, down: a, fov: V.fov, sx: -(b[0] + b[2]) / 2, sy: -(b[1] + b[3]) / 2 };
 }
 
 /** Name signs: [place, x, z, yaw (all on its own map), wide, how high its middle is]. */
 export const SIGNS = [["soccer", 446, 500, 0, 190, 104], ["hoops", -232, 676, 0, 200, 104], ["volley", -170, 484, 0, 200, 104], ["tennis", 280, 372, 90, 130, 92], ["baseball", -778, -260, 90, 170, 92], ["track", 560, 158, 0, 130, 92]];
 /** Lamp posts along the ways, on the town's map; floodlights: [place, x, z, yaw] on its own. */
-export const LAMPS = [...LANES.flatMap((l) => [-520, -880].map((z) => [l.x + l.side * 40, z])), [-470, -1022], [-250, -1022], [180, -1022], [500, -1022], [1000, -1128], ...[-1250, -1500, -1900, -2130, -2360].map((z) => [2, z])];
+export const LAMPS = [...LANES.flatMap((l) => [-520, -880].map((z) => [l.x + l.side * 40, z])), [-470, -1022], [-250, -1022], [180, -1022], [500, -1022], [905, -1022], ...[-1250, -1500, -1865, -2130, -2360].map((z) => [2, z])];
 export const FLOODS = [["soccer", -650, -500, 52], ["soccer", 650, -500, -52], ["hoops", 446, -500, -60], ["hoops", 446, 500, -120]];
 
 /* ---------- what stops you. WALLS: boxes on the town's map; POSTS: [x, z, r] ---------- */

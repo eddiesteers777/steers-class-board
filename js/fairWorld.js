@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the world of Fairwinds, the fair's island (Dec 24 2026, QUEUE 386): the ground and its pier, the lit gate, the midway, the carousel and the big wheel, the slide, the swings and the bandstand,
+   Anchor Board — the world of Fairwinds, the fair's island (Dec 24 2026, QUEUE 387): the ground and its pier, the lit gate, the midway, the carousel and the big wheel, the slide, the swings and the bandstand,
    the kart track, the putt-putt course and the zip line's station, in the late sun of the town (js/coastLight.js), with the sea round it and Anchor Harbor and the lighthouse across the water. No students in it,
    and no games yet. Everything is on the fair's own map (js/fairPlan.js: a student stands 97 tall, 0, 0 is the middle of the island, z toward the pier).
      the ground                    js/fairLand.js          the gate            js/fairGate.js        the midway     js/fairMidway.js
@@ -27,9 +27,9 @@ import { makeLight, heaven3, AIR, SUNNY, LAMPS } from "./coastLight.js?v=4";
 import { skins, bag, place } from "./coastSkin.js?v=4";
 import { makeSea } from "./seaWater.js?v=3";
 import { createPlants } from "./outsidePlants.js?v=4";
-import { skyline } from "./rideFar.js?v=9";
+import { skyline } from "./rideFar.js?v=10";
 import { tower } from "./coastTower.js?v=6";
-import { LIGHT } from "./townMap.js?v=9";
+import { LIGHT } from "./townMap.js?v=10";
 import { WARM, CEDAR } from "./townKit.js?v=3";
 import { onPier, WHEEL, CAROUSEL } from "./fairPlan.js?v=1";
 import * as Far from "./fairFar.js?v=1";

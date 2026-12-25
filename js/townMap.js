@@ -15,7 +15,7 @@
 ========================================== */
 import { X, Z, EAST, WALL, W, ROOMS } from "./hallStops.js?v=13";
 import { stride } from "./hallKit.js?v=5";
-import { joined, WALLS, POSTS, YARDS, PLAY, STAND, above } from "./parkMap.js?v=6";
+import { joined, WALLS, POSTS, YARDS, PLAY, STAND, above } from "./parkMap.js?v=7";
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ---------- the lobby: a room with a bowed front. You start looking out of the front, toward the harbor, so what is on your right inside is to the west outside ---------- */
@@ -97,7 +97,7 @@ export const TOWN = [
 ];
 ROOMS.town.stops.splice(0, 99, ...TOWN);   // js/hallStops.js stop("in"), stop("ferry") ... find them from now on
 
-/* ---------- the zip line to the fair's island (QUEUE 386), at the end of the seaside walk. Only in a town whose class has the fair (js/town3d.js you.fair): without it nothing below is used ---------- */
+/* ---------- the zip line to the fair's island (QUEUE 387), at the end of the seaside walk. Only in a town whose class has the fair (js/town3d.js you.fair): without it nothing below is used ---------- */
 /** The middle of its station on the ground, and the way it looks: at the fair. js/fairFar.js TOWNSTOP works these out; they stand here too, so a town without a fair loads nothing of it (tools/hub/town-map.test.mjs keeps them the same). */
 export const ZIPLINE = { x: 1272.218, z: 740.702, yaw: 55 };
 /** A place on the station's own map (js/fairRide.js: +z toward the fair, the tower at x 72, the deck you land on at x -72), on the town's; and a way to look, in degrees. */
@@ -113,7 +113,7 @@ const ZIPSTOP = (() => { const s = [72, -58], v = [-60, -300], far = (id) => { c
 /** The town's stops with the zip line's among them, or without it (as they always are for a class with no fair). */
 export function fairStop(on) { const l = ROOMS.town.stops, i = l.findIndex((s) => s.id === "zip"); if (on && i < 0) l.splice(l.findIndex((s) => s.id === "ferry") + 1, 0, ZIPSTOP); else if (!on && i >= 0) l.splice(i, 1); return !!on; }
 /** The view from over a park game's court, looking north, on the hall's map (js/hall3d.js flies up to it from the stand as the game opens). */
-export const overCourt = (id, aspect) => { const v = above(id, aspect), [x, z] = toHall(v.x, v.z); return { x, z, y: v.y, yaw: toHallYaw(0) * D2R, pitch: -v.down, fov: v.fov, sx: v.sx, sy: v.sy }; };
+export const overCourt = (id, aspect) => { const v = above(id, aspect), [x, z] = toHall(v.x, v.z); return { x, z, y: v.y, yaw: toHallYaw(v.yaw) * D2R, pitch: -v.down, fov: v.fov, sx: v.sx, sy: v.sy }; };
 /** Where you stand when you come off the ferry, and which way you look (town). */
 export const LANDED = { x: 0, z: BERTH.z - 60, yaw: 180 };
 

@@ -19,8 +19,8 @@ import { makeLight, heaven3, AIR, SUNNY } from "./coastLight.js?v=4";
 import { skins, bag } from "./coastSkin.js?v=4";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=8";
-import { VIEW as LOOK, TRACK } from "./parkMap.js?v=6";
+import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=9";
+import { VIEW as LOOK, TRACK } from "./parkMap.js?v=7";
 
 /* ---------- poses ---------- */
 const pose = (d) => Object.assign(Buddy.poseAt("", 0, 1.2), d);
@@ -40,6 +40,8 @@ const VIEW = {
     field: { sun: [0.5, 0.86, 0.5], box: [[-1250, -60, -1000], [1250, 560, 620]] },
     key: { sun: [0.5, 0.78, 0.6], box: [[-1100, -60, -1120], [1100, 520, 700]] },
     pace: { sun: [0.4, 0.8, 0.62], box: [[-620, -60, -700], [1900, 560, 460]] },
+    stripe: { sun: [0.5, 0.86, 0.5], box: [[-1250, -60, -1000], [1250, 560, 620]] },
+    serve: { sun: [-0.3, 0.8, 0.56], box: [[-560, -60, -760], [1560, 560, 560]] },
 };
 
 export async function openPark(canvas, g, o = {}) {
@@ -52,7 +54,7 @@ export async function openPark(canvas, g, o = {}) {
         const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /* the pictures on the signs and the floor */
         try { await Promise.race([Promise.all(['800 40px "Bricolage Grotesque"'].map((f) => document.fonts.load(f, "A"))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* the page's other letters will do */ }
-        const names = sheet(1024), pics = g === "pace" ? await Promise.all([import("./parkCourts.js?v=6"), import("./townKit.js?v=3")]).then(([C, K]) => ({ steps: C.COURTS.track, uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0 })) : art(g, names); while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
+        const names = sheet(1024), pics = g === "pace" || g === "serve" ? await Promise.all([import("./parkCourts.js?v=7"), import("./townKit.js?v=3")]).then(([C, K]) => ({ steps: g === "pace" ? C.COURTS.track : C.COURTS.volley.slice(0, 3), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0 })) : art(g, names); while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
         const put = (k, to) => { const out = [], s = k.b.solid(), l = k.b.lamp(); if (s) out.push(S.mesh(s, S.solid)); if (l) out.push(S.mesh(l, S.lamp)); if (k.faces.length) out.push(S.mesh(G.merge(k.faces), signs)); if (k.flags.length) out.push(S.mesh(G.merge(k.flags), S.flag)); out.forEach((x) => to.add(x)); return out; };
         const K = place(g, pics); await rest(); put(K, world); await rest();
         const plants = await createPlants(T, { spots: K.plants.map(([kind, x, z, h], i) => ({ kind, x, y: 0, z, h, turn: i * 2.4, hue: (i * 0.37) % 1, door: false })), air: A, look: { AIR, SUNNY }, quality: "medium", calm: true }); world.add(plants.group); ends.push(() => plants.dispose());
@@ -82,9 +84,9 @@ export async function openPark(canvas, g, o = {}) {
         /* ---------- the camera: everything in VIEW fits the free part of the page ---------- */
         const v = new T.Vector3(), P3 = V.pts.map(([x, y, h]) => { const [a, b] = at(g, [x, y]); return [a, h, b]; }), mid = P3.reduce((s, p) => [s[0] + p[0] / P3.length, 0, s[2] + p[2] / P3.length], [0, 0, 0]);
         function frame() {
-            cam.aspect = W / H; const f = free || { x0: 0, y0: 0, x1: W, y1: H }, fw = Math.max(60, f.x1 - f.x0), fh = Math.max(60, f.y1 - f.y0), a = (V.down * Math.PI) / 180, box = (d) => { cam.position.set(mid[0], Math.sin(a) * d, mid[2] + Math.cos(a) * d); cam.lookAt(mid[0], 0, mid[2]); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const b = [1e9, 1e9, -1e9, -1e9]; for (const p of P3) { v.set(...p).project(cam); const x = (v.x * 0.5 + 0.5) * W, y = (0.5 - v.y * 0.5) * H; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
+            cam.aspect = W / H; const f = free || { x0: 0, y0: 0, x1: W, y1: H }, fw = Math.max(60, f.x1 - f.x0), fh = Math.max(60, f.y1 - f.y0), a = (V.down * Math.PI) / 180, round = ((V.turn || 0) * Math.PI) / 180, box = (d) => { cam.position.set(mid[0] + Math.sin(round) * Math.cos(a) * d, Math.sin(a) * d, mid[2] + Math.cos(round) * Math.cos(a) * d); cam.lookAt(mid[0], 0, mid[2]); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const b = [1e9, 1e9, -1e9, -1e9]; for (const p of P3) { v.set(...p).project(cam); const x = (v.x * 0.5 + 0.5) * W, y = (0.5 - v.y * 0.5) * H; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
             let lo = 700, hi = 16000; for (let i = 0; i < 26; i++) { const d = (lo + hi) / 2, b = box(d); if (b[2] - b[0] <= fw && b[3] - b[1] <= fh) hi = d; else lo = d; } A.haze.value = Math.max(9000, hi * 3.2); const b = box(hi), sx = (f.x0 + f.x1) / 2 - (b[0] + b[2]) / 2, sy = (f.y0 + f.y1) / 2 - (b[1] + b[3]) / 2;
-            cam.projectionMatrix.elements[8] -= (2 * sx) / W; cam.projectionMatrix.elements[9] += (2 * sy) / H; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); plants.update(1.2, { x: cam.position.x, z: cam.position.z, yaw: Math.PI });
+            cam.projectionMatrix.elements[8] -= (2 * sx) / W; cam.projectionMatrix.elements[9] += (2 * sy) / H; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); plants.update(1.2, { x: cam.position.x, z: cam.position.z, yaw: Math.PI + round });
         }
         function size(w, h, ratio, part) { W = Math.max(2, w); H = Math.max(2, h); dpr = ratio || dpr; free = part || null; ren.setPixelRatio(dpr); ren.setSize(W, H, false); frame(); }
         const project = (p, h = 0) => { const [x, z] = at(g, p); v.set(x, h, z).project(cam); return [(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * H]; };

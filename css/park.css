@@ -126,7 +126,7 @@
 .parkg.tall .pkname span,.parkg.tall .pkrow{display:none}
 .parkg.tall .pkname{padding-right:12px;gap:8px;min-width:0}
 .parkg.tall .pkname img{width:32px;height:32px}
-.parkg.tall .pkname b{font-size:1rem;white-space:nowrap}
+.parkg.tall .pkname b{font-size:1rem;line-height:1.08;text-wrap:balance}
 .parkg.tall .pkkey{height:38px}
 .parkg.tall .pktag{font-size:.8rem;padding:4px 7px}
 .parkg.tall .pktag.tick{font-size:.68rem;padding:0}

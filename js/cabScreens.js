@@ -11,10 +11,10 @@
 ========================================== */
 import { paint as A } from "./hallArt.js?v=10";
 import { MAKERS, W, H, at as nearBy, kit as K } from "./hallScreens.js?v=9";
-import { CABS } from "./cabCard.js?v=16";
+import { CABS } from "./cabCard.js?v=17";
 
 const { mix, fade, rr, poly, dot, seg, flag, INK, NAVY, CREAM, AMBER } = A, { px, big, say, thin, soft, sparks, pin, flat, pal, page, clear, c01, ease, back } = K, { floor, round, min, max, sin, cos, abs, PI } = Math;
-const MINT_ = "#7CF0A0", PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
+const MINT_ = "#7CF0A0", PALE = "#DCEBFF", DIM = "#5C7CC0", SKY = "#7FAEDD", STEP_ = "#8FA9CF", LIGHT = "#B9D3EE", GREEN = "#46D08A", PINK = "#FF86B4";
 const WHITE = flat("#FFFFFF"), LEMON = flat(AMBER), MINT = flat(GREEN), CLOUD = flat(LIGHT), ROSE = flat("#FF8A8A"), STEP = flat(SKY);
 
 /* ---------- the three lit signs ---------- */
@@ -71,8 +71,18 @@ A.SCENE.key = (g, w, h, c) => {   // the key from above, half of it still wet, a
     const K = (x, s) => { rr(g, x - 32 * s, h - 70 * s, 64 * s, 74 * s, 2, c); g.fillStyle = c; g.beginPath(); g.arc(x, h - 70 * s, 32 * s, PI, 0); g.fill(); g.strokeStyle = CREAM; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 32 * s, h); g.lineTo(x - 32 * s, h - 70 * s); g.arc(x, h - 70 * s, 32 * s, PI, 0); g.lineTo(x + 32 * s, h); g.stroke(); seg(g, [[x - 32 * s, h - 70 * s], [x + 32 * s, h - 70 * s]], CREAM, 4); };
     poly(g, [[0, h], [0, h - 46], [w, h - 46], [w, h]], "#2F6CA8"); K(50, 1.15); seg(g, [[w - 24, 14], [w - 52, 62]], INK, 14); seg(g, [[w - 24, 14], [w - 52, 62]], "#8A5A2B", 7); rr(g, w - 88, 56, 66, 26, 7, INK); rr(g, w - 84, 60, 58, 18, 5, AMBER); for (let i = 0; i < 4; i++) rr(g, w - 82 + i * 15, 76, 9, [30, 18, 38, 14][i], 4, AMBER);
 };
-Object.assign(A.STAND, { pace: (i, n) => [0, 0.05 * (i - (n - 1) / 2) * 0.2], key: (i) => [2 * (i % 2), 0], hoop: (i) => [3 * sin(i * 1.2), 0], field: (i) => [i % 2 ? 4 : -4, 0], cove: (i) => [4 * sin(i * 0.9), 0], stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
-const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172, cove: 176, hoop: 170, field: 170, pace: 120, key: 200 }, NAMES = { pace: "Pace Light", key: "Paint the Key", hoop: "Shot Range", field: "Set the Play", cove: "Lighthouse Defense", stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
+A.SCENE.serve = (g, w, h, c) => {   // the net on the sand, a hoop on its pole, and the serve that goes through it
+    const S = h - 34, X = w - 46, P = (u) => [18 + (w - 30) * u, S - 12 - sin(u * PI * 0.93) * 96 - u * 10], sky = g.createLinearGradient(0, 0, 0, S); sky.addColorStop(0, "#1D5FB4"); sky.addColorStop(1, "#6DB9EC"); g.fillStyle = sky; g.fillRect(0, 0, w, S); poly(g, [[0, h], [0, S], [w, S], [w, h]], "#E9CB8E"); poly(g, [[0, S], [0, S - 9], [w, S - 9], [w, S]], "#2C9FD0"); const nx = w * 0.53; seg(g, [[nx, S + 8], [nx, S - 54]], INK, 13); seg(g, [[nx, S + 8], [nx, S - 54]], "#3E63B8", 7); rr(g, nx - 8, S - 58, 16, 26, 3, INK); rr(g, nx - 5, S - 55, 10, 20, 2, CREAM);
+    for (let i = 1; i < 15; i++) { const [x, y] = P(i / 15); if (abs(x - X) < 12) continue; dot(g, x, y, 5.4, INK); dot(g, x, y, 3.4, "#FF8A4B"); } const y = P((X - 18) / (w - 30))[1]; seg(g, [[X, S + 12], [X, y + 24]], INK, 11); seg(g, [[X, S + 12], [X, y + 24]], "#3E63B8", 5); g.beginPath(); g.ellipse(X, y, 14, 25, 0, 0, PI * 2); g.strokeStyle = INK; g.lineWidth = 13; g.stroke(); g.strokeStyle = c; g.lineWidth = 7; g.stroke();
+    dot(g, 34, S - 22, 21, INK); dot(g, 34, S - 22, 17, "#FFF9EC"); g.strokeStyle = "#8FA9CF"; g.lineWidth = 3; for (const [a, b] of [[0.2, 1.5], [2.3, 3.6], [4.4, 5.7]]) { g.beginPath(); g.arc(34 + cos(a) * 15, S - 22 + sin(a) * 15, 13, b + 0.7, b + 2.4); g.stroke(); }
+};
+A.SCENE.stripe = (g, w, h, c) => {   // two stripes, the pass that crosses them, and the two angles it makes
+    for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? "#3F8A46" : "#357A3D"; g.fillRect((i * w) / 9, 0, w / 9 + 1, h); } const Y = [44, h - 38], X = (y) => w - 62 + (h / 2 - y) * 0.5, a = Math.atan2(1, 0.5);
+    for (const y of Y) { seg(g, [[w - 190, y], [w + 6, y]], INK, 13); seg(g, [[w - 190, y], [w + 6, y]], "#FFFFFF", 7); } Y.forEach((y, i) => { g.beginPath(); g.moveTo(X(y), y); g.arc(X(y), y, 31, i ? -a : -PI, i ? 0 : -a); g.closePath(); g.fillStyle = i ? c : AMBER; g.fill(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); }); seg(g, [[X(h + 8), h + 8], [X(12), 12]], INK, 13); seg(g, [[X(h + 8), h + 8], [X(12), 12]], AMBER, 6);
+    dot(g, X(82), 82, 17, INK); dot(g, X(82), 82, 13, "#FFFFFF"); poly(g, Array.from({ length: 5 }, (_, i) => [X(82) + sin(i * 1.2566) * 6, 82 - cos(i * 1.2566) * 6]), INK);
+};
+Object.assign(A.STAND, { serve: (i) => [2 * sin(i * 1.3), 0], stripe: (i) => [i % 2 ? 3 : -3, 0], pace: (i, n) => [0, 0.05 * (i - (n - 1) / 2) * 0.2], key: (i) => [2 * (i % 2), 0], hoop: (i) => [3 * sin(i * 1.2), 0], field: (i) => [i % 2 ? 4 : -4, 0], cove: (i) => [4 * sin(i * 0.9), 0], stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
+const ROOM = { climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172, cove: 176, hoop: 170, field: 170, pace: 120, key: 200, serve: 150, stripe: 176 }, NAMES = { serve: "Thread the Serve", stripe: "Stripe Pass", pace: "Pace Light", key: "Paint the Key", hoop: "Shot Range", field: "Set the Play", cove: "Lighthouse Defense", stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
 
 /* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put ---------- */
 /** What the shows ask, so the test can check every one. */
@@ -80,6 +90,8 @@ export const ASKED = {
     hoop: [{ a: 3, b: 4, c: 5 }, { a: 6, b: 8, c: 10 }, { a: 5, b: 12, c: 13 }, { a: 8, b: 15, c: 17 }],   // how far across, how far up, how far the shot is
     pace: [{ p: [[2, 8], [5, 17]], m: 3, b: 2 }, { p: [[1, 6], [3, 14]], m: 4, b: 2 }, { p: [[2, 9], [6, 17]], m: 2, b: 5 }, { p: [[1, 8], [4, 23]], m: 5, b: 3 }],   // two times and places, how fast, and where from
     key: [{ w: 4, l: 6, r: 2, box: "24", half: "6.28", a: "30.28" }, { w: 6, l: 8, r: 3, box: "48", half: "14.13", a: "62.13" }, { w: 2, l: 5, r: 1, box: "10", half: "1.57", a: "11.57" }, { w: 8, l: 9, r: 4, box: "72", half: "25.12", a: "97.12" }],   // a rectangle and half a circle, with 3.14 for pi
+    serve: [{ q: "H=0.5X+1", k: [0, 0.5, 1], x: 4, h: "3" }, { q: "H=-0.1X^+X+1", k: [-0.1, 1, 1], x: 5, h: "3.5" }, { q: "H=5-0.25X", k: [0, -0.25, 5], x: 4, h: "4" }, { q: "H=-0.1X^+X+2", k: [-0.1, 1, 2], x: 10, h: "2" }],   // the rule (^ writes a small 2), its three numbers, how far out the hoop is, and how high the ball is there
+    stripe: [{ a: 65, why: "MATCH", b: "65" }, { a: 120, why: "180-120", b: "60" }, { a: 110, why: "MATCH", b: "110" }, { a: 50, why: "180-50", b: "130" }],   // two parallel stripes: the angle at the first one, and the matching one (or the one beside it) at the second
     field: [{ q: ["FLIP", "Y-AXIS"], p: [3, 2], t: [-3, 2] }, { q: ["TURN", "180"], p: [-3, 1], t: [3, -1] }, { q: ["SLIDE", "-4,+1"], p: [2, 1], t: [-2, 2] }, { q: ["GROW", "*2"], p: [1, -1], t: [2, -2] }],
     cove: [{ q: "9-3", pre: "=", a: "6" }, { q: "6/2", pre: "=", a: "3" }, { q: "3-3", pre: "=", a: "0" }, { q: "-4+4", pre: "=", a: "0" }],
     glass: [{ q: "6*7", pre: "=", a: "42" }, { q: "x+9=4", pre: "x=", a: "-5" }, { q: "3/4 OF 20", pre: "=", a: "15" }, { q: "-9-(-2)", pre: "=", a: "-7" }],
@@ -218,7 +230,27 @@ function key(c) {
         big(g, s.w + "*" + s.l, 82, 12, 1, CLOUD, 0, 1); if (v > 0.3) big(g, "=" + s.box, 82, 24, 1, WHITE, 0, 1); if (v > 0.6) big(g, "1/2 CIRCLE", 82, 42, 1, CLOUD, 0, 1); if (v > 0.9) big(g, "=" + s.half, 82, 54, 1, WHITE, 0, 1); if (v > 1.3) big(g, s.a, 82, 76, 1, k >= 1 ? MINT : LEMON, 0, 2); if (k >= 1) { sparks(g, 38, 104 - l, v - 2.9, AMBER, 12, 24); big(g, "SPOT ON", 82, 98, 1, MINT, 0, 1); }
     }, LEN * 4, 2.6);
 }
-export const SHOWS = { ...MAKERS, hoop, field, pace, key, climb, signal, slip, mast, glass, stead, cove };
+/* ---------- Thread the Serve (Dec 24): put x in the rule, set the hoop there, and the serve goes through it ---------- */
+function serve(c) {
+    const LEN = 3.6, S = ASKED.serve, X = (m) => 12 + m * 8.6, Y = (m) => 106 - m * 14, ball = (g, x, y) => { px(g, x - 2, y - 3, 5, 7, "#FFF9EC"); px(g, x - 3, y - 2, 7, 5, "#FFF9EC"); px(g, x - 1, y - 3, 1, 7, STEP_); px(g, x - 3, y, 7, 1, STEP_); }, ring = (g, x, y, k) => { px(g, x - 1, y + 8, 2, max(0, 106 - y - 8), "#3E63B8"); px(g, x - 2, y - 8, 4, 2, k); px(g, x - 2, y + 6, 4, 2, k); px(g, x - 3, y - 6, 2, 12, k); px(g, x + 1, y - 6, 2, 12, k); };
+    return K.show(c, ["THREAD", "THE SERVE"], (g, x, y, u) => { const k = (u * 0.7) % 1; px(g, x - 36, y + 14, 72, 3, "#E9CB8E"); px(g, x - 1, y - 2, 2, 16, "#DCEBFF"); ring(g, x + 20, y - 6, AMBER); px(g, x + 18, y + 17, 6, 90, "#000000"); ball(g, x - 32 + 66 * k, y + 8 - sin(k * PI) * 18 - k * 6); }, (g, u) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], at = (x) => s.k[0] * x * x + s.k[1] * x + s.k[2], up = c01((v - 1.1) / 0.5), go = c01((v - 1.7) / 1.1), end = min(14, s.x + 5), bx = go * end, by = at(bx), past = bx >= s.x && go > 0;
+        px(g, 0, 0, W, H, "#0B1C44"); px(g, 0, 101, W, 5, "#2C9FD0"); px(g, 0, 106, W, 14, "#E9CB8E"); for (let m = 0; m <= 16; m += 2) px(g, X(m), 108, 1, m % 4 ? 2 : 4, "#8A6A3A"); px(g, X(8), 75, 2, 31, "#DCEBFF"); px(g, X(8) - 1, 73, 4, 3, "#3E63B8");
+        big(g, s.q, 80, 5, 1, WHITE, 0.5, 1); if (v > 0.35) big(g, "X=" + s.x, 24, 20, 1, CLOUD, 0, 1); if (v > 0.8) big(g, "H=" + s.h, 84, 20, 1, past ? MINT : LEMON, 0, 1);
+        for (let x = 0; x <= bx; x += 0.45) px(g, X(x), Y(at(x)), 2, 1, "#FF8A4B"); const hy = Y(0.55 + (+s.h - 0.55) * back(up)); ring(g, X(s.x), hy, past ? MINT_ : AMBER); px(g, X(0) - 7, 91, 6, 5, "#C98D62"); px(g, X(0) - 8, 96, 8, 6, AMBER); px(g, X(0) - 7, 102, 3, 4, LIGHT); px(g, X(0) - 3, 102, 3, 4, LIGHT); ball(g, X(bx), Y(by)); if (past) sparks(g, X(s.x), Y(+s.h), v - 1.7 - (1.1 * s.x) / end, AMBER, 12, 20);
+    }, LEN * 4, 2.75);
+}
+/* ---------- Stripe Pass (Dec 24): two parallel stripes, one angle given, and the pass that leaves at the other one ---------- */
+function stripe(c) {
+    const LEN = 3.6, S = ASKED.stripe, Y = [94, 44], wedge = (g, x, y, a0, a1, r, k) => { for (let i = -r; i <= r; i++) for (let j = 0; j <= r; j++) { const d = Math.atan2(j, i) * 180 / PI; if (i * i + j * j <= r * r && d >= a0 && d <= a1) px(g, x + i, y - j, 1, 1, k); } }, deg = (g, x, y, k) => { px(g, x + 1, y, 1, 1, k); px(g, x + 1, y + 2, 1, 1, k); px(g, x, y + 1, 1, 1, k); px(g, x + 2, y + 1, 1, 1, k); }, end = (t) => 7 + [...t].reduce((a, ch) => a + (ch === "1" ? 10 : 14), 0), ball = (g, x, y) => { px(g, x - 2, y - 3, 5, 7, "#FFFFFF"); px(g, x - 3, y - 2, 7, 5, "#FFFFFF"); px(g, x - 1, y - 1, 3, 3, "#0B1C44"); };
+    return K.show(c, ["STRIPE", "PASS"], (g, x, y, u) => { const k = (u * 0.7) % 1; for (const d of [-8, 10]) px(g, x - 34, y + d, 68, 2, "#FFFFFF"); for (let i = 0; i < 12; i++) px(g, x - 14 + i * 2.6, y + 18 - i * 3.2, 2, 2, AMBER); ball(g, x - 14 + 30 * k, y + 18 - 37 * k); }, (g, u) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], t = (s.a * PI) / 180, k = Math.cos(t) / sin(t), X0 = 108 - k * 25, X = (y) => X0 + (Y[0] - y) * k, go = c01((v - 1.6) / 0.9), ok = v - 2.5, same = s.why === "MATCH";
+        px(g, 0, 0, W, H, "#0B1C44"); for (let i = 0; i < 6; i++) px(g, 64 + i * 16, 0, 16, H, i % 2 ? "#3F8A46" : "#357A3D"); wedge(g, X(Y[0]), Y[0], 0, s.a, 14, "#9BD6FF"); wedge(g, X(Y[1]), Y[1], same ? 0 : s.a, same ? s.a : 180, 14, v > 1.2 ? AMBER : "#C98D2A"); for (const y of Y) px(g, 68, y, 88, 2, "#FFFFFF");
+        for (let y = 116; y > Y[1]; y -= 2) px(g, X(y), y, 2, 2, "#081B45"); for (let y = Y[1]; y > 14; y -= 5) px(g, X(y), y, 2, 2, go > 0 ? AMBER : "#DCEBFF"); ball(g, X(110 - 90 * go), 110 - 90 * go); if (go >= 1) sparks(g, X(20), 20, ok, AMBER, 12, 20);
+        big(g, String(s.a), 6, 86, 2, flat("#9BD6FF")); deg(g, end(String(s.a)), 86, "#9BD6FF"); if (v > 0.4) big(g, s.why, 6, 61, 1, CLOUD, 0, 1); if (v > 0.85) { big(g, s.b, 6, 34, 2, go >= 1 ? MINT : LEMON); deg(g, end(s.b), 34, go >= 1 ? "#46D08A" : AMBER); } else big(g, "?", 6, 34, 2, LEMON); if (go >= 1) big(g, "GOAL!", 6, 12, 1, MINT, 0, 1);
+    }, LEN * 4, 2.7);
+}
+export const SHOWS = { ...MAKERS, hoop, field, pace, key, serve, stripe, climb, signal, slip, mast, glass, stead, cove };
 
 /** A game's lit sign, painted w by h at 0, 0: here and on its stand in Harbor Park (js/parkLand.js). */
 export const signOn = (g, w, h, id) => A.sign(g, w, h, { id, t: NAMES[id], c: CABS[id][0], room: ROOM[id] });

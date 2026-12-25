@@ -1,4 +1,4 @@
-/* The town as it is drawn: pictures of it, and what it costs (QUEUE 386). Every place you can stand, 8 ways each, or a few picked by hand. walk.js (this folder) in a browser, with the js/ of ROOT, so an older copy of the site can be measured the same way.
+/* The town as it is drawn: pictures of it, and what it costs (QUEUE 387). Every place you can stand, 8 ways each, or a few picked by hand. walk.js (this folder) in a browser, with the js/ of ROOT, so an older copy of the site can be measured the same way.
      node look.mjs cost LEVEL [fair | closed | none] [ROOT]                          LEVEL 0 High, 1 Medium, 2 Low. The dearest looks, and the numbers added up (the same town gives the same sum)
      node look.mjs pics OUT_DIR W H LEVEL [fair | closed | none] name="x,z,look at x,look at z,pitch,field of view,height" name="board:0.5" name="land:0.3" ...      the last two: the zip line's ride out and in, that far along
    ./look.sh is the same, waiting for one of the three browsers this computer can take. */

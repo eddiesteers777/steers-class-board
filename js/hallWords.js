@@ -1,6 +1,6 @@
 /* ==========================================
    Anchor Board — the Arcade Hall's words for the places that aren't games (Dec 22 2026, QUEUE 328, Phase 2): the class game's gate, Play a classmate,
-   My work, My path, My stats, the Store, Make it yours, and what is outside on the town's square (Dec 24, QUEUE 375): the Main Lobby's doors, the ferry to My Path and the zip line to the fair (QUEUE 386); and what is due next, which is where a student's pet leads. No page and no
+   My work, My path, My stats, the Store, Make it yours, and what is outside on the town's square (Dec 24, QUEUE 375): the Main Lobby's doors, the ferry to My Path and the zip line to the fair (QUEUE 387); and what is due next, which is where a student's pet leads. No page and no
    database: tools/hub/hall-words.test.mjs runs these in node. js/hallPage.js shows them.
 
    you: what js/hub.js hallYou() gives, or null for the teacher:

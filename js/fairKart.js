@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 24 2026, QUEUE 386): the kart track of Fairwinds, "Crosstide". One closed road that crosses over itself: from the start line past the pit, round the south sweeper, up a timber
+/* Anchor Board (Dec 24 2026, QUEUE 387): the kart track of Fairwinds, "Crosstide". One closed road that crosses over itself: from the start line past the pit, round the south sweeper, up a timber
    trestle and over a steel span (the start road runs under it), down to the north-east corner, along the top, a hairpin, two bends and back under the bridge. The karts are js/fairKartParts.js.
      TRACK  { at(t) -> [x, y, z] the middle of the road, dir(t) -> [dx, dz], length, half, along(d) -> t (d units past the start line, measured along the middle), start,
               up(t) how high above the ground, pitch(t) radians, place(t, a) -> [x, y, z] a units left of the middle (minus: right) }     t: 0 to 1 once round, in driving direction
@@ -8,7 +8,7 @@ import * as Buddy from "./buddy.js?v=3";
 import { tube, lathe, ell, ring, surf, ground } from "./coastSkin.js?v=4";
 import { flat, atOnce } from "./fairSkin.js?v=1";
 import { kit, into, wall, lapped, pic, wpic, signArt, flagpole, bunting, post, sag, worn, dice, bulbs, timber, bent, lantern, STONE, SAND, NAVY, IRON, BRASS, WARM, CREAM, CEDAR, POST, ROPE, WHITE, FT } from "./townKit.js?v=3";
-import { steps } from "./parkCourts.js?v=6";
+import { steps } from "./parkCourts.js?v=7";
 import { rowboat } from "./coastWalk.js?v=6";
 import { boulder } from "./coastTower.js?v=6";
 import { kart, DRIVE, helmet, helmetAt, numberArt, tire, WAYS } from "./fairKartParts.js?v=1";

@@ -9,6 +9,6 @@ from PIL import Image
 for n in ("arcade", "ward", "town", "ferry"):
     Image.open(f"{sys.argv[1]}/{n}.png").convert("RGB").resize((1280, 720), Image.LANCZOS).save(f"{sys.argv[2]}/{n}.webp", quality=72, method=6)
 PY
-# the fair, from its own island (QUEUE 386): its landing and gate, as they look from the water
+# the fair, from its own island (QUEUE 387): its landing and gate, as they look from the water
 bash tools/hub/fair/world.sh shoot "$T" 0 'fair={"p":[-250,190,2230],"t":[60,215,900],"fov":50}' | cut -c1-90 && python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1] + "/fair-high.jpg").convert("RGB").save(sys.argv[2] + "/fair.webp", quality=72, method=6)' "$T" "$OUT"
 ls -la "$OUT"; rm -rf "$T"

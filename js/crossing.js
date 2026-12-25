@@ -2,7 +2,7 @@
    Anchor Board — from one place of the Student hub's world to the next (Dec 24 2026, QUEUE 375). The town and My Path are pages of their own, each with its own 3D, so between them the
    ferry really crosses (js/ride.js), and the place it goes to is made while it does. Before the ferry's first picture, after Skip, and where there is no ride (less motion, no 3D), a
    picture of the ferry and a few words stand there instead: never an empty screen.
-   The zip line to the fair's island (js/fairRide.js, QUEUE 386) is drawn by the two places themselves, so between them there is only the picture and the words.
+   The zip line to the fair's island (js/fairRide.js, QUEUE 387) is drawn by the two places themselves, so between them there is only the picture and the words.
 
    makeCrossing({ way: "out" | "home", look, cls, lamps, calm, by: "zip" (left out: the ferry), words (instead of the usual ones) }) -> {
      up() -> a promise: the ferry is on the screen, or won't be. What comes next is made from here on, so the ride starts at once
@@ -29,7 +29,7 @@ export function makeCrossing(o) {
     const done = (w) => { if (why != null) return; why = w; if (w !== "there") { words.textContent = say[1]; box.classList.remove("riding"); } shown(); came(w); };
     const late = setTimeout(() => { if (!isUp) done(""); }, SOON), last = setTimeout(() => end(), LATEST);
     if (o.calm || zip) done("");
-    else import("./ride.js?v=9").then((m) => (dead || why != null ? null : m.openRide(box, { way: out ? "out" : "home", look: o.look, cls: o.cls, lamps: o.lamps || {}, ready, skip: true, on: { done: (w) => done(w === "there" ? "there" : "skip") } }))).then((r) => {
+    else import("./ride.js?v=10").then((m) => (dead || why != null ? null : m.openRide(box, { way: out ? "out" : "home", look: o.look, cls: o.cls, lamps: o.lamps || {}, ready, skip: true, on: { done: (w) => done(w === "there" ? "there" : "skip") } }))).then((r) => {
         if (!r) return; if (dead || why != null) { r.end(); return; } ride = r; isUp = true; box.classList.add("riding"); const b = box.querySelector(".rd-skip"); if (b) b.focus({ preventScroll: true }); shown();
     }).catch((e) => { console.warn("The ferry's ride didn't open:", e); done(""); });
     function end(cut) {

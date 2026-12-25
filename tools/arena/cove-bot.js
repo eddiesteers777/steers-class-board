@@ -1,5 +1,5 @@
 // Made-up students for Lighthouse Defense, by the real rules: tools/arena/cove-sim.mjs plays them with nobody watching, the trial page (tools/arena/wick, GAME=cove) puts them in a class or across from you.
-import * as R from "../../js/coveCore.js?v=1"; import * as S from "../../js/coveSim.js?v=1"; import * as M from "../../js/coveMap.js?v=1";
+import * as R from "../../js/coveCore.js?v=2"; import * as S from "../../js/coveSim.js?v=2"; import * as M from "../../js/coveMap.js?v=2";
 /** How much of the channel a spot sees. */
 const seen = (m, x, y, r) => M.lane(m).pts.reduce((n, [a, b], i) => n + (i % 3 === 0 && (a - x) * (a - x) + (b - y) * (b - y) < r * r ? 1 : 0), 0);
 const best = {}; function spots(m, r) { const k = m + "|" + r; if (best[k]) return best[k]; const l = []; for (let x = 20; x < M.W; x += 20) for (let y = 30; y < M.H; y += 20) if (M.canStand(m, x, y, [])) l.push([x, y, seen(m, x, y, r)]); return (best[k] = l.sort((a, b) => b[2] - a[2])); }

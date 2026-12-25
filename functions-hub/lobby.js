@@ -6,7 +6,7 @@
                                     answers in it), cut down to what the lobby's board shows. Never read from the teacher's own plan, which has answers.
    liveNow(docs, per, t)            what the teacher has open for this period right now: a class game, a review game, live notes.
    doorsOf / shutAll / openAgain    the doors: the same switches as before (hubTeach arcOff, mpOff, wardOff), read and changed together, and Harbor Park (parkOff, Dec 24), which is out on
-                                    the Arcade's side of town: closed whenever the Arcade is. The fair's island (fairOn, Dec 24, QUEUE 386) is the other way round: closed for
+                                    the Arcade's side of town: closed whenever the Arcade is. The fair's island (fairOn, Dec 24, QUEUE 387) is the other way round: closed for
                                     every class until the teacher opens it.
 ========================================== */
 const DAY = 864e5, NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri"];

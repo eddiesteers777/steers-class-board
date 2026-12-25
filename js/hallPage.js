@@ -12,7 +12,7 @@
    The Wardrobe (Dec 22, QUEUE 346): a second room behind the double doors, with the racks, the Store and Make it yours. Trying things on opens the page's own
    panels beside the room's stage: open(what, fit) gives them fit, which shows the look on the stage instead of in the page's dressing room.
    The town (Dec 24, QUEUE 375): the front doors open on the square of Anchor Harbor, with the Main Lobby, the Wardrobe's own building and the dock. The ferry goes to
-   My Path, which is a page of its own, and so is the lobby. The zip line at the end of the seaside walk goes to the fair's island (QUEUE 386, js/fairPage.js), for a class whose teacher has opened it: for any other there is no
+   My Path, which is a page of its own, and so is the lobby. The zip line at the end of the seaside walk goes to the fair's island (QUEUE 387, js/fairPage.js), for a class whose teacher has opened it: for any other there is no
    word of it here, and none of its files is loaded.
    at: "" just inside the front door, a stop's id, or one of: "me" (straight into the Wardrobe, at the stage), "ward" (just inside the Wardrobe's door), "in:dock" (on the dock, off
    the ferry), "in:zip" (on the seaside walk, off the zip line from the fair), "in:town" (outside the lobby's ferry door, looking at the harbor). Only the room they begin in is made, besides the hall.
@@ -26,11 +26,11 @@
    sync: hubArcade calls it each time the page draws. playing: a game (or the class game's waiting room) has the page. xp: earned since the hall was last up.
 ========================================== */
 import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, W as WARDROOM, isCab, isGame, isPlay, isTable, inWard, inTown } from "./hallStops.js?v=13";
-import { LANDED, ZIPASHORE, outside, fairStop, toHall, toHallYaw } from "./townMap.js?v=9";
+import { LANDED, ZIPASHORE, outside, fairStop, toHall, toHallYaw } from "./townMap.js?v=10";
 import { PLACES, SHUT, NOWALK, NOPARK, NOFAIR, FAIRNOW, place, brief, nextUp, paintOf, guide } from "./hallWords.js?v=9";
-import { makeCabPlay } from "./cabPlay.js?v=14";
+import { makeCabPlay } from "./cabPlay.js?v=15";
 import { makeSound } from "./hallSound.js?v=4";
-import { pic } from "./crossing.js?v=9";
+import { pic } from "./crossing.js?v=10";
 import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -275,7 +275,7 @@ export function makeHall(o) {
     const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea outside the front door: only with the site's sound on (js/hallSound.js)
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=31"), import("./hallBoard.js?v=13"), o.ready()]); if (dead) return; if (over) { await over.up(); if (dead) return; } step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=32"), import("./hallBoard.js?v=13"), o.ready()]); if (dead) return; if (over) { await over.up(); if (dead) return; } step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
         you = o.you ? o.you() : null; lit = o.tg().open; fairStop(!!you && you.fair != null); layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, town: !!you, solo: o.solo ? o.solo() : [] }); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));
