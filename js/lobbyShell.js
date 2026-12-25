@@ -164,7 +164,7 @@ export function makeShell(o) {
         along(W0, H0, 10, -6.2, 17).forEach(([a, b], i) => { put("glow", place(bulb([a, y + b, 6], 2.2, i % 2 ? light(C.am, 0.42) : rgb("#FFF6DF")), B.O)); B.glow(i % 2 ? E.am : E.cr, [a, y + b, 7.6], 17, 17); }); for (const q of [-1, 1]) for (const h of [y - 60, y + 60]) B.put("brass", tube([[q * (W0 / 2 - 40), h, -14], [q * (W0 / 2 - 40), h, -28]], 4, GOLD, { nu: 8, nv: 1 }));
         shine({ kind: "quad", at: [-W0 / 2 + 12, y - H0 / 2 + 12, bs.z + BOARD.out + 8], u: [W0 - 24, 0, 0], v: [0, H0 - 24, 0], n: [0, 0, 1], c: mul(rgb("#7FA8F0"), 0.9) }); for (const h of [y - H0 / 2, y + H0 / 2]) shine({ kind: "line", at: [-W0 / 2, h, bs.z + BOARD.out + 12], to: [W0 / 2, h, bs.z + BOARD.out + 12], c: mul(WARM, 260) });
         const D = stand({ x: 0, z: bs.z + 70 }, 0), BODY = [[0, 0], [0, 86], [12, 90], [58, 48], [60, 42], [50, 9], [44, 0]], f = sheetFlat(); f.prism(BODY, -122, 122, (h) => mul(NAVY, 0.75 + 0.3 * smooth(h / 60))); D.put("marble", f); const g = flat(); strip(g, -122.6, 0, 122.6, 5, 43, 47, GOLD, 0.8); D.put("brass", g); for (const s of [1, -1]) D.put("brass", tube([[s * 122, 9, 50], [s * 122, 42, 60], [s * 122, 48, 58], [s * 122, 90, 12]], 1.3, GOLD, { nu: 6, nv: 14 })); D.put("brass", tube([[-122, 45, 59.6], [122, 45, 59.6]], 1.3, GOLD, { nu: 6, nv: 4 }));
-        for (const x of [-100, -60, -20, 20, 60, 100]) out.solid.push([x, bs.z + 98, 36]);
+        for (const x of [-100, -60, -20, 20, 60, 100]) out.solid.push([x, bs.z + 98, 36], [x, bs.z + 40, 36]); for (const s of [1, -1]) out.solid.push([s * 136, bs.z + 62, 24]);   // the last two shut the gap beside the palms
     }
 
     /* ---------- overhead: the stone ring over the walls, the dome, and what hangs from it ---------- */

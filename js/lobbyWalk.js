@@ -4,7 +4,7 @@
    map (js/hallKit.js ground), so nothing has to be learned twice.
 
    STOPS(path) -> what there is to step up to: { id, kind, x, z, yaw, tx, tz (where you would stand), near, hit: [half as wide, from, up to], out (how far its face is from x, z) }
-   makeWalk(o) -> { P (where you are: { x, z, yaw, pitch }), free (are they on foot?), on(yes), put(x, z, yaw), stick(x, y), step(dt), near, busy, bob: { x, y }, walk(x, z), land, end() }
+   makeWalk(o) -> { P (where you are: { x, z, yaw, pitch }), free (are they on foot?), on(yes), put(x, z, yaw), stick(x, y), step(dt), near, busy, bob: { x, y }, walk(x, z), spot(x, z) (where a tap there would have them stand), land, end() }
      o: { canvas, solid: [[x, z, r]], path, calm, ray(clientX, clientY) -> { p, d } | null, pet(p, d) -> how far, near(stop | null), tap(id) (a door, the desk or the board was tapped,
         or walked into), use(id) (E, Enter or Space), petted(), moved() (they have taken a step), ring(x, z | null), blink() }
 ========================================== */
@@ -21,19 +21,24 @@ export function STOPS(path = true) {
 }
 
 export function makeWalk(o) {
-    const { canvas: cv, calm } = o, stops = STOPS(o.path), ends = [], P = { x: 0, z: 290, yaw: 0, pitch: 0, vx: 0, vz: 0 }, keys = new Set(), stick = { x: 0, y: 0 }, bob = { x: 0, y: 0, k: 0, ph: 0 };
+    const { canvas: cv, calm } = o, stops = STOPS(o.path), ends = [], P = { x: 0, z: 290, yaw: 0, pitch: 0, vx: 0, vz: 0 }, keys = new Set(), down = new Set(), stick = { x: 0, y: 0 }, bob = { x: 0, y: 0, k: 0, ph: 0 };
     // the walls: a square for the back of the room, and stones along the curved front for the rest
     const solids = o.solid.map(([x, z, r]) => [x, z, r, 1]); for (const b of BAYS) { const n = Math.ceil(b.w / 26), s = Math.sin(b.yaw * D2R), c = Math.cos(b.yaw * D2R); for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * b.w; solids.push([b.x + c * a - s * 14, b.z - s * a - c * 14, WALLR, 1]); } }
     const land = ground(solids, { x1: SIDE - 30, z0: -LOBBY.R, z1: LOBBY.BACK - 36, me: 16, safe: [0, 60], rooms: [{ x0: 40 - SIDE, x1: SIDE - 40, z0: -LOBBY.R + 20, z1: LOBBY.BACK - 38 }] });
+    // the floor they can really get to, from the middle of the room, in squares: a tap behind the stand or a sofa takes them to the nearest of it, never into the gap
+    const C = 11, X0 = 20 - SIDE, Z0 = -LOBBY.R, NX = Math.ceil((2 * SIDE - 40) / C), NZ = Math.ceil((LOBBY.BACK + LOBBY.R) / C), reached = new Uint8Array(NX * NZ), px = (i) => ({ x: X0 + (i % NX) * C, z: Z0 + Math.floor(i / NX) * C }), cell = (x, z) => clamp(Math.round((z - Z0) / C), 0, NZ - 1) * NX + clamp(Math.round((x - X0) / C), 0, NX - 1);
+    { const q = [cell(0, 60)]; reached[q[0]] = 1; while (q.length) { const i = q.pop(), x = i % NX; for (const j of [x ? i - 1 : -1, x < NX - 1 ? i + 1 : -1, i - NX, i + NX]) { if (j < 0 || j >= reached.length || reached[j]) continue; const p = px(j); if (land.open(p.x, p.z)) { reached[j] = 1; q.push(j); } } } }
+    /** Where they would stand for a tap here. */
+    function spot(x, z) { const p = land.stand(x, z); if (reached[cell(p.x, p.z)] && Math.hypot(p.x - x, p.z - z) < 90) return p; let best = null, w = Infinity; for (let i = 0; i < reached.length; i++) if (reached[i]) { const q = px(i), d = Math.hypot(q.x - x, q.z - z); if (d < w) { w = d; best = q; } } return best || p; }
     let free = false, go = null, near = null, drag = null, began = false;
     const setNear = (s) => { if (s === near) return; near = s; o.near(s); }, halt = () => { if (go) { go = null; o.ring(null); } }, still = () => { keys.clear(); stick.x = stick.y = 0; P.vx = P.vz = 0; drag = null; }, first = () => { if (!began) { began = true; o.moved(); } };
     /** Stroll to a place on the floor, round whatever is in the way. */
-    function walk(x, z) { const p = land.stand(x, z), d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 14) return; first(); if (calm) { if (o.blink) o.blink(); P.yaw = Math.atan2(P.x - p.x, P.z - p.z); P.x = p.x; P.z = p.z; return; } const w = land.way(P.x, P.z, p.x, p.z), y = Math.atan2(P.x - p.x, P.z - p.z); go = { w, k: 0, dur: clamp(w.len / 300 + 0.35, 0.5, 3.4), y0: P.yaw, y1: P.yaw + wrap(y - P.yaw), p0: P.pitch }; o.ring(p.x, p.z); }
+    function walk(x, z) { const p = spot(x, z), d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 14) return; first(); if (calm) { if (o.blink) o.blink(); P.yaw = Math.atan2(P.x - p.x, P.z - p.z); P.x = p.x; P.z = p.z; return; } const w = land.way(P.x, P.z, p.x, p.z), y = Math.atan2(P.x - p.x, P.z - p.z); go = { w, k: 0, dur: clamp(w.len / 300 + 0.35, 0.5, 3.4), y0: P.yaw, y1: P.yaw + wrap(y - P.yaw), p0: P.pitch }; o.ring(p.x, p.z); }
 
     /* ---------- hands ---------- */
     const KEY = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "tl", ArrowRight: "tr", KeyA: "l", KeyD: "r" }, typing = (e) => e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName), on = (t, n, f, q) => { t.addEventListener(n, f, q); ends.push(() => t.removeEventListener(n, f, q)); };
-    on(window, "keydown", (e) => { if (!free || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return; const k = KEY[e.code]; if (k) { e.preventDefault(); halt(); keys.add(k); first(); } else if (near && (e.code === "KeyE" || ((e.code === "Enter" || e.code === "Space") && !(e.target.closest && e.target.closest("button,a,input"))))) { e.preventDefault(); if (!e.repeat) o.use(near.id); } });
-    on(window, "keyup", (e) => { keys.delete(KEY[e.code]); }); on(window, "blur", still);
+    on(window, "keydown", (e) => { if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return; const k = KEY[e.code]; if (k) down.add(k); if (!free) return; if (k) { e.preventDefault(); halt(); keys.add(k); first(); } else if (near && (e.code === "KeyE" || ((e.code === "Enter" || e.code === "Space") && !(e.target.closest && e.target.closest("button,a,input"))))) { e.preventDefault(); if (!e.repeat) o.use(near.id); } });
+    on(window, "keyup", (e) => { keys.delete(KEY[e.code]); down.delete(KEY[e.code]); }); on(window, "blur", () => { down.clear(); still(); });
     /** What is under the pointer: "pet", a stop, or a place on the floor. */
     function hit(x, y) {
         const r = o.ray(x, y); if (!r) return null; const { p, d } = r; let best = null, k = Infinity;
@@ -57,5 +62,5 @@ export function makeWalk(o) {
         const sp = go || calm ? 0 : Math.hypot(P.x - X, P.z - Z) / Math.max(dt, 0.001); bob.k += (Math.min(1, sp / WALK) - bob.k) * (1 - Math.exp(-8 * dt)); bob.ph += (sp * dt * Math.PI * 2) / 92; bob.y = bob.k * 1.5 * (Math.cos(bob.ph * 2) - 1) * 0.5; bob.x = bob.k * 0.8 * Math.sin(bob.ph);
         let best = null, w = 1e9; for (const s of stops) { const v = reach(s); if (v >= 0 && v < w) { w = v; best = s; } } if (!go || best === near) setNear(best); else if (near && reach(near) < 0) setNear(null);
     }
-    return { P, bob, land, stops, step, walk, get free() { return free; }, get near() { return near; }, get busy() { return !!go || !!drag || keys.size > 0 || !!stick.x || !!stick.y || !!P.vx || !!P.vz || bob.k > 0.02; }, on(yes) { if (free === yes) return; free = yes; halt(); still(); cv.style.cursor = yes ? "grab" : ""; if (!yes) setNear(null); }, put(x, z, yaw, pitch = 0) { halt(); still(); P.x = x; P.z = z; P.yaw = yaw; P.pitch = pitch; }, stick(x, y) { if (!free) return; stick.x = x; stick.y = y; if (x || y) { halt(); first(); } }, end() { ends.forEach((f) => f()); } };
+    return { P, bob, land, stops, spot, step, walk, get free() { return free; }, get near() { return near; }, get busy() { return !!go || !!drag || keys.size > 0 || !!stick.x || !!stick.y || !!P.vx || !!P.vz || bob.k > 0.02; }, on(yes) { if (free === yes) return; free = yes; halt(); still(); cv.style.cursor = yes ? "grab" : ""; if (!yes) setNear(null); else if (down.size) { for (const k of down) keys.add(k); first(); } }, put(x, z, yaw, pitch = 0) { halt(); still(); P.x = x; P.z = z; P.yaw = yaw; P.pitch = pitch; }, stick(x, y) { if (!free) return; stick.x = x; stick.y = y; if (x || y) { halt(); first(); } }, end() { ends.forEach((f) => f()); } };
 }

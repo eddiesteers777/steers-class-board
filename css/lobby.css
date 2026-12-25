@@ -63,7 +63,7 @@
 .lb.over[data-mode=board] .lb-go{display:none}
 
 /* ---------- on foot ---------- */
-.lb-c{touch-action:none}.lb .lb-peek,.lb.docked .hl-pad,.lb.docked .hl-tip,.lb.docked .hl-prompt{display:none}
+.lb-c{touch-action:none}.lb .lb-roam,.lb .lb-peek,.lb.docked .hl-pad,.lb.docked .hl-tip,.lb.docked .hl-prompt{display:none}
 .lb.over.moving .lb-door:not(:focus-visible),.lb.over.moving .lb-board:not(:focus-visible){visibility:hidden}
 .lb.live .hl-prompt{bottom:calc(104px + var(--sb))}@media(max-width:80em){.lb.live .hl-tip{display:none}}
 
@@ -79,6 +79,7 @@
 .lb-today h2{font-size:1.22rem}.lb-today{padding:11px 14px}
 .lb.flat .lb-in{padding-top:14px;gap:12px}
 /* a phone: the sheet is up until they walk; then there is the pad, and one button brings it back */
+.lb.three:not(.over):not(.roaming)[data-mode=room] .lb-roam{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;background:rgba(185,211,238,.1);border:1px solid var(--line);border-radius:14px;font-weight:700;padding:0 14px}.lb.three.roaming .lb-roam{display:none}
 .lb.three:not(.roaming) .hl-pad,.lb.three:not(.roaming) .hl-tip{display:none}
 .lb.three.roaming .lb-in{left:148px;right:0;background:none;border:0;padding:0 16px calc(24px + var(--sb)) 0;display:flex;flex-direction:column;align-items:stretch;pointer-events:none;overflow:visible}.lb.three.roaming .lb-in>*{pointer-events:auto}
 .lb.three.roaming .lb-week,.lb.three.roaming .lb-doors{display:none}.lb.three.roaming .lb-peek{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;background:var(--glass)}.lb.three.roaming .lb-go{min-height:56px;padding:0 14px;font-size:1.1rem}

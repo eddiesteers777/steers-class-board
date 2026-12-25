@@ -26,7 +26,7 @@ const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "bu
 const ICON = {
     arcade: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>', work: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
     ferry: '<path d="M3 14h18l-2.5 5h-13zM6 14V7h9l2 7M6 10h10M2.5 21.5c1.6 0 1.6-1 3.2-1s1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.2 1"/>', ward: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>',
-    lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    walk: '<circle cx="13" cy="4" r="1.8"/><path d="M12.5 8.5 10 14l3 3 1 5M10 14l-2 7M12.5 8.5 8.5 10 7.5 13.5M12.5 8.5l2.5 3.5 3 1"/>', lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 };
 const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
 export const DOORS = [["ward", "Wardrobe", "Your character, colors and Store", "#A98BFF"], ["work", "My work", "Assignments and tests", "#46D08A"], ["ferry", "My Path", "Take the ferry to your lighthouse", "#3FD6C8"], ["arcade", "Arcade", "Games for what you're learning", "#F2B33D"]];
@@ -45,7 +45,7 @@ export function makeLobby(ctx) {
     const week = el("section", "lb-week"), ask = el("section", "lb-ask"), join = btn("lb-go", null, () => { if (!join.disabled) { join.disabled = true; ctx.join().finally(() => { join.disabled = false; }); } }), jt = el("span"), doors = el("nav", "lb-doors"), back = btn("hl-tool lb-back", "Back to the lobby", () => turn("room"));
     week.setAttribute("aria-label", "This week"); doors.setAttribute("aria-label", "Doors"); ask.setAttribute("aria-labelledby", "lb-q"); join.append(icon("go"), jt);
     const peek = btn("hl-tool lb-peek", null, () => { roaming = false; whole = false; paint(); if (room && up) place(); }); peek.append(icon("cal"), el("span", null, "Week and doors"));
-    scroll.append(week, ask, join, doors, peek);
+    const roam = btn("lb-roam", null, () => walked()); roam.append(icon("walk"), el("span", null, "Walk around the lobby")); scroll.append(week, ask, join, roam, doors, peek);   // a phone: the sheet goes down and the walking pad comes up
     // on foot: what is in front of them, how to get about, and the walking pad for a finger
     const prompt = btn("hl-prompt hl-pop off", null, () => { if (near) step(near); }), pw = el("span"), pb = el("b"), ps = el("span"), tip = el("ul", "hl-tip hl-pop off"), pad = el("div", "hl-pad"), nub = el("i"); pw.append(pb, ps); prompt.append(el("kbd", null, "E"), pw); prompt.inert = true; pad.append(nub); pad.setAttribute("aria-hidden", "true"); ui.append(top, note, scroll, back, tip, pad, prompt); root.append(stage, ui, cover, live);
 
@@ -131,7 +131,7 @@ export function makeLobby(ctx) {
     function drop() { making++; up = false; near = ""; root.classList.remove("making"); if (room) { room.end(); room = null; } if (cv) { cv.remove(); cv = null; } }
     function turn(m) {
         if (dead) return; mode = m; paint(); if (room && !up) swap(); if (room && up) { place(); settle(); }
-        const f = m === "ask" ? ask.querySelector("button:not(:disabled)") : m === "board" ? back : null; if (f && document.activeElement !== document.body) f.focus({ preventScroll: true }); if (m === "room") say("Main lobby. " + DOORS.filter((d) => d[0] !== "ferry" || now.path).map((d) => d[1] + (now.doors[d[0]] ? ", closed" : "")).join(". ") + "."); if (m === "board" && now.ag) say(week.textContent);
+        const f = m === "ask" ? ask.querySelector("button:not(:disabled)") : m === "board" ? back : null; if (f && (document.activeElement !== document.body || (m === "board" && !root.classList.contains("touch")))) f.focus({ preventScroll: true }); if (m === "room") say("Main lobby. " + DOORS.filter((d) => d[0] !== "ferry" || now.path).map((d) => d[1] + (now.doors[d[0]] ? ", closed" : "")).join(". ") + "."); if (m === "board" && now.ag) say(week.textContent);
     }
     /** A door was tapped. */
     function open(id) {
@@ -152,7 +152,7 @@ export function makeLobby(ctx) {
     function leaving(words, id) { pic(cover, id); cover.replaceChildren(el("i", "hb-spin"), el("p", null, words)); cover.hidden = false; root.classList.add("covered"); ui.inert = true; drop(); return () => { root.classList.add("bye"); setTimeout(close, less.matches ? 0 : 240); }; }
 
     const born = Date.now(); on(root, "click", (e) => { if (e.isTrusted && Date.now() - born < 450 && tools.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);   // the second half of a double click on the last page's Leave lands on nothing
-    on(root, "pointerdown", () => { touched = Date.now(); }, true); on(root, "keydown", (e) => { touched = Date.now(); if (e.key === "Escape" && mode === "board") turn("room"); }); on(window, "resize", fit); on(tall, "change", () => { fit(); paint(); }); on(less, "change", () => paint());
+    on(root, "pointerdown", () => { touched = Date.now(); }, true); on(root, "keydown", () => { touched = Date.now(); }); on(window, "keydown", (e) => { if (e.key === "Escape" && mode === "board" && !root.classList.contains("covered")) turn("room"); }); on(window, "resize", fit); on(tall, "change", () => { fit(); paint(); }); on(less, "change", () => paint());
     if (window.ResizeObserver) { ro = new ResizeObserver(() => fit()); ro.observe(stage); }
     body.append(root); body.classList.add("hl-on"); sync(); window.scrollTo(0, 0); requestAnimationFrame(() => root.classList.add("ready")); if (!plain) raise();
     return { sync, note: toast, leaving, close, get plain() { return plain; } };
