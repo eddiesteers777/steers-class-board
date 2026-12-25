@@ -13,7 +13,7 @@
                       kicks [{ box, at, ref, sgn (the ball leaves at ref + sgn × what they typed), want, to, who }], start (where the ball is), chain (each kick starts where the last one ended).
 ========================================== */
 import { rnd } from "./arenaCore.js?v=8";
-import { num, U1, tidy, plain, no } from "./parkMore.js?v=7";
+import { num, U1, tidy, plain, no } from "./parkMore.js?v=5";
 const ri = (o, a, b) => a + Math.floor(rnd(o) * (b - a + 1)), one = (o, l) => l[Math.floor(rnd(o) * l.length)], r2 = (v) => Math.round(v * 1e4 + (v < 0 ? -1e-7 : 1e-7)) / 1e4, M = (n) => U1(n, "meter"), nudge = (say) => ({ ok: false, nudge: true, say });
 const MATES = ["Kai", "Mina", "Omar", "Theo", "Ana", "Ivy", "Leo", "Nia"], signed = (v) => (v < 0 ? " − " + -v : " + " + v);
 

@@ -15,7 +15,7 @@
 ========================================== */
 import { X, Z, EAST, WALL, W, ROOMS } from "./hallStops.js?v=13";
 import { stride } from "./hallKit.js?v=5";
-import { joined, WALLS, POSTS, YARDS, PLAY, STAND, above } from "./parkMap.js?v=8";
+import { joined, WALLS, POSTS, YARDS, PLAY, STAND, above } from "./parkMap.js?v=7";
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ---------- the lobby: a room with a bowed front. You start looking out of the front, toward the harbor, so what is on your right inside is to the west outside ---------- */
@@ -58,8 +58,8 @@ export const toHallYaw = (y) => y - 90, toTownYaw = (y) => y + 90;
 /** Where the Wardrobe's inside starts on the hall's map (js/hallStops.js W.N): its door's outside face is FRONT to the east. */
 export const WARD_N = toHall(0, 0)[1] + FRONT + WALL;
 const turned = (x0, x1, z0, z1) => { const [a, b] = toTown(x0, z0), [c, d] = toTown(x1, z1); return { x0: Math.min(a, c), x1: Math.max(a, c), z0: Math.min(b, d), z1: Math.max(b, d) }; };
-/** Their outside walls on the town's map. ARCADEBOX: the hall. BAYBOX: its two game rooms, joined on its north side and set back from the front. WARDBOX: the Wardrobe. */
-export const ARCADEBOX = turned(-X - WALL, X + WALL, -716, Z + WALL), BAYBOX = turned(X, EAST + WALL, -680, 112), WARDBOX = turned(-W.X - WALL, W.X + WALL, WARD_N - WALL, WARD_N + (W.S - W.N) + WALL);
+/** Their outside walls on the town's map. ARCADEBOX: the hall. BAYBOX: its three game rooms, joined on its north side; the board game room is the one by the front, flush with it, its windows looking north over Harbor Park. WARDBOX: the Wardrobe. */
+export const ARCADEBOX = turned(-X - WALL, X + WALL, -716, Z + WALL), BAYBOX = turned(X, EAST + WALL, -680, Z + WALL), WARDBOX = turned(-W.X - WALL, W.X + WALL, WARD_N - WALL, WARD_N + (W.S - W.N) + WALL);
 /** Their front doors on the town's map: the middle of the doorway in the outside face, and the way it faces. */
 export const ARCADEDOOR = { x: -FRONT, z: DOORS, yaw: 90 }, WARDDOOR = { x: FRONT, z: DOORS, yaw: -90 };
 

@@ -90,7 +90,7 @@ function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
     return Object.assign({
         park: true, tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
-        load: () => Promise.all([import("./parkMath.js?v=10"), import("./parkPlay.js?v=12")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        load: () => Promise.all([import("./parkMath.js?v=8"), import("./parkPlay.js?v=11")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
         /** What this class can play: one line of questions for each kind of problem, or null. */
         built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
         fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },

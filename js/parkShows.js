@@ -8,9 +8,9 @@
      SHOWS[g](c) -> { set(), act(a, values), ticks() }     c: what js/parkPlay.js hands over (stage(), t(), who, tag, untag, tween, wait, jogTo, draw, sfx, chart(svg), names...)
      chartOf(t, { mine, truth, upto }) -> an SVG: meters by seconds.     tableOf(t) -> rows for the card.
 ========================================== */
-import { LANE, TRACK_M } from "./parkMore.js?v=7";
+import { LANE, TRACK_M } from "./parkMore.js?v=5";
 import * as H from "./parkShapes.js?v=3";
-import { serve, stripe } from "./parkShots.js?v=4";   // Thread the Serve and Stripe Pass
+import { serve, stripe } from "./parkShots.js?v=2";   // Thread the Serve and Stripe Pass
 const AMB = "#F2B33D", SKY = "#9BD6FF", WHITE = "#FFFFFF", RED = "#E2584C", TAPE = "#2F7FD6", PAINT = "#E9A92F", INK = "#0E2756", clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, num = (v) => (v < 0 ? "−" + -v : String(v));
 const LIGHT = LANE - 0.62, last = (l) => l[l.length - 1];
 

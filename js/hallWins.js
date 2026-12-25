@@ -11,3 +11,9 @@ export const WARD_WIN = { y0: 44, y1: 152 }, WARD_WINS = [[-226, -96], [96, 226]
 /** Where the picture in the hall's windows was taken from (tools/hub/hall/viewpic.sh, art/hall/seaview.webp): just outside them, looking out over the harbor. The hall hangs
     it d away, as big as the camera saw it, so it lines up with the real thing. Hall numbers; fov is up and down, in degrees. */
 export const VIEW = { x: -350, y: 240, z: 190, pitch: 0.05, fov: 56, aspect: 3, d: 1500 };
+/** The board game room's three windows (Dec 24 2026, QUEUE 383), in the wall that looks north over Harbor Park, [z from, to]: js/hallDen.js makes them inside, js/townFronts.js outside. */
+export const DEN_WIN = { y0: 58, y1: 196 }, DEN_WINS = [[146, 236], [246, 326], [336, 426]];
+/** The photograph of that room behind its windows, as the town shows it (art/hall/denin.webp, tools/hub/den/look.mjs): the upright plane in the room it was taken onto, deep behind the glass (hall x EAST - deep). */
+export const DEN_LOOK = { z0: 40, z1: 532, y0: 4, y1: 290, deep: 170 };
+/** Its hearth, on the wall that is the lane's outside: the middle (x), and the chimney's half width there and over the roof. */
+export const HEARTH = { x: 590, w: 58, top: 40 };
