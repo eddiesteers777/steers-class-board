@@ -2,11 +2,11 @@
    Built to turn later: wheelRim() is everything that goes round, made round its own hub at 0, 0, 0 (turn it about z); gondola(i) hangs from its own pivot at 0, 0, 0 and stays level, and pivotOf(i, turn)
    says where that pivot is; wheelFrame() stands still. carouselTop(turn) is all of the carousel that goes round, about y; carouselBase() stands still; riderOf(slot, turn) says where a creature and its rider are. */
 import * as G from "./shape3d.js?v=2";
-import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=5";
-import { flat, atOnce } from "./fairSkin.js?v=2";
-import { kit, into, signArt, post, lapped, timber, pic, NAVY, BRASS, WARM, CREAM, STONE, CEDAR, IRON, dice, worn } from "./townKit.js?v=4";
+import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=6";
+import { flat, atOnce } from "./fairSkin.js?v=3";
+import { kit, into, signArt, post, lapped, timber, pic, NAVY, BRASS, WARM, CREAM, STONE, CEDAR, IRON, dice, worn } from "./townKit.js?v=5";
 import { WHEEL, CAROUSEL } from "./fairPlan.js?v=1";
-import { HUE, AMBERLIT, MILK, mood, setIn, bead, dot, stud, beads, litSign, bar, mast, canopy, twist, pickets, tub, sit, astride, SEAT, RIDE, CREATURE, boatBench, board, tall, panel } from "./fairWheelParts.js?v=2";
+import { HUE, AMBERLIT, MILK, mood, setIn, bead, dot, stud, beads, litSign, bar, mast, canopy, twist, pickets, tub, sit, astride, SEAT, RIDE, CREATURE, boatBench, board, tall, panel } from "./fairWheelParts.js?v=3";
 const { rgb, tint, light, mul, turned, WORLD, TAU, D2R, mixN } = G;
 
 export const art = (names) => ({

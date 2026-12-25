@@ -15,9 +15,9 @@
    Shapes only: no page, no student data. js/pathWorld.js puts them together.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { bag, flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=5";
-import { boulder } from "./coastTower.js?v=7";
-import { IRON, BRASS, ROPE, WARM, CREAM, CEDAR, GREY, POST, dice, lantern, lights, timber, bent } from "./coastWalk.js?v=7";
+import { bag, flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=6";
+import { boulder } from "./coastTower.js?v=8";
+import { IRON, BRASS, ROPE, WARM, CREAM, CEDAR, GREY, POST, dice, lantern, lights, timber, bent } from "./coastWalk.js?v=8";
 import { onWalk } from "./pathMap.js?v=4";
 import { SEA } from "./pathIsles.js?v=4";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G;

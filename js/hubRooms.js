@@ -17,7 +17,7 @@
           el, btn, icon }
 ========================================== */
 import { GROUPS, shortName } from "./hubBlitz.js?v=13";
-import { SOLO, isSolo } from "./soloGames.js?v=26";   // Dec 23: a room can race a class game too (Crow's Nest)
+import { SOLO, isSolo } from "./soloGames.js?v=27";   // Dec 23: a room can race a class game too (Crow's Nest)
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=3";
 

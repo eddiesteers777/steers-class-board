@@ -18,7 +18,7 @@
 import { rnd } from "./arenaCore.js?v=8";
 import { MORE, USES2, judgeMore } from "./parkMore.js?v=5";   // Pace Light and Paint the Key
 import { AIM, USES3, judgeAim } from "./parkAim.js?v=2";   // Thread the Serve and Stripe Pass
-import { READ, USES4, judgeRead } from "./parkRead.js?v=2";   // Fast Break and Read the Keeper
+import { READ, USES4, judgeRead } from "./parkRead.js?v=3";   // Fast Break and Read the Keeper
 import { climbStep, cleanCl } from "./climbCore.js?v=2";
 
 export const HOOP = [0, 8], COURT = { x: [-6, 6], y: [-4, 10] }, FIELD = { x: [-8, 8], y: [-5, 5] }, SET = 5;

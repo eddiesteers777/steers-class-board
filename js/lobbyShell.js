@@ -11,12 +11,12 @@
    Pure: no three.js, so tools/hub/harbor/lobby/light.mjs builds the very same room. After anything here moves its light has to be made again (that script; the test says so).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=5";
+import { flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=6";
 import { flat as sheetFlat } from "./hallKit.js?v=5";
 import { sweep, edge, along, bulb } from "./hallShapes.js?v=3";
 import { porch, HALF, HIGH } from "./hallDoors.js?v=12";
-import { BAYS, LOBBY, COLUMNS, SIDE, CORNER, outside } from "./townMap.js?v=11";
-import { made, KINDS } from "./lobbySkin.js?v=2";
+import { BAYS, LOBBY, COLUMNS, SIDE, CORNER, outside } from "./townMap.js?v=12";
+import { made, KINDS } from "./lobbySkin.js?v=3";
 import { makeDesk } from "./lobbyDesk.js?v=7";
 const { rgb, tint, mul, light, lerp, turned, WORLD, TAU, D2R, smooth, clamp, mixN, unit } = G, { R, HI, BACK, THICK } = LOBBY;
 

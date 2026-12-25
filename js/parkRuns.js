@@ -9,7 +9,7 @@
 
      paper(T, Y, o) -> { X, V, l, svg() }     graph paper, T across and Y up; put more into l. js/parkShows.js draws the track's graph on it too.
 ========================================== */
-import { COURT_M, yAt, kicksOf } from "./parkRead.js?v=2";
+import { COURT_M, yAt, kicksOf } from "./parkRead.js?v=3";
 const AMB = "#F2B33D", WHITE = "#FFFFFF", RED = "#E2584C", GREEN = "#46D08A", INK = "#0E2756", BLUE = "#2B5BA8", ORANGE = "#E08A00", CORAL = "#D2492F", LEAF = "#2F8F5B";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r2 = (v) => Math.round(v * 100) / 100, r1 = (v) => Math.round(v * 10) / 10, num = (v) => (v < 0 ? "−" + -v : String(v)), ease = (u) => u * u * (3 - 2 * u);
 const right = (c) => c.sfx(c.S().st > 2 ? "streak" : "right");
