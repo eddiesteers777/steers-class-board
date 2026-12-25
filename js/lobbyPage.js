@@ -118,7 +118,7 @@ export function makeLobby(ctx) {
     async function raise() {
         if (room || dead || plain || aside()) return; const my = ++making; root.classList.add("making");
         try {
-            const [m] = await Promise.all([import("./lobbyRoom.js?v=17"), document.fonts ? Promise.all(["800 40px 'Bricolage Grotesque'", "700 40px 'Bricolage Grotesque'", "600 40px 'Instrument Sans'"].map((f) => document.fonts.load(f).catch(() => 0))) : 0]); if (dead || my !== making || plain) return;
+            const [m] = await Promise.all([import("./lobbyRoom.js?v=18"), document.fonts ? Promise.all(["800 40px 'Bricolage Grotesque'", "700 40px 'Bricolage Grotesque'", "600 40px 'Instrument Sans'"].map((f) => document.fonts.load(f).catch(() => 0))) : 0]); if (dead || my !== making || plain) return;
             cv = el("canvas", "lb-c"); const r = await m.openLobby(cv, { agenda: Q.boardOf(now.ag, today), shut: now.doors, from: came, live: now.live ? now.live.t : "", todo: now.todo || "", path: now.path, pet: now.pet || "", calm: less.matches, rest: () => new Promise((ok) => setTimeout(ok, 0)), stepped: (q) => { near = q ? q.id : ""; showNear(); }, use: step, moved: walked,
                 gone(why) { if (dead) return; room = null; up = false; if (cv) cv.remove(); if (why === "slow") { mem.set(REST, String(Date.now())); plain = true; toast("The 3D lobby runs slowly here", "This is the simple view. Everything is on it."); } else plain = true; paint(); } });
             if (dead || my !== making || plain) { r.end(); return; } room = r; stage.replaceChildren(cv); room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); place(true); room.shot(); window.__lobby = room;

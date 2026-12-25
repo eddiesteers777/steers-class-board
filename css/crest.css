@@ -106,6 +106,10 @@
 .parkg.tall .pkbody{padding-left:16px;padding-right:16px;padding-top:10px}.parkg.tall .pkbody:has(>.pkover){padding-top:0}.parkg.tall .pkfoot{padding:4px 16px 14px}
 .parkg.tall .pkover h2{margin:0 -16px 11px;padding:9px 16px 12px;font-size:1.28rem}
 .parkg.tall .pkcard.tight .pkmiss,.parkg.tall .again .pkmiss{margin:-10px -16px 7px;padding:5px 16px 6px}.parkg.tall .pkcard.tight .pkmiss{margin-top:-8px}.parkg.tall .pkcard.tight .pkover h2{padding:6px 16px 9px}.parkg.tall .pkcard.tight .pkfoot{padding-bottom:9px}
+/* the last step (.least), only when something would still be cut off: game work's bar takes 38 off a Chromebook, and a table's last row is what they need */
+.parkg .pkcard.least .pkbody{padding-top:7px;padding-bottom:2px}.parkg .pkcard.least .pkq p{font-size:.94rem;line-height:1.24}.parkg .pkcard.least .pktable{margin-top:3px}.parkg .pkcard.least .pktable :is(th,td){padding:0 8px;line-height:1.42}
+.parkg .pkcard.least .pkmiss{padding-top:3px;padding-bottom:4px;margin-bottom:5px;line-height:1.24}.parkg .pkcard.least .pkway{min-height:37px}.parkg .pkcard.least .pkboxes input{height:38px}.parkg .pkcard.least .pkkeys,.parkg .pkcard.least .pktools{margin-top:5px}.parkg .pkcard.least .pkfoot{padding-top:1px;padding-bottom:7px}
+.parkg:not(.tall) .pkcard.least .pkkey{height:32px}.parkg:not(.tall) .pkcard.least :is(.pkgo,.pkpadb){min-height:40px}
 .parkg.tall .pkchip{padding-left:13px}.parkg.tall .pkdots{gap:7px}.parkg.tall .pkwork{left:8px;right:8px}
 
 /* ---------- the town, the hall and everything that floats over them (css/hall.css) ---------- */

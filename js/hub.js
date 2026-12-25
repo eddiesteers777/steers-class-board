@@ -53,13 +53,13 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=1";
-import { SOLO } from "./soloGames.js?v=32";
-import { makeArcade } from "./hubArcade.js?v=77";
+import { SOLO } from "./soloGames.js?v=33";
+import { makeArcade } from "./hubArcade.js?v=79";
 import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
 import { makeCrossing, endCrossing } from "./crossing.js?v=15";     // Dec 24: the ferry between the town and My Path
-import { makeLobby } from "./lobbyPage.js?v=19";     // Dec 23: the main lobby
+import { makeLobby } from "./lobbyPage.js?v=20";     // Dec 23: the main lobby
 import * as GW from "./gameWork.js?v=1";   // Dec 25: game work
 import { topic } from "./gameWorkCard.js?v=1";
 import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
@@ -451,7 +451,7 @@ const savedLk = () => Hl.lookOf(S.nm, S.me && S.me.lk);
 /** o: from the 3D Wardrobe (js/hallPage.js): { part (which tab of the character), only (these tabs), fit (its stage takes the dressing room's place) } */
 function openStudio(tab, o = {}) {
     if (S.studio || !dressOpen()) return;
-    late3d(); S.fit = o.fit || null;
+    late3d(); S.fit = o.fit || null; if (!document.querySelector(".gw-done.news")) hush();   // Dec 25: "You did it" would sit over the panel's tabs. New work from their teacher stays until they answer it
     S.studio = Hs.openStudio({
         style: S.style, tab, part: o.part, only: o.only,
         char: { lk: savedLk(), me: Hl.earnedOf(S.me) },
@@ -713,8 +713,9 @@ function bringIn(b) {
 /* ---------- the student's own things in the 3D hall (Dec 22, js/hallWords.js): everything here is already on the page, nothing is fetched or saved ---------- */
 function hallYou() {
     if (S.teach) return null;   // Teacher sign-in has the Arcade only
-    const f = Me.meFacts(S.me), n = f.next, p = S.path, on = (S.tk && S.tk.on) || {};
+    const f = Me.meFacts(S.me), n = f.next, p = S.path, on = (S.tk && S.tk.on) || {}, g = gwNow();
     return {
+        gw: g && !g.done && extrasOpen() ? { gs: g.w.gs.slice(), t: topic(g.w.s) || g.w.s, r: g.r, n: g.w.n } : null,   // Dec 25: game work, till they have finished
         work: S.items.filter((x) => x.st !== "done").map((it) => { const w = H.statusWords(it), d = H.dueWords(it.due); return { id: it.code, t: it.t, ty: it.ty, due: d.text || w.text, dated: !!d.text, late: d.late, go: w.btn, code: H.needsBoardCode(it) }; }),
         path: !p || !S.mp ? null : { hold: !!p.paused, steps: p.paused ? [] : (p.steps || []).slice(0, 3).map((s, i) => { const w = Hp.stepWords(s); const done = s.st === "done"; return { id: s.c || "", done, t: w.title, n: i ? (i === 1 ? "Next" : "After that") : (done ? "Done: " : "Now: ") + w.label.toLowerCase() + (s.k === "back" && s.for ? " for " + s.for : ""), why: w.why, go: s.st === "go" ? "Keep going" : "Start", ready: !done && !!(s.c || DEMO) }; }) },
         stats: { lv: f.lv, xp: f.xp, coins: f.coins, games: f.games, next: n ? { t: n.l || n.k, pct: n.pct } : null },
@@ -760,7 +761,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=6"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=35"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=36"), pathCss()]);
 /** flat: as a list. over: the ferry's crossing that is on (js/crossing.js): they come in on it. */
 async function openMyPath(flat, over) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) { if (over) over.end(); return; }
@@ -801,7 +802,7 @@ let fairLook = null;   // the fair's styles, asked for once: a second try waits 
 const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=2"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
 async function openFair(over, flat) {   // flat: as the map and the list
     if (S.fair || S.fairBusy || S.studio || S.store || !canFair()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
-    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=7"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
+    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=8"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== "fair") { over.end(); return; }
     if (!m) { over.end(); toLobby("The fair didn't open", "Check the wifi and try again."); return; }
     if (!canFair()) { over.end(); fairDoor(); return; }   // it closed on the way
@@ -860,7 +861,8 @@ function arcade() {
             return call(Object.assign({}, d, { op, s: sv.s }));
         },
         redraw: () => { if (S.step === "home") draw(); },
-        gw: () => (S.teach ? null : S.gw), gwDone, toWork: () => toLobby(),   // Dec 25: game work
+        gw: () => (S.teach ? null : S.gw), gwDone, topic, toWork: () => toLobby(),   // Dec 25: game work
+        here: () => S.step === "home" && (S.view === "arcade" || S.view === "fair"),   // Dec 25: a game can be on the page now, so its game work bar can be too
         noPark: () => S.pk === false && !S.teach,   // Dec 24: Harbor Park is closed for this class
         noFair: () => !canFair(),   // Dec 25: the fair's games close with the fair
         toFair(go) { if (!canFair()) return false; if (go) { S.view = "fair"; S.hallAt = ""; const over = zipCard("out"); S.arcade.leave(); draw(); window.scrollTo(0, 0); openFair(over, true); } return true; },   // the way there for a computer with no 3D

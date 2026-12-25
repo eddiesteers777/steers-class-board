@@ -8,7 +8,7 @@
 
    openHall(box, o) -> the hall, or an error: 3D won't start, the graphics were taken away while it opened, or quit() turned true. An error leaves
    nothing behind.
-   o: { data: { pick (the machine under the spotlight), games, open (is a class game open?), you }, board (js/hallBoard.js), free() (the part of the window the page leaves clear),
+   o: { data: { pick (the machine under the spotlight), counts: [the games that count for their game work: each has a "Counts today" sign, js/countSign.js], games, open (is a class game open?), you }, board (js/hallBoard.js), free() (the part of the window the page leaves clear),
         you: what is this student's own, or null (the teacher): { work: [{ t, ty, due, go }], n (how many are to do), path: [{ t, n }] | null, stats: { lv, xp,
         coins, games }, tokens (null: no Store), look (their character), pet (js/pets3d.js id, or "": a small light leads them instead), sign (what it carries: "2 to do") }
         fair: true (the zip line to the fair's island runs), false (it stands there, and nobody can ride), or left out: this class has no fair, and nothing of it is there or loaded (QUEUE 387),
@@ -31,7 +31,7 @@ import { makeMats, geo } from "./kid3d.js?v=5";
 import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=5";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, BAYS, stop, facing, isCab, isPlay, isTable, TABLE_Y, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, OPEN_Y, EYE, WALK, TURN } from "./hallStops.js?v=13";
+import { STOPS, BAYS, stop, facing, isCab, isGame, isPlay, isTable, TABLE_Y, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, OPEN_Y, EYE, WALK, TURN } from "./hallStops.js?v=13";
 import { DOCK, SQUARE, toTown, toHall, overCourt, fairStop } from "./townMap.js?v=15";   // and it puts the town's stops in ROOMS
 import { within as inPark } from "./parkMap.js?v=12";
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=12";
@@ -48,6 +48,7 @@ import { makeGlow } from "./hallGlow.js?v=13";
 import { makeTickets } from "./hallTickets.js?v=17";
 import { makeParty } from "./hallParty.js?v=13";
 import { makeCrew } from "./hallCrew.js?v=5";
+import { makeCounts } from "./countSign.js?v=1";
 import { onlySeen } from "./onlySeen.js?v=2";
 import { makeLevel } from "./outLevel.js?v=1";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
@@ -167,6 +168,9 @@ async function build(box, o, way) {
     function hang() { for (const w of ways) { const at = side(w) ? R : rooms.town.room; if (!at) continue; w.real(); w.doors.home(w.from.room ? w.from.room.scene : NOROOM); if (w.doors.x.parent !== at.scene) at.scene.add(w.doors.x); w.doors.x.traverse((m) => { if (m.isMesh && !m.material.transparent) m.renderOrder = at.id === "town" ? -101 : 0; }); } } hang();   // the town's own "hole" in a doorway is drawn at -100 and stops whatever is behind it: open leaves that swing in behind it go first
     /** Doors with a room to be seen through them right now. */
     const ajar = () => (tier < 2 ? ways.filter((w) => side(w) && beyond(w).room && w.doors.k > 0.01) : []);
+    /* The signs over the games that count (Dec 25, QUEUE 391): one draw for the hall and one for the town, made the first time there is something to hang them on, and never for a class with no game work. */
+    let counted = (o.data.counts || []).slice(); const hung = new Map(); ends.push(() => hung.forEach((q) => q.end()));
+    const signsIn = (r) => { let q = hung.get(r); if (!q && counted.length) { q = makeCounts(T, r.scene, r.stops.filter((s) => isGame(s) || isPlay(s)).map((s) => ({ id: s.id, x: s.x, z: s.z, y: isPlay(s) ? 176 : isTable(s) ? 112 : 184, big: isPlay(s) ? 1.5 : 1 }))); q.set(counted); hung.set(r, q); } return q; };
     const aspect = () => (W && H ? W / H : 16 / 9), room = () => (o.free ? o.free() : { w: 1, h: 1, x: 0, y: 0 }), tanD = (a) => Math.tan((a * D2R) / 2), wideOf = () => (aspect() < 0.8 ? clamp(set.wide + 12, 60, 88) : set.wide);
     /** How far back you can go from something in a room off the hall before its wall is behind you: d, or less, and never under least. */
     const roomy = (s, yaw, d, least) => { const b = bayAt(s.x, s.z), f = facing(yaw)[1]; if (!b || R !== HALL) return d; while (d > least && (s.z + f * d < b.z0 + 14 || s.z + f * d > b.z1 - 14)) d -= 6; return d; };
@@ -357,6 +361,8 @@ async function build(box, o, way) {
         /** Make a room ("town", "ward"), or the room a stop is in, now, so a visit can start there. */
         async ready(id) { const r = id === "ward" || id === "town" ? rooms[id] : roomOf(id); if (!r || r === rooms.hall || !ways.length) return null; if (!(r === rooms.ward && wardWay.doors.closed)) await load(r); return r.room; },
         ward: () => api.ready("ward"),
+        /** Which games count for their game work now ([]: none, or they have finished). */
+        counts(ids) { if (dead || ids.join() === counted.join()) return; counted = ids.slice(); hung.forEach((q) => q.set(counted)); },
         /** A class game opened on the board, or closed: the gate lights up, or goes quiet. */
         gate(on) { if (dead) return; glow.gate(on); F.gate(on); ys.work(); },
         /** The leaderboard turns over to what is picked now. quiet: new scores for the same board, painted in place. */
@@ -376,7 +382,7 @@ async function build(box, o, way) {
             return r.room ? Promise.resolve(put()) : load(r).then(() => !dead && n === asked && put(), () => false);
         },
         /** What is going on in here (tests). */
-        info: () => ({ room: R.id, door: wardWay ? wardWay.doors.k : 0, doors: Object.fromEntries(ways.map((w) => [w.id, w.doors.k])), ward: ward ? ward.info() : null, town: rooms.town.room ? rooms.town.room.info() : null, afloat: !!afloat, riding: afloat, pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, level: level.info(), fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
+        info: () => ({ room: R.id, door: wardWay ? wardWay.doors.k : 0, doors: Object.fromEntries(ways.map((w) => [w.id, w.doors.k])), ward: ward ? ward.info() : null, town: rooms.town.room ? rooms.town.room.info() : null, afloat: !!afloat, riding: afloat, pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, counts: [...hung.values()].flatMap((q) => q.shown()), inside, level: level.info(), fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
         /** What a tap at this place on the page would mean (tests): "pet", a stop's id, or "floor". */
         under(x, y) { const h = hit(x, y); return !h ? "" : h.pet ? "pet" : h.s ? h.s.id : "floor"; },
         /** One moment by hand (tests). quiet: move everything on, draw nothing. */
@@ -474,6 +480,7 @@ async function build(box, o, way) {
         if (o.listen) { const [, z] = toTown(P.x, P.z); o.listen(R.id, R.id === "town" ? 1 : seen.includes(rooms.town) ? 0.3 : 0, clamp((z - 120) / (DOCK.z0 - 160), 0, 1)); }   // what can be heard from here, and how near the water is (js/hallSound.js)
         glow.at(dock || ""); glow.step(dt); if (tap.on && !drag) { if (dock) cv.style.cursor = press(tap.x, tap.y) >= 0 ? "pointer" : ""; else { const h = hit(tap.x, tap.y); cv.style.cursor = h && (h.s || h.pet) ? "pointer" : "grab"; } tap.on = false; }
         for (const r of [rooms.town, rooms.ward]) if (shown(r)) r.room.tick(dt, t, P, { aspect: aspect(), here: R === r.room, open: two.map((w) => w.id), low, dock: dock || "", near: near ? near.id : "", inside, trying: !!trying, calm: set.jump });
+        for (const r of [rooms.hall, rooms.town]) if (shown(r)) { const q = signsIn(r.room); if (q) q.step(P, dock || ""); }
         for (const w of ways) w.doors.step(dt); if (!shown(rooms.hall)) { paintOut(dt, quiet, two); return; }   // nobody can see the hall
         if (polish < 1 && tier === 0 && R === HALL) buff(Math.min(1, polish + dt / 0.6));
         // the tiles under you light up, like the waiting room

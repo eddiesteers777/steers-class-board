@@ -77,7 +77,7 @@
        bell {s, date}             -> { day, items: [{ id, n, q, ch, own, m: [first, tries, now] | null }] } | { off }   the bell ringer they start themselves (Dec 23, bell.js)
        bellAns {s, id, y, date}   -> { ok, m, left } | { off } | { new }      one answer; the page never gets the right one
        tBell {per, on | x, date}  -> { on, x }                                 the teacher's switch, and Time's up for today
-       tHub {per, cls, who}        -> { d, all, lv, ag: { h, q } | null, kids?: [{ nm, seen }] }   the Remote's Student hub card (Dec 23). who: with the class list
+       tHub {per, cls, who}        -> { d, all, lv, ag: { h, q } | null, gw: their game work in a few numbers (games.js brief) | null, kids?: [{ nm, seen }] }   the Remote's Student hub card (Dec 23). who: with the class list
        tDoors {per, arc?, mp?, wd?, pk?, fr?} or {per, all}   the doors (pk: Harbor Park; fr: the fair's island, closed until it is opened, both Dec 24), changed together. all false: everyone to the lobby; all true: open them again as they were
        tBring {per, k}             Bring the class in: open pages of that period go to what is open now
        tPath {per, on}             -> { mpOff }   My Path on or off for a period (Dec 22); tLinks returns mpOff
@@ -790,6 +790,7 @@ export function makeHub(store, opts = {}) {
             const uid = await teacherOf(auth); if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
             const [tc, lv, names] = await Promise.all([store.get("hubTeach/" + uid), liveOf(uid, d.per), namesOf(uid, d.per)]), k = tc && tc.links && tc.links[d.per], l = K.okLink(k) ? await cached("hubLinks/" + k, 60e3).catch(() => null) : null, cls = (l && l.cls) || (K.okCls(d.cls) ? d.cls : "");
             const ag = await weekOf(uid, cls, K.localDay(d.date, now())).catch(() => null), out = { d: L.doorsOf(tc, d.per), all: L.calledIn(tc, d.per), lv: noCode(lv), ag: ag ? { h: ag.h } : null, n: names.length, link: !!l };
+            const w = GW.workOf(tc, d.per); if (!w) out.gw = null; else try { out.gw = GW.brief(w, GW.classList(w, names, await store.get("teacher/" + uid + "/profiles/" + K.perKey(d.per)), K)); } catch (e) { oops("the game work card", e); }   // Dec 25: one read more, and only for a class that has some. If it fails, only this part of the card is missing
             const br = await bell.card(uid, d.per, cls, K.localDay(d.date, now()), tc, names).catch((e) => (oops("the bell ringer card", e), null)); if (br) out.bl = await afterBell(br);
             if (d.who === true && ag) { const by = new Map(); (await store.query("hubKids", [["uid", uid], ["per", d.per]])).forEach((r) => by.set(r.data.nm, r.data)); out.kids = names.map((nm) => { const q = by.get(nm); return { nm, seen: !!(q && q.seen && q.seen.h === ag.h) }; }); }
             return out;

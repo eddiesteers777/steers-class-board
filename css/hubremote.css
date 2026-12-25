@@ -12,6 +12,7 @@
 .shrow .cdSw:focus-visible,.shbtn:focus-visible{outline:3px solid #7FAEDD;outline-offset:3px}.shrow .cdSw:disabled{opacity:.6;cursor:default}
 .shbtn{display:block;width:100%;min-height:50px;margin:2px 0 8px;padding:6px 14px;border-radius:14px;border:1px solid var(--c-line,#D5DCE9);background:color-mix(in srgb,var(--c-ink,#0E1B3A) 8%,transparent);color:var(--c-ink,#0E1B3A);font:700 1rem/1.15 "Instrument Sans",sans-serif;cursor:pointer}
 .shbtn.go{background:#F2B33D;border-color:#F2B33D;color:#1B1300}.shbtn:disabled{opacity:.6;cursor:default}
+a.shbtn{display:grid;place-items:center;text-decoration:none}.shgw{margin:0 2px 8px;font-size:.96rem;line-height:1.35;color:var(--c-ink,#0E1B3A)}.shp.shcheck{color:var(--c-ink,#0E1B3A);font-weight:700}
 .shp{margin:0 2px 8px;font-size:.86rem;line-height:1.4;color:var(--c-mute,#55627F)}.shp a{color:inherit;font-weight:700}
 .shlive{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font-weight:700;color:var(--c-ink,#0E1B3A)}.shlive i{flex:none;width:11px;height:11px;border-radius:50%;background:#2FBF71}
 .shbar{height:10px;margin:0 2px 8px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--c-ink,#0E1B3A) 14%,transparent)}.shbar i{display:block;height:100%;border-radius:9px;background:#2FBF71}
