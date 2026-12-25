@@ -232,6 +232,8 @@ export function makeArcade(ctx) {
     const heard = (id) => { const a = ar(); return a.lb === id || (Array.isArray(a.ls) && a.ls.includes(id)); };   // did the server get this bundle? A lid shut mid-save leaves it here too, and its answers are in the count already
     const gwWork = () => (ctx.gw ? ctx.gw() : null), gwNow = () => { const w = gwWork(); if (!w) return null; const had = Work.cleanDone((ctx.me() || {}).gw, w), t = Work.tally(w, (pend.out && !heard(pend.out.id) ? pend.out.runs : []).concat(pend.runs)), r = had.r + t.r; return { w, r, n: had.n + t.n, done: Work.isDone(w, r) }; };
     const onIt = (id, w) => w.gs.includes(id) || (gwPlay === id && Work.fits(id, w.s));   // one their teacher just unticked still counts until they leave it
+    /** The games that count for this student right now: none once they have finished, or outside school hours. */
+    const counting = () => { const x = gwNow(); return x && !x.done && !(ctx.closed && ctx.closed()) ? { gs: x.w.gs, r: x.r, n: x.w.n } : null; }, rightSoFar = (c) => c.r + " of " + c.n + " right";
     const aim = (id) => { const x = gwNow(); return !!x && onIt(id, x.w) && (!x.done || gwPlay === id); };
     /* The bar over a game that counts (js/gameWorkBar.js). live: the answers in the game on now that it hasn't handed in yet. They show on the bar and count nowhere else until they are handed in. */
     let live = null; const nowOn = () => (climb.active() ? "climb" : slip.active() ? "slip" : depth.active() ? "depth" : (soloOn() || {}).id || "");
@@ -346,7 +348,7 @@ export function makeArcade(ctx) {
     /** Their deepest dive, one still waiting to save included. */
     const deepest = () => Math.max(+((ar().g || {}).depth || {}).ft || 0, ...keptRuns().filter((r) => r.g === "depth").map((r) => +r.ft || 0));
     const hallCtx = {
-        nm: ctx.nm, get per() { return (B.data && B.data.per) || ctx.per || ""; }, pick: pickNow, depth: () => !!depth.words(deepest()), join: () => tgCheck(true),
+        nm: ctx.nm, get per() { return (B.data && B.data.per) || ctx.per || ""; }, pick: pickNow, counts: counting, depth: () => !!depth.words(deepest()), join: () => tgCheck(true),
         /** Phase 2: what stands in the hall besides the seven games, and what is this student's own (null: the teacher, who only has the Arcade). */
         gate: tgOn(), duel: !!rooms, you: () => (ctx.mine ? ctx.mine.you() : null), roomNote: () => (rooms ? rooms.note() : ""),
         /** Open what a place is for (js/hallWords.js). "leaving": the page itself is on its way to something else. */
@@ -359,7 +361,7 @@ export function makeArcade(ctx) {
         /** The class games they can play alone (js/soloGames.js): each has a machine in the hall when the Arcade page has one. */
         solo: () => Object.values(solos).filter((s) => !s.def.fair && s.words(best(s.id))).map((s) => s.id),
         /** The games with no machine in the hall, for its Game list: the page's own cabinets, and their own Play. */
-        more: () => [climb.card(false, best("climb")), ...newCabs()].filter(Boolean).map((c) => ({ t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })),
+        more: () => [climb.card(false, best("climb")), ...newCabs()].filter(Boolean).map((c) => ({ id: c.dataset.cab, t: c.querySelector("h3").textContent, tag: c.querySelector(".ar-tag").textContent, go: () => c.querySelector(".ar-play").click() })).concat(((counting() || {}).gs || []).filter((id) => solos[id] && (solos[id].def.fair || (solos[id].def.park && ctx.noPark && ctx.noPark()))).map((id) => ({ id, t: solos[id].def.t, tag: solos[id].def.tag, go: () => solos[id].open() }))),   // Dec 25: Bank Shot is played at the fair and the park may be closed, but a game their teacher gave opens from anywhere
         /** The machine they are playing on (js/cabPlay.js), or null: Depth Finder is full screen (and so are the class games played alone), and the Store isn't a game. In the order pageNow looks. */
         game() {
             if (ctx.mine && ctx.mine.over()) return null;
@@ -367,7 +369,8 @@ export function makeArcade(ctx) {
             return id ? { id, t: MACHINES[id], c: id === "duel" ? "#FF7FB0" : CABS[id][0] } : null;
         },
         /** What a machine says and opens. The words are the page's own. */
-        facts(id) {
+        facts(id) { const f = hallCtx.words(id), c = counting(); if (c && c.gs.includes(id) && f.go.length) f.facts.unshift(["Counts today", rightSoFar(c)]); return f; },   // Dec 25: game work
+        words(id) {
             const g = GAMES.find((x) => x.g === id), b = best(id);
             if (g) return { tag: g.tag, d: g.d, facts: [["Your best", b.n ? b.b + " in a row" : "New"]], go: [["Play", () => startGame(id)]] };
             if (id === "depth") { const w = depth.words(deepest()) || { tag: "", d: "", best: "", due: "" }; return { tag: w.tag, d: w.d, facts: (w.due ? [["From your teacher", w.due]] : []).concat([["Your deepest", w.best || "New"]]), go: [["Dive", () => depth.open()]] }; }   // Dec 22: The Climb had this machine
@@ -425,11 +428,15 @@ export function makeArcade(ctx) {
             const b = best(x.g); cabs.append(cabCard({ id: x.g, t: x.t, tag: x.tag, d: x.d, best: b.n ? "Best: " + b.b + " in a row" : "", art: ART[x.g], hot: x.g === pickG, ribbon: x.g === pickG ? "Today's pick" : "", open: () => startGame(x.g) }));
         });
         cabs.append(blitzCab(), ...boardCabs());
-        box.append(cabs); { const t = tables(); if (t) box.append(t); } setTimeout(() => { if (box.isConnected) dressCabs(box); });
+        box.append(cabs); { const t = tables(); if (t) box.append(t); } ribbons(box); setTimeout(() => { if (box.isConnected) dressCabs(box); });
         if (ctx.board) box.append(boardBox());
         return box;
     }
 
+    /** The games that count wear the same words here as over the machines in the hall (js/countSign.js). */
+    function ribbons(box) {
+        const c = counting(); if (c) box.querySelectorAll("[data-cab]").forEach((a) => { if (!c.gs.includes(a.dataset.cab)) return; const old = a.querySelector(".ar-ribbon"); if (old) old.remove(); a.classList.add("counts"); a.prepend(el("span", "ar-ribbon", "Counts today")); });
+    }
     /** Game work that isn't finished (Dec 25): how far they are, and the way to the games that count. */
     function gwSign(x) {
         const c = el("article", "ar-today ar-gw"), t = el("div", "ar-todayt"), f = el("div", "ar-todayf"), b = btn("ar-play", null, () => ctx.toWork());
@@ -808,7 +815,7 @@ export function makeArcade(ctx) {
         fair: {
             game(place) {
                 const s = Object.values(solos).find((x) => x.def.fair === place); if (!s) return null; if (!B.data) loadBoard(); const w = s.words(best(s.id));
-                return { t: s.def.t, d: s.def.d, state: w ? "ready" : B.data ? "none" : B.err ? "err" : "wait", play(done) { if (!w || s.closed() || soloOn()) return false; atFair = true; earned = 0; s.open(() => { const xp = earned; atFair = false; earned = 0; done(xp); }); return s.active(); } };
+                const c = counting(); return { t: s.def.t, d: s.def.d, counts: c && c.gs.includes(s.id) ? rightSoFar(c) : "", state: w ? "ready" : B.data ? "none" : B.err ? "err" : "wait", play(done) { if (!w || s.closed() || soloOn()) return false; atFair = true; earned = 0; s.open(() => { const xp = earned; atFair = false; earned = 0; done(xp); }); return s.active(); } };
             },
             shut() { const s = soloOn(); if (!s || !s.def.fair) return false; s.stop(); return true; },
         },

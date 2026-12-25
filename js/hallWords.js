@@ -4,7 +4,8 @@
    database: tools/hub/hall-words.test.mjs runs these in node. js/hallPage.js shows them.
 
    you: what js/hub.js hallYou() gives, or null for the teacher:
-     { work: [{ id, t, ty, due (its due date, or how far along it is), dated (it is a date), late, go (the button's words), code (it needs the code from the board) }] still to do, soonest due first,
+     { gw: null or left out | { gs: [its games, the one to lead to first], t (its topic), r (right so far), n (the goal), id (the first of gs that stands in the hall: js/hallPage.js puts it in) } game work their teacher gave that isn't finished,
+       work: [{ id, t, ty, due (its due date, or how far along it is), dated (it is a date), late, go (the button's words), code (it needs the code from the board) }] still to do, soonest due first,
        path: null (their teacher isn't sending steps) | { hold (on hold), steps: [{ id, t, n, why, go, ready, done (turned in, and the next one isn't here yet) }] },
        stats: { lv, xp, coins, games, next: { t, pct } | null }, tokens: number | null (no Store yet), look, pet, hd, hn, au (what they wear on, hold and stand in from the Store), title,
        me (what they have earned: js/hubLook.js earnedOf), shut (true: their teacher closed the Wardrobe), noPark (true: and Harbor Park), walk: null (their teacher has My Path closed right now, so the ferry isn't running) | { cls, lamps: { a standard: how many of its lamps are lit } },
@@ -25,14 +26,17 @@ export const SHUT = "Your teacher closed the Wardrobe for now. It opens again wh
 export const FAIRNOW = "The fair just opened. Press Ride in the Game list to go.";
 const LOBBY = /^lob-/;
 
-/** What this student could do next: the assignment due soonest, or their path's next step when nothing is assigned. null: all caught up. */
-export function nextUp(you) {
+/** What this student could do next, first thing first: game work their teacher gave the class, then the assignment due soonest, or their path's next step when nothing is assigned. */
+export const dues = (you) => { const g = you && you.gw && you.gw.id ? { id: you.gw.id, t: you.gw.t, when: you.gw.r + " of " + you.gw.n + " right", go: "Play", open: 0, gw: true } : null; return [g, nextDue(you)].filter(Boolean); };
+/** The first of them. null: all caught up. */
+export const nextUp = (you) => dues(you)[0] || null;
+function nextDue(you) {
     if (!you) return null; const w = you.work && you.work[0], s = you.path && !you.path.hold && you.path.steps[0];
     if (w) return { id: "work", t: w.t, when: w.due, go: w.go, open: ["item", w.id] };
     return s && s.ready ? { id: "path", t: s.t, when: "Your next step", go: s.go, open: ["step", s.id] } : null;
 }
 /** What the pet carries: "2 to do", "Next step", or nothing. */
-export const signOf = (you) => { const n = nextUp(you); return !n ? "" : n.id === "path" ? "Next step" : many(you.work.length) + " to do"; };
+export const signOf = (you) => { const n = nextUp(you); return !n ? "" : n.gw ? n.when : n.id === "path" ? "Next step" : many(you.work.length) + " to do"; };
 /** What the 3D needs to paint their places (js/hall3d.js "you"). */
 export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, dated, go }) => ({ t, ty, due, dated, go })), n: you.work.length, hold: !!(you.path && you.path.hold), path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, hd: you.hd, hn: you.hn, au: you.au, title: you.title, me: you.me, walk: you.walk || null, sea: you.sea !== false, noPark: !!you.noPark, live: you.live || "", shut: !!you.shut, sign: signOf(you), ...(you.fair != null && { fair: you.fair === true }) };
 /** "your pet", or the small light that leads a student who has none. */

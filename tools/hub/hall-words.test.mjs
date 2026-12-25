@@ -1,6 +1,6 @@
 /* The Arcade Hall's words for the places that aren't games (js/hallWords.js), and what a student's pet leads to. Run: node tools/hub/hall-words.test.mjs */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs"; import { place, brief, nextUp, signOf, paintOf, guide, PLACES } from "../../js/hallWords.js";
+import { readFileSync } from "node:fs"; import { place, brief, dues, nextUp, signOf, paintOf, guide, PLACES } from "../../js/hallWords.js";
 
 const W = (id, more) => Object.assign({ id, t: "Quiz " + id, ty: "Quiz", due: "Due tomorrow", late: false, go: "Start", code: false }, more);
 const me = (more) => Object.assign({ work: [], path: null, stats: { lv: 0, xp: 0, coins: 0, games: 0, next: null }, tokens: 0, look: "L", pet: "" }, more);
@@ -10,6 +10,10 @@ let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok  " + name); };
 t("what is due comes before the path, and the soonest first", () => {
     const you = me({ work: [W("A"), W("B")], path: { hold: false, steps: [step] } });
     assert.deepEqual(nextUp(you), { id: "work", t: "Quiz A", when: "Due tomorrow", go: "Start", open: ["item", "A"] }); assert.equal(signOf(you), "2 to do");
+});
+t("game work their teacher gave comes first, with how far they are, and the assignment is still there; a pet never leads to a game that isn't in the hall", () => {
+    const gw = { gs: ["pace", "chess"], t: "Writing linear functions", r: 3, n: 10, id: "chess" }, you = me({ work: [W("A")], gw }); assert.deepEqual(nextUp(you), { id: "chess", t: "Writing linear functions", when: "3 of 10 right", go: "Play", open: 0, gw: true }); assert.equal(signOf(you), "3 of 10 right"); assert.deepEqual(dues(you).map((x) => x.t), ["Writing linear functions", "Quiz A"]);
+    const out = me({ work: [W("A")], gw: { ...gw, id: "" } }); assert.equal(nextUp(out).t, "Quiz A"); assert.equal(dues(out).length, 1); assert.deepEqual(dues(null), []); assert.deepEqual(dues(me()), []); assert.ok(!/"id"|demowork/.test(JSON.stringify(paintOf(you))));
 });
 t("nothing due: the path's next step, but only when it is ready", () => {
     const you = me({ path: { hold: false, steps: [step] } }); assert.deepEqual(nextUp(you).open, ["step", "S1"]); assert.equal(signOf(you), "Next step");

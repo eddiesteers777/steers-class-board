@@ -18,6 +18,7 @@ import { SIT } from "./fairZip.js?v=6";
 import { openFairWorld } from "./fairWorld.js?v=7";
 import { openFloor } from "./fairFloor.js?v=7";
 import { PLACES, placeOf } from "./fairPlaces.js?v=2";
+import { makeCounts } from "./countSign.js?v=1";
 const { rgb, clamp, mixN, smooth } = G;
 
 const SPEED = 360, RUN = 560, EYE = 92;
@@ -42,7 +43,7 @@ const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => smooth(
  *   at { x, z, yaw } (now), spot, riding, going (walking somewhere by itself), go(id) (walk there; false: no such place), stopWalk(),
  *   depart() -> promise (about 6 seconds: up the stair, into the seat, away; at once with less motion; from anywhere: they are put at the foot of the stair first), skip() (ends the ride that is on),
  *   key("up"|"down"|"left"|"right"|"run", down), letGo(), over(yes) (something lies over the picture: keys let go), room(w, h) (the picture moves over for a panel: a share of the width, or of the height),
- *   wear(look), pause(yes), frame(ms, dt), info(), stop()
+ *   counts(ids) (the places whose game counts for their game work: each gets a "Counts today" sign, js/countSign.js; []: none), wear(look), pause(yes), frame(ms, dt), info(), stop()
  * }
  */
 export async function openFair(box, o) {
@@ -160,10 +161,11 @@ export async function openFair(box, o) {
     let drawn = 0, eased = 0, poor = 0; const forced = (() => { try { return localStorage.getItem("anchor-3d") === "force"; } catch { return false; } })();   // forced: never gives up for being slow (previews and tests, js/char3d.js)
     const fovNow = () => (W < H ? 64 : 50), wide = (f) => (W < H ? f + 10 : f), lens = (f) => { if (Math.abs(cam.fov - f) > 0.01 || cam.near !== 12) { cam.fov = f; cam.near = 12; cam.far = 14000; cam.updateProjectionMatrix(); } };
     function size() { const r = box.getBoundingClientRect(), w = Math.max(2, Math.round(r.width)), h = Math.max(2, Math.round(r.height)); W = w; H = h; const px = Math.min(level.is.sharp, window.devicePixelRatio || 1, Math.sqrt(level.is.dots / (w * h))) * [1, 0.85, 0.7, 0.56][eased]; ren.setPixelRatio(1); ren.setSize(Math.round(w * px), Math.round(h * px), false); cam.aspect = w / h; cam.near = 0; lens(fovNow()); ren.setViewport(0, 0, Math.round(w * px), Math.round(h * px)); ren.setScissorTest(false); shift.again = true; }
+    let tags = null, tagged = ""; function counts(ids) { const k = ids.join(); if (dead || k === tagged) return; tagged = k; if (!tags) { tags = makeCounts(T, scene, PLACES.filter((p) => p.kind === "game").map((p) => ({ id: p.id, x: p.at.x + Math.sin(p.at.yaw) * 60, z: p.at.z + Math.cos(p.at.yaw) * 60, y: 190, big: 1.8 }))); ends.push(tags.end); } tags.set(ids); }
     function frame(ts, step) {
         if (dead) return; const raw = last ? Math.min(0.25, (ts - last) / 1000) : 0, dt = step != null ? step : Math.min(0.06, raw); last = ts; t += dt;
         if (ride) fly(step != null ? step : raw); else walk(dt); if (dead) return; pose(dt); if (ride) aboard(); else look(dt); shift(dt); if (!ride) lookFor(); if (dead) return;
-        cam.updateMatrixWorld(); w3.tick(dt, t, { x: cam.position.x, y: cam.position.y, z: cam.position.z, look: ride ? ride.look : eye.yaw + Math.PI, inside: false }); ren.render(scene, cam); drawn++;
+        cam.updateMatrixWorld(); w3.tick(dt, t, { x: cam.position.x, y: cam.position.y, z: cam.position.z, look: ride ? ride.look : eye.yaw + Math.PI, inside: false }); if (tags) tags.step(cam.position, !ride && spot ? spot.id : ""); ren.render(scene, cam); drawn++;
     }
     /** Slower than it should be: less detail first (js/outLevel.js), then a smaller picture, and when even that is too much, the page has the same thing as a list. */
     function pace(gap, ts) { if (gap < 1500) poor = poor ? poor * 0.9 + gap * 0.1 : gap; if (level.frame(gap, ts)) return; if (eased < 3) { eased = poor > 120 ? 3 : eased + 1; size(); level.pause(); poor = 0; return; } if (poor > 120 && !forced) quit("slow"); }   // poor: how long a picture takes these days, in ms
@@ -200,7 +202,7 @@ export async function openFair(box, o) {
         canvas, at: { get x() { return kid.x; }, get z() { return kid.z; }, get yaw() { return kid.yaw; } }, get spot() { return spot; }, get riding() { return !!ride; }, get going() { return !!route; },
         go: (id) => go(id), stopWalk() { route = null; }, depart, skip() { if (!ride) return; if (ride.in) ashore(true); else finish(); },
         key(k, d) { if (d) keys.add(k); else keys.delete(k); }, letGo() { keys.clear(); drag = null; }, over(yes) { if (yes) { keys.clear(); drag = null; } }, room(w, h) { sideTo = w || 0; tallTo = h || 0; },
-        wear, pause(v) { hidden = !!v; }, frame, stop, info: () => ({ ...w3.info(), calls: ren.info.render.calls, tris: ren.info.render.triangles, tier: level.k, level: level.info(), drawn, shapes: ren.info.memory.geometries, pictures: ren.info.memory.textures }),
+        wear, counts, pause(v) { hidden = !!v; }, frame, stop, info: () => ({ ...w3.info(), calls: ren.info.render.calls, tris: ren.info.render.triangles, tier: level.k, level: level.info(), drawn, shapes: ren.info.memory.geometries, pictures: ren.info.memory.textures }),
         /** For tests and pictures only. */
         debug: { kid, eye, cam, ren, scene, floor, world: w3, detail(k) { level.set(k); }, put(x, z, yaw) { stand({ x, z, yaw }); }, tap, route: () => route, ride: () => ride && { in: ride.in, t: ride.t } },
     };

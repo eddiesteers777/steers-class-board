@@ -2,7 +2,7 @@
    Anchor Board — the Student hub card on the Remote (Dec 23 2026), Class tab. Eddie: "I could close off the arcade that day and I could close off
    the path that day and I could close off the wardrobe that day ... it's intentional and it's not out of control. It's controlled by the teacher".
    For the period the Remote is on: a switch for each door of the lobby, everyone to the lobby in one tap, what is open right now with Bring the class in,
-   and who has answered this week's question. It follows the Remote's period until another one is tapped here.
+   how far their game work is (Dec 25, QUEUE 391), and who has answered this week's question. It follows the Remote's period until another one is tapped here.
    Reads and saves through the hub server (functions-hub ops tHub, tDoors, tBring) and only while the card is open and in view.
    mountHubCard(a, anchor), syncHubCard(). a: { el, mode, signedIn, period(), periods() [[per, cls]], today(), call? (tests) }
 ========================================== */
@@ -65,6 +65,19 @@ function bellEl(head, B, p, r, d) {
     const t = B("shbtn", b.x ? "Open it again" : "Time's up", "belltime", () => save(p, { op: "tBell", x: !b.x, date: api.today() }, { bl: Object.assign({}, b, { x: !b.x }) })); t.disabled = !!d.busy; body.appendChild(t);
     say(b.x ? "It's closed for today. Everything they answered is kept." : "Time's up sends everyone back to the lobby. Scores go to Student Progress when the class is done.");
 }
+/** Game work (Dec 25, QUEUE 391): the standard this class has, how many are done and who to check on. Giving and changing it is the dashboard's (gamework.html), one tap away. A server from before it says nothing of it. */
+let topic = null; const some = (l) => (l.length > 8 ? l.slice(0, 7).join(", ") + " and " + (l.length - 7) + " more" : l.join(", "));
+function gameEl(head, p, r) {
+    const { el } = api, w = r.gw; if (w === undefined) return; const say = (t) => body.appendChild(el("p", "shp", /[.]$/.test(t) ? t : t + ".")), go = el("a", "shbtn", w ? "Open Game work" : "Give game work"); go.href = "gamework.html?per=" + encodeURIComponent(p); go.dataset.k = "gw";
+    head("Game work", !w ? "None right now" : w.of ? w.done + " of " + w.of + " done" : "");
+    if (w) {
+        if (!topic) import("./gameWorkCard.js?v=1").then((m) => { topic = m.topic; drawn = ""; draw(); }).catch(() => { /* the code says it too */ });
+        const l = el("p", "shgw"), t = topic && topic(w.s); l.append(el("b", null, w.s), ...(t && t !== w.s ? [document.createTextNode(" " + t)] : [])); body.appendChild(l); if (w.of) { const bar = el("div", "shbar"), i = el("i"); i.style.width = Math.round((w.done / w.of) * 100) + "%"; bar.appendChild(i); body.appendChild(bar); }
+        say(w.n + " right in " + (w.g === 1 ? "one game" : "any of " + w.g + " games") + (w.lk ? ". Everything else waits until they finish." : ".")); if (w.help.length) say("Check in with " + some(w.help)).classList.add("shcheck");
+        if (!w.of) say("No class list for this period yet."); else if (w.done === w.of) say("Everyone is done."); else if (w.not.length && w.not.length < w.of) say("Not started: " + some(w.not)); else if (w.not.length) say("Nobody has started yet.");
+    } else say("Pick a standard and the games that count for it. It shows in their lobby.");
+    body.appendChild(go);
+}
 /** Save, and show it straight away; put it back if it didn't go through. */
 async function save(p, data, guess) {
     const d = D.get(p); if (!d || !d.r || d.busy) return; const was = d.r; d.busy = true; d.err = ""; d.r = Object.assign({}, was, guess); draw();
@@ -91,6 +104,7 @@ function draw() {
     const all = B("shbtn", !open ? "Open the doors again" : "Everyone to the lobby", "all", () => save(p, { op: "tDoors", all: !open }, open ? { d: Object.fromEntries(Object.keys(r.d).map((k) => [k, false])), all: true } : {})); all.disabled = !!d.busy; body.appendChild(all);
     body.appendChild(el("p", "shp", open ? "Closing a door sends anyone behind it back to the lobby within about half a minute, or out of the park" + (ds.length > usual.length ? " or the fair" : "") + " and back to the town. What they finished is kept." + (ds.length > usual.length ? " The fair island stays closed until you open it. Students ride there on the zip line in town." : "") : "Students are in the lobby with the week's board, My work and the Join button."));
     bellEl(head, B, p, r, d);
+    gameEl(head, p, r);
     head("Happening now");
     if (r.lv) {
         const l = el("p", "shlive", (LIVE[r.lv.k] || LIVE.game) + " for " + p + " period"); l.prepend(el("i")); body.appendChild(l);
@@ -102,5 +116,5 @@ function draw() {
         const bar = el("div", "shbar"), i = el("i"); i.style.width = Math.round((yes / d.kids.length) * 100) + "%"; bar.appendChild(i); body.appendChild(bar);
         body.appendChild(el("p", "shp", !not.length ? "Everyone has answered this week's question." : "Not yet: " + not.join(", ")));
     } else { head("Seen this week's agenda"); body.appendChild(el("p", "shp", r.ag ? "No class list for this period yet." : "This week isn't on your class page yet, so the board in the lobby is empty. It fills in once the class page has this week.")); }
-    if (held) { const b = [...body.querySelectorAll("button")].find((x) => x.dataset.k === held); if (b && !b.disabled) b.focus({ preventScroll: true }); }
+    if (held) { const b = [...body.querySelectorAll("button, a.shbtn")].find((x) => x.dataset.k === held); if (b && !b.disabled) b.focus({ preventScroll: true }); }
 }
