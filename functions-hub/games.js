@@ -26,17 +26,19 @@ export const workFor = (teach, per, nm) => G.workFor(workOf(teach, per), groupsO
 export const stamp = (teach, per) => (groupsOf(teach, per).length ? String(own(mapOf(teach, "gws"), per) || "x").slice(0, 16) : "");
 export const lobbyPart = (teach, per) => { const gv = stamp(teach, per); return gv ? { gv } : { gw: shown(workOf(teach, per)) }; };
 export const shown = (w) => (w ? { id: w.id, s: w.s, gs: w.gs, n: w.n, lk: w.lk } : null);
-const BAD = "Pick a standard and at least one game that works with it.";
-/** A few students of one class: d.who: their names (hub.js has checked they are on the list), d.x: the group this changes, by its work's id. std null: take that group's back. Everyone else keeps what they have. */
+const BAD = "Pick a standard and at least one game that works with it.", LOOK = "That was changed on another screen. Look again.";
+/** The id a count is kept under: the one this class already has for that standard, on the class's work or a group's, or a new one. */
+const idFor = (teach, per, std, id) => { const x = [workOf(teach, per)].concat(groupsOf(teach, per)).find((w) => w && w.s === std); return x ? x.id : id; };
+/** A few students of one class: d.who: their names (hub.js has checked they are on the list), d.x: the group this changes (its k), d.sig: how the page last saw it (G.mark). std null: take that group's back. Everyone else keeps what they have. */
 function few(teach, d, id, t, word) {
-    const per = d.pers[0], all = Object.assign({}, mapOf(teach, "gwx")), had = groupsOf(teach, per), at = had.findIndex((g) => g.id === d.x), old = at < 0 ? null : had[at];
-    if (d.x && !old) return { bad: "That was changed on another screen. Look again." };
+    const per = d.pers[0], all = Object.assign({}, mapOf(teach, "gwx")), had = groupsOf(teach, per), at = had.findIndex((g) => g.k === d.x), old = at < 0 ? null : had[at];
+    if (d.x && (!old || (d.sig && d.sig !== G.mark(old)))) return { bad: LOOK };
     let next = had.filter((g) => g !== old);
     if (d.std !== null) {
-        const same = !!old && old.s === d.std && d.again !== true, w = G.cleanWork({ id: same ? old.id : id, s: d.std, gs: d.gs, n: d.n, lk: d.lk, at: same ? old.at : t });
+        const same = !!old && old.s === d.std && d.again !== true, w = G.cleanWork({ id: same ? old.id : d.again === true ? id : idFor(teach, per, d.std, id), s: d.std, gs: d.gs, n: d.n, lk: d.lk, at: same ? old.at : t });
         if (!w || !G.GOALS.includes(d.n) || typeof d.lk !== "boolean") return { bad: BAD }; if (!d.who.length) return { bad: "Pick at least one student." };
         next = next.map((g) => ({ ...g, who: g.who.filter((nm) => !d.who.includes(nm)) })).filter((g) => g.who.length); if (next.length >= G.FEW) return { bad: "A class can have " + G.FEW + " groups with their own work. Take one back first." };
-        next.splice(at < 0 ? next.length : Math.min(at, next.length), 0, { ...w, who: d.who });
+        next.splice(at < 0 ? next.length : Math.min(at, next.length), 0, { ...w, k: old ? old.k : id, who: d.who });
     }
     if (next.length) all[per] = next; else delete all[per];
     return { data: Object.assign({}, teach || {}, { gwx: all, gws: Object.assign({}, mapOf(teach, "gws"), { [per]: word }) }) };
@@ -48,7 +50,7 @@ export function given(teach, d, id, t, word) {
     if (d.std === null) d.pers.forEach((p) => { delete all[p]; });
     else {
         for (const p of d.pers) {
-            const had = workOf(teach, p), same = !!had && had.s === d.std && !(d.again || []).includes(p), w = G.cleanWork({ id: same ? had.id : id, s: d.std, gs: d.gs, n: d.n, lk: d.lk, at: same ? had.at : t });
+            const had = workOf(teach, p), same = !!had && had.s === d.std && !(d.again || []).includes(p), w = G.cleanWork({ id: same ? had.id : (d.again || []).includes(p) ? id : idFor(teach, p, d.std, id), s: d.std, gs: d.gs, n: d.n, lk: d.lk, at: same ? had.at : t });
             if (!w || !G.GOALS.includes(d.n) || typeof d.lk !== "boolean") return { bad: BAD };
             all[p] = w;
         }

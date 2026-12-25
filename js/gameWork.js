@@ -72,18 +72,20 @@ export function cleanWork(w) {
     const gs = IDS.filter((g) => w.gs.includes(g) && fits(g, w.s)); if (!gs.length) return null;
     return { id: w.id, s: w.s, gs, n: GOALS.includes(w.n) ? w.n : 15, lk: w.lk === true, at: whole(w.at, 9e15) };
 }
-/** Step 3 (Dec 25): a few students in a class can have work of their own instead of the class's: a list of works, each with who has it (their names, which never leave the server and the teacher's page). At most this many a class. */
-export const FEW = 4;
+/** Step 3 (Dec 25): a few students in a class can have work of their own instead of the class's: a list of works, each with who has it (their names, which never leave the server and the teacher's page) and k, the group's own mark. Its id is the count's: a group on the class's standard has the class's id, so a smaller goal for a few sets nobody back. At most this many a class. */
+export const FEW = 4, WAS = 6;
 export function cleanGroups(l) {
-    const seen = new Set(), out = []; (Array.isArray(l) ? l : []).forEach((x) => { const w = cleanWork(x); if (!w || out.length >= FEW || out.some((g) => g.id === w.id)) return; const who = (Array.isArray(x.who) ? x.who : []).filter((nm) => typeof nm === "string" && nm && nm.length <= 40 && !seen.has(nm)); who.forEach((nm) => seen.add(nm)); if (who.length) out.push({ ...w, who: [...new Set(who)] }); });
+    const seen = new Set(), out = []; (Array.isArray(l) ? l : []).forEach((x) => { const w = cleanWork(x); const k = w && (okId(x.k) ? x.k : w.id); if (!w || out.length >= FEW || out.some((g) => g.k === k)) return; const who = (Array.isArray(x.who) ? x.who : []).filter((nm) => typeof nm === "string" && nm && nm.length <= 40 && !seen.has(nm)); who.forEach((nm) => seen.add(nm)); if (who.length) out.push({ ...w, k, who: [...new Set(who)] }); });
     return out;
 }
+/** A group as it was when the teacher's page last heard: a change made on another screen since then is never written over. */
+export const mark = (g) => [g.s, g.gs.join(), g.n, g.lk ? 1 : 0, g.who.join()].join("|");
 /** What this student has: their own, or the class's. */
 export const workFor = (w, groups, nm) => { const g = groups.find((x) => x.who.includes(nm)); return g ? cleanWork(g) : w; };
 
-/** A student's part of the work w, from what is saved on their record. Another piece of work's counts for nothing here. was: the count they had on the one before, for a student who goes back to it. */
+/** A student's part of the work w, from what is saved on their record. Another piece of work's counts for nothing here. was: the counts they had on the ones before, newest first, for a student who goes back to one. */
 export function cleanDone(had, w) {
-    const x = had && typeof had === "object" && w && had.id !== w.id && had.was && had.was.id === w.id ? had.was : had, mine = !!x && typeof x === "object" && !!w && x.id === w.id, n = mine ? whole(x.n, 1e5) : 0;
+    const x = had && typeof had === "object" && w && had.id !== w.id ? (Array.isArray(had.was) ? had.was : []).find((y) => y && y.id === w.id) : had, mine = !!x && typeof x === "object" && !!w && x.id === w.id, n = mine ? whole(x.n, 1e5) : 0;
     return { id: w ? w.id : "", r: mine ? Math.min(n, whole(x.r, 1e5)) : 0, n, g: mine && has(GAMES, x.g) ? x.g : "", at: mine ? whole(x.at, 9e15) : 0 };
 }
 /** An answer's standard as the class knows it: Depth Finder and Spot the Slip keep theirs apart ("Depth 8.11"). */
@@ -97,7 +99,7 @@ export function tally(w, runs) {
     return out;
 }
 /** Their part after these rounds, or null when none of them counted. */
-export function addDone(x, w, runs, at) { const t = tally(w, runs); if (!t.n) return null; const had = cleanDone(x, w), part = (y) => (y && typeof y === "object" && okId(y.id) && y.id !== w.id && whole(y.n, 1e5) ? { id: y.id, r: whole(y.r, 1e5), n: whole(y.n, 1e5), g: has(GAMES, y.g) ? y.g : "", at: whole(y.at, 9e15) } : null), was = part(x) || part(x && x.was); return { id: w.id, r: had.r + t.r, n: had.n + t.n, g: t.g, at, ...(was && { was }) }; }
+export function addDone(x, w, runs, at) { const t = tally(w, runs); if (!t.n) return null; const had = cleanDone(x, w), part = (y) => (y && typeof y === "object" && okId(y.id) && y.id !== w.id && whole(y.n, 1e5) ? { id: y.id, r: whole(y.r, 1e5), n: whole(y.n, 1e5), g: has(GAMES, y.g) ? y.g : "", at: whole(y.at, 9e15) } : null), was = [x].concat(x && Array.isArray(x.was) ? x.was : []).map(part).filter((y, i, l) => y && l.findIndex((z) => z && z.id === y.id) === i).slice(0, WAS); return { id: w.id, r: had.r + t.r, n: had.n + t.n, g: t.g, at, ...(was.length && { was }) }; }
 export const isDone = (w, r) => !!w && r >= w.n;
 /** Check in with this student? Enough tries to tell, and under half right, and not done yet. */
 export const needsHelp = (w, x) => !isDone(w, x.r) && x.n >= CHECK.n && x.r < x.n * CHECK.acc;

@@ -84,7 +84,8 @@
        tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
          dive { <period>: { s, at } }, and the student's board returns dive { s, at }
        tGames {pers}              -> { per: { <period>: { w: its game work or null, kids: [{ nm, r: right, n: tries, g: last game, at }], xs: [{ w with who, kids }] } }, hrs, now }   Dec 25 (games.js)
-       tGame {pers, std | null, gs, n, lk, again?} -> the same for those periods   give them game work, change it, or take it back. work and lobby return it to the students as gw. who (names in one period), x (the group it changes): a few students
+       tGame {pers, std | null, gs, n, lk, again?} -> the same for those periods   give them game work, change it, or take it back. work and lobby return it to the students as gw
+       tFew {pers: [one], std, gs, n, lk, who: names, x: the group it changes, sig: how the page last saw it, again: true}   the same for a few students
        myGw {s, gv}               -> { gw: this student's game work or null, gv }   what the page asks when the lobby's word for the class (gv) has changed
        tDiveDone {per}             -> { dive, kids: [{ nm, ft: their best on that standard, done: a full dive on it since it was given }] }
        tPin {pin, nm} | {pin: null} | {unlock: true}   the teacher's own PIN and game name (Dec 18); tCheck {pin} -> { ok, nm } | { bad, left } | { locked, until } | { none }
@@ -881,11 +882,13 @@ export function makeHub(store, opts = {}) {
         async tGame(d, auth) {
             const uid = await teacherOf(auth), pers = persOf(d.pers), id = randomBytes(5).toString("hex");
             if (!pers.length || (d.std !== null && !K.okStd(d.std))) no("invalid-argument", "Pick a class and a standard.");
-            const few = Array.isArray(d.who) || !!d.x; let who = null; if (few) { if (pers.length !== 1 || (d.x && !GW.okId(d.x))) no("invalid-argument", "Pick one class."); const on = await namesOf(uid, pers[0]); who = on.filter((nm) => (Array.isArray(d.who) ? d.who : []).includes(nm)); }
-            const r = await store.tx("hubTeach/" + uid, (cur) => { const x = GW.given(cur, { pers, std: d.std, gs: d.gs, n: d.n, lk: d.lk, ...(few ? { who, x: d.x || "", again: d.again === true } : { again: persOf(d.again) }) }, id, now(), randomBytes(5).toString("hex")); return { data: x.data || null, out: x }; });
+            const few = d.few === true; if (!few && (d.who || d.x)) no("invalid-argument", "Pick one class."); let who = null; if (few) { if (pers.length !== 1 || (d.x && !GW.okId(d.x))) no("invalid-argument", "Pick one class."); cache.delete("teacher/" + uid + "/rosters/all"); const on = await namesOf(uid, pers[0]), l = Array.isArray(d.who) ? d.who : []; who = on.filter((nm) => l.includes(nm)); if (d.std !== null && l.some((nm) => !on.includes(nm))) no("invalid-argument", "The class list has changed. Look again."); }   // the list as it is now, so nobody picked is left out without a word
+            const r = await store.tx("hubTeach/" + uid, (cur) => { const x = GW.given(cur, { pers, std: d.std, gs: d.gs, n: d.n, lk: d.lk, ...(few ? { who, x: d.x || "", sig: typeof d.sig === "string" ? d.sig : "", again: d.again === true } : { again: persOf(d.again) }) }, id, now(), randomBytes(5).toString("hex")); return { data: x.data || null, out: x }; });
             cache.delete("hubTeach/" + uid); if (r.bad) no("invalid-argument", r.bad);
             return gamesOf(uid, pers, r.data);
         },
+        /* Step 3: the same for a few students of one class. Its own name, so that a server that hasn't heard of it yet refuses, and never gives their work to the whole class. */
+        async tFew(d, auth) { return OPS.tGame(Object.assign({}, d, { few: true }), auth); },
         /* Dec 16: the all-classes Arcade leaderboard on or off for every period (Students > Codes). */
         async tArcadeAll(d, auth) {
             const uid = await teacherOf(auth);
