@@ -1,4 +1,44 @@
-# Piece 3: the inside of the main lobby, and how to join it
+# The main lobby you walk about in (QUEUE 385, Dec 24 2026)
+
+Eddie: "I want the main lobby area that they start in to be walkable and to get grander and better graphics and detailed", and "Make sure the aquarium is detailed and looks realistic. Use outside resources if need".
+Branch `lobby-walk`. A preview until he says to put it live. Going live: merge `main`, `node tools/bump.mjs origin/main --write`, Hosting only (no rules, no server).
+
+| File | What it is |
+| --- | --- |
+| js/lobbyRoom.js | puts the room together, draws it, looks and walks; what the page talks to |
+| js/lobbyShell.js | every shape in it, its lamps, and what can't be walked through. Pure |
+| js/lobbySkin.js | what things are made of (marble, wood, leather, brass ...) and the light looked up for them |
+| js/lobbyWalk.js | keys, drag, taps, the pad, what is in front of you |
+| js/lobbyTank.js | the fish tank |
+| js/lobbyPage.js, css/lobby.css | the page: the prompt, the pad, the phone's sheet. Simple view is as it was |
+| art/harbor/lobbyskin.webp | eight surfaces, made by skins.py |
+| art/harbor/lobbylight.webp, lobbypoints.png | the room's light, made by light.mjs and light.c. **Make it again after anything in lobbyShell.js or lobbyDesk.js moves** (the test says so); 150 a point took five minutes |
+| art/harbor/lobbyreef.png, lobbyreefskin.webp | the reef and its light, made by reef.py then reef.mjs |
+| art/harbor/lobbyfish.webp | the fish, made by fish.py |
+
+## Not ours
+The big fish in the tank is **"Barramundi Fish" by Microsoft**, from the Khronos glTF sample models (github.com/KhronosGroup/glTF-Sample-Assets, Models/BarramundiFish), **CC0 1.0**: anyone may use it, for money too, with no credit asked. fish.py redraws it from the side and thins it. Everything else in the room is made from numbers by the scripts here.
+
+## The picture scripts
+- `KIT=folder node tools/hub/harbor/lobby/room.mjs OUT NAME=WxH=WHAT` draws the room to a file and counts what it costs.
+- `ESBUILD=... node tools/hub/harbor/lobby/build.mjs OUT` puts the trial page in one folder.
+- After the reef changes: `python3 reef.py WORK; GLB=BarramundiFish.glb python3 fish.py WORK; node reef.mjs WORK 160`.
+
+## What it costs (exact counts, drawn by software; speed on a real Chromebook was not measured)
+| | Before | After |
+| --- | --- | --- |
+| Draws, coming in | 55 | 48 |
+| Triangles, coming in | 130,918 | 191,514 |
+| Triangles, facing the tank from the middle | | 248,884 |
+| Triangles, at the glass | | 168,073 |
+| Texture memory | 70 MB | 63 MB |
+| Pictures fetched | 0.13 MB | 1.1 MB before it shows, then 1.4 MB for the reef |
+
+If moving is slow it first draws softer and flatter, then drops the reflections, then goes softer still, then gives way to Simple view.
+
+---
+
+# Before that: piece 3 of Anchor Harbor, the inside of the main lobby
 
 Branch `harbor-lobby`, made from `claude/project-thread-4nsajh` 04433c88. It is a preview: nothing here is on `main`, and no `?v=` number was raised. New files are `?v=1`.
 
