@@ -10,7 +10,7 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, surf } from "./coastSkin.js?v=4";
 import { SEA } from "./pathIsles.js?v=4";
-import { ISLE, landD, heightAt, FLAT, LOBBYBOX, BOWED, COLUMNS, ARCADEBOX, BAYBOX, WARDBOX, ARCADEDOOR, WARDDOOR, PROMENADE, DOCK, SQUARE, toPath } from "./townMap.js?v=8";
+import { ISLE, landD, heightAt, FLAT, LOBBYBOX, BOWED, COLUMNS, ARCADEBOX, BAYBOX, WARDBOX, ARCADEDOOR, WARDDOOR, PROMENADE, DOCK, SQUARE, toPath } from "./townMap.js?v=9";
 const { rgb, mul, light, dark, mixN, TAU, WORLD } = G;
 const NAVY = rgb("#1E3E7E"), WHITE = rgb("#EDE8DE"), SLATE = rgb("#3A4458"), BLUE = rgb("#2F5296"), PLUM = rgb("#5A3E9A"), PLUMROOF = rgb("#4A3488"), SAND = rgb("#D3B88C"), GRASS = rgb("#5B7A38"), STONE = rgb("#B4AA98"), WOOD = rgb("#8A6A4C"), LEAF = rgb("#3E6A2C"), WARM = rgb("#FFC766"), LAMP = rgb("#FFB55A"), GOLD = rgb("#F2B33D"), VIOLET = rgb("#C9B6FF");
 

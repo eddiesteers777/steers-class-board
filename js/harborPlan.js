@@ -3,7 +3,7 @@
    here is what the ferry needs besides: where the kiosk and the chain stand, the lighthouse's landing, and the way across. Everything js/harbor.js and js/ride.js know about
    places comes through this file. Units: a student is 97 tall. Town map: +z is out to sea, toward the lighthouse. Numbers only (tools/hub/harbor/course.test.mjs).
 ========================================== */
-import { DOCK, BERTH, LIGHT, LANDED, PROMENADE, SQUARE, ISLE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, landD, heightAt, fromPath, toPath, toHall, toTown, toHallYaw } from "./townMap.js?v=8";
+import { DOCK, BERTH, LIGHT, LANDED, PROMENADE, SQUARE, ISLE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, landD, heightAt, fromPath, toPath, toHall, toTown, toHallYaw } from "./townMap.js?v=9";
 export { DOCK, BERTH, LIGHT, LANDED, PROMENADE, SQUARE, ISLE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, landD, heightAt, fromPath, toPath, toHall, toTown, toHallYaw };
 /** The height of the water on every map of the outside (js/pathIsles.js SEA). The dock's boards and the ground are at 0. */
 export const SEA = -46;
