@@ -15,7 +15,7 @@ export function makeDesk({ el, btn, name, changed, redraw }) {
     const list = (G) => (G && G.ws) || [], short = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
     /** A picture of a build from one side, made once and moved into each redraw of the panel. */
     function pic(text, turn) {
-        const k = short(text) + "|" + turn; if (!pics.has(k)) { if (pics.size > 90) pics.clear(); const c = el("canvas", "sdpic"); c.width = 480; c.height = 320; pics.set(k, c); (P || (P = import("./steadPics.js?v=2"))).then((x) => x.picture(text, 480, 320, turn)).then((q) => { if (q) c.getContext("2d").drawImage(q, 0, 0); c.classList.add("in"); }, () => { P = null; pics.delete(k); }); }
+        const k = short(text) + "|" + turn; if (!pics.has(k)) { if (pics.size > 90) pics.clear(); const c = el("canvas", "sdpic"); c.width = 480; c.height = 320; pics.set(k, c); (P || (P = import("./steadPics.js?v=3"))).then((x) => x.picture(text, 480, 320, turn)).then((q) => { if (q) c.getContext("2d").drawImage(q, 0, 0); c.classList.add("in"); }, () => { P = null; pics.delete(k); }); }
         return pics.get(k);
     }
     /** Copies are numbered from round × 100 in a game of Rounds, so the board never takes an old round's island for a new one. */

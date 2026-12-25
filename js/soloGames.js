@@ -36,7 +36,7 @@ export const SOLO = {
     },
     stead: {
         t: "Cloudstead", tag: "What you're learning", c: "#9BE26B", d: "Build anything on your own island in the sky. Right answers bring crates of blocks.", race: "Four minutes, one plan. The most blocks in place wins.", secs: 240, unit: (n) => n0(n) + " blocks",
-        load: () => Promise.all([import("./steadCore.js?v=11"), import("./steadPlay.js?v=12")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
+        load: () => Promise.all([import("./steadCore.js?v=11"), import("./steadPlay.js?v=13")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
         art: ["art/stead/tiles.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.pd, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
         fresh: (R, nq, seed, race, way) => R.fresh(nq, seed, race ? { md: "plan" } : way && way.k === "print" ? { md: "print", ks: way.ks, lv: way.lv } : null),   // a race: the same plan for everyone

@@ -7,7 +7,7 @@ import * as B from "./steadBlocks.js?v=2";
 let V = null, busy = Promise.resolve(), idle = 0;
 const paper = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 async function open() {
-    if (V) return V; const [T, vw] = await Promise.all([import("./vendor/three.min.js?v=3"), import("./steadView.js?v=2")]), art = await vw.loadTiles(""); let v = null, land = null, cv = null;
+    if (V) return V; const [T, vw] = await Promise.all([import("./vendor/three.min.js?v=3"), import("./steadView.js?v=3")]), art = await vw.loadTiles(""); let v = null, land = null, cv = null;
     try { cv = paper(480, 320); cv.style.cssText = "position:fixed;left:-9999px;top:0;width:480px;height:320px"; document.body.append(cv); v = vw.makeView(T, cv, art, { small: true, sharp: 1 }); land = v.world({ w: B.W, h: B.H }); } catch (e) { if (cv) cv.remove(); }
     return (V = { v, land, cv, vw, art });
 }

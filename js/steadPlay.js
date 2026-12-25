@@ -58,7 +58,7 @@ const prints0 = (m) => !!(m.wk && m.wk.md === "print"), war0 = (m) => !!(m.wk &&
 let mineNow = "";
 export function keepsake(U, card) {
     if (!mineNow) return; const { el, btn } = U, box = el("div", "sdkeep"); card.append(el("h2", "wrh", "Your island"), box); box.append(el("p", "pnote", "Getting your picture ready…"));
-    import("./steadPics.js?v=2").then((x) => x.picture(mineNow, 960, 640, 0.6)).then((c) => { box.textContent = ""; if (!c) { box.remove(); return; } c.setAttribute("role", "img"); c.setAttribute("aria-label", "A picture of your island"); box.append(c, btn("pbtn ghost", "Save picture", () => { const l = document.createElement("a"); l.download = "my-island.png"; l.href = c.toDataURL("image/png"); l.click(); })); }, () => box.remove());
+    import("./steadPics.js?v=3").then((x) => x.picture(mineNow, 960, 640, 0.6)).then((c) => { box.textContent = ""; if (!c) { box.remove(); return; } c.setAttribute("role", "img"); c.setAttribute("aria-label", "A picture of your island"); box.append(c, btn("pbtn ghost", "Save picture", () => { const l = document.createElement("a"); l.download = "my-island.png"; l.href = c.toDataURL("image/png"); l.click(); })); }, () => box.remove());
 }
 
 /** One student's game. U: what js/arenaPlay.js lends. Returns { el, view(m), stop() }. */
@@ -430,7 +430,7 @@ export function mountStead(U, m0) {
 
     begin(); sound(); size(); paint();
     const flat = (why) => { no3d = true; canvas.hidden = true; root.classList.add("no3d"); G.ready(); paint(); if (why) console.warn("Cloudstead without 3D:", why); };
-    Promise.all([import("./vendor/three.min.js?v=3"), import("./steadView.js?v=2"), import("./steadThings.js?v=2")]).then(async ([T, vw, th]) => {
+    Promise.all([import("./vendor/three.min.js?v=3"), import("./steadView.js?v=3"), import("./steadThings.js?v=3")]).then(async ([T, vw, th]) => {
         if (dead) return; V = vw; TH = th; art = await V.loadTiles(U.site || ""); if (dead) return;
         try { view = V.makeView(T, canvas, art); things = TH.makeThings(view); } catch (e) { flat(e); return; } view.ren.outputColorSpace = T.SRGBColorSpace; canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (!dead) { cancelAnimationFrame(raf); dead2(); } });
         land = view.world({ w: W, h: H }, { bare: !!bp }); shoes = [0, 1, 2, 3, 4].map(() => view.spot()); if (plan) { ghost = view.world({ w: W, h: H }); view.ghostly(ghost); } else { tower = view.world({ w: P.TW, h: P.TH }); tower.group.position.set(MID - P.TW / 2 - 14, -24, MID - 92); } if (bp) bp.attach(view);

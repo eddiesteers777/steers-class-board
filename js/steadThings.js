@@ -4,7 +4,7 @@
    student's hand. All the loose blocks are one draw however many there are, with the island's own pictures and light.
    makeThings(view) -> { loose(life, light, t), crack(box, k), hand(what), pose(...), stop() }
 ========================================== */
-import { tiles, CLOSE, LIT } from "./steadView.js?v=2";
+import { tiles, CLOSE, LIT } from "./steadView.js?v=3";
 import { BLOCKS, boxes, at, inside } from "./steadBlocks.js?v=2";
 import { ell, tube, merge, lathe, rgb, light as paler, TAU } from "./shape3d.js?v=2";
 

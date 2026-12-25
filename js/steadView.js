@@ -8,8 +8,8 @@
    the sky and foams at its banks; lanterns have a halo; the clouds and the islands far off are blocks too.
    makeView(T, canvas, atlas) -> { scene, cam, world(dims, { bare }), sunOn(world), day(t), ... , render(dt) }
 ========================================== */
-import { PX, PER, TILES } from "./steadTiles.js?v=1";
-import { makeLight, mesh, waterMesh } from "./steadMesh.js?v=2";
+import { PX, PER, TILES } from "./steadTiles.js?v=2";
+import { makeLight, mesh, waterMesh } from "./steadMesh.js?v=3";
 import { ell, tube, lathe, merge, rgb, light as paler, TAU } from "./shape3d.js?v=2";
 import { ID, W as WIDE, H as TALL } from "./steadBlocks.js?v=2";
 import { settle } from "./steadLife.js?v=2";
@@ -179,7 +179,7 @@ export function makeView(T, canvas, im, { sharp = 1.5, small = false, clouds = t
     /* a device that was slow last time starts a step lighter, for two weeks */
     const KEPT = "anchor-stead-3d"; if (!small) try { const k = JSON.parse(localStorage.getItem(KEPT)); if (k && Date.now() - k.at < 12096e5 && k.t > 0) setTier(Math.min(2, k.t)); } catch (e) { /* no storage */ }
     function setTier(n) { tier = n; U.uShP.value.z = n ? 0 : 1; U.uPlain.value = n ? 1 : 0; if (puffs[0]) puffs[0].visible = n < 3; }
-    function pace(dt) { if (dt <= 0 || dt > 0.4) return; if (dt > 1 / 27) slow += dt; else slow = Math.max(0, slow - dt * 0.7); if (slow > 2.2 && tier < 4) { slow = 0; setTier(tier + 1); try { if (!small) localStorage.setItem(KEPT, JSON.stringify({ t: tier, at: Date.now() })); } catch (e) { /* no storage */ } } }
+    function pace(dt) { if (dt <= 0 || dt > 0.4) return; if (dt > (tier < 2 ? 1 / 36 : 1 / 27)) slow += dt; else slow = Math.max(0, slow - dt * 0.7); if (slow > 2.2 && tier < 4) { slow = 0; setTier(tier + 1); try { if (!small) localStorage.setItem(KEPT, JSON.stringify({ t: tier, at: Date.now() })); } catch (e) { /* no storage */ } } }
     function render(dt) {
         t += dt; U.uT.value = t; if (!fit()) return; stepBits(dt); puffs.forEach((p) => { p.rotation.y += dt * p.userData.sp; });
         cam.updateMatrixWorld(); sky.material.uniforms.uInv.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse);
