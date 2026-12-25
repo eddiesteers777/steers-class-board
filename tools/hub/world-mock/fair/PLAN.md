@@ -2,7 +2,7 @@
 
 Dec 24 2026. Eddie: "add a go cart and put put place that is a separate island ... Maybe it can have carnival games too. It could look like a fair. Give me mock ups and make this great." Then: "make the way you get to it a zip line."
 
-**Where it stands.** Step 1 (the island, the zip line, walking around, your open and closed switch) is live since Dec 25, closed for every class until you open it. There is nothing to play yet: every booth, the karts and the putt-putt say "Not open yet". The game pictures below are still mock-ups. Fairwinds is a working name.
+**Where it stands.** Step 1 (the island, the zip line, walking around, your open and closed switch) is live since Dec 25, closed for every class until you open it. Step 2 (Bank Shot at Castaway Greens) is built on a branch and not live yet. Every booth, the rides and the karts still say "Not open yet", and their game pictures below are still mock-ups. Fairwinds is a working name.
 
 ## What is on the island
 | Place | Where | What is there |
@@ -59,7 +59,7 @@ Outside code and models were looked at and left out; the reasons and the real fa
 
 ## Suggested order
 1. **The island by itself (live Dec 25, closed).** Zip line there and back, walk around, no games. The same way Harbor Park started. It includes your open and closed switch.
-2. **Castaway Greens: Bank Shot.** The strongest math of the three, and it reuses the most.
+2. **Castaway Greens: Bank Shot (built, not live yet).** The strongest math of the three, and it reuses the most. Six kinds of problem on three levels: count to the rail, a rail on an axis; any rail, lay the rail; two rails, a cup that slides first.
 3. **Kart track: Drive the Graph.**
 4. **Midway booths, one at a time.** Duck Harbor first, for 7th grade.
 
