@@ -28,7 +28,7 @@ const start = async (page, g) => { await page.locator('[data-cab="' + g + '"]').
 const wants = (f) => f.evaluate(() => ({ want: window.__park.t.want, k: window.__park.t.k, tr: window.__park.S.tr })), still = (f) => f.waitForFunction(() => !window.__park.busy, null, { timeout: 60000 });
 /** Answer the problem on the screen: right, or wrong in a way a student might be. */
 async function reply(page, f, g, right) {
-    const { want } = await wants(f); if (g !== "field") { const v = want.split(","), b = f.locator(".pkboxes input"); for (let i = 0; i < v.length; i++) { await b.nth(i).fill(""); await b.nth(i).pressSequentially(i === v.length - 1 && !right ? "3.3" : v[i].replace("−", "-")); } }
+    const { want } = await wants(f); if (g !== "field") { const v = want.split(","), b = f.locator(".pkboxes input"); for (let i = 0; i < v.length; i++) { await b.nth(i).fill(""); await b.nth(i).pressSequentially(i === v.length - 1 && !right ? (v[i] === "3.3" ? "3.4" : "3.3") /* never the right one: 3.3 m can be a serve's true height */ : v[i].replace("−", "-")); } }
     else { const p = want.split(" ").map((q) => q.split(",").map(Number)); if (!right) { const [x, y] = p[0]; p[0] = [[x, y > 0 ? y - 1 : y + 1], [x > 0 ? x - 1 : x + 1, y], [x, y > 1 ? y - 2 : y + 2]].find((q) => !p.some((o) => o[0] === q[0] && o[1] === q[1])); }   /* wrong: one runner a step off, never on top of another (two on one spot is not an answer yet) */
         for (let i = 0; i < p.length; i++) { await f.locator(".pktile").nth(i).click(); await page.mouse.click(...await f.evaluate((q) => window.__park.stage.project(q), p[i])); } }
     await f.locator(".pkgo").click(); await still(f);
