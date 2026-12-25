@@ -1,6 +1,6 @@
 # Game work: assign a standard, and the games that fit it
 
-**Step 1 is live (Dec 25 2026, PR #416). Step 2 is built on the branch and waits for "push it".** The mock-up it was approved from: open `page.html`, or make one file with `node build.mjs OUT.html`.
+**Steps 1 and 2 are live (Dec 25 2026, PRs #416 and #417).** The mock-up it was approved from: open `page.html`, or make one file with `node build.mjs OUT.html`.
 
 Eddie: "I want an easy way to assign students work and sometimes they can play the game of their choice while doing it. Some games though are to specific standards but some can be any standards. Can you build a super premium user friendly dashboard ... Think practically on how I would execute this bc I would want them wondering around the world trying to find which games they can play and can't."
 Read as: he does **not** want them wandering.
@@ -58,7 +58,7 @@ After Give, the same page shows who is done, who is working and in what, who has
 - **The dashboard asks the server every 30 seconds** for the class on the screen, only while the page is showing and that class has game work.
 - Code: js/gameWork.js (the list and the rules, shared), functions-hub/games.js, js/gameWorkPage.js, js/gameWorkCard.js, the game work parts of js/hub.js, hubArcade.js, lobbyPage.js. Sample: gamework.html?demo and hub.html?demo&seen&gamework=8.16.
 
-## Step 2 as built (Dec 25 2026, on the branch)
+## Step 2 as built (Dec 25 2026)
 - **One bar over every game that counts:** the standard, its name and "6 of 10 right", across the very top, with the game starting under it. The plan said the same corner of every game; no corner is free in all 22 (names and coins, sound and Leave, and on a phone the answers).
 - **It counts as they answer.** What isn't handed in yet is in it. The Climb, Spot the Slip and Depth Finder save when a round ends, so at the goal the bar says "Finish this round to save it", and "You did it" comes with the save. No bar in a race, in a game that doesn't count, or without game work. It only ever names the standard the open game is asking: if the standard changes in the middle of a game, or they play again on the usual mix after they finish, there is no bar.
 - **One sign, "Counts today"**, not two: over the machines, the board game tables, the park's stands and Bank Shot's place at the fair, on the Arcade page's cards, and on the panel with their count. The second sign, "Opens when you finish", belongs on the doors, where step 1 put it: while everything else waits nobody can walk among the machines, so no machine ever needs it. The signs go when they finish, and follow a change or a take back.
