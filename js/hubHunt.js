@@ -12,7 +12,7 @@
 ========================================== */
 import * as C from "./climbCore.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
-import { el, btn, ls, icon, math, listOf, today } from "./hubClimb.js?v=27";
+import { el, btn, ls, icon, math, listOf, today, homeOf, backTo } from "./hubClimb.js?v=28";
 import { cabCard } from "./cabCard.js?v=22";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 20, SKILL = "Signal Finder";
@@ -98,7 +98,7 @@ export function makeHunt(ctx, g) {
 
     /* ---------- drawing ---------- */
     function bar(sub) {
-        const b = el("div", "ar-gbar"), back = btn("ar-gx", null, leave); back.append(icon("back"), el("span", null, "Arcade")); back.setAttribute("aria-label", "Back to the Arcade");
+        const b = el("div", "ar-gbar"), back = btn("ar-gx", null, leave); back.append(icon("back"), el("span", null, homeOf(ctx) ? "My games" : "Arcade")); back.setAttribute("aria-label", backTo(ctx));
         const t = el("div", "ar-gtitle"), s = el("div", "ar-gstars"), n = G && G.c ? G.c.camps : 0; t.append(el("b", null, I.t), el("span", null, sub));
         s.append(icon("star", "on"), el("b", null, String(n))); s.setAttribute("aria-label", n + " right"); b.append(back, t, s); return b;
     }
@@ -160,7 +160,7 @@ export function makeHunt(ctx, g) {
             r.append(el("b", null, s === SKILL ? "Integers" : s.replace(/^Slip /, "")), dots, el("span", null, "Level " + c.cl[s].lv + (c.cl[s].top ? ", top level" : ""))); t.append(r); });
         q.append(t); const miss = Object.keys(c.miss).slice(0, 4);
         if (miss.length) { const bx = el("div", "ar-msg show"); bx.append(el("b", null, "Coming back next time")); miss.forEach((id) => { const x = bank.template(id); if (x) bx.append(el("span", null, x.name)); }); q.append(bx); }
-        const f = el("div", "cl-btns"); f.append(btn("pbtn go ar-act", I.again, open), btn("pbtn ghost", "Back to the Arcade", leave)); q.append(f); w.append(q); return w;
+        const f = el("div", "cl-btns"); f.append(btn("pbtn go ar-act", I.again, open), btn("pbtn ghost", backTo(ctx), leave)); q.append(f); w.append(q); return w;
     }
 
     document.addEventListener("keydown", (ev) => {
@@ -175,7 +175,7 @@ export function makeHunt(ctx, g) {
     });
 
     return {
-        view() { draw(); return R; },
+        view() { draw(); return R; }, open,
         active: () => !!G, busy: () => !!G && G.step !== "over",
         stop() { send(); G = null; },
         /** The Arcade's cabinet, or null when none of the class's standards have worked problems. */

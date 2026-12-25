@@ -67,7 +67,7 @@
             ["timeline.html?view=map", "Standards", I.std, ["timeline.html", "standards.html", "std.html"]],
             ["bank.html", "Materials", I.mat, ["bank.html", "maker.html", "worksheets.html", "library.html", "walk.html"]]]],
         ["Students", [["progress.html", "Students", I.students, ["profiles.html"]],
-            ["assign.html", "Assignments", I.clip, ["work.html", "catchup.html", "fluency.html"]],
+            ["assign.html", "Assignments", I.clip, ["work.html", "catchup.html", "fluency.html", "gamework.html"]],
             ["grades.html", "Grades", I.grades, ["data.html"]],
             ["checkins.html", "Check-ins", I.msg, []]]],
         ["Classes", [["rosters.html", "Rosters", I.rosters, []],

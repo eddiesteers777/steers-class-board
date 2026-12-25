@@ -4,8 +4,8 @@
    Remote (js/arenaLive.js). The game itself (js/soloGames.js) is the one from class and can't tell the difference.
 
    Nothing here saves or fetches: it tells the hub's page, and the Arcade's one save carries it.
-   From the hub:  { t: "begin", g, key, nm, lk, now, old, cl, sets, race: { at: ms until the start, sd: the race's own number, the same for everyone in it, nms: who is in it } | null }, { t: "rivals", list: [{ nm, v, h, l, lk, b, out (they left), fin (my score, when the room already has one) }] }
-   To the hub:    { t: "ready" }, { t: "round", r } ten answers (js/climbCore.js climbRound's shape, with bt: the best score), { t: "live", v, h, l } somewhere new,
+   From the hub:  { t: "begin", g, home: "my games" when it was opened from game work, hand: answers in a round (10; 5 for game work), need: right answers left to finish it (0: none; that one is handed in at once), key, nm, lk, now, old, cl, sets, race: { at: ms until the start, sd: the race's own number, the same for everyone in it, nms: who is in it } | null }, { t: "rivals", list: [{ nm, v, h, l, lk, b, out (they left), fin (my score, when the room already has one) }] }
+   To the hub:    { t: "ready" }, { t: "round", r } ten answers (five for game work) (js/climbCore.js climbRound's shape, with bt: the best score), { t: "live", v, h, l } somewhere new,
                   { t: "done", v, q } a race is over (q: 1 or 0 for each answer; a game of turns adds b: all my moves, fo: their score, early: 1), { t: "leave", v, q }
 ========================================== */
 import { SOLO, isSolo } from "./soloGames.js?v=31";
@@ -22,20 +22,20 @@ let G = null;   // the game on this page
 
 const card = (title, sub, ...more) => { const c = el("section", "pcard"); c.setAttribute("role", "status"); c.append(el("h1", null, title), el("p", "plead", sub), ...more); main.replaceChildren(c); };
 
-const backTo = (def) => (def.fair ? "Back to the fair" : "Back to the Arcade");   // where a game was opened from
+const backTo = (def, o) => "Back to " + (o.home || (def.fair ? "the fair" : "the Arcade"));   // where a game was opened from
 async function begin(o) {
     if (G || !isSolo(o.g)) return; const def = SOLO[o.g], me = G = { o, def, game: null, log: [], all: [], sent: 0, start: 0 }, race = o.race || null; let pre = "anchorboard-solo-" + o.key + ":" + o.g + ":" + (race ? "race:" : "");
     if (race) me.start = Date.now() + Math.max(0, +race.at || 0);
     const store = { get: (k) => { try { return localStorage.getItem(k === "mute" ? "anchorboard-play-mute" : pre + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem(k === "mute" ? "anchorboard-play-mute" : pre + k, v); } catch (e) { /* private window */ } } };   // sound on or off is the one from class
     main.replaceChildren(Object.assign(el("section", "pcard"), { innerHTML: "" })); main.firstChild.append(el("p", "plead", "Getting your questions…"));
-    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./freshAll.js?v=4")]); } catch (e) { G = null; card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", backTo(def), () => say({ t: "leave", v: 0, q: [] }))); return; }
+    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./freshAll.js?v=4")]); } catch (e) { G = null; card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
     if (G !== me) return; const [{ R, mount }, bank] = parts;
     /* Some games can be played more than one way alone: pick first. Each way keeps its own place on this Chromebook. */
     let way = null; const ways = !race && !o.sets && def.ways ? def.ways(R, o) : null; if (ways) { way = await pickWay(me, ways); if (G !== me || !way) return; if (way.k !== "free") pre += way.k + ":"; } const built = way && way.ks ? way : def.built ? def.built(R, o) : null;
     /* The visit: its questions and where the climb began. Alone, one from the last few hours goes on where it stopped. */
     let vis = null; if (!race && !o.sets) try { vis = JSON.parse(store.get("visit") || "null"); } catch (e) { vis = null; }
     const seed = Math.floor(Math.random() * 2147483646) + 1, Q = built ? { qs: built.ks.map((k, i) => ({ q: R.KINDS[k].n, a: "", c: built.std[i], ch: null, f: "" })), next: () => null, mark: () => null } : def.built ? null : makeQs({ now: o.now, old: o.old, cl: o.cl, sets: o.sets, bank, seed });   /* def.built: the game makes its own problems, so the problem templates aren't even loaded */
-    if (!Q || (def.built && !built)) { card("No questions for this class yet", "Your teacher hasn't marked a standard this game can use.", btn("pbtn go", backTo(def), () => say({ t: "leave", v: 0, q: [] }))); return; }
+    if (!Q || (def.built && !built)) { card("No questions for this class yet", "Your teacher hasn't marked a standard this game can use.", btn("pbtn go", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
     const form = (q) => (q.f != null && q.f !== "" ? q.f : q.ch ? "mc" : V.answerKind(q.a) || "");
     if (!(vis && Date.now() - vis.at < REST_MS && vis.stds === String([o.now, o.old]) && vis.n === Q.qs.length)) vis = { id: "v" + seed, at: Date.now(), stds: String([o.now, o.old]), n: Q.qs.length };
     const X = race && def.big ? makeQs({ now: o.now, old: o.old, cl: Object.fromEntries([...(o.now || []), ...(o.old || [])].map((s) => [s, { lv: 2 }])), sets: o.sets, bank, seed: race.sd || 1, n: def.big }) : null, more = X ? X.qs.slice(0, def.big) : [];   // Big Questions: made from the race's own number, on level, so everyone in it gets the same ones
@@ -53,7 +53,7 @@ async function begin(o) {
         /* A game of turns against a classmate (js/tablePlay.js): who is at the table, "I moved", and "it is over, show who won". */
         names: (race && race.nms) || [], live() { if (G === me && me.game && race && !me.told) say(Object.assign({ t: "live" }, now())); }, finish() { if (G === me && race) finish(me); },
         /** An answer went in. Returns the question to put in its place next time: the same standard with new numbers. */
-        answered(i, ok, bp) { if (bp && !bp.first) return null; if (i >= Q.qs.length) { const x = X && X.mark(i - Q.qs.length, ok, day()); me.all.push(ok ? 1 : 0); if (x) me.log.push(x); return null; } const x = built ? [built.std[i], bp.lv, ok ? 1 : 0] : Q.mark(i, ok, day()); me.all.push(ok ? 1 : 0); if (x) { me.log.push(x); if (me.log.length >= 10) setTimeout(round, 0); } const q = Q.next(i); return q ? R.show(R.hide(q, i, form(q)), i) : null; },
+        answered(i, ok, bp) { if (bp && !bp.first) return null; if (i >= Q.qs.length) { const x = X && X.mark(i - Q.qs.length, ok, day()); me.all.push(ok ? 1 : 0); if (x) me.log.push(x); return null; } const x = built ? [built.std[i], bp.lv, ok ? 1 : 0] : Q.mark(i, ok, day()); me.all.push(ok ? 1 : 0); if (x) { me.log.push(x); const there = o.need > 0 && !me.there && me.all.filter(Boolean).length >= o.need; if (there) me.there = true; if (there || me.log.length >= (o.hand === 5 ? 5 : 10)) setTimeout(round, 0); } const q = Q.next(i); return q ? R.show(R.hide(q, i, form(q)), i) : null; },
         leave: () => out() };
     me.round = round; me.take = take; me.news = news; me.rivals = (l) => { rivals = (Array.isArray(l) ? l : []).slice(0, 8); news(); };
     const out = () => { if (G !== me) return; if (me.game) round(); const x = me.game ? now() : { v: 0 }; say(Object.assign({ t: "leave", v: Math.round(x.v), q: me.all }, def.turns ? { b: x.b, fo: x.over ? x.fo : 100 } : {})); shut(); };
@@ -63,7 +63,7 @@ async function begin(o) {
 }
 /** Which way to play? Resolves with the one they picked. */
 function pickWay(me, ways) {
-    return new Promise((done) => { const c = el("section", "pcard soloways"), row = el("div", "soloway"); c.append(el("h1", null, me.def.t), row); ways.forEach((w) => { const b = btn("solowb", null, () => done(w)); b.append(el("b", null, w.t), el("span", null, w.d)); row.append(b); }); c.append(btn("pbtn ghost", "Back to the Arcade", () => { say({ t: "leave", v: 0, q: [] }); shut(); done(null); })); main.replaceChildren(c); try { row.firstChild.focus({ preventScroll: true }); } catch (e) { /* ok */ } });
+    return new Promise((done) => { const c = el("section", "pcard soloways"), row = el("div", "soloway"); c.append(el("h1", null, me.def.t), row); ways.forEach((w) => { const b = btn("solowb", null, () => done(w)); b.append(el("b", null, w.t), el("span", null, w.d)); row.append(b); }); c.append(btn("pbtn ghost", backTo(me.def, me.o), () => { say({ t: "leave", v: 0, q: [] }); shut(); done(null); })); main.replaceChildren(c); try { row.firstChild.focus({ preventScroll: true }); } catch (e) { /* ok */ } });
 }
 /** Everyone starts on the same second; a race that ends hands over its score once the game has added the last jumps. */
 function countIn(me, ST) {

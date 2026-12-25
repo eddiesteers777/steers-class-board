@@ -32,6 +32,8 @@ const TABS = [
        plays at once, so they sit with the others; Papers keep their own group. */
     ["work", "Assignments", "clip", [["assign.html", "list", "All assignments", "Assignments", "Every assignment, by folder"], ["fluency.html", "checks", "Fact Blitz checks", "Assignments", "Timed fact checks the class plays at once"],
         ["assign.html", "last", "Last action", "Assignments", "Each student's last problem and when"],
+        // Dec 25 (Eddie: "an easy way to assign students work and sometimes they can play the game of their choice"): a standard, the games that fit it, and who's done
+        ["gamework.html", "", "Game work", "Game work", ""],
         ["work.html", "week", "Papers", "Papers", "Every scanned page, filed by week"], ["work.html", "in", "Bring in a stack", "Papers", "Drop a copier PDF; it splits by student"],
         ["work.html", "scan", "Collect scans", "Papers", "Students take pictures of their work"], ["work.html", "phone", "Scan with my phone", "Papers", "You scan each student's papers"]]],
     // Dec 11 (Eddie: "do the same menu grouping for the Grades tab"): 5 parts in 3 groups; Setup stands alone (no menu)

@@ -14,7 +14,7 @@
    makeDepth(ctx) -> { card(best), words(best), open(), view(), active(), busy(), stop() }
    ctx: { key, lk(), cl(), stds(), dives() -> { <standard>: feet }, given() -> { std, done } or null, add(run), xpFor(rights), redraw() }
 ========================================== */
-import { el, btn, icon } from "./hubClimb.js?v=27";
+import { el, btn, icon, backTo } from "./hubClimb.js?v=28";
 import { cabCard } from "./cabCard.js?v=22";
 import { topicOf } from "./findCore.js?v=2";
 import { DEPTH_STDS, DIVE_STDS } from "./diveStds.js?v=1";
@@ -54,8 +54,8 @@ export function makeFull() {
 
 /* ---------- loading: the game and its styles, once ---------- */
 let loading = null;
-function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=2", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
-function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=25"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
+function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=3", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
+function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=26"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
 
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
 /** Everything behind the dive is put away. Returns the undo. */
@@ -82,7 +82,7 @@ export function makeDepth(ctx) {
         begin(me);
     }
     async function begin(me) {
-        const out = () => { const b = btn("pbtn ghost", "Back to the Arcade", leave); b.style.cssText = "margin-top:14px;color:#081B45"; return b; }, wait = el("p", null, "Getting your sub ready…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif);color:#04142E;text-align:center"; me.root.replaceChildren(wait);
+        const out = () => { const b = btn("pbtn ghost", backTo(ctx), leave); b.style.cssText = "margin-top:14px;color:#081B45"; return b; }, wait = el("p", null, "Getting your sub ready…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif);color:#04142E;text-align:center"; me.root.replaceChildren(wait);
         const slow = setTimeout(() => { if (G === me && wait.isConnected) wait.append(document.createElement("br"), out()); }, 2500);   // a slow download can be left too
         let m = null; try { m = await load(); } catch (e) { m = null; } clearTimeout(slow); if (G !== me) return;
         if (m) { me.root.replaceChildren(); try { me.game = m.startDive(me.root, { ctx, stds: mine, bank: m.bank, bests: ctx.dives || (() => ({})), given: ctx.given || (() => null), full: me.full, best: me.best || best, leave }); } catch (e) { console.error(e); me.game = null; } if (me.game) return; }

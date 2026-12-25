@@ -88,6 +88,32 @@
 .lb .hl-brand span{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}
 
 .lb-near{display:none}
+/* ---------- game work (Dec 25 2026, QUEUE 391; js/gameWorkCard.js): the card with the games that count. It has the lobby's page to itself, and the teacher's page shows the same one ---------- */
+.gw{border:2px solid rgba(242,179,61,.75);border-radius:22px;padding:18px 20px 20px;background:rgba(5,15,42,.6);color:#F4F7FB;text-align:left}.gw *{box-sizing:border-box}.gw p,.gw h2{margin:0}
+.gw-h{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-bottom:16px}.gw-h>div:first-child{flex:1 1 380px;min-width:0}.gw-k{color:#F2B33D;font-weight:700}
+.gw h2{font:800 1.9rem/1.12 var(--show,"Bricolage Grotesque",sans-serif);margin:2px 0 5px;text-wrap:balance;outline:0}.gw-h p:last-child{color:#E4ECF8;font-size:1.06rem;line-height:1.35}
+.gw-p{flex:0 1 270px;min-width:220px}.gw-p b{font:800 1.3rem/1.1 var(--show,"Bricolage Grotesque",sans-serif)}.gw-d{display:grid;gap:4px;margin-top:9px}.gw-d i{height:14px;border-radius:4px;background:rgba(185,211,238,.2)}.gw-d i.on{background:#F2B33D}
+.gw-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
+.gw .gw-t{display:flex;flex-direction:column;padding:0;overflow:hidden;border:1px solid rgba(185,211,238,.28);border-radius:16px;background:#081B45;color:#fff;text-align:left;font:inherit;min-width:0}
+.gw-t img{display:block;width:100%;height:auto;aspect-ratio:420/296;object-fit:cover;background:#050F2A}.gw-x{display:flex;flex-direction:column;gap:9px;flex:1;padding:9px 11px 11px}.gw-x b{flex:1;font:800 1.03rem/1.15 var(--show,"Bricolage Grotesque",sans-serif)}
+.gw-x small{display:block;margin-top:3px;color:#F2B33D;font:700 .875rem/1.2 "Instrument Sans",system-ui,sans-serif}.gw-s{color:#D5E2F4;font-size:1.03rem;line-height:1.35}
+.gw-go{display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;border-radius:12px;background:#F2B33D;color:#1B1300;font-weight:800;font-size:1.03rem}.gw-go::before{content:"";border:6px solid transparent;border-left:10px solid currentColor;border-right:0}
+.gw.quiet .gw-go{background:rgba(185,211,238,.16);color:#fff}
+@media(min-width:44.01em){.gw.few .gw-g{grid-template-columns:repeat(4,minmax(0,1fr))}}   /* two to four games: bigger, so the row isn't lost on a wide card */
+@media(hover:hover){.gw button.gw-t:hover{border-color:#F2B33D}.gw button.gw-t:hover .gw-go{background:#FFC65A}.gw.quiet button.gw-t:hover .gw-go{background:rgba(185,211,238,.28)}}
+.gw button.gw-t:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.gw.one .gw-g{grid-template-columns:minmax(0,1fr)}.gw.one .gw-t{flex-direction:row}.gw.one .gw-t img{width:min(46%,420px)}.gw.one .gw-x{padding:20px 24px;justify-content:center;gap:14px}.gw.one .gw-x b{flex:none;font-size:1.5rem}.gw.one .gw-go{min-height:56px;max-width:320px;font-size:1.2rem}
+.lb-work{display:grid;gap:14px}.lb-rest{display:grid;grid-template-columns:minmax(200px,1fr) 2fr;gap:12px}.lb-work[hidden],.lb[data-mode=work]:not(.peekwk) .lb-week{display:none}.lb[data-mode=work] .lb-week>.lb-more{display:none}.lb .lb-work>.lb-more{display:flex;justify-self:start}.lb[data-mode=work] .lb-week{order:2}.lb-rest.three{grid-template-columns:1fr 1fr 2fr}.lb-rest .lb-door:only-child{grid-column:1/-1}
+.lb[data-mode=work] .lb-in,.lb[data-mode=work] .hl-top{max-width:1180px;width:100%;margin-inline:auto}.lb.flat .lb-work{grid-column:1/-1}
+@media(max-width:44em){.gw{padding:14px;border-radius:18px}.gw-h{margin-bottom:12px}.gw h2{font-size:1.45rem}.gw-p{flex:1 1 100%}.gw-g{grid-template-columns:1fr 1fr;gap:10px}.gw-x{padding:8px 9px 9px}.gw-x b{font-size:.97rem}.lb-rest,.lb-rest.three{grid-template-columns:minmax(0,1fr)}
+.gw.one .gw-t{flex-direction:column}.gw.one .gw-t img{width:100%}.gw.one .gw-x{padding:14px}.gw.one .gw-go{max-width:none}}
+
+/* it is done: told once, over whatever game is on, and nothing stops */
+.gw-done{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:80;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;width:max-content;max-width:calc(100vw - 24px);padding:14px 16px 14px 20px;border-radius:20px;background:#0A1F4C;border:2px solid #46D08A;color:#F8F6F0;box-shadow:0 18px 50px rgba(2,6,20,.6);font:600 1.03rem/1.35 "Instrument Sans",system-ui,sans-serif}
+.gw-done p{margin:0;flex:1 1 240px}.gw-done b{display:block;font:800 1.3rem/1.15 "Bricolage Grotesque","Instrument Sans",sans-serif}.gw-done div{display:flex;gap:8px}.gw-done button{min-height:46px;padding:0 16px;border-radius:13px;border:1px solid rgba(185,211,238,.4);background:rgba(185,211,238,.13);color:#fff;font:700 1rem/1 "Instrument Sans",system-ui,sans-serif}
+@media(hover:hover){.gw-done button:hover{background:rgba(185,211,238,.26);border-color:#fff}}
+.gw-done.news{border-color:#F2B33D}.gw-done.news button:first-child{background:#F2B33D;border-color:#F2B33D;color:#1B1300}   /* new work came while they were in a game */
+
 /* ---------- on the way out ---------- */
 .lb.going .lb-in,.lb.going .hl-top,.lb.going .lb-back{opacity:0;transition:opacity .25s;pointer-events:none}
 .lb.three.fade .lb-stage{opacity:0;transition:opacity .42s}

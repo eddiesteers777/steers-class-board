@@ -25,6 +25,8 @@ export const icon = (k, cls) => { const s = document.createElementNS(NS, "svg");
 const dollars = (t) => String(t == null ? "" : t).replace(/§/g, "$");
 export const math = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(dollars(text), mathText)); return e; };
 export const today = () => new Date().toISOString().slice(0, 10);   // the server counts the day the same way (UTC)
+/** Where a game goes back to: "my games" when it was opened from their game work (Dec 25), else the Arcade. */
+export const homeOf = (ctx) => (ctx.home && ctx.home()) || "", backTo = (ctx) => "Back to " + (homeOf(ctx) || "the Arcade");
 export const listOf = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
 /* The way up: the start, then camps 1 to 10 (10 is the top), on a 320 x 400 picture. */
@@ -90,7 +92,7 @@ export function makeClimb(ctx) {
 
     /* ---------- drawing ---------- */
     function bar(sub) {
-        const b = el("div", "ar-gbar"), back = btn("ar-gx", null, leave); back.append(icon("back"), el("span", null, "Arcade")); back.setAttribute("aria-label", "Back to the Arcade");
+        const b = el("div", "ar-gbar"), back = btn("ar-gx", null, leave); back.append(icon("back"), el("span", null, homeOf(ctx) ? "My games" : "Arcade")); back.setAttribute("aria-label", backTo(ctx));
         const t = el("div", "ar-gtitle"); t.append(el("b", null, "The Climb"), el("span", null, sub));
         const s = el("div", "ar-gstars"); s.append(icon("up", "on"), el("b", null, C.feet(G && G.c ? G.c.ft : 0))); s.setAttribute("aria-label", C.feet(G && G.c ? G.c.ft : 0) + " climbed");
         b.append(back, t, s); return b;
@@ -100,7 +102,7 @@ export function makeClimb(ctx) {
         if (G.step === "load" || G.step === "fail") {
             const c = el("div", "bd-q cl-wait"); c.setAttribute("role", "status");
             c.append(el("h3", null, G.step === "load" ? "Getting your questions…" : G.none ? "No questions for this class yet" : "The questions didn't load"));
-            if (G.step === "fail") c.append(el("p", "bd-ask", G.none ? "Your teacher hasn't marked a standard The Climb can use." : "Check the wifi and try again."), btn("pbtn go ar-act", G.none ? "Back to the Arcade" : "Try again", G.none ? leave : open));
+            if (G.step === "fail") c.append(el("p", "bd-ask", G.none ? "Your teacher hasn't marked a standard The Climb can use." : "Check the wifi and try again."), btn("pbtn go ar-act", G.none ? backTo(ctx) : "Try again", G.none ? leave : open));
             R.append(bar(""), c); return;
         }
         if (G.step === "over") { R.append(bar("Climb done"), over()); return; }
@@ -171,7 +173,7 @@ export function makeClimb(ctx) {
             const bx = el("div", "ar-msg show"); bx.append(el("b", null, "Coming back next climb"));
             miss.forEach(([id, s]) => { const x = bank.template(id); bx.append(el("span", null, s + (x && x.name ? ": " + x.name : ""))); }); q.append(bx);
         }
-        const f = el("div", "cl-btns"); f.append(btn("pbtn go ar-act", "Climb again", open), btn("pbtn ghost", "Back to the Arcade", leave)); q.append(f);
+        const f = el("div", "cl-btns"); f.append(btn("pbtn go ar-act", "Climb again", open), btn("pbtn ghost", backTo(ctx), leave)); q.append(f);
         side.append(hill(c.camps, ctx.lk()), el("p", "cl-tot", "Total climbed: " + C.feet(total)));
         if (b.next) side.append(el("p", "cl-next", C.feet(b.left) + " to go to the height of " + b.next[0]));
         w.append(q, side); return w;

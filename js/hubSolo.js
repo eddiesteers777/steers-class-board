@@ -12,8 +12,8 @@
    makeSolo(ctx, id) -> { id, def, card(best), words(best), open(gone), view(), active(), busy(), stop(), warm(), race(at, net, done) }
    ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number), nms (who is in it) } -> the room; done({ v, q, early } | null)
 ========================================== */
-import { el, btn } from "./hubClimb.js?v=27";
-import { makeFull } from "./hubDepth.js?v=26";
+import { el, btn, homeOf, backTo } from "./hubClimb.js?v=28";
+import { makeFull } from "./hubDepth.js?v=27";
 import { cabCard } from "./cabCard.js?v=22";
 import { SOLO } from "./soloGames.js?v=31";
 
@@ -36,7 +36,7 @@ export function makeSolo(ctx, id) {
     function show(race, gone) {   // gone: told once, when the game is off the page
         if (G) return; const me = G = { root: el("div", "hsolo"), full: makeFull(), race, gone, ready: false, scored: false }, r = me.root; me.full.enter();
         r.setAttribute("role", "dialog"); r.setAttribute("aria-modal", "true"); r.setAttribute("aria-label", def.t); r.style.cssText = SHELL;
-        const wait = el("p", null, "Loading " + def.t + "…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif)"; const out = btn("pbtn ghost", def.fair ? "Back to the fair" : "Back to the Arcade", () => leave()); out.style.cssText = "margin-top:14px;color:#F4F7FB;display:none"; const box = el("div"); box.style.cssText = "text-align:center"; box.append(wait, out); r.append(box);
+        const wait = el("p", null, "Loading " + def.t + "…"); wait.setAttribute("role", "status"); wait.style.cssText = "font:700 1.3rem var(--display,sans-serif)"; const out = btn("pbtn ghost", def.fair && !homeOf(ctx) ? "Back to the fair" : backTo(ctx), () => leave()); out.style.cssText = "margin-top:14px;color:#F4F7FB;display:none"; const box = el("div"); box.style.cssText = "text-align:center"; box.append(wait, out); r.append(box);
         const f = me.frame = el("iframe"); f.title = def.t; f.allow = "autoplay; fullscreen"; f.src = new URL("../solo.html?v=2", import.meta.url).href; f.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden"; r.append(f);
         me.slow = setTimeout(() => { if (G === me && !me.ready) out.style.display = ""; }, 3500);
         me.hear = (e) => { if (G !== me || e.source !== f.contentWindow || e.origin !== location.origin || !e.data) return; heard(me, e.data); }; window.addEventListener("message", me.hear);
@@ -48,9 +48,9 @@ export function makeSolo(ctx, id) {
     function heard(me, d) {
         if (d.t === "ready") {
             me.ready = true; me.frame.style.visibility = ""; try { me.frame.contentWindow.focus(); } catch (e) { /* ok */ }
-            const s = stds(); me.frame.contentWindow.postMessage({ t: "begin", g: id, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()), sd: me.race.net.sd || 0, nms: me.race.net.nms || [] } : null }, location.origin);
+            const s = me.race && ctx.mix ? Object.assign({ now: [], old: [] }, ctx.mix()) : stds(); me.frame.contentWindow.postMessage({ t: "begin", g: id, home: homeOf(ctx), hand: ctx.hand && !me.race ? ctx.hand() : 10, need: ctx.need && !me.race ? ctx.need() : 0, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()), sd: me.race.net.sd || 0, nms: me.race.net.nms || [] } : null }, location.origin);
             if (me.race) follow(me);
-        } else if (d.t === "round") { if (d.r && d.r.g === id && d.r.n > 0) ctx.add(d.r); }
+        } else if (d.t === "round") { if (d.r && d.r.g === id && d.r.n > 0) ctx.add(d.r, !!me.race); }
         else if (d.t === "live") { if (me.race) { if (def.big && me.now && d.h !== me.now.h) me.hot = Date.now(); me.now = { v: d.v, h: d.h, l: d.l, ...(d.b || def.turns ? { b: d.b || "" } : {}) }; me.told = false; if (def.turns) { if (!!d.w !== !!me.wait) me.waitAt = Date.now(); me.wait = !!d.w; if (me.kick) me.kick(); } } }
         else if (d.t === "done") score(me, Object.assign({ v: d.v, q: d.q }, def.turns ? { early: 1, b: d.b, fo: d.fo } : {}));
         else if (d.t === "leave") { if (me.race) score(me, d.q && d.q.length ? Object.assign({ v: d.v, q: d.q, early: 1 }, def.turns ? { b: d.b, fo: d.fo } : {}) : null); else leave(); }
@@ -88,7 +88,7 @@ export function makeSolo(ctx, id) {
     function leave() { if (!shut()) return; ctx.redraw(); if (def.fair) return; const p = document.querySelector('[data-cab="' + id + '"] .ar-play'); if (p) p.focus({ preventScroll: true }); }
     const me = {
         id, def, view: () => el("section", "ar-game dp-away"), open: (gone) => { if (!shutNow()) show(null, gone); }, closed: shutNow, active: () => !!G, busy: () => !!G,
-        stop() { if (!G) return; const x = G; try { const s = x.frame.contentWindow.__soloEnd; if (typeof s === "function") { const r = s(); if (r && r.n > 0) ctx.add(r); } } catch (e) { /* it never loaded */ } if (x.race && !x.scored) { x.scored = true; const cb = x.race.done; shut(); cb(null); } else shut(); },
+        stop() { if (!G) return; const x = G; try { const s = x.frame.contentWindow.__soloEnd; if (typeof s === "function") { const r = s(); if (r && r.n > 0) ctx.add(r, !!x.race); } } catch (e) { /* it never loaded */ } if (x.race && !x.scored) { x.scored = true; const cb = x.race.done; shut(); cb(null); } else shut(); },
         /** What it is, in words, or null when the class has no standards marked. best: { bt: their best score, … } (js/hubArcade.js best). */
         words(best) { const s = stds(), all = [...s.now, ...s.old]; if (!all.length || (def.only && !all.some((x) => def.only.some((c) => String(x) === c || String(x).startsWith(c + " "))))) return null; return { tag: def.tag, d: def.d, best: best && best.bt ? def.unit(best.bt) : "" }; },
         card(best) { const w = me.words(best); return w && cabCard({ id, t: def.t, tag: w.tag, d: w.d, off: shutNow() ? "Closed" : "", note: shutNow() ? "Your teacher closed Harbor Park for now." : "", best: w.best ? "Best: " + w.best : "", open: () => show(null) }); },
