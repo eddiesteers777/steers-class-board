@@ -161,7 +161,9 @@ simpler, one less thing.
   (`--pic`), and a fine line along the band. The main button is the band's color with white text; other buttons are white with a
   hairline. Right turns the band green (`#1B6B47`) with a check. Set a new place's `--band` and `--pic` in `css/crest.css`; write
   nothing else. White on a band must reach 4.5 to 1. Not for the arcade machines, the board or teacher pages. A card over a 3D
-  scene is `--cr-over`, not solid white: next to a big solid card Chrome can stop painting the scene.
+  scene is `--cr-over`, not solid white: next to a big solid card Chrome can stop painting the scene. The games' own parts (answer
+  pads, boards, the question over the work space, rooms) are in `css/crest-games.css`; flat Arcade games start with
+  `body:not(.cp-on)`, so a game on a 3D machine's glass keeps its arcade look.
 - **Student game modes (Dec 21).** Island Grab, Kraken, Reef Builder and Deep or Done share one frame: the scene fills the
   left, the clock and standings sit on the right, the news runs under the scene (`js/modeStage.js`, `css/modes.css`). The
   scene is kept between redraws and updated in place. Pictures are in `art/modes`, made by `tools/raidart/modes`. Scores

@@ -151,5 +151,5 @@ body:has(.wickg.slim) .ptoast{top:calc(var(--wkt,64px) + 112px)}
 .wkdockrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px}.wkdockrow .pnote{grid-column:1/-1;grid-row:1}.wkdockrow .pbtn.go{min-width:0;min-height:44px}.wkq .wkgo{min-height:44px}
 }
 /* Dec 23: a race in the Arcade counts in over the game (js/soloPage.js) */
-.wkcount{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;display:grid;justify-items:center;gap:6px;padding:16px 34px 20px;border-radius:24px;background:color-mix(in srgb,var(--navy,#081B45) 82%,transparent);border:1px solid rgba(185,211,238,.34);color:#F4F7FB;text-align:center;box-shadow:0 14px 40px rgba(3,9,28,.45)}
+.wkcount{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:45;display:grid;justify-items:center;gap:6px;padding:16px 34px 20px;border-radius:24px;background:color-mix(in srgb,var(--navy,#081B45) 82%,transparent);border:1px solid rgba(185,211,238,.34);color:#F4F7FB;text-align:center;box-shadow:0 14px 40px rgba(3,9,28,.45)}
 .wkcount span{font-weight:700}.wkcount b{font:800 4.5rem/1 var(--display,inherit);color:#FFE3A3;font-variant-numeric:tabular-nums}

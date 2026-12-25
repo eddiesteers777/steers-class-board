@@ -1,0 +1,225 @@
+/* Anchor Board — the Crest cards, step 2 (Dec 25 2026, QUEUE 392): the games. The same look as css/crest.css (white cards, a band in the game's color, its
+   drawing in a ring, one fine line) for the games that open on the Arcade page and for the ones on solo.html. Loaded after crest.css, whose names it uses.
+   Take its link away and the games look as they did. Only the look: every size a game counts on stays where the game's own file put it.
+   body.cp-on = the game is on the glass of an arcade machine in the 3D hall (css/cabplay.css). That stays a machine: nothing here touches it. */
+
+/* ---------- each game: its color and its drawing ---------- */
+.ar-game{--band:#3A4048;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13h7v6.5H5zM12 13h7v6.5h-7zM8.5 6.5h7V13h-7z'/%3E%3C/svg%3E")}
+.ar-game.cl-game{--band:#2F4A63;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 18.5L10 7l3 5 2-2.5 5.5 9zM8.3 10l1.7 1.3L11.5 9.7'/%3E%3C/svg%3E")}
+.ar-game.hn-signal{--band:#1B5566;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5c1.3-1.3 2.7-1.3 4 0s2.7 1.3 4 0 2.7-1.3 4 0 2.7 1.3 4 0M12 13v6M9.5 16.5L12 19l2.5-2.5'/%3E%3C/svg%3E")}
+.ar-game.hn-slip{--band:#5B2F4F;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='5.5'/%3E%3Cpath d='M14.7 14.7L19.5 19.5M8.5 10.5h4'/%3E%3C/svg%3E")}
+.ar-game.ar-golf{--band:#1F5240;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 19.5V4l8 3.2-8 3.2M5 19.5c1.6-1.2 8.6-1.2 10.2 0'/%3E%3Ccircle cx='18' cy='18.2' r='1.3'/%3E%3C/svg%3E")}
+.ar-game.ar-bridge{--band:#6B4423;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M8 19h8M5 7.5h14M5 7.5L2.9 13h4.2zM19 7.5L16.9 13h4.2zM12 5h.1'/%3E%3C/svg%3E")}
+.ar-game.fbz{--band:#4A3466;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 4l-6.5 9H11l-1 7 6.5-9H12z'/%3E%3C/svg%3E")}
+.ar-game.ar-rmx,.ar-tgwait{--band:#234A55;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='9' r='2.8'/%3E%3Ccircle cx='16.2' cy='10' r='2.2'/%3E%3Cpath d='M4 18.5c.3-3 2-4.5 5-4.5s4.7 1.5 5 4.5M15.5 14.3c2.6-.2 4.2 1.1 4.5 4'/%3E%3C/svg%3E")}
+
+/* ---------- the band: the game's name, the way out, the score ---------- */
+body:not(.cp-on) .ar-game .ar-gbar{border:0;border-radius:16px;padding:12px 16px 14px;background:var(--band);color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36),var(--cr-sh2)}
+body:not(.cp-on) .ar-gbar .ar-gtitle{position:relative;min-height:40px;justify-content:center;padding-left:54px}
+body:not(.cp-on) .ar-gbar .ar-gtitle::before{content:"";position:absolute;left:0;top:50%;translate:0 -50%;box-sizing:border-box;width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:var(--pic) center/25px no-repeat}
+body:not(.cp-on) .ar-gbar .ar-gtitle b{color:#fff;text-shadow:none;font-weight:700;letter-spacing:-.01em}body:not(.cp-on) .ar-gbar .ar-gtitle span{color:rgba(255,255,255,.88);font-weight:500;font-size:.88rem}
+body:not(.cp-on) .ar-gbar :is(.ar-gx,.ar-gsnd){border:1px solid rgba(255,255,255,.46);border-radius:10px;background:none;color:#fff;font-weight:600}
+body:not(.cp-on) .ar-gbar .ar-gstars{border:1px solid rgba(255,255,255,.3);border-radius:10px;background:rgba(0,0,0,.16);min-height:44px;box-sizing:border-box}
+body:not(.cp-on) .ar-gbar .ar-gstars svg{fill:#fff;color:#fff}body:not(.cp-on) .ar-gbar .ar-gstars b{color:#fff;font-weight:700}body:not(.cp-on) .ar-gbar .bd-score span{color:rgba(255,255,255,.88)}
+@media(hover:hover){body:not(.cp-on) .ar-gbar :is(.ar-gx,.ar-gsnd):hover{background:rgba(255,255,255,.12);border-color:#fff}}
+/* a right answer turns the band green, with a check */
+body:not(.cp-on) .ar-game:has(.ar-msg.good){--band:#1B6B47;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.3 4.3 8.7-9.3' stroke-width='2'/%3E%3C/svg%3E")}
+
+/* ---------- the cards ---------- */
+/* the names the cards' own parts already read their colors from */
+body:not(.cp-on) :is(.bd-q,.bd-card,.ar-side,.ar-board,.fbz-card,.fbz-pick,.bd-pick,.ar-rmmake,.ar-tgcard,.ar-over){--on:var(--cr-ink);--light:var(--cr-soft);--line:var(--cr-edge);--ink:var(--cr-ink);--navy:var(--cr-ink);--amber:var(--band);--amber-ink:#fff;--sky:var(--cr-edge);
+border:0;border-radius:16px;background:#fff;color:var(--cr-ink);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:var(--cr-sh2)}
+body:not(.cp-on) .ar-game :is(.bd-q h3,.cl-text,.cl-over h2,.cl-sum,.cl-steps,.cl-tot,.cl-msg .cl-was,.bd-prompt,.fbz-q,.ar-eq,.ar-step-row b,.ar-overt h2,.bd-sec h3,.bd-mt h4,.bd-go p b,.bd-stats dd,.cl-row,.ar-rmp){color:var(--cr-ink)}
+body:not(.cp-on) .ar-game .ar-q b,body:not(.cp-on) .bd-ask b{color:var(--cr-ink)}
+body:not(.cp-on) .ar-game .pbtn{border-radius:10px;font-weight:600}body:not(.cp-on) .ar-game .pbtn.ghost{background:#fff;color:var(--cr-ink);border:1px solid var(--cr-edge)}
+@media(hover:hover){body:not(.cp-on) .ar-game .pbtn.go:hover:not(:disabled){filter:none;background:color-mix(in srgb,var(--band) 86%,#fff)}body:not(.cp-on) .ar-game .pbtn.ghost:hover{background:var(--cr-hov)}}
+
+/* the number pad, and the box the answer goes in */
+body:not(.cp-on) .ar-game .ar-key{border:1px solid var(--cr-line);border-radius:10px;background:#fff;color:var(--cr-ink);font-weight:600}
+body:not(.cp-on) .ar-game .ar-key:is(:active,.dn){background:var(--cr-line)}@media(hover:hover){body:not(.cp-on) .ar-game .ar-key:hover:not(:disabled){background:var(--cr-hov)}}
+body:not(.cp-on) .ar-game .ar-key.fbz-go{background:var(--band);color:#fff;border-color:transparent}body:not(.cp-on) .ar-game .ar-key.fbz-go:disabled{background:var(--cr-in);color:var(--cr-soft);border-color:var(--cr-line)}
+body:not(.cp-on) .ar-game :is(.cl-ans b,.ar-xval b,.bd-ans,.fbz-a){border:2px solid var(--band);border-radius:10px;background:var(--cr-in);color:var(--cr-ink)}
+body:not(.cp-on) .ar-game .ar-slf i{background:currentColor}body:not(.cp-on) .ar-game .ar-sld0{color:#8A929B}
+body:not(.cp-on) .ar-game .cl-ans.ok b{border-color:var(--cr-yes);color:var(--cr-yes);background:#fff}body:not(.cp-on) .ar-game :is(.cl-ans.no b,.bd-ans.done){border-color:var(--cr-edge);color:var(--cr-soft)}body:not(.cp-on) .ar-game .fbz-q.miss .fbz-a{border-color:var(--cr-noi);color:var(--cr-noi);background:var(--cr-no)}
+body:not(.cp-on) .ar-game .ar-sbtn{border:1px solid var(--cr-edge);border-radius:10px;background:#fff;color:var(--cr-ink)}body:not(.cp-on) .ar-frac>:nth-child(3){background:var(--cr-ink)}
+
+/* the small tags: which standard, which level */
+body:not(.cp-on) .cl-qh span{border:1px solid var(--cr-line);color:var(--cr-soft);font-weight:600}body:not(.cp-on) .cl-qh .cl-std{border-color:transparent;background:color-mix(in srgb,var(--band) 12%,#fff);color:var(--band)}
+
+/* choices, and the lines of a worked problem */
+body:not(.cp-on) :is(.cl-chb,.sl-line){border:1px solid var(--cr-edge);border-radius:10px;background:#fff;color:var(--cr-ink)}body:not(.cp-on) :is(.cl-chb,.sl-line):disabled{color:var(--cr-ink)}
+body:not(.cp-on) :is(.cl-chb,.sl-line) i{background:color-mix(in srgb,var(--band) 11%,#fff);color:var(--band)}
+@media(hover:hover){body:not(.cp-on) :is(.cl-chb,.sl-line):not(:disabled):hover{background:var(--cr-hov)}}
+body:not(.cp-on) :is(.cl-chb,.sl-line)[aria-pressed=true]:not(:disabled){border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff);box-shadow:inset 0 0 0 1px var(--band)}body:not(.cp-on) :is(.cl-chb,.sl-line)[aria-pressed=true]:not(:disabled) i{background:var(--band);color:#fff}
+body:not(.cp-on) .cl-chb.ok{border-color:var(--cr-yes);background:#EAF4EF;box-shadow:inset 0 0 0 1px var(--cr-yes)}body:not(.cp-on) .cl-chb.ok i{background:var(--cr-yes);color:#fff}body:not(.cp-on) .cl-chb.no{border-color:var(--cr-edge);background:var(--cr-in);color:var(--cr-soft)}
+body:not(.cp-on) .sl-line.slip{border-color:var(--cr-noi);background:var(--cr-no)}body:not(.cp-on) .sl-line.slip i{background:var(--cr-noi);color:#fff}body:not(.cp-on) .sl-line.sl-none{background:var(--cr-in)}
+
+/* what the game says back */
+body:not(.cp-on) .ar-game .ar-msg:is(.good,.miss,.show){border:0;border-radius:10px;background:var(--cr-in);color:var(--cr-ink)}body:not(.cp-on) .ar-game .ar-msg b{color:var(--cr-ink)}
+body:not(.cp-on) .ar-game .ar-msg.good{background:#EAF4EF}body:not(.cp-on) .ar-game .ar-msg.good>b:first-child{color:var(--cr-yes)}
+body:not(.cp-on) .ar-game .ar-msg.miss{background:var(--cr-no)}body:not(.cp-on) .ar-game .ar-msg.miss>b:first-child{color:var(--cr-noi)}
+body:not(.cp-on) .cl-game .cl-lvup{color:var(--band)!important}body:not(.cp-on) .cl-game .cl-peak{border:0;border-radius:10px;background:color-mix(in srgb,var(--band) 11%,#fff);color:var(--band)}
+body:not(.cp-on) .cl-row{border:0;border-top:1px solid var(--cr-line);border-radius:0;background:none}body:not(.cp-on) .cl-dots i{border-color:var(--cr-edge)}body:not(.cp-on) .cl-dots i.on{border-color:var(--cr-yes);background:var(--cr-yes)}
+body:not(.cp-on) .bd-xp{background:color-mix(in srgb,var(--band) 13%,#fff);color:var(--band)}
+
+/* ---------- Slope Golf: the course is graph paper. Balance Bridge: the scale in the band's color ---------- */
+body:not(.cp-on) .ar-game :is(.ar-gl,.bd-cgl) path{stroke:#E1E5E8}body:not(.cp-on) .ar-game .ar-ax{stroke:#6A737C}body:not(.cp-on) .ar-game .ar-tick{fill:var(--cr-soft)}body:not(.cp-on) .ar-game :is(.ar-pt,.bd-pt){fill:var(--cr-ink)}
+body:not(.cp-on) .ar-game :is(.ar-step path,.bd-step){stroke:#4D6E86}body:not(.cp-on) .ar-game :is(.ar-step circle,.bd-stepdot){fill:#4D6E86}body:not(.cp-on) .ar-game .ar-step text{fill:#33505F}
+body:not(.cp-on) .ar-game .ar-guide{stroke:var(--cr-yes)}body:not(.cp-on) .ar-game .ar-gtxt{fill:var(--cr-yes)}
+body:not(.cp-on) .ar-game .ar-shot{stroke:#9B4A3A}body:not(.cp-on) .ar-game .ar-shot.in{stroke:var(--cr-yes)}body:not(.cp-on) .ar-game .bd-shot{stroke:#9B4A3A}body:not(.cp-on) .ar-game .bd-shot.in{stroke:var(--cr-yes)}
+body:not(.cp-on) .ar-game :is(.ar-hole,.bd-hole){fill:var(--cr-ink);stroke:var(--cr-edge)}body:not(.cp-on) .ar-game :is(.ar-pin,.bd-pin){fill:#1F5240;stroke:#1F5240}
+body:not(.cp-on) .ar-game :is(.ar-ball,.bd-ball){fill:#fff;stroke:var(--cr-ink);stroke-width:1.6;filter:drop-shadow(0 2px 2px rgba(18,22,28,.28))}
+body:not(.cp-on) .bd-cwrap{border:1px solid var(--cr-line);border-radius:10px;background:#fff}
+body:not(.cp-on) .ar-bridge :is(.ar-post){stroke:var(--band)}body:not(.cp-on) .ar-bridge .ar-foot{fill:var(--band)}body:not(.cp-on) .ar-bridge .ar-bar2{stroke:#2B3036}body:not(.cp-on) .ar-bridge .ar-str{stroke:var(--cr-edge)}
+body:not(.cp-on) .ar-bridge .ar-pan{fill:#fff;stroke:var(--cr-edge)}body:not(.cp-on) .ar-bridge .ar-pan.l{stroke:var(--band)}body:not(.cp-on) .ar-bridge .ar-pant{fill:var(--cr-ink)}body:not(.cp-on) .ar-bridge .ar-beam.even .ar-pan{stroke:var(--cr-yes)}
+body:not(.cp-on) .ar-bridge .ar-cliff{fill:#C9CED3}body:not(.cp-on) .ar-bridge .ar-plank{fill:var(--cr-in);stroke:var(--cr-edge)}body:not(.cp-on) .ar-bridge .ar-plank.now{stroke:var(--band);fill:color-mix(in srgb,var(--band) 10%,#fff)}body:not(.cp-on) .ar-bridge .ar-plank.laid{fill:#8A5A33}body:not(.cp-on) .ar-bridge .ar-plank.help{fill:#9AA3AC}
+body:not(.cp-on) .ar-pips i{background:var(--cr-line)}body:not(.cp-on) .ar-pips i.on{background:var(--band)}body:not(.cp-on) .ar-pips i.mid{background:color-mix(in srgb,var(--band) 45%,#fff)}body:not(.cp-on) .ar-pips i.off{background:var(--cr-edge)}
+body:not(.cp-on) .cl-hill,body:not(.cp-on) .dv-sea{border-radius:10px}body:not(.cp-on) .cl-hill{background:linear-gradient(180deg,#1E2F45,#46678A 70%,#9DB6C8)}body:not(.cp-on) :is(.cl-hill>svg,.dv-sea svg){filter:saturate(.68)}
+
+/* ---------- Fact Blitz, and the board games' first screen: pick what to practise ---------- */
+body:not(.cp-on) .fbz-group h3,body:not(.cp-on) .bd-group h4,body:not(.cp-on) .bd-flabel{color:var(--cr-soft);font-weight:600;font-size:.86rem;letter-spacing:0;text-transform:none}
+body:not(.cp-on) :is(.fbz-set,.bd-pill,.ar-rmopt){border:1px solid var(--cr-line);border-radius:10px;background:#fff;color:var(--cr-ink);box-shadow:none}
+@media(hover:hover){body:not(.cp-on) :is(.fbz-set,.bd-pill,.ar-rmopt):hover{border-color:var(--cr-edge);background:var(--cr-hov);transform:none}}body:not(.cp-on) :is(.fbz-set,.bd-pill,.ar-rmopt):active{translate:none;background:var(--cr-line);box-shadow:none}
+body:not(.cp-on) :is(.fbz-sym,.bd-sym){border:0;border-radius:50%;background:color-mix(in srgb,var(--band) 11%,#fff);color:var(--band);box-shadow:none;font-weight:700}
+body:not(.cp-on) :is(.fbz-set.hot,.bd-pill[aria-pressed=true],.ar-rmopt.on,.bd-mode[aria-pressed=true]){border-color:var(--band);background:color-mix(in srgb,var(--band) 8%,#fff);box-shadow:inset 0 0 0 1px var(--band)}
+body:not(.cp-on) :is(.fbz-set.hot,.bd-pill[aria-pressed=true]) :is(.fbz-sym,.bd-sym){background:var(--band);color:#fff}
+body:not(.cp-on) :is(.fbz-clock,.fbz-streak){border:1px solid var(--cr-line);border-radius:10px;background:#fff}body:not(.cp-on) :is(.fbz-clock,.fbz-streak) b{color:var(--cr-ink)}
+body:not(.cp-on) .fbz-time{background:var(--cr-hov)}body:not(.cp-on) .fbz-time i{background:var(--band)}body:not(.cp-on) .fbz-cold{border-radius:10px;background:color-mix(in srgb,var(--band) 9%,#fff);color:var(--cr-ink);font-weight:600}
+body:not(.cp-on) .fbz-fixed li{border:1px solid var(--cr-line);border-radius:10px;background:var(--cr-in);color:var(--cr-ink);font-weight:700}body:not(.cp-on) .fbz-tgnote{color:var(--cr-yes)}
+body:not(.cp-on) .bd-mode{border:1px solid var(--cr-line);border-radius:12px;background:#fff;color:var(--cr-ink);box-shadow:none}body:not(.cp-on) .bd-mode .bd-art{margin:8px 8px 0;border-radius:8px;background:#20242B;box-shadow:none}
+body:not(.cp-on) .bd-mt .bd-perk{color:var(--band);font-weight:600}body:not(.cp-on) .bd-mt .bd-keptline{color:var(--cr-yes)}body:not(.cp-on) .bd-mt .bd-bestline{color:var(--cr-soft)}
+body:not(.cp-on) .bd-go{border:0;border-top:1px solid var(--cr-line);border-radius:0;background:none;padding:16px 2px 0}body:not(.cp-on) .bd-fresh.sure{border-color:var(--cr-noi);color:var(--cr-noi)}
+body:not(.cp-on) .ar-game :is(.bd-gobtns .ar-play,.bd-playbtn){border:0;border-radius:10px;background:var(--band);color:#fff;box-shadow:none;font-weight:600}
+
+/* ---------- Block Drop, Number Merge, Safe Grid: the board stays dark so the pieces show, on a white card ---------- */
+body:not(.cp-on) .bd-qhead{color:var(--cr-soft);font-weight:600;letter-spacing:0;text-transform:none;font-size:.9rem}body:not(.cp-on) .bd-kick,body:not(.cp-on) .bd-lab{font-weight:600;letter-spacing:0;text-transform:none;font-size:.9rem}
+body:not(.cp-on) .bd-dots i{background:var(--cr-line)}body:not(.cp-on) .bd-dots i.used{background:var(--band)}
+body:not(.cp-on) .bd-turn{border:0;border-radius:10px;background:var(--cr-yes);color:#fff;font-weight:600}
+body:not(.cp-on) .bd-state{border-radius:10px;font-weight:600}body:not(.cp-on) .bd-state.wait{border:1px dashed var(--cr-edge);background:none;color:var(--cr-soft)}body:not(.cp-on) .bd-state.go{border:0;background:var(--band);color:#fff}
+body:not(.cp-on) :is(.bd-tool,.bd-cbtn){border:1px solid var(--cr-edge);border-radius:10px;background:#fff;color:var(--cr-ink);font-weight:600}body:not(.cp-on) .bd-tool[aria-pressed=true]{border-color:var(--band);background:var(--band);color:#fff}
+@media(hover:hover){body:not(.cp-on) :is(.bd-tool:not([aria-pressed=true]),.bd-cbtn,.bd-offbtn):hover:not(:disabled){background:var(--cr-hov)}}
+body:not(.cp-on) .bd-offbtn{border:1px solid var(--band);border-radius:10px;background:#fff;color:var(--cr-ink);font-weight:600}
+body:not(.cp-on) .bd-stats>div{border:0;border-bottom:1px solid var(--cr-line);border-radius:0;background:none;padding:5px 2px}body:not(.cp-on) .bd-stats dt{font-weight:500}body:not(.cp-on) .bd-stats .bd-xprow dd{color:var(--band)}
+body:not(.cp-on) :is(.bd-dgrid,.bd-mgrid,.bd-sgrid){border:0;background:#20242B}
+body:not(.cp-on) .bd-sgrid button:not(.open,.mine,.hit){background:#5C6771;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}body:not(.cp-on) .bd-board.locked{opacity:.8;filter:saturate(.5)}
+body:not(.cp-on) .bd-clock{background:var(--cr-hov)}body:not(.cp-on) .bd-clock i{background:#4D6E86}body:not(.cp-on) .bd-clock.low i{background:#9B4A3A}
+body:not(.cp-on) .bd-why{border:0;border-left:4px solid var(--cr-edge);border-radius:0 10px 10px 0;background:var(--cr-in);color:var(--cr-ink)}body:not(.cp-on) .bd-why.good{border-left-color:var(--cr-yes)}body:not(.cp-on) .bd-why.miss{border-left-color:var(--cr-noi)}
+body:not(.cp-on) .bd-over{background:rgba(24,27,32,.8)}body:not(.cp-on) .bd-over>div{padding:18px;border-radius:12px;background:#fff}body:not(.cp-on) .bd-over h4{color:var(--cr-ink)}
+body:not(.cp-on) .bd-bubble{border:1px solid var(--cr-line);color:var(--cr-ink);font-weight:600;box-shadow:var(--cr-sh2)}
+
+/* ---------- round done, waiting rooms, and the rooms two students make themselves ---------- */
+body:not(.cp-on) .ar-over .hb-kick,body:not(.cp-on) .ar-tgcard .hb-kick{color:var(--band)}
+body:not(.cp-on) .ar-fact{border:1px solid var(--cr-line);border-radius:10px;background:#fff}body:not(.cp-on) .ar-fact b{color:var(--band)}body:not(.cp-on) .ar-fact.pb{border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff)}
+body:not(.cp-on) .ar-tgcard :is(h2,p,.ar-tgset){color:var(--cr-ink)}body:not(.cp-on) .ar-tgcard :is(.ar-tgcount,.ar-overnote){color:var(--cr-soft);opacity:1}
+body:not(.cp-on) .ar-tgcard{padding-top:0;overflow:hidden}body:not(.cp-on) .ar-tgcard>.ar-tag{order:-1;justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:11px;margin:0 -20px 12px;padding:10px 20px 14px;background:var(--band);color:#fff;font:600 1.05rem/1.2 "Instrument Sans",system-ui,sans-serif;letter-spacing:0;text-transform:none;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}
+body:not(.cp-on) .ar-tgcard>.ar-tag::before{content:"";box-sizing:border-box;width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:var(--pic) center/21px no-repeat}
+/* level up, new gear, a new badge: the character stands on the band */
+.cel{--band:#4A3466;background:rgba(12,14,18,.62)}.cel-card{--amber:var(--band);--amber-ink:#fff;--light:var(--cr-soft);--ln:0;border:0;border-radius:18px;background:linear-gradient(rgba(255,255,255,.36),rgba(255,255,255,.36)) 0 207px/100% 1px no-repeat,linear-gradient(var(--band),var(--band)) 0 0/100% 212px no-repeat,#fff;color:var(--cr-ink);box-shadow:var(--cr-sh)}.cel-char{margin-bottom:16px}.cel-burst{background:repeating-conic-gradient(rgba(255,255,255,.13) 0 10deg,transparent 10deg 24deg)}
+.cel-card h2{color:var(--cr-ink);font-weight:700;letter-spacing:-.015em}.cel-row{border:1px solid var(--cr-line);border-radius:10px;background:var(--cr-in)}.cel-row b{color:var(--cr-ink)}.cel-ic{border-radius:50%;background:var(--band);color:#fff}.cel-card .pbtn{border-radius:10px;font-weight:600}.cel .pbtn.ghost{background:#fff;color:var(--cr-ink);border:1px solid var(--cr-edge)}
+@media(max-width:760px){.cel-card{background-position:0 167px,0 0,0 0;background-size:100% 1px,100% 172px,auto}}
+@media(max-width:760px){body:not(.cp-on) .ar-rmsize{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body:not(.cp-on) .ar-rmopt{grid-template-columns:24px minmax(0,1fr);column-gap:9px;padding:9px 10px}body:not(.cp-on) .ar-rmopt svg{width:24px;height:24px}}
+body:not(.cp-on) .ar-rmbig small{letter-spacing:0;text-transform:none;font-weight:600;font-size:.95rem;color:var(--cr-soft)}body:not(.cp-on) .ar-rmbig b{color:var(--band)}
+body:not(.cp-on) .ar-rmcode{border:1px solid var(--cr-edge);border-radius:10px;background:var(--cr-in);color:var(--cr-ink)}body:not(.cp-on) .ar-rmcode:focus{border-color:var(--band);outline:2px solid var(--band)}
+body:not(.cp-on) :is(.ar-tgcard,.ar-over) .pbtn.ghost{background:#fff;color:var(--cr-ink);border:1px solid var(--cr-edge)}body:not(.cp-on) .ar-rmp{color:var(--cr-ink);border:1px solid var(--cr-line);border-radius:10px;background:#fff}body:not(.cp-on) .ar-rmp em{background:color-mix(in srgb,var(--band) 11%,#fff);color:var(--band)}body:not(.cp-on) .ar-rmp em.ar-rmtch{background:#E3F0E9;color:var(--cr-yes)}
+body:not(.cp-on) .ar-rmp.mine{border-color:var(--band)}body:not(.cp-on) .ar-rmp.empty{border-color:var(--cr-edge);background:none;color:var(--cr-soft)}body:not(.cp-on) .ar-rmrank .ar-rmp.win{border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff)}
+body:not(.cp-on) .ar-rmfoot{border-radius:0 0 16px 16px;border-top:1px solid var(--cr-line);background:rgba(255,255,255,.96);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(max-width:760px){body:not(.cp-on) .ar-gbar .ar-gtitle{padding-left:0}body:not(.cp-on) .ar-gbar .ar-gtitle::before{display:none}}
+
+/* game work's bar, over any game: game work's own color, white dots, green when it's all done */
+.gw-bar{--band:#234A55;border-bottom:0;background:var(--band);color:#fff;box-shadow:inset 0 -3px 0 var(--band),inset 0 -4px 0 rgba(255,255,255,.36)}.gw-bar b{padding:4px 10px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;font-weight:600}.gw-bar .gw-bt{color:rgba(255,255,255,.9)}.gw-bar .gw-bd i{background:rgba(255,255,255,.26)}.gw-bar .gw-bd i.on,.gw-bar.done .gw-bd i.on{background:#fff}.gw-bar .gw-bn,.gw-bar.done .gw-bn{color:#fff}.gw-bar.done{--band:var(--cr-yes)}
+/* ==== solo.html ==== */
+/* ---------- Crow's Nest, Harbor Glass, Cloudstead, Lighthouse Defense and the Game Table (css/wick.css and each game's own file) ---------- */
+.wickg{--band:#234A55;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 6.3l1.9 3.8 3.8 1.9-3.8 1.9L12 17.7l-1.9-3.8L6.3 12l3.8-1.9z'/%3E%3C/svg%3E")}
+.mastg{--band:#5E3B24;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15.5h16l-2.2 4H6.2zM12 15.5V4M12 5.5c3.5 1 4.5 4 4 7.5H12M12 6.5C9.5 8 8 10 7.5 13H12'/%3E%3C/svg%3E")}.glassg{--band:#403A68;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 3.5v17M3.5 12h17M12 7l5 5-5 5-5-5z'/%3E%3C/svg%3E")}.steadg{--band:#1F5240;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4l7 4v8l-7 4-7-4V8zM5 8l7 4 7-4M12 12v8'/%3E%3C/svg%3E")}.coveg{--band:#1B5566;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 9h4l1.3 10.5H8.7zM9.3 9h5.4M10.3 9V6h3.4v3M12 6V4.3M17 6.3l2.5-.8M17 8.3l2.5.8M7 6.3l-2.5-.8M7 8.3l-2.5.8M7.5 19.5h9'/%3E%3C/svg%3E")}.tableg{--band:#5E3B24;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5h9v12.5H8zM8 7.5l-3 .9 2.9 10.6 5.3-1.5M11 9h3'/%3E%3C/svg%3E")}
+
+/* every panel that floats over a game: white, and the names its parts read their colors from. .wickg.wickg: as strong as the games' own rules, whichever file loads first */
+.wickg.wickg :is(.wkglass,.wkhint,.sdin,.sdtag,.sdpane,.sdplan,.cvtray,.cvtag,.cvcard,.tbsheet,.tbend,.glbox,.gcard,.mbtn,.wkact.ghosty,.sdshow,.gask.ghost2),.mastg .wkact:not(.need){--on:var(--cr-ink);--light:var(--cr-soft);--navy:var(--cr-ink);--ink:var(--cr-ink);--amber:var(--band);--amber-ink:#fff;--blue:var(--band);--sky:var(--cr-edge);--line:var(--cr-line);--ln:var(--cr-line);--g:#fff;
+background:var(--cr-over);color:var(--cr-ink);border:0;box-shadow:var(--cr-sh2);-webkit-backdrop-filter:none;backdrop-filter:none}
+.wickg.wickg :is(.wkglass,.wkhint,.sdtag,.cvtag){border-radius:12px}.wickg.wickg :is(.sdin,.sdpane,.sdplan,.cvtray,.cvcard,.glbox,.gcard){border-radius:16px}
+.wickg.wickg .pbtn{border-radius:10px;font-weight:600}.wickg.wickg .pbtn.go{background:var(--band);color:#fff}
+@media(hover:hover){.wickg .pbtn.go:hover:not(:disabled){filter:none;background:color-mix(in srgb,var(--band) 86%,#fff)}.wickg.wickg :is(.wkact.ghosty,.sdshow,.gask.ghost2,.sdin):hover,.mastg .wkact:not(.need):hover{background:var(--cr-hov)}}
+.wickg.wickg .wkbar .wkchip b,.wickg.wickg .wkpts b,.wickg.wickg .wktime b{font-weight:700}.wickg.wickg .wkvt{font-weight:600}
+.wickg.wickg .wkbar .wkchip{color:var(--band)}.wickg.wickg .wkbar .wkchip b{color:var(--cr-ink)}.wickg.wickg .wkbar .wkchip.none,.wickg.wickg .wkbar .wkchip.none b{color:var(--cr-soft)}.mastg.wickg .wkbar .wkchip.jp.none,.mastg.wickg .wkbar .wkchip.jp.none b{color:var(--cr-noi)}.wickg.wickg .wktime.hot b{color:var(--cr-noi)}
+.mastg .wkbar .wkchip.pl{color:#8A4A6E}
+.wickg.wickg .wktrack{background:var(--cr-line)}.wickg.wickg .wkfill{background:var(--band)}.wickg.wickg .wksnd:hover{background:var(--cr-hov)}
+.wickg.wickg .wkhint{font-weight:500}.wickg.wickg .wkcover{background:color-mix(in srgb,var(--band) 62%,#0B0D10)}.wickg.wickg .wkcover.clear{background:rgba(12,14,18,.62)}.wickg.wickg .wkcover span{color:rgba(255,255,255,.88)}
+.wickg.wickg .wkpts .wkic{color:var(--band)}.wickg .wklost{border-radius:10px;background:#fff;color:var(--cr-ink)}
+/* the signs that say where I am or what just happened: a plate in the band's color, with its fine line */
+.wickg.wickg :is(.msign,.cvsign){border:0;border-radius:14px;background:var(--band);box-shadow:inset 0 0 0 4px var(--band),inset 0 0 0 5px rgba(255,255,255,.36),var(--cr-sh2);-webkit-backdrop-filter:none;backdrop-filter:none;color:#fff}.wickg.wickg :is(.msign,.cvsign) :is(b,span){color:#fff}.wickg.wickg :is(.msign,.cvsign) b{font-weight:700}
+
+/* ---------- the question: the problem's card wears the band, the paper and the answer row stay white ---------- */
+.wkpane.wkpane:has(>.wkq){background:color-mix(in srgb,var(--band) 62%,#0B0D10);--navy:var(--cr-ink);--ink:var(--cr-ink);--blue:var(--band);--amber:var(--band);--amber-ink:#fff;--line:var(--cr-edge);--light:var(--cr-line);--mute:var(--cr-soft)}
+.wkq.wkq.wkq .pqcard.fit{--pp:16px;border:0;border-radius:14px;box-shadow:0 12px 30px rgba(18,22,28,.24),0 0 0 1px rgba(18,22,28,.1);padding:0 var(--pp) 14px;scrollbar-width:thin}.wkq.wkq.wkq .pqcard.fit.folded{padding-bottom:0}.wkq .folded .pqtop{margin-bottom:0}
+@media(max-width:699px),(max-height:480px) and (min-width:600px){.wkq.wkq.wkq .pqcard.fit{--pp:12px;padding-bottom:9px}}
+.wkq .pqtop{margin:0 calc(var(--pp)*-1) 8px;padding:7px var(--pp) 11px;background:var(--band);color:#fff;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}
+.wkq .pqtop .pchip{background:none;border:1px solid rgba(255,255,255,.5);color:#fff;font-weight:600}.wkq .pqtop .pchip:is(.wkok,.wkrow3){background:#fff;border-color:#fff;color:var(--band)}.wkq .pqtop .pchip.wkok{color:var(--cr-yes)}.wkq .pqtop .pchip.wkno{background:var(--cr-no);border-color:var(--cr-no);color:var(--cr-noi)}
+.wkq .pqtop :is(.pbtn,.ra-say,.pvfold){background:none;border:1px solid rgba(255,255,255,.5);color:#fff;font-weight:600}.wkq .pqtop .ra-say.on{background:#fff;color:var(--band)}@media(hover:hover){.wkq .pqtop :is(.pbtn,.ra-say,.pvfold):hover{background:rgba(255,255,255,.14)}}
+.wkq .arqt{white-space:pre-line}   /* "x = ?" on its own line (js/soloQs.js asLive) */
+.wkq .pvdock{border-radius:14px}.wkq :is(.pachoice,.ptext){border:1px solid var(--cr-edge);border-radius:10px;color:var(--cr-ink)}.wkq .ptext{background:var(--cr-in)}.wkq .ptext:focus{border-color:var(--band);outline:2px solid var(--band);background:#fff}
+.wkq .pachoice{font-weight:600}.wkq .pachoice.on{border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff);color:var(--cr-ink);box-shadow:inset 0 0 0 1px var(--band)}
+.wkq .pbtn{border-radius:10px;font-weight:600}.wkq .wkgo{color:var(--cr-ink);border:1px solid var(--cr-edge)!important}.wkq .wkans{border-radius:10px;background:var(--cr-in)}.wkq .wkans b{color:var(--cr-ink)}
+
+/* ---------- Crow's Nest ---------- */
+.mastg .wkact:not(.need){border-radius:10px;font-weight:600}.mastg .wkact.low{box-shadow:inset 0 0 0 2px var(--band),var(--cr-sh2)}.mastg .wkact.need{background:var(--band);color:#fff;border-radius:10px}.mrail{border:0;background:rgba(29,33,38,.66)}
+.mastg .mbtn{border-radius:18px}.mastg .mbtn.up{border-radius:50%}.wickg .mbtn.on{background:var(--cr-line)}
+
+/* ---------- Harbor Glass ---------- */
+.gpips i{background:var(--cr-hov);box-shadow:inset 0 0 0 1.5px var(--cr-edge)}.gkiln.hot{box-shadow:inset 0 0 0 2px var(--band),var(--cr-sh2)}.gmini:hover{background:var(--cr-hov)}
+.gtool{border-radius:10px;background:var(--cr-in)}.gtool:hover:not(:disabled){background:var(--cr-hov)}.gtool[aria-pressed=true],.gmini.on{background:var(--band);color:#fff}.gmv[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+.gcol{border:2px solid #fff;box-shadow:0 0 0 1px var(--cr-edge),inset 0 2px 5px rgba(255,255,255,.35)}.gcol[aria-pressed=true]{box-shadow:0 0 0 1px #fff,0 0 0 4px var(--band)}
+.ggo .pbtn{box-shadow:var(--cr-sh2)}.gcard:hover,.gcard:focus-visible{box-shadow:inset 0 0 0 2px var(--band),var(--cr-sh)}.gcard.rare{box-shadow:inset 0 0 0 2px var(--band),var(--cr-sh2)}.gpick{background:rgba(12,14,18,.58)}.glrow .pbtn.ghost{background:#fff;border:1px solid var(--cr-edge);color:var(--cr-ink)}
+
+/* ---------- Cloudstead ---------- */
+.steadg .sdin{border:0;box-shadow:inset 0 0 0 2px var(--band),var(--cr-sh2)}.sdin b{font-weight:700}
+.steadg .wkact{border-radius:10px;font-weight:600}
+.steadg .sdslot{border-radius:10px;background:var(--cr-in)}.steadg .sdslot:hover{background:var(--cr-hov)}.steadg .sdslot.on{border-color:var(--band);background:color-mix(in srgb,var(--band) 13%,#fff)}.steadg .sdslot.none{border-color:var(--cr-line);background:none}.steadg .sdslot.out small{color:var(--cr-noi)}.steadg .sdslot small{font-weight:700}
+.steadg .sdtool{border-radius:10px;font-weight:600}.steadg .sdtool:hover{background:var(--cr-hov)}.steadg .sdtool.on{border-color:var(--band);background:color-mix(in srgb,var(--band) 13%,#fff)}
+.sdpane{padding-top:0}.sdph{margin:0 -20px 16px;padding:12px 20px 16px;background:var(--band);box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}.steadg .sdph h2{color:#fff;font-weight:700}.steadg .sdph span{color:rgba(255,255,255,.88);font-weight:500}.steadg .sdph .wkx{background:none;border:1px solid rgba(255,255,255,.5);border-radius:10px;color:#fff}
+.steadg:has(>.sdpane:not([hidden])) .wkhint{visibility:hidden}.steadg .sdplh .ra-say{background:none;border:1px solid rgba(255,255,255,.5);border-radius:10px;color:#fff}.steadg .sdplh .ra-say.on{background:#fff;color:var(--band)}
+.sdkit{border:1px solid var(--cr-edge);border-radius:12px;background:#fff}.sdkit:hover,.sdkit:focus-visible{background:color-mix(in srgb,var(--band) 9%,#fff)}.sdkit.rare{box-shadow:inset 0 0 0 1px var(--band)}
+.sdone{border-radius:10px;background:var(--cr-in)}.sdone small{color:var(--band)}.sdspeed,.sdflip{border-radius:10px;background:var(--cr-in)}.sdstep{border:1px solid var(--cr-edge);border-radius:10px;background:#fff}.sdflip>i{background:var(--cr-edge)}
+.steadg .sdplan{padding-top:0}.steadg .sdplh{margin:0 -16px 4px;padding:10px 16px 15px;background:var(--band);color:#fff;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36);--amber:#fff}.steadg .sdplh b{color:#fff;font-weight:700}.steadg .sdplq{background:none;border:1px solid rgba(255,255,255,.5);border-radius:10px;color:#fff}.steadg .sdplan.folded{padding-bottom:0}.steadg .sdplan.folded .sdplh{margin-bottom:0}
+.steadg .sdplan:has(.sdplf.yes){--band:#1B6B47}.steadg .sdplc{font-weight:700}
+.steadg .sdplf{border-radius:10px}.steadg .sdplf.soft{background:var(--cr-in)}.steadg .sdplf.miss{background:var(--cr-no)}.steadg .sdplf.yes{background:#EAF4EF}.steadg .sdplf.yes b{color:var(--cr-yes)}.steadg .sdplf.miss b{color:var(--cr-noi)}.steadg .sdplx{background:#fff;border:1px solid var(--cr-edge);color:var(--cr-ink)}
+.steadg .sdrule{border-radius:10px;background:var(--cr-in)}.steadg .sdrule.met{background:#EAF4EF}.steadg .sdrule.met .sdwd{background:var(--cr-yes);border-color:var(--cr-yes);color:#fff}.steadg .sdwt b,.steadg .sdrule.met .sdwt b{color:var(--cr-ink);font-weight:700}.steadg .sdrule.lost{background:color-mix(in srgb,var(--band) 9%,#fff)}
+
+/* ---------- Lighthouse Defense ---------- */
+.coveg{background:color-mix(in srgb,var(--band) 62%,#0B0D10)}.cvf{border:0;border-radius:16px;box-shadow:var(--cr-sh2)}.cvlamp{color:var(--band)}.cvlamp.low{color:var(--cr-noi)}.coveg .cvlamp.low .wkfill{background:var(--cr-noi)}
+.coveg .cvbuy{border:1px solid var(--cr-line);border-radius:12px;background:color-mix(in srgb,var(--c) 11%,#fff);box-shadow:inset 4px 0 0 var(--c)}.coveg .cvbuy:hover{background:color-mix(in srgb,var(--c) 22%,#fff)}.coveg .cvbuy.on{border-color:var(--band);background:color-mix(in srgb,var(--band) 13%,#fff);box-shadow:inset 0 0 0 2px var(--band)}
+.coveg .cvbuy.short{border-color:var(--cr-line);background:var(--cr-in);box-shadow:inset 4px 0 0 color-mix(in srgb,var(--c) 45%,#fff)}.coveg .cvbuy b{font-weight:600}.coveg .cvcost{color:var(--band);font-weight:700}.coveg :is(.cvbuy.short,.cvup.short) .cvcost{color:var(--cr-soft)}
+.cvx{border:1px solid var(--cr-edge);border-radius:10px;background:#fff}.cvx:hover{background:var(--cr-hov)}.cvdots i{background:var(--cr-line);border-color:transparent}.cvdots i.on{background:var(--k);box-shadow:none}.coveg .cvpath{--k:#B07A1E}.coveg .cvpath.b{--k:#2E7FA6}
+.cvup{border:1px solid color-mix(in srgb,var(--k) 55%,#fff);border-radius:12px;background:color-mix(in srgb,var(--k) 10%,#fff)}.cvup:hover{background:color-mix(in srgb,var(--k) 20%,#fff)}.cvup.short{border-color:var(--cr-line);background:var(--cr-in)}
+.cvback{border:1px solid var(--cr-edge);border-radius:10px;background:#fff;font-weight:600}.cvback:hover{background:var(--cr-hov)}
+.coveg :is(.cvask.ghosty,.cvfast){background:#fff!important;color:var(--cr-ink)!important;border-color:var(--cr-edge)!important}.coveg :is(.cvask.ghosty,.cvfast):hover{background:var(--cr-hov)!important}.coveg .cvfast.on{border-color:var(--band)!important;box-shadow:inset 0 0 0 1px var(--band)}
+.cvpow{border:1px solid var(--cr-edge);border-radius:10px;background:#fff;font-weight:600}.cvpf{background:#BFDDEA}.cvpow.full{border-color:var(--band);color:#fff}.cvpow.full .cvpf{background:var(--band)}
+.cvbox{background:rgba(12,14,18,.58)}.coveg.coveg .cvcard{padding-top:0;box-shadow:var(--cr-sh)}.coveg .cvcard>h2:first-child{align-self:stretch;margin:0 -32px 6px;padding:18px 32px 22px;background:var(--band);color:#fff;font-weight:700;font-size:1.8rem;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}.coveg .cvcard.wide>h2:first-child{margin-inline:-24px;padding-inline:24px}
+.coveg .cvcard .wkans{background:var(--cr-in);border-radius:10px;color:var(--cr-ink)}.cvpick,.cvmap{border:1px solid var(--cr-edge);border-radius:12px;background:#fff}.coveg :is(.cvpick,.cvmap):is(:hover,:focus-visible){border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff)}.cvthumb{border-radius:8px}.cvmap b{font-weight:700}.cvmap small{font-weight:600}.cvchip{background:none!important;color:#fff!important}
+
+/* ---------- the Game Table ---------- (the table, the boards and the cards on it stay wood, felt and lamplight; its panel is a Crest card) */
+.wickg.tableg .tbside{border-radius:16px;padding-top:0}.tbhead{flex:none;margin:0 -16px 2px;padding:11px 14px 15px 16px;background:var(--band);color:#fff;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}.tbhead .tbname b{font-weight:700}.tbhead .tbname span{color:rgba(255,255,255,.88);font-weight:500}.wickg.tableg .tbhead .wksnd{color:#fff}.wickg.tableg .tbhead .wksnd:hover{background:rgba(255,255,255,.14)}
+.tbseat{border:1px solid var(--cr-line);border-radius:12px;background:#fff}.tbseat.on{border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff);box-shadow:inset 0 0 0 1px var(--band)}.tbseat b{font-weight:600}.tbface{background:var(--cr-hov)}.tbnowline>b{font-weight:700}.tbtime{font-weight:700}.tbtime.hot{color:var(--cr-noi)}
+.tbpips{font-weight:600}.tbdots i{border-color:var(--band)}.tbhint.pbtn.ghost{background:#fff;border:1px solid var(--cr-edge);color:var(--cr-ink)}.tbacts kbd{background:rgba(255,255,255,.2)}.tbacts .ghost kbd{background:var(--cr-hov)}
+.wickg.tableg>:is(.tbsheet,.tbend){border-radius:16px;padding-top:0;box-shadow:var(--cr-sh)}:is(.tbsheet,.tbend) h2{margin:0 -28px 16px;padding:16px 28px 20px;background:var(--band);color:#fff;font-weight:700;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}.tbsheet .tbx,.tbend .tbrec{color:var(--band)}
+.soloways.soloways:has(.solowb:nth-child(3)){--band:#5E3B24;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5h9v12.5H8zM8 7.5l-3 .9 2.9 10.6 5.3-1.5M11 9h3'/%3E%3C/svg%3E")}
+
+/* a short Chromebook window: a name keeps to one line, so its price stays on its card */
+@media(max-height:640px) and (min-width:900px){.coveg:not(.slim) .cvbuy b{white-space:nowrap;font-size:.76rem;letter-spacing:-.015em;line-height:1.1}.coveg:not(.slim) .cvbuy{column-gap:4px}.coveg.short:not(.slim):not(.duel) .cvbuy .cvpic{width:44px!important;height:44px!important}}
+
+/* a race: the count before it starts, and who is where in Cloudstead */
+.wkcount{border:0;border-radius:16px;background:var(--cr-over);color:var(--cr-ink);box-shadow:var(--cr-sh)}.wkcount span{font-weight:600}.wkcount b{color:#234A55}
+.steadg .sdracer{color:var(--cr-soft)}.steadg .sdracer i{background:var(--cr-line)}.steadg .sdracer u{background:#8A959E}.steadg .sdracer.me{color:var(--cr-ink)}.steadg .sdracer.me u{background:var(--band)}
+
+/* ---------- Depth Finder ---------- (its words sit on the ocean, so the ocean stays as it is; this is its one real card, the question beside the big work space. css/depth.css loads later, so .dive.dive) */
+.dive.dive .sl-card{--band:#1B5566;--pl:18px;--pb:14px;--soft:var(--cr-soft);--gold2:var(--band);--gold:var(--band);padding:0 var(--pl) var(--pb);border-radius:14px;color:var(--cr-ink);box-shadow:var(--cr-sh);scrollbar-width:thin}
+.dive.dive[data-wide=""] .sl-card{--pl:13px;--pb:11px}.dive.dive .sl-card.fold{padding-bottom:0}
+.dive.dive .sl-top{--gold2:#fff;--soft:rgba(255,255,255,.86);position:sticky;top:0;z-index:2;margin:0 calc(var(--pl)*-1) 10px;padding:7px 9px 12px var(--pl);background:var(--band);color:#fff;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}.dive.dive .fold .sl-top{margin-bottom:0}
+.dive.dive .sl-hide{border:1px solid rgba(255,255,255,.5);border-radius:10px;background:none;color:#fff;font-weight:600}.dive.dive .sl-hide:hover{background:rgba(255,255,255,.14)}.dive.dive .sl-top button:focus-visible{outline-color:#fff}
+.dive.dive .sl-top .dv-quick,.dive.dive .sl-top .dv-quick.held{color:#fff}.dive.dive .sl-top .dv-quick i{background:rgba(255,255,255,.28)}.dive.dive .sl-top .dv-quick i b,.dive.dive .sl-top .dv-quick.held i b{background:#fff}
+.dive.dive .sl-card .dv-q,.dive.dive .sl-card .dv-note.say b,.dive.dive .sl-card .dv-pow li.on{color:var(--cr-ink)}.dive.dive .sl-card .dv-way{background:var(--cr-in)!important;box-shadow:inset 0 0 0 1px var(--cr-edge)!important;color:var(--cr-ink)}
+.dive.dive .sl-card .dv-pow li i{box-shadow:inset 0 0 0 1.5px var(--cr-edge)}.dive.dive .sl-card .dv-pow li.on i{background:var(--band);box-shadow:none}
+.dive.dive .sl-card .dv-ch{border-radius:10px;background:#fff;color:var(--cr-ink);box-shadow:inset 0 0 0 1px var(--cr-edge)}.dive.dive .sl-card .dv-ch i{background:var(--cr-hov);color:var(--band)}.dive.dive .sl-card .dv-ch:hover{background:var(--cr-hov)}.dive.dive .sl-card .dv-ch[aria-pressed="true"]{background:color-mix(in srgb,var(--band) 9%,#fff);box-shadow:inset 0 0 0 2px var(--band)}.dive.dive .sl-card .dv-ch[aria-pressed="true"] i{background:var(--band);color:#fff}
+
+/* ---------- pick how to play (Cloudstead alone, the Game Table) ---------- */
+.soloways{overflow:hidden;padding-top:0;border-radius:16px;box-shadow:var(--cr-sh);--band:#1F5240;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4l7 4v8l-7 4-7-4V8zM5 8l7 4 7-4M12 12v8'/%3E%3C/svg%3E");--amber:var(--band);--amber-ink:#fff}
+.soloways>h1{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 -28px 22px;padding:16px 28px 20px;background:var(--band);color:#fff;font-weight:700;letter-spacing:-.015em;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}.soloways>h1::before{content:"";box-sizing:border-box;width:46px;height:46px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:var(--pic) center/29px no-repeat}
+.soloways .solowb{border:1px solid var(--cr-edge);border-radius:12px;background:#fff;color:var(--cr-ink)}.soloways .solowb b{font-weight:700;color:var(--cr-ink)}.soloways .solowb span{color:var(--cr-soft)}.soloways .solowb:is(:hover,:focus-visible){border-color:var(--band);background:color-mix(in srgb,var(--band) 8%,#fff)}.soloways .pbtn{border-radius:10px;font-weight:600}
