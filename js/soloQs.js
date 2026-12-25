@@ -9,12 +9,12 @@ import { climbStep, cleanCl, answerKind, okStd } from "./climbCore.js?v=2";
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const money = (t) => String(t == null ? "" : t).replace(/§/g, "$");
 const numText = (n) => (n.d === 1 ? String(n.n) : n.n + "/" + n.d), dec = (n) => { const v = n.n / n.d, s = String(Math.round(v * 1e6) / 1e6); return Math.abs(+s - v) < 1e-9 ? s : ""; };
-/** One built problem as a Live Arena question. A plain number is typed; anything else keeps its choices. */
+/** One built problem as a Live Arena question. A plain number is typed; anything else keeps its choices. "x = ?" goes on its own line: after a space, "= −2x − 27 x = ?" reads as 27x. */
 export function asLive(p) {
     const how = p.how || answerKind(p), q = { q: money(p.q), c: p.std, a: money(p.a), al: (p.al || []).map(money), ch: null, f: "" };
     if (!how.typed) { q.ch = p.ch.map(money); q.f = "mc"; return q; }
     const u = how.unit.trim(), a = numText(how.num), d = dec(how.num); q.al = [a, ...(d && d !== a ? [d] : []), ...q.al, ...(u ? [a + " " + u, a + u] : [])];   // a stays the way the problem writes it, for "The answer"
-    if (how.num.d !== 1 && (!d || /\{/.test(q.a))) q.f = "frac"; const tell = (how.pre && how.pre !== "$" ? how.pre + "?" : "") + (u ? " (in " + (u === "%" ? "percent" : u) + ")" : ""); if (tell && !(u && q.q.includes(u) && !how.pre)) q.q += "  " + tell.trim(); return q;
+    if (how.num.d !== 1 && (!d || /\{/.test(q.a))) q.f = "frac"; const tell = (how.pre && how.pre !== "$" ? how.pre + "?" : "") + (u ? " (in " + (u === "%" ? "percent" : u) + ")" : ""); if (tell && !(u && q.q.includes(u) && !how.pre)) q.q += "\n" + tell.trim(); return q;
 }
 /**
  * o: { now, old (standards), cl (their record), bank (js/freshAll.js), seed, n (24), sets (a teacher's own questions, instead) }. Null when there is nothing to ask.
