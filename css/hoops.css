@@ -46,3 +46,4 @@
 .hoopg.low .hpbug>*{height:42px;line-height:42px}.hoopg.low .hpcall{top:16%}
 .hoopg.shut :is(.hppad,.hpbug,.hphint){visibility:hidden}.hpask2{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px}.hpask2 .pbtn.ghost{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.35)}
 @media (prefers-reduced-motion:reduce){.hpcall.in{animation:hpfade 1.25s linear both}@keyframes hpfade{0%,80%{opacity:1}100%{opacity:0}}.hpask{animation:none}}
+.hppic{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.hppic b{margin-right:4px}.hppick{appearance:none;border:1px solid #DFE2E5;background:#fff;color:#1D2126;border-radius:10px;min-height:44px;padding:0 16px;font:600 1rem var(--ui,"Instrument Sans",sans-serif)}.hppick[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
