@@ -109,7 +109,7 @@ makeKartSound({ ctx?, on, music, volume }) -> { unlock(), engine(id, { v, gas, b
 ```
 await openKart(box, { look, name, pick (js/kartGarage.js fit()), set (settings), calm, breathe(), held(fn), start: "roam", saved: { found, best },
                       on: { hud(h), ev(list), ready(), lost(why), pad(on) }, manual }) -> {
-  play({ mode: "roam", at } | { mode: "race"|"trial", road, laps, level, rivals, ghost }), again(), put(), pause(on), dress(pick), garage(on), touch({ steer, gas, brake, drift }), look(which), photo() -> Promise<Blob>,
+  play({ mode: "roam", at } | { mode: "race"|"trial", road, laps, level, rivals, ghost }), again(), put(), pause(on, still: the picture goes on but no key does anything, as behind the results), dress(pick), garage(on), touch({ steer, gas, brake, drift }), look(which), photo() -> Promise<Blob>,
   set(settings), map() -> { me: {x, z, yaw}, ... }, frame(ms, dt), state(), end() }
 ```
 

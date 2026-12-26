@@ -38,7 +38,7 @@ export function makeTalk() {
     return {
         hear(m, t) { if (!m) return; const q = { p: 2, ms: 2200, d: "", mark: "", key: "", ...m, by: t + (m.p >= 4 ? 7000 : 3500) }; if (q.key) { if (up && up.key === q.key) { Object.assign(up, q); since = t; redo = true; return; } const i = line.findIndex((x) => x.key === q.key); if (i >= 0) line.splice(i, 1); } line.push(q); line.sort((a, b) => b.p - a.p); if (line.length > 4) line.length = 4; },
         /** Stays until it is taken away with hold(null). */
-        hold(m) { stuck = m ? { p: 5, d: "", mark: "", key: "", ...m } : null; },
+        hold(m) { if (!m) stuck = null; else if (!stuck || stuck.from !== m) stuck = { p: 5, d: "", mark: "", key: "", ...m, from: m }; },
         tick(t) {
             fresh = redo; redo = false; const was = up; for (let i = line.length - 1; i >= 0; i--) if (line[i].by < t) line.splice(i, 1);
             if (stuck) { if (up !== stuck) { fresh = true; if (up && up.p >= 4 && t - since < up.ms) line.unshift({ ...up, by: t + 6000 }); up = stuck; since = t; } return up; } if (up && !up.ms) up = null;

@@ -5,7 +5,7 @@
    The rules run 60 steps a second whatever the picture does, and the picture shows the place between the last two steps, so it is smooth at any speed and the same drive on every device.
    Everything is on the student's device. Nothing is saved or sent from here: what should be kept is handed to the page (on.ev).
 
-     await openKart(box, o) -> game     o and game: tools/hub/world-mock/karts/PLAN.md, "The running game"
+     await openKart(box, o) -> game     o and game: tools/hub/world-mock/karts/PLAN.md, "The running game"; o.thin: the plainest picture from the start, and it isn't stopped for being slow (they asked for that)
        o: { look (their character), name, pick (js/kartGarage.js fit()), set (settings), calm, breathe(), held(fn), start: { mode, at }, saved: { found, best }, manual (a test calls frame(ms, dt)),
             on: { step(words, share) (making it), hud(h), ev(list), ready(), key(what: "pause" | "map" | "photo" | "go"), lost(why: "lost" | "slow") } }
        game: play({ mode: "roam", at } | { mode: "race" | "trial", road, laps, level, rivals, ghost, best }), again(), put(), pause(on), dress(pick), garage(on), touch(o), look(on) (look behind), turn(dx, dy) and zoom(d)
@@ -41,7 +41,7 @@ export async function openKart(box, o) {
     const drop = (e) => { e.preventDefault(); lost = true; if (closed) closed("lost"); else dead = true; }; canvas.addEventListener("webglcontextlost", drop); if (o.held) o.held(() => { dead = true; });
     const away = () => { dead = true; cancelAnimationFrame(raf); ends.splice(0).reverse().forEach((f) => { try { f(); } catch { /* going away */ } }); if (scene) scene.traverse((x) => { if (x.geometry) x.geometry.dispose(); }); if (S.scene.environment) S.scene.environment.dispose(); canvas.removeEventListener("webglcontextlost", drop); ren.dispose(); try { ren.forceContextLoss(); } catch { /* fine */ } canvas.remove(); };
     try {
-        const level = makeLevel({ gl: ren.getContext(), slot: o.manual ? null : "ab-kart-level" }); ends.push(level.end); if (set.quality != null) level.set(set.quality); say("step", "The land", 0.05);
+        const level = makeLevel({ gl: ren.getContext(), slot: o.manual ? null : "ab-kart-level" }); ends.push(level.end); if (o.thin) level.set(2); else if (set.quality != null) level.set(set.quality); say("step", "The land", 0.05);
         const w = await openKartWorld(T, { ren, calm, rank: level.k, rest, ink: async (sh) => { while (!sh.work(o.manual ? Infinity : 8)) await rest(); } }); ends.push(w.end); scene = w.scene; const { world, dressed, A } = w; await rest();
         scene.environment = S.scene.environment; scene.environmentIntensity = 0.5;
         { const hemi = S.scene.children.find((x) => x.isHemisphereLight), sun = S.key, d = A.sunD.value; sun.position.set(d.x * 800, d.y * 800 + 100, d.z * 800); sun.color.setRGB(...rgb("#FFD2A0")); sun.intensity = 3; hemi.intensity = 1.5; hemi.color.setRGB(...rgb("#B9CBF2")); hemi.groundColor.setRGB(...rgb("#8A6A5C")); S.back.intensity = 1; S.back.position.set(-240, 200, -260); S.warm.intensity = 0.7; scene.add(sun, sun.target, S.back, S.warm, hemi); ren.setClearColor(0x9aa6c4, 1); }
@@ -110,9 +110,9 @@ export async function openKart(box, o) {
         const opt = { near: false, shake: true, calm, back: false, aspect: 1.6, shot: null }, view = { x: 0, y: 0, z: 0, look: 0, kx: 0, ky: 0, kz: 0 }, GHOST = Object.assign(newKart(), { ghost: true });
 
         /* ---------- how big, how detailed ---------- */
-        let eased = 0, poor = 0; const SCALE = [1, 0.85, 0.72, 0.6];
+        let eased = o.thin ? 3 : 0, poor = 0; const SCALE = [1, 0.85, 0.72, 0.6];
         function size() { const r = box.getBoundingClientRect(); W = Math.max(2, Math.round(r.width)); H = Math.max(2, Math.round(r.height)); const px = Math.min(level.is.sharp, window.devicePixelRatio || 1, Math.sqrt(level.is.dots / (W * H))) * SCALE[eased]; ren.setPixelRatio(1); ren.setSize(Math.round(W * px), Math.round(H * px), false); cam.near = 12; cam.far = 42000; cam.aspect = W / H; cam.updateProjectionMatrix(); }
-        function pace(gap, ts) { if (gap < 1500) poor = poor ? poor * 0.9 + gap * 0.1 : gap; if (level.frame(gap, ts)) return; if (eased < 3) { eased = poor > 90 ? 3 : eased + 1; size(); level.pause(); poor = 0; return; } if (poor > 110 && !slow) { slow = 1; if (closed) closed("slow"); } }
+        function pace(gap, ts) { if (gap < 1500) poor = poor ? poor * 0.9 + gap * 0.1 : gap; if (level.frame(gap, ts)) return; if (eased < 3) { eased = poor > 90 ? 3 : eased + 1; size(); level.pause(); poor = 0; return; } if (poor > 110 && !slow && !o.thin) { slow = 1; if (closed) closed("slow"); } }
         const loop = (ts) => { if (dead) return; raf = requestAnimationFrame(loop); if (document.hidden) { last = 0; level.pause(); return; } if (paused) { last = 0; level.pause(); if (redraw > 0) { redraw--; frame(ts, 0); } return; } const gap = last ? ts - last : 0; frame(ts); if (!dead && gap && !garage && !photo) pace(gap, ts); }; let redraw = 0;
         ends.push(level.on((k) => { w.tier(k); cars.tier(k); fx.tier(k); fun.tier(k); size(); })); const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (!dead) { size(); redraw = 2; } }) : null; if (ro) { ro.observe(box); ends.push(() => ro.disconnect()); } size(); box.append(canvas);
         closed = (why) => { if (dead) return; away(); say("lost", why); };
@@ -122,7 +122,7 @@ export async function openKart(box, o) {
         const orbit = (yaw, dist, up, fov, side = 0) => ({ yaw, dist, up, fov, side, held: false });
         const game = {
             play, again, put, horn, camera, touch: (v) => { keys.touch(v); snd.unlock(); }, look(v) { behind = !!v; }, unlock: () => snd.unlock(),
-            pause(v) { paused = !!v; keys.on(!paused && !garage && !photo); last = 0; snd.pause(paused); redraw = 2; },
+            pause(v, still) { paused = !!v; keys.on(!paused && !garage && !photo && !still); last = 0; snd.pause(paused); redraw = 2; },
             dress(p) { pick = fit(p); Object.assign(me, { body: pick.body, tint: pick.tint, number: pick.number }); me.k.feel = feel(pick.body); me.k.weight = me.k.feel.weight; slot(me).car.dress(looks(me)); redraw = 2; },
             garage(v, side = 0) { if (!v) { garage = null; keys.on(!paused); eye.cut(P, me.k); shown.get("me").car.mood("drive"); return; } const g0 = AREAS.harbor.GARAGE, s = (g0 && g0.stand) || { x: me.k.x, z: me.k.z, yaw: me.k.yaw }, g = world.surface(s.x, s.z, 1e5); garage = { ...orbit(s.yaw + Math.PI + 0.7, 4.3 * U, 1.2 * U, 42, side), p: { x: s.x, y: g.y, z: s.z, yaw: s.yaw, nx: g.nx, ny: g.ny, nz: g.nz, steer: 0.35, slip: 0 } }; keys.on(false); shown.get("me").car.mood("look"); snd.music("garage"); redraw = 2; },
             photo(v) { if (!v) { photo = null; keys.on(!paused && !garage); return; } photo = orbit(eye.yaw() + 0.5, 6 * U, 1.5 * U, 50); keys.on(false); }, turn(dx, dy) { const q = garage || photo; if (q) { q.yaw += dx; q.up = clamp(q.up + dy, 0.3 * U, 6 * U); q.held = true; } }, zoom(d) { const q = garage || photo; if (q) q.dist = clamp(q.dist * d, 2.8 * U, 16 * U); },

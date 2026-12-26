@@ -63,7 +63,7 @@ export function makeRace(o) {
     function lapsOf(c, dt) {
         const t = clockT; while (c.mark < c.marks.length && c.total >= c.mark * MARK) c.marks[c.mark++] = t; if (c.done || c.total < (c.lap + 1) * len) return;
         const at = t - Math.min(dt, (c.total - (c.lap + 1) * len) / Math.max(1, Math.abs(c.k.v))), time = at - c.since; c.laps.push(time); c.lap++; c.since = at; const top = Math.min(...c.laps); if (c.lap >= laps) { c.done = at; if (c.me) finish(); else c.driver.reset(); return; }
-        if (c.me) { ev.push({ t: "lap", n: c.lap, time, best: time <= top && (c.lap > 1 || !(best.lap <= time)) }); if (c.lap === laps - 1 && laps > 1) { final = true; ev.push({ t: "final" }); } }
+        if (c.me) { ev.push({ t: "lap", n: c.lap, time, best: time <= top && !(best.lap <= time) && (c.lap > 1 || best.lap > 0) }); if (c.lap === laps - 1 && laps > 1) { final = true; ev.push({ t: "final" }); } }
     }
     /** Who is ahead of whom: only a clear pass counts, so side by side nothing flickers. */
     function places(dt) {

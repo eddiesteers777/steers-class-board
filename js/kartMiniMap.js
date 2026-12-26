@@ -110,7 +110,7 @@ export function makeMini(canvas) {
                 const at = (x, z) => { const u = (x - me.x) * k, v = (z - me.z) * k; return [R + u * cs - v * sn, cy + u * sn + v * cs]; };
                 for (const q of h.marks || []) { const [x, y] = at(q.x, q.z); if (Math.hypot(x - R, y - R) < R + 6) mark(x, y, q); }
                 if (goal) { let [x, y] = at(goal.x, goal.z); const d = Math.hypot(x - R, y - R), m = R - 11; if (d > m) { x = R + ((x - R) / d) * m; y = R + ((y - R) / d) * m; } g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 7, y); g.lineTo(x, y + 8); g.lineTo(x - 7, y); g.closePath(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke(); g.fillStyle = AMBER; g.fill(); }
-                arrow(R, cy, 0, 10); const nx = R + Math.sin(a) * (R - 11), ny = R - Math.cos(a) * (R - 11); g.fillStyle = "rgba(6,16,42,.78)"; g.beginPath(); g.arc(nx, ny, 8.5, 0, TAU); g.fill(); g.fillStyle = IVORY; g.font = "700 11px 'Instrument Sans',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("N", nx, ny + 0.5);
+                arrow(R, cy, 0, 10); const nx = R + Math.sin(a) * (R - 11), ny = R - Math.cos(a) * (R - 11); g.fillStyle = "rgba(6,16,42,.78)"; g.beginPath(); g.arc(nx, ny, 8.5, 0, TAU); g.fill(); g.fillStyle = IVORY; g.font = "700 12px 'Instrument Sans',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("N", nx, ny + 0.5);
             }
             g.restore(); g.beginPath(); g.arc(R, R, R - 1.5, 0, TAU); g.lineWidth = 3; g.strokeStyle = "#071537"; g.stroke(); g.beginPath(); g.arc(R, R, R - 3.2, 0, TAU); g.lineWidth = 1; g.strokeStyle = "rgba(255,231,176,.75)"; g.stroke(); return true;
         },

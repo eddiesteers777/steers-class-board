@@ -15,7 +15,7 @@ import { LAND, open } from "./kartMap.js?v=1";
 import { dress, AREAS } from "./kartThings.js?v=1";
 import { makeLand } from "./kartLand3d.js?v=1";
 import { makeTrees } from "./kartTrees3d.js?v=1";
-const { mul, clamp } = G, FINE = [0.7, 0.5, 0.36], STEPS = [[900, 2600, 6500], [700, 2000, 5000], [250, 900, 2300]];
+const { clamp } = G, FINE = [0.7, 0.5, 0.36], STEPS = [[900, 2600, 6500], [700, 2000, 5000], [250, 900, 2300]];
 export const MOST = [260e3, 160e3, 90e3], BOX = [[-LAND.hx, -120, -LAND.hz], [LAND.hx, 2700, LAND.hz + 1800]];
 export async function openKartWorld(T, o) {
     const scene = new T.Scene(), group = new T.Group(), ends = [], calm = !!o.calm; scene.add(group); let dead = false, rank = o.rank || 0, last = performance.now(); const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); };
@@ -34,7 +34,7 @@ export async function openKartWorld(T, o) {
         await inCells(of((k) => k.b.by.solid), S.solid, [46000, 36000, 26000][rank], 3400, "solid"); await inCells(of((k) => k.b.by.lamp), S.lamp, 9000, 6000, "lamp"); await inCells(of((k) => k.flags), S.flag, 9000, 6000, "cloth"); await inCells(of((k) => k.faces), matS, 9000, 9000, "signs");
         const trees = await makeTrees(T, M, { A, S, world, dressed, rank, calm, rest }); group.add(trees.group); ends.push(trees.end); await rest();
         const sky = heaven3(T, A); sky.x.renderOrder = 9; scene.add(sky.x); ends.push(sky.end); const shines = [...of((k) => k.shines), ...(land.shines || [])], shine = halos(Math.max(1, shines.length)); scene.add(shine.x); ends.push(shine.end);
-        const glow = (x, y, z) => { shines.forEach(([a, b, c, s, v, off = 0], i) => { const d = Math.hypot(a - x, b - y, c - z) || 1, k = clamp((d - 30) / (s * 1.5), 0.1, 1), q = Math.min(off, d * 0.5) / d; shine.put(i, a + (x - a) * q, b + (y - b) * q, c + (z - c) * q, s * (0.35 + 0.65 * k), k < 1 ? mul(v, k) : v); }); shine.done(); };
+        const soft = [0, 0, 0], glow = (x, y, z) => { for (let i = 0; i < shines.length; i++) { const h = shines[i], a = h[0], b = h[1], c = h[2], s = h[3], v = h[4], ex = a - x, ey = b - y, ez = c - z, d = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1, k = clamp((d - 30) / (s * 1.5), 0.1, 1), q = Math.min(h[5] || 0, d * 0.5) / d; let tone = v; if (k < 1) { soft[0] = v[0] * k; soft[1] = v[1] * k; soft[2] = v[2] * k; tone = soft; } shine.put(i, a - ex * q, b - ey * q, c - ez * q, s * (0.35 + 0.65 * k), tone); } shine.done(); };
         const seas = land.group.children.filter((x) => x.name === "sea"); group.updateMatrixWorld(true); A.lvl.value = rank > 1 ? 2 : 0; await A.bake(o.ren, scene, group, [sky.x, shine.x, ...seas], rest); A.lvl.value = rank;   // Medium gets the fine shadow picture too: 24 MB more on the card
         // what turns, flies or floats: an area's makeMoving(). Put in after the shadows are made, so it leaves none standing still
         const moving = []; for (const a of Object.values(AREAS)) if (a.makeMoving) { const m = made(() => a.makeMoving(T, S, { rank, world })); group.add(m.group); moving.push(m); await breathe(); }
