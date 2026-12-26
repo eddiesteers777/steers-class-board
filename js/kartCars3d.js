@@ -275,7 +275,7 @@ export async function makeCars(T, M, o) {
         }
         const hide = () => { if (slot < 0) return; dark.P.fill(0, slot * 24, slot * 24 + 24); dark.d.fill(0, slot * 16, slot * 16 + 16); };
         const me = {
-            set, dress, show(v) { on = !!v; mesh.forEach((y) => { y.visible = on; }); if (on) { mood = "drive"; q.set = false; } else hide(); }, mood(m) { if (m === mood) return; mood = m; q.last = 0; if (m === "look") { q.wt = 1.4; q.lt = 0.6; } }, end() { if (dead) return; dead = true; hide(); mesh.forEach((y) => { group.remove(y); }); mats.forEach((y) => y.dispose()); if (geo) geo.dispose(); if (face) face.t.dispose(); if (slot >= 0) slots[slot] = null; cars.delete(me); },
+            set, dress, get at() { return mesh[0].matrix; }, show(v) { on = !!v; mesh.forEach((y) => { y.visible = on; }); if (on) { mood = "drive"; q.set = false; } else hide(); }, mood(m) { if (m === mood) return; mood = m; q.last = 0; if (m === "look") { q.wt = 1.4; q.lt = 0.6; } }, end() { if (dead) return; dead = true; hide(); mesh.forEach((y) => { group.remove(y); }); mats.forEach((y) => y.dispose()); if (geo) geo.dispose(); if (face) face.t.dispose(); if (slot >= 0) slots[slot] = null; cars.delete(me); },
             get tris() { return runs && lv >= 0 ? runs[lv][1] / 3 : 0; }, info: () => ({ body: st.body, look: key, level: lv, tris: me.tris, far: Math.round(far), versions: runs.map((r) => r[1] / 3) }),
         }; if (slot >= 0) slots[slot] = me; dress(spec0); hide(); cars.add(me); return me;
     }

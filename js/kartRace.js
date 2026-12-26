@@ -18,6 +18,8 @@ export const MEDALS = { harbor: [74.5, 84, 110], pine: [78, 89.5, 130], kettle: 
 export const CUT = 900, LEAD = 3.6;
 const NAMES = ["gold", "silver", "bronze"], MARK = 400, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 /** The words for a time: 1:17.0 */
+/** A gap in seconds, never "0.0". */
+export const apart = (s) => (s < 0.95 ? Math.max(0.01, s).toFixed(2) : s.toFixed(1));
 const clock = (s) => { const t = Math.round(s * 10) / 10, m = Math.floor(t / 60); return m + ":" + (t - m * 60).toFixed(1).padStart(4, "0"); };
 export const medalFor = (road, laps, time) => NAMES[MEDALS[road].findIndex((s) => time <= (s * laps) / 3)] || "";
 
@@ -82,7 +84,7 @@ export function makeRace(o) {
         phase = "done"; mode.shot = "finish"; places(0); const time = mine.done, place = rank.indexOf(mine) + 1, bestLap = Math.min(...mine.laps), medal = medalFor(road.id, laps, time), key = trial ? "trial" : "race", record = !(best[key] <= time), n = NAMES.indexOf(medal), goal = medal === "gold" ? null : NAMES[(n < 0 ? 3 : n) - 1], need = goal ? (MEDALS[road.id][NAMES.indexOf(goal)] * laps) / 3 : 0;
         // one thing that is just ahead to beat: the nearest one, or else what went best
         const ahead = place > 1 ? rank[place - 2] : null, by = ahead ? time - ahead.done : 1e9, short = goal ? time - need : 1e9, own = record ? 1e9 : time - best[key]; let next;
-        if (ahead && (by <= short || place > 3)) next = ahead.rider.name + " was " + by.toFixed(by < 0.95 ? 2 : 1) + " s ahead."; else if (own < 1e8 && own < short) next = "Your best is " + clock(best[key]) + ". You were " + own.toFixed(1) + " s from it."; else if (goal) next = goal[0].toUpperCase() + goal.slice(1) + " is " + clock(need) + ". You were " + short.toFixed(1) + " s from it."; else next = air > 0.6 && far > 25 ? "Longest jump: " + Math.round(far) + " m." : "Best lap: " + bestLap.toFixed(1) + " s.";
+        if (ahead && (by <= short || place > 3)) next = ahead.rider.name + " was " + apart(by) + " s ahead."; else if (own < 1e8 && own < short) next = "Your best is " + clock(best[key]) + ". You were " + apart(own) + " s from it."; else if (goal) next = goal[0].toUpperCase() + goal.slice(1) + " is " + clock(need) + ". You were " + apart(short) + " s from it."; else next = air > 0.6 && far > 25 ? "Longest jump: " + Math.round(far) + " m." : "Best lap: " + bestLap.toFixed(1) + " s.";
         result = { kind: key, place, time, laps: mine.laps.slice(), bestLap, medal, record, next, jump: { far: Math.round(far), air: Math.round(air * 10) / 10 }, ghost: null }; if (trial) { const t = tape.take(); if (t) { let was = 0; t.m = Array.from(mine.marks.subarray(0, mine.mark), (x) => { const v = Math.round(x * 100) - was; was += v; return v; }); result.ghost = t; } } h.result = result; mine.driver.reset(); ev.push({ t: "finish", result });
     }
     const hold = (inp, steer) => { inp.steer = steer; inp.gas = 0; inp.brake = 0; inp.drift = false; inp.help = 0; inp.top = 1; };

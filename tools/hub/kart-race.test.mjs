@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { race, world, dressed, dice, input, kart, LOOPS, ROADS, U, DT, TUNE } from "./kart/race-sim.mjs";
 import { newKart, step, meet, tow } from "../../js/kartCore.js?v=1";
 import { BODIES, RIVALS } from "../../js/kartGarage.js?v=1";
-import { makeRace, MEDALS, medalFor } from "../../js/kartRace.js?v=1";
+import { makeRace, MEDALS, medalFor, apart } from "../../js/kartRace.js?v=1";
 import { makeTape, readTape } from "../../js/kartGhost.js?v=1";
 import { newTrack, locate, follow, lineOf, pack, newDriver, ACE } from "../../js/kartDrivers.js?v=1";
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -66,3 +66,4 @@ test("a race is the same every time it is given the same dice, keeps its picture
     const a = race({ road: "pine", level: 1, who: "some", seed: 9 }), b = race({ road: "pine", level: 1, who: "some", seed: 9 }); assert.deepEqual(a.times, b.times); assert.equal(a.mode.hud(), a.mode.hud()); const g = grid(); g.run(8, { gas: 1 }); const m = g.mode, t0 = performance.now(); let n = 0; for (let i = 0; i < 1500; i++) { m.before(DT, { ...input(), gas: 1 }); m.after(0); n++; } const ms = (performance.now() - t0) / n; assert.ok(ms < 0.25, "thinking for all of them: " + ms.toFixed(3) + " ms a step");
 });
 test("lines stay on the road and go over the pads", () => { for (const id of LOOPS) { const l = lineOf(world, ROADS[id]); assert.ok(l.A.every((a) => Math.abs(a) < ROADS[id].half - 60)); const T = locate(newTrack(ROADS[id]), ...ROADS[id].at(5000)); assert.ok(Math.abs(T.s - 5000) < 30); } assert.ok(TUNE.top > 0); });
+test("a gap in the words after a race is never 0.0 s", () => { assert.deepEqual([0, 0.004, 0.04, 0.42, 0.949, 0.96, 1.44].map(apart), ["0.01", "0.01", "0.04", "0.42", "0.95", "1.0", "1.4"]); });

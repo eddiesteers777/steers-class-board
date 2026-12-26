@@ -50,7 +50,7 @@ function shape() {
         /** A flat picture hung on o: corners off it (going round), its normals, light and looseness by corner. */
         card(o, corners, stay, ns, us, ax) { const k = corners.map((q, i) => me.dot(o, q, stay, ns[i], us[i], ax[i])); me.tri(k[0], k[1], k[2], k[0], k[2], k[3]); },
         /** A lump: the dark inside of a crown, so nobody sees through it. */
-        lump(o, r, nu, nv, c, ao, high, stay = 1) { const g = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const a = (TAU * i) / nu, b = Math.PI * (j / nv - 0.5), d = [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)]; g.push(me.dot(o, [d[0] * r[0], d[1] * r[1], d[2] * r[2]], stay + 0.25, d, [mix(c.u0, c.u1, 0.2 + 0.6 * Math.abs(((2 * i) / nu) % 2 - 1)), mix(c.v0, c.v1, 0.2 + 0.6 * (j / nv))], [ao * mix(0.55, 1, j / nv), 0.1, a, high(V.add(o, d.map((q, x) => q * r[x])))])); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; if (j) me.tri(g[a], g[a + 1], g[b + 1]); if (j < nv - 1) me.tri(g[a], g[b + 1], g[b]); } },
+        lump(o, r, nu, nv, c, ao, high, stay = 1) { const g = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const a = (TAU * i) / nu, b = Math.PI * (j / nv - 0.5), d = [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)]; g.push(me.dot(o, [d[0] * r[0], d[1] * r[1], d[2] * r[2]], stay + 0.25, d, [mix(c.u0, c.u1, 0.2 + 0.3 * [0, 1, 2, 1][i % 4]), mix(c.v0, c.v1, 0.2 + 0.6 * (j / nv))], [ao * mix(0.55, 1, j / nv), 0.1, a, high(V.add(o, d.map((q, x) => q * r[x])))])); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; if (j) me.tri(g[a], g[a + 1], g[b + 1]); if (j < nv - 1) me.tri(g[a], g[b + 1], g[b]); } },
         get: () => ({ P, O, N, U, X, I }),
     }; return me;
 }
@@ -116,11 +116,18 @@ vec3 lightOn(vec3 n,vec3 w,float ao,float leaf,float s){float d=dot(n,sunD),t=ma
 `;
 /** iA: where it stands and how big; iB: cosine and sine of its turn, how wide for its height, and its own number 0 to 1. how: sway, loose, grow, its crown's radius (all at the size it is made). d01: from where to where half its boughs go. */
 const VERT = HEAD + `uniform vec4 how;uniform vec2 d01;attribute vec4 off,aux;varying vec2 q;varying vec3 li,w;
+#ifdef EDGE
+varying float lf;
+#endif
 void main(){float m=smoothstep(d01.x,d01.y,distance(cameraPosition.xz,iA.xz)),g=off.w>1.1?1.:off.w>.5?1.+m*how.z:off.w>-.1?1.-m:1.;vec3 p=position+off.xyz*g,n=normal;p.xz*=iB.z;
 p=vec3(p.x*iB.x+p.z*iB.y,p.y,p.z*iB.x-p.x*iB.y);n=vec3(n.x*iB.x+n.z*iB.y,n.y,n.z*iB.x-n.x*iB.y);
 float ph=dot(iA.xz,vec2(.0031,.0043)),b=aux.w*aux.w,gust=.5+.5*sin(dot(iA.xz,vec2(.0011,.0008))-wt*.9+sin(iA.z*.0009+wt*.21)*1.7),s=.45*gust+.3*sin(wt*.8+ph*3.)+.14*sin(wt*1.7+ph*5.);p.xz+=vec2(.8,.6)*(.3+s)*b*how.x;
 float f=sin(wt*2.1+aux.z+ph)*.6+sin(wt*4.3+aux.z*2.3+ph)*.4;p+=vec3(f*.3,f,f*.25)*aux.y*aux.y*how.y*(.35+.65*gust);
-w=iA.xyz+p*iA.w;float leaf=step(0.,aux.x);vec3 u=vec3(1.);if(leaf>.5)u=shade(iB.w,fract(iB.w*7.31));li=lightOn(n,w,abs(aux.x),leaf,sunV(w+sunD*how.w*iA.w*1.15+vec3(0.,6.,0.)))*u;q=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
+w=iA.xyz+p*iA.w;float leaf=step(0.,aux.x);vec3 u=vec3(1.);if(leaf>.5)u=shade(iB.w,fract(iB.w*7.31));li=lightOn(n,w,abs(aux.x),leaf,sunV(w+sunD*how.w*iA.w*1.15+vec3(0.,6.,0.)))*u;q=uv;
+#ifdef EDGE
+lf=leaf;
+#endif
+gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
 const CUT = `uniform sampler2D pic;uniform float dots;varying vec2 q;
 vec4 leafAt(float up){vec4 t=texture2D(pic,q);vec2 x=dFdx(q)*dots,y=dFdy(q)*dots;float l=max(0.,.5*log2(max(dot(x,x),dot(y,y))));vec3 c=t.rgb/max(t.a,.02);return vec4(c*c,t.a*(1.+l*up));}
 #ifdef SOFT
@@ -129,7 +136,16 @@ vec4 leafAt(float up){vec4 t=texture2D(pic,q);vec2 x=dFdx(q)*dots,y=dFdy(q)*dots
 #define CLIP(a) if(a<.45)discard;a=1.;
 #endif
 `;
-const FRAG = AIR + CUT + `varying vec3 li,w;void main(){vec4 c=leafAt(.27);float a=c.a;CLIP(a)gl_FragColor=vec4(done(c.rgb*li,w).rgb,a);}`;
+/** EDGE: a leafy card seen from its side would be a long streak, so it fades before it gets there (not bark, and not boughs and fronds, which lie flat). */
+const FRAG = AIR + CUT + `varying vec3 li,w;
+#ifdef EDGE
+varying float lf;
+#endif
+void main(){vec4 c=leafAt(.27);float a=c.a;
+#ifdef EDGE
+if(lf>.5)a*=smoothstep(.1,.34,abs(dot(normalize(cross(dFdx(w),dFdy(w))),normalize(cameraPosition-w))));
+#endif
+CLIP(a)gl_FragColor=vec4(done(c.rgb*li,w).rgb,a);}`;
 /** One tree's picture from one side, into the sheet of far trees: 8 sides across, the kinds down. How bright it is by itself and how open to the sky, in one; the light comes when it is drawn. */
 const SIDES = 8, SNAP_V = `attribute vec4 off,aux;attribute float iS;uniform vec4 how;uniform vec3 size;varying vec2 q;varying float ao;void main(){float g=off.w>1.1?1.:off.w>.5?1.+how.z:off.w>-.1?0.:1.,a=iS*${(TAU / SIDES).toFixed(6)};vec3 p=position+off.xyz*g;float c=cos(a),s=sin(a),x=p.x*c-p.z*s,z=p.x*s+p.z*c;q=uv;ao=abs(aux.x);
 gl_Position=vec4(((clamp(x/size.x,-.98,.98)*.5+.5+iS)/${SIDES}.)*2.-1.,((clamp(p.y/size.y,0.,1.)+size.z)/${ORDER.length}.)*2.-1.,-z/400.,1.);}`, SNAP_F = CUT + "varying float ao;void main(){vec4 c=leafAt(.12);if(c.a<.4)discard;gl_FragColor=vec4(sqrt(c.rgb*ao),1.);}";
@@ -154,7 +170,7 @@ export async function makeTrees(T, M, { A, world: W, dressed, rank, calm, rest }
     const img = await new Promise((ok, no) => { const m = new Image(), late = setTimeout(() => no(new Error("the plants' picture didn't come")), 15000); m.onload = () => { clearTimeout(late); ok(m); }; m.onerror = () => { clearTimeout(late); no(new Error("the plants' picture didn't come")); }; m.src = new URL("../art/hall/" + (rank ? "plants-s" : "plants") + ".webp?v=1", import.meta.url).href; }); await rest();
     const pic = new T.CanvasTexture(paintSheet(img, S)); Object.assign(pic, { premultiplyAlpha: true, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter, anisotropy: rank ? 1 : 4, needsUpdate: true }); ends.push(() => pic.dispose()); await rest();
     const far = new M.WebGLRenderTarget(SIDES * (rank ? 128 : 192), ORDER.length * (rank ? 256 : 384), { generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => far.dispose());
-    const U = { wt: val(0) }, soft = rank < 2, skin = (vs, fs, u, more = {}) => { const m = new T.ShaderMaterial({ uniforms: Object.assign(u, U, A), defines: soft ? { SOFT: 1 } : {}, vertexShader: vs, fragmentShader: fs, side: T.DoubleSide, ...more }); if (soft && !more.transparent) Object.assign(m, { alphaToCoverage: true, blending: 0 }); ends.push(() => m.dispose()); return m; };
+    const U = { wt: val(0) }, soft = rank < 2, skin = (vs, fs, u, more = {}, edge = false) => { const m = new T.ShaderMaterial({ uniforms: Object.assign(u, U, A), defines: { ...(soft ? { SOFT: 1 } : {}), ...(edge ? { EDGE: 1 } : {}) }, vertexShader: vs, fragmentShader: fs, side: T.DoubleSide, ...more }); if (soft && !more.transparent) Object.assign(m, { alphaToCoverage: true, blending: 0 }); ends.push(() => m.dispose()); return m; };
     /** A shape that is drawn n times: where and how in iA and iB, filled in while driving. */
     function many(name, at, index, mat, n) { const g = new T.BufferGeometry(); for (const [k, [a, w]] of Object.entries(at)) g.setAttribute(k, new T.Float32BufferAttribute(a, w)); g.setIndex(index); const a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.usage = b.usage = 35048; g.setAttribute("iA", a); g.setAttribute("iB", b); g.isInstancedBufferGeometry = true; g.instanceCount = 0; const x = new T.Mesh(g, mat); x.name = "trees " + name; x.frustumCulled = false; x.matrixAutoUpdate = false; x.visible = false; group.add(x); ends.push(() => g.dispose()); const q = { x, g, a, b, n: 0, most: n, tris: index.length / 3 }; meshes.push(q); return q; }
     const wear = (q) => ({ position: [q.P, 3], off: [q.O, 4], normal: [q.N, 3], uv: [q.U, 2], aux: [q.X, 4] }), show = (q) => { const n = Math.min(q.n, q.most); q.g.instanceCount = n; q.x.visible = n > 0; if (n) for (const a of [q.a, q.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }, put = (q, a, o, more) => { if (q.n >= q.most) return; const i = q.n++ * 4, x = q.a.array, y = q.b.array; for (let j = 0; j < 4; j++) { x[i + j] = a[o + j]; y[i + j] = a[o + 4 + j]; } if (more) { y[i] = a[o + 8]; y[i + 1] = more; } };
@@ -164,7 +180,7 @@ export async function makeTrees(T, M, { A, world: W, dressed, rank, calm, rest }
     const NUM = 10, sort = (list, kind) => { const l = list.map((q) => [tileOf(q[0], q[2]), q]); l.sort((a, b) => a[0].x - b[0].x || a[0].z - b[0].z); const D = new Float32Array(l.length * NUM); l.forEach(([t, q], i) => { D.set(q, i * NUM); const r = t.by[kind] || (t.by[kind] = [i, i]); r[1] = i + 1; }); return D; };
     const tufts = []; { const by = {}; for (const t of dressed.trees) { if (t.kind === "flower") { tufts.push([t.x, t.y - 1, t.z, t.h, 0, TUFTS.indexOf(["pink", "gold", "violet", "white"][Math.floor(own(t.z, t.x) * 3.999)]), 1, own(t.x, t.z)]); continue; } const K = KIND[t.kind]; if (!K) continue; const k = t.h / K.h, e = own(t.x, t.z), c = t.kind === "palm" ? 1 : 0.86 + 0.34 * own(t.z, t.x); (by[t.kind] = by[t.kind] || []).push([t.x, t.y, t.z, k, Math.cos(t.turn), Math.sin(t.turn), c, e, t.turn, K.w * k]); } for (const [k, l] of Object.entries(by)) kinds[k] = sort(l, k); } await rest();
     /* ---------- the shapes ---------- */
-    const shapes = {}, near = {}, mid = {}; for (const k of [...ORDER, "shrub"]) { if (!kinds[k]) continue; const K = KIND[k], q = MAKE[k](L), p = k === "shrub" ? q : plainer(q), n = kinds[k].length / NUM, u = () => ({ pic: val(pic), dots: val(S), how: val(new M.Vector4(K.sway, K.loose, K.grow, K.w * 0.8)) }); shapes[k] = p; mid[k] = many(k + " mid", wear(p), p.I, skin(VERT, FRAG, { ...u(), d01: val(new M.Vector2(-2, -1)) }), n); if (k !== "shrub" && HOW[rank].near) { const d = HOW[rank].near; near[k] = many(k, wear(q), q.I, skin(VERT, FRAG, { ...u(), d01: val(new M.Vector2(d * 0.5, d * 0.92)) }), Math.min(n, 400)); } await rest(); }
+    const shapes = {}, near = {}, mid = {}; for (const k of [...ORDER, "shrub"]) { if (!kinds[k]) continue; const K = KIND[k], leafy = k !== "pine" && k !== "palm", q = MAKE[k](L), p = k === "shrub" ? q : plainer(q), n = kinds[k].length / NUM, u = () => ({ pic: val(pic), dots: val(S), how: val(new M.Vector4(K.sway, K.loose, K.grow, K.w * 0.8)) }); shapes[k] = p; mid[k] = many(k + " mid", wear(p), p.I, skin(VERT, FRAG, { ...u(), d01: val(new M.Vector2(-2, -1)) }, {}, leafy), n); if (k !== "shrub" && HOW[rank].near) { const d = HOW[rank].near; near[k] = many(k, wear(q), q.I, skin(VERT, FRAG, { ...u(), d01: val(new M.Vector2(d * 0.5, d * 0.92)) }, {}, leafy), Math.min(n, 400)); } await rest(); }
     const farAll = ORDER.reduce((n, k) => n + (kinds[k] ? kinds[k].length / NUM : 0), 0), quad = { position: [[-1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0], 3], uv: [[0, 0, 1, 0, 1, 1, 0, 1], 2] }, sizes = ORDER.map((k) => new T.Vector3(KIND[k].w, k === "palm" ? 124 : 104, 0));
     const cards = many("far", quad, [0, 1, 2, 0, 2, 3], skin(FAR_V, FAR_F, { pic: val(far.texture), dots: val(far.width), sizes: val(sizes) }), Math.max(1, farAll));
     const feet = many("shade", { position: [[-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3] }, [0, 1, 2, 0, 2, 3], skin(FOOT_V, FOOT_F, { d01: val(new M.Vector2(HOW[rank].foot, HOW[rank].foot * 0.6)) }, { transparent: true, depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 205 }), 700); feet.x.renderOrder = 1;

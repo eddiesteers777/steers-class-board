@@ -9,11 +9,11 @@
 const HELD = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "drift", ShiftLeft: "drift", ShiftRight: "drift", KeyB: "back" };
 const TAPS = { KeyR: "put", KeyC: "camera", KeyH: "horn", KeyM: "map", KeyF: "photo", Escape: "pause", KeyP: "pause", Enter: "go" };
 export function makeKeys(on = {}) {
-    const down = new Set(), pad = { steer: 0, gas: 0, brake: 0, drift: false }, out = { steer: 0, gas: 0, brake: 0, drift: false, help: 0, top: 1 }; let live = false, rolling = false, was = 0;
+    const down = new Set(), tapped = new Set(), pad = { steer: 0, gas: 0, brake: 0, drift: false }, out = { steer: 0, gas: 0, brake: 0, drift: false, help: 0, top: 1 }; let live = false, rolling = false, was = 0;
     /** Somebody typing in a box, or on a button: Space and Enter are theirs. */
     const busy = (e) => { const t = e.target; return e.ctrlKey || e.metaKey || e.altKey || (t && t.closest && (t.closest("input,select,textarea,[contenteditable]") || ((e.code === "Space" || e.code === "Enter") && t.closest("button,a,[role=button],[role=switch]")))); };
-    const press = (e) => { if (!live || busy(e)) return; const h = HELD[e.code]; if (h) { e.preventDefault(); if (!down.has(h)) { down.add(h); if (h === "back" && on.tap) on.tap("back", true); } return; } const t = TAPS[e.code]; if (t && !e.repeat) { e.preventDefault(); if (on.tap) on.tap(t); } };
-    const lift = (e) => { const h = HELD[e.code]; if (h && down.delete(h) && h === "back" && on.tap) on.tap("back", false); }, all = () => { down.clear(); pad.steer = pad.gas = pad.brake = 0; pad.drift = false; if (on.tap) on.tap("back", false); };
+    const press = (e) => { if (!live || busy(e)) return; const h = HELD[e.code]; if (h) { e.preventDefault(); if (!down.has(h)) { down.add(h); tapped.add(h); if (h === "back" && on.tap) on.tap("back", true); } return; } const t = TAPS[e.code]; if (t && !e.repeat) { e.preventDefault(); if (on.tap) on.tap(t); } };
+    const lift = (e) => { const h = HELD[e.code]; if (h && down.delete(h) && h === "back" && on.tap) on.tap("back", false); }, all = () => { down.clear(); tapped.clear(); pad.steer = pad.gas = pad.brake = 0; pad.drift = false; if (on.tap) on.tap("back", false); };
     addEventListener("keydown", press); addEventListener("keyup", lift); addEventListener("blur", all);
     /** A controller, if there is one: the left stick or the cross, the triggers, A or a bumper to drift; Start pauses, Y puts back. */
     function stick() {
@@ -23,10 +23,11 @@ export function makeKeys(on = {}) {
     return {
         read(k, set) {
             if (!live) { out.steer = out.gas = out.brake = 0; out.drift = false; return out; } let g = null; if (there || ++looked > 60) { looked = 0; g = stick(); there = !!g; }
-            const h = (n) => (down.has(n) ? 1 : 0); let steer = h("left") - h("right") + pad.steer, gas = Math.max(h("up"), pad.gas), brake = Math.max(h("down"), pad.brake), drift = down.has("drift") || pad.drift; if (g) { steer += g.steer; gas = Math.max(gas, g.gas); brake = Math.max(brake, g.brake); drift = drift || g.drift; }
+            const h = (n) => (down.has(n) || tapped.has(n) ? 1 : 0);   // a tap shorter than a picture still counts once
+             let steer = h("left") - h("right") + pad.steer, gas = Math.max(h("up"), pad.gas), brake = Math.max(h("down"), pad.brake), drift = !!h("drift") || pad.drift; tapped.clear(); if (g) { steer += g.steer; gas = Math.max(gas, g.gas); brake = Math.max(brake, g.brake); drift = drift || g.drift; }
             if (gas > 0.1) rolling = true; if (brake > 0.1 && k.v < 60) rolling = false; if (set.auto && rolling && !brake) gas = 1;
             out.steer = steer < -1 ? -1 : steer > 1 ? 1 : steer; out.gas = brake > 0.1 ? 0 : gas; out.brake = brake; out.drift = drift; out.help = set.help ? 0.75 : 0; return out;
         },
-        touch(o) { for (const n in o) pad[n] = o[n]; }, roll(v) { rolling = !!v; }, let: all, on(v) { live = !!v; if (!v) all(); }, held: (n) => down.has(n), end() { removeEventListener("keydown", press); removeEventListener("keyup", lift); removeEventListener("blur", all); },
+        touch(o) { for (const n in o) pad[n] = o[n]; if (o.drift) tapped.add("drift"); }, roll(v) { rolling = !!v; }, let: all, on(v) { live = !!v; if (!v) all(); }, held: (n) => down.has(n), end() { removeEventListener("keydown", press); removeEventListener("keyup", lift); removeEventListener("blur", all); },
     };
 }
