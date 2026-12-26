@@ -1,0 +1,47 @@
+/* Anchor Board — Harbor Hoops (js/hoopsPlay.js, Dec 26 2026). The shared frame and the question screen are css/wick.css (.wickg, .wk...). */
+.hoopg.hoopg{--band:#5B2F4F;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 3.5v17M3.5 12h17M6 6c3.4 3.2 3.4 8.8 0 12M18 6c-3.4 3.2-3.4 8.8 0 12'/%3E%3C/svg%3E")}
+.hoopg{background:#050C1F;touch-action:none;user-select:none;-webkit-user-select:none}
+.hoopg .hpcv{position:absolute;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+.hoopg .hpic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hpbar{z-index:3}
+.hpbug{padding:0!important;gap:0!important;overflow:hidden;font-family:"Bricolage Grotesque",var(--ui),sans-serif}
+.hpbug>*{height:52px;display:grid;place-items:center;padding:0 14px}
+.hpbug .hpn{font-weight:700;font-size:1rem;max-width:9em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:52px}
+.hpbug .hpn.a{background:#B3263A;color:#fff}.hpbug .hpn.b{background:#1D4FB8;color:#fff}
+.hpbug b{font-size:1.8rem;font-weight:800;min-width:1.9em;font-variant-numeric:tabular-nums}
+.hpbug .hpinfo{font-style:normal;font-family:var(--ui,"Instrument Sans",sans-serif);font-weight:600;font-size:.9rem;color:var(--cr-soft,#5C646D);padding:0 12px;border-left:1px solid var(--ln);border-right:1px solid var(--ln)}
+.hpheat{gap:3px!important;font-weight:600}.hpheat .hpic{color:#C3C9D0}.hpheat .hpic.on{color:#E8590C;fill:#FFA94D}.hpheat span{margin-left:8px;font-size:1rem}
+.hpheat.hot{border-color:#FF9A3C;box-shadow:0 0 26px rgba(255,122,30,.55)}.hpheat.hot span{color:#C2410C;font-weight:700}
+.hoopg .wkside{gap:8px;padding-left:8px}
+.hpplay{appearance:none;border:0;background:var(--band);color:#fff;font:700 1rem var(--ui,"Instrument Sans",sans-serif);display:flex;align-items:center;gap:7px;height:44px;padding:0 16px 0 12px;border-radius:12px;margin-right:6px}
+.hoopg .hphint{position:absolute;left:50%;bottom:22px;translate:-50% 0;z-index:3;max-width:min(92vw,640px)}
+.hpcall{position:absolute;left:50%;top:20%;translate:-50% 0;z-index:3;text-align:center;pointer-events:none;opacity:0;display:grid;gap:2px}
+.hpcall b{font:800 clamp(2rem,5.2vw,4rem)/1 "Bricolage Grotesque",sans-serif;font-style:italic;letter-spacing:-.02em;color:#fff;text-shadow:0 3px 0 rgba(8,27,69,.85),0 10px 34px rgba(3,9,28,.75)}
+.hpcall span{font-weight:700;font-size:1.1rem;color:#DCE9F8;text-shadow:0 2px 10px rgba(3,9,28,.95)}
+.hpcall.green b{color:#7CF0A4}.hpcall.gold b{color:#FFD166}.hpcall.fire b{color:#FF9A3C;text-shadow:0 3px 0 #6b1d05,0 0 40px rgba(255,122,30,.8)}.hpcall.bad b{color:#C6D6EA}
+.hpcall.in{animation:hpcall 1.25s ease-out both}
+@keyframes hpcall{0%{opacity:0;scale:.6}12%{opacity:1;scale:1.08}20%{scale:1}78%{opacity:1}100%{opacity:0;translate:-50% -14px}}
+.hpmeter{position:absolute;left:0;top:0;width:110px;height:110px;pointer-events:none;z-index:2;opacity:0}
+.hptags{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.hpspot{appearance:none;position:absolute;left:0;top:0;pointer-events:auto;border:0;border-top:5px solid var(--c);background:#fff;color:#1D2126;box-shadow:0 6px 22px rgba(3,9,28,.45);border-radius:12px;padding:8px 14px 9px;display:grid;gap:1px;text-align:center;font-family:var(--ui,"Instrument Sans",sans-serif);transform-origin:50% 100%}
+.hpspot b{font:700 1.12rem "Bricolage Grotesque",sans-serif}.hpspot span{font-size:.85rem;color:#5C646D}.hpspot.near{background:var(--band);color:#fff}.hpspot.near span{color:rgba(255,255,255,.9)}
+.hpask,.hpmenu{position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:5;width:min(92vw,430px);box-sizing:border-box;padding:22px 24px 24px;display:grid;gap:12px;justify-items:stretch;text-align:center}
+.hpask{background:#fff;color:#1D2126;border-radius:16px;border-top:10px solid var(--band);box-shadow:0 18px 60px rgba(3,9,28,.55);animation:hpin .22s ease-out}
+.hpask>b{font:800 1.6rem/1.15 "Bricolage Grotesque",sans-serif}.hpask>span{color:#5C646D}.hpask>span.big{font:800 2.4rem/1 "Bricolage Grotesque",sans-serif;color:#1D2126}
+.hpask .pbtn{border-radius:10px;min-height:48px;font-weight:700}.hpask .pbtn.go{background:var(--band);color:#fff}.hpask .pbtn.ghost{background:#fff;color:#1D2126;border:1px solid #DFE2E5}
+.hpask dl{margin:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.hpask dl div{border:1px solid #DFE2E5;border-radius:10px;padding:8px 6px}.hpask dt{font-size:.82rem;color:#5C646D}.hpask dd{margin:0;font:700 1.35rem "Bricolage Grotesque",sans-serif}
+.hprow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hpmenu,.hpask{max-height:calc(100% - 16px);overflow:auto}.hpmenu{width:min(94vw,560px);text-align:left}.hpmenu h2{margin:0;font:800 1.5rem "Bricolage Grotesque",sans-serif}
+.hpways{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hpway{appearance:none;text-align:left;border:1px solid #DFE2E5;border-left:6px solid var(--c);background:#fff;color:#1D2126;border-radius:12px;padding:12px 14px;display:grid;gap:2px;font-family:inherit;min-height:64px}.hpway b{font:700 1.15rem "Bricolage Grotesque",sans-serif}.hpway span{font-size:.92rem;color:#5C646D}.hpway:hover,.hpway:focus-visible{background:#F4F5F7}
+.hplad{margin:0}.hphow{margin:0;padding-left:1.1em;color:#5C646D;font-size:.95rem;display:grid;gap:3px}.hpmenu .pbtn.ghost{background:#fff;color:#1D2126;border:1px solid #DFE2E5;justify-self:start}
+@keyframes hpin{from{opacity:0;scale:.94}}
+.hppad{position:absolute;inset:auto 0 0 0;height:210px;pointer-events:none;z-index:3}
+.hpstick{position:absolute;left:22px;bottom:24px;width:132px;height:132px;border-radius:50%;background:rgba(8,27,69,.45);border:2px solid rgba(185,211,238,.45);pointer-events:auto;touch-action:none;display:grid;place-items:center}.hpstick i{width:58px;height:58px;border-radius:50%;background:rgba(244,247,251,.85)}
+.hpbtns{position:absolute;right:16px;bottom:18px;width:230px;height:190px}
+.hpb{appearance:none;position:absolute;width:74px;height:74px;border-radius:50%;border:2px solid rgba(185,211,238,.5);background:rgba(8,27,69,.72);color:#F4F7FB;display:grid;place-content:center;justify-items:center;gap:1px;font:600 .7rem var(--ui,"Instrument Sans",sans-serif);pointer-events:auto;touch-action:none;padding:0}
+.hpb.shoot{width:96px;height:96px;right:0;bottom:0;background:#F2B33D;color:#081B45;border-color:#FFD98A;font-size:.85rem}.hpb.shoot .hpic{width:32px;height:32px}.hpb.move{right:106px;bottom:4px}.hpb.spin{right:88px;bottom:84px}.hpb.pass{right:6px;bottom:106px}.hpb.dn{scale:.92;filter:brightness(1.25)}
+.hoopg.touch .hphint{bottom:218px}
+.hoopg.open :is(.hptags,.hpmeter,.hpcall,.hphint,.hppad){visibility:hidden}
+.hoopg.slim .hpbug{order:-1;flex:1 1 100%;justify-content:center}.hoopg.slim .hpbug .hpn{flex:1;text-align:center}.hoopg.slim .hpcall{top:26%}
+.hoopg.low .hpbug>*{height:42px;line-height:42px}.hoopg.low .hpcall{top:16%}
+@media (prefers-reduced-motion:reduce){.hpcall.in{animation:hpfade 1.25s linear both}@keyframes hpfade{0%,80%{opacity:1}100%{opacity:0}}.hpask{animation:none}}
