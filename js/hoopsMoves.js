@@ -4,6 +4,7 @@
    pose(name, seconds or 0..1, { left, u }) -> Float32Array   mix(a, b, u) -> a new pose   clip(name) -> { n, secs, v, root }
 ========================================== */
 import { MOVES } from "./hoopsMoves.data.js?v=1";
+import { clamp, add, sub, mul, dot, cross, unit, len, at } from "./shape3d.js?v=2";
 export const N = 57, FPS = 30;
 const ready = {};
 export function clip(k) {
@@ -20,3 +21,18 @@ export function rootAt(k, u, left = false) { const c = clip(k), x = Math.max(0, 
 export function mix(a, b, u, from = 0, to = N) { const o = new Float32Array(a); if (u <= 0) return o; for (let i = from; i < to; i++) o[i] = a[i] + (b[i] - a[i]) * u; for (let d = Math.max(3, from); d < to; d += 3) { const l = Math.hypot(o[d], o[d + 1], o[d + 2]); if (l > 1e-4) { o[d] /= l; o[d + 1] /= l; o[d + 2] /= l; } else { o[d] = b[d]; o[d + 1] = b[d + 1]; o[d + 2] = b[d + 2]; } } return o; }
 /** Only an arm (or both): "l", "r". */
 export const ARM = { l: [21, 30], r: [30, 39] };
+
+/** The player's bones, 60 units to a meter. */
+export const SIZE = { spine: 34, neck: 4, head: 12.6, shX: 14.6, shY: -4.4, upper: 19, fore: 17, hipX: 6.6, hipY: -3, thigh: 30, shin: 28, sole: 4.6 };
+/* ---------- the skeleton a pose stands for ---------- */
+const D = (P, i) => [P[3 + i * 3], P[4 + i * 3], P[5 + i * 3]];
+const frame = (up, fwd) => { const Y = unit(up); let Z = sub(fwd, mul(Y, dot(fwd, Y))); Z = unit(Z); return [cross(Y, Z), Y, Z]; };
+/** Turn frame F the shortest way so its up is Y. */
+function bent(F, Y) { const a = F[1], c = clamp(dot(a, Y), -1, 1), x = cross(a, Y), s2 = dot(x, x); if (s2 < 1e-8) return c > 0 ? F : [mul(F[0], -1), Y, F[2]]; const k = (1 - c) / s2; return F.map((v) => add(add(mul(v, c), cross(x, v)), mul(x, dot(x, v) * k))); }
+/** -> [place, frame] of: pelvis, chest, head, left upper arm, forearm, hand, right the same, left thigh, shin, foot, right the same. */
+export function skeleton(P) {
+    const S = SIZE, R = frame(D(P, 0), D(P, 1)), C = frame(D(P, 2), D(P, 3)), N = frame(D(P, 4), D(P, 5)), pelvis = [P[0], P[1], P[2]], chest = add(add(pelvis, mul(R[1], S.spine * 0.42)), mul(C[1], S.spine * 0.58)), head = add(add(chest, mul(C[1], S.neck)), mul(N[1], S.head)), out = [[pelvis, R], [chest, C], [head, N]];
+    for (const [i, sx] of [[6, 1], [9, -1]]) { const u = unit(D(P, i)), f = unit(D(P, i + 1)), h = unit(D(P, i + 2)), sh = at(chest, C, sx * S.shX, S.shY, -0.3); let Z = sub(f, mul(u, dot(f, u))); const b = Math.hypot(...Z), keep = sub(C[2], mul(u, dot(C[2], u))); Z = add(mul(Z, 1.6), mul(keep, 0.35 * (1 - Math.min(1, b)))); const U = frame(mul(u, -1), len(Z) < 1e-3 ? C[2] : Z), W = bent(U, mul(f, -1)), el = add(sh, mul(u, S.upper)), wr = add(el, mul(f, S.fore)); out.push([sh, U], [el, W], [wr, bent(W, mul(h, -1))]); }
+    for (const [i, sx] of [[12, 1], [15, -1]]) { const t = unit(D(P, i)), s = unit(D(P, i + 1)), f = unit(D(P, i + 2)), hp = at(pelvis, R, sx * S.hipX, S.hipY, 0), side = add(mul(t, 1), mul(s, -1)); let Z = sub(side, mul(t, dot(side, t))); Z = add(mul(Z, 2), mul(R[2], 0.5)); const Tn = frame(mul(t, -1), Z), kn = add(hp, mul(t, S.thigh)), L = bent(Tn, mul(s, -1)), an = add(kn, mul(s, S.shin)), y = unit(add([0, 1, 0], mul(L[1], 0.15))); let X = cross(y, f); X = unit(X); out.push([hp, Tn], [kn, L], [an, [X, cross(f, X), f]]); }
+    return out;
+}

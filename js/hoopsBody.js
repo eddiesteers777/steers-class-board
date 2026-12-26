@@ -8,28 +8,16 @@
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
 import * as G from "./shape3d.js?v=2";
-import { makeKid, makeCache, bones, KINDS, eyeArt, mouthArt } from "./kid3d.js?v=5";
-const { smooth, clamp, add, sub, mul, dot, cross, unit, at, WORLD, turned, frameOf, rgb } = G;
+import { makeKid, makeCache, KINDS, eyeArt, mouthArt } from "./kid3d.js?v=5";
+import { skeleton } from "./hoopsMoves.js?v=1";
+const { smooth, clamp, unit, at, turned, frameOf, rgb } = G;
 
-export const SIZE = { spine: 34, neck: 4, head: 12.6, shX: 14.6, shY: -4.4, upper: 19, fore: 17, hipX: 6.6, hipY: -3, thigh: 30, shin: 28, sole: 4.6 };
 const JOINTS = 20, CORE = ["pelvis", "chest", "head", "lArm", "lFore", "lHand", "rArm", "rFore", "rHand", "lThigh", "lShin", "lFoot", "rThigh", "rShin", "rFoot"], NO = Object.fromEntries(CORE.map((k, i) => [k, i]));
 /* how much each joint's part is stretched: across, along, front to back */
 const GROW = { pelvis: [1.24, 1.6, 1.16], chest: [1.3, 1.6, 1.2], head: [0.72, 0.72, 0.72], lArm: [1.22, 1.7, 1.22], lFore: [1.16, 1.67, 1.16], lHand: [1.24, 1.3, 1.24], rArm: [1.22, 1.7, 1.22], rFore: [1.16, 1.67, 1.16], rHand: [1.24, 1.3, 1.24], lThigh: [1.2, 1.9, 1.2], lShin: [1.16, 1.82, 1.16], lFoot: [1.12, 1.12, 1.2], rThigh: [1.2, 1.9, 1.2], rShin: [1.16, 1.82, 1.16], rFoot: [1.12, 1.12, 1.2] };
 const STAND = Object.assign({}, Buddy.REST, { lSh: [0, 0, 14], rSh: [0, 0, -14], lEl: [0, 0, 0], rEl: [0, 0, 0], blink: 0, mouth: -1, eyes: -1, brow: 0, worried: 0 });
 const inBind = (b) => [[b.pelvis, b.R], [b.chest, b.S], [b.head, b.N], [b.l.sh, b.l.U], [b.l.el, b.l.W], [b.l.wr, b.l.W], [b.r.sh, b.r.U], [b.r.el, b.r.W], [b.r.wr, b.r.W], [b.l.hp, b.l.T], [b.l.kn, b.l.L], [b.l.an, b.l.F], [b.r.hp, b.r.T], [b.r.kn, b.r.L], [b.r.an, b.r.F]];
 const srgb = (c) => Math.round(255 * Math.pow(clamp(c, 0, 1), 1 / 2.2));
-
-/* ---------- the skeleton a pose stands for: 57 numbers, js/hoopsMoves.js ---------- */
-const D = (P, i) => [P[3 + i * 3], P[4 + i * 3], P[5 + i * 3]];
-const frame = (up, fwd) => { const Y = unit(up); let Z = sub(fwd, mul(Y, dot(fwd, Y))); Z = unit(Z); return [cross(Y, Z), Y, Z]; };
-/** Turn frame F the shortest way so its up is Y. */
-function bent(F, Y) { const a = F[1], c = clamp(dot(a, Y), -1, 1), x = cross(a, Y), s2 = dot(x, x); if (s2 < 1e-8) return c > 0 ? F : [mul(F[0], -1), Y, F[2]]; const k = (1 - c) / s2; return F.map((v) => add(add(mul(v, c), cross(x, v)), mul(x, dot(x, v) * k))); }
-export function skeleton(P) {
-    const S = SIZE, R = frame(D(P, 0), D(P, 1)), C = frame(D(P, 2), D(P, 3)), N = frame(D(P, 4), D(P, 5)), pelvis = [P[0], P[1], P[2]], chest = add(add(pelvis, mul(R[1], S.spine * 0.42)), mul(C[1], S.spine * 0.58)), head = add(add(chest, mul(C[1], S.neck)), mul(N[1], S.head)), out = [[pelvis, R], [chest, C], [head, N]];
-    for (const [i, sx] of [[6, 1], [9, -1]]) { const u = unit(D(P, i)), f = unit(D(P, i + 1)), h = unit(D(P, i + 2)), sh = at(chest, C, sx * S.shX, S.shY, -0.3); let Z = sub(f, mul(u, dot(f, u))); const b = Math.hypot(...Z), keep = sub(C[2], mul(u, dot(C[2], u))); Z = add(mul(Z, 1.6), mul(keep, 0.35 * (1 - Math.min(1, b)))); const U = frame(mul(u, -1), G.len(Z) < 1e-3 ? C[2] : Z), W = bent(U, mul(f, -1)), el = add(sh, mul(u, S.upper)), wr = add(el, mul(f, S.fore)); out.push([sh, U], [el, W], [wr, bent(W, mul(h, -1))]); }
-    for (const [i, sx] of [[12, 1], [15, -1]]) { const t = unit(D(P, i)), s = unit(D(P, i + 1)), f = unit(D(P, i + 2)), hp = at(pelvis, R, sx * S.hipX, S.hipY, 0), side = add(mul(t, 1), mul(s, -1)); let Z = sub(side, mul(t, dot(side, t))); Z = add(mul(Z, 2), mul(R[2], 0.5)); const Tn = frame(mul(t, -1), Z), kn = add(hp, mul(t, S.thigh)), L = bent(Tn, mul(s, -1)), an = add(kn, mul(s, S.shin)), F0 = [0, 0, 0], y = unit(add([0, 1, 0], mul(L[1], 0.15))); void F0; let X = cross(y, f); X = unit(X); out.push([hp, Tn], [kn, L], [an, [X, cross(f, X), f]]); }
-    return out;
-}
 
 /* ---------- one small picture per character: the shirt on top, then eyes and mouths (as js/crowd3d.js) ---------- */
 const PIC = 256, CELL = 64, cellAt = (i) => [(i % 4) * CELL, PIC / 2 + Math.floor(i / 4) * CELL];

@@ -33,7 +33,7 @@ function loop(f, a, b, least, most, o = {}) {
 /** One move, from frame a to b, turned the way they face at frame `at` (or the way the hips travel by then). root: where the hips go and how far they have turned, kept apart from the pose. */
 function once(f, a, b, o = {}) {
     const W = world(f); b = Math.min(b, W.length - 1); const w0 = W[a], way = o.way ? Math.atan2(W[o.way[1]].root[0] - W[o.way[0]].root[0], W[o.way[1]].root[2] - W[o.way[0]].root[2]) : W[o.at == null ? a : o.at].face, R = [], P = []; let turn = 0, was = w0.face; const t0 = ang(w0.face - way);
-    for (let q = a; q <= b; q++) { const w = W[q]; turn += ang(w.face - was); was = w.face; const yaw = o.spin ? way + turn + t0 * 0 : way, p = rotY([w.root[0] - w0.root[0], 0, w.root[2] - w0.root[2]], -way); P.push(flat(w, yaw, [w.root[0], w.root[2]])); R.push([Math.round(p[0]), Math.round(p[2]), Math.round((o.spin ? turn : 0) * 100) / 100]); }
+    for (let q = a; q <= b; q++) { const w = W[q]; turn += ang(w.face - was); was = w.face; const yaw = o.spin ? w.face : way, p = rotY([w.root[0] - w0.root[0], 0, w.root[2] - w0.root[2]], -way); P.push(flat(w, yaw, [w.root[0], w.root[2]])); R.push([Math.round(p[0]), Math.round(p[2]), Math.round((o.spin ? t0 + turn : 0) * 100) / 100]); }
     return { P: smooth(P, false), root: R };
 }
 const CLIPS = {
