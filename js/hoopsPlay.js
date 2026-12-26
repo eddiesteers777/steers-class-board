@@ -4,6 +4,7 @@
    They walk out of the tunnel into the stadium as their own character, shoot around, and step onto a spot to play: one on one, two on two, three on three, or the three point contest.
    The math is where basketball stops anyway: before each play, and at each rack. Right: your ball and more heat, and three right in a row sets you on fire. A miss shows the answer, the other
    side starts with the ball, and nothing is taken away; they may answer the next one to win the ball instead.
+   Once or twice a game that stop is a time out, and the question is made from their own shots and points (js/statMath.js, numbers and timeOut in js/hoopsRules.js). It takes the place of a class question, so the game stops no more often.
 
    The game: js/hoopsCore.js. The picture: js/hoopsScene.js, or js/hoopsSoft.js where there is no graphics chip to use (js/hoopsFlat.js if even its pictures can't be had). What is kept: js/hoopsRules.js. The question screen, the few saves and the rest: js/soloGame.js, as in every other game here.
    mountHoops(U, m) -> { el, state(), view(m), stop() }     U and m: js/soloPage.js
@@ -16,6 +17,7 @@ import { openFlat } from "./hoopsFlat.js?v=3";
 import { soloGame, lineIcon } from "./soloGame.js?v=8";
 import * as Buddy from "./buddy.js?v=2";
 import { calm } from "./playKit.js?v=4";
+import * as Stat from "./statMath.js?v=1";
 
 const HOME = "#B3263A", AWAY = "#1D4FB8", clamp = (v, a, b) => Math.min(b, Math.max(a, v)), first = (s) => String(s || "You").split(" ")[0];
 const IC = {
@@ -37,13 +39,13 @@ export function chip(make = () => document.createElement("canvas").getContext("w
 }
 export function mountHoops(U, m0) {
     const { el, btn } = U, root = el("div", "wickg hoopg"), over = el("div", "hpover"), bar = el("div", "wkbar hpbar"), bug = el("div", "wkglass hpbug"), left = el("div", "wkglass hpheat"), side = el("div", "wkglass wkside"), hint = el("div", "wkhint hphint"), call = el("div", "hpcall"), meter = el("canvas", "hpmeter"), pad = el("div", "hppad"), menu = el("section", "wkglass hpmenu"), tags = el("div", "hptags"), askB = el("div", "hpask");
-    let S = null, game = null, G = null, dead = false, raf = 0, last = 0, way = "walk", hype = 0.3, view = { cam: "walk", yaw: Math.PI, pitch: 0.17 }, I = {}, keys = new Set(), once = {}, stick = null, rival = 0, pend = null, touch = matchMedia("(pointer: coarse)").matches, near = null, contest = null, hintT = 0, tut = +U.store.get("hoopstut") || 0, lastRight = null, ended = null, dragId = null, over3 = 0, way_ = { x: 0, z: 0 }, cv = null, ribbon = ["HARBOR HOOPS", "#7FAEDD"], drawn = 0;
-    const m = () => G.m, st = () => G.S, sound = makeSound(() => U.store.get("mute") !== "1" && !(U.ST.room && U.ST.room.snd === false)), quiet = calm(), look = () => U.myLook(m()) || Buddy.seedLook("you"), me = () => game && game.me, race = !!U.race;
+    let S = null, game = null, G = null, dead = false, raf = 0, last = 0, way = "walk", hype = 0.3, view = { cam: "walk", yaw: Math.PI, pitch: 0.17 }, I = {}, keys = new Set(), once = {}, stick = null, rival = 0, pend = null, touch = matchMedia("(pointer: coarse)").matches, near = null, contest = null, hintT = 0, tut = +U.store.get("hoopstut") || 0, lastRight = null, ended = null, dragId = null, over3 = 0, way_ = { x: 0, z: 0 }, cv = null, ribbon = ["HARBOR HOOPS", "#7FAEDD"], drawn = 0, outs = 0;
+    const tell_ = Stat.teller(U), m = () => G.m, st = () => G.S, sound = makeSound(() => U.store.get("mute") !== "1" && !(U.ST.room && U.ST.room.snd === false)), quiet = calm(), look = () => U.myLook(m()) || Buddy.seedLook("you"), me = () => game && game.me, race = !!U.race;
     cv = canvas(); hint.setAttribute("role", "status"); call.setAttribute("aria-live", "polite"); meter.width = 220; meter.height = 220; menu.hidden = true; askB.hidden = true; hint.hidden = true; tags.setAttribute("aria-hidden", "true");
     root.append(cv, tags, meter, over, bar, call, hint, pad, askB, menu);
 
     G = soloGame(U, m0, {
-        key: "hoops", rules: R, root, words: { loading: "Opening the arena…", back: () => (lastRight === false ? "Play on, their ball" : "Back to the court"), backTip: "Back to the court", right: () => "Right!", streak: (n) => n + " in a row", lost: "Keep playing. Your game is safe on this Chromebook.", over: "Time!", overSub: "Adding up everyone's points…" },
+        key: "hoops", rules: R, root, own: Stat, words: { loading: "Opening the arena…", back: () => (lastRight === false ? "Play on, their ball" : "Back to the court"), backTip: "Back to the court", right: () => "Right!", streak: (n) => n + " in a row", lost: "Keep playing. Your game is safe on this Chromebook.", over: "Time!", overSub: "Adding up everyone's points…" },
         flush() {}, reset() { toWalk(); }, opened() { keys.clear(); if (game && game.me) game.me.held = false; paint(); }, closed() { last = 0; paint(); try { cv.focus({ preventScroll: true }); } catch (e) { /* ok */ } resume(); },
         answered(r) { lastRight = !!r.ok; if (r.ok) { sound.play("cheer", 0.5); setTimeout(() => { if (G.asking) G.close(); }, 0); } }, finish() { sound.play("horn"); }, paint, heard() {},
     }); root.append(G.cover);
@@ -87,17 +89,18 @@ export function mountHoops(U, m0) {
 
     /* ---------- a game ---------- */
     function begin(k) {
-        if (!S || G.over) return; way = k; ended = null; rival = Math.min(st().lv, R.RIVALS.length - 1); near = null; const riv = R.RIVALS[rival], you = { nm: first(m().nm), lk: suit(look(), 0), no: 1, skill: 0.6 }; tell(""); tags.replaceChildren(); sound.play("whistle");
+        if (!S || G.over) return; way = k; ended = null; outs = 0; rival = Math.min(st().lv, R.RIVALS.length - 1); near = null; const riv = R.RIVALS[rival], you = { nm: first(m().nm), lk: suit(look(), 0), no: 1, skill: 0.6 }; tell(""); tags.replaceChildren(); sound.play("whistle");
         if (k === "racks") { const g = makeGame({ mode: "racks", seed: Date.now() & 0xffff, walls: WALLS, teams: [[you], []] }); contest = { i: 0, in: 0 }; view = { cam: "racks" }; g.rack(0, false); cast(g); g.state = "check"; led("THREE POINT CONTEST", "#F2B33D"); board(); ask("Rack 1 of 5"); return; }
         const n = { one: 1, two: 2, full: 3 }[k], g = makeGame({ mode: k, seed: Date.now() & 0xffff, walls: WALLS, teams: [[you, ...R.MATES.slice(0, n - 1).map((x, i) => ({ nm: x, no: [12, 5][i], lk: kidLook(x, 0), skill: 0.6 }))], [{ nm: riv.nm, no: [3, 8, 21, 10, 33, 99][rival], lk: kidLook(riv.nm, 1), skill: riv.skill }, ...["Coral", "Dune"].slice(0, n - 1).map((x, i) => ({ nm: x, no: [24, 6][i], lk: kidLook(x, 1), skill: Math.max(0.25, riv.skill - 0.1) }))]] });
         view = { cam: "play" }; g.check(0); g.take(); g.state = "check"; cast(g); led(first(m().nm).toUpperCase().slice(0, 12) + "  VS  " + riv.nm.toUpperCase(), "#F2B33D"); board(); shout(k === "full" ? "3 on 3" : k === "two" ? "2 on 2" : "You vs " + riv.nm, riv.say); ask("Answer for the first ball");
     }
     /** The game stops for a question: a card with one button, then the whole-screen question with the whiteboard. */
-    function ask(t) { pend = { t }; setTimeout(() => { if (dead || !pend || way === "walk" || G.over) return; askB.replaceChildren(el("b", null, t), el("span", null, "Right: your ball, and more heat"), (() => { const b = btn("pbtn go", "Check ball", () => { askB.hidden = true; lastRight = null; G.open(); }); setTimeout(() => { try { b.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, 40); return b; })()); askB.hidden = false; tell("", 0); keys.clear(); paint(); }, game && game.t < 0.5 ? 900 : 350); }
+    function ask(t) {
+        const own = tell_.plan && R.timeOut(way, game.score, outs, contest ? contest.i : 0) ? tell_.next(R.numbers(game, way, contest ? 5 - contest.i : 0)) : null; if (own) { outs++; t = "Time out"; } pend = { t, own }; setTimeout(() => { if (dead || !pend || way === "walk" || G.over) return; askB.replaceChildren(el("b", null, t), ...(own ? [el("span", "hpown", "This one is about your own game")] : []), el("span", null, way === "racks" ? "Right: a gold rack, and more heat" : "Right: your ball, and more heat"), (() => { const b = btn("pbtn go", "Check ball", () => { askB.hidden = true; lastRight = null; const q = pend && pend.own; if (q) G.openOwn(q); else G.open(); }); setTimeout(() => { try { b.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, 40); return b; })()); askB.hidden = false; tell("", 0); keys.clear(); paint(); }, game && game.t < 0.5 ? 900 : 350); }
     function resume() {   // the question is done
-        if (!pend || !game || way === "walk") return; const ok = lastRight, first_ = lastRight == null; if (first_) { askB.hidden = false; return; } pend = null; askB.hidden = true;
-        if (way === "racks") { game.rack(contest.i, ok); if (ok) { game.heat(0, 1); shout("Gold rack", "Every ball counts double", "gold"); } else tell(KEYS.shoot(), 5); return; }
-        if (ok) { const f = game.fire[0]; game.heat(0, 1); game.check(0); if (game.fire[0] > f) flames(); else shout("Your ball", game.heatOf[0] === 2 ? "One more right answer and you're on fire" : "", ""); } else { game.check(1); shout("Their ball", "Play defense", ""); }
+        if (!pend || !game || way === "walk") return; const ok = lastRight, first_ = lastRight == null; if (first_) { askB.hidden = false; return; } const said = ok && pend.own && pend.own.cry ? pend.own.cry + pend.own.a : ""; pend = null; askB.hidden = true;
+        if (way === "racks") { game.rack(contest.i, ok); if (ok) { game.heat(0, 1); shout("Gold rack", said || "Every ball counts double", "gold"); } else tell(KEYS.shoot(), 5); return; }
+        if (ok) { const f = game.fire[0]; game.heat(0, 1); game.check(0); if (game.fire[0] > f) flames(); else shout("Your ball", said || (game.heatOf[0] === 2 ? "One more right answer and you're on fire" : ""), ""); } else { game.check(1); shout("Their ball", "Play defense", ""); }
         if (tut < 6) { tell(!ok ? (touch ? "Stay in front of them. Steal or Jump." : "Stay in front of them. E steals, Space jumps.") + (tut > 2 ? " Meet a dunk at the rim to block it." : "") : tut < 3 ? KEYS.shoot() + ". " + KEYS.run() + "." : tut % 2 ? "Guarded? " + (touch ? "Pull the stick back and tap Step back." : "Hold S or the down arrow and tap E to step back.") : (touch ? "Let go of the stick and tap Hesitate" : "Let go of the keys and tap E") + " to freeze them. Then run.", 7); tut++; U.store.set("hoopstut", String(tut)); }
     }
     function flames() { shout("On fire!", "Three right in a row", "fire"); sound.play("fire"); S.hit(0.7); led("ON FIRE", "#FF8A3C"); hype = 1; }
@@ -191,7 +194,7 @@ export function mountHoops(U, m0) {
         if (has === "chip" && m_.k !== "flat" && !(m_.k === "lite" && Date.now() - m_.at < SOON)) { try { const [n, c] = await build(m_.k === "lite"); if (!dead) take(n, c); else n.end(); } catch (e) { console.warn("The arena didn't open:", e); if (!dead) mem.set(m_.k === "lite" ? "flat" : "lite", 3); } }
         if (dead) return; if (!S) await light(); if (dead) return; root.classList.remove("shut"); ro.observe(root); fit(); toWalk(false); if (race) begin("one"); G.ready(); raf = requestAnimationFrame(loop); cv.focus({ preventScroll: true });
     }
-    root.bench = { peek: () => ({ game, S, way, view, G }), keys, go(ok) { lastRight = ok; resume(); }, tap(k) { once[k] = true; }, run(secs) { for (let i = 0; i < secs * 60; i++) { step(1 / 60); if (i % 12 === 11) S.follow(game, 0.2, view); } show(1 / 60, true); paint(); } };   // for the checks in tools/arena
+    root.bench = { peek: () => ({ game, S, way, view, G, pend }), keys, begin, go(ok) { lastRight = ok; resume(); }, tap(k) { once[k] = true; }, run(secs) { for (let i = 0; i < secs * 60; i++) { step(1 / 60); if (i % 12 === 11) S.follow(game, 0.2, view); } show(1 / 60, true); paint(); } };   // for the checks in tools/arena
     open();
     return { el: root, state: () => G, view(v) { G.view(v); }, stop() { if (dead) return; dead = true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener("keydown", down); document.removeEventListener("keyup", up); window.removeEventListener("blur", blur); clearTimeout(shout.t); sound.stop(); G.stop(); if (busy3d) busy3d.off = true; if (S) S.end(); }, peek: () => ({ game, S, way, view }) };
 }

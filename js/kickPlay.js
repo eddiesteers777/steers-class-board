@@ -2,6 +2,7 @@
    Anchor Board — Harbor Kickoff on a student's Chromebook (Dec 26 2026). Eddie: "I want the mechanics to feel like a real video game. But the biggest thing is to make sure that it can be loaded by a student."
    It opens on a kickabout with a menu: 5 v 5, 11 v 11 or a penalty shootout. The math is where soccer stops anyway: a kickoff, a corner, half time. Right: your ball and more form, and three right in
    a row sets you on fire. A miss shows the answer, the other side has the ball, and nothing is taken away. Between those, the match plays on.
+   At half time, and once more late on, the question is made from their own team's passes, shots and goals (js/statMath.js, numbers and statTime in js/kickRules.js). It takes the place of a class question, so the match stops no more often.
 
    The match: js/kickCore.js. The picture: js/kickScene.js, or js/kickSoft.js with no graphics chip. What is kept: js/kickRules.js. The question screen, the few saves and the rest: js/soloGame.js, as in every other game here.
    The frame, the card, the menu, the stick and the way it opens are Harbor Hoops' (js/hoopsPlay.js, css/hoops.css); css/kick.css adds only what differs.
@@ -13,6 +14,7 @@ import { makeSound } from "./kickSound.js?v=1";
 import { soloGame, lineIcon } from "./soloGame.js?v=8";
 import * as Buddy from "./buddy.js?v=2";
 import { calm } from "./playKit.js?v=4";
+import * as Stat from "./statMath.js?v=1";
 
 const first = (s) => String(s || "You").split(" ")[0], clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const IC = {
@@ -46,14 +48,14 @@ const PIC = "ab-kick-picture";
 
 export function mountKick(U, m0) {
     const { el, btn } = U, root = el("div", "wickg hoopg kickg"), bar = el("div", "wkbar hpbar"), bug = el("div", "wkglass hpbug"), left = el("div", "wkglass hpheat"), side = el("div", "wkglass wkside"), hint = el("div", "wkhint hphint"), call = el("div", "hpcall"), foot = el("div", "kkfoot"), offs = el("div", "kkoff"), offLine = el("i"), offTag = el("b"), who = el("b", "kkwho"), power = el("div", "kkpower"), fill = el("i"), radar = el("canvas", "kkradar"), pad = el("div", "hppad"), menu = el("section", "wkglass hpmenu"), askB = el("div", "hpask"), stop = el("section", "kkstop");
-    let S = null, game = null, G = null, dead = false, held = false, raf = 0, last = 0, way = "walk", hype = 0.3, offHint = false, keys = new Set(), tapped = new Set(), stick = null, rival = 0, pend = null, asked = false, touch = matchMedia("(pointer: coarse)").matches, hintT = 0, hintWait = 0, lastRight = null, ended = null, over3 = 0, cv = null, drawn = 0, mineShot = false, myGoals = 0, endT = 0, has = null;
-    const view = { cam: "walk", hype: 0.3 }, st = () => G.S, sound = makeSound(() => U.store.get("mute") !== "1" && !(U.ST.room && U.ST.room.snd === false)), quiet = calm(), look = () => U.myLook(G.m) || Buddy.seedLook("you"), race = !!U.race;
+    let S = null, game = null, G = null, dead = false, held = false, raf = 0, last = 0, way = "walk", hype = 0.3, offHint = false, keys = new Set(), tapped = new Set(), stick = null, rival = 0, pend = null, asked = false, touch = matchMedia("(pointer: coarse)").matches, hintT = 0, hintWait = 0, lastRight = null, ended = null, over3 = 0, cv = null, drawn = 0, mineShot = false, myGoals = 0, endT = 0, has = null, outs = 0, outAt = 0;
+    const tell_ = Stat.teller(U), view = { cam: "walk", hype: 0.3 }, st = () => G.S, sound = makeSound(() => U.store.get("mute") !== "1" && !(U.ST.room && U.ST.room.snd === false)), quiet = calm(), look = () => U.myLook(G.m) || Buddy.seedLook("you"), race = !!U.race;
     let seen = {}; try { seen = JSON.parse(U.store.get("kickhint") || "{}") || {}; } catch (e) { seen = {}; }
     cv = canvas(); hint.setAttribute("role", "status"); call.setAttribute("aria-live", "polite"); radar.width = 300; radar.height = 200; radar.setAttribute("aria-hidden", "true"); menu.hidden = true; askB.hidden = true; hint.hidden = true; stop.hidden = true; power.append(fill); power.hidden = true; foot.append(who, power, radar); foot.hidden = true; offs.append(offLine, offTag); offs.hidden = true; offs.setAttribute("aria-hidden", "true");
     root.append(cv, offs, foot, bar, hint, call, pad, askB, menu, stop);   // hint before call: a shout moves down when a hint is up (css/kick.css)
 
     G = soloGame(U, m0, {
-        key: "kick", rules: R, root, words: { loading: "Opening the stadium…", back: () => (lastRight === false ? "Play on, their ball" : "Back to the pitch"), backTip: "Back to the pitch", right: () => "Right!", streak: (n) => n + " in a row", lost: "Keep playing. Your game is safe on this Chromebook.", over: "Time!", overSub: "Adding up everyone's points…" },
+        key: "kick", rules: R, root, own: Stat, words: { loading: "Opening the stadium…", back: () => (lastRight === false ? "Play on, their ball" : "Back to the pitch"), backTip: "Back to the pitch", right: () => "Right!", streak: (n) => n + " in a row", lost: "Keep playing. Your game is safe on this Chromebook.", over: "Time!", overSub: "Adding up everyone's points…" },
         flush() {}, reset() { toWalk(); }, opened() { letGo(); paint(); }, closed() { last = 0; paint(); focus(); resume(); },
         answered(r) { lastRight = !!r.ok; if (r.ok) { bank().right(); G.keep(); sound.play("cheer", 0.4); setTimeout(() => { if (G.asking) G.close(); }, 0); } }, finish() { sound.play("whistle", 3); }, paint, heard() {},
     }); root.append(G.cover);
@@ -116,21 +118,21 @@ export function mountKick(U, m0) {
 
     /* ---------- a match ---------- */
     function begin(k) {
-        if (!S || G.over) return; const w = WAYS.find((x) => x.k === k) || WAYS[0]; way = w.k; ended = null; pend = null; asked = false; myGoals = 0; clearTimeout(endT); askB.hidden = true; rival = nextRival(); view.cam = way === "pens" ? "pens" : "play"; tell("");
+        if (!S || G.over) return; const w = WAYS.find((x) => x.k === k) || WAYS[0]; way = w.k; ended = null; pend = null; asked = false; myGoals = 0; outs = outAt = 0; clearTimeout(endT); askB.hidden = true; rival = nextRival(); view.cam = way === "pens" ? "pens" : "play"; tell("");
         cast(makeGame({ mode: way, seed: seed(), teams: teams(way, rival), secs: race ? Infinity : w.secs })); const v = R.RIVALS[rival]; shout(way === "pens" ? "Shootout" : w.t, "Against " + v.nm, ""); paint(); focus();
     }
     /** The match stops for a question: a card with one button, then the whole-screen question with the whiteboard. */
     function ask() {
-        const t = game.off ? "Offside. Free kick coming up" : cardTitle(game.why, game.due, way), g = game; asked = true; pend = { t, ready: false }; const wait = game.why === "goal" || (way === "pens" && g.pens && g.pens.shots[0].length) ? 1700 : game.off ? 2300 : 500;   // let a goal, a kick or an offside line be seen first
+        const t = game.off ? "Offside. Free kick coming up" : cardTitle(game.why, game.due, way), g = game; asked = true; pend = { t, ready: false, own: tell_.plan && R.statTime(g, way, outs, outAt, race) ? tell_.next(R.numbers(g, way, R.RIVALS[rival].short)) : null }; if (pend.own) { outs++; outAt = g.t; } const wait = game.why === "goal" || (way === "pens" && g.pens && g.pens.shots[0].length) ? 1700 : game.off ? 2300 : 500;   // let a goal, a kick or an offside line be seen first
         setTimeout(() => { if (dead || !pend || game !== g || G.over) return; pend.ready = true; card(); }, wait);
     }
     function card() {
-        const go = btn("pbtn go", way === "pens" ? "Step up" : "Answer to play", () => { askB.hidden = true; lastRight = null; G.open(); }); menu.hidden = true; call.classList.remove("in");
-        askB.replaceChildren(el("b", null, pend.t), el("span", null, way === "pens" ? "Right: a steadier kick, and a longer reach in goal" : "Right: your ball, and better form"), go); if (game.off) askB.firstChild.after(el("span", "kkwhy", offWords(game.off)[1])); askB.hidden = false; tell(""); letGo(); paint(); setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, 40);
+        const go = btn("pbtn go", way === "pens" ? "Step up" : "Answer to play", () => { askB.hidden = true; lastRight = null; const q = pend && pend.own; if (q) G.openOwn(q); else G.open(); }), own = pend.own; menu.hidden = true; call.classList.remove("in");
+        askB.replaceChildren(el("b", null, pend.t), el("span", null, way === "pens" ? "Right: a steadier kick, and a longer reach in goal" : "Right: your ball, and better form"), go); if (own) askB.firstChild.after(el("span", "hpown", "This one is about your own game")); if (game.off) askB.firstChild.after(el("span", "kkwhy", offWords(game.off)[1])); askB.hidden = false; tell(""); letGo(); paint(); setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, 40);
     }
     function resume() {   // the question is done
-        if (!pend || !game || way === "walk") return; const ok = lastRight; if (ok == null) { askB.hidden = false; paint(); return; } pend = null; askB.hidden = true; lastRight = null;
-        if (ok) { const f = game.fire[0]; game.heat(0, 1); game.go(0); if (game.fire[0] > f) flames(); else shout(way === "pens" ? "Right!" : "Your ball", game.heatOf[0] === 2 ? "One more right answer and you're on fire" : ""); }
+        if (!pend || !game || way === "walk") return; const ok = lastRight; if (ok == null) { askB.hidden = false; paint(); return; } const said = ok && pend.own && pend.own.cry ? pend.own.cry + pend.own.a : ""; pend = null; askB.hidden = true; lastRight = null;
+        if (ok) { const f = game.fire[0]; game.heat(0, 1); game.go(0); if (game.fire[0] > f) flames(); else shout(way === "pens" ? "Right!" : "Your ball", said || (game.heatOf[0] === 2 ? "One more right answer and you're on fire" : "")); }
         else { game.go(1); shout(way === "pens" ? "Next kick" : "Their ball", way === "pens" ? "" : "Win it back.", "bad"); }
         paint();
     }

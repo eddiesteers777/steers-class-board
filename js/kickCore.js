@@ -76,14 +76,16 @@ export function makeGame(o) {
     /** They were past it, and now they are playing the ball: that is the moment it is called. */
     function called(p) { if (!offNow(p) || G.state !== "live") return false; const q = flag.l.find((r) => r.p === p), F = flag; stop("free", 1 - p.team, [clamp(b.x, -P.hx + 60, P.hx - 60), clamp(b.z, -P.hz + 50, P.hz - 50)], { team: p.team, p, by: F.by, mine: F.mine, kind: F.kind, x: F.x, at: [q.x, q.z] }); return true; }
 
+    /* What is counted (G.stat) is what a person watching would count, because js/statMath.js asks students about it: a pass once the ball has left, complete when a mate gets it (a header on isn't one); a shot once it is struck, on goal at most once, and never for an own goal. */
+    let passed = false, aimed = -1; const onGoal = (team) => { if (aimed === team) G.stat.on[team]++; aimed = -1; };
     /** p kicks (or heads or throws) it. */
     function send(p, kind, vx, vy, vz, x = {}) {
-        judge(p, kind);
+        judge(p, kind); passed = kind === "pass" || kind === "thru" || kind === "lob"; aimed = -1; if (!pens) { if (passed) G.stat.pass[p.team]++; else if (kind === "shot") { G.stat.shots[p.team]++; aimed = p.team; } }
         b.by = null; b.held = false; p.ball = false; p.hands = false; b.vx = vx; b.vy = vy; b.vz = vz; b.spin = x.spin || 0; b.last = p; b.to = x.to || null; b.kind = kind; b.age = 0; b.id = ++kickId; b.hot = !!x.hot; b.from = [b.x, b.z]; p.off = 0.3; p.order = null; G.poss = p.team;
         if (x.to) { x.to.run = null; x.to.spot = null; if (p.team === 0 && !walk && !o.auto) setMe(x.to); } if (still && still.p === p) { still = null; for (const q of players) q.to = null; }
     }
     function gain(p, how) {
-        flag = null; const old = b.last, turn = !!old && old.team !== p.team && G.poss !== p.team; b.by = p; b.held = how === "hands"; p.ball = true; p.hands = b.held; if (b.to && old && old.team === p.team && old !== p) G.stat.ok[p.team]++; b.last = p; b.to = null; b.vy = 0; b.spin = 0; b.hot = false; b.kind = ""; b.net = 0; b.id = ++kickId; p.hold = 0; p.think = p.gk ? 0 : 0.16 + (1 - p.sk) * 0.3; p.run = null; p.phase = 0; G.poss = p.team; if (turn) { G.stat.won[p.team]++; say("win", { p, from: old }); } if (p.team === 0 && !walk && !o.auto) setMe(p);
+        flag = null; const old = b.last, turn = !!old && old.team !== p.team && G.poss !== p.team; b.by = p; b.held = how === "hands"; p.ball = true; p.hands = b.held; if (passed && b.to && old && old.team === p.team && old !== p) G.stat.ok[p.team]++; passed = false; aimed = -1; b.last = p; b.to = null; b.vy = 0; b.spin = 0; b.hot = false; b.kind = ""; b.net = 0; b.id = ++kickId; p.hold = 0; p.think = p.gk ? 0 : 0.16 + (1 - p.sk) * 0.3; p.run = null; p.phase = 0; G.poss = p.team; if (turn) { G.stat.won[p.team]++; say("win", { p, from: old }); } if (p.team === 0 && !walk && !o.auto) setMe(p);
     }
     const drop = () => { if (b.by) { b.by.ball = b.by.hands = false; b.last = b.by; } b.by = null; b.held = false; };
 
@@ -104,7 +106,7 @@ export function makeGame(o) {
     const local = (p, x, z) => { const c = Math.cos(p.face), s = Math.sin(p.face), dx = x - p.x, dz = z - p.z; return [dx * c - dz * s, dx * s + dz * c]; };   // to their left, ahead
 
     function pass(p, dx, dz, v, x = {}) {
-        const m = x.m || pick(p, dx, dz, v == null ? 0 : 200 + v * (small ? 900 : 1500)), thru = !!x.thru; let tx, tz, a; const gkHands = b.held && b.by === p; if (m) [tx, tz] = x.at || lead(p, m, thru); else { const l = hyp(dx, dz) || 1, d = 260 + (v || 0.3) * 700; tx = p.x + (dx / l) * d; tz = p.z + (dz / l) * d; } a = Math.atan2(tx - p.x, tz - p.z); G.stat.pass[p.team]++;
+        const m = x.m || pick(p, dx, dz, v == null ? 0 : 200 + v * (small ? 900 : 1500)), thru = !!x.thru; let tx, tz, a; const gkHands = b.held && b.by === p; if (m) [tx, tz] = x.at || lead(p, m, thru); else { const l = hyp(dx, dz) || 1, d = 260 + (v || 0.3) * 700; tx = p.x + (dx / l) * d; tz = p.z + (dz / l) * d; } a = Math.atan2(tx - p.x, tz - p.z);
         const throwIn = still && still.why === "throw" && still.p === p, k = throwIn ? "toss" : gkHands ? "bowl" : "pass"; if (m && thru) { m.run = { x: tx, z: tz, t: 1.6 }; }
         kick(p, k, a, () => {
             if (m && !thru && !x.at) [tx, tz] = lead(p, m, false); const d = hyp(tx - b.x, tz - b.z), e = Math.atan2(tx - b.x, tz - b.z) + near0() * wobble(p, a) * (gkHands ? 0.4 : 1); let sp, vy = 0;
@@ -117,14 +119,14 @@ export function makeGame(o) {
         const s = side(p.team), wide = Math.abs(p.z) > P.hz * 0.42 && p.x * s > P.hx * (small ? 0.35 : 0.52), corner = still && still.why === "corner" && still.p === p, L = hyp(dx, dz) || 1; let m = x.m || null, tx, tz, up = 0;
         if (!m && (wide || corner)) { let bu = -1e9; for (const q of mates(p)) { if (q === p || q.gk || q.x * s < P.hx * 0.5 || (laws && !corner && past(q))) continue; const u = -Math.abs(q.z) / 700 - Math.abs(q.x * s - (P.hx - (small ? 170 : 420))) / 700 + clamp(closeness(q), 0, 160) / 400 + (((q.x - p.x) * dx + (q.z - p.z) * dz) / (L * (D(p, q) || 1))) * 0.4; if (u > bu) { bu = u; m = q; } } if (m) { tx = m.x + m.vx * 0.5; tz = m.z + m.vz * 0.5; up = 142; } else { tx = s * (P.hx - (small ? 190 : 480)); tz = (0.2 + v * 0.8) * -Math.sign(p.z) * GW * 0.6; up = 120; } }
         else { const d0 = small ? 320 + v * 900 : 460 + v * 1900; m = m || pick(p, dx, dz, d0, 0.7); if (m) [tx, tz] = lead(p, m, false); else { tx = p.x + (dx / L) * d0; tz = p.z + (dz / L) * d0; } up = 20; }
-        tx = clamp(tx, -P.hx + 50, P.hx - 50); tz = clamp(tz, -P.hz + 40, P.hz - 40); const a = Math.atan2(tx - p.x, tz - p.z), hands = b.held && b.by === p, throwIn = still && still.why === "throw" && still.p === p; G.stat.pass[p.team]++;
+        tx = clamp(tx, -P.hx + 50, P.hx - 50); tz = clamp(tz, -P.hz + 40, P.hz - 40); const a = Math.atan2(tx - p.x, tz - p.z), hands = b.held && b.by === p, throwIn = still && still.why === "throw" && still.p === p;
         kick(p, throwIn ? "toss" : hands ? "punt" : "lob", a, () => { const d = hyp(tx - b.x, tz - b.z), e = Math.atan2(tx - b.x, tz - b.z) + near0() * wobble(p, a) * 1.3, t = throwIn ? clamp(d / 640, 0.4, 1.3) : clamp(0.62 + d / 1750, 0.7, 1.9), k = 1 + (AIR * t) / 2, sp = (d / t) * k; send(p, "lob", Math.sin(e) * sp, (up - b.y + 0.5 * GRAV * t * t) / t, Math.cos(e) * sp, { to: m }); say("lob", { p, pow: v, to: m }); }, { pow: v }); return true;
     }
     /** At goal. sx, sz: the way they push, v: how long they held it, 0 to 1. */
     function shoot(p, sx, sz, v, x = {}) {
         const s = side(p.team), gx = s * P.hx, k = keeperOf[1 - p.team], kz = pens ? 0 : k ? k.z : 0, kind = x.head ? "head" : "shot"; let az; const L = hyp(sx, sz);
         if (x.az != null) az = x.az; else if (L > 0.3 && Math.abs(sz) > 0.28) az = Math.sign(sz) * GW * (0.5 + 0.36 * Math.min(1, Math.abs(sz) * 1.2)); else { const lo = -GW - kz, hi = GW - kz; void lo; void hi; az = kz > 12 ? -GW * 0.66 : kz < -12 ? GW * 0.66 : (p.z > 0 ? -1 : 1) * GW * 0.62; }
-        const a = Math.atan2(gx - p.x, az - p.z); G.stat.shots[p.team]++;
+        const a = Math.atan2(gx - p.x, az - p.z);
         kick(p, kind, a, () => {
             const d = hyp(gx - b.x, az - b.z), f = form(p.team), far = clamp((d - 500) / (small ? 900 : 1500), 0, 1), err = wobble(p, a) * (1 + far * 0.6) * (x.first ? 1.35 : 1) * (x.head ? 1.3 : 1); let sp = x.head ? 640 + 240 * v : (780 + 860 * Math.pow(v, 0.8)) * (0.94 + p.sk * 0.08 + f * 0.05), ty = x.ay != null ? x.ay : 14 + Math.pow(v, 1.5) * GH * 0.98; if (x.head) ty = 30 + 60 * rand();
             const over = Math.max(0, v - 0.86) * 3.2 * (1 - f * 0.6); ty += (over * 70 + near0() * err * d * 0.55); let e = Math.atan2(gx - b.x, az - b.z); e += near0() * err; const t = (d / sp) * (1 + (AIR * d) / sp / 2), curl = !x.head && d > 420 && v < 0.82 ? clamp(d / 1500, 0.2, 0.6) * 0.16 * (az > b.z ? 1 : -1) * s : 0; e -= (curl * t) / 2;   // a placed shot from outside bends back in
@@ -268,7 +270,7 @@ export function makeGame(o) {
         /* how likely: at them, nearly always. Less the further they stretch, the harder it is hit, the higher it is, and the less time they had to see it: so a long shot has to find a corner, and a close one doesn't */
         const seen_ = b.age + (stand ? ACTS.save.hit : ACTS.dive.hit), luck = clamp(1.12 + (p.sk - 0.5) * 0.34 - Math.pow(clamp((off - 40) / 120, 0, 1), 1.6) * 0.75 - clamp(fast - 950, 0, 800) / 2600 - clamp(0.6 - seen_, 0, 0.5) * 0.8 - clamp(at.y - 100, 0, 80) / 420 - form(1 - p.team) * 0.14, 0.04, 0.97), ok = !out_ && rand() < luck, clean = ok && off < 105 && rand() < 1.05 - (fast - 500) / 1250 - off / 400;
         const A = act(p, stand ? "save" : "dive", { side: sd, high: clamp(stand ? (at.y - 20) / 130 : (at.y - 30) / 88, 0, 1), run: () => {
-            if (!ok || b.by) return; const id = p.team; G.stat.on[1 - id]++; if (clean) { gain(p, "hands"); say("save", { p, kind: "catch" }); return; }
+            if (!ok || b.by) return; onGoal(1 - p.team); if (clean) { gain(p, "hands"); say("save", { p, kind: "catch" }); return; }
             const zs = Math.sign(dz || near0()) || 1, k = rand(), away = Math.max(20, (gx - b.x) * gs); b.vz = zs * (280 + rand() * 260); b.vy = 90 + rand() * 170; b.vx = -gs * (60 + k * 260);
             if (off > 50 && k < 0.6) { const t = Math.max(0.06, (GW + 34 - b.z * zs) / Math.abs(b.vz)); b.vx = gs * Math.min(380, away / (t * 1.15)); }   // at full stretch: round the post
             else if (at.y > 112 && k > 0.5) { b.vy = 300 + rand() * 60; b.vz *= 0.35; b.vx = gs * (away * 2.1 + 50); }   // up high: over the bar
@@ -330,7 +332,7 @@ export function makeGame(o) {
     };
     G.heat = (team, n) => { if (G.fire[team] > 0) { G.fire[team] = Math.max(G.fire[team], 30); return; } G.heatOf[team] = Math.min(3, G.heatOf[team] + n); if (G.heatOf[team] >= 3) { G.heatOf[team] = 0; G.fire[team] = 40; say("fire", { team }); } };
     function scored(s) {
-        const team = s > 0 ? 0 : 1, p = b.last, own = !!p && p.team !== team, who = own ? p : p; b.net = s; if (G.state !== "live") return; if (pens) return; if (!walk) G.score[team]++; G.stat.on[team]++; say("net", { x: b.x, y: b.y, z: b.z, s }); say("goal", { team, own, p: who, kind: b.kind === "head" ? "head" : "shot", dist: b.from ? hyp(s * P.hx - b.from[0], b.from[1]) : 0 }); if (walk) { after = 1.6; for (const q of teamOf[0]) if (!busy(q)) act(q, "cheer", { n: q.id }); return; }
+        const team = s > 0 ? 0 : 1, p = b.last, own = !!p && p.team !== team, who = own ? p : p; b.net = s; if (G.state !== "live") return; if (pens) return; if (!walk) G.score[team]++; onGoal(team); say("net", { x: b.x, y: b.y, z: b.z, s }); say("goal", { team, own, p: who, kind: b.kind === "head" ? "head" : "shot", dist: b.from ? hyp(s * P.hx - b.from[0], b.from[1]) : 0 }); if (walk) { after = 1.6; for (const q of teamOf[0]) if (!busy(q)) act(q, "cheer", { n: q.id }); return; }
         G.state = "goal"; stateT = 0; still = null; charge = null; G.meter = null; for (const q of players) { q.order = null; q.run = null; q.to = null; if (!q.gk || q.team === team) { if (q.team === team) { if (q === who && !own) { q.party = true; act(q, "cheer", { n: Math.floor(rand() * 3) }); } else act(q, "cheer", { n: q.id }); } else act(q, "sad", { n: q.id }); } else act(q, "sad", { n: 0 }); }
     }
     function over() { G.state = "over"; stateT = 0; drop(); const [x, y] = G.score, w = x > y ? 0 : y > x ? 1 : -1; say("whistle", { n: 3 }); say("end", { team: w }); for (const p of players) act(p, w < 0 || p.team !== w ? "sad" : "cheer", { n: p.id }); }
