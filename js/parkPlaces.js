@@ -8,6 +8,8 @@ const D2R = Math.PI / 180;
 /** Where they start: just inside the park's gate, the field on the left and the court on the right. */
 export const START = { x: 81, z: -1490, yaw: Math.PI, turn: 0.05 };
 export const GROUPS = [["arena", "The stadium"], ...FIELDS.map((f) => [f.id, f.t])].filter(([g]) => PLAY.some((p) => p.on === g));
-export const PLACES = GROUPS.flatMap(([g]) => PLAY.filter((p) => p.on === g)).map((p) => { const s = Math.sin(p.yaw * D2R), c = Math.cos(p.yaw * D2R); return { id: p.id, g: p.on, kind: "game", t: p.t, d: p.ask, c: p.c, at: { x: p.x + s * STAND.at, z: p.z + c * STAND.at, yaw: p.yaw * D2R + Math.PI }, r: 150, pin: [p.x, p.z], dot: [p.x, p.z] }; });
+/** Where a number on the map stands off its stand: the soccer field's and the court's stand along the same walk, and would lie on each other. */
+const NUDGE = { field: [-150, 0], stripe: [-150, 0], hoop: [150, 0], key: [150, 0], fast: [150, 0] };
+export const PLACES = GROUPS.flatMap(([g]) => PLAY.filter((p) => p.on === g)).map((p) => { const s = Math.sin(p.yaw * D2R), c = Math.cos(p.yaw * D2R); return { id: p.id, g: p.on, kind: "game", t: p.t, d: p.ask, c: p.c, at: { x: p.x + s * STAND.at, z: p.z + c * STAND.at, yaw: p.yaw * D2R + Math.PI }, r: 150, pin: [p.x, p.z], dot: [p.x + (NUDGE[p.id] || [0, 0])[0], p.z + (NUDGE[p.id] || [0, 0])[1]] }; });
 /** What of the island its map shows: [west, north, how wide, how tall]. */
 export const VIEW = [-2010, -2900, ARENA.isle.x + ARENA.isle.hx + 2010 + 150, 2900 + 60];

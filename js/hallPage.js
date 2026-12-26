@@ -29,9 +29,9 @@
 import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, W as WARDROOM, isCab, isGame, isPlay, isTable, inWard, inTown } from "./hallStops.js?v=13";
 import { LANDED, ZIPASHORE, outside, fairStop, toHall, toHallYaw } from "./townMap.js?v=17";
 import { PLACES, SHUT, NOWALK, NOPARK, NOFAIR, FAIRNOW, place, brief, dues, nextUp, paintOf, guide } from "./hallWords.js?v=10";
-import { makeCabPlay } from "./cabPlay.js?v=22";
+import { makeCabPlay } from "./cabPlay.js?v=23";
 import { makeSound } from "./hallSound.js?v=4";
-import { pic } from "./crossing.js?v=18";
+import { pic } from "./crossing.js?v=19";
 import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -285,7 +285,7 @@ export function makeHall(o) {
     const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea outside the front door: only with the site's sound on (js/hallSound.js)
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=42"), import("./hallBoard.js?v=13"), o.ready()]); if (dead) return; if (over) { await over.up(); if (dead) return; } step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=43"), import("./hallBoard.js?v=13"), o.ready()]); if (dead) return; if (over) { await over.up(); if (dead) return; } step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
         you = yours(); lit = o.tg().open; fairStop(!!you && you.fair != null); layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, town: !!you && !o.home, solo: o.solo ? o.solo() : [] }); you = yours(); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));

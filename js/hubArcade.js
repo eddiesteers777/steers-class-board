@@ -58,15 +58,15 @@ import * as Buddy from "./buddy.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { meFacts } from "./hubMe.js?v=7";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=14";   // Dec 16: Fact Blitz as an Arcade game
-import { cabCard, dressCabs, CABS } from "./cabCard.js?v=23";
-import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=21";
-import { makeClimb } from "./hubClimb.js?v=31";   // Dec 22: The Climb, fresh questions on the class's standards
-import { makeHunt } from "./hubHunt.js?v=28";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=30";   // Dec 22: Depth Finder, prompts with many right answers
+import { cabCard, dressCabs, CABS } from "./cabCard.js?v=24";
+import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=22";
+import { makeClimb } from "./hubClimb.js?v=32";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=29";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
+import { makeDepth } from "./hubDepth.js?v=31";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=3";
 import { tableRoom } from "./tableCards.js?v=1";   // Dec 24: chess, checkers, four in a row, Crazy Eights
 import { SOLO } from "./soloGames.js?v=40";   // Dec 23: class games played alone or raced (Crow's Nest)
-import { makeSolo } from "./hubSolo.js?v=44";
+import { makeSolo } from "./hubSolo.js?v=45";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=2";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
 import { makeRooms } from "./hubRooms.js?v=50";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
@@ -345,7 +345,7 @@ export function makeArcade(ctx) {
         if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
         try {
             const css = Promise.all(["css/hall.css?v=6", "css/cabplay.css?v=2"].map((href) => new Promise((ok, no) => { if (document.querySelector('link[data-hall="' + href + '"]')) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.dataset.hall = href; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); })));   // the hall's looks, and the machine's round a game being played (js/cabPlay.js)
-            const [m] = await Promise.all([import("./hallPage.js?v=47"), css]); hallBusy = false;
+            const [m] = await Promise.all([import("./hallPage.js?v=48"), css]); hallBusy = false;
             if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(Object.assign({ at: typeof at === "string" ? at : "", over: ride }, hallCtx));
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }

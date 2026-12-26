@@ -59,12 +59,12 @@ import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each stu
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=2";
 import { SOLO } from "./soloGames.js?v=40";
-import { makeArcade } from "./hubArcade.js?v=87";
+import { makeArcade } from "./hubArcade.js?v=88";
 import { climbApply } from "./climbCore.js?v=3";
 import { arcadeXp } from "./arcadeCore.js?v=5";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
-import { makeCrossing, endCrossing } from "./crossing.js?v=18";     // Dec 24: the ferry between the town and My Path
-import { makeLobby } from "./lobbyPage.js?v=24";     // Dec 23: the main lobby
+import { makeCrossing, endCrossing } from "./crossing.js?v=19";     // Dec 24: the ferry between the town and My Path
+import { makeLobby } from "./lobbyPage.js?v=25";     // Dec 23: the main lobby
 import { makeFront } from "./hubFront.js?v=1";     // Dec 26: the front page, for every class that isn't walking the whole town
 import * as GW from "./gameWork.js?v=3";   // Dec 25: game work
 import { topic } from "./gameWorkCard.js?v=3";
@@ -776,7 +776,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=6"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=40"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=41"), pathCss()]);
 /** flat: as a list. over: the ferry's crossing that is on (js/crossing.js): they come in on it. */
 async function openMyPath(flat, over) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) { if (over) over.end(); return; }
@@ -862,13 +862,13 @@ function pill() {
 /** The picture and the words between the town and the island (js/crossing.js). */
 const zipCard = (way, words) => makeCrossing({ way, by: "zip", words, calm: !rides() });
 let fairLook = null;   // the fair's styles, asked for once: a second try waits for the same file, and never opens the fair without it
-const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=2"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
+const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=3"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
 /** Harbor Park, or the fair, by itself (js/parkPage.js, js/fairPage.js): straight in, with no ride. */
 const openSpot = (k) => { S.fairAt = AREA[k].view; return openFair(makeCrossing({ way: "out", by: "zip", words: "Opening " + AREA[k].the, pic: k === "pk" ? "park" : "fair", calm: true }), false, k); };
 async function openFair(over, flat, k = "") {   // flat: as the map and the list. k: "pk" or "fr" when it is open by itself, with no town to go back to
     const park = k === "pk", can = park ? canPark : canFair, view = park ? "park" : "fair"; S.fairAt = view;
     if (S.fair || S.fairBusy || S.studio || S.store || !can()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
-    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([park ? import("./parkPage.js?v=1") : import("./fairPage.js?v=12"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
+    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([park ? import("./parkPage.js?v=1") : import("./fairPage.js?v=13"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== view) { over.end(); return; }
     if (!m) { over.end(); noGo(park ? "The park didn't open" : "The fair didn't open"); return; }
     if (!can()) { over.end(); fairDoor(); return; }   // it closed on the way
@@ -1090,7 +1090,7 @@ async function start() {
             const s = q.get("gamework") || "8.16", l = GW.gamesFor(s), w = { id: "demowork", s, gs: q.get("games") ? q.get("games").split(",") : l.made.concat(l.any), n: +q.get("goal") || 15, lk: !q.has("open"), at: 1 }, r = +q.get("right") || 0;
             if (r) S.me = Object.assign({}, S.me, { gw: { id: w.id, r, n: r + 2, g: "climb", at: 1 } }); if (q.has("at")) setTimeout(() => { takeGw(w); if (S.lob) S.lob.sync(); }, +q.get("at") || 0); else S.gw = GW.cleanWork(w);
         }
-        { const A = { arcade: "arc", park: "pk", fair: "fr", travel: "go", town: "all" }, set = (v) => { const a = A[v] || "", one = /^(arc|pk|fr)$/.test(a); return { ar: a, d: { arc: one ? a === "arc" : true, mp: !one, wd: !one, pk: one ? a === "pk" : true, fr: one ? a === "fr" : true } }; }, a = set(q.get("area")); if (q.has("area")) Object.assign(S, { ar: a.ar }, a.d, { frWas: true });
+        { const A = { arcade: "arc", park: "pk", fair: "fr", travel: "go", town: "all" }, set = (v) => { const a = A[v] || "", one = /^(arc|pk|fr)$/.test(a); return { ar: a, d: { arc: one ? a === "arc" : true, mp: !one, wd: !one, pk: one ? a === "pk" : true, fr: one ? a === "fr" : true } }; }, a = set(q.get("area")); if (q.has("area")) Object.assign(S, { ar: a.ar }, a.ar && a.ar !== "all" ? Object.assign(a.d, { frWas: true }) : {});
             if (q.has("then")) setTimeout(() => takeLobby(Object.assign(set(q.get("then")), { lv: S.lv, b: null })), +q.get("in") || 6000); }   // Dec 26: ?demo&area=arcade, park, fair, travel or town: what the teacher picked for the class; &then=fair&in=6000: they pick that one 6 seconds later; &then=home: none of them
         if (q.has("walkoff")) S.mp = false;   // ?demo&walkoff: a teacher who turned My Path off for this period
         if (q.has("arcoff")) S.arc = false;   // ?demo&arcoff: a teacher who turned the Arcade off for this period

@@ -15,7 +15,7 @@ async function open(viewport, keep) {
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 }), page = await ctx.newPage(); page.setDefaultTimeout(8000);
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" })); page.on("pageerror", (e) => errs.push(e.message)); if (keep) await keepRound(page);
     await page.addInitScript(() => { let s = 11; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; });
-    await page.goto(BASE + "/hub.html?demo&view=arcade"); await page.waitForSelector(".hn-cab-slip"); return { ctx, page };
+    await page.goto(BASE + "/hub.html?demo&area=town&view=arcade"); await page.waitForSelector(".hn-cab-slip"); return { ctx, page };
 }
 const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(750); await page.screenshot({ path: path.join(SHOTS, name + ".png") }); } };
 const noSide = (page) => page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth);

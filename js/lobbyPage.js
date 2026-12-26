@@ -22,7 +22,7 @@
 ========================================== */
 import * as Q from "./lobbyCore.js?v=1";
 import * as C3 from "./char3d.js?v=4";
-import { pic } from "./crossing.js?v=18";
+import { pic } from "./crossing.js?v=19";
 import { workCard, topic } from "./gameWorkCard.js?v=3";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

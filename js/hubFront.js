@@ -12,7 +12,7 @@
    What the week, the question and today's plan are comes from js/lobbyCore.js, the same as in the lobby. My work never waits for the question.
 ========================================== */
 import * as Q from "./lobbyCore.js?v=1";
-import { pic } from "./crossing.js?v=18";
+import { pic } from "./crossing.js?v=19";
 import { workCard, artOf } from "./gameWorkCard.js?v=3";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

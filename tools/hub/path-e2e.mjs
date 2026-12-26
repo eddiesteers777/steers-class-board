@@ -37,7 +37,7 @@ async function student(C, o = {}) {
         });
         await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, ["anchorboard-hub:" + C.link, JSON.stringify({ s: C.s, nm: "Ava R.", at: Date.now() })]);
     }
-    if (C) await page.addInitScript(() => { if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", "1"); localStorage.setItem("anchor-lobby-plain", "1"); } }); await page.goto(BASE + (C ? "/hub.html#" + C.link : "/hub.html?demo&view=path")); await page.waitForSelector(C ? ".lb.ready" : ".hb-walk");   // signed in: the main lobby (Dec 23), its simple view
+    if (C) await page.addInitScript(() => { if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", "1"); localStorage.setItem("anchor-lobby-plain", "1"); } }); await page.goto(BASE + (C ? "/hub.html#" + C.link : "/hub.html?demo&area=town&view=path")); await page.waitForSelector(C ? ".lb.ready" : ".hb-walk");   // signed in: the main lobby (Dec 23), its simple view
     const g = { ctx, page, ops: (op) => (C ? C.calls.filter((c) => c.op === op) : []), text: (q) => page.textContent(q), has: (q) => page.locator(q).count(),
         shot: async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png") }); },
         /** Back in the lobby. */
