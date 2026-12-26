@@ -25,19 +25,19 @@ let CV = null, TB = null;   // Lighthouse Defense's rules and the Game Table's, 
 export const SOLO = {
     mast: {
         t: "Crow's Nest", tag: "What you're learning", c: "#FF9F4A", d: "Jump block to block up a tall ship. Right answers earn your jumps.", race: "Four minutes. The most points wins.", secs: 240, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./mastCore.js?v=5"), import("./mastPlay.js?v=10")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
+        load: () => Promise.all([import("./mastCore.js?v=5"), import("./mastPlay.js?v=11")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountMast(U, m) })),
         art: ["art/mast/things.webp?v=1", "art/mast/walls.webp?v=1", "art/modes/storm.webp", "art/modes/arm.webp"],
         now: (S) => ({ v: S.sc, h: S.hi, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     glass: {
         t: "Harbor Glass", tag: "Draw", c: "#54C8FF", d: "Draw a stained glass window. Right answers win powers, colors and brushes.", race: "Five minutes. Right answers and lit windows score.", secs: 300, unit: (n) => n0(n) + " points",
-        load: () => Promise.all([import("./glassCore.js?v=4"), import("./glassPlay.js?v=10")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
+        load: () => Promise.all([import("./glassCore.js?v=4"), import("./glassPlay.js?v=11")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountGlass(U, m) })),
         art: ["art/glass/ring.webp?v=1", "art/glass/wall.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.wn, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     stead: {
         t: "Cloudstead", tag: "What you're learning", c: "#9BE26B", d: "Build anything on your own island in the sky. Right answers bring crates of blocks.", race: "Four minutes, one plan. The most blocks in place wins.", secs: 240, unit: (n) => n0(n) + " blocks",
-        load: () => Promise.all([import("./steadCore.js?v=11"), import("./steadPlay.js?v=14")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
+        load: () => Promise.all([import("./steadCore.js?v=11"), import("./steadPlay.js?v=15")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountStead(U, m) })),
         art: ["art/stead/tiles.webp?v=1"],
         now: (S) => ({ v: S.sc, h: S.pd, l: S.lap }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
         fresh: (R, nq, seed, race, way) => R.fresh(nq, seed, race ? { md: "plan" } : way && way.k === "print" ? { md: "print", ks: way.ks, lv: way.lv } : null),   // a race: the same plan for everyone
@@ -51,7 +51,7 @@ export const SOLO = {
     },
     cove: {
         t: "Lighthouse Defense", tag: "What you're learning", c: "#FF7A62", d: "Balloons are coming. Build defenses, upgrade them two ways, and pop every one.", race: "Five minutes, side by side, with two Big Questions. The most points wins.", secs: 300, unit: (n) => n0(n) + " points", big: 2,
-        load: () => Promise.all([import("./coveCore.js?v=2"), import("./covePlay.js?v=4")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
+        load: () => Promise.all([import("./coveCore.js?v=2"), import("./covePlay.js?v=5")]).then(([R, P]) => { CV = R; return { R, mount: (U, m) => P.mountCove(U, m) }; }),
         art: ["art/cove/defense.webp?v=1", "art/cove/balloons.webp?v=1", "art/cove/maps.webp?v=1", "art/cove/map1.webp?v=2"],
         now: (S) => ({ v: S.sc, h: S.lb, l: Math.min(99, S.wv), b: CV ? CV.writeCove(S) : "" }), row: (p) => [p.no, p.nm, p.lk, p.v, p.l, p.h, p.en, p.b || ""],
         fresh: (R, nq, seed, race, way, o) => R.fresh(nq, seed, { neg: !youngOnly(o), big: race ? 2 : 0, own: true, secs: race ? 300 : 0 }),   // a class still in grade 5 or below gets no numbers below zero
@@ -69,19 +69,19 @@ export const SOLO = {
     /* Harbor Hoops (Dec 26 2026): the stadium on its own island, over the bridge past the park's volleyball court (js/parkMap.js ARENA). Any class can play it, whatever its standards: js/hoopsPlay.js. It closes with the park. */
     hoops: {
         park: true, t: "Harbor Hoops", tag: "What you're learning", c: "#E2584C", d: "Cross the bridge to the stadium and play. Right answers win you the ball.", race: "Four minutes on the court. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
-        load: () => Promise.all([import("./hoopsRules.js?v=1"), import("./hoopsPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
+        load: () => Promise.all([import("./hoopsRules.js?v=2"), import("./hoopsPlay.js?v=9")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     /* Harbor Kickoff (Dec 26 2026): soccer in Full Tide Stadium, on its own island past the park's soccer field (js/parkMap.js BOWL). Any class can play it, whatever its standards: js/kickPlay.js. It closes with the park. */
     kick: {
         park: true, t: "Harbor Kickoff", tag: "What you're learning", c: "#2FA36B", d: "Cross the bridge to the stadium and play soccer. Right answers win you the ball.", race: "Four minutes on the pitch. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
-        load: () => Promise.all([import("./kickRules.js?v=1"), import("./kickPlay.js?v=4")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
+        load: () => Promise.all([import("./kickRules.js?v=2"), import("./kickPlay.js?v=5")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     /* Kart Country (Dec 26 2026, QUEUE 406): the question in an item box of a race (js/kartAsk.js). within: it is played somewhere else and only borrows this page's questions, so it has no machine, no room and no card of its own. */
     kart: {
         within: true, t: "Kart Country", tag: "What you're learning", c: "#E2584C", d: "Right answers open item boxes in a race.", race: "", secs: 0, unit: () => "", art: [],
-        load: () => Promise.all([import("./wickCore.js?v=6"), import("./kartAskPlay.js?v=1")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountAsk(U, m) })),
+        load: () => Promise.all([import("./wickCore.js?v=6"), import("./kartAskPlay.js?v=2")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountAsk(U, m) })),
         now: () => ({ v: 0, h: 0, l: 0 }), row: (p) => [p.no, p.nm, p.lk, 0, 0, 0, p.en],
     },
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
@@ -99,7 +99,7 @@ function table(g, o) {
     return Object.assign({
         turns: true, table: true, tag: "What you're learning", css: "table", secs: 1200, unit: (n) => n0(n) + (+n === 1 ? " win" : " wins") + " in a row", art: [], race: "Take turns with one classmate. Right answers earn your moves.",
         result: (v) => (v >= 100 ? "Won" : v >= 50 ? "Draw" : "Lost"),
-        load: () => Promise.all([import("./tableCore.js?v=1"), import("./tablePlay.js?v=2")]).then(([R, P]) => { TB = R; return { R, mount: (U, m) => P.mountTable(U, m) }; }),
+        load: () => Promise.all([import("./tableCore.js?v=1"), import("./tablePlay.js?v=3")]).then(([R, P]) => { TB = R; return { R, mount: (U, m) => P.mountTable(U, m) }; }),
         ways: (R) => R.LEVELS.slice(1),
         fresh: (R, nq, seed, race, way, x) => R.fresh(nq, seed, race ? { g, lv: 0, me: R.seatOf(x.nm, x.race.nms || [x.nm], seed) } : { g, lv: way && way.k === "hard" ? 3 : way && way.k === "medium" ? 2 : 1 }),
         /** b: every move I have made. w: I am waiting for theirs. fo: how it came out for them, once it is over. */

@@ -8,10 +8,10 @@
    The frame, the card, the menu, the stick and the way it opens are Harbor Hoops' (js/hoopsPlay.js, css/hoops.css); css/kick.css adds only what differs.
    mountKick(U, m) -> { el, state(), view(m), stop(), peek() }     U and m: js/soloPage.js
 ========================================== */
-import * as R from "./kickRules.js?v=1";
-import { makeGame } from "./kickCore.js?v=2";
+import * as R from "./kickRules.js?v=2";
+import { makeGame } from "./kickCore.js?v=3";
 import { makeSound } from "./kickSound.js?v=1";
-import { soloGame, lineIcon } from "./soloGame.js?v=9";
+import { soloGame, lineIcon } from "./soloGame.js?v=10";
 import * as Buddy from "./buddy.js?v=2";
 import { calm } from "./playKit.js?v=4";
 import * as Stat from "./statMath.js?v=1";

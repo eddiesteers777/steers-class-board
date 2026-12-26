@@ -9,12 +9,12 @@
    The game: js/hoopsCore.js. The picture: js/hoopsScene.js, or js/hoopsSoft.js where there is no graphics chip to use (js/hoopsFlat.js if even its pictures can't be had). What is kept: js/hoopsRules.js. The question screen, the few saves and the rest: js/soloGame.js, as in every other game here.
    mountHoops(U, m) -> { el, state(), view(m), stop() }     U and m: js/soloPage.js
 ========================================== */
-import * as R from "./hoopsRules.js?v=1";
-import { makeGame } from "./hoopsCore.js?v=4";
+import * as R from "./hoopsRules.js?v=2";
+import { makeGame } from "./hoopsCore.js?v=5";
 import { makeSound } from "./hoopsSound.js?v=1";
 import { COURT, WALLS } from "./hoopsCourt.js?v=2";
 import { openFlat } from "./hoopsFlat.js?v=3";
-import { soloGame, lineIcon } from "./soloGame.js?v=9";
+import { soloGame, lineIcon } from "./soloGame.js?v=10";
 import * as Buddy from "./buddy.js?v=2";
 import { calm } from "./playKit.js?v=4";
 import * as Stat from "./statMath.js?v=1";
