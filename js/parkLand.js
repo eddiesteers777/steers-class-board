@@ -11,7 +11,7 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, place as moved } from "./coastSkin.js?v=9";
 import { kit, into, pic, signArt, marquee, lampPost, bench, flagpole, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, WARM } from "./townKit.js?v=8";
-import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=13";
+import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=14";
 import { ball } from "./parkPlace.js?v=16";
 const { rgb, tint, mul, turned, WORLD, D2R, mixN } = G, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LEAF = rgb("#39532B");
 
@@ -68,7 +68,7 @@ export function gameStand(k, uv, p) {
     into(k, q, [p.x, 0, p.z], p.yaw);
 }
 export const LAND_STEPS = [
-    (k, uv) => { for (const p of PLAY) gameStand(k, uv, p); },
+    (k, uv) => { for (const p of PLAY) if (p.on !== "arena") gameStand(k, uv, p); },   // the arena's own stands on its island (js/park3d.js)
     (k) => { const q = WALKS[0]; stones(k, q.x0, q.z0, q.x1, q.z1, 0.3, 21); },
     (k) => { const q = WALKS[1]; stones(k, q.x0, q.z0, q.x1, q.z1, 0.25, 22); },
     (k, uv) => {
