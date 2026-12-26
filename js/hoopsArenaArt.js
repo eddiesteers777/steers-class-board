@@ -6,7 +6,7 @@
    people(size)     the crowd as cards: 8 people across, 4 poses down (sitting, clapping, arms up, foam finger). Not in color: red is the shirt, green skin, blue hair and trousers, so one picture dresses everybody
    signs(sheet)     banners, suite windows, padding and the rest, on one js/hallKit.js sheet.  lampMap(lamps): the lamps from below, for the floor to mirror
 ========================================== */
-import { COURT as C } from "./hoopsCourt.js?v=1";
+import { COURT as C } from "./hoopsCourt.js?v=2";
 const TAU = Math.PI * 2, FT = "Archivo, 'Arial Narrow', Arial, sans-serif", NAVY = "#081B45", BLUE = "#10358A", SKY = "#7FAEDD", GOLD = "#F2B33D", PAPER = "#F6F9FD";
 const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: true })]; };
 export const maker = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };

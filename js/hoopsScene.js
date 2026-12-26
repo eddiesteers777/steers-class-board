@@ -1,15 +1,29 @@
 /* ==========================================
    Anchor Board — draws Harbor Hoops (Dec 26 2026): the stadium (js/hoopsArena.js), the players (js/hoopsBody.js), the ball, the light and the camera. It is told what to draw by a game from
-   js/hoopsCore.js and knows no rules. Slow computers get a softer picture first, then a plainer stadium.
+   js/hoopsCore.js and knows no rules.
 
-   openHoops(canvas, { rest, level, calm, lost }) -> S.   S.cast(G) the players of a game  S.draw(G, dt, view) one picture  S.size(w, h, dpr)  S.project([x, y, z]) -> [px, py, in front]
+   It asks little of the graphics chip and only then more (Dec 26: Eddie's laptop said "The picture stopped", which is the browser taking a page's graphics away; pictures asked for faster than a chip can draw
+   them pile up until it does). The first ones are tiny, one part of the stadium at a time (S.warm), and each waits for the one before. It opens plain and soft, gets better only after seconds of quick pictures,
+   and gets plainer after a second or so of slow ones, however slow.
+
+   openHoops(canvas, { rest, level, step, calm, lost, slow }) -> S.   await S.warm(G, view) before the first S.draw  S.cast(G) the players of a game  S.draw(G, dt, view) one picture  S.size(w, h)
+     S.project([x, y, z]) -> [px, py, in front]   level: how the stadium is built (js/hoopsArena.js).  step: where to begin in STEPS.  force: never give up or change (previews and tests).  lost(): the browser took the graphics away.  slow(): too slow even at the last step
      view: { cam: "play" | "walk" | "show", yaw, pitch, hype }     S.arena: the stadium (its screen, ribbon, nets)     S.end()
 ========================================== */
 import * as T from "./vendor/three.min.js?v=3";
-import { makeArena } from "./hoopsArena.js?v=1";
+import { makeArena } from "./hoopsArena.js?v=2";
 import { makeTeam } from "./hoopsBody.js?v=1";
-import { COURT } from "./hoopsCourt.js?v=1";
-const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+import { COURT } from "./hoopsCourt.js?v=2";
+import { makeLens } from "./hoopsCam.js?v=1";
+const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+/** What it gives up, or earns back. sharp: at most this many dots a pixel. shine: the floor mirrors the players. plain: js/hoopsArena.js plain(). */
+export const STEPS = [{ sharp: 1.5, shine: true, plain: 0 }, { sharp: 1.25, plain: 0 }, { sharp: 1, plain: 0 }, { sharp: 0.8, plain: 1 }, { sharp: 0.6, plain: 2 }, { sharp: 0.42, plain: 2 }], LAST = STEPS.length - 1;
+/** From how long each picture took (ms), when to change step. -> 1 or 2 plainer, -1 better, 0 stay. Pure: tools/arena/hoops.test.mjs. A pause or a hidden page isn't a slow picture: call clear(). */
+export function makePace() {
+    let n = 0, sum = 0, bad = 0, good = 0, rest = 600; const clear = () => { n = sum = 0; };
+    return { clear, tick(ms) { if (!(ms > 0) || ms > 8000) return 0; if (rest > 0) { rest -= ms; return 0; } n++; sum += ms; if (sum < 900 || (n < 2 && sum < 2500)) return 0; const a = sum / n; clear();
+        if (a > 34) { good = 0; if (++bad < 2 && a < 90) return 0; bad = 0; rest = 500; return a > 120 ? 2 : 1; } bad = 0; if (a > 19) { good = 0; return 0; } if (++good < 5) return 0; good = 0; rest = 500; return -1; } };
+}
 
 /** A basketball's skin: pebbled orange, dark seams. */
 function skin(money) {
@@ -18,12 +32,12 @@ function skin(money) {
 }
 function globe(r, U, V) { const p = [], n = [], t = [], ix = []; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const a = (i / U) * Math.PI * 2, b = (j / V) * Math.PI, x = Math.sin(b) * Math.cos(a), y = Math.cos(b), z = Math.sin(b) * Math.sin(a); p.push(x * r, y * r, z * r); n.push(x, y, z); t.push(1 - i / U, 1 - j / V); if (i < U && j < V) { const k = j * (U + 1) + i; ix.push(k, k + 1, k + U + 1, k + 1, k + U + 2, k + U + 1); } } const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(n, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(t, 2)); g.setIndex(ix); return g; }
 export async function openHoops(canvas, o = {}) {
-    const rest = o.rest || (() => new Promise((r) => setTimeout(r, 0))), ends = []; let dead = false, W = 2, H = 2, dpr = 1, lost = false, level = o.level == null ? 1 : o.level;
-    const ren = new T.WebGLRenderer({ canvas, antialias: level < 2, alpha: false, powerPreference: "high-performance" }); ren.setClearColor("#050C1F", 1); ren.toneMapping = T.NeutralToneMapping; ren.toneMappingExposure = 1; const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, 12, 9000), kids = new Map();
-    const onLost = (e) => { e.preventDefault(); lost = true; if (o.lost) o.lost(); }; canvas.addEventListener("webglcontextlost", onLost); ends.push(() => canvas.removeEventListener("webglcontextlost", onLost));
+    const rest = o.rest || (() => new Promise((r) => setTimeout(r, 0))), ends = []; let dead = false, W = 2, H = 2, dpr = 1, lost = false; const level = o.level == null ? 1 : o.level;
+    const ren = new T.WebGLRenderer({ canvas, antialias: level < 2, alpha: false, powerPreference: level < 2 ? "high-performance" : "default" }); ren.setClearColor("#050C1F", 1); ren.toneMapping = T.NeutralToneMapping; ren.toneMappingExposure = 1; const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, 12, 9000), kids = new Map();
+    const onLost = (e) => { e.preventDefault(); lost = true; if (o.lost && !dead) o.lost(); }; canvas.addEventListener("webglcontextlost", onLost); ends.push(() => canvas.removeEventListener("webglcontextlost", onLost));
     const end = () => { if (dead) return; dead = true; kids.forEach((k) => k.drop()); ends.reverse().forEach((f) => { try { f(); } catch (e) { /* already gone */ } }); try { ren.dispose(); ren.forceContextLoss(); } catch (e) { /* ok */ } };
     try {
-        const A = await makeArena(T, { ren, level, rest, calm: !!o.calm, home: o.home, away: o.away }); if (dead) { A.end(); throw new Error("closed"); } ends.push(() => A.end()); scene.add(A.group);
+        const A = await makeArena(T, { ren, level, rest, calm: !!o.calm, home: o.home, away: o.away }); if (dead || lost) { A.end(); throw new Error(lost ? "lost" : "closed"); } ends.push(() => A.end()); scene.add(A.group);
         const P = A.probe, pw = P.power || { hemi: 1.5, key: 2.6 }, hemi = new T.HemisphereLight(P.sky, P.ground, pw.hemi), key = new T.DirectionalLight(P.key, pw.key); key.position.set(...P.keyDir.map((v) => v * 900)); const edge = new T.DirectionalLight("#9CC4FF", 1.1); edge.position.set(-500, 420, 0); scene.add(hemi, key, edge);
         /* a soft dark patch under what stands or bounces on the floor */
         const dk = document.createElement("canvas"); dk.width = dk.height = 64; { const c = dk.getContext("2d"), q = c.createRadialGradient(32, 32, 3, 32, 32, 32); q.addColorStop(0, "rgba(10,6,4,1)"); q.addColorStop(0.5, "rgba(10,6,4,.55)"); q.addColorStop(1, "rgba(10,6,4,0)"); c.fillStyle = q; c.fillRect(0, 0, 64, 64); } const dt_ = new T.CanvasTexture(dk), quad = new T.BufferGeometry(); quad.setAttribute("position", new T.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); quad.setAttribute("normal", new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); quad.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); quad.setIndex([0, 1, 2, 0, 2, 3]); ends.push(() => { dt_.dispose(); quad.dispose(); });
@@ -42,29 +56,41 @@ export async function openHoops(canvas, o = {}) {
             const keep = new Set(); G.players.forEach((p) => { let k = kids.get(p.id); if (k && k.lk !== p.lk) { k.drop(); k = null; } if (!k) { const b = team.body(p.lk, { no: p.no, px: p === G.me ? 512 : 256, fine: p === G.me || level < 2 ? 0.4 : 0.28 }), s = shade(30, 0.55), rm = new T.MeshBasicMaterial({ map: rt, transparent: true, depthWrite: false, color: hue[p.team] }), r = new T.Mesh(quad, rm); r.scale.set(30, 1, 30); r.position.y = 0.9; r.renderOrder = 4; scene.add(b.mesh, r); k = { lk: p.lk, b, s, r, drop() { kids.delete(p.id); b.dispose(); scene.remove(b.mesh, r); s.drop(); rm.dispose(); } }; kids.set(p.id, k); } k.p = p; keep.add(p.id); }); [...kids].forEach(([id, k]) => { if (!keep.has(id)) k.drop(); });
         }
         /* ---------- the camera ---------- */
-        const at = { x: 0, y: 70, z: 0 }, eye = { x: 0, y: 300, z: 700 }; let dir = 0, first = true, shake = 0, fov = 42;
-        function aim(G, dt, v) {
-            const me = G.me || G.players[0], b = G.ball, held = b.by; let tx, ty, tz, ex, ey, ez, f = 42, rate = 5; const tall = H > W * 1.05, far = tall ? 1.34 : 1;
-            if (v.cam === "play") { const s = G.half ? G.side(0) : G.side(G.poss), lim = (z) => (z * s > 560 ? s * (560 + (z * s - 560) * 0.3) : z); dir = first ? (s < 0 ? Math.PI : 0) : dir + wrap((s < 0 ? Math.PI : 0) - dir) * (1 - Math.exp(-2.6 * dt)); const up = Math.max(0, b.y - 170) * 0.25, w = b.st === "shot" && b.shot && b.shot.p === me ? 0.1 : 0.26, fx = me.x * (1 - w) + b.x * w, fz = lim(me.z * (1 - w) + b.z * w), c = Math.cos(dir), sn = Math.sin(dir), hoop = Math.abs(s * COURT.rimZ - fz), back = (330 + clamp(hoop, 0, 700) * 0.12) * far; ex = fx * 0.86 - sn * back; ez = fz - c * back; ey = 262 * (tall ? 1.15 : 1) + up; tx = fx * 0.8 + sn * 210; tz = fz + c * 210; ty = 66 + up * 1.4; f = tall ? 56 : 44; rate = 5.5; }
-            else if (v.cam === "racks") { const s = G.side(0), a = Math.atan2(-me.x, s * COURT.rimZ - me.z), c = Math.cos(a), sn = Math.sin(a), up = Math.max(0, b.y - 170) * 0.3; ex = me.x - sn * 250 * far + c * 62; ez = me.z - c * 250 * far - sn * 62; ey = (tall ? 262 : 172) + up * 0.4; tx = me.x + sn * 200 + c * 14; tz = me.z + c * 200 - sn * 14; ty = 124 + up; f = tall ? 58 : 46; rate = 4; }
-            else { const a = v.yaw, c = Math.cos(a), sn = Math.sin(a), pit = clamp(v.pitch == null ? 0.2 : v.pitch, -0.1, 0.9), D = (me.z > COURT.apron.z ? 300 : 370) * far; ex = me.x - sn * D * Math.cos(pit); ez = me.z - c * D * Math.cos(pit); ey = 96 + D * Math.sin(pit); tx = me.x + sn * 60; tz = me.z + c * 60; ty = 82; f = tall ? 60 : 48; rate = 12; if (Math.abs(ex) < 400 && ez > COURT.apron.z + 10) { ex = clamp(ex, -118, 118); ey = Math.min(ey, 150); } else { ex = clamp(ex, -COURT.apron.x + 10, COURT.apron.x - 10); ez = Math.max(ez, -COURT.apron.z + 10); if (Math.abs(ex) > 118) ez = Math.min(ez, COURT.apron.z - 10); } }
-            if (v.cam === "show") { const t = G.t * 0.16, q = held || me; ex = q.x + Math.sin(t) * 230; ez = q.z + Math.cos(t) * 230; ey = 120; tx = q.x; tz = q.z; ty = 92; f = 38; rate = 3; }
-            if (first) { Object.assign(at, { x: tx, y: ty, z: tz }); Object.assign(eye, { x: ex, y: ey, z: ez }); fov = f; first = false; } at.x = damp(at.x, tx, rate, dt); at.y = damp(at.y, ty, rate, dt); at.z = damp(at.z, tz, rate, dt); eye.x = damp(eye.x, ex, rate, dt); eye.y = damp(eye.y, ey, rate * 0.8, dt); eye.z = damp(eye.z, ez, rate, dt); fov = damp(fov, f, 4, dt); shake = Math.max(0, shake - dt * 3); const j = o.calm ? 0 : shake * shake * 7;
-            cam.position.set(eye.x + Math.sin(G.t * 71) * j, eye.y + Math.cos(G.t * 83) * j, eye.z); cam.lookAt(at.x, at.y, at.z); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
-        }
+        const lens = makeLens({ calm: o.calm }), aim = (G, dt, v) => { const e = lens.aim(G, dt, v, W, H); cam.position.set(...e.eye); cam.lookAt(...e.at); if (cam.fov !== e.fov) { cam.fov = e.fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); };
         const v3 = new T.Vector3(); let hype = 0.2;
         function draw(G, dt, v) {
-            if (dead || lost) return; aim(G, dt, v); hype = damp(hype, v.hype == null ? 0.25 : v.hype, 3, dt); const me = G.me;
+            if (dead || lost) return false; if (waiting() > 1) { aim(G, dt, v); return false; } pose(G, dt, v); paint(); sent.push(fence()); return true;
+        }
+        /** Everything put where it is now, and nothing drawn. */
+        function pose(G, dt, v) {
+            aim(G, dt, v); hype = damp(hype, v.hype == null ? 0.25 : v.hype, 3, dt); const me = G.me;
             kids.forEach((k) => { const p = k.p, a = p.face + (p.spin || 0); k.b.mesh.position.set(p.x, p.y, p.z); k.b.mesh.rotation.y = a; k.b.mesh.updateMatrixWorld(); if (p.pose) { const c = Math.cos(a), s = Math.sin(a); k.b.set(p.pose, G.t + p.id * 3, [((p.vx * c - p.vz * s) / 100) * 0.6, 0, ((p.vx * s + p.vz * c) / 100) * 0.8]); } const A_ = p.act, bl = ((G.t * 0.31 + p.id * 0.37) % 1) < 0.035; k.b.face(A_ && A_.k === "cheer" ? "glad" : bl ? "shut" : "", A_ && A_.k === "cheer" ? "smile" : A_ && ["shot", "lay", "dunk", "fall", "slip"].includes(A_.k) ? "oh" : ""); const lift = p.y + Math.max(0, (p.pose ? p.pose[1] : 60) - 66), r = 30 - Math.min(9, lift * 0.12); k.s.position.x = p.x + 5; k.s.position.z = p.z + 3; k.s.scale.set(r, 1, r); k.s.material.opacity = 0.6 - Math.min(0.3, lift * 0.004); k.r.position.x = p.x; k.r.position.z = p.z; k.r.rotation.y = p.face; k.r.visible = p === me || p === G.ball.by; k.r.material.opacity = p === me ? 0.95 : 0.45; const hot = G.fire && G.fire[p.team] > 0 ? 0.4 + 0.15 * Math.sin(G.t * 9) : 0; k.b.uni.uGlow.value.setRGB(hot, hot * 0.42, hot * 0.06); });
             const b = G.ball, show = !(G.state === "walk" && !b.on) && b.st !== "none"; ball.material = b.money ? gm : bm; spare.forEach((x, i) => { const q = G.more && G.more[i]; x.visible = !!q; if (q) { x.material = q.money ? gm : bm; x.position.set(q.x, q.y, q.z); x.rotation.set(-q.age * 7, 0.6, 0); } }); ball.visible = bs.visible = show; if (show) { ball.position.set(b.x, b.y, b.z); const sp = Math.hypot(b.vx, b.vz); if (sp > 6) axis.set(b.vz / sp, 0, -b.vx / sp); else axis.set(1, 0, 0); ball.rotateOnWorldAxis(axis, (b.st === "shot" ? -1 : 1) * dt * (b.by ? 9 : Math.min(16, 5 + sp / 40))); bs.position.x = b.x + b.y * 0.05; bs.position.z = b.z + b.y * 0.03; const r = 10 + b.y * 0.03; bs.scale.set(r, 1, r); bs.material.opacity = clamp(0.6 - b.y * 0.0016, 0.14, 0.6); }
             const K_ = G.racks; rack.visible = !!K_ && !!(me && me.to); if (rack.visible) { const a = Math.atan2(-me.to[0], G.side(0) * COURT.rimZ - me.to[1]); rack.position.set(me.to[0] - Math.cos(a) * 52 + Math.sin(a) * 14, 0, me.to[1] + Math.sin(a) * 52 + Math.cos(a) * 14); rack.rotation.y = a; rb.forEach((x, i) => { x.visible = i < K_.left - (me.ball ? 1 : 0); x.material = K_.money ? gm : bm; }); }
             const green = b.shot && b.shot.green && b.st === "shot"; glow = damp(glow, b.hot ? 1 : green ? 0.7 : 0, 9, dt); bm.emissiveIntensity = b.hot ? 0.5 * glow : 0; trail.visible = show && glow > 0.03; if (trail.visible) { tm.uniforms.c.value.set(b.hot ? "#FF7A1E" : "#5BE38A"); const fall = dt * (b.hot ? 2.1 : 1.6); for (let i = 0; i < NT * 4; i++) ta[i] = Math.max(0, ta[i] - fall); for (let n = 0; n < 2; n++) { ti = (ti + 1) % NT; for (let c = 0; c < 4; c++) { const k = ti * 4 + c; tp[k * 3] = b.x + (b.hot ? Math.sin(ti * 7.1) * 3 : 0); tp[k * 3 + 1] = b.y + (b.hot ? Math.cos(ti * 5.3) * 3 : 0); tp[k * 3 + 2] = b.z; ta[k] = glow; } } if (b.hot) for (let i = 0; i < NT * 4; i++) tp[i * 3 + 1] += dt * 26; tg.attributes.position.needsUpdate = tg.attributes.a.needsUpdate = true; }
-            A.update(G.t, dt, { hype, cam }); if (A.mirror && level === 0) A.mirror.draw(scene, cam); ren.render(scene, cam);
+            A.update(G.t, dt, { hype, cam });
         }
-        function size(w, h, ratio) { W = Math.max(2, w); H = Math.max(2, h); dpr = ratio || dpr; cam.aspect = W / H; cam.updateProjectionMatrix(); ren.setPixelRatio(dpr); ren.setSize(W, H, false); }
-        /** How long a picture took: too slow for a while means fewer dots, then no reflections, then fewer dots again. True when there is nothing left to give up. */
-        let late = 0; const slow = (ms) => { late = ms > 36 ? late + 1 : Math.max(0, late - 0.4); if (late < 26) return false; late = 0; if (dpr > 1.01) dpr = Math.max(1, dpr - 0.35); else if (level === 0) { level = 1; if (A.mirror && A.mirror.off) A.mirror.off(); return false; } else if (dpr > 0.72) dpr -= 0.15; else return true; ren.setPixelRatio(dpr); ren.setSize(W, H, false); return false; };
-        size(canvas.clientWidth || 800, canvas.clientHeight || 500, 1);
-        return { arena: A, cast, follow: aim, draw, size, slow, end, cam, hit(n = 1) { shake = Math.min(1, Math.max(shake, n)); }, cut() { first = true; }, get dir() { return dir; }, colors(a, b) { hue[0] = a; hue[1] = b; kids.forEach((k) => k.r.material.color.set(hue[k.p.team])); A.colors({ home: a, away: b }); }, look(ex, ey, ez, x, y, z) { cam.position.set(ex, ey, ez); cam.lookAt(x, y, z); cam.fov = 36; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); A.update(0, 0, { hype: 0.4, cam }); ren.render(scene, cam); }, project([x, y, z]) { v3.set(x, y, z).project(cam); return [(v3.x * 0.5 + 0.5) * W, (0.5 - v3.y * 0.5) * H, v3.z < 1]; }, info: () => ({ tris: ren.info.render.triangles, calls: ren.info.render.calls, dpr, level }) };
+        function paint() { if (shine) A.mirror.draw(scene, cam); ren.render(scene, cam); }
+        /* ---------- never more than the chip can carry: a mark after each picture says when it is done, and there are never more than two on the way ---------- */
+        const gl = ren.getContext(), sent = [], fence = () => { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return f; }, done = (f) => !f || gl.isContextLost() || gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED;
+        function waiting() { while (sent.length && done(sent[0])) gl.deleteSync(sent.shift()); return sent.length; }
+        const settle = async (most = 20000) => { const f = fence(), t = performance.now(); while (!done(f)) { if (performance.now() - t > most) throw new Error("too slow"); await new Promise((r) => setTimeout(r, 4)); } gl.deleteSync(f); await rest(); if (dead || lost || gl.isContextLost()) throw new Error("lost"); return performance.now() - t; };
+        let step = clamp(o.step == null ? 2 : o.step, 0, LAST), best = o.best == null ? 2 : o.best, shine = false, told = false; const pace = makePace(), fine = o.sharp || 1;   // best: the best step this device may earn. fine: the screen's own dots a pixel
+        const put = () => { const s = STEPS[step]; dpr = Math.min(s.sharp, Math.max(1, fine)); if (A.plain) A.plain(s.plain); if (shine && !s.shine) { shine = false; A.mirror.off(); } ren.setPixelRatio(dpr); ren.setSize(W, H, false); };
+        /** The shine needs the players' and goals' graphics programs once more, for its own picture: got ready off to the side first, so the game doesn't stop for it. */
+        const buff = async () => { try { await A.mirror.ready(scene, cam); if (!dead && !lost && STEPS[step].shine) shine = true; } catch (e) { /* no shine, then */ } };
+        /** Told how long since the last picture, in ms, each time one was drawn. */
+        function keep(ms) { if (o.force) return; const d = pace.tick(ms); if (!d) return; if (d > 0) { if (step >= LAST) { if (!told && o.slow) { told = true; o.slow(); } return; } step = Math.min(LAST, step + d); best = Math.max(best, step); put(); } else if (step > best) { step--; put(); if (STEPS[step].shine && A.mirror) buff(); } }
+        /** The gentle start: programs made ready off to the side, then one part at a time in a picture the size of a stamp, then the whole of it, softer until it is quick enough. */
+        async function warm(G, v) {
+            cast(G); pose(G, 0.016, v); const all = [], w = W, h = H; ren.setPixelRatio(1); ren.setSize(Math.max(64, Math.round(w / 9)), Math.max(48, Math.round(h / 9)), false);
+            if (ren.compileAsync) await Promise.race([ren.compileAsync(scene, cam), new Promise((r) => setTimeout(r, 25000))]); if (dead || lost) throw new Error("lost");
+            scene.traverse((x) => { if (x.isMesh) { all.push([x, x.visible, x.frustumCulled]); x.visible = false; x.frustumCulled = false; } });
+            try { for (const e of all) { e[0].visible = true; ren.render(scene, cam); await settle(); e[0].visible = false; } } finally { all.forEach(([x, a, b]) => { x.visible = a; x.frustumCulled = b; }); }
+            put(); if (o.force) return; for (let i = 0; i <= LAST; i++) { paint(); await settle(); paint(); const ms = await settle(); if (ms < 40 || step >= LAST) { if (ms > 260) throw new Error("too slow"); break; } step = Math.min(LAST, step + (ms > 120 ? 2 : 1)); best = Math.max(best, step); put(); }
+        }
+        function size(w, h) { W = Math.max(2, w); H = Math.max(2, h); cam.aspect = W / H; cam.updateProjectionMatrix(); ren.setPixelRatio(dpr); ren.setSize(W, H, false); }
+        size(o.w || canvas.clientWidth || 800, o.h || canvas.clientHeight || 500);
+        return { kind: "3d", arena: A, lens, cast, follow: aim, draw, size, warm, keep, idle: pace.clear, end, cam, hit: lens.hit, cut: lens.cut, get dir() { return lens.dir; }, colors(a, b) { hue[0] = a; hue[1] = b; kids.forEach((k) => k.r.material.color.set(hue[k.p.team])); A.colors({ home: a, away: b }); }, look(ex, ey, ez, x, y, z) { cam.position.set(ex, ey, ez); cam.lookAt(x, y, z); cam.fov = 36; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); A.update(0, 0, { hype: 0.4, cam }); ren.render(scene, cam); }, project([x, y, z]) { v3.set(x, y, z).project(cam); return [(v3.x * 0.5 + 0.5) * W, (0.5 - v3.y * 0.5) * H, v3.z < 1]; }, info: () => ({ tris: ren.info.render.triangles, calls: ren.info.render.calls, dpr, level, step, best, shine }) };
     } catch (e) { end(); throw e; }
 }

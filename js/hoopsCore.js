@@ -10,7 +10,7 @@
      G.players, G.ball, G.score, G.state: "walk" | "check" | "live" | "dead" | "over", G.events (taken with G.take()), G.meter, G.check(team) to start the next play, G.heat(n), G.side(team)
    modes: "walk" everyone on the floor, nothing counted; "one" and "two" (half court, first to `to`); "full" three on three, both hoops; "racks" the three point contest.
 ========================================== */
-import { COURT, isThree, toRim, inside } from "./hoopsCourt.js?v=1";
+import { COURT, isThree, toRim, inside } from "./hoopsCourt.js?v=2";
 import { makeAnim, ACTS } from "./hoopsAnim.js?v=1";
 import { clip, rootAt } from "./hoopsMoves.js?v=1";
 export const GRAV = 588;                                   // 9.8 m/s² at 60 units to a meter
