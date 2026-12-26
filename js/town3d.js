@@ -37,13 +37,13 @@ import { makeCrew } from "./hallCrew.js?v=5";
 import { makePort } from "./harborFerry.js?v=15";
 import { blocks, onDock } from "./harbor.js?v=15";
 import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, landD, outside, floor, toHall, toTown, ZIPGROUND } from "./townMap.js?v=15";
-import * as Q from "./townSquare.js?v=16";
+import * as Q from "./townSquare.js?v=17";
 import * as L from "./townLobby.js?v=16";
 import * as B from "./townFronts.js?v=15";
 import { WARM, NAVY, cut } from "./townKit.js?v=8";
 import { SUNNY2, second } from "./parkLight.js?v=15";
-import { makePark } from "./park3d.js?v=16";
-import { plants as grown } from "./parkLand.js?v=13";
+import { makePark } from "./park3d.js?v=17";
+import { plants as grown } from "./parkLand.js?v=14";
 import { LANES } from "./parkMap.js?v=12";
 const { rgb, light, dark, mul, turned, WORLD, TAU, clamp } = G;
 /** Where the gulls circle and the buoys ride: js/coastLife.js has them round 0, 0; here that is a place out in the harbor. */
@@ -68,7 +68,7 @@ export async function openTown(T, o) {
     const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); }; { const [x, z] = toHall(0, 0); world.position.set(x, 0, z); world.rotation.y = -Math.PI / 2; } scene.add(world);
     const facing = (P) => Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0));   // the way they look, on the town's map
     try {
-        const Zip = fair ? await import("./townZip.js?v=7") : null, A = await makeLight(T, M, 0.7, { box: fair ? WIDER : BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const two = second(T, M); Object.assign(A, two.own); ends.push(() => two.end()); const S = await skins(T, M, A, rest, SUNNY2); ends.push(() => S.end()); await rest();
+        const Zip = fair ? await import("./townZip.js?v=8") : null, A = await makeLight(T, M, 0.7, { box: fair ? WIDER : BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const two = second(T, M); Object.assign(A, two.own); ends.push(() => two.end()); const S = await skins(T, M, A, rest, SUNNY2); ends.push(() => S.end()); await rest();
         const still = (x, cull = true) => { x.frustumCulled = cull; x.updateMatrix(); x.matrixAutoUpdate = false; world.add(x); return x; }, add = (g, m, cull) => (g ? still(S.mesh(g, m), cull) : null);
 
         /* ---------- the pictures: one sheet for everything painted, and a small one for what changes (the clock's faces and the banner) ---------- */

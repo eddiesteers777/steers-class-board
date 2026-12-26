@@ -5,7 +5,7 @@ import { flat, tube, ell, lathe, ring } from "/js/coastSkin.js?v=9";
 import { kit } from "/js/townKit.js?v=8";
 import { NUM as N } from "./numbers.js";
 import { BANK } from "/js/fairPutt.js?v=7";
-import { TRACK, driver } from "/js/fairKart.js?v=7";
+import { TRACK, driver } from "/js/fairKart.js?v=8";
 import { kart } from "/js/fairKartParts.js?v=6";
 import { POND } from "/js/fairMidway.js?v=6";
 const { rgb, mul, WORLD, turned, D2R } = G, AMBER = rgb("#F2B33D"), GOOD = rgb("#46D08A"), BAD = rgb("#FF6B5E"), SKY = rgb("#8FD0FF"), WHITE = rgb("#FFFFFF"), num = (n) => String(n).replace("-", "−");
