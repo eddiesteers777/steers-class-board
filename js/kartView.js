@@ -17,7 +17,7 @@ import { makeStage } from "./stage3d.js?v=2";
 import { makeLevel } from "./outLevel.js?v=1";
 import { openKartWorld } from "./kartWorld3d.js?v=1";
 import { DT, TUNE, newKart, step, meet, tow, snap, between, rescue, push } from "./kartCore.js?v=1";
-import { U, FAIR, PLACES, shore } from "./kartMap.js?v=1";
+import { U, FAIR, PLACES, ROADS, LOOPS, shore } from "./kartMap.js?v=1";
 import { BODIES, RIVALS, TRAILS, fit } from "./kartGarage.js?v=1";
 import { AREAS } from "./kartThings.js?v=1";
 import { makeCamera } from "./kartCamera.js?v=1";
@@ -27,6 +27,7 @@ import { makeFx } from "./kartFx3d.js?v=1";
 import { makeFun } from "./kartFun3d.js?v=1";
 import { makeKartSound } from "./kartSound.js?v=1";
 import { makeRace } from "./kartRace.js?v=1";
+import { lineOf } from "./kartDrivers.js?v=1";
 import { makeRoam } from "./kartRoam.js?v=1";
 export const SET = { sound: true, music: true, shake: true, help: 0, auto: true, quality: null, near: false };
 const feel = (id) => (BODIES.find((b) => b.id === id) || BODIES[0]).feel, trailOf = (id) => TRAILS.find((q) => q.id === id) || TRAILS[0], clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -117,7 +118,7 @@ export async function openKart(box, o) {
         closed = (why) => { if (dead) return; away(); say("lost", why); };
         play(o.start && o.start.mode ? o.start : { mode: "roam", at: "paddock" }); say("step", "Ready", 0.97);
         // everything drawn once, small, before anybody sees it: nothing is made ready later in the middle of a drive
-        await w.ready([[me.k.x, me.k.y + 160, me.k.z], [6000, 700, 5200], [-2000, 1500, -2600], [7600, 1000, -6000], [-8800, 700, 400]]); await rest(); frame(0, 1 / 60); keys.on(true); if (!o.manual) raf = requestAnimationFrame(loop); say("ready");
+        await w.ready([[me.k.x, me.k.y + 160, me.k.z], [6000, 700, 5200], [-2000, 1500, -2600], [7600, 1000, -6000], [-8800, 700, 400]]); await rest(); for (const id of LOOPS) { lineOf(world, ROADS[id]); await rest(); } frame(0, 1 / 60); keys.on(true); if (!o.manual) raf = requestAnimationFrame(loop); say("ready");
         const orbit = (yaw, dist, up, fov, side = 0) => ({ yaw, dist, up, fov, side, held: false });
         const game = {
             play, again, put, horn, camera, touch: (v) => { keys.touch(v); snd.unlock(); }, look(v) { behind = !!v; }, unlock: () => snd.unlock(),

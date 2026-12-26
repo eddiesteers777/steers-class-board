@@ -9,9 +9,9 @@
 ========================================== */
 export const BODIES = [
     { id: "launch", t: "Harbor Launch", d: "Does everything well", feel: { top: 1, acc: 1, turn: 1, weight: 1 } },
-    { id: "tug", t: "Little Tug", d: "Heavy: shoves the others, slower to get going", feel: { top: 1.02, acc: 0.88, turn: 0.97, weight: 1.25 } },
-    { id: "hopper", t: "Dune Hopper", d: "Light and quick to turn", feel: { top: 0.985, acc: 1.12, turn: 1.05, weight: 0.82 } },
-    { id: "woody", t: "Pine Wagon", d: "Quick away from a stop", feel: { top: 0.99, acc: 1.18, turn: 0.99, weight: 1.05 } },
+    { id: "tug", t: "Little Tug", d: "Heavy: shoves the others, slower to get going", feel: { top: 1.003, acc: 0.88, turn: 0.96, weight: 1.25 } },
+    { id: "hopper", t: "Dune Hopper", d: "Light and quick to turn", feel: { top: 1, acc: 1.12, turn: 1.05, weight: 0.82 } },
+    { id: "woody", t: "Pine Wagon", d: "Quick away from a stop", feel: { top: 1, acc: 1.18, turn: 0.99, weight: 1.05 } },
 ];
 export const TINTS = ["navy", "amber", "coral", "green", "sky", "violet", "cream"];
 export const HATS = [{ id: "open", t: "Open helmet" }, { id: "goggles", t: "Helmet and goggles" }, { id: "none", t: "No helmet: your own hair and hat" }];
