@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Frames</title><style>body{margin:0;background:#E7EAEE;display:flex;gap:24px;padding:16px;align-items:flex-start}div{flex:none;overflow:hidden;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.25);background:#fff}iframe{border:0;transform-origin:0 0;display:block}</style></head><body><script>
+// ?w=390&h=844&s=1&u=address&u=address: pages side by side at that size, s: how big they are drawn
+const q=new URLSearchParams(location.search),w=+q.get("w")||390,h=+q.get("h")||844,s=+q.get("s")||1;if(q.has("bare")){document.body.style.cssText="margin:0;padding:0;display:block;overflow:hidden"}
+q.getAll("u").forEach(u=>{const d=document.createElement("div"),f=document.createElement("iframe");d.style.width=w*s+"px";d.style.height=h*s+"px";if(q.has("bare"))d.style.cssText+="border-radius:0;box-shadow:none";f.width=w;f.height=h;f.style.transform="scale("+s+")";f.src=u;d.append(f);document.body.append(d)});
+</script></body></html>
