@@ -1,0 +1,156 @@
+/* Anchor Board — the Crest cards, step 3 (Dec 26 2026, QUEUE 392): the games the teacher starts for a class (play.html). The same look as css/crest.css and
+   css/crest-games.css (white cards, a band in the game's color, its drawing in a ring, one fine line), which load before this one; the 3D games' own panels
+   come from crest-games.css. js/play.js puts the game's name on <html data-game>. Take the three links off play.html and the old look is back.
+   Only the look: nothing here moves the pad, the answer row or a game's board. The teacher's board and Remote never load it. */
+
+/* ---------- each game: its color and its drawing. --navy, --deep, --blue: the same color, darker, for the page and the waiting room ---------- */
+:root{--band:#234A55;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 6.3l1.9 3.8 3.8 1.9-3.8 1.9L12 17.7l-1.9-3.8L6.3 12l3.8-1.9z'/%3E%3C/svg%3E");--navy:#12262C;--deep:#183239;--blue:#2B5966;--light:#C6D6DA;--sky:#8FB0B9}
+:root[data-game=vault]{--band:#4A3466;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 11h11v8.5h-11zM9 11V8.2a3 3 0 0 1 6 0V11M12 14.5v1.8'/%3E%3C/svg%3E");--navy:#221830;--deep:#2E2140;--blue:#5B4180;--light:#D3CADF;--sky:#A896C4}
+:root:is([data-game=drop],[data-game=merge],[data-game=grid]){--band:#3A4048;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13h7v6.5H5zM12 13h7v6.5h-7zM8.5 6.5h7V13h-7z'/%3E%3C/svg%3E");--navy:#1C2025;--deep:#262B31;--blue:#4A525C;--light:#CDD2D7;--sky:#9AA4AE}
+:root[data-game=grab]{--band:#1F5240;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 20V4.5M7 5.5c3.5-2 6 1.5 10 0v7.5c-4 1.5-6.5-2-10 0M5 20h4'/%3E%3C/svg%3E");--navy:#112A21;--deep:#17382C;--blue:#27664F;--light:#C4D8D0;--sky:#8DB5A6}
+:root[data-game=kraken]{--band:#5B2F4F;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15.5h16l-2.2 4H6.2zM12 15.5V4M12 5.5c3.5 1 4.5 4 4 7.5H12M12 6.5C9.5 8 8 10 7.5 13H12'/%3E%3C/svg%3E");--navy:#2B1726;--deep:#3A1F33;--blue:#703B62;--light:#DCCAD6;--sky:#BF97B2}
+:root[data-game=reef]{--band:#245078;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12c2.5-4 8-5.5 12-1.5l4-3v9l-4-3C12 17.5 6.5 16 4 12zM8 11.3h.1'/%3E%3C/svg%3E");--navy:#13283C;--deep:#1A3650;--blue:#2E6494;--light:#C6D5E3;--sky:#8FB0CE}
+:root[data-game=dive]{--band:#1B5566;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5c1.3-1.3 2.7-1.3 4 0s2.7 1.3 4 0 2.7-1.3 4 0 2.7 1.3 4 0M12 13v6M9.5 16.5L12 19l2.5-2.5'/%3E%3C/svg%3E");--navy:#0F2B33;--deep:#143A46;--blue:#236B80;--light:#C3D8DE;--sky:#88B4C1}
+:root[data-game=wick]{--band:#234A55;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 6.3l1.9 3.8 3.8 1.9-3.8 1.9L12 17.7l-1.9-3.8L6.3 12l3.8-1.9z'/%3E%3C/svg%3E")}
+:root[data-game=mast]{--band:#5E3B24;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15.5h16l-2.2 4H6.2zM12 15.5V4M12 5.5c3.5 1 4.5 4 4 7.5H12M12 6.5C9.5 8 8 10 7.5 13H12'/%3E%3C/svg%3E");--navy:#2C1C12;--deep:#3C2618;--blue:#74492D;--light:#DDD0C6;--sky:#BFA18D}
+:root[data-game=glass]{--band:#403A68;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 3.5v17M3.5 12h17M12 7l5 5-5 5-5-5z'/%3E%3C/svg%3E");--navy:#1F1C32;--deep:#2A2644;--blue:#504882;--light:#D0CDDF;--sky:#A29CC6}
+:root[data-game=stead]{--band:#1F5240;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4l7 4v8l-7 4-7-4V8zM5 8l7 4 7-4M12 12v8'/%3E%3C/svg%3E");--navy:#112A21;--deep:#17382C;--blue:#27664F;--light:#C4D8D0;--sky:#8DB5A6}
+:root[data-game=cove]{--band:#1B5566;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 9h4l1.3 10.5H8.7zM9.3 9h5.4M10.3 9V6h3.4v3M12 6V4.3M17 6.3l2.5-.8M17 8.3l2.5.8M7 6.3l-2.5-.8M7 8.3l-2.5.8M7.5 19.5h9'/%3E%3C/svg%3E");--navy:#0F2B33;--deep:#143A46;--blue:#236B80;--light:#C3D8DE;--sky:#88B4C1}
+body{background:radial-gradient(circle at 92% 8%,rgba(255,255,255,.05) 0 90px,transparent 91px),radial-gradient(circle at 92% 8%,transparent 0 130px,rgba(255,255,255,.045) 131px 150px,transparent 151px),radial-gradient(circle at 6% 96%,transparent 0 160px,rgba(255,255,255,.045) 161px 180px,transparent 181px),linear-gradient(160deg,var(--blue) 0%,var(--deep) 48%,var(--navy) 100%) fixed}
+
+/* ---------- the bar on top ---------- */
+.pbar{--amber:#fff}.pbrand{font-weight:700}
+.pstat{border:1px solid rgba(255,255,255,.28);border-radius:10px;background:rgba(0,0,0,.16)}.pstat small{color:rgba(255,255,255,.82);font-weight:500}.pstat b{font-weight:600}
+body.vrgame .pbar{border:0;border-radius:14px;background:var(--band);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36),var(--cr-sh2);padding-bottom:11px}
+body.vrgame .pstat small{color:rgba(255,255,255,.82);font-weight:500;letter-spacing:0;text-transform:none;font-size:.74rem}
+body.vrgame .pstat b,body.vrgame :is(.pstat.coin,.pstat.lvl) b{color:#fff;font-weight:700}.pkey-ic{color:#fff}
+body.vrgame #ptime{border:1px solid rgba(255,255,255,.46);border-radius:10px;background:none}
+.pstk .ppips i{background:rgba(255,255,255,.26)}.pstk .ppips i.on,.pstk.hot .ppips i.on{background:#fff}
+body.vrgame .phtools .pbtn{border-radius:10px;font-weight:600}
+body.vrgame .phtools .pbtn.hack,body.vrgame .phtools .pbtn:is(.sab,.dj){border:1px solid rgba(255,255,255,.5);background:none;color:#fff;box-shadow:none}
+body.vrgame .phtools .pbtn.hack:not(.sab):not(.dj):not(.mdtool):not(:disabled),body.vrgame .phtools .pbtn.mdtool.hot:not(:disabled){border-color:#fff;background:#fff;color:var(--band);box-shadow:none}
+body.vrgame .phtools .pbtn.hack.mdtool:not(.hot){background:none;color:#fff;border-color:rgba(255,255,255,.5);box-shadow:none}
+@media(hover:hover){body.vrgame .phtools .pbtn:is(.sab,.dj):hover:not(:disabled),body.vrgame .phtools .pbtn.mdtool:not(.hot):hover{background:rgba(255,255,255,.14)}}
+
+/* ---------- the cards ---------- */
+/* the names a card's own parts already read their colors from */
+:is(.pcard,.ppausebox){--on:var(--cr-ink);--navy:var(--cr-ink);--ink:var(--cr-ink);--deep:var(--band);--blue:var(--band);--amber:var(--band);--amber-ink:#fff;--sky:var(--cr-edge);--light:var(--cr-line);--line:var(--cr-edge);--mute:var(--cr-soft);--paper:var(--cr-in);--display:var(--cr-disp)}
+.pcard:not(.qview){--pp:24px;border:0;border-radius:16px;padding:20px var(--pp) 20px;background:#fff;color:var(--cr-ink);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:var(--cr-sh)}
+/* the band: the card's title, with the game's drawing */
+.pcard:not(.qview,.mdright):has(>h1),.pcard.wroom,.pcard.pcard.mdright:has(>.mdtop){padding-top:0}
+.pcard.pcard:not(.mdright)>h1,.ppausebox>b{order:-1;display:flex;align-items:center;justify-content:center;gap:13px;margin:0 calc(var(--pp)*-1);padding:9px var(--pp) 14px;border-radius:16px 16px 0 0;background:var(--band);color:#fff;font:700 1.5rem/1.2 var(--cr-disp);letter-spacing:-.01em;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36);text-align:left}
+.pcard.pcard:not(.mdright)>h1::before,.ppausebox>b::before,.wrhead::before,.mdtop::before{content:"";flex:none;box-sizing:border-box;width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:var(--pic) center/25px no-repeat}
+.pcard.good{--band:#1B6B47;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.3 4.3 8.7-9.3' stroke-width='2'/%3E%3C/svg%3E")}.pcard.miss{--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12a7 7 0 1 0 2.3-5.2M5 4.5v4h4M9.5 12.2l2 2 3.5-4'/%3E%3C/svg%3E")}.pcard.alert{--band:#7C2418;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 11h11v8.5h-11zM9 11V8.2a3 3 0 0 1 6 0V11M12 14.5v1.8'/%3E%3C/svg%3E")}.pcard.done{--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4.5h8v5.2a4 4 0 01-8 0zM8 6H4.8c0 3 1.2 4.6 3.5 4.9M16 6h3.2c0 3-1.2 4.6-3.5 4.9M12 13.7v3.3M8.8 19.5h6.4M10 19.5c0-1.5.8-2.5 2-2.5s2 1 2 2.5'/%3E%3C/svg%3E")}
+.pcard :is(.pbig,.ptile b,.wrh,.pq){font-weight:700}.pcard .plead{font-size:1.05rem;line-height:1.45}
+/* buttons */
+.pbtn{border-radius:10px;font-weight:600}.pcard .pbtn.ghost{border:1px solid var(--cr-edge);background:#fff;color:var(--cr-ink)}.pcard .pbtn.go{background:var(--band);color:#fff}.pcard .pbtn.hack:not(:disabled){border:1px solid var(--band);background:#fff;color:var(--band)}
+@media(hover:hover){.pcard .pbtn.go:hover:not(:disabled){filter:none;background:color-mix(in srgb,var(--band) 86%,#fff)}.pcard .pbtn:is(.ghost,.hack):hover:not(:disabled){background:var(--cr-hov)}}
+/* boxes to type in, and names to pick */
+.pcard :is(.pcode,.ptext,.pnum){border:1px solid var(--cr-edge);border-radius:10px;background:var(--cr-in);color:var(--cr-ink)}.pcard .pcode{font-weight:700}
+.pcard :is(.pcode,.ptext,.pnum):focus{border-color:var(--band);outline:2px solid var(--band);background:#fff}
+.pcard :is(.pname,.pkey){border:1px solid var(--cr-edge);border-radius:10px;background:#fff;color:var(--cr-ink)}.pcard .pkey{font-weight:600}
+@media(hover:hover){.pcard :is(.pname,.pkey):hover:not(:disabled){border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff)}}
+.pcard .pslot{border:1px dashed var(--cr-edge);border-radius:12px;background:var(--cr-in);color:var(--band);font-weight:700}.pcard .pslot.full{border:2px solid var(--band);background:#fff}
+.pcodeshow span{border-radius:10px;background:var(--band);color:#fff;font-weight:700}
+.pvhi{border:1px solid var(--cr-line);border-radius:12px}
+.pansbox{border:0;border-radius:12px;background:color-mix(in srgb,var(--band) 9%,#fff)}.pansbox small{color:var(--band);font-weight:600}
+/* small tags, numbers, notes */
+.pcard :is(.pgain:not(:has(.wrh)),.pfxc){border-radius:8px;background:var(--cr-in);color:var(--cr-ink);font-weight:600}.pcard .pgain.hot:not(:has(.wrh)),.pfxc.hot{background:color-mix(in srgb,var(--band) 13%,#fff);color:var(--band)}.pcard :is(.pgain,.pfxc).bad{background:var(--cr-no);color:var(--cr-noi)}
+.pcard .pplus{color:var(--band);font-weight:700}.pcard .pnote.err{color:var(--cr-noi)}.pcard .ptile{border:0;border-radius:12px;background:var(--cr-in)}.pcard .ptile small{font-weight:500}
+.pcard .pgain:has(.wrh){border:1px solid var(--cr-line);border-radius:14px;background:#fff}
+.pres{border:1px solid var(--cr-line);border-radius:12px}.pres.miss{border-color:transparent;background:var(--cr-no)}.presmark{color:var(--cr-noi)}.pres.ok .presmark{color:var(--cr-yes)}.presq{font-weight:600}.presa{color:var(--cr-soft)}.presgot{border:1px solid var(--cr-line);background:#fff}
+.pteam{border-radius:10px;background:color-mix(in srgb,var(--band) 11%,#fff);color:var(--band);font-weight:600}
+
+/* ---------- the waiting room ---------- */
+.pcard.wroom{gap:12px}.wrhead{order:-1;margin:0 calc(var(--pp)*-1) 2px;padding:14px var(--pp) 19px;border-radius:16px 16px 0 0;background:var(--band);color:#fff;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}
+.pcard .wrhead h1{color:#fff;font:700 1.6rem/1.15 var(--cr-disp);letter-spacing:-.01em}.wrhead .wrlv,.wrhead .wrcode small{color:rgba(255,255,255,.88);font-weight:500}.wrhead :is(.wrlv b,.wrcoin,.pwait){color:#fff;font-weight:600}.wrhead .pwait i{background:#fff}
+.wrhead::before{align-self:center}.wrhead:has(.wrface)::before{display:none}
+.wrface .trk{stroke:rgba(255,255,255,.24)}.wrface .bar{stroke:#fff}.wrface .wrme{box-shadow:none}.wrlvl{background:#fff;color:var(--band);box-shadow:0 0 0 3px var(--band);font-weight:700}
+.wrhead .pcodeshow span{background:#fff;color:var(--band)}.wrhead .wrpeek{border:1px solid rgba(255,255,255,.5);border-radius:10px;background:none;color:#fff;font-weight:600}.wrhead .wrpeek:is(:hover,:focus-visible){border-color:#fff;background:rgba(255,255,255,.14)}
+.wrlocker,.wrgame{border:1px solid var(--cr-line);border-radius:14px;background:#fff}.wrquest b{font-weight:700}.wrbar,.wrface{--none:0}.wrbar{background:var(--cr-line)}.wrbar i,.pmbar i,.pstepmeter i{background:var(--band)}.pmbar,.pstepmeter{background:var(--cr-line)}
+.wrlockchip,.wrgrace{border-radius:8px;background:#EAF4EF;color:var(--cr-yes);font-weight:600}.wrgamewin{color:var(--cr-yes)}
+.wrstage{border-radius:16px;box-shadow:none;background:radial-gradient(ellipse 60% 14% at 50% 86%,rgba(18,22,28,.2),transparent 70%),radial-gradient(circle at 50% 38%,#fff 0 30%,transparent 62%),linear-gradient(170deg,color-mix(in srgb,var(--band) 80%,#fff),var(--band))}.wrstage::before{border-color:rgba(255,255,255,.3)}.wrspin{color:#fff}
+.wrmove{border-radius:10px;background:rgba(255,255,255,.16);color:#fff;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}.wrmove:hover{background:#fff;color:var(--band)}
+.wrtab{border:1px solid var(--cr-edge);border-radius:10px;font-weight:600}.wrtab.on{border-color:var(--band);background:var(--band);color:#fff}
+.pcard :is(.wrtile,.wrpower,.pskin,.wravatar,.psabk,.psong){border:1px solid var(--cr-line);border-radius:12px;background:#fff;color:var(--cr-ink)}.pcard :is(.wrtile small,.wrpower b,.pskin b,.psabk b,.psong b){font-weight:600}
+.pcard :is(.wrtile,.wrpower,.pskin,.wravatar,.psabk,.psong).on{border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff);box-shadow:inset 0 0 0 1px var(--band);transform:none}.pcard .pskin.on small,.pcard .psong.on small,.pskinon{color:var(--band);font-weight:600}
+.wrswatch{border:1px solid var(--cr-edge)}.wrswatch.on{border:2px solid var(--band)}
+.wrbadge{border:1px dashed var(--cr-edge);border-radius:12px}.wrbadge.got{border:1px solid var(--band);background:color-mix(in srgb,var(--band) 9%,#fff)}.wrbadge.got small{color:var(--band);font-weight:600}
+.pboxbtn,.pboxprize,.pnewskin{border:1px dashed var(--band);border-radius:12px;background:color-mix(in srgb,var(--band) 9%,#fff);color:var(--cr-ink)}.pboxprize,.pnewskin{border-style:solid}.pnewskin small{color:var(--band);font-weight:600}
+
+/* the class walking around before the game: its room stays a room at night, in the game's color */
+.bl-wrap{--on:#fff;--navy:color-mix(in srgb,var(--band) 45%,#0B0D10);--deep:color-mix(in srgb,var(--band) 60%,#0B0D10);--blue:var(--band);--light:#D9DEE3;--amber:#F2B33D;--amber-ink:#3A2A00;border:0;border-radius:14px;background:var(--band);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+.bl-h{font-weight:700}.bl-btn,.bl-btn.bl-say{border:1px solid rgba(255,255,255,.5);border-radius:10px;background:none;font-weight:600}.bl-btn:hover{background:rgba(255,255,255,.14)}.bl-name{font-weight:600}
+
+/* ---------- a question on the pad: the problem's card wears the band, the paper and the answer row stay white ---------- (.wkq, the 3D games' question, has its own in crest-games.css) */
+.vrq:not(.wkq) .pqcard.fit{--pp:16px;border:0;border-radius:14px;padding:0 var(--pp) 14px;box-shadow:0 12px 30px rgba(18,22,28,.24),0 0 0 1px rgba(18,22,28,.1);scrollbar-width:thin}.vrq:not(.wkq) .pqcard.fit.folded{padding-bottom:0}
+@media(max-width:699px){.vrq:not(.wkq) .pqcard.fit{--pp:12px;padding-bottom:9px}}
+.vrq:not(.wkq) .pqtop{margin:0 calc(var(--pp)*-1) 8px;padding:7px var(--pp) 11px;border-radius:14px 14px 0 0;background:var(--band);color:#fff;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}.vrq:not(.wkq) .folded .pqtop{margin-bottom:0;border-radius:14px}
+.vrq:not(.wkq) .pqtop :is(.pchip,.pfxc){border:1px solid rgba(255,255,255,.5);border-radius:8px;background:none;color:#fff;font-weight:600}.vrq:not(.wkq) .pqtop :is(.pchip.pmed,.pfxc.hot){border-color:#fff;background:#fff;color:var(--band)}.vrq:not(.wkq) .pqtop .pfxc.bad{border-color:var(--cr-no);background:var(--cr-no);color:var(--cr-noi)}
+.vrq:not(.wkq) .pqtop :is(.ra-say,.pvfold){border:1px solid rgba(255,255,255,.5);background:none;color:#fff;font-weight:600}.vrq:not(.wkq) .pqtop .ra-say.on{background:#fff;color:var(--band)}@media(hover:hover){.vrq:not(.wkq) .pqtop :is(.ra-say,.pvfold):hover{background:rgba(255,255,255,.14)}}
+.vrq:not(.wkq) .pvdock{border-radius:14px;background:#fff;box-shadow:var(--cr-sh2)}.vrq:not(.wkq) .pvstage>.ppaper{border-radius:14px;box-shadow:var(--cr-sh2)}
+.pcard .patab{border:1px solid var(--cr-line);border-radius:10px;color:var(--cr-soft);font-weight:600}.pcard .patab.on{border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff);color:var(--band);box-shadow:inset 0 0 0 1px var(--band)}
+.pcard :is(.pachoice,.pasign,.pasym){border:1px solid var(--cr-edge);border-radius:10px;color:var(--cr-ink);font-weight:600}.pcard .pachoice.on{border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff);color:var(--cr-ink);box-shadow:inset 0 0 0 1px var(--band)}
+.pcard .pachoices .pachl{border:0;background:color-mix(in srgb,var(--band) 11%,#fff);color:var(--band)}.pcard .pachoices .pachoice.on .pachl{background:var(--band);color:#fff}.pcard .pasign.on{border-color:var(--cr-noi);background:var(--cr-no);color:var(--cr-noi)}
+/* help after a miss: a hint, the steps so far, what a right answer is still worth */
+.phint,.psteps,.pstepbar,.pspbox{border:0;border-left:4px solid var(--band);border-radius:0 10px 10px 0;background:var(--cr-in)}.pspbox{border-radius:4px 14px 14px 4px;background:#fff;box-shadow:var(--cr-sh2)}.phint small,.psteps>small,.psphead,.psphead b{color:var(--band);font-weight:600;letter-spacing:0;text-transform:none;font-size:.88rem}
+.phint p{font-weight:600}.psteps li{color:var(--cr-soft);font-weight:500}.psteps li.new,.pstepop li.new{color:var(--cr-ink);font-weight:600}.psteps li.new::marker{color:var(--band)}.pspmin{background:var(--cr-hov);color:var(--cr-ink)}.psptab{border:1px solid var(--cr-edge);color:var(--cr-ink)}
+.pstepbar.wait,.pstepwait{border-left-color:var(--cr-noi);background:var(--cr-no)}.pstepbar.wait>b,.pstepwait{color:var(--cr-noi)}.pstepbar>b{font-weight:600}.pmeter small,.pstepbar small{color:var(--cr-noi)}
+/* pick a bronze, silver or gold question: the metals stay metal */
+.pmedbtn{border-width:1px;border-radius:14px}.pmedbtn b{font-weight:700}.pmedbtn .pmedc{border-radius:8px;font-weight:700}
+
+/* ---------- Vault Raid's own moments: Right!, pick a vault, a guess, sabotage, songs ---------- */
+.pcard.pheist,.pcard.pheist.good{border:0}.pcard.pheist .pplus{color:var(--band)}.pcard.pheist h1{color:#fff}.pcard.pheist h2{color:var(--cr-ink);font-weight:700}.pcard.pheist :is(.plead,.pnote,.plegend){color:var(--cr-soft)}.pcard.pheist .pnote.err{color:var(--cr-noi)}.pvpick{border-top-color:var(--cr-line)}.pvpick small{color:var(--band);font-weight:600}
+.pcard .pstreak .pic path,.pcard.pheist .pstreak .pic path{fill:var(--cr-line)}.pcard .pstreak .pic.lit path,.pcard.pheist .pstreak .pic.lit path{fill:#D9772B}
+.pcard .ptarget,.pcard.pheist .ptarget{border:1px solid var(--cr-edge);border-radius:12px;background:#fff;color:var(--cr-ink)}.pcard .ptarget b{font-weight:600}.pcard .ptarget span,.pcard.pheist .ptarget span{color:var(--band);font-weight:600}.pcard.pheist .ptarget small{color:var(--cr-soft)}
+.pcard .ptarget:hover:not(:disabled),.pcard.pheist .ptarget:hover:not(:disabled){border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff);box-shadow:none}
+.pcard.pheist .pbtn.ghost{border:1px solid var(--cr-edge);background:#fff;color:var(--cr-ink)}.pcard.pheist .pbtn.hack{border:1px solid var(--band);background:#fff;color:var(--band)}.pcard.pheist .pspyhint,.pspyhint{border-radius:10px;background:var(--cr-in);color:var(--cr-ink)}
+.pcard.pheist .pslot{border-color:var(--cr-edge);background:var(--cr-in);color:var(--band)}.pcard.pheist .pslot.full{border-color:var(--band);background:#fff}.pcard.pheist .pkey{border-color:var(--cr-edge);background:#fff;color:var(--cr-ink)}
+.phd{border-radius:10px;font-weight:700}.phd.m2{background:var(--cr-yes)}.phd.m1{background:#F2B33D;color:#3A2A00}
+.psabcost{border-radius:8px;background:var(--cr-in);color:var(--band);font-weight:600}.psabwait{color:var(--band)}.pdjwallet{border-radius:10px;background:var(--cr-in);color:var(--cr-ink);font-weight:600}.pcard .psong:not(:disabled):hover,.pcard .psabk:not(:disabled):hover{border-color:var(--band)}
+
+/* ---------- over everything: paused, a note, called to the board, the full screen cover ---------- */
+.ppause{background:rgba(12,14,18,.72)}.ppausebox{--pp:32px;padding-top:0;border-radius:16px;box-shadow:var(--cr-sh)}.ppausebox p{margin-top:16px;color:var(--cr-soft);font-weight:500}
+.ptoast,.ptoast.good,.ptoast.bad{border-radius:12px;background:var(--band);color:#fff;font-weight:600;box-shadow:inset 0 0 0 4px var(--band),inset 0 0 0 5px rgba(255,255,255,.36),var(--cr-sh2)}.ptoast.good{--band:#1B6B47}.ptoast.bad{--band:#7C2418}
+.pcall{border-radius:12px;background:#fff;color:var(--cr-ink);box-shadow:inset 0 5px 0 var(--band),var(--cr-sh);padding-top:13px}.pcall b{color:var(--band);font-weight:700}
+.fgCover.fgCover{background:color-mix(in srgb,var(--band) 62%,#0B0D10)}.fgCard .fgRing{border:1.5px solid rgba(255,255,255,.55)}.fgCard p,.fgCard .fgSmall{color:rgba(255,255,255,.88)!important}.fgCard .fgGo{border-radius:12px;background:#fff;color:var(--band);font-weight:600}
+
+/* ---------- Island Grab, Kraken, Reef Builder, Deep or Done (css/modes.css) ---------- (the map, the sea, the reef and the trench stay pictures; css/modes.css loads later than this file, so every rule here starts with html) */
+html .mdhowto{border:1px solid var(--cr-line);border-radius:14px;background:#fff}html .mdhowtop h2{font-weight:700;color:var(--cr-ink)}html .mdhowtop p{color:var(--cr-soft)}html .mdhowto li{border-radius:10px;background:var(--cr-in)}
+html .pcard.pcard.mdright{--pp:16px;padding:14px var(--pp) 12px}html .pcard.pcard.mdright:has(>.mdtop){padding-top:0}
+html .mdtop{--band:#1B6B47;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.3 4.3 8.7-9.3' stroke-width='2'/%3E%3C/svg%3E");margin:0 calc(var(--pp)*-1);padding:7px var(--pp) 12px;border-radius:16px 16px 0 0;background:var(--band);color:#fff;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}
+html .pcard .mdtop h1{color:#fff;font:700 1.45rem/1.1 var(--cr-disp)}html .mdtop .mdchips .pgain,html .mdtop .mdchips .pgain.hot{border:1px solid rgba(255,255,255,.5);background:none;color:#fff}html .mdtop .mdchips .pgain.hot{border-color:#fff;background:#fff;color:var(--band)}
+html .mdhint,html .mdland span,html .mdodds small,html .mdmove small,html .mdbig span,html .mdholding span,html .mdgrow small{color:var(--cr-soft)}
+html .mdnote{border-radius:10px;background:var(--cr-in);color:var(--cr-ink)}html .mdnote.bad{background:var(--cr-no);color:var(--cr-noi)}html .mdnote.good,html .mdres.good,html .mdgrow>div{background:#EAF4EF;color:var(--cr-ink)}html .mdnote.good,html .mdres.good b{color:var(--cr-yes)}html .mdres{border-radius:12px}html .mdres.bad{background:var(--cr-no);color:var(--cr-noi)}html .mdgrow>div,html .mdmiss{border-radius:12px}html .mdmiss{background:var(--cr-in);color:var(--cr-ink)}
+html .pcard .mdnext.pbtn.quiet{border:1px solid var(--cr-edge);background:#fff;color:var(--cr-ink)}
+html .mdland{border-radius:4px 10px 10px 4px;background:var(--cr-in)}html .mdpm{border:1px solid var(--cr-edge);border-radius:10px;color:var(--cr-ink);font-weight:600}html .mdodds>i{background:var(--cr-line)}html .mdmapw .imland:is(.sel,:focus-visible){stroke:var(--cr-ink)}
+html .mdmove{border:1px solid var(--cr-edge);border-radius:12px;color:var(--cr-ink)}html .mdmove b,html .mdbuy b{font-weight:600}html .mdmove:hover:not(:disabled){border-color:var(--band);background:color-mix(in srgb,var(--band) 9%,#fff)}html .mdmove.need{border-color:var(--cr-noi);background:var(--cr-no);box-shadow:inset 0 0 0 1px var(--cr-noi)}
+html .mdbig b,html .mdholding b{color:var(--band);font-weight:700}html .mdbig+.mdbig b{color:var(--cr-yes)}
+html .mdbuy{border:1px solid var(--cr-line);border-radius:12px;background:var(--cr-in);color:var(--cr-ink)}html .mdbuy small{color:var(--cr-yes)}html .mdbuy em{border-radius:8px;background:var(--cr-hov);color:var(--cr-soft);font-weight:600}html .mdbuy.ok{border-color:var(--band);background:#fff}html .mdbuy.ok em{background:var(--band);color:#fff}html .mddots i{background:var(--cr-line)}html .mddots i.on{background:var(--band)}
+html .mdup,html .mddown{border-radius:14px}html .mdup{background:#1B6B47}html .mddown{background:#1B5566} /* not the card's color: a right answer turns that green, and going up is green */html .mdup b,html .mddown b{font-weight:700}html .mdpan button:focus-visible{outline-color:var(--band)}
+
+/* ---------- Live Arena: Block Drop, Number Merge, Safe Grid (css/arena.css) ---------- (the boards stay dark so the pieces show) */
+.pcard .arvsline{color:var(--cr-ink);font-weight:600}.pcard .arvsline.lead{color:var(--cr-yes)}
+.arhow{border-radius:12px;background:var(--cr-in)}.arhow b{color:var(--cr-ink);font-weight:700}.arhow p{color:var(--cr-ink)}
+.arpage.arplaying>.pcard{--pp:16px;padding:0 var(--pp) 12px}
+.arq .pqtop,.arbhead,.aro>.wrh:first-child{align-self:stretch;width:auto;margin:0 calc(var(--pp)*-1);padding:7px var(--pp) 12px;border-radius:16px 16px 0 0;background:var(--band);color:#fff;box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}
+.arq .pqtop{order:-1}.arq .pq,html .mdtroops{color:var(--cr-ink)}
+.arq .pqtop .pchip{border:1px solid rgba(255,255,255,.5);border-radius:8px;background:none;color:#fff;font-weight:600}.arq .pqtop .ra-say{border:1px solid rgba(255,255,255,.5);background:none;color:#fff}.arq .pqtop .ra-say.on{background:#fff;color:var(--band)}
+.arbhead{align-items:center}.pcard .artk,.pcard .artk.none{border-radius:8px;background:#fff;color:var(--band);font-weight:700;font-size:1.15rem}.pcard .artk.none{border:1px solid rgba(255,255,255,.5);background:none;color:#fff}.arbsub{color:rgba(255,255,255,.88)}
+.pcard.aro>.wrh:first-child{color:#fff;font:700 1.15rem/1.3 var(--cr-disp)}.aro .arbig{color:var(--band);font-weight:700}
+.arfb{border-radius:10px}.arfb.ok{background:#EAF4EF;color:var(--cr-yes)}.arfb.no{background:var(--cr-no);color:var(--cr-ink)}.arfb.no b:first-child{color:var(--cr-noi)}.arfb b{font-weight:700}
+.arboard,.arpc,.aropp{background:#20242B}.aropd,.aropp :is(.armg,.argg){background:#2B3038}.arboard.grid :is(.cv,.fl),.argg :is(.cv,.fl){background:#5C6771;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}.arboard.grid .cv:hover{background:#6E7A85}.arboard:focus-visible{box-shadow:0 0 0 3px var(--band)}
+.arwait{border-radius:10px;background:var(--cr-in);color:var(--cr-ink)}.arnext small,.arnx small{color:var(--cr-soft);font-weight:600;letter-spacing:0;text-transform:none;font-size:.82rem}.pcard .arflag.on{border-color:var(--band);background:var(--band);color:#fff}
+.aropp .arsc{color:#fff}.aropp small{color:#CDD2D7}
+
+/* ---------- Cloudstead's rounds: how a round went, eyes on the board (css/stead.css) ---------- */
+.rdcard{background:rgba(12,14,18,.58)}.rdcard.plain{background:none}
+.rdin{--pp:28px;padding:0 var(--pp) 26px;border:0;border-radius:16px;background:#fff;color:var(--cr-ink);box-shadow:var(--cr-sh)}
+.rdin h2,.rteyes .rdin h2{display:flex;align-items:center;gap:13px;margin:0 calc(var(--pp)*-1) 18px;padding:14px var(--pp) 19px;border-radius:16px 16px 0 0;background:var(--band);color:#fff;font:700 1.55rem/1.2 var(--cr-disp);box-shadow:inset 0 -4px 0 var(--band),inset 0 -5px 0 rgba(255,255,255,.36)}
+.rdin h2::before{content:"";flex:none;box-sizing:border-box;width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:var(--pic) center/25px no-repeat}
+.rdin p,.rdwait{color:var(--cr-ink);font-weight:500}.rdhits i{border-radius:10px;background:var(--cr-yes);color:#fff;font-weight:700}.rdhits i.h{background:color-mix(in srgb,var(--cr-yes) 22%,#fff);color:var(--cr-yes)}.rdhits i.no{background:var(--cr-line)}.rdhits i.none{border:1px dashed var(--cr-edge);background:none}
+.rdnums div{border-radius:12px;background:var(--cr-in)}.rdnums b{color:var(--band);font-weight:700}.rdnums b small,.rdnums span{color:var(--cr-soft);font-weight:500}
+.rdcard .rdstrip>div{border:1px solid var(--cr-line);border-radius:10px;background:#fff;color:var(--cr-ink);font-weight:600}.rdcard .rdstrip small{color:var(--cr-soft)}.rdcard .rdstrip .nx{border-color:var(--band);background:var(--band);color:#fff}.rdcard .rdstrip .nx small{color:#fff}
+.rdcard .pbtn.ghost{border:1px solid var(--cr-edge);background:#fff;color:var(--cr-ink)}.rdcard .pbtn.go{background:var(--band);color:#fff}.rdbest{color:var(--band);font-weight:700}.rdlob li:before{background:var(--band);color:#fff;font-weight:700}
+@media(max-width:560px){.pcard:not(.qview){--pp:16px;padding-bottom:18px}.rdin{--pp:18px;padding:0 var(--pp) 20px}.pcard.pcard:not(.mdright)>h1{font-size:1.3rem}.pcard .wrhead h1{font-size:1.35rem}}
+@media(max-height:640px){.rdin{--pp:22px;padding:0 var(--pp) 16px}.rdin h2{padding-block:9px 14px;margin-bottom:12px;font-size:1.35rem}}
