@@ -4,7 +4,7 @@
 
    makeAnim() -> { step(p, dt, world) -> pose, hand(side) -> [x, y, z] in the world, air: how long until the ball is back | 0 }     p: a player of js/hoopsCore.js
 ========================================== */
-import { clip, pose, mix, skeleton, SIZE, N } from "./hoopsMoves.js?v=1";
+import { clip, pose, mix, skeleton, SIZE, N } from "./hoopsMoves.js?v=2";
 import { clamp, smooth } from "./shape3d.js?v=2";
 const lerp = (a, b, u) => a + (b - a) * u, wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 const HAND = { l: 8, r: 11 }, tip = (S, h, out = 7) => { const [o, F] = S[h === "l" ? 5 : 8]; return [o[0] - F[1][0] * out, o[1] - F[1][1] * out, o[2] - F[1][2] * out]; };

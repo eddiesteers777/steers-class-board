@@ -9,10 +9,10 @@
    mountHoops(U, m) -> { el, state(), view(m), stop() }     U and m: js/soloPage.js
 ========================================== */
 import * as R from "./hoopsRules.js?v=1";
-import { makeGame } from "./hoopsCore.js?v=2";
+import { makeGame } from "./hoopsCore.js?v=3";
 import { makeSound } from "./hoopsSound.js?v=1";
 import { COURT, WALLS } from "./hoopsCourt.js?v=2";
-import { openFlat } from "./hoopsFlat.js?v=2";
+import { openFlat } from "./hoopsFlat.js?v=3";
 import { soloGame, lineIcon } from "./soloGame.js?v=8";
 import * as Buddy from "./buddy.js?v=2";
 import { calm } from "./playKit.js?v=4";
@@ -164,13 +164,13 @@ export function mountHoops(U, m0) {
     const plain = () => { const c = canvas(); take(openFlat(c, { calm: quiet, home: HOME, away: AWAY, ...room() }), c); };
     /** The light view: the same stadium, drawn without the graphics chip. Only when it can't open, or this computer is slow even for that, does the plain drawing stand in. */
     let going = null; const light = () => going || (going = (async () => {
-        const was = S, c = canvas(); let n = null; try { const X = await import("./hoopsSoft.js?v=1"); n = await X.openSoft(c, { ...room(), calm: quiet, home: HOME, away: AWAY, slow() { if (!dead && S === n) plain(); } }); } catch (e) { console.warn("The light view didn't open:", e); } if (dead || S !== was) { if (n) n.end(); return; } if (n) take(n, c); else plain();
+        const was = S, c = canvas(); let n = null; try { const X = await import("./hoopsSoft.js?v=2"); n = await X.openSoft(c, { ...room(), calm: quiet, home: HOME, away: AWAY, slow() { if (!dead && S === n) plain(); } }); } catch (e) { console.warn("The light view didn't open:", e); } if (dead || S !== was) { if (n) n.end(); return; } if (n) take(n, c); else plain();
     })().finally(() => { going = null; held = false; }));
     /** Build the stadium off to the side. lite: the plainest one. Resolves to it once it has drawn, and throws when it can't. */
     async function build(lite) {
         const job = (busy3d = { off: false }), c = canvas(), n = navigator.hardwareConcurrency || 4, rich = n >= 8 && !touch && !lite, level = lite ? 2 : rich ? 0 : n >= 4 ? 1 : 2; let made = null, open_ = false; const rest = () => new Promise((r, no) => setTimeout(() => (job.off || dead ? no(new Error("called off")) : r()), 0)), cap = setTimeout(() => { if (!forced()) job.off = true; }, 45e3);
         try {
-            const X = await import("./hoopsScene.js?v=3"); if (dead) throw new Error("closed"); made = await X.openHoops(c, { ...room(), rest, level, step: lite ? 4 : 2, best: lite ? 3 : rich ? 0 : level < 2 ? 1 : 2, sharp: window.devicePixelRatio || 1, force: forced(), calm: quiet, home: HOME, away: AWAY, lost() { if (open_ && !dead && S === made) gone("lost"); }, slow() { if (!dead && S === made) gone("slow"); } });
+            const X = await import("./hoopsScene.js?v=4"); if (dead) throw new Error("closed"); made = await X.openHoops(c, { ...room(), rest, level, step: lite ? 4 : 2, best: lite ? 3 : rich ? 0 : level < 2 ? 1 : 2, sharp: window.devicePixelRatio || 1, force: forced(), calm: quiet, home: HOME, away: AWAY, lost() { if (open_ && !dead && S === made) gone("lost"); }, slow() { if (!dead && S === made) gone("slow"); } });
             await made.warm(game || lobby(false), view); if (dead || job.off) throw new Error("called off"); open_ = true; return [made, c];
         } catch (e) { if (made) made.end(); throw e; } finally { clearTimeout(cap); if (busy3d === job) busy3d = null; }
     }

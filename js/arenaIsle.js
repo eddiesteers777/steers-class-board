@@ -2,6 +2,7 @@
    Anchor Board — the arena's island (Dec 26 2026): its ground, its paving, what stands and grows on it. Every number is js/parkMap.js's (ARENA, PLAZA, APRON, arenaPaved(), isleD()), on the town's map.
      isle(k, uv)     everything but the plants, into the town's kit (js/townKit.js): the plaza (a little wooden court let into the stone, a basketball in its middle), the slabs round the arena,
                      hedges, flags, lamps, seats that look at the arena, the bronze ball you can stand beside for a picture, the ticket stand
+     land(), seat(), hedges(): js/bowlIsle.js, the soccer stadium's island, is made with them too
      isleShore()     its ground alone, plain: for js/seaWater.js
      islePlants      [[kind, x, z, high, y, lean]], as js/townSquare.js has them
      isleSolid       what stops you: [x, z, r]
@@ -10,18 +11,19 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, lathe, ell, ring, ground } from "./coastSkin.js?v=9";
 import { kit, into, pic, lampPost, flagpole, bent, dice, WHITE, STONE, COOL, NAVY, GOLD, BRASS, CEDAR, WARM } from "./townKit.js?v=8";
-import { ARENA, PLAZA, APRON, arenaPaved, isleD } from "./parkMap.js?v=14";
+import { ARENA, PLAZA, APRON, arenaPaved, isleD as arenaD } from "./parkMap.js?v=15";
 import { paintLine, paintArc } from "./parkPlace.js?v=16";
-import { slab } from "./townSquare.js?v=19";
-import { heightAt } from "./townMap.js?v=17";
-const { TAU, D2R, WORLD, clamp, mixN, mul, tint, rgb, turned } = G, I = ARENA.isle, SAND = rgb("#D3B88C"), LAWN = -1.2, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LEAF = rgb("#4A6B34"), LINE = mul(WHITE, 1.08);
+import { slab } from "./townSquare.js?v=20";
+import { heightAt } from "./townMap.js?v=18";
+const { TAU, D2R, WORLD, clamp, mixN, mul, tint, rgb, turned } = G, I = ARENA.isle, isleD = arenaD, SAND = rgb("#D3B88C"), LAWN = -1.2, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LEAF = rgb("#4A6B34"), LINE = mul(WHITE, 1.08);
 
 /* ---------- the ground ---------- */
-const rim = (a, d) => { const s = Math.sin(a), c = Math.cos(a); let lo = 0, hi = 2200; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (isleD(I.x + s * m, I.z + c * m) < d) lo = m; else hi = m; } return [I.x + s * lo, I.z + c * lo]; };
+const rimOf = (I, isleD) => (a, d) => { const s = Math.sin(a), c = Math.cos(a); let lo = 0, hi = 2200; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (isleD(I.x + s * m, I.z + c * m) < d) lo = m; else hi = m; } return [I.x + s * lo, I.z + c * lo]; };
+const rim = rimOf(I, isleD);
 const ROWS = [-190, -142, -118, -96, -78, -62, -46, -30, -12, 10, 40, 90, 160], PLAIN = [-150, -78, -30, 10, 60, 160], FEW = [-190, -142, -106, -78, -54, -28, 4, 60, 160];
-/** Grass, then sand down into the water. */
-function land(plain, few = false) {
-    const nu = plain || few ? 72 : 120, rows = plain ? PLAIN : few ? FEW : ROWS, sand = (g) => { g.b = new Float32Array(g.p.length / 3).map((_, i) => clamp((isleD(g.p[i * 3], g.p[i * 3 + 2]) + 142) / 52, 0, 1)); return g; }, hi = (d) => Math.max(-150, d < -88 ? LAWN : heightAt(d) + LAWN * G.smooth((-60 - d) / 28));
+/** Grass, then sand down into the water. site: { I, isleD } of another island (js/bowlIsle.js); left out, the arena's. */
+export function land(plain, few = false, site = null) {
+    const I = site ? site.I : ARENA.isle, isleD = site ? site.isleD : arenaD, rim = rimOf(I, isleD), nu = plain || few ? 72 : 120, rows = plain ? PLAIN : few ? FEW : ROWS, sand = (g) => { g.b = new Float32Array(g.p.length / 3).map((_, i) => clamp((isleD(g.p[i * 3], g.p[i * 3 + 2]) + 142) / 52, 0, 1)); return g; }, hi = (d) => Math.max(-150, d < -88 ? LAWN : heightAt(d) + LAWN * G.smooth((-60 - d) / 28));
     return [sand(ground(nu, rows.length - 1, (u, v) => { const d = rows[Math.round(v * (rows.length - 1))], [x, z] = rim(u * TAU, d); return [x, hi(d), z]; }, SAND, { round: true, flip: true, keep: "all" })), sand(ground(nu, 1, (u, v) => { const [x, z] = rim(u * TAU, rows[0]); return [mixN(I.x, x, v), LAWN, mixN(I.z, z, v)]; }, SAND, { round: true, flip: true, keep: "all" }))];
 }
 export const isleShore = () => land(true);
@@ -64,7 +66,7 @@ function paving(k, R) {
 
 /* ---------- what stands on it ---------- */
 /** A seat of cedar boards on two stone feet, with a back, facing +z. */
-function seat(k, x, z, yaw) { const q = kit(), f = flat(), s = flat(), B = turned(WORLD, [-14, 0, 0]); for (const e of [1, -1]) { s.beam([e * 26, 7.5, -1], WORLD, [4.5, 9, 11], mul(tint(STONE, WHITE, 0.4), 1), 0, { low: false }); f.beam([e * 26, 30, -13.4], B, [2, 15, 1.4], NV, 0); } q.b.put("stone", s).put("paint", f); const w = flat(); for (let i = 0; i < 4; i++) w.beam([0, 17.8, -9 + i * 5.8], WORLD, [38, 1.3, 2.5], mul(CEDAR, 1 + 0.07 * (i % 2)), 0); for (let i = 0; i < 3; i++) w.beam([0, 27 + i * 7, -10.4 - i * 1.75], B, [38, 2.9, 1.1], mul(CEDAR, 1.06 - 0.05 * i), 0); q.b.put("wood", w); into(k, q, [x, 0, z], yaw); }
+export function seat(k, x, z, yaw) { const q = kit(), f = flat(), s = flat(), B = turned(WORLD, [-14, 0, 0]); for (const e of [1, -1]) { s.beam([e * 26, 7.5, -1], WORLD, [4.5, 9, 11], mul(tint(STONE, WHITE, 0.4), 1), 0, { low: false }); f.beam([e * 26, 30, -13.4], B, [2, 15, 1.4], NV, 0); } q.b.put("stone", s).put("paint", f); const w = flat(); for (let i = 0; i < 4; i++) w.beam([0, 17.8, -9 + i * 5.8], WORLD, [38, 1.3, 2.5], mul(CEDAR, 1 + 0.07 * (i % 2)), 0); for (let i = 0; i < 3; i++) w.beam([0, 27 + i * 7, -10.4 - i * 1.75], B, [38, 2.9, 1.1], mul(CEDAR, 1.06 - 0.05 * i), 0); q.b.put("wood", w); into(k, q, [x, 0, z], yaw); }
 /** The big bronze ball on its stone foot, the name on a plate toward the plaza. */
 function statue(k, uv, R) {
     const [x, z] = BALL, r = 40, o = [x, 80, z], B = rgb("#B0713A"), F = turned(WORLD, [18, 30, 14]), pale = tint(STONE, WHITE, 0.45); k.b.put("stone", lathe([x, LAWN, z], [[50, 0], [50, 9], [47, 11], [39, 11], [36, 14], [34, 34], [39, 37], [39, 42], [36, 44], [0, 44]], (u, v) => mul(pale, v < 0.35 ? 0.88 : 1.02), { nu: 28 }));
@@ -82,10 +84,13 @@ function kiosk(k, uv) {
     q.b.put("lamp", ell([0, H - 7, 6], [5, 3, 5], WARM, { nu: 10, nv: 6 })); q.shines.push([0, 78, 20, 90, mul(WARM, 0.16), 14]); q.b.put("paint", f).put("stone", s).put("wood", w); into(k, q, [KIOSK[0], 0, KIOSK[1]], KIOSK[2]);
 }
 /** A low wall along at(0..1) in n parts: its top and two sides, w half as wide. */
-function plain(f, at, n, w, y0, y1, c) { const e = (t) => { const [x, z] = at(t), a = at(Math.max(0, t - 0.01)), b = at(Math.min(1, t + 0.01)), l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(-(b[1] - a[1]) * w) / l, ((b[0] - a[0]) * w) / l]; return [[x - d[0], z - d[1]], [x + d[0], z + d[1]], d]; }; for (let i = 0; i < n; i++) { const p = e(i / n), q = e((i + 1) / n), v = ([x, z], y) => [x, y, z]; f.quad(v(p[0], y1), v(q[0], y1), v(q[1], y1), v(p[1], y1), c, { out: [0, 1, 0], grain: "u" }); for (const s of [0, 1]) f.quad(v(p[s], y0), v(q[s], y0), v(q[s], y1), v(p[s], y1), mul(c, 0.86), { out: [(s * 2 - 1) * p[2][0], 0, (s * 2 - 1) * p[2][1]], grain: "u" }); } }
-export function isle(k, uv) {
-    const D = G.points(100, 1), R = D > 70 ? 0 : D > 40 ? 1 : 2; k.b.put("land", ...land(false, R > 1)); paving(k, R);
+export function plain(f, at, n, w, y0, y1, c) { const e = (t) => { const [x, z] = at(t), a = at(Math.max(0, t - 0.01)), b = at(Math.min(1, t + 0.01)), l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(-(b[1] - a[1]) * w) / l, ((b[0] - a[0]) * w) / l]; return [[x - d[0], z - d[1]], [x + d[0], z + d[1]], d]; }; for (let i = 0; i < n; i++) { const p = e(i / n), q = e((i + 1) / n), v = ([x, z], y) => [x, y, z]; f.quad(v(p[0], y1), v(q[0], y1), v(q[1], y1), v(p[1], y1), c, { out: [0, 1, 0], grain: "u" }); for (const s of [0, 1]) f.quad(v(p[s], y0), v(q[s], y0), v(q[s], y1), v(p[s], y1), mul(c, 0.86), { out: [(s * 2 - 1) * p[2][0], 0, (s * 2 - 1) * p[2][1]], grain: "u" }); } }
+/** Low hedges in stone, a pillar at each end: [[the way along it, how long]]. */
+export function hedges(k, HEDGES, R) {
     for (const [at, L] of HEDGES) { const n = Math.max(2, Math.round(L / (R > 1 ? 90 : 48))), way = (y) => (t) => { const [x, z] = at(t); return [x, y, z]; }, q = flat(), g = flat(); plain(q, at, n, 13, -3, 7, mul(tint(STONE, WHITE, 0.35), 0.98)); if (R > 1) plain(g, at, n, 9.5, 7, 26, LEAF); k.b.put("turf", ...(R > 1 ? [g] : bent(way(15), 9.5, 11, n, LEAF))); for (const t of [0, 1]) { const [x, z] = at(t), [a, b] = at(t ? 0.99 : 0.01), F = turned(WORLD, [0, Math.atan2(x - a, z - b) / D2R, 0]); q.beam([x, 13, z], F, [14.5, 16, 8], mul(tint(STONE, WHITE, 0.45), 1), 0, { low: false }); q.beam([x, 30.4, z], F, [16.5, 1.6, 10], mul(tint(STONE, WHITE, 0.6), 1.05), 0); } k.b.put("stone", q); }
+}
+export function isle(k, uv) {
+    const D = G.points(100, 1), R = D > 70 ? 0 : D > 40 ? 1 : 2; k.b.put("land", ...land(false, R > 1)); paving(k, R); hedges(k, HEDGES, R);
     FLAGS.forEach(([x, z], i) => { const q = kit(); flagpole(q, 0, 0, 236, (i >> 1) % 2, LAWN); into(k, q, [x, 0, z], i % 2 ? 24 : -24); }); for (const [x, z] of LIGHTS) lampPost(k, x, z, arenaPaved(x, z) ? 0 : LAWN); for (const [x, z, yaw] of SEATS) seat(k, x, z, yaw); statue(k, uv, R); kiosk(k, uv);
 }
 

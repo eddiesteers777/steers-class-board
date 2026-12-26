@@ -20,7 +20,7 @@ t("it passes between the lit posts, and lies at the landing exactly where My Pat
     for (const k of ["x", "z", "yaw"]) assert.equal(MOORED[k], C.MOORED[k]); assert.ok(C.STAGE.z0 === LANDING.stage.z0 && C.STAGE.z1 === LANDING.stage.z1 && C.STAGE.half === LANDING.stage.half);
 });
 t("the two far shores build for every class and level, and are light", () => {
-    const tris = (g) => g.i.length / 3, town = skyline().b, sum = (b) => tris(b.solid()) + tris(b.lamp()), far = sum(posts().b); assert.ok(sum(town) + far < 22500, "the town " + sum(town));
+    const tris = (g) => g.i.length / 3, town = skyline().b, sum = (b) => tris(b.solid()) + tris(b.lamp()), far = sum(posts().b); assert.ok(sum(town) + far < 26200, "the town " + sum(town));
     for (const cls of ["7th", "8th", "8th-acc"]) for (const level of [0, 1, 2]) { const map = mapFor(cls), q = lightland({ map, lamps: { [map.isles[0].code]: 3 }, level }), n = sum(q.b) + far; console.log(`      ${cls} ${["High", "Medium", "Low"][level]}: ${n}`); assert.ok(n < [140000, 115000, 95000][level], n); assert.ok(q.b.solid().p.every(Number.isFinite)); }
 });
 t("My Path can take the ferry as a kit", () => { const f = ferry(); assert.ok(f.b.solid().p.length && f.b.lamp().p.length && f.flags[0].p.length); assert.equal(f.deck.y, 30); assert.equal(f.long, 300); assert.ok(f.half(0.5) > 40 && f.Z(1) === 150); });

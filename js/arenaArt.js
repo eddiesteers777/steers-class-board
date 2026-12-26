@@ -4,18 +4,19 @@
      name      1000 x 150  HARBOR HOOPS in lit letters, for over the door, the bridge and the ticket stand
      hall      1000 x 150  the lit concourse behind the glass; its two ends meet, so it goes round the building
      b1 to b4  240 x 420   the tall banners: 1 on 1, 2 on 2, 3 on 3, the 3-point contest
+   Its brushes (disc, shape, path, fade, glow, slant, kid, ground, foot, swoosh) paint js/bowlArt.js too.
    Used by js/arenaHouse.js, js/arenaBridge.js, js/arenaIsle.js. */
 import { FT } from "./townKit.js?v=8";
 const TAU = Math.PI * 2, NAVY = "#14387E", DEEP = "#081B45", INK = "#050F2B", RED = "#B3263A", BLUE = "#1D4FB8", GOLD = "#F2B33D", ORANGE = "#D9702A", CREAM = "#FFF3D6";
 
 /* ---------- pieces ---------- */
-const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
-const shape = (g, c, p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
-const path = (g, c, w, p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
-const fade = (g, x0, y0, x1, y1, ...c) => { const q = g.createLinearGradient(x0, y0, x1, y1); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); return q; };
-const glow = (g, x, y, r, c, a = 1) => { g.save(); g.globalAlpha *= a; const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, c + "00"); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); };
+export const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+export const shape = (g, c, p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+export const path = (g, c, w, p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+export const fade = (g, x0, y0, x1, y1, ...c) => { const q = g.createLinearGradient(x0, y0, x1, y1); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); return q; };
+export const glow = (g, x, y, r, c, a = 1) => { g.save(); g.globalAlpha *= a; const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, c + "00"); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); };
 /** Slanted words with their capitals exactly h tall and w wide at most, middle at x, y. run(put): put(color, dx, dy) lays them down once more. */
-function slant(g, t, x, y, w, h, run, lean = 0.2) {
+export function slant(g, t, x, y, w, h, run, lean = 0.2) {
     g.save(); g.font = `800 100px ${FT}`; g.textBaseline = "alphabetic"; g.textAlign = "center"; const m = g.measureText(t), cap = g.measureText("H").actualBoundingBoxAscent || 70, k = h / cap, s = Math.min(k * 1.25, (w - h * lean) / m.width);
     g.translate(x, y + h / 2); g.transform(1, 0, -lean, 1, -h * lean * 0.5, 0); run((c, dx = 0, dy = 0) => { g.save(); g.translate(dx, dy); g.scale(s, k); g.fillStyle = c; g.fillText(t, 0, 0); g.restore(); }); g.restore();
 }
@@ -24,7 +25,7 @@ function ball(g, x, y, r, a = 0.5, { skin = ORANGE, seam = INK, w = 0.1 } = {}) 
     disc(g, x, y, r, skin); g.save(); g.beginPath(); g.arc(x, y, r, 0, TAU); g.clip(); disc(g, x - r * 0.35, y - r * 0.4, r * 0.95, "rgba(255,196,120,.30)"); g.translate(x, y); g.rotate(a); g.strokeStyle = seam; g.lineWidth = r * w; g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.moveTo(0, -r); g.lineTo(0, r); g.stroke(); for (const s of [-1, 1]) { g.beginPath(); g.arc(s * r * 1.28, 0, r * 0.86, 0, TAU); g.stroke(); } g.restore();
 }
 /** A kid in the game's own shape (big round head, short legs), all in one dark color but for the kit. p: the joints. c: { ink, kit, trim, shoe }. */
-function kid(g, p, c) {
+export function kid(g, p, c) {
     const L = (w, ...q) => path(g, c.ink, w, q), shoe = ([x, y, a], b) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = b; g.beginPath(); g.roundRect(-10, -8, 32, 17, [9, 12, 5, 5]); g.fill(); g.fillStyle = c.ink; g.fillRect(-10, 5.4, 32, 3.6); g.restore(); };
     const leg = ([h, k, f]) => { L(17, h, k, f); const q = [h[0] + (k[0] - h[0]) * 0.72, h[1] + (k[1] - h[1]) * 0.72]; path(g, c.kit, 27, [h, q]); path(g, c.trim, 4, [[q[0] - 11, q[1] + 8], [q[0] + 11, q[1] + 8]].map(([x, y]) => { const a = Math.atan2(k[1] - h[1], k[0] - h[0]) - Math.PI / 2, dx = x - q[0], dy = y - q[1]; return [q[0] + dx * Math.cos(a) - dy * Math.sin(a), q[1] + dx * Math.sin(a) + dy * Math.cos(a)]; })); };
     const arm = (q) => { L(15, ...q); disc(g, ...q[q.length - 1], 9.5, c.ink); };
@@ -85,14 +86,14 @@ function hall(g, W, H) {
 
 /* ---------- the banners ---------- */
 /** What they share: two colors cut on the slant, dots that fade, a big disc behind the player, the words on a dark foot. */
-function ground(g, W, H, { bg, cut, sun, foot = DEEP, line, ink = CREAM, words, x = 122, y = 150, r = 98 }) {
+export function ground(g, W, H, { bg, cut, sun, foot = DEEP, line, ink = CREAM, words, x = 122, y = 150, r = 98 }) {
     g.fillStyle = bg; g.fillRect(0, 0, W, H); shape(g, cut, [[W, 0], [W, H], [W * 0.18, H], [W * 0.86, 0]]);
     g.fillStyle = "rgba(255,255,255,.16)"; for (let j = 0; j < 12; j++) for (let i = 0; i < 9; i++) { const s = 3.6 - j * 0.3; if (s > 0.4) { g.beginPath(); g.arc(10 + i * 14 + (j % 2) * 7, 12 + j * 12, s, 0, TAU); g.fill(); } }
     disc(g, x, y, r, sun); g.strokeStyle = sun; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r + 9, 0, TAU); g.stroke();
     words && (g._foot = () => { shape(g, line, [[0, 334], [W, 306], [W, 316], [0, 344]]); shape(g, foot, [[0, 341], [W, 313], [W, H], [0, H]]); const two = words[1]; slant(g, words[0], W / 2, two ? 364 : 372, 212, two ? 35 : 54, (put) => { put("rgba(0,0,0,.45)", 3, 4); put(ink); }); if (two) slant(g, two, W / 2, 399, 196, 18, (put) => put(line)); });
 }
-const foot = (g) => { g._foot(); delete g._foot; };
-const swoosh = (g, c, w, x, y, r, a, b) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.arc(x, y, r, a, b); g.stroke(); };
+export const foot = (g) => { g._foot(); delete g._foot; };
+export const swoosh = (g, c, w, x, y, r, a, b) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.arc(x, y, r, a, b); g.stroke(); };
 function one(g, W, H) {   // driving past you, low
     ground(g, W, H, { bg: RED, cut: "#8E1A2D", sun: GOLD, line: GOLD, words: ["1 ON 1"], x: 116, y: 158 });
     for (const [y, a, b] of [[150, 4, 44], [176, -4, 30], [206, 6, 38]]) path(g, CREAM, 5, [[a, y], [b, y]]);

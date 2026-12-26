@@ -7,8 +7,8 @@ import { openWalk } from "./walk3d.js?v=1";
 import { ZIP } from "./fairPlan.js?v=1";
 import { when, climb, chase, on as spotOn, BOARD, ASHORE, LEAVE, ARRIVE, CLIMB } from "./fairRide.js?v=1";
 import { SIT } from "./fairZip.js?v=6";
-import { openFairWorld } from "./fairWorld.js?v=11";
-import { openFloor } from "./fairFloor.js?v=10";
+import { openFairWorld } from "./fairWorld.js?v=12";
+import { openFloor } from "./fairFloor.js?v=11";
 import { PLACES } from "./fairPlaces.js?v=2";
 
 export const FAIR = {

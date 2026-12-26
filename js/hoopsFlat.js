@@ -7,7 +7,7 @@
 import * as Buddy from "./buddy.js?v=2";
 import { COURT as C } from "./hoopsCourt.js?v=2";
 import { makeLens } from "./hoopsCam.js?v=2";
-import { skeleton } from "./hoopsMoves.js?v=1";
+import { skeleton } from "./hoopsMoves.js?v=2";
 const NEAR = 14, HX = 660, HZ = 1030, TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 const mixed = (h, k, to = 0) => { const n = parseInt(h.slice(1), 16); return "rgb(" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (to - v) * k)).join() + ")"; };
 const TOPS = ["#F2F4F8", "#C9CFDA", "#2D5FA8", "#A83A38", "#2E7662", "#4B3A80", "#B8683A", "#8FB9E6"], FACES = ["#F3C9A5", "#E0A77C", "#C68650", "#9A6137", "#6E4226"];

@@ -8,23 +8,23 @@
 import * as T from "./vendor/three.min.js?v=3";
 import { COURT as C } from "./hoopsCourt.js?v=2";
 import { makeLens } from "./hoopsCam.js?v=2";
-import { makeTeam } from "./hoopsBody.js?v=1";
+import { makeTeam } from "./hoopsBody.js?v=2";
 import { makePace, skin } from "./hoopsKit.js?v=1";
 import * as Sh from "./hoopsArenaShape.js?v=2";
-import { makeCore } from "./hoopsSoftCore.js?v=1";
+import { makeCore } from "./hoopsSoftCore.js?v=2";
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); }, rgb8 = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 /** How many dots, of those the screen has. */
 const FINE = [1, 0.85, 0.72, 0.6, 0.5, 0.4], MOST = 1.25e6;
-const paper = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: true })]; }, dots = (c) => { const g = c.getContext("2d", { willReadFrequently: true }), d = g.getImageData(0, 0, c.width, c.height); return { w: c.width, h: c.height, d: new Uint32Array(d.data.buffer) }; };
+export const paper = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: true })]; }; export const dots = (c) => { const g = c.getContext("2d", { willReadFrequently: true }), d = g.getImageData(0, 0, c.width, c.height); return { w: c.width, h: c.height, d: new Uint32Array(d.data.buffer) }; };
 async function load(name) { const i = new Image(); i.decoding = "async"; i.src = new URL("../art/hoops/" + name + ".webp?v=1", import.meta.url).href; await i.decode(); const [c, g] = paper(i.naturalWidth, i.naturalHeight); g.drawImage(i, 0, 0); return dots(c); }
-const soft = (S, f) => { const d = new Uint8Array(S * S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) d[y * S + x] = Math.round(255 * clamp(f(((x + 0.5) / S) * 2 - 1, ((y + 0.5) / S) * 2 - 1), 0, 1)); return { mask: true, w: S, h: S, d }; };
+export const soft = (S, f) => { const d = new Uint8Array(S * S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) d[y * S + x] = Math.round(255 * clamp(f(((x + 0.5) / S) * 2 - 1, ((y + 0.5) / S) * 2 - 1), 0, 1)); return { mask: true, w: S, h: S, d }; };
 /** A solid from js/hoopsArenaShape.js with its light worked into one color a corner, as js/hoopsArena.js's shaders would show it. */
 function still(s, team, move) {
     const eye = (v) => { v *= 0.92; v = clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), 0, 1); return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)); }, n = s.p.length / 3, c = new Uint8Array(n * 3), p = new Float32Array(s.p); for (let i = 0; i < n; i++) { const f = s.k[i * 4 + 3], sign = s.t[i * 2] > 0.4; for (let k = 0; k < 3; k++) { let v = (s.k[i * 4 + k] / 255) ** 2 * 4; if (f > 2) v *= team[f - 3][k] * 0.74; if (sign) v *= [0.03, 0.09, 0.3][k]; c[i * 3 + k] = eye(v); if (move) p[i * 3 + k] += move[k]; } } return { p, c, i: s.i };
 }
-function globe(U, V) { const p = [], t = [], i = []; for (let j = 0; j <= V; j++) for (let k = 0; k <= U; k++) { const a = (k / U) * TAU, b = (j / V) * Math.PI; p.push(Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)); t.push(1 - k / U, j / V); if (k < U && j < V) { const o = j * (U + 1) + k; i.push(o, o + 1, o + U + 1, o + 1, o + U + 2, o + U + 1); } } return { p: new Float32Array(p), t: new Float32Array(t), i: new Uint16Array(i) }; }
+export function globe(U, V) { const p = [], t = [], i = []; for (let j = 0; j <= V; j++) for (let k = 0; k <= U; k++) { const a = (k / U) * TAU, b = (j / V) * Math.PI; p.push(Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)); t.push(1 - k / U, j / V); if (k < U && j < V) { const o = j * (U + 1) + k; i.push(o, o + 1, o + U + 1, o + 1, o + U + 2, o + U + 1); } } return { p: new Float32Array(p), t: new Float32Array(t), i: new Uint16Array(i) }; }
 /** A character from js/hoopsBody.js as plain numbers. */
-function plain(b) {
+export function plain(b) {
     const g = b.mesh.geometry, A = (k) => g.getAttribute(k).array, p = A("position"), n = p.length / 3, N = A("normal"), col = A("aCol"), mat = A("aMat"), aj = A("aJ"), o = { p, n: new Float32Array(n * 3), c: new Uint8Array(n * 3), cell: new Uint8Array(n), j: new Uint8Array(n * 2), w: new Float32Array(n), rim: new Float32Array(n), glow: new Float32Array(n), uv: A("aUv"), i: g.index.array };
     for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { o.n[i * 3 + k] = N[i * 4 + k] / 127; o.c[i * 3 + k] = col[i * 4 + k]; } o.cell[i] = col[i * 4 + 3]; o.j[i * 2] = aj[i * 4]; o.j[i * 2 + 1] = aj[i * 4 + 1]; o.w[i] = aj[i * 4 + 2] / 255; o.rim[i] = mat[i * 4 + 3] / 255; o.glow[i] = (mat[i * 4 + 2] / 255) * 0.6; } const [c, q] = paper(256, 256); q.drawImage(b.uni.uPic.value.image, 0, 0, 256, 256); o.pic = dots(c).d; return o;
 }
@@ -32,7 +32,7 @@ function plain(b) {
 export async function openSoft(canvas, o = {}) {
     const ctx = canvas.getContext("2d", { alpha: false }), lens = makeLens({ calm: o.calm }), team = makeTeam(T), kids = new Map(), hue = [o.home || "#B3263A", o.away || "#1D4FB8"], linear = hue.map((h) => rgb8(h).map((v) => Math.pow(v / 255, 2.2))), goals = [-1, 1].map((s) => ({ s, since: 9, kind: "", on: false, dip: 0 })), tail = []; let W = 800, H = 500, w = 2, h = 2, step = o.step == null ? 2 : o.step, dead = false, img = null, eye = [0, 0, 0], X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], F = 1, news = false;
     /* the helpers: the same drawing machine again, each on a core of its own, each with its own rows of every picture */
-    const core = makeCore(), crew = []; { const n = o.helpers == null ? Math.min(3, (navigator.hardwareConcurrency || 2) - 1, (navigator.deviceMemory || 8) <= 4 ? 1 : 3) : o.helpers; for (let i = 0; i < n; i++) try { const k = new Worker(new URL("./hoopsSoftWorker.js?v=1", import.meta.url), { type: "module" }), c_ = { k, on: false, wait: false, ms: 0 }; k.onmessage = (e_) => back(c_, e_.data); k.onerror = k.onmessageerror = () => quit(c_); crew.push(c_); } catch (e_) { break; } }
+    const core = makeCore(), crew = []; { const n = o.helpers == null ? Math.min(3, (navigator.hardwareConcurrency || 2) - 1, (navigator.deviceMemory || 8) <= 4 ? 1 : 3) : o.helpers; for (let i = 0; i < n; i++) try { const k = new Worker(new URL("./hoopsSoftWorker.js?v=2", import.meta.url), { type: "module" }), c_ = { k, on: false, wait: false, ms: 0 }; k.onmessage = (e_) => back(c_, e_.data); k.onerror = k.onmessageerror = () => quit(c_); crew.push(c_); } catch (e_) { break; } }
     const tell = (m) => crew.forEach((c_) => c_.k.postMessage(m)), give = (k, q, steps) => { core.set(k, q, steps); tell({ set: k, q, steps }); }, cast1 = (id, B) => { core.body(id, B); tell({ body: id, B }); };
     const all = Object.entries({ floor: 4, way: 3, stands: 3, long: 3, "long-back": 3, end: 3, "end-back": 3, beside: 3, inner: 3 }), art = await Promise.all(all.map(([k]) => load(k))).catch((e_) => { crew.forEach((q) => q.k.terminate()); throw e_; }); all.forEach(([k, n], i) => give(k, art[i], n)); art.length = 0;
     { const spot = { u0: 0, v0: 0, u1: 0, v1: 0 }, sign = { u0: 0.5, v0: 0.5, u1: 0.5, v1: 0.5 }, S = new Proxy({}, { get: (t, k) => (k === "white" ? spot : sign) }); for (const s of [-1, 1]) { const g = Sh.goal(S, s); give("goal" + s, still(g.solid, linear)); give("ring" + s, still(g.ring, linear, [0, C.rimY, C.boardZ])); } }
@@ -64,7 +64,7 @@ export async function openSoft(canvas, o = {}) {
     function aim(G, dt, v) { const e_ = lens.aim(G, dt, v, W, H); eye = e_.eye; Z = unit(e_.at.map((q, i) => q - eye[i])); X = unit([-Z[2], 0, Z[0]]); Y = [X[1] * Z[2] - X[2] * Z[1], X[2] * Z[0] - X[0] * Z[2], X[0] * Z[1] - X[1] * Z[0]]; F = H / 2 / Math.tan((e_.fov * Math.PI) / 360); }
     /* one picture at a time: this page draws the top rows itself, the helpers the rest, and it is shown when the last of them is in */
     let left = 0, late = 0, turn = 0, cut = [], got = [], seen = null, now = null; const spare = [];
-    const share = (n) => { if (cut.length !== n + 1) cut = Array.from({ length: n + 1 }, (_, i) => i / n); return cut; }, post = () => { for (const [y, d_] of got) ctx.putImageData(d_, 0, y); got = []; seen = now; };
+    const share = (n) => { if (cut.length !== n + 1) cut = Array.from({ length: n + 1 }, (_, i) => i / n); return cut; }, post = () => { /* a new size waits for its first picture: setting it wipes the canvas, and that was a blink of black */ if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } for (const [y, d_] of got) ctx.putImageData(d_, 0, y); got = []; seen = now; };
     function quit(c_) { const i = crew.indexOf(c_); if (i < 0) return; crew.splice(i, 1); c_.k.terminate(); if (c_.wait) { left = 0; got = []; crew.forEach((q) => { q.wait = false; }); turn++; } }
     function back(c_, m) { if (m.ready) { c_.on = true; return; } if (dead || m.turn !== turn) return; c_.wait = false; c_.ms = m.ms; got.push([m.y, new ImageData(new Uint8ClampedArray(m.buf), m.w, m.h)]); spare.push(m.buf); if (--left === 0) { even(); post(); } }
     /** Rows that took long are fewer next time. */
@@ -74,7 +74,7 @@ export async function openSoft(canvas, o = {}) {
         team_.forEach((q, i) => { const y0 = at[i + 1], y1 = at[i + 2], need = w * (y1 - y0) * 4; let j = spare.findIndex((b_) => b_.byteLength === need); const buf = j < 0 ? new ArrayBuffer(need) : spare.splice(j, 1)[0]; if (spare.length > 8) spare.length = 0; q.wait = true; q.k.postMessage({ f, w, h, y0, y1, turn, buf }, [buf]); });
         const t0 = performance.now(), n = at[1]; if (!img || img.width !== w || img.height !== n) img = new ImageData(w, n); core.render(f, new Uint32Array(img.data.buffer), w, h, 0, n); mine = performance.now() - t0; got.push([0, img]); if (!left) post(); return true;
     }
-    const pace = makePace(), fit = () => { const k = Math.min(FINE[step], Math.sqrt(MOST / (W * H))); w = Math.max(64, Math.round(W * k)); h = Math.max(48, Math.round(H * k)); if (left) { left = 0; turn++; got = []; crew.forEach((q) => { q.wait = false; }); } if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } };
+    const pace = makePace(), fit = () => { const k = Math.min(FINE[step], Math.sqrt(MOST / (W * H))); w = Math.max(64, Math.round(W * k)); h = Math.max(48, Math.round(H * k)); if (left) { left = 0; turn++; got = []; crew.forEach((q) => { q.wait = false; }); } };
     function size(a_, b_) { W = Math.max(2, a_); H = Math.max(2, b_); fit(); } let best = 0; size(o.w || canvas.clientWidth || 800, o.h || canvas.clientHeight || 500);
     return {
         kind: "soft", lens, cast, draw, follow: aim, size, hit: lens.hit, cut: lens.cut, get dir() { return lens.dir; }, idle: pace.clear, warm: async () => {}, keep(ms) { const d_ = pace.tick(ms); if (!d_) return; if (d_ > 0) { if (step >= FINE.length - 1) { if (d_ > 1 && o.slow) o.slow(); return; } step = Math.min(FINE.length - 1, step + d_); best = Math.max(best, step); fit(); } else if (step > best) { step--; fit(); } }, colors(a_, b_) { hue[0] = a_; hue[1] = b_; },

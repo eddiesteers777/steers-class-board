@@ -58,16 +58,16 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=2";
-import { SOLO } from "./soloGames.js?v=40";
-import { makeArcade } from "./hubArcade.js?v=89";
+import { SOLO } from "./soloGames.js?v=41";
+import { makeArcade } from "./hubArcade.js?v=90";
 import { climbApply } from "./climbCore.js?v=3";
 import { arcadeXp } from "./arcadeCore.js?v=5";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
-import { makeCrossing, endCrossing } from "./crossing.js?v=19";     // Dec 24: the ferry between the town and My Path
-import { makeLobby } from "./lobbyPage.js?v=26";     // Dec 23: the main lobby
-import { makeFront } from "./hubFront.js?v=1";     // Dec 26: the front page, for every class that isn't walking the whole town
-import * as GW from "./gameWork.js?v=3";   // Dec 25: game work
-import { topic } from "./gameWorkCard.js?v=3";
+import { makeCrossing, endCrossing } from "./crossing.js?v=20";     // Dec 24: the ferry between the town and My Path
+import { makeLobby } from "./lobbyPage.js?v=27";     // Dec 23: the main lobby
+import { makeFront } from "./hubFront.js?v=2";     // Dec 26: the front page, for every class that isn't walking the whole town
+import * as GW from "./gameWork.js?v=4";   // Dec 25: game work
+import { topic } from "./gameWorkCard.js?v=4";
 import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
@@ -776,7 +776,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=6"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=41"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=42"), pathCss()]);
 /** flat: as a list. over: the ferry's crossing that is on (js/crossing.js): they come in on it. */
 async function openMyPath(flat, over) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) { if (over) over.end(); return; }
@@ -812,7 +812,7 @@ async function openMyPath(flat, over) {
 /* ---------- Fairwinds, the fair's island (Dec 24, QUEUE 387, js/fairPage.js). In at the zip line in town, out the same way or straight to the lobby. Nothing there saves ---------- */
 const canFair = () => S.fr === true && (S.arc || S.ar === "fr") && !!S.ar && !S.teach && extrasOpen() && !gwWait();
 /* ---------- one place at a time (Dec 26, QUEUE 400). S.ar: what their teacher picked for the class (functions-hub/lobby.js areaOf) ---------- */
-const AREA = { arc: { t: "Arcade", the: "the Arcade", d: "Walk the hall and play any machine", view: "arcade" }, pk: { t: "Harbor Park", the: "the park", d: "Six courts and fields, and the stadium over the bridge", view: "park" }, fr: { t: "The fair", the: "the fair", d: "The midway, the rides and putt-putt", view: "fair" } };
+const AREA = { arc: { t: "Arcade", the: "the Arcade", d: "Walk the hall and play any machine", view: "arcade" }, pk: { t: "Harbor Park", the: "the park", d: "Six courts and fields, and a stadium over each bridge", view: "park" }, fr: { t: "The fair", the: "the fair", d: "The midway, the rides and putt-putt", view: "fair" } };
 /** The one place this class has, or "". */
 const only = () => (!S.teach && AREA[S.ar] ? S.ar : "");
 const homeName = () => (S.ar === "all" ? "Main lobby" : only() ? AREA[only()].t : "Home");
@@ -868,7 +868,7 @@ const openSpot = (k) => { S.fairAt = AREA[k].view; return openFair(makeCrossing(
 async function openFair(over, flat, k = "") {   // flat: as the map and the list. k: "pk" or "fr" when it is open by itself, with no town to go back to
     const park = k === "pk", can = park ? canPark : canFair, view = park ? "park" : "fair"; S.fairAt = view;
     if (S.fair || S.fairBusy || S.studio || S.store || !can()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
-    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([park ? import("./parkPage.js?v=1") : import("./fairPage.js?v=13"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
+    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([park ? import("./parkPage.js?v=2") : import("./fairPage.js?v=14"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== view) { over.end(); return; }
     if (!m) { over.end(); noGo(park ? "The park didn't open" : "The fair didn't open"); return; }
     if (!can()) { over.end(); fairDoor(); return; }   // it closed on the way
