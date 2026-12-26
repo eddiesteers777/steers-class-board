@@ -8,12 +8,12 @@
 import * as T from "./vendor/three.min.js?v=3";
 import { makeTeam } from "./hoopsBody.js?v=2";
 import { makePace } from "./hoopsKit.js?v=1";
-import { makeCore } from "./hoopsSoftCore.js?v=2";
-import { paper, dots, soft, globe, plain } from "./hoopsSoft.js?v=2";
+import { makeCore } from "./hoopsSoftCore.js?v=3";
+import { paper, dots, soft, globe, plain } from "./hoopsSoft.js?v=3";
 import { makeAnim, lift as offGround } from "./kickAnim.js?v=1";
 import { makeKits, ballSkin } from "./kickKit.js?v=1";
 import { markings, people, boards, solids, SEAT, ROW } from "./kickPitch.js?v=1";
-import { marks, MARK, EDGE, ballSize, inPlay } from "./kickScene.js?v=1";
+import { marks, MARK, EDGE, ballSize, inPlay } from "./kickScene.js?v=2";
 import { makeLens } from "./kickCam.js?v=1";
 import { BALL, GRAV, TALL } from "./kickField.js?v=1";
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); }, damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt)), rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -59,7 +59,7 @@ function build(P) {
 export async function openSoft(canvas, o = {}) {
     const ctx = canvas.getContext("2d", { alpha: false }), lens = makeLens({ calm: o.calm }), team = makeTeam(T), kids = new Map(), goals = [-1, 1].map((s) => ({ s, y: 0, z: 0, push: 0, t: 9 })), trail = []; let kits = makeKits(o.home, o.away), W = 800, H = 500, w = 2, h = 2, step = o.step == null ? 2 : o.step, best = 0, dead = false, img = null, eye = [0, 0, 0], X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], F = 1, G0 = null, ground = null, clock = 0, joy = 0, held = 0, streak = 0;
     /* the helpers: the same drawing machine again, each on a core of its own, each with its own rows of every picture */
-    const core = makeCore(), crew = []; { const n = o.helpers == null ? Math.min(3, (navigator.hardwareConcurrency || 2) - 1, (navigator.deviceMemory || 8) <= 4 ? 1 : 3) : o.helpers; for (let i = 0; i < n; i++) try { const k = new Worker(new URL("./hoopsSoftWorker.js?v=2", import.meta.url), { type: "module" }), q = { k, on: false, wait: false, ms: 0 }; k.onmessage = (e) => back(q, e.data); k.onerror = k.onmessageerror = () => quit(q); crew.push(q); } catch (e) { break; } }
+    const core = makeCore(), crew = []; { const n = o.helpers == null ? Math.min(3, (navigator.hardwareConcurrency || 2) - 1, (navigator.deviceMemory || 8) <= 4 ? 1 : 3) : o.helpers; for (let i = 0; i < n; i++) try { const k = new Worker(new URL("./hoopsSoftWorker.js?v=3", import.meta.url), { type: "module" }), q = { k, on: false, wait: false, ms: 0 }; k.onmessage = (e) => back(q, e.data); k.onerror = k.onmessageerror = () => quit(q); crew.push(q); } catch (e) { break; } }
     const tell = (m) => crew.forEach((q) => q.k.postMessage(m)), give = (k, q, steps) => { core.set(k, q, steps); tell({ set: k, q, steps }); }, body = (id, B) => { core.body(id, B); tell({ body: id, B }); }, rest = () => new Promise((r) => setTimeout(r, 0));
     /* the marks, the same ones as in 3D, as how much of a color is there; the ball; the net, four holes by two */
     { const [c, g] = paper(512, 256); g.drawImage(marks(), 0, 0, 512, 256); const d = dots(c).d; for (const [k, i] of Object.entries(MARK)) { const m = new Uint8Array(128 * 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) m[y * 128 + x] = d[((i >> 2) * 128 + y) * 512 + (i % 4) * 128 + x] >>> 24; give(k, { mask: true, w: 128, h: 128, d: m }); } }
