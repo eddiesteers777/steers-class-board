@@ -37,13 +37,13 @@ import { makeCrew } from "./hallCrew.js?v=5";
 import { makePort } from "./harborFerry.js?v=15";
 import { blocks, onDock } from "./harbor.js?v=15";
 import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, landD, outside, floor, toHall, toTown, ZIPGROUND } from "./townMap.js?v=15";
-import * as Q from "./townSquare.js?v=17";
+import * as Q from "./townSquare.js?v=18";
 import * as L from "./townLobby.js?v=16";
 import * as B from "./townFronts.js?v=15";
 import { WARM, NAVY, cut } from "./townKit.js?v=8";
 import { SUNNY2, second } from "./parkLight.js?v=15";
-import { makePark } from "./park3d.js?v=17";
-import { plants as grown } from "./parkLand.js?v=14";
+import { makePark } from "./park3d.js?v=18";
+import { plants as grown } from "./parkLand.js?v=15";
 import { LANES } from "./parkMap.js?v=12";
 const { rgb, light, dark, mul, turned, WORLD, TAU, clamp } = G;
 /** Where the gulls circle and the buoys ride: js/coastLife.js has them round 0, 0; here that is a place out in the harbor. */
