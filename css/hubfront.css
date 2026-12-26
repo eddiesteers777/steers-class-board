@@ -19,7 +19,7 @@
 
 /* today, and the week beside it */
 .hf-week{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--cr-sh2)}.hf-today{background:var(--band);color:#fff;padding:16px 22px 18px}.hf-today:only-child{grid-column:1/-1}.hf-today h2{margin:3px 0 0}.hf-today .hf-k{color:rgba(255,255,255,.9)}
-.hf-today ol{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;counter-reset:s}.hf-today li{padding:5px 11px;border-radius:9px;background:rgba(255,255,255,.15);font-weight:600;font-size:.92rem}.hf-tip{margin-top:10px!important;font-weight:600}.hf-did{display:flex;align-items:center;gap:8px;margin-top:9px!important;font-weight:600}.hf-did svg{width:20px;height:20px}
+.hf-week .hf-today ol{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;counter-reset:s}.hf-week .hf-today li{display:block;border:0;padding:6px 12px;border-radius:9px;background:rgba(255,255,255,.15);font-weight:600;font-size:.92rem}.hf-tip{margin-top:10px!important;font-weight:600}.hf-did{display:flex;align-items:center;gap:8px;margin-top:9px!important;font-weight:600}.hf-did svg{width:20px;height:20px}
 .hf-week ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}.hf-week li{position:relative;padding:14px 12px 14px 14px;border-left:1px solid var(--cr-line);display:flex;flex-direction:column;gap:4px;font-size:.95rem;line-height:1.3}
 .hf-week li:first-child{border-left:0}.hf-week li b{font:700 1.05rem/1 var(--cr-disp)}.hf-week li span{color:var(--cr-soft);overflow-wrap:break-word;hyphens:auto}.hf-week li em{align-self:flex-start;margin-top:auto;padding:3px 10px;border-radius:99px;background:#6B4423;color:#fff;font-weight:700;font-size:.82rem}
 .hf-week li.on{background:#EEF3F1;box-shadow:inset 0 5px 0 var(--band)}.hf-week li.on span{color:var(--cr-ink);font-weight:600}.hf-week li:is(.past,.none){background:var(--cr-in)}.hf-week li.past :is(b,span){opacity:.72}
@@ -50,8 +50,9 @@
 .hf-cover{position:fixed;inset:0;z-index:62;display:grid;place-items:end center;padding:0 16px 12vh;background:#22282E;transition:opacity .22s}.hf-cover.cx-pic{background:linear-gradient(rgba(12,15,19,.05) 40%,rgba(12,15,19,.72)),var(--pic) center/cover no-repeat #22282E}.hf-cover.bye{opacity:0}
 .hf-cover>div{display:flex;align-items:center;gap:16px;padding:14px 26px 14px 18px;border-radius:99px;background:#fff;color:#1D2126;box-shadow:0 14px 34px rgba(8,12,24,.5)}.hf-cover p{margin:0;font:700 1.15rem/1.2 "Bricolage Grotesque","Instrument Sans",sans-serif}.hf-cover .hb-spin{flex:none;width:30px;height:30px}
 
-/* shorter hero on this page, so the week and the games are up where they can be seen */
-.hf-home .hb-hero{padding-top:0}.hf-home .hb-hero h1{font-size:2.15rem}.hf-home .hb-herot{padding-bottom:6px}
+/* shorter hero on this page, so the week and the games are up where they can be seen: how much there is to do and their level are on the doors below */
+.hf-home .hb-hero{padding-top:0;align-items:center}.hf-home .hb-hero h1{font-size:2.15rem}.hf-home .hb-herot{padding-bottom:0}.hf-home :is(.hb-count,.hb-pills){display:none}.hf-home .hb-herobtns{margin-top:10px}
+@media(min-width:621px){.hf-home .me-hero{zoom:.64}.hf-home .hb-hero{margin-bottom:-6px}}
 @media(min-width:1500px){.hb-home.hf-home{max-width:1400px}.hf{gap:18px;font-size:1.08rem}.hf-games,.hf-places,.hf-doors{gap:18px}.hf h2{font-size:1.6rem}}
 @media(max-width:900px){.hf-week{grid-template-columns:1fr}.hf-doors{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.hf-games{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.hf{gap:12px}.hf h2{font-size:1.25rem}.hf-week ul{grid-template-columns:1fr}.hf-week li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;border-left:0;border-top:1px solid var(--cr-line);padding:9px 16px}.hf-week li.on{box-shadow:inset 6px 0 0 var(--band)}.hf-week li em{margin:0}.hf-games{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.hf-places{grid-template-columns:1fr;gap:12px}
