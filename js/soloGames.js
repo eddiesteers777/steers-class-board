@@ -65,10 +65,16 @@ export const SOLO = {
     keeper: park("keeper", { t: "Read the Keeper", c: "#8FE3B0", d: "Work out the chance and predict how many go in. Then take every kick and see.", only: ["7.14", "7.15"] }),
     bounce: park("bounce", { t: "Bounce Test", c: "#E9A06B", d: "Every ball bounces back its own share of the drop. Find the share, then make it just reach the bar.", only: ["7.2"] }),
     coach: park("coach", { t: "Coach's Map", c: "#8FC4FF", d: "The map is a scale drawing of the field. Send your fielder exactly as far as it says.", only: ["7.17"] }),
-    /* Harbor Hoops (Dec 26 2026): the stadium at the park's basketball court. Any class can play it, whatever its standards: js/hoopsPlay.js. It closes with the park. */
+    /* Harbor Hoops (Dec 26 2026): the stadium on its own island, over the bridge past the park's volleyball court (js/parkMap.js ARENA). Any class can play it, whatever its standards: js/hoopsPlay.js. It closes with the park. */
     hoops: {
-        park: true, t: "Harbor Hoops", tag: "What you're learning", c: "#E2584C", d: "Walk into the stadium and play. Right answers win you the ball.", race: "Four minutes on the court. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
-        load: () => Promise.all([import("./hoopsRules.js?v=1"), import("./hoopsPlay.js?v=2")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
+        park: true, t: "Harbor Hoops", tag: "What you're learning", c: "#E2584C", d: "Cross the bridge to the stadium and play. Right answers win you the ball.", race: "Four minutes on the court. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
+        load: () => Promise.all([import("./hoopsRules.js?v=1"), import("./hoopsPlay.js?v=6")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
+        now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    },
+    /* Harbor Kickoff (Dec 26 2026): soccer in Full Tide Stadium, on its own island past the park's soccer field (js/parkMap.js BOWL). Any class can play it, whatever its standards: js/kickPlay.js. It closes with the park. */
+    kick: {
+        park: true, t: "Harbor Kickoff", tag: "What you're learning", c: "#2FA36B", d: "Cross the bridge to the stadium and play soccer. Right answers win you the ball.", race: "Four minutes on the pitch. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
+        load: () => Promise.all([import("./kickRules.js?v=1"), import("./kickPlay.js?v=3")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
@@ -103,7 +109,7 @@ function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
     return Object.assign({
         park: true, tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
-        load: () => Promise.all([import("./parkMath.js?v=15"), import("./parkPlay.js?v=22")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        load: () => Promise.all([import("./parkMath.js?v=15"), import("./parkPlay.js?v=24")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
         /** What this class can play: one line of questions for each kind of problem, or null. */
         built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
         fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },

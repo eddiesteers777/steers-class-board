@@ -1,3 +1,22 @@
+# The lobby's new look (QUEUE 399, Dec 26 2026)
+
+Eddie: "it's not premium", "it didn't look good like from afar when you're looking at the agenda for the day", "Avoid using the typical blue color for the thing. Just use whatever color you want to". He likes that they have to pick the day and see the agenda: that is as it was.
+LIVE Dec 26 on his "Put it live". Hosting only. js/lobbyPage.js, js/hub.js and js/lobbyCore.js were not touched.
+
+- js/lobbyBoard.js: today is big and on the left, the week on the right, on dark lacquer. js/lobbyShell.js: the board's walnut and brass cabinet (its bulbs are gone), the desk under it, a honey glass dome in place of the night sky, bottle green walls, green and bronze in the floor. js/lobbySkin.js: what shiny things mirror is warm. css/lobby.css, last block: the cards, buttons and loading page in the same colors, over css/crest.css.
+- **art/harbor/lobbyopen.webp** (21 KB): the room out of focus, there at once while the real one is made, and behind Simple view. To make it again: `OPTS='{"agenda":{"blank":true},"todo":" ","pet":""}' KIT=folder node room.mjs OUT open=1366x768=room`, then 960 wide, a 3 px blur, webp 60.
+- js/townLobby.js: the ceiling, floor and back wall you see through the glass from the square are painted to match.
+- lobbypoints.png and lobbyreef.png are saved without their empty fourth channel: the same numbers, 143 KB less. light.mjs and reef.mjs still write it, so save them again (`python3 -c "from PIL import Image;..."`, RGB, optimize) after they run.
+
+| | Live today | New |
+| --- | --- | --- |
+| Draws, coming in | 48 | 48 |
+| Triangles, coming in | 191,514 | 187,999 |
+| Texture memory | 63.3 MB | 63.3 MB |
+| Fetched | | about 120 KB less |
+
+---
+
 # The main lobby you walk about in (QUEUE 385, Dec 24 2026)
 
 Eddie: "I want the main lobby area that they start in to be walkable and to get grander and better graphics and detailed", and "Make sure the aquarium is detailed and looks realistic. Use outside resources if need".

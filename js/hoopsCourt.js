@@ -13,6 +13,9 @@ export const COURT = {
     apron: { x: 640, z: 1010 },            // how far the walkable floor goes past the lines
     tunnel: { x: 0, z: 1010, w: 130, to: 1500 },   // where players walk in: behind the hoop at z > 0, this wide on each side of x, back to z = to
 };
+/** What players and the ball can't go through, as [x, z, x, z]: the table, benches, seats and ball racks js/hoopsArenaShape.js courtside() stands on the floor (the test checks they are the same). Here, so a
+    game doesn't need the stadium to be drawn. */
+export const WALLS = [[556, -236, 640, 236], ...[-1, 1].map((s) => [584, s < 0 ? -632 : 272, 640, s < 0 ? -272 : 632]), [-640, -700, -580, -505], [-640, -335, -580, 335], [-640, 505, -580, 700], ...[1, -1].flatMap((s) => [1, -1].map((e) => [e > 0 ? 246 : -490, s > 0 ? 962 : -1010, e > 0 ? 490 : -246, s > 0 ? 1010 : -962])), ...[-1, 1].map((s) => [-596, s * 420 - 52, -568, s * 420 + 52]), ...[1, -1].map((s) => [-48, s > 0 ? 920 : -1010, 48, s > 0 ? 1010 : -920])];
 /** Is a shot from here worth three? side: the hoop it is for. */
 export const isThree = (x, z, side) => { const dz = side * COURT.rimZ - z, along = Math.abs(z); if (along > COURT.L) return false; const cornerTo = COURT.rimZ - Math.sqrt(Math.max(0, COURT.arc ** 2 - COURT.corner ** 2)); return along > cornerTo && Math.sign(z) === side ? Math.abs(x) > COURT.corner : Math.hypot(x, dz) > COURT.arc; };
 export const toRim = (x, z, side) => Math.hypot(x, side * COURT.rimZ - z);

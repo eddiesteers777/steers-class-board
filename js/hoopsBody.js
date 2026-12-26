@@ -4,12 +4,15 @@
    skeleton: legs, arms and body stretched and the head made smaller, about 120 units tall against a hoop at 183 (60 units to a meter). It bends by js/hoopsMoves.js poses, which are
    recorded from real players. Nothing here knows about the page or the network.
 
-   makeTeam(T).body(look, { fine, px }) -> { mesh, set(pose, t), at(name) -> [x, y, z] a joint's place in the world after set, look, tris, dispose() }
+   A uniform over the look's own clothes (Harbor Kickoff, Dec 26, js/kickKit.js) is `kit`: { art: a picture for the shirt, 1024 by 512 as js/kid3d.js draws it, shirt, trim, shorts, hem, sock, glove: linear colors, long: sleeves to
+   the wrist }. `lump`: points closer than this are made one (units of the 100-tall kid), for players who are small on the screen. Harbor Hoops uses neither.
+
+   makeTeam(T).body(look, { fine, px, no, kit, lump }) -> { mesh, set(pose, t), at(name) -> [x, y, z] a joint's place in the world after set, look, tris, dispose() }
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
 import * as G from "./shape3d.js?v=2";
 import { makeKid, makeCache, KINDS, eyeArt, mouthArt } from "./kid3d.js?v=5";
-import { skeleton } from "./hoopsMoves.js?v=1";
+import { skeleton } from "./hoopsMoves.js?v=2";
 const { smooth, clamp, unit, at, turned, frameOf, rgb } = G;
 
 const JOINTS = 20, CORE = ["pelvis", "chest", "head", "lArm", "lFore", "lHand", "rArm", "rFore", "rHand", "lThigh", "lShin", "lFoot", "rThigh", "rShin", "rFoot"], NO = Object.fromEntries(CORE.map((k, i) => [k, i]));
@@ -34,29 +37,47 @@ function picture(o, shirt, px, no) {
     cell(0, 6.6, () => eyeArt(g, o.e, 1, 1)); cell(1, 6.6, () => eyeArt(g, o.e, 1, -1)); cell(2, 6.6, () => eyeArt(g, 0, 0, 1)); cell(3, 6.6, () => eyeArt(g, 1, 1, 1)); cell(4, 5.4, () => mouthArt(g, o.m)); cell(5, 5.4, () => mouthArt(g, 1)); cell(6, 5.4, () => mouthArt(g, 2)); return c;
 }
 const fake = (kind, extra) => ({ userData: { kind, two: !!(extra && extra.two) }, dispose() {} });
-function gather(T, look, cache, fine, px, no) {
+/** What a uniform makes of one point: its color, or null to leave it. row: which ring of a sleeve or leg it is on (0 is the far end). s: how far down the limb. */
+function worn(k, d, kind, own, row, s) {
+    const L = d.limb || "", sh = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
+    if (L.endsWith("Arm")) return kind === "cloth" ? (k.long ? sh(k.shirt, row < 2 ? 0.8 : 1) : row < 2 ? sh(k.shirt, 0.4) : row < 4 ? k.trim : k.shirt) : k.long && s > 0.3 && s < 2.1 ? k.shirt : null;
+    if (L.endsWith("Leg")) return kind === "cloth" ? (row < 2 ? sh(k.shorts, 0.4) : row < 5 ? k.hem : k.shorts) : s > 1.02 ? k.sock : null;
+    if (d.b === "pelvis") return k.shorts; if (own === NO.chest && kind === "cloth") return k.trim; if ((own === NO.lHand || own === NO.rHand) && k.glove) return k.glove; return null;
+}
+/** Points in the same small box, on the same bones and near the same color, made one, and the triangles that fold up with them dropped. The face and the shirt's picture are left alone. */
+function lumped(P, N, C, M, J, U, I, size) {
+    const at_ = new Map(), to = new Int32Array(P.length / 3), sum = [], out = [[], [], [], [], [], []]; let n = 0;
+    for (let i = 0; i < to.length; i++) { const a = i * 3, b = i * 4, own = C[b + 3] > 0.5, key = own ? "o" + i : [Math.floor(P[a] / size), Math.floor(P[a + 1] / size), Math.floor(P[a + 2] / size), J[b], J[b + 1], C[b] >> 6, C[b + 1] >> 6, C[b + 2] >> 6].join(); let q = at_.get(key); if (q == null) { at_.set(key, (q = n++)); sum.push([0, 0, 0, 0, 0, 0, 0]); out[2].push(C[b], C[b + 1], C[b + 2], C[b + 3]); out[3].push(M[b], M[b + 1], M[b + 2], M[b + 3]); out[4].push(J[b], J[b + 1], J[b + 2], J[b + 3]); out[5].push(U[i * 2], U[i * 2 + 1]); } to[i] = q; const s = sum[q]; for (let c = 0; c < 3; c++) { s[c] += P[a + c]; s[3 + c] += N[b + c]; } s[6]++; }
+    sum.forEach((s) => { out[0].push(s[0] / s[6], s[1] / s[6], s[2] / s[6]); const l = Math.hypot(s[3], s[4], s[5]) || 1; out[1].push(Math.round((s[3] / l) * 127), Math.round((s[4] / l) * 127), Math.round((s[5] / l) * 127), 0); });
+    const ix = [], seen = new Set(); for (let i = 0; i < I.length; i += 3) { const a = to[I[i]], b = to[I[i + 1]], c = to[I[i + 2]]; if (a === b || b === c || a === c) continue; const m = Math.min(a, b, c), k = a === m ? a * 4294967 + b * 65536 + c : b === m ? b * 4294967 + c * 65536 + a : c * 4294967 + a * 65536 + b; if (seen.has(k)) continue; seen.add(k); ix.push(a, b, c); } return [...out, ix, n];
+}
+function gather(T, look, cache, fine, px, no, kit, lump) {
     const was = G.detail(fine), o = Buddy.parse(look); let kid; try { kid = makeKid(T, fake, look, { cache }); } finally { G.detail(was); }
     const b0 = kid.pose(STAND, 0, [0, 0, 0]); kid.root.updateMatrixWorld(true);
-    const bind = inBind(b0), extra = [], P = [], N = [], C = [], M = [], J = [], U = [], I = []; let shirt = null, count = 0;
+    const bind = inBind(b0), extra = []; let P = [], N = [], C = [], M = [], J = [], U = [], I = [], shirt = null, count = 0;
     const joint = (x) => { for (let q = x; q; q = q.parent) { const d = q.userData; if (d.b) return NO[d.b === "lFore" ? "lHand" : d.b === "rFore" ? "rHand" : d.b];
         if (d.hang || d.fire || d.wing) { let i = extra.findIndex((e) => e.q === q); if (i < 0 && CORE.length + extra.length < JOINTS) { const m = q.matrixWorld.elements, k = Math.hypot(m[0], m[1], m[2]); extra.push({ q, hang: d.hang, fire: d.fire, wing: d.wing }); bind.push([[m[12], m[13], m[14]], [0, 1, 2].map((c) => [m[c * 4] / k, m[c * 4 + 1] / k, m[c * 4 + 2] / k]), k]); i = extra.length - 1; } return i < 0 ? joint(q.parent) : CORE.length + i; } } return 0; };
     kid.root.traverse((x) => {
         if (!x.geometry) return; const d = x.userData, md = x.material.userData || {}, kind = d.face ? "face" : md.kind || "cloth", K = KINDS[kind] || KINDS.cloth; if (kind === "glass") return;
         const g = x.geometry, p = g.getAttribute("position").array, n = g.getAttribute("normal").array, c = g.getAttribute("color").array, t = g.getAttribute("uv").array, ix = g.index.array, e = x.matrixWorld.elements, V = p.length / 3, base = count, own = d.limb ? 0 : joint(x), W = d.rows ? V / d.rows.length : 1;
-        const skinC = d.face ? rgb(Buddy.SKINS[o.s] || Buddy.SKINS[0]) : null, m4 = [Math.round(255 * (d.face ? 0.3 : K.roughness == null ? 1 : K.roughness)), Math.round(255 * (K.metalness || 0)), K.basic ? 255 : Math.round(255 * (K.emit || 0)), Math.round(255 * (d.face ? 0.1 : K.rim || 0))], cell = d.face ? d.face : d.shirt ? 4 : kind === "visor" ? 5 : 0; if (d.shirt) shirt = d.shirt.image;
+        const skinC = d.face ? rgb(Buddy.SKINS[o.s] || Buddy.SKINS[0]) : null, m4 = [Math.round(255 * (d.face ? 0.3 : K.roughness == null ? 1 : K.roughness)), Math.round(255 * (K.metalness || 0)), K.basic ? 255 : Math.round(255 * (K.emit || 0)), Math.round(255 * (d.face ? 0.1 : K.rim || 0))], cell = d.face ? d.face : d.shirt ? 4 : kind === "visor" ? 5 : 0; if (d.shirt) shirt = kit && kit.art ? kit.art : d.shirt.image; const hand = kit && kit.glove && !d.limb && (own === NO.lHand || own === NO.rHand) ? bind[own][0] : null;
         for (let i = 0; i < V; i++) {
             const a = i * 3, X = p[a], Y = p[a + 1], Z = p[a + 2], q = [e[0] * X + e[4] * Y + e[8] * Z + e[12], e[1] * X + e[5] * Y + e[9] * Z + e[13], e[2] * X + e[6] * Y + e[10] * Z + e[14]]; let v = [e[0] * n[a] + e[4] * n[a + 1] + e[8] * n[a + 2], e[1] * n[a] + e[5] * n[a + 1] + e[9] * n[a + 2], e[2] * n[a] + e[6] * n[a + 1] + e[10] * n[a + 2]]; v = unit(v);
-            let j0 = own, j1 = own, w = 0;
-            if (d.limb) { const s = d.rows[Math.floor(i / W)];
+            let j0 = own, j1 = own, w = 0; const row = Math.floor(i / W); let s = d.limb ? d.rows[row] : 0;
+            if (kit && d.limb) { if (d.limb.endsWith("Leg") && kind !== "cloth") { if (s === 1.2) { s = 1.05; q[1] += 0.15 * 15.4; } if (s > 1.02) { q[0] += v[0] * 0.45; q[2] += v[2] * 0.45; } } }   // a sock starts just under the knee, and stands off the leg
+            if (kit && d.shirt && d.limb === "body" && s < 0.4) { const u = 2.1 * smooth((0.4 - s) / 0.4); q[0] += v[0] * u; q[2] += v[2] * u; }   // the shirt hangs loose over the shorts
+            if (hand) for (let c = 0; c < 3; c++) q[c] = hand[c] + (q[c] - hand[c]) * (c === 1 ? 1.14 : 1.42);   // a keeper's gloves are bigger than hands
+            if (d.limb) {
                 if (d.limb === "body") { j0 = 0; j1 = 1; w = smooth(s * 1.15); } else if (d.limb === "skirt") { j0 = 0; j1 = q[0] > 0 ? NO.lThigh : NO.rThigh; w = 0.55 * smooth(-s * 1.1) * smooth(Math.abs(q[0]) / 5); } else if (d.limb === "cape") { j0 = 1; j1 = 0; w = 0.75 * smooth(s * 1.3); }
                 else if (d.limb.endsWith("Arm")) { j0 = NO[d.limb]; j1 = j0 + 1; w = smooth((s - 0.66) / 0.68); if (s < 0.14) { j1 = 1; w = 0.35 * smooth((0.14 - s) / 0.2); } } else { j0 = NO[d.limb[0] + "Thigh"]; j1 = j0 + 1; w = smooth((s - 0.6) / 0.8); if (s < 0.12) { j1 = 0; w = 0.4 * smooth((0.12 - s) / 0.17); } } }
-            P.push(...q); N.push(Math.round(v[0] * 127), Math.round(v[1] * 127), Math.round(v[2] * 127), 0); const cc = skinC || [c[a], c[a + 1], c[a + 2]]; C.push(srgb(cc[0]), srgb(cc[1]), srgb(cc[2]), cell); M.push(...m4); J.push(j0, j1, Math.round(w * 255), 0); U.push(clamp(t[i * 2], 0, 1), clamp(t[i * 2 + 1], 0, 1));
+            P.push(...q); N.push(Math.round(v[0] * 127), Math.round(v[1] * 127), Math.round(v[2] * 127), 0); const cc = skinC || (kit && !d.shirt && worn(kit, d, kind, own, row, s)) || [c[a], c[a + 1], c[a + 2]]; C.push(srgb(cc[0]), srgb(cc[1]), srgb(cc[2]), cell); M.push(...m4); J.push(j0, j1, Math.round(w * 255), 0); U.push(clamp(t[i * 2], 0, 1), clamp(t[i * 2 + 1], 0, 1));
         }
         for (let i = 0; i < ix.length; i++) I.push(ix[i] + base); count += V; if (md.two) for (let i = 0; i < ix.length; i += 3) I.push(ix[i] + base, ix[i + 2] + base, ix[i + 1] + base);
     });
+    if (lump) [P, N, C, M, J, U, I, count] = lumped(P, N, C, M, J, U, I, lump);
     const geo = new T.BufferGeometry(), A = (n, a, k, q) => geo.setAttribute(n, new T.BufferAttribute(a, k, q));
     A("position", new Float32Array(P), 3); A("normal", new Int8Array(N), 4, true); A("aCol", new Uint8Array(C), 4); A("aMat", new Uint8Array(M), 4, true); A("aJ", new Uint8Array(J), 4); A("aUv", new Float32Array(U), 2); geo.setIndex(new T.BufferAttribute(count < 65536 ? new Uint16Array(I) : new Uint32Array(I), 1));
-    const pic = picture(o, shirt, px, no); kid.dispose(); return { geo, pic, bind, extra: extra.map(({ hang, fire, wing }) => ({ hang, fire, wing })), tris: I.length / 3, look: o };
+    const pic = picture(o, shirt, px, kit ? null : no); kid.dispose(); return { geo, pic, bind, extra: extra.map(({ hang, fire, wing }) => ({ hang, fire, wing })), tris: I.length / 3, look: o };
 }
 
 /* ---------- the graphics program: joints, one picture, how each surface shines, and a rim of the arena's light ---------- */
@@ -81,8 +102,8 @@ function shadowOf(T, uni) { const m = new T.MeshDepthMaterial(); m.onBeforeCompi
 
 export function makeTeam(T) {
     const cache = makeCache();
-    function body(look, { fine = 0.4, px = PIC, no } = {}) {
-        const g = gather(T, look, cache, fine, px, no), tex = new T.CanvasTexture(g.pic); tex.colorSpace = T.SRGBColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 2;
+    function body(look, { fine = 0.4, px = PIC, no, kit = null, lump = 0 } = {}) {
+        const g = gather(T, look, cache, fine, px, no, kit, lump), tex = new T.CanvasTexture(g.pic); tex.colorSpace = T.SRGBColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 2;
         const J = new Float32Array(JOINTS * 12); for (let i = 0; i < JOINTS; i++) J[i * 12] = J[i * 12 + 5] = J[i * 12 + 10] = 1; const uni = { uJ: { value: J }, uFace: { value: [0, 1, 4, 0] }, uPic: { value: tex }, uGlow: { value: new T.Color(0, 0, 0) }, uRim: { value: new T.Color(0.62, 0.78, 1) } };
         const mat = dress(T, new T.MeshStandardMaterial(), uni), sh = shadowOf(T, uni), mesh = new T.Mesh(g.geo, mat); mesh.frustumCulled = false; mesh.castShadow = true; mesh.customDepthMaterial = sh; let now = null, swing = [0, 0, 0];
         const put = (i, o, F, s) => { const [bo, B] = g.bind[i]; let a = i * 12; for (let r = 0; r < 3; r++) { const u = F[0][r] * s[0], v = F[1][r] * s[1], w = F[2][r] * s[2], x = u * B[0][0] + v * B[1][0] + w * B[2][0], y = u * B[0][1] + v * B[1][1] + w * B[2][1], z = u * B[0][2] + v * B[1][2] + w * B[2][2]; J[a++] = x; J[a++] = y; J[a++] = z; J[a++] = o[r] - (x * bo[0] + y * bo[1] + z * bo[2]); } };

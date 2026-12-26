@@ -27,11 +27,11 @@
    sync: hubArcade calls it each time the page draws. playing: a game (or the class game's waiting room) has the page. xp: earned since the hall was last up.
 ========================================== */
 import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, W as WARDROOM, isCab, isGame, isPlay, isTable, inWard, inTown } from "./hallStops.js?v=13";
-import { LANDED, ZIPASHORE, outside, fairStop, toHall, toHallYaw } from "./townMap.js?v=16";
+import { LANDED, ZIPASHORE, outside, fairStop, toHall, toHallYaw } from "./townMap.js?v=18";
 import { PLACES, SHUT, NOWALK, NOPARK, NOFAIR, FAIRNOW, place, brief, dues, nextUp, paintOf, guide } from "./hallWords.js?v=10";
-import { makeCabPlay } from "./cabPlay.js?v=22";
+import { makeCabPlay } from "./cabPlay.js?v=24";
 import { makeSound } from "./hallSound.js?v=4";
-import { pic } from "./crossing.js?v=16";
+import { pic } from "./crossing.js?v=20";
 import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -54,7 +54,7 @@ export function makeHall(o) {
     const pkey = el("kbd", null, "E"), pw = el("span"), pname = el("b"), pverb = el("span"); pkey.setAttribute("aria-hidden", "true"); pw.append(pname, pverb); prompt.append(pkey, pw);
     const title = el("h1", null, "Arcade hall"), brand = el("div", "hl-brand"), logo = el("img"), bw = el("div"); logo.src = "brand/logo.svg"; logo.alt = ""; bw.append(title, el("span", null, [o.nm, o.per ? o.per + " period" : ""].filter(Boolean).join(", "))); brand.append(logo, bw);
     const sheetBtn = (cls, words, k) => { const b = btn(cls, words, () => sheet(k, b)); b.dataset.sheet = k; b.setAttribute("aria-expanded", "false"); return b; };
-    tools.append(btn("hl-tool", "Leave", () => leave("")), sheetBtn("hl-tool", "Comfort", "comfort"), sheetBtn("hl-tool first", "Game list", "list")); tools.firstChild.setAttribute("aria-label", "Leave the hall"); top.append(brand, tools);
+    tools.append(btn("hl-tool", o.home ? o.home.t : "Leave", () => leave("")), sheetBtn("hl-tool", "Comfort", "comfort"), sheetBtn("hl-tool first", "Game list", "list")); tools.firstChild.setAttribute("aria-label", o.home ? o.home.d : "Leave the hall"); top.append(brand, tools);
     load.setAttribute("role", "status"); ui.append(top, note, tip, pad, prompt, load, panel, sheetEl); root.append(stage, blinkEl, el("div", "hl-vig"), skip, ui, el("div", "hl-beam"), tag, wait, live);
 
     let hall = null, board = null, seenBoard = "", dead = false, away = false; const machine = makeCabPlay({ calm: () => root.classList.contains("calm") });
@@ -285,10 +285,10 @@ export function makeHall(o) {
     const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea outside the front door: only with the site's sound on (js/hallSound.js)
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=41"), import("./hallBoard.js?v=13"), o.ready()]); if (dead) return; if (over) { await over.up(); if (dead) return; } step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=45"), import("./hallBoard.js?v=13"), o.ready()]); if (dead) return; if (over) { await over.up(); if (dead) return; } step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
-        you = yours(); lit = o.tg().open; fairStop(!!you && you.fair != null); layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, town: !!you, solo: o.solo ? o.solo() : [] }); you = yours(); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));
+        you = yours(); lit = o.tg().open; fairStop(!!you && you.fair != null); layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, town: !!you && !o.home, solo: o.solo ? o.solo() : [] }); you = yours(); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));
         const wanted = isTown() ? startOf(o.at) : null, begin = wanted && wanted.room === "ward" && closed().ward ? null : wanted; if (begin) words.textContent = begin.room === "ward" ? "Opening the Wardrobe" : "Opening the town square";
         const h = await openHall(stage, { home: !!over && o.at !== "in:zip", breathe: over ? over.breathe : null, start: begin || undefined, data: { pick: o.pick(), games, counts: signed(), open: lit, you: mine, shut: shutWas = closed() }, board, free, tier: comfort.tier, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL, footstep: (k, v) => sound.step(k, v), listen: (w, k, sea) => sound.set(w, k, sea), hear: (w, k) => sound.hear(w, k),
             near(s) { root.classList.toggle("near", !!s); if (!s) { if (prompt.contains(document.activeElement)) rest(); show(prompt, false); return; } prompt.style.setProperty("--c", s.c); pname.textContent = s.id === "board" ? board.name() : s.t; pverb.textContent = s.id === "board" && !board.open ? "Take a look" : VERB[s.id] || (isTable(s) ? "Pull up a chair" : "") || brief(s.id, you, o.tg()) || "Step up and play"; show(prompt, true); say((s.kind === "door" ? "The doors to the " + pname.textContent + " are" : pname.textContent + " is") + " in front of you. " + (touch() ? "Tap" : "Press E") + " to step up."); },

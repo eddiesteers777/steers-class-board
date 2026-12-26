@@ -13,7 +13,7 @@ import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { mathText } from "./vaultCore.js?v=80";
 import { withFigures } from "./figures.js?v=4";
-import { cabCard } from "./cabCard.js?v=23";
+import { cabCard } from "./cabCard.js?v=25";
 
 /* Used by js/hubHunt.js too: el, btn, ls, icon, math, today, listOf. */
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -26,7 +26,7 @@ const dollars = (t) => String(t == null ? "" : t).replace(/§/g, "$");
 export const math = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(dollars(text), mathText)); return e; };
 export const today = () => new Date().toISOString().slice(0, 10);   // the server counts the day the same way (UTC)
 /** Where a game goes back to: "my games" when it was opened from their game work (Dec 25), else the Arcade. */
-export const homeOf = (ctx) => (ctx.home && ctx.home()) || "", backTo = (ctx) => "Back to " + (homeOf(ctx) || "the Arcade");
+export const homeOf = (ctx) => (ctx.home && ctx.home()) || "", backTo = (ctx) => "Back to " + (homeOf(ctx) || "the Arcade"), homeBar = (ctx) => ({ "my games": "My games", "the hub": "Hub" }[homeOf(ctx)] || "Arcade");   // homeBar: the same, on the small button in a game's bar
 export const listOf = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
 /* A question's answer, the same in The Climb and the puzzle games (js/hubBoards.js): a number typed on this pad, or one of its choices. */
@@ -127,7 +127,7 @@ export function makeClimb(ctx) {
 
     /* ---------- drawing ---------- */
     function bar(sub) {
-        const b = el("div", "ar-gbar"), back = btn("ar-gx", null, leave); back.append(icon("back"), el("span", null, homeOf(ctx) ? "My games" : "Arcade")); back.setAttribute("aria-label", backTo(ctx));
+        const b = el("div", "ar-gbar"), back = btn("ar-gx", null, leave); back.append(icon("back"), el("span", null, homeBar(ctx))); back.setAttribute("aria-label", backTo(ctx));
         const t = el("div", "ar-gtitle"); t.append(el("b", null, "The Climb"), el("span", null, sub));
         const s = el("div", "ar-gstars"); s.append(icon("up", "on"), el("b", null, C.feet(G && G.c ? G.c.ft : 0))); s.setAttribute("aria-label", C.feet(G && G.c ? G.c.ft : 0) + " climbed");
         b.append(back, t, s); return b;

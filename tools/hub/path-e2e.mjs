@@ -4,7 +4,7 @@
 // node tools/hub/share-scoring.mjs && node tools/hub/path-e2e.mjs [shots-dir] [visit,asides,across,list,switch,trouble,fits] [one size]      ("arrive" is the second half of across)
 import assert from "node:assert/strict";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
-import { makeHub } from "../../functions-hub/hub.js"; import { fakeStore, UID, seed, T } from "./fixture.mjs"; import * as K from "../../functions-hub/core.js";
+import { makeHub } from "../../functions-hub/hub.js"; import { townStore as fakeStore, UID, seed, T } from "./fixture.mjs"; import * as K from "../../functions-hub/core.js";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.."), SHOTS = process.argv[2] && process.argv[2] !== "-" ? process.argv[2] : "", PARTS = (process.argv[3] || "visit,asides,across,list,switch,trouble,fits").split(","); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let n = 0; const t00 = Date.now(), ok = (t) => { n++; console.log("ok " + n + " - " + t + "   [" + ((Date.now() - t00) / 1000).toFixed(0) + " s]"); };
@@ -37,7 +37,7 @@ async function student(C, o = {}) {
         });
         await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, ["anchorboard-hub:" + C.link, JSON.stringify({ s: C.s, nm: "Ava R.", at: Date.now() })]);
     }
-    if (C) await page.addInitScript(() => { if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", "1"); localStorage.setItem("anchor-lobby-plain", "1"); } }); await page.goto(BASE + (C ? "/hub.html#" + C.link : "/hub.html?demo&view=path")); await page.waitForSelector(C ? ".lb.ready" : ".hb-walk");   // signed in: the main lobby (Dec 23), its simple view
+    if (C) await page.addInitScript(() => { if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", "1"); localStorage.setItem("anchor-lobby-plain", "1"); } }); await page.goto(BASE + (C ? "/hub.html#" + C.link : "/hub.html?demo&area=town&view=path")); await page.waitForSelector(C ? ".lb.ready" : ".hb-walk");   // signed in: the main lobby (Dec 23), its simple view
     const g = { ctx, page, ops: (op) => (C ? C.calls.filter((c) => c.op === op) : []), text: (q) => page.textContent(q), has: (q) => page.locator(q).count(),
         shot: async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png") }); },
         /** Back in the lobby. */

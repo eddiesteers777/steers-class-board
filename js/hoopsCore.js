@@ -10,9 +10,9 @@
      G.players, G.ball, G.score, G.state: "walk" | "check" | "live" | "dead" | "over", G.events (taken with G.take()), G.meter, G.check(team) to start the next play, G.heat(n), G.side(team)
    modes: "walk" everyone on the floor, nothing counted; "one" and "two" (half court, first to `to`); "full" three on three, both hoops; "racks" the three point contest.
 ========================================== */
-import { COURT, isThree, toRim, inside } from "./hoopsCourt.js?v=1";
-import { makeAnim, ACTS } from "./hoopsAnim.js?v=1";
-import { clip, rootAt } from "./hoopsMoves.js?v=1";
+import { COURT, isThree, toRim, inside } from "./hoopsCourt.js?v=2";
+import { makeAnim, ACTS } from "./hoopsAnim.js?v=2";
+import { clip, rootAt } from "./hoopsMoves.js?v=2";
 export const GRAV = 588;                                   // 9.8 m/s² at 60 units to a meter
 const C = COURT, R = C.ball, STEP = 1 / 120, TAU = Math.PI * 2, WALK = 150, RUN = 268, SPRINT = 384, ACC = 1500, STOP = 2100, TURN = 2700;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), wrap = (a) => a - Math.round(a / TAU) * TAU, ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
