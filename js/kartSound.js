@@ -18,8 +18,8 @@
    Kind to a small Chromebook: nothing is made while driving but the one small player each sound needs (the browser asks for a new one every time); everything else is made once and turned up and down.
    Off means off: no audio at all is opened while the sound is switched off. A tab nobody looks at is silent, and so is a paused game. Whatever overlaps, the last two steps before the speaker hold it under -1 dB.
 ========================================== */
-import { RATE, SFX, SLOW, LOOPS, KIT, surf, dice } from "./kartSoundBake.js?v=1";
-import { SONGS, LAP, makeTape, score } from "./kartMusic.js?v=1";
+import { RATE, SFX, SLOW, LOOPS, KIT, surf, dice } from "./kartSoundBake.js?v=2";
+import { SONGS, LAP, makeTape, score } from "./kartMusic.js?v=2";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, u) => a + (b - a) * u, up12 = (n) => 2 ** (n / 12);
 
 /* ---------- the balance: how loud everything is, in one place ---------- */

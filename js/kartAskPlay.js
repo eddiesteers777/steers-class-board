@@ -5,8 +5,8 @@
      mountAsk(U, m) -> { el, state(), view(m), stop(), ask({ id, t }) }     U and m: js/soloPage.js. U.asked(true | false | null) when it is put away
 ========================================== */
 import * as R from "./wickCore.js?v=6";
-import { soloGame, lineIcon } from "./soloGame.js?v=8";
-import { ICON } from "./kartHud.js?v=1";
+import { soloGame, lineIcon } from "./soloGame.js?v=9";
+import { ICON } from "./kartHud.js?v=2";
 
 export function mountAsk(U, m0) {
     const { el } = U, root = el("div", "wickg kartask"); let item = null, last = null, G = null;

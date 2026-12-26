@@ -10,7 +10,7 @@
 ========================================== */
 import * as R from "./tableCore.js?v=1";
 import { FACES } from "./tableFaces.js?v=1";
-import { soloGame, lineIcon } from "./soloGame.js?v=8";
+import { soloGame, lineIcon } from "./soloGame.js?v=9";
 import * as Buddy from "./buddy.js?v=2";
 import { calm } from "./playKit.js?v=4";
 

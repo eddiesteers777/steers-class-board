@@ -9,7 +9,7 @@
    To the hub:    { t: "ready" }, { t: "round", r } ten answers (five for game work) (js/climbCore.js climbRound's shape, with bt: the best score), { t: "tick", q } the answers since the last round, after each one (for the game work bar), { t: "live", v, h, l } somewhere new,
                   { t: "done", v, q } a race is over (q: 1 or 0 for each answer; a game of turns adds b: all my moves, fo: their score, early: 1), { t: "leave", v, q }, { t: "none", why: "" (this class has no questions) | "net" (they didn't load) }, { t: "set" } ready to play, { t: "asked", ok: true | false | null (left alone) }
 ========================================== */
-import { SOLO, isSolo } from "./soloGames.js?v=45";
+import { SOLO, isSolo } from "./soloGames.js?v=46";
 import { makeQs } from "./soloQs.js?v=8";
 import * as V from "./vaultCore.js?v=80";
 import * as Buddy from "./buddy.js?v=2";

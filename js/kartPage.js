@@ -14,7 +14,7 @@
 ========================================== */
 import { ROADS, LOOPS, PLACES, FAIR } from "./kartMap.js?v=1";
 import { BODIES, TINTS, HATS, WHEELS, FLAGS, TRAILS, fit } from "./kartGarage.js?v=1";
-import { makeHud, makeTouch, el, icon, clock, nth, score } from "./kartHud.js?v=1";
+import { makeHud, makeTouch, el, icon, clock, nth, score } from "./kartHud.js?v=2";
 import { ITEMS, OPENS } from "./kartItems.js?v=1";
 import { makeAsk } from "./kartAsk.js?v=1";
 import { VIEW, HULL, paintLand, drawRoads, loopPath, pin } from "./kartMiniMap.js?v=1";
@@ -246,7 +246,7 @@ export function makeKart(o) {
     /** The way in, and in again after something stopped. */
     async function open() {
         const mine = ++opening, going = () => !dead && mine === opening; waiting(); if (voyage && !voyage.riding) ashore(); wait.focus({ preventScroll: true }); if (!webgl()) { stopped("none"); return; } slowT = later(() => { if (wWords) wWords.textContent = "Still going. The first time takes the longest"; }, 15000);
-        let m = null; try { m = await (o.view ? o.view() : import("./kartView.js?v=1")); } catch (e) { console.warn("The driving didn't load:", e); } if (!going()) return; if (!m) { stopped("net"); return; }
+        let m = null; try { m = await (o.view ? o.view() : import("./kartView.js?v=2")); } catch (e) { console.warn("The driving didn't load:", e); } if (!going()) return; if (!m) { stopped("net"); return; }
         if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load("800 40px 'Bricolage Grotesque'"), document.fonts.load("700 30px 'Instrument Sans'")]), new Promise((r) => later(r, 1500))]).catch(() => {}); if (!going()) return; if (voyage && voyage.up) await voyage.up(); if (!going()) return;   // the signs are painted with them
         import("./kartFun.js?v=1").then((f) => { sites = [...(f.SITES || []).filter((q) => KIND[q.kind]), ...LOOPS.map((id) => { const [x, z] = ROADS[id].at(0); return { id, name: ROADS[id].name, kind: "start", x, z }; })]; }).catch(() => {}); spec = { mode: "roam", at: "paddock" };
         try {
