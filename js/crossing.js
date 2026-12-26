@@ -4,7 +4,7 @@
    picture of the ferry and a few words stand there instead: never an empty screen.
    The zip line to the fair's island (js/fairRide.js, QUEUE 387) is drawn by the two places themselves, so between them there is only the picture and the words.
 
-   makeCrossing({ way: "out" | "home", look, cls, lamps, calm, by: "zip" (left out: the ferry), words (instead of the usual ones) }) -> {
+   makeCrossing({ way: "out" | "home", look, cls, lamps, calm, by: "zip" (left out: the ferry), words (instead of the usual ones), pic (which place's picture, instead of the usual one) }) -> {
      up() -> a promise: the ferry is on the screen, or won't be. What comes next is made from here on, so the ride starts at once
      breathe() -> a promise for after the ride's next picture: whoever is making the next place gives it a turn between two heavy steps
      land() -> a promise: the next place is ready. Settles when the ferry is there: "there", "skip" (they skipped it) or "" (there was no ride)
@@ -17,13 +17,13 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SOON = 7000, LATEST = 45000;
 let now = null;
 /** Pictures of the places, for the moment before one is there: pic(element, id) hangs it behind the words. Taken from the real thing (tools/hub/harbor/art.sh); a place with none keeps plain navy. */
-const PICS = ["arcade", "ward", "town", "ferry", "fair"];
+const PICS = ["arcade", "ward", "town", "ferry", "fair", "park"];
 export const pic = (e, id) => { const yes = PICS.includes(id); e.classList.toggle("cx-pic", yes); if (yes) e.style.setProperty("--pic", "url(\"" + new URL("../art/harbor/" + id + ".webp?v=1", import.meta.url).href + "\")"); };
 
 export function makeCrossing(o) {
     if (now) now.end(true);
     const out = o.way !== "home", zip = o.by === "zip", say = o.words ? [o.words, o.words, o.words] : zip ? (out ? ["The zip line to the fair", "Getting the fair ready", "On the way to the fair"] : ["The zip line back to town", "Getting the town ready", "On the way back to town"]) : out ? ["The ferry to My Path", "Getting your islands ready", "On the ferry to My Path"] : ["The ferry back to town", "Getting the town ready", "On the ferry back to town"], box = el("div", "cx"), card = el("div", "cx-card"), words = el("p", null, say[0]); let ride = null, dead = false, why = null, isUp = false;
-    card.setAttribute("role", "status"); card.append(el("i", "hb-spin"), words); box.setAttribute("role", "region"); box.setAttribute("aria-label", say[2]); pic(card, !zip ? "ferry" : out ? "fair" : "town"); box.append(card); document.body.append(box); document.body.classList.add("cx-on");
+    card.setAttribute("role", "status"); card.append(el("i", "hb-spin"), words); box.setAttribute("role", "region"); box.setAttribute("aria-label", say[2]); pic(card, o.pic ? o.pic : !zip ? "ferry" : out ? "fair" : "town"); box.append(card); document.body.append(box); document.body.classList.add("cx-on");
     let settle, came, shown; const ready = new Promise((f) => { settle = f; }), over = new Promise((f) => { came = f; }), first = new Promise((f) => { shown = f; });
     /** The ride is over, or never was. The picture of the ferry comes back over its last one until the next place is there. */
     const done = (w) => { if (why != null) return; why = w; if (w !== "there") { words.textContent = say[1]; box.classList.remove("riding"); } shown(); came(w); };
