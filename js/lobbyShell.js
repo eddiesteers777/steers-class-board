@@ -16,8 +16,8 @@ import { flat as sheetFlat } from "./hallKit.js?v=5";
 import { sweep, edge } from "./hallShapes.js?v=3";
 import { porch, HALF, HIGH } from "./hallDoors.js?v=12";
 import { BAYS, LOBBY, COLUMNS, SIDE, CORNER, outside } from "./townMap.js?v=17";
-import { made, KINDS } from "./lobbySkin.js?v=6";
-import { makeDesk } from "./lobbyDesk.js?v=7";
+import { made, KINDS } from "./lobbySkin.js?v=7";
+import { makeDesk } from "./lobbyDesk.js?v=8";
 const { rgb, tint, mul, light, lerp, turned, WORLD, TAU, D2R, smooth, clamp, mixN, unit } = G, { R, HI, BACK, THICK } = LOBBY;
 
 /** The high strip of glass, and the tall window in each window piece: from, to, how wide (js/townLobby.js has the same from outside). */
