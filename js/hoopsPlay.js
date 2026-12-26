@@ -9,7 +9,7 @@
    mountHoops(U, m) -> { el, state(), view(m), stop() }     U and m: js/soloPage.js
 ========================================== */
 import * as R from "./hoopsRules.js?v=1";
-import { makeGame } from "./hoopsCore.js?v=3";
+import { makeGame } from "./hoopsCore.js?v=4";
 import { makeSound } from "./hoopsSound.js?v=1";
 import { COURT, WALLS } from "./hoopsCourt.js?v=2";
 import { openFlat } from "./hoopsFlat.js?v=3";

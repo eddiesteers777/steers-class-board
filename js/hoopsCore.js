@@ -12,7 +12,7 @@
    modes: "walk" everyone on the floor, nothing counted; "one" and "two" (half court, first to `to`); "full" three on three, both hoops; "racks" the three point contest.
 ========================================== */
 import { COURT, isThree, toRim, inside } from "./hoopsCourt.js?v=2";
-import { makeAnim, ACTS } from "./hoopsAnim.js?v=2";
+import { makeAnim, ACTS } from "./hoopsAnim.js?v=3";
 import { clip, rootAt } from "./hoopsMoves.js?v=2";
 export const GRAV = 588;                                   // 9.8 m/s² at 60 units to a meter
 const C = COURT, R = C.ball, STEP = 1 / 120, TAU = Math.PI * 2, WALK = 150, RUN = 268, SPRINT = 384, ACC = 1500, STOP = 2100, TURN = 2700;
