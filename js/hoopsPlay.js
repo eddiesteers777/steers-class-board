@@ -164,7 +164,7 @@ export function mountHoops(U, m0) {
     const plain = () => { const c = canvas(); take(openFlat(c, { calm: quiet, home: HOME, away: AWAY, ...room() }), c); };
     /** The light view: the same stadium, drawn without the graphics chip. Only when it can't open, or this computer is slow even for that, does the plain drawing stand in. */
     let going = null; const light = () => going || (going = (async () => {
-        const was = S, c = canvas(); let n = null; try { const X = await import("./hoopsSoft.js?v=2"); n = await X.openSoft(c, { ...room(), calm: quiet, home: HOME, away: AWAY, slow() { if (!dead && S === n) plain(); } }); } catch (e) { console.warn("The light view didn't open:", e); } if (dead || S !== was) { if (n) n.end(); return; } if (n) take(n, c); else plain();
+        const was = S, c = canvas(); let n = null; try { const X = await import("./hoopsSoft.js?v=3"); n = await X.openSoft(c, { ...room(), calm: quiet, home: HOME, away: AWAY, slow() { if (!dead && S === n) plain(); } }); } catch (e) { console.warn("The light view didn't open:", e); } if (dead || S !== was) { if (n) n.end(); return; } if (n) take(n, c); else plain();
     })().finally(() => { going = null; held = false; }));
     /** Build the stadium off to the side. lite: the plainest one. Resolves to it once it has drawn, and throws when it can't. */
     async function build(lite) {

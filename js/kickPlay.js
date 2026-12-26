@@ -247,13 +247,13 @@ export function mountKick(U, m0) {
     function take(n, c) { const was = S, old = cv, had = document.activeElement === old; S = n; if (c !== old) { old.replaceWith(c); cv = c; } if (was) { n.lens.copy(was.lens); try { was.end(); } catch (e) { /* its graphics are gone already */ } } drawn = 0; stop.hidden = true; fit(); if (game) { n.cast(game); colors(); } if (had) focus(); if (!menu.hidden) openMenu(); }
     /** The light view: the same stadium and players, drawn without the graphics chip. */
     const light = () => going || (going = (async () => {
-        const was = S, c = canvas(); let n = null; try { const X = await import("./kickSoft.js?v=1"), [home, away] = R.kitsFor(nextRival()); n = await X.openSoft(c, { ...room(), calm: quiet, home, away }); } catch (e) { console.warn("The light view didn't open:", e); } if (dead || S !== was) { if (n) n.end(); return; } if (n) take(n, c); else noPicture();
+        const was = S, c = canvas(); let n = null; try { const X = await import("./kickSoft.js?v=2"), [home, away] = R.kitsFor(nextRival()); n = await X.openSoft(c, { ...room(), calm: quiet, home, away }); } catch (e) { console.warn("The light view didn't open:", e); } if (dead || S !== was) { if (n) n.end(); return; } if (n) take(n, c); else noPicture();
     })().finally(() => { going = null; }));
     /** Build the stadium off to the side. lite: the plainest one. Resolves to it once it has drawn, and throws when it can't. */
     async function build(lite) {
         const job = (busy3d = { off: false }), c = canvas(), n = navigator.hardwareConcurrency || 4, rich = n >= 8 && !touch && !lite, level = lite ? 2 : rich ? 0 : n >= 4 ? 1 : 2; let made = null, open_ = false; const rest = () => new Promise((r, no) => setTimeout(() => (job.off || dead ? no(new Error("called off")) : r()), 0)), cap = setTimeout(() => { if (!forced()) job.off = true; }, 45e3);
         try {
-            const X = await import("./kickScene.js?v=1"); if (dead) throw new Error("closed"); const [home, away] = R.kitsFor(nextRival());
+            const X = await import("./kickScene.js?v=2"); if (dead) throw new Error("closed"); const [home, away] = R.kitsFor(nextRival());
             made = await X.openKick(c, { ...room(), rest, level, step: lite ? 4 : 2, best: lite ? 3 : rich ? 0 : level < 2 ? 1 : 2, sharp: window.devicePixelRatio || 1, force: forced(), calm: quiet, home, away, lost() { if (open_ && !dead && S === made) gone("lost"); }, slow() { if (!dead && S === made) gone("slow"); } });
             await made.warm(game || kickabout(), view); if (dead || job.off) throw new Error("called off"); open_ = true; return [made, c];
         } catch (e) { if (made) made.end(); throw e; } finally { clearTimeout(cap); if (busy3d === job) busy3d = null; }
