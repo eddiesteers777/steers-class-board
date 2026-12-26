@@ -22,7 +22,9 @@ import { skins, bag, LIT, made } from "./coastSkin.js?v=9";
 import { makeSea } from "./seaWater.js?v=3";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=20";
+import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=22";
+import { makeCrowdMesh, makeSeatMesh } from "./stadiumCrowd.js?v=3";
+import { pitchShader, lawnShader } from "./stadiumLook.js?v=3";
 import { VIEW as LOOK, GRID, TRACK } from "./parkMap.js?v=13";
 
 /* ---------- poses ---------- */
@@ -86,16 +88,21 @@ export async function openPark(canvas, g, o = {}) {
         let gridMesh = null;
         if (K.grid) { gridMesh = S.mesh(made("paint", K.grid), S.solid); world.add(gridMesh); }
         if (K.pitch) {
-            const pitch = new T.ShaderMaterial({ uniforms: Object.assign({}, A), vertexShader: "attribute vec3 color;varying vec3 c,w,n;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;c=color;gl_Position=projectionMatrix*viewMatrix*p;}", fragmentShader: AIR + SUNNY + LAMP + `varying vec3 c,w,n;
+            const air = AIR + SUNNY + LAMP, pitch = soccer ? pitchShader(T, A, air, night) : new T.ShaderMaterial({ uniforms: Object.assign({}, A), vertexShader: "attribute vec3 color;varying vec3 c,w,n;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;c=color;gl_Position=projectionMatrix*viewMatrix*p;}", fragmentShader: air + `varying vec3 c,w,n;
 void main(){vec3 g=normalize(n);float sh=1.;if(shK>.5){vec3 q=(shM*vec4(w+g*14.+sunD*6.,1.)).xyz*.5+.5;if(min(min(q.x,q.y),min(1.-q.x,1.-q.y))>=.002&&q.z<=1.)sh=texture(shT,q);}
 float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC*nl*sh+(up+lampsAt(w,g))*skyOn(w)),w);}` });
             ends.push(() => pitch.dispose()); world.add(S.mesh(K.pitch, pitch));
-            if (K.lawn) world.add(S.mesh(K.lawn, pitch));
+            if (K.lawn) { const lawn = soccer ? lawnShader(T, A, air, night) : pitch; if (lawn !== pitch) ends.push(() => lawn.dispose()); world.add(S.mesh(K.lawn, lawn)); }
+        }
+        if (soccer && K.seats && K.seats.length) {
+            try { const chairs = makeSeatMesh(T, K.seats); world.add(chairs.mesh); ends.push(chairs.end); }
+            catch (e) { console.warn("The stadium seats didn't start:", e); }
+            try { const crowd = makeCrowdMesh(T, K.seats, night); world.add(crowd.mesh); ends.push(crowd.end); }
+            catch (e) { console.warn("The stadium crowd didn't start:", e); }
         }
         let sea = null;
         if (soccer && K.shore) {
-            const dgw = new T.BufferGeometry(); dgw.setAttribute("position", new T.Float32BufferAttribute([-24000, -52, -24000, 24000, -52, -24000, 24000, -52, 24000, -24000, -52, 24000], 3)); dgw.setIndex([0, 2, 1, 0, 3, 2]); const deep = new T.Mesh(dgw, new T.MeshBasicMaterial({ color: night ? "#06192C" : "#2A7C88" })); world.add(deep); ends.push(() => { dgw.dispose(); deep.material.dispose(); });
-            try { sea = await makeSea(T, A, { y: -46, rest, shapes: [K.shore], calm: false, tier: 1, air: { AIR, SUNNY }, close: [4200, 900, 7600, 1800], sand: [0.72, 0.58, 0.38], leaf: [0.12, 0.28, 0.1], towers: [], blocks: [] }); world.add(sea.x); ends.push(sea.end); sea.tier(1); }
+            try { sea = await makeSea(T, A, { y: -46, rest, shapes: [K.shore], calm: false, tier: 0, air: { AIR, SUNNY }, close: [4200, 900, 7600, 1800], sand: [0.72, 0.58, 0.38], leaf: [0.12, 0.28, 0.1], towers: [], blocks: [] }); world.add(sea.x); ends.push(sea.end); sea.tier(0); }
             catch (e) { console.warn("The stadium sea didn't start:", e); }
         }
         const plants = await createPlants(T, { spots: K.plants.map(([kind, x, z, h], i) => ({ kind, x, y: 0, z, h, turn: i * 2.4, hue: (i * 0.37) % 1, door: false })), air: A, look: { AIR, SUNNY }, quality: "medium", calm: true }); world.add(plants.group); ends.push(() => plants.dispose());
@@ -161,7 +168,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
                 if (name === "goal") { cam.fov = 30; cam.position.set(30, 188, 540); look = [0, 78, -5 * 60]; }
                 else { cam.fov = 36; cam.position.set(70, 310, 1120); look = [0, 64, -160]; }
             } else if (name === "goal") { cam.fov = 30; cam.position.set(pitchX * 0.42, 640, pitchZ + 620); look = [pitchX * 0.78, 48, 40]; }
-            else { cam.fov = 32; cam.position.set(20, 820, pitchZ + 1180); look = [0, 150, -220]; }
+            else { cam.fov = 32; cam.position.set(20, 820, pitchZ + 1420); look = [0, 180, -160]; }
             cam.lookAt(look[0], look[1], look[2]); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
             A.haze.value = name === "overhead" ? 52000 : Math.max(16000, Math.min(28000, cam.position.length() * 1.7));
             shift();

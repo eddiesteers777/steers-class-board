@@ -23,9 +23,9 @@ export const REG_U = 105 * 60 / 16;
 export function setSoccerUnit(u = 85) { U.field = U.stripe = u; }
 export const at = (g, [x, y]) => [x * U[g], -y * U[g]];
 
-const kit = () => ({ b: bag(), faces: [], flags: [], plants: [], ground: null });
+const kit = () => ({ b: bag(), faces: [], flags: [], plants: [], ground: null, seats: [] });
 /** Kit q into kit k, turned yaw degrees and moved to o. */
-function into(k, q, o, yaw = 0) { const F = turned(WORLD, [0, yaw, 0]); k.b.by.solid.push(...q.b.by.solid.map((g) => moved(g, o, F))); k.b.by.lamp.push(...q.b.by.lamp.map((g) => G.place(g, o, F))); k.faces.push(...q.faces.map((g) => moved(g, o, F))); k.flags.push(...q.flags.map((g) => moved(g, o, F))); if (q.pitch) { const p = moved(q.pitch, o, F); k.pitch = k.pitch ? G.merge([k.pitch, p]) : p; } if (q.grid) { const p = moved(q.grid, o, F); k.grid = k.grid ? G.merge([k.grid, p]) : p; } if (q.shore) k.shore = moved(q.shore, o, F); if (q.lawn) k.lawn = moved(q.lawn, o, F); }
+function into(k, q, o, yaw = 0) { const F = turned(WORLD, [0, yaw, 0]); k.b.by.solid.push(...q.b.by.solid.map((g) => moved(g, o, F))); k.b.by.lamp.push(...q.b.by.lamp.map((g) => G.place(g, o, F))); k.faces.push(...q.faces.map((g) => moved(g, o, F))); k.flags.push(...q.flags.map((g) => moved(g, o, F))); if (q.pitch) { const p = moved(q.pitch, o, F); k.pitch = k.pitch ? G.merge([k.pitch, p]) : p; } if (q.grid) { const p = moved(q.grid, o, F); k.grid = k.grid ? G.merge([k.grid, p]) : p; } if (q.shore) k.shore = moved(q.shore, o, F); if (q.lawn) k.lawn = moved(q.lawn, o, F); if (q.seats && q.seats.length) { if (!k.seats) k.seats = []; for (const s of q.seats) { const p = G.at(o, F, s.x, s.y, s.z); k.seats.push({ x: p[0], y: p[1], z: p[2], yaw: yaw + (s.yaw || 0), seed: s.seed, gold: !!s.gold }); } } }
 /** A picture from the sheet on a quad a b c d (going round from its bottom left), facing out. */
 function pic(faces, uv, a, b, c, d, out) { const f = flat(); f.quad(a, b, c, d, [1, 1, 1], { out }); const g = f.done(), u = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]], from = [a, b, c, d]; for (let k = 0; k < 4; k++) { const j = from.findIndex((q) => Math.hypot(q[0] - g.p[k * 3], q[1] - g.p[k * 3 + 1], q[2] - g.p[k * 3 + 2]) < 1e-3); g.t[k * 2] = u[j][0]; g.t[k * 2 + 1] = u[j][1]; } faces.push(g); }
 
@@ -198,13 +198,14 @@ function terrace(k, A, x, z, yaw, len, rows, roofOn = rows >= 12) {
     for (let i = 0; i < rows; i++) {
         const y = wall + i * rise, zz = -i * run;
         conc.beam([0, y - rise / 2, zz - run / 2], WORLD, [len / 2, rise / 2, run / 2], i % 2 ? CONC : CONC2, 0.3);
-        if (!A.crowd) {
-            const cuts = [-len / 2 + 14, ...aisles, len / 2 - 14];
-            for (let s = 0; s < cuts.length - 1; s++) {
-                const a0 = cuts[s] + (s ? aisleW / 2 : 0), a1 = cuts[s + 1] - (s < cuts.length - 2 ? aisleW / 2 : 0); if (a1 - a0 < 24) continue;
-                const mid = (a0 + a1) / 2, half = (a1 - a0) / 2;
-                seat.beam([mid, y + 5, zz + 9], WORLD, [half, 3.1, 8], i % 6 === 0 ? SEATA : SEATN, 0.2);
-                seat.beam([mid, y + 15, zz - 1], WORLD, [half, 7.2, 2.1], mul(SEATN, 0.82), 0.18);
+        const cuts = [-len / 2 + 14, ...aisles, len / 2 - 14];
+        for (let s = 0; s < cuts.length - 1; s++) {
+            const a0 = cuts[s] + (s ? aisleW / 2 : 0), a1 = cuts[s + 1] - (s < cuts.length - 2 ? aisleW / 2 : 0); if (a1 - a0 < 24) continue;
+            const mid = (a0 + a1) / 2, half = (a1 - a0) / 2;
+            seat.beam([mid, y + 4.2, zz + 11], WORLD, [half, 2.2, 7.2], i % 6 === 0 ? SEATA : mul(SEATN, 0.72), 0.16);
+            if (A.crowd) for (let sx = a0 + 24; sx < a1 - 18; sx += 52) {
+                const seed = ((Math.abs(sx) * 13 + i * 29 + len) | 0) % 997;
+                q.seats.push({ x: sx, y: y + 7, z: zz + 12, yaw: 0, seed, gold: i % 6 === 0 });
             }
         }
         for (const ax of aisles) conc.beam([ax, y + 1, zz - run / 2], WORLD, [aisleW / 2, 3.2, run / 2], rgb("#A39E94"), 0.2);
@@ -214,21 +215,9 @@ function terrace(k, A, x, z, yaw, len, rows, roofOn = rows >= 12) {
     for (const s of [-1, 1]) conc.beam([s * (len / 2 + 7), top / 2, (back + 24) / 2], WORLD, [8, top / 2, (24 - back) / 2], BOWL2, 0.45);
     for (let x = -len / 2 + 48; x < len / 2 - 24; x += 160) conc.beam([x, top / 2, back - 42], WORLD, [7, top / 2 - 8, 5], rgb("#0E1830"), 0.2);
     q.b.put("paint", conc, seat, trim);
-    if (A.crowd) {
-        const span = len - 32, yA = wall + 6, yB = top - 4, zA = 18, zB = 18 - (rows * run - 8);
-        const ny = Math.max(1, Math.round(rows / 5)), tileR = Math.hypot(yB - yA, zB - zA) / ny, tileW = tileR * (1920 / 720);
-        const nx = Math.max(1, Math.round(span / tileW));
-        for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) {
-            const x0 = -len / 2 + 16 + (span * ix) / nx, x1 = -len / 2 + 16 + (span * (ix + 1)) / nx;
-            const y0 = yA + ((yB - yA) * iy) / ny, y1 = yA + ((yB - yA) * (iy + 1)) / ny;
-            const z0 = zA + ((zB - zA) * iy) / ny, z1 = zA + ((zB - zA) * (iy + 1)) / ny;
-            const uv = (ix + iy) % 2 ? { u0: A.crowd.u1, u1: A.crowd.u0, v0: A.crowd.v0, v1: A.crowd.v1 } : A.crowd;
-            pic(q.faces, uv, [x0, y0, z0], [x1, y0, z0], [x1, y1, z1], [x0, y1, z1], [0, 0.42, 1]);
-        }
-    }
     if (roofOn) {
         const roof = flat(), ribs = flat(), under = flat(), yR = top + 56, zF = back + rows * run * 0.78, zB = back - 140, zM = (zF + zB) / 2, d = (zF - zB) / 2, tilt = turned(WORLD, [-8, 0, 0]);
-        roof.beam([0, yR, zM], tilt, [len / 2 + 22, 14, d], rgb("#D5DCE4"), 0.45);
+        roof.beam([0, yR, zM], tilt, [len / 2 + 22, 14, d], rgb("#8E9AAB"), 0.45);
         under.beam([0, yR - 16, zM], tilt, [len / 2 + 14, 3.4, d - 10], rgb("#0C1422"), 0.28);
         roof.beam([0, yR - 4, zF + 4], WORLD, [len / 2 + 26, 28, 9], rgb("#081B45"), 0.32);
         roof.beam([0, yR + 18, zF + 4], WORLD, [len / 2 + 26, 3.4, 8], rgb("#C9A227"), 0.2);
@@ -253,7 +242,7 @@ function bowl(k, A, X, Z) {
     terrace(k, A, X + gap + 20, Z + gap + 20, -135, 1180, 9, false);
     if (A.led) {
         const board = (x, z, yaw, len) => {
-            const q = kit(), f = flat(), face = 74, n = Math.max(1, Math.round(len / (face * 1920 / 160)));
+            const q = kit(), f = flat(), face = 86, n = Math.max(1, Math.min(2, Math.round(len / 2800)));
             f.beam([0, 34, -8], WORLD, [len / 2 + 8, 34, 10], rgb("#0B1730"), 0.6);
             f.beam([0, 70, -8], WORLD, [len / 2 + 10, 3, 12], rgb("#F2B33D"), 0.25);
             q.b.put("paint", f);
@@ -357,7 +346,7 @@ function court(A, island, fresh = false) {
 }
 function field(A, island, fresh = false) {   // fresh: only the outside lines, so the stripes on it are the ones the problem is about
     const reg = !!A.reg, k = kit(), s = U.field, X = 8 * s, Z = 5 * s, M = 60, run = reg ? 5.5 * M : 130, XE = X + (island && !reg ? 44 : run), t = flat(), l = flat(), night = !!A.night;
-    const a1 = rgb(night ? "#3F8A3C" : reg ? "#3A7A38" : "#6FA648"), a2 = rgb(night ? "#387C36" : reg ? "#346E34" : "#558C36"), edge = rgb(night ? "#3A7A38" : reg ? "#356E34" : "#5B9040"), P = (x, y) => at("field", [x, y]);
+    const a1 = rgb(night ? "#3A8440" : reg ? "#3C8A3A" : "#6FA648"), a2 = rgb(night ? "#2E6C34" : reg ? "#2C6A30" : "#558C36"), edge = rgb(night ? "#347438" : reg ? "#2F7034" : "#5B9040"), P = (x, y) => at("field", [x, y]);
     if (reg && !island) isle(k, night);
     else if (!island) { floor(t, -2800, -1700, 2800, -Z - 46, rgb("#5E9141"), -1.5, 260); floor(t, -2800, Z + 46, 2800, 1500, rgb("#5E9141"), -1.5, 260); floor(t, -2800, -Z - 46, -X - 130, Z + 46, rgb("#5E9141"), -1.5, 260); floor(t, X + 130, -Z - 46, 2800, Z + 46, rgb("#5E9141"), -1.5, 260); }
     const bands = reg ? 18 : 16, bw = (2 * X) / bands; for (let i = 0; i < bands; i++) floor(t, -X + i * bw, -Z, -X + (i + 1) * bw, Z, i % 2 ? a1 : a2, 1, reg ? 220 : 170);
