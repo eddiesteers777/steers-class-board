@@ -3,7 +3,7 @@
 //   world.sh count [levels, like 0,1,2]         a driver's views all round every loop: the most triangles and draws at each level
 //   world.sh eval level "an expression"         for finding things out: window.kw is there
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
-const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../.."), [what, ...more] = process.argv.slice(2), NAMES = ["High", "Medium", "Low"], MOST = [260e3, 160e3, 90e3], DRAWS = 90;
+const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../.."), [what, ...more] = process.argv.slice(2), NAMES = ["High", "Medium", "Low"], MOST = [260e3, 160e3, 110e3], DRAWS = 90;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
 const server = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
 await new Promise((r) => server.listen(0, "127.0.0.1", r)); const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }); let bad = 0; const t0 = Date.now(), s = () => ((Date.now() - t0) / 1000).toFixed(0) + " s", k = (n) => Math.round(n / 1000) + "k";

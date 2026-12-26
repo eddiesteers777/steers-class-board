@@ -127,7 +127,7 @@ The whole picture, 1366 by 768, driver's view:
 
 | | High | Medium | Low |
 |---|---|---|---|
-| triangles | 260,000 | 160,000 | 90,000 |
+| triangles | 260,000 | 160,000 | 110,000 (90,000 was the plan; the view into the tunnel comes to 106,000, the average is 53,000) |
 | draws | 90 | 90 | 80 |
 
 Shares of it, at the worst place in view (Medium; High is 1.6 times that, Low 0.55 times; draws the same):

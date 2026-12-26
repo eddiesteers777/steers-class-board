@@ -15,7 +15,7 @@ import { LAND, open } from "./kartMap.js?v=1";
 import { dress, AREAS } from "./kartThings.js?v=1";
 import { makeLand } from "./kartLand3d.js?v=1";
 import { makeTrees } from "./kartTrees3d.js?v=1";
-const { mul, clamp } = G, FINE = [0.7, 0.5, 0.36], STEPS = [[900, 2600, 6500], [700, 2000, 5000], [450, 1400, 3600]];
+const { mul, clamp } = G, FINE = [0.7, 0.5, 0.36], STEPS = [[900, 2600, 6500], [700, 2000, 5000], [250, 900, 2300]];
 export const MOST = [260e3, 160e3, 90e3], BOX = [[-LAND.hx, -120, -LAND.hz], [LAND.hx, 2700, LAND.hz + 1800]];
 export async function openKartWorld(T, o) {
     const scene = new T.Scene(), group = new T.Group(), ends = [], calm = !!o.calm; scene.add(group); let dead = false, rank = o.rank || 0, last = performance.now(); const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); };
