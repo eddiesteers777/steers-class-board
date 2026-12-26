@@ -23,7 +23,7 @@ import { arenaArt } from "./arenaArt.js?v=1";
 import { isle } from "./arenaIsle.js?v=1";
 import { bridge } from "./arenaBridge.js?v=1";
 import { house } from "./arenaHouse.js?v=1";
-import { signOn } from "./cabScreens.js?v=23";
+import { signOn } from "./cabScreens.js?v=24";
 import { mapArt, mapBoard } from "./townSquare.js?v=19";
 
 /** Every picture in the park on one sheet. In this order they fill it without holes (tools/hub/park-map.test.mjs checks that there is room). */

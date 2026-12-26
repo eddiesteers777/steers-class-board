@@ -129,7 +129,7 @@ ok("the period picker switches to 2nd period's own link and names; Show QR big f
 // Dec 23: the three door switches are on the Remote (js/hubRemote.js, tools/hub/hub-remote-e2e.mjs); this page says how each stands and points there
 await page.keyboard.press("Escape"); if (await page.locator("#qrBig[open]").count()) await page.locator("#qrBig .cdX").click();
 assert.equal(await page.locator(".cdArc > .cdSw").count(), 0); assert.equal(await page.locator(".cdWard .cdSw").count(), 0); assert.equal(await page.locator(".cdWard a").getAttribute("href"), "remote.html");
-assert.match(await page.locator(".cdArc:not(.cdPath) > .cdArcT .cdArcSt").textContent(), /Open for 2nd period/); assert.match(await page.locator(".cdPath .cdArcSt").textContent(), /Open for 2nd period/); assert.equal(await page.locator(".cdPath a").getAttribute("href"), "hub.html?demo&preview&view=path");
+assert.match(await page.locator(".cdArc:not(.cdPath) > .cdArcT .cdArcSt").textContent(), /Open for 2nd period/); assert.match(await page.locator(".cdPath .cdArcSt").textContent(), /Open for 2nd period/); assert.equal(await page.locator(".cdPath a").getAttribute("href"), "hub.html?demo&area=town&preview&view=path");
 await hub({ op: "tDoors", per: "2nd", arc: false }, teacher); await page.reload(); await page.waitForFunction(() => /Closed for 2nd period/.test((document.querySelector(".cdArc:not(.cdPath) > .cdArcT .cdArcSt") || {}).textContent)); assert.match(await page.locator(".cdPath .cdArcSt").textContent(), /Open for 2nd period/);
 await hub({ op: "tDoors", per: "2nd", arc: true }, teacher); ok("the doors: how each stands for the period, and the way to their switches on the Remote");
 // Dec 16: the leaderboard for all classes, on by default, one switch for every period

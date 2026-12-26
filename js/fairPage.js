@@ -31,6 +31,6 @@ function drawMap() {
 
 export const FAIR = {
     id: "fair", t: "Fairwinds", the: "the fair", places: PLACES, groups: GROUPS, view: VIEW, map: drawMap, seen: "anchorboard-fair-seen", rest: "anchor-3d-fair", walk: "Walk the island in 3D",
-    hello: "You're at the fair. The gate is straight ahead, up the pier.", load: () => import("./fair3d.js?v=12").then((m) => m.openFair),
+    hello: "You're at the fair. The gate is straight ahead, up the pier.", load: () => import("./fair3d.js?v=13").then((m) => m.openFair),
 };
 export const makeFair = (o) => makeArea(FAIR, o);
