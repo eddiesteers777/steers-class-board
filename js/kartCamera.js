@@ -12,7 +12,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => (
 export function makeCamera(world) {
     const out = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 60, roll: 0 }, G = {}; let yaw = 0, h = 0, rise = 0, fov = 60, back = 0, fast = 0, dip = 0, dipV = 0, shake = 0, time = 0, pull = 1, first = true, over = 0, roll = 0, high = 0;
     /** Never under the ground, a bridge or a ramp, and never through a tunnel's roof. */
-    function clear(x, z, y, ky) { const g = world.surface(x, z, Math.max(y, ky) + 40, G); if (g.y > ky + 260) return Math.max(y, ky + 60); return Math.max(y, g.y + 52); }
+    let lifted = 0, tube = null; function clear(x, z, y, ky) { if (tube) { const r = tube.road, q = r.near(x, z, tube.s); for (const [a, c] of r.tubes) if (r.gap(a, q.s) > -260 && r.gap(q.s, c) > -420) return clamp(y, r.y(q.s) + 60, r.y(q.s) + 235); } const g = world.surface(x, z, Math.max(y, ky) + 40, G); if (g.y > ky + 260) return Math.max(y, ky + 60); return Math.max(y, g.y + 52); }
     function step(p, k, dt, o = {}) {
         time += dt; const s = o.shot, sp = Math.abs(k.v), u = clamp(sp / TUNE.top, 0, 1.3);
         if (s && s.kind !== "grid") return around(p, dt, o, s);
@@ -29,7 +29,8 @@ export function makeCamera(world) {
         const a = yaw + over * Math.PI, sa = Math.sin(a), ca = Math.cos(a), lift = over > 0.5 ? -rise : rise; let d = D * pull, x = p.x - sa * d, z = p.z - ca * d, y = h + Hh - lift * d * 0.72 + dip;
         // something solid in between: closer, quickly; and slowly back again
         const hit = world.solids.hit(x, z, y - 10, 26); let to = 1; if (hit) { for (to = 0.86; to > 0.42; to -= 0.14) if (!world.solids.hit(p.x - sa * D * to, p.z - ca * D * to, y - 10, 26)) break; } pull += (to - pull) * ease(to < pull ? 16 : 2.5, dt);
-        y = clear(x, z, y, p.y); if (k.road && k.up && world.part(k.road, k.s) === 2) y = Math.min(y, p.y + 175);
+        tube = k.road && k.road.tubes.length && k.y < k.road.y(k.s) + 300 ? k : null;   // in a tunnel, or just out of one: its floor counts, not the hill over its mouth
+        { const need = Math.max(0, clear(x, z, y, p.y) - y); lifted = need > lifted ? Math.min(need, lifted + Math.max(6, need * 0.35)) : lifted + (need - lifted) * ease(5, dt); y += Math.max(lifted, Math.min(need, need - 22)); } if (k.road && k.up && world.part(k.road, k.s) === 2) y = Math.min(y, p.y + 175);
         const L = 3.6 * U, tx = p.x + sa * L * 0.55, tz = p.z + ca * L * 0.55, ty = h + 66 + lift * L * 1.25 + dip * 0.6 - high * 120;
         roll += (clamp(-k.turn * 0.018 - k.drift * 0.012, -0.05, 0.05) * (o.calm ? 0 : 1) - roll) * ease(4, dt); const n1 = Math.sin(time * 61) * Math.sin(time * 23.7), n2 = Math.sin(time * 53 + 1) * Math.cos(time * 19.3);
         out.x = x + ca * n1 * rough; out.y = y + n2 * rough; out.z = z - sa * n1 * rough; out.tx = tx; out.ty = ty; out.tz = tz; out.fov = fov; out.roll = roll; first = false;
@@ -38,6 +39,6 @@ export function makeCamera(world) {
     }
     /** Round the kart: after the finish, in the garage, for a photo. */
     function around(p, dt, o, s) { const a = s.kind === "finish" ? p.yaw + 2.5 + (o.calm ? 0 : s.t * 0.22) : s.yaw, d = (s.dist || 4.6 * U), up = s.up != null ? s.up : 1.35 * U, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d, q = first ? 1 : ease(s.kind === "finish" ? 2.6 : 9, dt), y = clear(x, z, p.y + up, p.y); out.x = mix(out.x, x, q); out.y = mix(out.y, y, q); out.z = mix(out.z, z, q); out.tx = mix(out.tx, p.x + (s.side || 0) * Math.cos(a), q); out.ty = mix(out.ty, p.y + 44, q); out.tz = mix(out.tz, p.z - (s.side || 0) * Math.sin(a), q); out.fov += ((s.fov || 50) - out.fov) * q; out.roll = 0; first = false; yaw = p.yaw; h = p.y; return out; }
-    return { step, cut(p, k) { first = true; pull = 1; dip = dipV = shake = rise = over = back = high = 0; fast = clamp(Math.abs(k.v) / TUNE.top, 0, 1); yaw = k.yaw; h = p.y; }, kick(v) { shake = Math.min(1, shake + v); }, dip(v) { dipV -= Math.min(420, v * 26); }, yaw: () => yaw };
+    return { step, cut(p, k) { first = true; pull = 1; lifted = 0; dip = dipV = shake = rise = over = back = high = 0; fast = clamp(Math.abs(k.v) / TUNE.top, 0, 1); yaw = k.yaw; h = p.y; }, kick(v) { shake = Math.min(1, shake + v); }, dip(v) { dipV -= Math.min(420, v * 26); }, yaw: () => yaw };
 }
 const ROUGH = { dirt: 0.25, grass: 0.5, sand: 0.35, rock: 1, curb: 1, wood: 0.3, stone: 0.15, shallow: 0.2 };

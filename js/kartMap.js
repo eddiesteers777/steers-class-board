@@ -115,7 +115,7 @@ export const LOOPS = ["harbor", "pine", "kettle"], LINKS = Object.keys(ROADS).fi
 const { harbor, pine, kettle } = ROADS;
 /** Humps: crests the karts fly off. [road, near this place, how high, how long up, how long down] */
 const HUMPS = [[harbor, [5230, 1450], 115, 620, 700], [pine, [-9950, -2700], 170, 620, 760], [pine, [350, 240], 150, 600, 760], [pine, [-5700, 4650], 70, 420, 520], [kettle, [5750, -7510], 190, 640, 900], [kettle, [7750, -4180], 130, 600, 800]];
-export const LEAP = { from: [-1330, -4040], to: [620, -4430], up: 0.16 };   // the big jump off the Kettle's rim, over their own road
+export const LEAP = { from: [-1330, -4040], to: [460, -4400], up: 0.16 };   // the big jump off the Kettle's rim, over their own road
 
 /** Boost pads: { road, s, a (left of the middle) }, found from the places named here: [road, near this place, how far left]. Half of one is PAD[0] wide and PAD[1] long. */
 export const PAD = [92, 105], PADS = [["harbor", [3600, 7800], 0], ["harbor", [9720, 3900], 170], ["harbor", [9720, 3300], -170], ["harbor", [-900, 2300], 0], ["pine", [-9950, -1500], 0], ["pine", [-3600, -3560], -150], ["pine", [-1200, -3400], 150], ["pine", [1500, 180], 0], ["kettle", [200, -7700], 150], ["kettle", [-250, -2450], -160], ["kettle", [-2900, -3700], 0], ["kettle", [6300, -3850], 0]].map(([id, at, a]) => ({ road: ROADS[id], s: ROADS[id].find(...at), a }));
