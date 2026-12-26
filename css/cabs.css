@@ -54,7 +54,7 @@
 /* the speaker holes, then the screen set back in its dark frame */
 .cb-tube{margin:4px 13px 0;padding:13px 8px 8px;border-radius:5px 5px 9px 9px;background:radial-gradient(circle,rgba(0,0,0,.95) 1.2px,transparent 1.7px) 50% 4px/6px 5px repeat-x,linear-gradient(180deg,#262E47,#0B1021 14px,#05080F);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),0 -1px 0 rgba(255,255,255,.16);cursor:pointer}
 .cb-glass{position:relative;aspect-ratio:4/3;border-radius:11px/9px;overflow:hidden;background:radial-gradient(circle at 50% 120%,color-mix(in srgb,var(--c) 30%,transparent),transparent 65%),#03081C;box-shadow:0 0 0 2px #000,0 0 20px color-mix(in srgb,var(--c) 26%,transparent)}
-.cb-glass :is(canvas,svg){display:block;width:100%;height:100%}.cb-glass svg{stroke:none}
+.cb-glass :is(canvas,svg){display:block;width:100%;height:100%}.cb-glass svg{stroke:none}.cb-glass img{display:block;width:100%;height:100%;object-fit:cover}
 .cb-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(118deg,rgba(255,255,255,.17),rgba(255,255,255,.03) 26%,transparent 27%),repeating-linear-gradient(180deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 22px rgba(0,0,0,.72)}
 /* the how-to card, printed under the glass */
 .cb-how{margin:9px 13px 13px;padding:9px 11px 10px;border-radius:5px;background:#070E27;border:1px solid color-mix(in srgb,var(--c) 44%,#0A1230);box-shadow:inset 0 0 14px rgba(0,0,0,.5)}

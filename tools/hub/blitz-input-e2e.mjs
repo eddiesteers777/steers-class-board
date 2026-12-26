@@ -26,7 +26,7 @@ async function open(viewport, set) {
     const page = await browser.newPage({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 });
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto(BASE + "/hub.html?demo&view=arcade");
+    await page.goto(BASE + "/hub.html?demo&area=town&view=arcade");
     await page.click(".ar-cabfb .ar-play");
     await page.click(".fbz-set:has-text('" + set + "')");
     await page.waitForSelector(".fbz-f", { timeout: 15000 });

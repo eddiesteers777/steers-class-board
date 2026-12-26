@@ -23,13 +23,13 @@ import { makeCrowd } from "./crowd3d.js?v=3";
 import { halos, sheet } from "./hallKit.js?v=5";
 import { makeLight, heaven3, AIR, SUNNY, SUN2, LAMPS } from "./coastLight.js?v=7";
 import { skins } from "./coastSkin.js?v=9";
-import { makeSea } from "./seaWater.js?v=3";
+import { makeSea } from "./seaWater.js?v=4";
 import { makeLevel } from "./outLevel.js?v=1";
 import { mapFor } from "./pathMap.js?v=4";
-import { makeBoat } from "./ferryWake.js?v=16";
-import { skyline, lightland, posts } from "./rideFar.js?v=16";
-import { at, camera, LEAVE, CROSS, ARRIVE, TURN } from "./rideCourse.js?v=16";
-import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=16";
+import { makeBoat } from "./ferryWake.js?v=18";
+import { skyline, lightland, posts } from "./rideFar.js?v=19";
+import { at, camera, LEAVE, CROSS, ARRIVE, TURN } from "./rideCourse.js?v=18";
+import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=18";
 const { rgb, mul, light, clamp } = G;
 
 /* ---------- once a day the whole ride, then it can be skipped ---------- */

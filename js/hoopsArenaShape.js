@@ -6,8 +6,8 @@
    FLAG: what a point's 4th color number says: 0 lit, 1 shines by itself, 2 a row of seats (its picture is worked out in the shader), 3 / 4 painted in the home / away team's color
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { COURT as C } from "./hoopsCourt.js?v=1";
-import { maker } from "./hoopsArenaArt.js?v=1";
+import { COURT as C } from "./hoopsCourt.js?v=2";
+import { maker } from "./hoopsArenaArt.js?v=2";
 const { unit, sub, cross, dot, mul, add, len, WORLD, rgb, frameOf } = G;
 export const HX = 660, HZ = 1030, R0 = 70, SX = HX - R0, SZ = HZ - R0;   // the front wall: half its width and length, how round its corners are, and where the straight parts end
 export const LOW = { n: 13, y: (i) => 40 + 21 * i + 0.5 * i * i, d: (i) => i * 50 }, UP = { n: 12, y: (i) => 592 + 33 * i, d: (i) => 575 + i * 46 }, EDGE = { d: 560, y0: 542, y1: 588 }, ROOF = 1260, BACK = UP.d(12);

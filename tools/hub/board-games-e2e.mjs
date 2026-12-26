@@ -13,7 +13,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import * as K from "../../functions-hub/core.js";
 import { makeHub } from "../../functions-hub/hub.js";
-import { fakeStore, UID, seed } from "./fixture.mjs";
+import { townStore as fakeStore, UID, seed } from "./fixture.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.."), SHOTS = process.argv[2] || "";
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -35,7 +35,7 @@ async function open(viewport, seedPend) {
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
     page.on("pageerror", (e) => errs.push(e.message));
     if (seedPend) await page.addInitScript((p) => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); Object.keys(p).forEach((k) => localStorage.setItem(k, JSON.stringify(p[k]))); } }, seedPend);
-    await page.goto(BASE + "/hub.html?demo&view=arcade");
+    await page.goto(BASE + "/hub.html?demo&area=town&view=arcade");
     await page.waitForSelector(".ar-cab-drop");
     return { ctx, page };
 }
@@ -395,7 +395,7 @@ let nm = "";
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
     const put = async (m, patch) => { const s = await store(page, ":board:" + m); await page.evaluate(({ k, v }) => localStorage.setItem(k, JSON.stringify(v)), { k: s.k, v: { ...s.v, b: { ...s.v.b, ...patch } } }); };
-    const play = async (m) => { await page.goto("about:blank"); await page.goto(BASE + "/hub.html?demo&view=arcade"); await page.click(".ar-cab-" + m + " .ar-play"); await page.click(".bd-pill:has-text('Division')"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-board"); };
+    const play = async (m) => { await page.goto("about:blank"); await page.goto(BASE + "/hub.html?demo&area=town&view=arcade"); await page.click(".ar-cab-" + m + " .ar-play"); await page.click(".bd-pill:has-text('Division')"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-board"); };
     const b = async (m) => (await store(page, ":board:" + m)).v.b, line = () => page.textContent(".bd-why"), bg = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => getComputedStyle(i).backgroundImage + getComputedStyle(i).backgroundColor));
     // Number Merge: a board kept from the night its tiles wore names (1/2, 0.5, 50%) comes back as plain numbers, with everything on it
     const four = [2, 4, 8, 16, 2, 4, 8, 16, 0, 0, 0, 0, 0, 0, 0, 0], says = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => +i.textContent || 0));

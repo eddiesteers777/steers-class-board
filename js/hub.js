@@ -41,6 +41,11 @@
    they read it, and a door each to the Arcade, My work, My Path and the Wardrobe. The page asks every 20 seconds (op lobby) which doors are open, what
    is happening now and whether the teacher called the class in; a door that closes sends whoever is behind it back here with what they finished kept.
 
+   "The front page, and one place at a time" (Dec 26 2026, QUEUE 400, js/hubFront.js; Eddie: "just the normal student hub ... the main thing they go to. Like it be the default" and "they spawn into that specific room or area, but
+   they can't go anywhere else ... I can just toggle it on for specific class"): a student lands on a plain page of their work, the week and the games, with no 3D at all. S.ar is what their teacher picked for the class on the Remote:
+   "" just that; "arc" "pk" "fr" only the Arcade, Harbor Park or the fair, where they start and stay; "go" those three from a page of places, one loaded at a time; "all" the whole town and the lobby they walk in, as before. My work is
+   there in all of them. It comes from the server with their work and with the 20-second check, so a refresh, the back button or an old link lands them in the same place.
+
    No Firebase on this page: it talks to one server function (functions-hub/, "hub") with plain fetch. The server
    checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
 ========================================== */
@@ -53,15 +58,16 @@ import * as C3 from "./char3d.js?v=4";    // Dec 21: the character in real 3D, t
 import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each student's next practice steps)
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=2";
-import { SOLO } from "./soloGames.js?v=37";
-import { makeArcade } from "./hubArcade.js?v=83";
+import { SOLO } from "./soloGames.js?v=43";
+import { makeArcade } from "./hubArcade.js?v=92";
 import { climbApply } from "./climbCore.js?v=3";
 import { arcadeXp } from "./arcadeCore.js?v=5";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
-import { makeCrossing, endCrossing } from "./crossing.js?v=16";     // Dec 24: the ferry between the town and My Path
-import { makeLobby } from "./lobbyPage.js?v=22";     // Dec 23: the main lobby
-import * as GW from "./gameWork.js?v=3";   // Dec 25: game work
-import { topic } from "./gameWorkCard.js?v=3";
+import { makeCrossing, endCrossing } from "./crossing.js?v=20";     // Dec 24: the ferry between the town and My Path
+import { makeLobby } from "./lobbyPage.js?v=27";     // Dec 23: the main lobby
+import { makeFront } from "./hubFront.js?v=2";     // Dec 26: the front page, for every class that isn't walking the whole town
+import * as GW from "./gameWork.js?v=4";   // Dec 25: game work
+import { topic } from "./gameWorkCard.js?v=4";
 import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
@@ -154,7 +160,7 @@ const DEMO = new URLSearchParams(location.search).has("demo");
 // Dec 17 (Eddie: "a preview of the student hub where I can open all the features but nothing saves"): hub.html?demo&preview,
 // opened from Students > Codes in the Student view frame. The sample page, a strip that says nothing saves, no hours lock.
 const PREVIEW = DEMO && new URLSearchParams(location.search).has("preview");
-const S = { teach: false, arc: true, mp: DEMO, mypath: null, mpBusy: false, mpMsg: "", arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "lobby", ag: null, seen: "", lv: null, lob: null, lobGo: false, clsGame: false, joining: false, gw: null, gwGame: false, hallAt: "", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null, hrs: null, hrsNote: 0 };
+const S = { teach: false, ar: "", arc: true, mp: DEMO, mypath: null, mpBusy: false, mpMsg: "", arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "lobby", ag: null, seen: "", lv: null, lob: null, lobGo: false, clsGame: false, joining: false, gw: null, gwGame: false, hallAt: "", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null, hrs: null, hrsNote: 0 };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. keepalive: the page is closing. */
 async function call(data, keepalive) {
@@ -178,10 +184,10 @@ function draw() {
         if (!S.arc && !S.clsGame && !tg && !S.gwGame) { toLobby("Your teacher closed the Arcade", "What you finished is saved."); return; }
     }
     if (home && S.view === "path" && !S.teach && !S.mp && !S.mypath) { toLobby("My Path is closed for now", TEACHER); return; }   // in it when it closes: pathDoor lets them finish the question first
-    if (S.lob && !(home && S.view === "lobby" && !S.teach)) { S.lob.close(); S.lob = null; }
+    if (S.lob && (!(home && S.view === "lobby" && !S.teach) || S.lobAll !== (S.ar === "all"))) { S.lob.close(); S.lob = null; }
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
     if (S.arcade && !(S.step === "home" && S.view === "arcade")) S.arcade.shut();   // Dec 22: the 3D hall never stays up over another page (their code was reset, for one)
-    if (S.mypath && S.step !== "home") shutMyPath(); if ((S.fair || S.kart) && !(home && S.view === "fair")) shutFair(); if (S.bell && !(home && S.view === "bell")) { S.bell.close(); S.bell = null; }
+    if (S.mypath && S.step !== "home") shutMyPath(); if ((S.fair || S.kart) && !(home && S.view === S.fairAt)) shutFair(); pill(); if (S.bell && !(home && S.view === "bell")) { S.bell.close(); S.bell = null; }
     const main = $("main"), me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
     if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", S.teach ? "Sign out" : "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
@@ -189,7 +195,7 @@ function draw() {
     if (inGame && !was) S.lobbyY = window.scrollY;
     main.replaceChildren(card);   // Dec 21: swapped in once it is built; building it can draw the page again (an Arcade save), which used to show it twice
     // Dec 21: a game opens at its top (it used to open as far down as the lobby was scrolled, with Back out of sight), and the lobby comes back where it was
-    if (home && S.view === "lobby" && !S.teach) { if (!S.lob) S.lob = makeLobby(lobbyCtx); else S.lob.sync(); }
+    if (home && S.view === "lobby" && !S.teach) { if (!S.lob) { S.lobAll = true; S.lob = makeLobby(lobbyCtx); } else S.lob.sync(); toPlace(); }
     if (inGame !== !!was) window.scrollTo(0, inGame ? 0 : S.step === "home" && S.view === "arcade" ? S.lobbyY || 0 : 0);
 }
 const titleLine = () => [S.per ? S.per + " period" : "", className(S.cls, S.lb)].filter(Boolean).join(" · ");
@@ -371,9 +377,9 @@ function msgLine() { const p = el("p", "pnote err hb-msg", S.msg || ""); p.setAt
 /* ---------- home: my work ---------- */
 function homeCard() {
     if (S.teach) return teachHome();
-    if (S.view === "lobby") return el("div", "hb-home");   // the main lobby lies over the page (js/lobbyPage.js)
+    if (S.view === "lobby" && S.ar === "all") return el("div", "hb-home");   // the main lobby lies over the page (js/lobbyPage.js)
     if (S.view === "arcade" && arcade().inGame()) { const g = el("div", "hb-home ar-home"); g.append(arcade().view()); return g; }   // a game fills the page
-    const wrap = el("div", "hb-home");
+    const wrap = el("div", "hb-home" + (S.view === "lobby" ? " hf-home" : ""));
     const hero = el("section", "hb-hero"), words = el("div", "hb-herot");
     words.append(el("p", "hb-kick", titleLine()), el("h1", null, "Hi, " + H.firstName(S.nm)));
     const ttl = S.tk && St.titleTag(S.tk.on); if (ttl) words.append(ttl);   // Dec 17: a title they picked in the Store
@@ -407,10 +413,11 @@ function homeCard() {
     Hs.drawStickers(layer, look.stk, S.pv ? S.pv.opts : {});
     hero.append(layer, words, heroBtn());
     wrap.append(hero);
+    if (S.view === "lobby") { if (!S.lob) { S.lobAll = false; S.lob = makeFront(lobbyCtx); } wrap.append(S.lob.root); return finishHome(wrap); }   // Dec 26: the front page (js/hubFront.js)
 
     const walk = canWalk(), shut = !hours && !(S.arcade && S.arcade.inGame());   // a game already going finishes; its save still counts just after closing
-    if (S.view === "arcade") S.hallAt = ""; const backs = el("div", "hb-backs"), lb = btn("hb-lobbyback", null, () => toLobby()), hb = hallBack(); lb.append(svg("home"), el("span", null, "Main lobby")); backs.append(lb); if (hb) backs.append(hb); wrap.append(backs);
-    if (S.view === "ward" || S.view === "fair") return finishHome(wrap);
+    if (S.view === "arcade") S.hallAt = ""; const backs = el("div", "hb-backs"), lb = btn("hb-lobbyback", null, () => (only() && S.view === "arcade" ? goOut() : toLobby())), hb = hallBack(); lb.append(svg(only() && S.view !== "arcade" ? "walk" : "home"), el("span", null, only() && S.view === "arcade" ? "My work" : only() ? "Back to " + AREA[only()].the : S.ar === "all" ? "Main lobby" : "Home")); backs.append(lb); if (hb && !only()) backs.append(hb); wrap.append(backs);
+    if (S.view === "ward" || S.view === "fair" || S.view === "park") return finishHome(wrap);
     if (S.view === "work" || S.view === "stats") {   // Dec 23: the Arcade, My Path and the Wardrobe are doors in the main lobby now
         const views = el("div", "hb-views"); views.setAttribute("role", "tablist"); views.setAttribute("aria-label", "Show");
         [["work", "My work"], ["stats", "My stats"]].forEach(([k, label]) => {
@@ -549,13 +556,13 @@ const hoursShort = () => (noSchoolToday() ? "No school today." : "Open " + hm(S.
 const lobbyCtx = {
     now() {
         const n = S.items.filter((x) => x.st !== "done").length, h = extrasOpen() ? "" : hoursShort(), g = S.lv && GO_WORDS[S.lv.k];
-        return { nm: S.nm, per: S.per, pet: (S.tk && S.tk.on && S.tk.on.pe) || "", ...gwWords(), ag: S.ag, day: S.today || localDay(), seen: S.seen, live: g && (extrasOpen() || S.lv.k !== "game") ? { go: g[0], t: g[1] } : bellNow() ? { go: S.bl.done ? "Finish the bell ringer" : "Start the bell ringer", t: S.bl.done ? S.bl.done + " of " + S.bl.n + " done" : "The bell ringer is ready", self: true } : null, todo: n ? n + " to do" : "", steps: S.path && S.mp && !S.path.paused ? (S.path.steps || []).filter((s) => s.st !== "done").length : 0, path: hasPath(), town: !h && S.arc === true && !gwWait(),
+        return { nm: S.nm, per: S.per, pet: (S.tk && S.tk.on && S.tk.on.pe) || "", ...gwWords(), ag: S.ag, day: S.today || localDay(), seen: S.seen, area: S.ar, ...frontWords(), live: g && (extrasOpen() || S.lv.k !== "game") ? { go: g[0], t: g[1] } : bellNow() ? { go: S.bl.done ? "Finish the bell ringer" : "Start the bell ringer", t: S.bl.done ? S.bl.done + " of " + S.bl.n + " done" : "The bell ringer is ready", self: true } : null, todo: n ? n + " to do" : "", steps: S.path && S.mp && !S.path.paused ? (S.path.steps || []).filter((s) => s.st !== "done").length : 0, path: hasPath(), town: !h && S.ar === "all" && S.arc === true && !gwWait(),
             ...bellWords(), doors: { arcade: h || (!S.arc ? TEACHER : gwWait() ? GW_AFTER : ""), work: "", ferry: h || (!S.mp ? TEACHER : gwWait() && !S.path ? GW_AFTER : ""), ward: h || (S.wd === false ? TEACHER : gwWait() ? GW_AFTER : "") } };
     },
     /** The door they come in by (from the town), said once: the room starts there and turns to the week. */
     get from() { const f = S.lobFrom || ""; S.lobFrom = ""; return f; },
-    pick: (id) => goDoor(id), play: (g) => playGw(g), join: () => (S.lv && GO_WORDS[S.lv.k] ? goLive() : bellNow() ? openBell() : goLive()),
-    async seen(h) { S.seen = h; setTimeout(() => celebrate("While you were away"), 1600); if (DEMO) return; const sv = saved.get(); if (sv) for (let i = 0; i < 3; i++) { try { await call({ op: "seen", s: sv.s, h }); return; } catch (e) { if (e.code !== "net") return; await new Promise((ok) => setTimeout(ok, 4e3)); } } },
+    pick: (id) => goDoor(id), go: (id) => goPlace(id), start: (g) => startGame(g), play: (g) => playGw(g), join: () => (S.lv && GO_WORDS[S.lv.k] ? goLive() : bellNow() ? openBell() : goLive()),
+    async seen(h) { S.seen = h; if (only()) setTimeout(toPlace, 1700); setTimeout(() => celebrate("While you were away"), 1600); if (DEMO) return; const sv = saved.get(); if (sv) for (let i = 0; i < 3; i++) { try { await call({ op: "seen", s: sv.s, h }); return; } catch (e) { if (e.code !== "net") return; await new Promise((ok) => setTimeout(ok, 4e3)); } } },
     out: PREVIEW ? null : () => signOut(),
 };
 /* ---------- game work (Dec 25, QUEUE 391; js/gameWork.js): a standard their teacher gave the class and the games that count for it. S.gw: what they have (the class's, or their own when their teacher gave a few students something else), S.gv: the word that changes with it, S.me.gw: this student's count ---------- */
@@ -585,7 +592,7 @@ function takeGw(w) {
 }
 /** Everything else waits now: whoever is in a place that does is brought to the lobby, once they aren't in the middle of something. The Arcade page does it by itself (draw). */
 function gwDoor() {
-    clearTimeout(S.gwT); if (S.step !== "home" || !gwWait() || !/^(ward|fair|path)$/.test(S.view) || (S.view === "path" && S.path && !S.mypath)) { if (S.view === "path" && S.path && !S.mypath) draw(); return; }
+    clearTimeout(S.gwT); if (S.step !== "home" || !gwWait() || !/^(ward|fair|park|path)$/.test(S.view) || (S.view === "path" && S.path && !S.mypath)) { if (S.view === "path" && S.path && !S.mypath) draw(); return; }
     if ((S.arcade && S.arcade.inGame()) || (S.mypath && S.mypath.busy) || (S.fair && S.fair.busy) || (S.kart && S.kart.busy)) { S.gwT = setTimeout(gwDoor, 2e3); return; }
     toLobby("Your teacher gave you game work", "Everything else opens when you finish.");
 }
@@ -597,19 +604,19 @@ function gwSays(title, words, btns, stay) {
 function hush() { clearTimeout(S.gwSayT); document.querySelectorAll(".gw-done").forEach((c) => c.remove()); }
 /** They have what they needed: told once. */
 function gwDone(x) {
-    if (S.step !== "home" || !x) return; gwSays("You did it", x.w.n + " right on " + topic(x.w.s) + "." + (x.w.lk && (S.arc || S.wd !== false) ? " Everything else is open." : ""), S.gwGame && arcade().inGame() ? [["Keep playing"], ["Main lobby", () => { if (S.view === "arcade") toLobby(); }]] : [["OK"]]); Cel.play("win"); if (S.lob) S.lob.sync();
+    if (S.step !== "home" || !x) return; gwSays("You did it", x.w.n + " right on " + topic(x.w.s) + "." + (x.w.lk && (S.arc || S.wd !== false) ? " Everything else is open." : ""), S.gwGame && arcade().inGame() ? [["Keep playing"], [homeName(), () => { if (S.view === "arcade") toLobby(); }]] : [["OK"]]); Cel.play("win"); if (S.lob) S.lob.sync();
 }
 /** New game work came while they were in a game or walking about: told there, or they would play on without knowing. While everything else waits for it, it asks again a minute and a half after "Finish this first". */
 function gwNews() {
-    const x = gwNow(); if (!x || x.done || !extrasOpen() || !/^(arcade|fair|ward)$/.test(S.view) || S.clsGame || S.joining || (S.arcade && S.arcade.together())) return; const on = arcade().inGame(), w = x.w; if (!on && w.lk) return;   // not in a game: the lobby comes by itself (draw, gwDoor)
+    const x = gwNow(); if (!x || x.done || !extrasOpen() || !/^(arcade|fair|park|ward)$/.test(S.view) || S.clsGame || S.joining || (S.arcade && S.arcade.together())) return; const on = arcade().inGame(), w = x.w; if (!on && w.lk) return;   // not in a game: the lobby comes by itself (draw, gwDoor)
     const again = () => { if (w.lk) S.gwSayT = setTimeout(() => { if (S.gw && S.gw.id === w.id) gwNews(); }, 90e3); }, go = S.view === "arcade";
-    gwSays("New game work from your teacher", topic(w.s) + ", " + w.n + " right." + (go ? "" : on ? " It's in the main lobby when you finish this." : " It's in the main lobby."), go ? [["Go to it", () => toLobby()], [on ? "Finish this first" : "Not now", again]] : [["OK", again]], w.lk);
+    gwSays("New game work from your teacher", topic(w.s) + ", " + w.n + " right." + (go ? "" : on ? " It's on your page when you finish this." : " It's on your page."), go ? [["Go to it", () => toLobby()], [on ? "Finish this first" : "Not now", again]] : [["OK", again]], w.lk);
 }
 /* The bell ringer they start themselves (Dec 23, js/bellPage.js): S.bl = { n, done, first, of } while the teacher has it on and there is one today, else null. */
 const bellNow = () => !!(S.bl && S.bl.done < S.bl.n && extrasOpen());
 const bellWords = () => (S.bl && S.bl.n && S.bl.done >= S.bl.n ? { bell: S.bl.of ? "Bell ringer done: " + S.bl.first + " of " + S.bl.of + " right the first time" : "Bell ringer done" } : {});
 async function openBell() {
-    if (S.bell || S.lobGo || !S.lob) return; const L = S.lob, nm = S.nm; S.lobGo = true; S.lob = null; S.view = "bell"; const bye = L.leaving("Opening the bell ringer"); let m = null;
+    if (S.bell || S.lobGo) return; const L = S.lob, nm = S.nm; if (!L && S.arcade) S.arcade.leave(); S.lobGo = true; S.lob = null; S.view = "bell"; const bye = L ? L.leaving("Opening the bell ringer") : () => {}; if (!L) draw(); let m = null;   // Dec 26: from the one place a class has too
     try { [m] = await Promise.all([import("./bellPage.js?v=1"), new Promise((ok) => { if (document.querySelector("link[data-bell]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/bell.css?v=1"; l.dataset.bell = "1"; l.onload = l.onerror = () => ok(); document.head.append(l); })]); } catch (e) { m = null; }
     S.lobGo = false; if (S.step !== "home" || S.nm !== nm || S.view !== "bell") { bye(); return; } if (!m) { bye(); toLobby("The bell ringer didn't open", "Check the wifi and try again."); return; }
     const ask = async (d) => { if (DEMO) return (await import("./hubDemo.js?v=11")).demoBell(d); const sv = saved.get(); if (!sv) throw { message: "Sign in again." }; return call(Object.assign({ s: sv.s, date: localDay() }, d)); };
@@ -623,7 +630,7 @@ async function openBell() {
 /** Back to the main lobby from anywhere. What they were doing is finished off and sent first. t, s: a word on why. from: the lobby's door they walk in at (js/townMap.js BAYS). */
 function toLobby(t, s, from) {
     const was = S.view; S.lobFrom = from || ""; endCrossing(); S.view = "lobby"; S.hallAt = ""; S.clsGame = S.joining = S.gwGame = false; S.mpMsg = ""; if (S.bell) { S.bell.close(); S.bell = null; } if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); if (S.mypath) { const a = arcade(); shutMyPath(); a.path.flush(); } shutFair();
-    if ((was === "arcade" || was === "fair") && S.arcade) S.arcade.leave(); draw(); window.scrollTo(0, 0); if (t && S.lob) S.lob.note(t, s); setTimeout(() => celebrate("Nice playing"), 500);
+    if ((was === "arcade" || was === "fair" || was === "park") && S.arcade) S.arcade.leave(); draw(); window.scrollTo(0, 0); if (t && S.lob) S.lob.note(t, s); setTimeout(() => celebrate("Nice playing"), 500);
 }
 /** The 3D characters come with the hall's parts; the wait is behind the lobby's own card. */
 const ready3d = (ms) => new Promise((ok) => { if (C3.is3d()) { ok(true); return; } if (!C3.can()) { ok(false); return; } const t = setTimeout(() => ok(false), ms); C3.onReady(() => { clearTimeout(t); ok(true); }); });
@@ -636,6 +643,8 @@ async function intoTown(at, over) { await arcade().walk(at, over); if (arcade().
 async function goDoor(id) {
     const L = S.lob; if (!L || S.lobGo) return; const plain = L.plain, nm = S.nm;
     const flat = (v) => { S.view = v; if (v === "work") S.tab = "todo"; draw(); window.scrollTo(0, 0); const b = document.querySelector(".hb-lobbyback"); if (b) b.focus({ preventScroll: true }); };
+    if (id === "stats") { flat("stats"); if (S.heroEl) Me.cheer(S.heroEl); return; }
+    if (S.ar !== "all" && id !== "ferry" && id !== "work") { flat(id === "ward" ? "ward" : "arcade"); return; }   // Dec 26: from the front page everything opens as its page. The Arcade in 3D is one of the places
     if (id === "work" || (id === "ferry" && S.path)) { flat(id === "work" ? "work" : "path"); return; }   // steps their teacher sent are on the page, with the way into the lighthouse over them
     S.lobGo = true; S.lob = null; const over = id === "ferry" && !plain && rides() && canWalk() ? cross("out") : null, bye = L.leaving(id === "ferry" ? "Opening My Path" : id === "ward" ? "Opening the Wardrobe" : id === "town" ? "Opening the town square" : "Opening the Arcade", id);
     try {
@@ -675,8 +684,9 @@ async function askLobby() {
     clearTimeout(lobT); lobT = setTimeout(askLobby, (extrasOpen() ? 18e3 : 45e3) + Math.random() * 4e3);
 }
 function takeLobby(r) {
-    if (!r) return; const had = S.lv && S.lv.k === "game"; S.lv = r.lv || null; const d = r.d; if (!had && S.lv && S.lv.k === "game" && S.view === "arcade" && S.arcade) S.arcade.look();   // a class game just opened: its Join button lights now
-    if (d) {
+    if (!r) return; const had = S.lv && S.lv.k === "game"; S.lv = r.lv || null; const d = r.d, a1 = S.ar; if (typeof r.ar === "string") S.ar = r.ar; if (!had && S.lv && S.lv.k === "game" && S.view === "arcade" && S.arcade) S.arcade.look();   // a class game just opened: its Join button lights now
+    if (d && S.ar !== a1) { Object.assign(S, { arc: d.arc !== false, mp: d.mp !== false, wd: d.wd !== false, pk: d.pk !== false, fr: d.fr === true, frWas: S.frWas || d.fr === true }); dressShut(); newArea(); }   // Dec 26: something else was picked for the class: all of it at once
+    else if (d) {
         const arc = d.arc !== false, mp = d.mp !== false, a0 = S.arc, m0 = S.mp; S.arc = arc; S.mp = mp;
         if (a0 !== arc && S.view === "arcade") draw();   // closed: draw sends them back, unless they are in the class game
         if (m0 !== mp) pathDoor();
@@ -685,21 +695,21 @@ function takeLobby(r) {
     if ("gw" in r) { S.gv = ""; takeGw(r.gw); } else if (r.gv && r.gv !== S.gv) askGw(r.gv);
     if (typeof r.bl === "boolean" && !r.bl && S.bl) { S.bl = null; if (S.bell && !S.bell.busy) toLobby("Time's up for the bell ringer", "Everything you answered is saved."); } else if (r.bl === true && !S.bl && !S.blAsk && S.view === "lobby") { S.blAsk = Date.now(); loadWork(); }   // it was just opened: how many problems there are comes with their work
     if (r.bl === false) S.blAsk = 0;
-    if (S.lob) S.lob.sync(); if (S.bell) S.bell.sync();
+    if (S.lob) S.lob.sync(); if (S.bell) S.bell.sync(); pill(); toPlace();
     if (r.b && r.lv) bringIn(r.b);
 }
 /** Harbor Park (Dec 24): its gates, and its games wherever they open from. A game that is on ends, and what they finished in it counts (js/hubArcade.js park). */
-function takePark(open) { if (S.pk === open || S.teach) return; S.pk = open; if (S.arcade) S.arcade.park(open); if (S.step === "home" && S.view === "arcade" && S.arc) draw(); }
+function takePark(open) { if (S.pk === open || S.teach) return; S.pk = open; if (S.arcade && S.ar) S.arcade.park(open); if (!open) fairDoor(); if (S.step === "home" && S.view === "arcade" && S.arc) draw(); }
 /** The fair's island (Dec 24, QUEUE 387): closed for every class until their teacher opens it. frWas: it has been open while this page was up, so the zip line's tower stands in town, and says it is closed. */
 function takeFair(open) {
     if (S.teach) return; if (open) S.frWas = true; if (S.fr === open) { if (!canFair()) fairDoor(); return; } S.fr = open; if (!open) fairDoor(); if (S.step === "home" && S.view === "arcade" && S.arc) draw();
 }
 /** Why there is no town to go back to: the hours ended, or the Arcade closed. Nothing when there is one. */
-const noTown = () => (gwWait() ? ["Your teacher gave you game work", "The fair opens again when you finish."] : !extrasOpen() ? ["The fair is closed now", hoursShort()] : !S.arc ? ["Your teacher closed the Arcade", "The fair closes with it."] : null);
+const noTown = () => { const p = S.fairAt === "park" ? "park" : "fair"; return gwWait() ? ["Your teacher gave you game work", "The " + p + " opens again when you finish."] : !extrasOpen() ? ["The " + p + " is closed now", hoursShort()] : S.ar !== "all" ? ["Your teacher closed the " + p, ""] : !S.arc ? ["Your teacher closed the Arcade", "The fair closes with it."] : null; };
 /** It closed (or the Arcade did, and the town with it) while they were there: back to the town's end of the line, or to the lobby. A ride that is on ends first. */
 function fairDoor() {
-    if (canFair() || S.step !== "home" || S.view !== "fair") return; if ((S.fair && S.fair.busy) || (S.kart && S.kart.busy) || (gwWait() && S.arcade && S.arcade.inGame())) { clearTimeout(S.fairT); S.fairT = setTimeout(fairDoor, 700); return; }
-    const kept = S.arcade && S.arcade.fair.shut() ? " What you finished is kept." : "", none = noTown(); if (none) { toLobby(none[0], none[1] + kept); return; }   // Dec 25: a game there ends with it
+    if (S.step !== "home" || !/^(fair|park)$/.test(S.view) || (S.view === "park" ? canPark() : canFair())) return; if ((S.fair && S.fair.busy) || (S.kart && S.kart.busy) || (gwWait() && S.arcade && S.arcade.inGame())) { clearTimeout(S.fairT); S.fairT = setTimeout(fairDoor, 700); return; }
+    const kept = S.arcade && (S.arcade.fair.shut() || S.arcade.yard.shut()) ? " What you finished is kept." : "", none = noTown(); if (none) { toLobby(none[0], (none[1] + kept).trim()); return; }   // Dec 25: a game there ends with it
     shutFair(); fairHome("Your teacher closed the fair" + (kept && "." + kept));
 }
 /** My Path's door closed while they are in it: the question they are on is theirs to finish first. */
@@ -725,9 +735,9 @@ function hallYou() {
         path: !p || !S.mp ? null : { hold: !!p.paused, steps: p.paused ? [] : (p.steps || []).slice(0, 3).map((s, i) => { const w = Hp.stepWords(s); const done = s.st === "done"; return { id: s.c || "", done, t: w.title, n: i ? (i === 1 ? "Next" : "After that") : (done ? "Done: " : "Now: ") + w.label.toLowerCase() + (s.k === "back" && s.for ? " for " + s.for : ""), why: w.why, go: s.st === "go" ? "Keep going" : "Start", ready: !done && !!(s.c || DEMO) }; }) },
         stats: { lv: f.lv, xp: f.xp, coins: f.coins, games: f.games, next: n ? { t: n.l || n.k, pct: n.pct } : null },
         tokens: S.tk ? S.tk.n : null, look: savedLk(), pet: on.pe || "", hd: on.hd || "", hn: on.hn || "", au: on.au || "", title: St.titleOf(on), me: Hl.earnedOf(S.me), shut: S.wd === false,
-        walk: canWalk() ? { cls: S.cls, lamps: arcade().path.lamps() } : null, sea: hasPath(),   // Dec 24: the ferry is running; is there one at all for this class
+        walk: S.ar === "all" && canWalk() ? { cls: S.cls, lamps: arcade().path.lamps() } : null, sea: hasPath() && (S.ar === "all" || !S.ar),   // Dec 24: the ferry is running; is there one at all for this class
         noPark: S.pk === false,   // Dec 24: their teacher closed Harbor Park
-        ...((S.fr || S.frWas) && { fair: S.fr === true }),   // Dec 24: the zip line to the fair's island is running; false: it was, and their teacher has closed it since; left out: there is none for this class
+        ...((S.fr || S.frWas) && S.ar === "all" && { fair: S.fr === true }),   // Dec 24: the zip line to the fair's island is running; false: it was, and their teacher has closed it since; left out: there is none for this class
         live: S.lv && GO_WORDS[S.lv.k] ? GO_WORDS[S.lv.k][1] : "",   // on the lobby's banner
     };
 }
@@ -751,7 +761,7 @@ function hallOpen([k, v], fit) {   // fit: beside the 3D Wardrobe's stage, so th
 }
 /** On My work, My path or My stats after coming from the hall: back to where they stood. */
 function hallBack() {
-    if (!S.hallAt || S.view === "arcade" || !S.arc || S.teach || !extrasOpen() || gwWait() || !arcade().canWalk()) return null;
+    if (!S.hallAt || S.view === "arcade" || !S.ar || !S.arc || S.teach || !extrasOpen() || gwWait() || !arcade().canWalk()) return null;
     const b = btn("hb-hallback", null, () => { const at = S.hallAt; S.hallAt = ""; S.view = "arcade"; draw(); arcade().walk(at); }); b.append(svg("walk"), el("span", null, "Back to the hall")); return b;
 }
 /* ---------- My Path, the lighthouse and the islands (Dec 22, js/pathPage.js) ---------- */
@@ -766,7 +776,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=6"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=38"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=42"), pathCss()]);
 /** flat: as a list. over: the ferry's crossing that is on (js/crossing.js): they come in on it. */
 async function openMyPath(flat, over) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) { if (over) over.end(); return; }
@@ -786,7 +796,7 @@ async function openMyPath(flat, over) {
         },
         left(why) {
             S.mypath = null; a.path.walk(false); if (why === "off") { S.mp = false; S.mpMsg = ""; }
-            const town = S.arc && !S.teach && extrasOpen() && arcade().canWalk();
+            const town = S.ar === "all" && S.arc && !S.teach && extrasOpen() && arcade().canWalk();
             if (why === "ferry") {   // back over the water: onto the dock, or into the lobby while the Arcade (and the town with it) is closed or the 3D there doesn't run
                 S.hallAt = ""; const over = cross("home"); if (!town) { over.land().then(() => { over.end(); if (S.step === "home") toLobby("", "", "ferry"); }); return; }
                 S.view = "arcade"; draw(); intoTown("in:dock", over).then((yes) => { if (!yes && S.step === "home" && S.view === "arcade") toLobby("", "", "ferry"); }); return;
@@ -800,37 +810,90 @@ async function openMyPath(flat, over) {
     draw();
 }
 /* ---------- Fairwinds, the fair's island (Dec 24, QUEUE 387, js/fairPage.js). In at the zip line in town, out the same way or straight to the lobby. Nothing there saves ---------- */
-const canFair = () => S.fr === true && S.arc && !S.teach && extrasOpen() && !gwWait();
+const canFair = () => S.fr === true && (S.arc || S.ar === "fr") && !!S.ar && !S.teach && extrasOpen() && !gwWait();
+/* ---------- one place at a time (Dec 26, QUEUE 400). S.ar: what their teacher picked for the class (functions-hub/lobby.js areaOf) ---------- */
+const AREA = { arc: { t: "Arcade", the: "the Arcade", d: "Walk the hall and play any machine", view: "arcade" }, pk: { t: "Harbor Park", the: "the park", d: "Six courts and fields, and a stadium over each bridge", view: "park" }, fr: { t: "The fair", the: "the fair", d: "Go-karts, putt-putt, the midway and the rides", view: "fair" } };
+/** The one place this class has, or "". */
+const only = () => (!S.teach && AREA[S.ar] ? S.ar : "");
+const homeName = () => (S.ar === "all" ? "Main lobby" : only() ? AREA[only()].t : "Home");
+const canPark = () => S.pk !== false && (S.arc || S.ar === "pk") && !!S.ar && !S.teach && extrasOpen() && !gwWait();
+/** Why a place is closed, or "". */
+const placeShut = (k) => (!extrasOpen() ? hoursShort() : gwWait() ? GW_AFTER : (k === "arc" ? S.arc : k === "pk" ? canPark() : canFair()) ? "" : TEACHER);
+/** The button out of a place: to their work when it is the only one they have, to the page of places otherwise. */
+const wayOut = () => (only() ? { t: "My work", d: "My work, your assignments and tests" } : S.ar === "go" ? { t: "Places", d: "Back to the page of places" } : null);
+const goOut = () => { if (!only()) { toLobby(); return; } const was = S.view; S.view = "work"; S.tab = "todo"; S.hallAt = ""; if (was === "arcade" || S.arcade) S.arcade.leave(); draw(); window.scrollTo(0, 0); setTimeout(() => celebrate("Nice playing"), 500); const b = document.querySelector(".hb-lobbyback"); if (b) b.focus({ preventScroll: true }); };
+/** What the front page shows besides what the lobby does (js/hubFront.js). */
+function frontWords() {
+    if (S.ar === "all" || S.teach) return {}; const f = Me.meFacts(S.me), l = only() ? [only()] : S.ar === "go" ? ["arc", "pk", "fr"] : [];
+    return { places: l.map((k) => ({ id: k, t: AREA[k].t, d: AREA[k].d, shut: placeShut(k) })), games: only() || !S.arc || !extrasOpen() || gwWait() ? null : arcade().tiles(), stats: f.played ? "Level " + f.lv + ", " + f.xp.toLocaleString() + " XP" : "" };
+}
+/** A game on the front page: straight into it, and out of it is back here (draw). */
+function startGame(g) {
+    const L = S.lob; if (!L || S.lobGo || S.gwGame || !S.arc || !extrasOpen() || gwWait()) return; S.gwGame = true; S.view = "arcade"; S.hallAt = "";
+    if (!arcade().start(g)) { S.gwGame = false; S.view = "lobby"; L.note("That game didn't open", "Try it again, or pick another one."); draw(); return; } draw(); window.scrollTo(0, 0);
+}
+/** Into one of the places in 3D, by itself: only what that place needs is loaded. */
+async function goPlace(k) {
+    if (S.lobGo || !AREA[k] || placeShut(k)) return; const L = S.lob, nm = S.nm; S.lobGo = true; S.lob = null; const bye = L ? L.leaving("Opening " + AREA[k].the, k) : () => {};
+    try {
+        S.view = AREA[k].view; S.hallAt = ""; draw(); window.scrollTo(0, 0);
+        if (k !== "arc") { await openSpot(k); return; }
+        if (await ready3d(5e3)) { if (S.step === "home" && S.nm === nm && S.view === "arcade" && arcade().canWalk()) await arcade().walk(""); }   // no 3D here: the Arcade's own page has every game
+    } finally { S.lobGo = false; bye(); if (S.step === "home" && S.view === "lobby" && !S.lob) draw(); }
+}
+/** A class with one place goes straight there from the front page, once nothing on it is waiting for them: this week's question, their game work, a word from their teacher about the class game. */
+function toPlace() {
+    const k = only(); clearTimeout(S.placeT); if (!k || Date.now() < (S.placeWait || 0) || S.step !== "home" || S.view !== "lobby" || S.lobGo || S.clsGame || S.joining || bringing || S.studio || S.store || placeShut(k) || !S.lob || S.lob.due) return;
+    S.placeT = setTimeout(() => { if (only() === k && S.view === "lobby" && S.lob && !S.lob.due && !S.lobGo) goPlace(k); }, S.lobSaid ? 1800 : 0); S.lobSaid = false;   // long enough to read why they were moved
+}
+/** Their teacher picked something else for the class while the page was open. What they finished is kept; whoever is in a place that isn't open any more is taken where the class is now. */
+function newArea() {
+    if (S.teach || S.step !== "home") return; const k = only(), v = S.view, walking = !!(S.arcade && S.arcade.walking), game = !!(S.arcade && S.arcade.inGame());
+    if (v === "path" && (!S.mp || k)) { pathDoor(); return; }   // the question they are on is theirs to finish first
+    // the class game and the bell ringer go on; what they are in stays when it is open now, but a 3D place is made for how it was reached (its way out, the town behind it), so that one is opened again
+    const stay = /^(lobby|work|stats|bell|path)$/.test(v) || S.clsGame || !!(S.arcade && S.arcade.together()) || (v === "ward" && !k && S.wd !== false) || (v === "arcade" && !walking && S.arc && (k !== "arc" || game)); if (stay) { draw(); return; }
+    S.lobSaid = !!k; toLobby(k ? "Your teacher opened " + AREA[k].the : S.ar ? "Your teacher changed where you can go" : "Walking around is put away for now", k ? "You're going there now. What you finished is saved." : "What you finished is saved.");
+}
+/** Over a place that has no lobby round it: what the class is doing now, one tap away. */
+function pill() {
+    const g = S.lv && GO_WORDS[S.lv.k], on = S.step === "home" && !S.teach && S.ar && S.ar !== "all" && /^(arcade|fair|park)$/.test(S.view) && !S.clsGame && !S.joining && !(S.arcade && S.arcade.together()), t = !on ? null : g && (extrasOpen() || S.lv.k !== "game") ? [g[1], "Join", () => goLive()] : bellNow() ? ["The bell ringer is ready", S.bl.done ? "Finish it" : "Start", () => openBell()] : null, k = t ? t[0] + t[1] : "";
+    if (k === (S.pillK || "")) return; S.pillK = k; document.querySelectorAll(".hf-pill").forEach((x) => x.remove()); if (!t) return; const c = el("div", "hf-pill"); c.setAttribute("role", "status"); c.append(el("span", null, t[0]), btn(null, t[1], t[2])); document.body.append(c);
+}
 /** The picture and the words between the town and the island (js/crossing.js). */
 const zipCard = (way, words) => makeCrossing({ way, by: "zip", words, calm: !rides() });
 let fairLook = null;   // the fair's styles, asked for once: a second try waits for the same file, and never opens the fair without it
-const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=2"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
-async function openFair(over, flat, back) {   // flat: as the map and the list. back: { at: the place they come back to, note } from Kart Country
-    if (S.fair || S.kart || S.fairBusy || S.studio || S.store || !canFair()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
-    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=10"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
-    S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== "fair") { over.end(); return; }
-    if (!m) { over.end(); toLobby("The fair didn't open", "Check the wifi and try again."); return; }
-    if (!canFair()) { over.end(); fairDoor(); return; }   // it closed on the way
-    S.fair = m.makeFair({ nm, per: S.per, cls: S.cls, sample: DEMO, over, arrive: !back && rides(), at: back && back.at, note: back && back.note, lk: savedLk, flat: !!flat, game: (place) => (place === "kart" ? KARTS : arcade().fair.game(place)), left(why) { S.fair = null; if (why === "zip") fairHome(); else toLobby(); } }); draw();
+const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=3"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
+/** Harbor Park, or the fair, by itself (js/parkPage.js, js/fairPage.js): straight in, with no ride. */
+const openSpot = (k) => { S.fairAt = AREA[k].view; return openFair(makeCrossing({ way: "out", by: "zip", words: "Opening " + AREA[k].the, pic: k === "pk" ? "park" : "fair", calm: true }), false, k); };
+async function openFair(over, flat, k = "", back) {   // flat: as the map and the list. k: "pk" or "fr" when it is open by itself, with no town to go back to. back: { at: the place they come back to, note } from Kart Country
+    const park = k === "pk", can = park ? canPark : canFair, view = park ? "park" : "fair"; S.fairAt = view; S.fairK = k;
+    if (S.fair || S.kart || S.fairBusy || S.studio || S.store || !can()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
+    const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([park ? import("./parkPage.js?v=2") : import("./fairPage.js?v=14"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
+    S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== view) { over.end(); return; }
+    if (!m) { over.end(); noGo(park ? "The park didn't open" : "The fair didn't open"); return; }
+    if (!can()) { over.end(); fairDoor(); return; }   // it closed on the way
+    S.fair = (park ? m.makeParkPage : m.makeFair)({ nm, per: S.per, cls: S.cls, sample: DEMO, over, arrive: !k && !back && rides(), at: back && back.at, note: back && back.note, home: k ? wayOut() : null, lk: savedLk, flat: !!flat, game: (place) => (!park && place === "kart" ? KARTS : (park ? arcade().yard : arcade().fair).game(place)), left(why) { S.fair = null; if (why === "zip") fairHome(); else goOut(); } }); draw();
 }
+/** It didn't load. With one place only, they would be sent straight back to try again and again: so it waits on the page until they tap it. */
+function noGo(t) { S.view = "lobby"; S.placeWait = Date.now() + 60e3; draw(); if (S.lob) S.lob.note(t, "Check the wifi, then tap it to try again."); }
 /** Back to town along the line, to the lobby when the town can't open. words: why, when it wasn't their idea. */
 function fairHome(words) {
-    const town = S.arc && !S.teach && extrasOpen() && arcade().canWalk(), over = zipCard("home", words); S.hallAt = "";
+    const town = S.ar === "all" && S.arc && !S.teach && extrasOpen() && arcade().canWalk(), over = zipCard("home", words); S.hallAt = "";
     if (!town) { over.end(); toLobby(...(noTown() || [words || ""])); return; }
     S.view = "arcade"; draw(); intoTown("in:zip", over).then((yes) => { if (!yes && S.step === "home" && S.view === "arcade") toLobby(words || ""); });
 }
-/* Kart Country (Dec 26, QUEUE 395, js/kartPage.js): the land behind the fair, in at its kart track. The fair is put away while they drive (two worlds in 3D at once are too much for a Chromebook) and they come back to the same spot.
+/* Kart Country (Dec 26, js/kartPage.js): the land behind the fair, in at its kart track. The fair is put away while they drive (two worlds in 3D at once are too much for a Chromebook) and they come back to the same spot.
    It is closed whenever the fair is. No XP and no math in it yet. Their kart, best times and stamps stay on this device, under their own name's key as the Arcade's are. */
 const KARTS = { t: "Kart Country", d: "Race three tracks, or drive anywhere you like.", counts: "", state: "ready", play() { openKarts(); return true; } };
 const kartKept = (nm) => { const k = "anchorboard-hub-kart:" + (DEMO ? "demo" : link) + ":" + nm; return { get() { try { return JSON.parse(localStorage.getItem(k) || "null") || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: it lasts as long as the page */ } } }; };
 let kartLook = null; const kartCss = () => kartLook || (kartLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/kart.css?v=1"; l.onload = () => ok(); l.onerror = () => { l.remove(); kartLook = null; no(new Error("css")); }; document.head.append(l); }));
 async function openKarts() {
-    if (S.kart || S.fairBusy || !S.fair || !canFair()) return; const nm = S.nm, flat = S.fair.root.classList.contains("flat"), card = (words) => makeCrossing({ way: "out", by: "zip", words, calm: !rides() }), over = card("On the way to Kart Country"), back = (note) => openFair(card("Back to the fair"), flat, { at: "kart", note }); shutFair();
+    if (S.kart || S.fairBusy || !S.fair || !canFair()) return; const nm = S.nm, k = S.fairK, flat = S.fair.root.classList.contains("flat"), card = (words) => makeCrossing({ way: "out", by: "zip", words, calm: !rides() }), over = card("On the way to Kart Country"), back = (note) => openFair(card("Back to the fair"), flat, k, { at: "kart", note }); shutFair();
     S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./kartPage.js?v=1"), kartCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.kart || S.view !== "fair") { over.end(); return; } if (!canFair()) { over.end(); fairDoor(); return; }
     if (!m) { back("Kart Country didn't open. Check the wifi and try again."); return; } S.kart = m.makeKart({ nm, sample: DEMO, over, lk: savedLk, store: kartKept(nm), left() { S.kart = null; if (S.step === "home" && S.view === "fair") back(""); } });
 }
-function shutFair() { clearTimeout(S.fairT); if (S.kart) { const k = S.kart; S.kart = null; k.close(); } const p = S.fair; if (!p) return; if (S.arcade) S.arcade.fair.shut(); S.fair = null; p.close(); }
+function shutFair() { clearTimeout(S.fairT); if (S.kart) { const k = S.kart; S.kart = null; k.close(); } const p = S.fair; if (!p) return; if (S.arcade) { S.arcade.fair.shut(); S.arcade.yard.shut(); } S.fair = null; p.close(); }
 /** Their page changed underneath (signed out, their code reset, the hours ended between stops): the room closes. */
 function shutMyPath() { const p = S.mypath; if (!p) return; S.mypath = null; p.close(); if (S.arcade) S.arcade.path.walk(false); }
 /** The hours ended while they were in it: the question they are on is theirs to finish first. */
@@ -878,12 +941,13 @@ function arcade() {
         },
         redraw: () => { if (S.step === "home") draw(); },
         gw: () => (S.teach ? null : S.gw), gwDone, topic, toWork: () => toLobby(),   // Dec 25: game work
-        here: () => S.step === "home" && (S.view === "arcade" || S.view === "fair"),   // Dec 25: a game can be on the page now, so its game work bar can be too
-        noPark: () => S.pk === false && !S.teach,   // Dec 24: Harbor Park is closed for this class
-        noFair: () => !canFair(),   // Dec 25: the fair's games close with the fair
+        here: () => S.step === "home" && (S.view === "arcade" || S.view === "fair" || S.view === "park"),   // Dec 25: a game can be on the page now, so its game work bar can be too
+        noPark: () => !!S.ar && !S.teach && !(S.pk !== false && (S.arc || S.ar === "pk")),   // Dec 24: Harbor Park is closed for this class. Dec 26: with no 3D its games are in the Arcade's list, and go with it
+        noFair: () => !S.teach && !!S.ar && !canFair(),   // Dec 25: the fair's games close with the fair
+        only: () => only() === "arc", noHall: () => !S.teach && !S.ar, home: () => (S.teach ? null : wayOut()),   // Dec 26
         toFair(go) { if (!canFair()) return false; if (go) { S.view = "fair"; S.hallAt = ""; const over = zipCard("out"); S.arcade.leave(); draw(); window.scrollTo(0, 0); openFair(over, true); } return true; },   // the way there for a computer with no 3D
         mine: { you: hallYou, open: hallOpen, over: () => !!(S.studio || S.store) && !S.fit },   // Dec 22: their own things in the 3D hall
-        out: S.teach ? null : () => toLobby(),   // Dec 23: out of the hall, into the main lobby
+        out: S.teach ? null : () => goOut(),   // Dec 23: out of the hall, into the main lobby
         news: () => celebrate("Nice playing"),   // Dec 22: back from the 3D hall, where a level-up card waits
         signedOut() { S.arcade = null; S.arcadeFor = ""; loadWork(); },   // Dec 22: their code was reset: the server says so again and the page goes back to the names
     });
@@ -941,7 +1005,7 @@ function demoArcade(runs, fb) {
 }
 /** Something new since they last looked (a level, a badge, a character piece): one card, once. */
 function celebrate(kick) {
-    if (!S.me || S.step !== "home" || S.studio || S.view === "fair" || (S.view === "lobby" && !S.teach && S.ag && S.seen !== S.ag.h) || (S.arcade && S.arcade.playing())) return;   // Dec 21: never over a game in play; it shows the next time
+    if (!S.me || S.step !== "home" || S.studio || S.view === "fair" || S.view === "park" || (S.view === "lobby" && !S.teach && S.ag && S.seen !== S.ag.h) || (S.arcade && S.arcade.playing())) return;   // Dec 21: never over a game in play; it shows the next time
     const news = Cel.checkIn(seenKey(), S.me);
     if (!news) return;
     Cel.show({ kick, news, nm: S.nm, lk: savedLk(), onTry: dressOpen() ? () => { if (S.view === "lobby") { S.view = "ward"; draw(); } openStudio("char"); } : null, onClose: () => { if (S.heroEl) Me.cheer(S.heroEl); } });
@@ -997,9 +1061,9 @@ async function loadWork(shown) {
         const r = await call({ op: "work", s: sv.s, date: localDay() }); if ((saved.get() || {}).s !== sv.s) return;   // they tapped Not you? meanwhile: a late answer doesn't bring their page back
         if (+r.now) S.skew = +r.now - Date.now();
         const b0 = r.nm === S.nm ? S.bl : null, bl = r.bl || null; if (S.view !== "bell") S.bl = b0 && bl && b0.n === bl.n && b0.done > bl.done ? b0 : bl;   // a server that hasn't heard the last answer yet doesn't take it back
-        const nm0 = S.nm, g0 = r.nm === S.nm && r.per === S.per && S.me && S.me.gw; if (g0 && r.me && (!r.me.gw || (r.me.gw.id === g0.id && r.me.gw.r < g0.r))) r.me.gw = g0;   // nor does it take back a right answer
-        if (r.nm !== S.nm) { hush(); S.hallAt = ""; if (S.view === "fair") { shutFair(); S.view = "lobby"; } }   // another student signed in from a second tab: no way back to a hall they were never in
-        Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, lb: r.lb || "", uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, mp: r.mp === true, at: Date.now(), err: "", hrs: r.hrs || null, wd: r.wd !== false, pk: r.pk !== false, fr: r.fr === true, frWas: r.fr === true || (r.nm === S.nm && !!S.frWas), ag: r.ag || null, seen: r.seen || "", lv: r.lv || null, today: localDay() }); if (r.nm !== nm0) S.gwGame = false; S.gv = r.gv || ""; takeGw(r.gw);
+        const nm0 = S.nm, home0 = S.step === "home", a0 = S.ar, g0 = r.nm === S.nm && r.per === S.per && S.me && S.me.gw; if (g0 && r.me && (!r.me.gw || (r.me.gw.id === g0.id && r.me.gw.r < g0.r))) r.me.gw = g0;   // nor does it take back a right answer
+        if (r.nm !== S.nm) { hush(); S.hallAt = ""; if (S.view === "fair" || S.view === "park") { shutFair(); S.view = "lobby"; } }   // another student signed in from a second tab: no way back to a hall they were never in
+        Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, lb: r.lb || "", uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, ar: typeof r.ar === "string" ? r.ar : "", arc: r.arc !== false, mp: r.mp === true, at: Date.now(), err: "", hrs: r.hrs || null, wd: r.wd !== false, pk: r.pk !== false, fr: r.fr === true, frWas: r.fr === true || (r.nm === S.nm && !!S.frWas), ag: r.ag || null, seen: r.seen || "", lv: r.lv || null, today: localDay() }); if (r.nm !== nm0) S.gwGame = false; S.gv = r.gv || ""; takeGw(r.gw); if (nm0 === r.nm && home0 && S.ar !== a0) newArea();
         hoursTimer(); if (!S.teach && Date.now() - lobAt > 15e3) askLobby();
         dressShut(); fairDoor(); if (!extrasOpen()) pathHours();   // the window just closed, or their teacher closed the Wardrobe
         setStyle(r.style);
@@ -1037,6 +1101,8 @@ async function start() {
             const s = q.get("gamework") || "8.16", l = GW.gamesFor(s), w = { id: "demowork", s, gs: q.get("games") ? q.get("games").split(",") : l.made.concat(l.any), n: +q.get("goal") || 15, lk: !q.has("open"), at: 1 }, r = +q.get("right") || 0;
             if (r) S.me = Object.assign({}, S.me, { gw: { id: w.id, r, n: r + 2, g: "climb", at: 1 } }); if (q.has("at")) setTimeout(() => { takeGw(w); if (S.lob) S.lob.sync(); }, +q.get("at") || 0); else S.gw = GW.cleanWork(w);
         }
+        { const A = { arcade: "arc", park: "pk", fair: "fr", travel: "go", town: "all" }, set = (v) => { const a = A[v] || "", one = /^(arc|pk|fr)$/.test(a); return { ar: a, d: { arc: one ? a === "arc" : true, mp: !one, wd: !one, pk: one ? a === "pk" : true, fr: one ? a === "fr" : true } }; }, a = set(q.get("area")); if (q.has("area")) Object.assign(S, { ar: a.ar }, a.ar && a.ar !== "all" ? Object.assign(a.d, { frWas: true }) : {});
+            if (q.has("then")) setTimeout(() => takeLobby(Object.assign(set(q.get("then")), { lv: S.lv, b: null })), +q.get("in") || 6000); }   // Dec 26: ?demo&area=arcade, park, fair, travel or town: what the teacher picked for the class; &then=fair&in=6000: they pick that one 6 seconds later; &then=home: none of them
         if (q.has("walkoff")) S.mp = false;   // ?demo&walkoff: a teacher who turned My Path off for this period
         if (q.has("arcoff")) S.arc = false;   // ?demo&arcoff: a teacher who turned the Arcade off for this period
         // Dec 17: ?demo&closed (after school hours) and ?demo&noschool (a day off) show the extras locked

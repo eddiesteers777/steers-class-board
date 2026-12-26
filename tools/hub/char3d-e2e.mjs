@@ -13,7 +13,7 @@ const server = http.createServer((q, r) => { const f = path.join(ROOT, decodeURI
 await new Promise((r) => server.listen(0, r));
 
 const S = { base: "http://127.0.0.1:" + server.address().port, close: () => server.close() }, b = await chromium.launch(); const calm = () => { document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = ".hb-sky *{animation:none!important}.hb-rings,.hb-glow{display:none!important}"; document.head.append(s); }); };
-const open = async (mode, o = {}) => { const c = await b.newContext({ viewport: { width: 1000, height: 700 }, ...o }); await c.route(/fonts\.(googleapis|gstatic)/, r => r.abort()); await c.addInitScript(m => { if (m) localStorage.setItem("anchor-3d", m); }, mode); await c.addInitScript(calm); const p = await c.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message)); p.on("console", m => /3D/.test(m.text()) && p.errs.push(m.text())); await p.goto(S.base + "/hub.html?demo"); return p; };
+const open = async (mode, o = {}) => { const c = await b.newContext({ viewport: { width: 1000, height: 700 }, ...o }); await c.route(/fonts\.(googleapis|gstatic)/, r => r.abort()); await c.addInitScript(m => { if (m) localStorage.setItem("anchor-3d", m); }, mode); await c.addInitScript(calm); const p = await c.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message)); p.on("console", m => /3D/.test(m.text()) && p.errs.push(m.text())); await p.goto(S.base + "/hub.html?demo&area=town"); return p; };
 const which = process.argv[2] || "all", T = {
  async force() {
   const p = await open("force"); await p.waitForSelector(".me-hero.b3-on .b3", { timeout: 15000 });

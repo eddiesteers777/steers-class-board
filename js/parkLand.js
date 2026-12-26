@@ -11,7 +11,7 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, place as moved } from "./coastSkin.js?v=9";
 import { kit, into, pic, signArt, marquee, lampPost, bench, flagpole, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, WARM } from "./townKit.js?v=8";
-import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=13";
+import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=15";
 import { ball } from "./parkPlace.js?v=16";
 const { rgb, tint, mul, turned, WORLD, D2R, mixN } = G, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LEAF = rgb("#39532B");
 
@@ -61,14 +61,14 @@ export function gameStand(k, uv, p) {
     const q = kit(), f = flat(), { w, h, y } = STAND, W = w / 2, H = h / 2; for (const s of [1, -1]) { f.beam([s * (W + 6), (y + H) / 2 + 1, -1], WORLD, [4.4, (y + H) / 2 + 1, 4.4], WHITE, 0.8); f.beam([s * (W + 6), 5, -1], WORLD, [8, 6, 10], mul(STONE, 0.94), 1, { low: false }); f.beam([s * (W + 6), y + H + 3.4, -1], WORLD, [6, 1.6, 6], WHITE, 0); }
     f.beam([0, y, -1], WORLD, [W + 2, H + 3, 3], NV, 0.8); f.beam([0, y + H + 2.4, -1], WORLD, [W + 2, 1.8, 4.6], GD, 0); f.beam([0, y - H - 4, -1], WORLD, [W + 2, 1.8, 4.6], GD, 0); q.b.put("paint", f); pic(q.faces, uv["g-" + p.id], [-W, y - H, 2.6], [W, y - H, 2.6], [W, y + H, 2.6], [-W, y + H, 2.6], [0, 0, 1]);
     for (let i = 0; i < 6; i++) q.b.put("lamp", ell([(i - 2.5) * (w / 6.4), y + H + 5.6, -1], [2.4, 2.4, 2.4], WARM, { nu: 8, nv: 6 })); q.shines.push([0, y, 30, 150, mul(WARM, 0.1), 24]);
-    if (["hoop", "hoops", "field", "serve", "fast", "keeper", "bounce", "coach"].includes(p.id)) q.b.put("smooth", ...ball(p.id === "hoops" ? "hoop" : p.id, p.id === "hoop" || p.id === "hoops" || p.id === "fast" ? 11 : 10).map((g) => moved(g, [W - 22, 11.4, 15])));
+    if (["hoop", "hoops", "kick", "field", "serve", "fast", "keeper", "bounce", "coach"].includes(p.id)) q.b.put("smooth", ...ball(p.id === "hoops" ? "hoop" : p.id === "kick" ? "field" : p.id, p.id === "hoop" || p.id === "hoops" || p.id === "fast" ? 11 : 10).map((g) => moved(g, [W - 22, 11.4, 15])));
     else if (p.id === "stripe") for (const [x, z, c] of [[W - 18, 12, "#FF7A3D"], [W - 44, 20, "#FFD23F"]]) q.b.put("smooth", lathe([x, 0, z], [[9.5, 0], [9.5, 1.6], [6.4, 2], [2, 17], [0, 17.4]], rgb(c), { nu: 14 }));
     else if (p.id === "key") { q.b.put("metal", lathe([W - 24, 0, 14], [[8.4, 0.4], [10.4, 19], [11, 19], [11, 20.4], [9.8, 20.4], [9.4, 17]], mul(COOL, 1.2), { nu: 20 })); q.b.put("paint", lathe([W - 24, 0, 14], [[9.5, 17.2], [0, 17.4]], GD, { nu: 20 }), lathe([W - 24, 0, 14], [[9.8, 6], [10.4, 13]], GD, { nu: 20 })); }
     else for (let i = 0; i < 3; i++) { const b = flat(); b.beam([W - 48 + i * 20, 5, 15], WORLD, [7, 5, 7], NV, 1); q.b.put("paint", b); q.b.put("lamp", ell([W - 48 + i * 20, 10, 15], [5, 3.4, 5], rgb("#7CF0A0"), { nu: 12, nv: 6 })); }
     into(k, q, [p.x, 0, p.z], p.yaw);
 }
 export const LAND_STEPS = [
-    (k, uv) => { for (const p of PLAY) gameStand(k, uv, p); },
+    (k, uv) => { for (const p of PLAY) if (p.on !== "arena" && p.on !== "bowl") gameStand(k, uv, p); },   // the arena's own stands on its island, and the stadium's on that one (js/park3d.js)
     (k) => { const q = WALKS[0]; stones(k, q.x0, q.z0, q.x1, q.z1, 0.3, 21); },
     (k) => { const q = WALKS[1]; stones(k, q.x0, q.z0, q.x1, q.z1, 0.25, 22); },
     (k, uv) => {
@@ -86,7 +86,7 @@ export const LAND_STEPS = [
 /* ---------- what grows: palms by the water, round trees where there is room, flowers and shrubs beside the ways ---------- */
 export const plants = (() => {
     const l = [], rnd = dice(77), put = (kind, x, z, h, pad = 16, lean) => { if (!taken(x, z, pad)) l.push([kind, x, z, h, -1.2, lean]); };
-    for (const [x, z, a] of [[1800, -2330, 2], [1420, -2620, 2.8], [1060, -2620, 3], [640, -2610, 3.1], [300, -2640, 3.1], [-300, -2700, 3.2], [-800, -2712, 3.1], [-1320, -2712, 3.4], [-1700, -2560, 3.9], [-1740, -2060, 4.6], [-1744, -1700, 4.7], [-1742, -1320, 4.7], [1812, -1020, 1.6], [1810, -1500, 1.6], [1806, -1960, 1.7], [1790, -620, 1.5], [1786, -260, 1.4]]) put("palm", x + 30 * (rnd() - 0.5), z + 30 * (rnd() - 0.5), 160 + 60 * rnd(), 8, a);
+    for (const [x, z, a] of [[1800, -2330, 2], [1420, -2620, 2.8], [1060, -2620, 3], [640, -2610, 3.1], [300, -2640, 3.1], [-300, -2700, 3.2], [-800, -2712, 3.1], [-1320, -2712, 3.4], [-1700, -2560, 3.9], [-1740, -2060, 4.6], [-1744, -1470, 4.7], [-1742, -1320, 4.7], [1812, -1020, 1.6], [1810, -1500, 1.6], [1806, -1960, 1.7], [1790, -620, 1.5], [1786, -260, 1.4]]) put("palm", x + 30 * (rnd() - 0.5), z + 30 * (rnd() - 0.5), 160 + 60 * rnd(), 8, a);
     for (const [k, x, z, h] of [["tree", -1690, -2300, 120], ["pine", -1650, -1190, 112], ["tree", -1700, -880, 124], ["pine", -1712, -1040, 108], ["tree", -240, -2250, 118], ["tree", -1330, -2250, 122], ["pine", -90, -2220, 104], ["pine", 1010, -2300, 112], ["tree", 1080, -2430, 124], ["tree", 1050, -1330, 104], ["tree", 1420, -2320, 118], ["pine", 1240, -2360, 106], ["tree", 1640, -960, 112], ["pine", 1500, -1060, 104]]) put(k, x, z, h, 30);
     for (let i = 0; i < 9; i++) for (const s of [1, -1]) put(i % 3 === 1 ? "bush" : "flowers", GATE.x + s * (120 + i * 30), -1132 + 4 * rnd(), i % 3 === 1 ? 13 : 16, 1);
     for (let i = 0; i < 12; i++) put(i % 3 ? "flowers" : "bush", 8 + 6 * rnd(), -1200 - i * 104 - 30 * rnd(), 14 + 4 * rnd(), 0);

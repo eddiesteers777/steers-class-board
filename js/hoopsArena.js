@@ -4,16 +4,17 @@
    numbers while it loads (js/hoopsArenaShape.js the shapes and their light, js/hoopsArenaArt.js the pictures): no files to download, and no lights or shadows to work out while you play.
 
    makeArena(T, { ren, level, rest, home, away, calm }) -> { group, update(t, dt, { hype, cam }), screen(fn), ribbon(text, color), net(side, kind), board(side, on), colors({ home, away }), spot(name), walls, probe, mirror, info(), end() }
-   level   0 all of it, 1 fewer light beams and no true reflections, 2 half the far crowd, smaller pictures, no beams.  calm: hardly anything moves.
+   level   0 all of it, 1 fewer light beams and no true reflections, 2 half the far crowd, smaller pictures, no beams, and a floor whose shine is only a soft glow.  calm: hardly anything moves.
+   plain(k)  while it runs, for a device that turned out slow: 0 as built, 1 no beams and half the floor's shine, 2 none of it.
    mirror  (level 0 only) { draw(scene, cam) }: call it right before you draw the scene, and the floor shows the players too. Skip it and the floor still shines (screens, lamps and ribbon are worked out in its shader).
    When the camera is behind the front wall, whatever stands between it and the court is left out (the shaders' cut), and the goal it looks past goes away, all but the edge of its glass and its ring.
 ========================================== */
 import * as M from "./vendor/three.more.min.js?v=1";
-import { COURT as C } from "./hoopsCourt.js?v=1";
+import { COURT as C } from "./hoopsCourt.js?v=2";
 import * as G from "./shape3d.js?v=2";
 import { sheet } from "./hallKit.js?v=5";
-import * as Art from "./hoopsArenaArt.js?v=1";
-import * as Sh from "./hoopsArenaShape.js?v=1";
+import * as Art from "./hoopsArenaArt.js?v=2";
+import * as Sh from "./hoopsArenaShape.js?v=2";
 const F = (v) => Number(v).toFixed(4), lin = (h) => G.rgb(h);
 
 /* ---------- the shaders ---------- */
@@ -56,9 +57,14 @@ vec3 paint=T1*mix(.62,1.,grain*1.25-.25);vec3 al=mix(vec3(.020,.026,.045),W,inB)
 lit=m.b*1.518;vec3 L=vec3(1.05,1.,.95)*lit*lit*1.16+vec3(.012,.022,.045)+led*.05*(1.-inB)+led*.035*(1.-smoothstep(0.,260.,min(${F(C.apron.x)}-abs(p.x),${F(C.apron.z)}-abs(p.y))));o=al*L;
 /* the shine: every board tips the light its own way a little, so what is mirrored comes out in broken strips */
 float nv=max(0.,v.y),fr=mix(.085,.78,pow(1.-nv,3.3));gl=mix(.42,1.,inB);float bd=floor(p.x/3.3684);vec2 j=(fract(sin(vec2(bd,bd+7.)*vec2(12.98,78.2))*43758.5)-.5);vec3 n=normalize(vec3(j.x*.010+(grain-.6)*.004,1.,j.y*.010+sin(p.y*.021+j.x*20.)*.003));vec3 r=reflect(-v,n);r.y=max(r.y,.004);
-vec3 R=screenIn(w,r)*1.25+standsIn(w,r);float tl=${F(Art.RIG.y)}/r.y;vec2 lp=(p+r.xz*tl)/vec2(${F(Art.RIG.x)},${F(Art.RIG.z)});float la=textureLod(lamps,lp*vec2(.5,-.5)+.5,clamp(tl/800.,1.2,3.2)).r*step(max(abs(lp.x),abs(lp.y)),1.);R+=vec3(1.,.98,.94)*la*la*4.;
-o+=R*fr*gl;
+
+#ifdef LITE
+vec3 R=led*.10+vec3(.05,.055,.07)*smoothstep(.9,.1,nv);o+=R*fr*gl;
+#else
+if(lvl>2.5){o+=(led*.10+vec3(.05,.055,.07)*smoothstep(.9,.1,nv))*fr*gl;}else{vec3 R=screenIn(w,r)*1.25+standsIn(w,r);float tl=${F(Art.RIG.y)}/r.y;vec2 lp=(p+r.xz*tl)/vec2(${F(Art.RIG.x)},${F(Art.RIG.z)});float la=textureLod(lamps,lp*vec2(.5,-.5)+.5,clamp(tl/800.,1.2,3.2)).r*step(max(abs(lp.x),abs(lp.y)),1.);R+=vec3(1.,.98,.94)*la*la*4.;
+o+=R*fr*gl;}
 if(has>.5){vec2 s=sp.xy/sp.w*.5+.5;float px=.0016+.010*(1.-nv);vec4 q=texture2D(twin,s+vec2(j.x*.002,0.))*.36+texture2D(twin,s+vec2(j.x*.003,-px))*.28+texture2D(twin,s+vec2(j.y*.003,px))*.2+texture2D(twin,s+vec2(0.,-px*2.4))*.16;o=mix(o,q.rgb/max(q.a,.02)*.9,q.a*clamp(fr*2.1+.10,0.,.62)*gl);}
+#endif
 o+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)*.0025;gl_FragColor=seen(o,1.);}`;
 const FLOOR_V = `varying vec3 w;varying vec4 sp;uniform mat4 seeT;void main(){w=(modelMatrix*vec4(position,1.)).xyz;sp=seeT*vec4(w,1.);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
 
@@ -131,7 +137,7 @@ export async function makeArena(T, { ren, level = 1, rest = async () => {}, home
 
     /* the floor */
     const X = Sh.HX + 2, Z = Sh.HZ, W = Sh.TUN.w, FU = { m4: { value: mapT }, wood: { value: woodT }, decal: { value: decalT }, lamps: { value: lampT }, pic: { value: picT }, twin: { value: null }, has: { value: 0 }, lvl: { value: level }, seeT: { value: new T.Matrix4() } };
-    const floor = mesh(geo({ position: [new Float32Array([-X, 0, -Z, X, 0, -Z, X, 0, Z, -X, 0, Z, -W, 0, Z, W, 0, Z, W, 0, Sh.TUN.end, -W, 0, Sh.TUN.end]), 3] }, new Uint16Array([0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6])), mat({ vertexShader: FLOOR_V, fragmentShader: FLOOR_F }, FU), "floor");
+    const floor = mesh(geo({ position: [new Float32Array([-X, 0, -Z, X, 0, -Z, X, 0, Z, -X, 0, Z, -W, 0, Z, W, 0, Z, W, 0, Sh.TUN.end, -W, 0, Sh.TUN.end]), 3] }, new Uint16Array([0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6])), mat({ vertexShader: FLOOR_V, fragmentShader: (low ? "#define LITE\n" : "") + FLOOR_F }, FU), "floor");
 
     /* the crowd: about 85 of 100 seats taken, in clumps, more of the home side's color low down */
     const CM = mat({ vertexShader: CROWD_V, fragmentShader: CROWD_F }, { map: { value: crowdT } }), by = [[], [], [], []], phones = []; let people = 0;
@@ -175,13 +181,15 @@ export async function makeArena(T, { ren, level = 1, rest = async () => {}, home
         if (level < 2) for (let i = 0; i < (level ? 6 : 12); i++) { const s = i % 2 ? 1 : -1, z = -900 + Math.floor(i / 2) * (level ? 900 : 360); quad([s * 520, 1055, z], 0, (i * 0.37) % 1, [s * 60, 120, z * 0.7]); }
         for (const [x, y, z, s] of Sh.LAMPS) quad([x, y - 4, z], 1, s); for (const o of phones) quad(o, 2, r());
         const m = mesh(geo({ position: [new Float32Array(p), 3], a4: [new Float32Array(a), 4], to: [new Float32Array(to), 3] }, new Uint16Array(ix)), mat({ vertexShader: GLOW_V, fragmentShader: GLOW_F, transparent: true, depthWrite: false, blending: T.AdditiveBlending }, { beams: { value: 1 } }), "glow"); m.frustumCulled = false; m.renderOrder = 5; }
+    const air = meshes[meshes.length - 1];
     group.traverse((x) => { if (x.isMesh) x.matrixAutoUpdate = false; }); group.updateMatrixWorld(true); await rest();
 
     /* what the floor mirrors at level 0: the scene without the building, from under the floor */
     let mirror = null, twin = null;
     if (level === 0) {
         const eye = new T.PerspectiveCamera(), hide = meshes.filter((m) => !/^(goal|ring|folk|courtside)/.test(m.name)), size = new M.Vector2(), pv = new T.Matrix4(), flip = new T.Matrix4().makeScale(1, -1, 1); eye.matrixAutoUpdate = false; twin = keep(new M.WebGLRenderTarget(512, 288, { samples: 0 })); FU.twin.value = twin.texture; const clear = new T.Color();
-        mirror = { draw(scene, cam) {
+        const under = (fn) => { const was = ren.getRenderTarget(), seen = hide.map((m) => m.visible); hide.forEach((m) => (m.visible = false)); ren.setRenderTarget(twin); try { return fn(); } finally { ren.setRenderTarget(was); hide.forEach((m, i) => (m.visible = seen[i])); } };
+        mirror = { ready: (scene, cam) => under(() => ren.compileAsync(scene, cam)), draw(scene, cam) {
             ren.getDrawingBufferSize(size); const w = Math.max(64, Math.round(size.x / 2.5)), h = Math.max(64, Math.round(size.y / 2.5)); if (twin.width !== w || twin.height !== h) twin.setSize(w, h);
             /* the camera turned over in the floor, and its picture turned over with it, so the triangles still face the right way */
             cam.updateMatrixWorld(); eye.matrixWorld.copy(flip).multiply(cam.matrixWorld).multiply(flip); eye.matrixWorldInverse.copy(eye.matrixWorld).invert(); eye.projectionMatrix.copy(cam.projectionMatrix); eye.projectionMatrixInverse.copy(cam.projectionMatrixInverse); eye.matrixWorldAutoUpdate = false; pv.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse); FU.seeT.value.copy(pv);
@@ -204,6 +212,7 @@ export async function makeArena(T, { ren, level = 1, rest = async () => {}, home
         screen(fn) { const g = picC.getContext("2d"); g.save(); fn(g, picC.width, picC.height); g.restore(); picT.needsUpdate = true; },
         ribbon(text, color = "#7FAEDD") { Art.ribbon(ribC, text, color); ribT.needsUpdate = true; const c = lin(color); U.led.value.set(...G.lerp(c, [0.8, 0.9, 1], 0.18)); },
         net(side, kind) { const g = goals[side < 0 ? 0 : 1], u = g.u; u.since.value = 0; u.kind.value = kind === "swish" ? 1 : kind === "hang" ? 3 : 2; if (kind === "hang") g.hold = 0.55; else if (kind === "rim") g.dv += 0.9; },
+        plain(k) { FU.lvl.value = k > 1 ? 3 : k ? 2 : level; air.visible = !k; },
         board(side, on) { goals[side < 0 ? 0 : 1].u.on.value = on ? 1 : 0; },
         colors({ home: h, away: a } = {}) { if (h) U.team.value[0].set(...lin(h)); if (a) U.team.value[1].set(...lin(a)); },
         info: () => ({ tris: Math.round(meshes.reduce((s, m) => s + m.userData.tris, 0)), calls: meshes.length, people, mb: +((bytes + (twin ? twin.width * twin.height * 8 : 0)) / 1048576).toFixed(1) }),

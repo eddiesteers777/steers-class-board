@@ -15,9 +15,9 @@ import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ground, bag, place } from "./coastSkin.js?v=9";
 import { boulder } from "./coastTower.js?v=11";
 import { lean, HALF, HIGH } from "./hallDoors.js?v=12";
-import { SQUARE, PAVED, PROMENADE, DOCK, ISLE, YARD, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX, BOWED, SIDE, FRONT, landD, townD, heightAt, outside, ZIPLINE, ZIPROUND, ZIPHEDGE, zipTakes } from "./townMap.js?v=16";
-import { LANES, WALKS, LOOKOUT, PLOTS, inPark, parkGround, taken } from "./parkMap.js?v=13";
-import { lanes, laneArt } from "./parkLand.js?v=15";
+import { SQUARE, PAVED, PROMENADE, DOCK, ISLE, YARD, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX, BOWED, SIDE, FRONT, landD, townD, heightAt, outside, ZIPLINE, ZIPROUND, ZIPHEDGE, zipTakes } from "./townMap.js?v=18";
+import { LANES, WALKS, LOOKOUT, PLOTS, ARENA, BOWL, LANDING, isleD, bowlD, inPark, parkGround, taken } from "./parkMap.js?v=15";
+import { lanes, laneArt } from "./parkLand.js?v=17";
 import { kit, pic, signArt, lampPost, bench, bunting, bulbs, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, POST, FT } from "./townKit.js?v=8";
 const { rgb, tint, light, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G;
 let zipped = false;   // does the zip line's station stand here? (townSquare sets it)
@@ -57,15 +57,18 @@ export function art(names, { sea = true, zip = false } = {}) {
 export function mapArt(names, { sea = true, here = MAPPOST } = {}) {
     const uv = { title: signArt(names, 420, 74, "Town map", { glow: null, ink: "#F2B33D", size: 0.74 }) };
     uv.map = names.put(480, 486, (g, w, h) => {
-        const x0 = -2230, x1 = 2010, k = w / (x1 - x0), z0 = -2870, X = (x) => (x - x0) * k, Y = (z) => (z - z0) * k, box = (b, c, r = 3, line = 2) => { g.fillStyle = c; g.beginPath(); g.roundRect(X(b.x0), Y(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k, r); g.fill(); g.strokeStyle = "#FFF6DF"; g.lineWidth = line; g.stroke(); };
+        const x0 = -2570, x1 = 2490, k = w / (x1 - x0), z0 = -3180, X = (x) => (x - x0) * k, Y = (z) => (z - z0) * k, box = (b, c, r = 3, line = 2) => { g.fillStyle = c; g.beginPath(); g.roundRect(X(b.x0), Y(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k, r); g.fill(); g.strokeStyle = "#FFF6DF"; g.lineWidth = line; g.stroke(); };
         g.fillStyle = "#2B6E9C"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 2; for (let i = 0; i < 14; i++) { const y = 14 + i * 36; for (let j = 0; j < 6; j++) { const x = 14 + j * 92 + (i % 2) * 46; g.beginPath(); g.arc(x, y, 7, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke(); } }
         const land = (d) => { g.beginPath(); for (let i = 0; i <= 156; i++) { const [x, z] = coast(i / 156, d); g.lineTo(X(x), Y(z)); } g.closePath(); g.fill(); }; g.fillStyle = "#E9CF9C"; land(0); g.fillStyle = "#7FB26B"; land(-90);
+        /* the arena's island and the stadium's, each cut off by the edge of the map, and the bridges to them */
+        for (const [I, dist] of [[ARENA.isle, isleD], [BOWL.isle, bowlD]]) for (const [c, d] of [["#E9CF9C", 0], ["#7FB26B", -90]]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i <= 60; i++) { const a = (i * TAU) / 60, sx = Math.sin(a), sz = Math.cos(a); let lo = 0, hi = 1700; for (let j = 0; j < 14; j++) { const m = (lo + hi) / 2; if (dist(I.x + sx * m, I.z + sz * m) < d) lo = m; else hi = m; } g.lineTo(X(I.x + sx * lo), Y(I.z + sz * lo)); } g.fill(); }
         g.fillStyle = g.strokeStyle = "#E8E2D2"; g.lineCap = "round"; for (const q of WALKS) g.fillRect(X(q.x0), Y(q.z0), (q.x1 - q.x0) * k, (q.z1 - q.z0) * k); for (const l of LANES) g.fillRect(X(l.x - l.w), Y(l.z0), l.w * 2 * k, (l.z1 - l.z0) * k); for (const q of PAVED.ways) { g.lineWidth = q.w * 2 * k; g.beginPath(); g.moveTo(X(q.a[0]), Y(q.a[1])); g.lineTo(X(q.b[0]), Y(q.b[1])); g.stroke(); } for (const q of [P, ...PAVED.rounds, PAVED.apron, LOOKOUT]) { g.beginPath(); g.arc(X(q.x), Y(q.z), q.r * k, 0, TAU); g.fill(); } g.fillRect(X(WALK.x0), Y(WALK.z0), (WALK.x1 - WALK.x0) * k, (WALK.z1 - WALK.z0) * k);
-        g.fillStyle = "#8A6A48"; if (sea) g.fillRect(X(-DOCK.w), Y(DOCK.z0), DOCK.w * 2 * k, (DOCK.z1 - DOCK.z0) * k);
+        g.fillStyle = "#8A6A48"; g.fillRect(X(ARENA.span.x0), Y(ARENA.span.z - 62), (x1 - ARENA.span.x0) * k, 124 * k); g.fillStyle = "#E8E2D2"; g.fillRect(X(LANDING.x0), Y(LANDING.z - LANDING.w), (LANDING.x1 - LANDING.x0) * k, LANDING.w * 2 * k); g.fillStyle = "#3E9A3C"; g.fillRect(X(BOWL.span.x0), Y(BOWL.span.z - 62), (BOWL.span.x1 - BOWL.span.x0) * k, 124 * k); g.fillStyle = "#8A6A48"; if (sea) g.fillRect(X(-DOCK.w), Y(DOCK.z0), DOCK.w * 2 * k, (DOCK.z1 - DOCK.z0) * k);
         for (const q of PLOTS) box(q, { soccer: "#4E8E3C", hoops: "#C9682E", volley: "#E8C67A", tennis: "#C06A3E", baseball: "#5E9C48", track: "#B4503C" }[q.id], 2, 1.5);
         box({ ...BAYBOX, z1: ARCADEBOX.z0 + 20 }, "#2F5CA8"); box(ARCADEBOX, "#2F5CA8"); box(WARDBOX, "#7B5BD0"); g.fillStyle = "#081B45"; g.strokeStyle = "#FFF6DF"; g.lineWidth = 2; g.beginPath(); g.roundRect(X(LOBBYBOX.x0), Y(LOBBYBOX.z0), (LOBBYBOX.x1 - LOBBYBOX.x0) * k, (LOBBYBOX.z1 - LOBBYBOX.z0) * k, 3); g.fill(); g.stroke(); g.beginPath(); g.arc(X(BOWED.x), Y(BOWED.z), BOWED.r * k, 0, TAU); g.fill();
         g.textAlign = "center"; g.textBaseline = "middle"; const say = (t, x, z, s = 21, c = "#FFFFFF") => { g.font = "800 " + s + "px " + FT; g.lineJoin = "round"; g.strokeStyle = "rgba(8,27,69,.85)"; g.lineWidth = 5; g.strokeText(t, X(x), Y(z)); g.fillStyle = c; g.fillText(t, X(x), Y(z)); };
         say("Arcade", (ARCADEBOX.x0 + ARCADEBOX.x1) / 2, 190, 34); say("Wardrobe", 1080, 200, 24); say("Main", 0, -620, 28); say("Lobby", 0, -380, 28); if (sea) say("Ferry", 360, 1080, 27); for (const [id, t, s] of [["soccer", "Soccer", 32], ["hoops", "Hoops", 25], ["volley", "Volley", 19], ["tennis", "Tennis", 25], ["baseball", "Baseball", 25], ["track", "Track", 25]]) { const q = PLOTS.find((p) => p.id === id); say(t, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, s); }
+        g.textAlign = "right"; say("Arena", x1 - 60, -1330, 21, "#FFE08A"); g.textAlign = "left"; say("Stadium", x0 + 40, -1390, 21, "#FFE08A"); g.textAlign = "center";
         { const x = X(here.x), y = Y(here.z); g.fillStyle = "#E2432F"; g.strokeStyle = "#FFFFFF"; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y - 13, 9, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(x, y + 4); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(x, y - 13, 3.4, 0, TAU); g.fill(); say("You are here", clamp(here.x, -900, 900), here.z + (here.z > 0 ? 250 : -230), 24, "#FFE08A"); }
     });
     return uv;

@@ -18,7 +18,7 @@ async function open(viewport) {
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" })); page.on("pageerror", (e) => errs.push(e.message));
     // a set seed, and the question on screen worked out the same way the page does
     await page.addInitScript(() => { let s = 11; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; });
-    await page.goto(BASE + "/hub.html?demo&view=arcade"); await page.waitForSelector(".cl-cab"); return { ctx, page };
+    await page.goto(BASE + "/hub.html?demo&area=town&view=arcade"); await page.waitForSelector(".cl-cab"); return { ctx, page };
 }
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png") }); };
 /** Every number, choice and step on screen comes from a template: find the answer by building on the page's own rules. */

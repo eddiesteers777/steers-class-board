@@ -25,12 +25,12 @@ import * as G from "./shape3d.js?v=2";
 import { sheet, halos } from "./hallKit.js?v=5";
 import { makeLight, heaven3, AIR, SUNNY, LAMPS } from "./coastLight.js?v=7";
 import { skins, bag, place } from "./coastSkin.js?v=9";
-import { makeSea } from "./seaWater.js?v=3";
+import { makeSea } from "./seaWater.js?v=4";
 import { createPlants } from "./outsidePlants.js?v=4";
-import { skyline } from "./rideFar.js?v=16";
+import { skyline } from "./rideFar.js?v=19";
 import { kartFar } from "./kartFar.js?v=1";
 import { tower } from "./coastTower.js?v=11";
-import { LIGHT } from "./townMap.js?v=16";
+import { LIGHT } from "./townMap.js?v=18";
 import { WARM, CEDAR } from "./townKit.js?v=8";
 import { onPier, WHEEL, CAROUSEL } from "./fairPlan.js?v=1";
 import * as Far from "./fairFar.js?v=6";
@@ -41,7 +41,7 @@ import * as gate from "./fairGate.js?v=6";
 import * as midway from "./fairMidway.js?v=6";
 import * as rides from "./fairRides.js?v=6";
 import * as wheel from "./fairWheel.js?v=6";
-import * as kart from "./fairKart.js?v=9";
+import * as kart from "./fairKart.js?v=11";
 import * as putt from "./fairPutt.js?v=7";
 import * as zip from "./fairZip.js?v=6";
 const { rgb, dark, mul, unit, turned, WORLD, TAU, clamp } = G;
@@ -112,7 +112,7 @@ export async function openFairWorld(T, o) {
         const sea = await makeSea(T, A, { y: SEA, rest, shapes: wet, calm, tier: rank, air: { AIR, SUNNY }, close: [-260, 1000, 460, 1760], deck: dark(CEDAR, 0.8), sand: rgb("#C9AE84"), leaf: rgb("#3C5A2A"), towers: [], blocks: [] }); world.add(sea.x); ends.push(sea.end); sea.tier(rank); wet.length = 0; await breathe();
         const away = []; { const F = turned(WORLD, [0, -Far.AT.yaw, 0]), [tx, tz] = Far.fromTown(0, 0), was = G.detail([0.6, 0.45, 0.3][rank]); let far; try { far = skyline(); } finally { G.detail(was); } await breathe(); const b = bag(), put = async (q, at, name) => { for (const [n, m] of [["solid", S.solid], ["lamp", S.lamp]]) { const c = cell(q.by[n].map((g) => place(g, at, F)), m, { name: name + " " + n, far: true, grow: 0 }); if (c) away.push(c.x); await breathe(); } };
             await put(far.b, [tx, 0, tz], "town"); far.shines.forEach(([x0, y, z0, s, v, off]) => { const [x, z] = Far.fromTown(x0, z0); shines.push([x, y, z, s, v, off]); });
-            const [lx, lz] = Far.fromTown(LIGHT.x, LIGHT.z), was2 = G.detail(0.3); try { const more = bag(); tower(b, [{ yaw: 0, tint: "#F2B33D", lit: 1 }], { u0: 0, u1: 0.001, v0: 0, v1: 0.001 }, more); b.add(more); } finally { G.detail(was2); } await breathe(); await put(b, [lx, 0, lz], "lighthouse"); { const land = bag(); kartFar(land, rank); await breathe(); for (const m of ["solid"]) { const c = cell(land.by[m], S[m], { name: "kart country", far: true, grow: 0 }); if (c) away.push(c.x); } await breathe(); } shines.push([lx, 679, lz, 520, mul(WARM, 0.5), 0]); }
+            const [lx, lz] = Far.fromTown(LIGHT.x, LIGHT.z), was2 = G.detail(0.3); try { const more = bag(); tower(b, [{ yaw: 0, tint: "#F2B33D", lit: 1 }], { u0: 0, u1: 0.001, v0: 0, v1: 0.001 }, more); b.add(more); } finally { G.detail(was2); } await breathe(); await put(b, [lx, 0, lz], "lighthouse"); { const land = bag(); kartFar(land, rank); await breathe(); const c = cell(land.by.solid, S.solid, { name: "kart country", far: true, grow: 0 }); if (c) away.push(c.x); await breathe(); } shines.push([lx, 679, lz, 520, mul(WARM, 0.5), 0]); }
 
         /* ---------- what grows (js/outsidePlants.js): the grass, the plants close by with all their leaves, and those further off with fewer ---------- */
         const part = (x, z) => (((x * 0.317 + z * 0.771) % 1) + 1) % 1, spots = plantsAt.map(([k, x, z, h, y = 0, lean]) => ({ kind: KIND[k] || k, x, y: y || land.floorAt(x, z), z, h: h * (TALL[k] || 1), turn: lean == null ? part(x, z) * TAU : lean, hue: part(z, x), door: false })), E = { x: 0, z: 0 };
