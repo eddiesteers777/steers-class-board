@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — where Harbor Hoops is seen from (Dec 26 2026). Numbers only, so the stadium (js/hoopsScene.js) and the simple view (js/hoopsFlat.js) look from the same place, and one can take over from the
+   Anchor Board — where Harbor Hoops is seen from (Dec 26 2026). Numbers only, so the stadium (js/hoopsScene.js) the light view (js/hoopsSoft.js) and the plain one (js/hoopsFlat.js) look from the same place, and one can take over from the
    other in the middle of a play.
    makeLens({ calm }) -> { aim(G, dt, view, W, H) -> { eye, at, fov }, hit(n) a shake, cut() go there at once, copy(lens) start where another one is, dir }     view: see js/hoopsScene.js
 ========================================== */

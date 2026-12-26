@@ -1,6 +1,6 @@
 /* ==========================================
    Anchor Board — Harbor Hoops without the graphics chip (Dec 26 2026, after Eddie's laptop said "The picture stopped"): the same game, players and camera, drawn with plain 2D lines and shapes, so it plays
-   where a browser has no 3D, has it turned off, or takes it away in the middle of a game. js/hoopsPlay.js picks between this and js/hoopsScene.js; both answer to the same calls, and this one is ready at once.
+   where a browser has no 3D, has it turned off, or takes it away in the middle of a game. Since the light view (js/hoopsSoft.js) this is the last resort only: when that one's pictures can't be had, or a computer is too slow for it. All three answer to the same calls.
 
    openFlat(canvas, { calm, home, away, w, h }) -> S     S.kind "flat", and the rest as in js/hoopsScene.js: cast, draw, size, project, follow, keep, hit, cut, dir, arena { screen, ribbon, net, board }, end
 ========================================== */
