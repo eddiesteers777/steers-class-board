@@ -5,7 +5,7 @@
      paintLand(rest, seen)    -> a promise of the painting, W x H pixels, made once and kept. rest(): called between rows so nothing waits on it; seen(canvas, share): after each strip, for showing it being painted
      drawRoads(g, scale, o)   the roads over it, in lines that stay sharp at any size: o { only, light (0 to 1: how far along each is drawn) }
      loopPath(id, w, h, pad)  -> { d, start: [x, y, turn] }: a loop as an SVG line that fits a box, north up
-     makeMini(canvas) -> { size(px), mode(h), draw(h, now) -> true when it drew, aim(place), end() }      h: what a mode's hud() gives (h.dots, h.mode)
+     makeMini(canvas) -> { size(px), show(road id, or "" for free drive), draw(h, now), aim(place), end() }      h: what a mode's hud() gives (h.mode, h.dots, h.marks)
    The small map, two ways on purpose. In free drive it turns with the driver and shows the 40 seconds of land round them: the only question then is "left or right at the next fork?", and a map that turns answers it
    without thinking. In a race it holds still, north up, with the whole loop on it: the way round is known, the question is where everybody is, and it is the same shape the student picked on the Race screen.
    It is drawn at most 15 times a second (EVERY): one picture copied and a few dots.

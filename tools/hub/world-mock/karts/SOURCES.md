@@ -16,6 +16,11 @@ Read by the research helpers on Dec 26, 2026. **Ideas and numbers only** unless 
 - Game AI Pro, chapter 42, "A Rubber-Banding System for Gameplay and Race Management": https://www.gameaipro.com/GameAIPro/GameAIPro_Chapter42_A_Rubber-Banding_System_for_Gameplay_and_Race_Management.pdf (change skill before speed; keep any help small and out of sight)
 - "The Pure Advantage: Advanced Racing Game AI": https://www.gamedeveloper.com/design/the-pure-advantage-advanced-racing-game-ai
 
+## Sound (js/kartSound.js, js/kartSoundBake.js, js/kartMusic.js)
+- mrdoob/Starter-Kit-Racing (MIT; Kenney 2023, mrdoob 2026), its engine, impact and audio files: read for ideas only (three pretend gears with the pull cut for a moment at each change, a few soft pops when the gas is let go). No code copied: the engine, the hits and everything else here are our own.
+- Kevin Karplus and Alex Strong, "Digital Synthesis of Plucked-String and Drum Timbres", Computer Music Journal, 1983 (how the guitar's strings are made: a published method)
+- The tunes were written for this game, note by note, in js/kartMusic.js. Nothing is recorded or sampled.
+
 ## Looked at, not used (their license doesn't allow copying, or there is none)
 - SuperTuxKart (GPL): https://github.com/supertuxkart/stk-code
 - geoffmyers/engine-sound-lab (GPL): https://github.com/geoffmyers/engine-sound-lab

@@ -15,14 +15,15 @@ import { LAND, open } from "./kartMap.js?v=1";
 import { dress, AREAS } from "./kartThings.js?v=1";
 import { makeLand } from "./kartLand3d.js?v=1";
 import { makeTrees } from "./kartTrees3d.js?v=1";
-const { unit, mul, clamp } = G, FINE = [0.7, 0.5, 0.36], STEPS = [[900, 2600, 6500], [700, 2000, 5000], [450, 1400, 3600]];
+const { mul, clamp } = G, FINE = [0.7, 0.5, 0.36], STEPS = [[900, 2600, 6500], [700, 2000, 5000], [450, 1400, 3600]];
 export const MOST = [260e3, 160e3, 90e3], BOX = [[-LAND.hx, -120, -LAND.hz], [LAND.hx, 2700, LAND.hz + 1800]];
 export async function openKartWorld(T, o) {
     const scene = new T.Scene(), group = new T.Group(), ends = [], calm = !!o.calm; scene.add(group); let dead = false, rank = o.rank || 0, last = performance.now(); const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); };
     const rest = async () => { await o.rest(); last = performance.now(); }, breathe = () => (performance.now() - last > 14 ? rest() : null);
     try {
         const world = open(); await rest(); const dressed = dress(world); await rest();
-        const A = await makeLight(T, M, 0.82, { flat: true, box: BOX, ao: rank ? 1024 : 2048 }); ends.push(() => A.end()); A.lvl.value = rank; A.haze.value = 17000; A.sunD.value.set(...unit([0.56, 0.42, 0.7])); await rest(); const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
+        const A = await makeLight(T, M, 0.82, { sun: [0.56, 0.42, 0.7], box: BOX, ao: rank ? 1024 : 2048, off: rank > 1 ? 7 : 4, own: true }); ends.push(() => A.end()); A.lvl.value = rank; A.haze.value = 17000;   // its shadows fall the way its sun shines; one dot of them is 8 units wide here (16 at Low), so they start that much further off
+        await rest(); const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         const made = (f) => { const was = G.detail(FINE[rank]); try { return f(); } finally { G.detail(was); } }, slowly = async (gen) => { for (;;) { const q = made(() => gen.next()); if (q.done) return q.value || []; await breathe(); } };
         const land = await makeLand(T, M, { A, S, world, rank, calm, rest: breathe }); group.add(land.group); ends.push(land.end); await rest();
         // the signs: one sheet
@@ -32,15 +33,17 @@ export async function openKartWorld(T, o) {
         const inCells = async (list, m, most, wide, name) => { let l = []; for (const g of list) { l.push(...chop(g, 900)); await breathe(); } for (const p of cells(l, most, wide)) { cell(p, m, name); await breathe(); } };
         await inCells(of((k) => k.b.by.solid), S.solid, [46000, 36000, 26000][rank], 3400, "solid"); await inCells(of((k) => k.b.by.lamp), S.lamp, 9000, 6000, "lamp"); await inCells(of((k) => k.flags), S.flag, 9000, 6000, "cloth"); await inCells(of((k) => k.faces), matS, 9000, 9000, "signs");
         const trees = await makeTrees(T, M, { A, S, world, dressed, rank, calm, rest }); group.add(trees.group); ends.push(trees.end); await rest();
-        const sky = heaven3(T, A); scene.add(sky.x); ends.push(sky.end); const shines = of((k) => k.shines), shine = halos(Math.max(1, shines.length)); scene.add(shine.x); ends.push(shine.end);
+        const sky = heaven3(T, A); sky.x.renderOrder = 9; scene.add(sky.x); ends.push(sky.end); const shines = [...of((k) => k.shines), ...(land.shines || [])], shine = halos(Math.max(1, shines.length)); scene.add(shine.x); ends.push(shine.end);
         const glow = (x, y, z) => { shines.forEach(([a, b, c, s, v, off = 0], i) => { const d = Math.hypot(a - x, b - y, c - z) || 1, k = clamp((d - 30) / (s * 1.5), 0.1, 1), q = Math.min(off, d * 0.5) / d; shine.put(i, a + (x - a) * q, b + (y - b) * q, c + (z - c) * q, s * (0.35 + 0.65 * k), k < 1 ? mul(v, k) : v); }); shine.done(); };
-        const seas = land.group.children.filter((x) => x.name === "sea"); group.updateMatrixWorld(true); await A.bake(o.ren, scene, group, [sky.x, shine.x, ...seas], rest);
+        const seas = land.group.children.filter((x) => x.name === "sea"); group.updateMatrixWorld(true); A.lvl.value = rank > 1 ? 2 : 0; await A.bake(o.ren, scene, group, [sky.x, shine.x, ...seas], rest); A.lvl.value = rank;   // Medium gets the fine shadow picture too: 24 MB more on the card
+        // what turns, flies or floats: an area's makeMoving(). Put in after the shadows are made, so it leaves none standing still
+        const moving = []; for (const a of Object.values(AREAS)) if (a.makeMoving) { const m = made(() => a.makeMoving(T, S, { rank, world })); group.add(m.group); moving.push(m); await breathe(); }
         let live = false; const V = new T.Matrix4(), W = new Float32Array(24);
         scene.onBeforeRender = (r, s, cam) => {   // only what is in view, each cell as plain as its distance allows
             if (!live || dead) return; const e = V.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements, D = STEPS[rank], p = cam.position; for (let k = 0; k < 6; k++) { const q = k >> 1, m = k & 1 ? -1 : 1; for (let c = 0; c < 4; c++) W[k * 4 + c] = e[c * 4 + 3] + m * e[c * 4 + q]; }
             for (const c of all) { const b = c.box, d = Math.hypot(Math.max(0, b[0] - p.x, p.x - b[3]), Math.max(0, b[1] - p.y, p.y - b[4]), Math.max(0, b[2] - p.z, p.z - b[5])); let l = c.lv; while (l < 3 && d > D[l] * 1.05) l++; while (l > 0 && d < D[l - 1] * 0.95) l--; if (l !== c.lv) { c.lv = l; c.x.geometry.setDrawRange(...c.runs[l]); } let ok = c.runs[l][1] > 0; for (let k = 0; ok && k < 24; k += 4) if (W[k] * b[W[k] > 0 ? 3 : 0] + W[k + 1] * b[W[k + 1] > 0 ? 4 : 1] + W[k + 2] * b[W[k + 2] > 0 ? 5 : 2] + W[k + 3] < 0) ok = false; c.x.visible = ok; }
         }; ends.push(() => { scene.onBeforeRender = () => {}; });
-        function tick(dt, t, P) { const y = calm ? 0 : t; glow(P.x, P.y, P.z); land.tick(dt, y, P); trees.tick(dt, y, P); S.flag.uniforms.wt.value = calm ? 1.7 : y; }
+        function tick(dt, t, P) { const y = calm ? 0 : t; glow(P.x, P.y, P.z); land.tick(dt, y, P); trees.tick(dt, y, P); for (const m of moving) m.tick(calm ? 0 : dt, y, P); S.flag.uniforms.wt.value = calm ? 1.7 : y; }
         /** The view from some places drawn into one dot, so the first time they are seen nothing stutters. */
         async function ready(points = [[0, 200, 7800]]) { const cam = new T.PerspectiveCamera(100, 1, 8, 40000), r = o.ren, s2 = r.getSize({ x: 0, y: 0, set(a, b) { this.x = a; this.y = b; return this; } }); for (const [x, y, z] of points) for (let a = 0; a < 4; a++) { if (dead) return; const look = (a * Math.PI) / 2; cam.position.set(x, y, z); cam.lookAt(x + Math.sin(look), y, z + Math.cos(look)); cam.updateMatrixWorld(); tick(0, 0, { x, y, z, look }); r.setScissor(0, 0, 1, 1); r.setScissorTest(true); r.render(scene, cam); r.setScissorTest(false); r.setScissor(0, 0, s2.x, s2.y); await rest(); } }
         live = true; await ready();

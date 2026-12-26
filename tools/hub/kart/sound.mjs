@@ -1,0 +1,17 @@
+// Kart country's sound measured without anybody listening (tools/hub/kart/sound.html), always through sound.sh, which waits for a free browser place:
+//   sound.sh table [part of a name ...]       how loud, how high the peaks, clicks, what it costs
+//   sound.sh wav OUT_DIR name ...             files to listen to         sound.sh picture OUT_DIR name ...      spectrograms
+//   sound.sh real | stops                     the running sound: does it start, pause, end; are the ends silent and without a click        sound.sh eval "an expression"   window.ks is there
+import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../.."), [what, ...more] = process.argv.slice(2), TYPES = { ".js": "text/javascript", ".html": "text/html" };
+const server = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); }); await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] }), p = await b.newPage(), errs = new Set(); p.on("pageerror", (e) => errs.add(e.stack || e.message)); p.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/404/.test(m.text())) errs.add(m.text()); });
+await p.goto("http://127.0.0.1:" + server.address().port + "/tools/hub/kart/sound.html?quiet"); await p.waitForFunction(() => document.body.classList.contains("ready"), null, { timeout: 60000 }).catch((e) => errs.add(e.message));
+const find = async (l) => p.evaluate((q) => Object.keys(window.ks.SCENES).filter((k) => !q.length || q.some((x) => k.includes(x))), l), file = (k) => k.replace(/[^a-z0-9]+/gi, "-"), pad = (r) => r.map((c, i) => (i ? String(c).padStart(i === 8 ? 10 : 9) : String(c).padEnd(31))).join("");
+try {
+    if (what === "table") { let head = 0; for (const k of await find(more)) { const t = await p.evaluate((n) => window.ks.table([n]), k); if (!head++) console.log(pad(t.head.map((h) => h.split(" ")[0]))); console.log(pad(t.rows[0])); } }
+    if (what === "wav") { fs.mkdirSync(more[0], { recursive: true }); for (const k of await find(more.slice(1))) { const f = path.join(more[0], file(k) + ".wav"); fs.writeFileSync(f, Buffer.from(await p.evaluate((n) => window.ks.wav(n), k), "base64")); console.log(f); } }
+    if (what === "picture") { fs.mkdirSync(more[0], { recursive: true }); for (const k of await find(more.slice(1))) { const f = path.join(more[0], file(k) + ".png"); fs.writeFileSync(f, Buffer.from((await p.evaluate(async (n) => (await window.ks.picture(n)).toDataURL("image/png"), k)).split(",")[1], "base64")); console.log(f); } }
+    if (what === "real" || what === "stops") console.log(JSON.stringify(await p.evaluate((n) => window.ks[n](), what), null, 1)); if (what === "eval") console.log(JSON.stringify(await p.evaluate(more[0]), null, 1));
+} catch (e) { errs.add(e.message); }
+if (errs.size) console.log("ERRORS", [...errs].slice(0, 6).join("\n  ")); await b.close(); server.close(); process.exit(errs.size ? 1 : 0);

@@ -16,7 +16,7 @@ import { U, SEA } from "./kartMap.js?v=1";
 import { LOOSE } from "./kartThings.js?v=1";
 export const MOST = 40, HEAL = 20;
 /** Everything that can be knocked over, with the ones only free drive has. ball: it rolls. */
-export const KIND = { ...LOOSE, pin: { r: 34, h: 196, m: 0.07 }, bowl: { r: 62, h: 124, m: 0.55, ball: true, e: 0.35, roll: 0.35 }, ball: { r: 93, h: 186, m: 0.16, ball: true, e: 0.62, roll: 0.75, g: 15 }, parcel: { r: 24, h: 40, m: 0.05 } };
+export const KIND = { ...LOOSE, pin: { r: 34, h: 196, m: 0.07 }, bowl: { r: 78, h: 156, m: 0.55, ball: true, e: 0.35, roll: 0.35 }, ball: { r: 93, h: 186, m: 0.16, ball: true, e: 0.62, roll: 0.75, g: 15 }, parcel: { r: 24, h: 40, m: 0.05 } };
 const G = 25 * U, CELL = 256, key = (x, z) => Math.floor(x / CELL) * 8192 + Math.floor(z / CELL), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const P = {}, near = { s: 0, t: 0, dx: 0, dy: 0, dz: 0, d: 0 };
 /** The nearest two places of two sticks: middle a, half-way vector u; middle b, half-way vector v. d, and the way from the first to the second. */
@@ -36,7 +36,7 @@ export function makeLoose({ world, dressed }) {
         axis(o); things.push(o); return o;
     }
     // stacks: whoever overlaps something already there stands on it
-    for (const q of dressed.loose) { let y = q.y; const under = []; for (const l of [key(q.x, q.z), key(q.x + CELL, q.z), key(q.x - CELL, q.z), key(q.x, q.z + CELL), key(q.x, q.z - CELL), key(q.x + CELL, q.z + CELL), key(q.x - CELL, q.z - CELL), key(q.x + CELL, q.z - CELL), key(q.x - CELL, q.z + CELL)]) for (const o of cells.get(l) || []) if (Math.hypot(o.x - q.x, o.z - q.z) < (o.r + q.r) * 0.8 && Math.abs(o.y - q.y) < 400) under.push(o); for (const o of under) y = Math.max(y, o.y + o.h / 2);
+    for (const q of dressed.loose) { const wide = KIND[q.kind].r; let y = q.y; const under = []; for (const l of [key(q.x, q.z), key(q.x + CELL, q.z), key(q.x - CELL, q.z), key(q.x, q.z + CELL), key(q.x, q.z - CELL), key(q.x + CELL, q.z + CELL), key(q.x - CELL, q.z - CELL), key(q.x + CELL, q.z - CELL), key(q.x - CELL, q.z + CELL)]) for (const o of cells.get(l) || []) if (Math.hypot(o.x - q.x, o.z - q.z) < (o.r + wide) * 0.8 && Math.abs(o.y - q.y) < 400) under.push(o); for (const o of under) y = Math.max(y, o.y + o.h / 2);
         const o = make(q.kind, q.id, q.x, y, q.z, q.yaw || 0); into(o); const feet = under.filter((u) => Math.abs(u.y + u.h / 2 - y) < 3); if (feet.length) { feet.forEach((u) => u.over.push(o)); const all = new Set([o]); for (const u of feet) for (const p of u.pack || [u]) all.add(p); const pack = [...all]; pack.forEach((p) => { p.pack = pack; }); } }
     function still(o) { const i = moving.indexOf(o); if (i >= 0) { moving[i] = moving[moving.length - 1]; moving.pop(); } if (o.moving) { o.moving = false; if (!o.hid) into(o); } o.vx = o.vy = o.vz = o.wx = o.wy = o.wz = 0; o.still = 0; }
     function wake(o, by, me) {
