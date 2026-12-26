@@ -94,8 +94,9 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
         }
         let sea = null;
         if (soccer && K.shore) {
+            const dgw = new T.BufferGeometry(); dgw.setAttribute("position", new T.Float32BufferAttribute([-24000, -52, -24000, 24000, -52, -24000, 24000, -52, 24000, -24000, -52, 24000], 3)); dgw.setIndex([0, 2, 1, 0, 3, 2]); const deep = new T.Mesh(dgw, new T.MeshBasicMaterial({ color: night ? "#06192C" : "#2A7C88" })); world.add(deep); ends.push(() => { dgw.dispose(); deep.material.dispose(); });
             try { sea = await makeSea(T, A, { y: -46, rest, shapes: [K.shore], calm: true, tier: 1, air: { AIR, SUNNY }, close: [4200, 900, 7600, 1800], sand: [0.72, 0.58, 0.38], leaf: [0.12, 0.28, 0.1], towers: [], blocks: [] }); world.add(sea.x); ends.push(sea.end); sea.tier(1); }
-            catch (e) { console.warn("The stadium sea didn't start:", e); const water = new T.Mesh(new T.PlaneGeometry(36000, 36000), new T.MeshBasicMaterial({ color: night ? "#0B2740" : "#1A5E82" })); water.rotation.x = -Math.PI / 2; water.position.y = -46; world.add(water); ends.push(() => { water.geometry.dispose(); water.material.dispose(); }); }
+            catch (e) { console.warn("The stadium sea didn't start:", e); }
         }
         const plants = await createPlants(T, { spots: K.plants.map(([kind, x, z, h], i) => ({ kind, x, y: 0, z, h, turn: i * 2.4, hue: (i * 0.37) % 1, door: false })), air: A, look: { AIR, SUNNY }, quality: "medium", calm: true }); world.add(plants.group); ends.push(() => plants.dispose());
         const sky = heaven3(T, A); scene.add(sky.x); ends.push(() => sky.end());
@@ -162,7 +163,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
             } else if (name === "goal") { cam.fov = 30; cam.position.set(pitchX * 0.42, 640, pitchZ + 620); look = [pitchX * 0.78, 48, 40]; }
             else { cam.fov = 36; cam.position.set(40, 1120, pitchZ + 1520); look = [0, 50, -80]; }
             cam.lookAt(look[0], look[1], look[2]); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-            A.haze.value = Math.max(16000, Math.min(28000, cam.position.length() * 1.7));
+            A.haze.value = name === "overhead" ? 52000 : Math.max(16000, Math.min(28000, cam.position.length() * 1.7));
             shift();
         }
         function setCamera(name = "answer", ms = 780) {
