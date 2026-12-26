@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#334}canvas{display:block}</style><canvas id=c width=1600 height=900></canvas><script type=module>
+import * as T from "/js/vendor/three.min.js?v=3"; import { makeTeam } from "/js/hoopsBody.js"; import * as Mv from "/js/hoopsMoves.js"; import * as Buddy from "/js/buddy.js?v=2";
+const q=new URLSearchParams(location.search), ren=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true}); ren.setSize(1600,900,false); ren.toneMapping=T.ACESFilmicToneMapping??0; const s=new T.Scene(); s.background=new T.Color("#5a6b86"); const cam=new T.PerspectiveCamera(20,16/9,10,9000);
+s.add(new T.HemisphereLight("#dfe8ff","#7a6a55",2.2)); const d=new T.DirectionalLight("#fff",3); d.position.set(300,600,500); s.add(d);
+const team=makeTeam(T), rows=(q.get("k")||"stand,run,dRun,shot").split(","), cols=+(q.get("n")||10), yaw=+(q.get("yaw")||40)/57.3, looks=(q.get("lk")||"").split("|"), W=100,H=150;
+rows.forEach((k,r)=>{ const c=Mv.clip(k.replace("-","")); for(let i=0;i<cols;i++){ const b=team.body(looks[r]||Buddy.seedLook("kid"+r)); const u=c.loop?i/cols:i/(cols-1); b.mesh.position.set((i-(cols-1)/2)*W,-r*H,0); b.mesh.rotation.y=yaw; b.set(Mv.pose(k.replace("-",""),u,k.includes("-")),0); s.add(b.mesh); window.tris=b.tris; } });
+const hh=rows.length*H; const z=Math.max(hh/2,cols*W/2/(16/9))/Math.tan(10/57.3)*1.04; cam.position.set(0,-hh/2+H*0.92,z); cam.lookAt(0,-hh/2+H*0.92,0); ren.render(s,cam); window.done=1;
+</script>

@@ -1,0 +1,22 @@
+/* ==========================================
+   Anchor Board — how a ball player moves (Dec 26 2026, Harbor Hoops): recorded motion (js/hoopsMoves.data.js, made by tools/arena/run/moves.mjs), read at any moment, turned round for the
+   other hand, and mixed. A pose: 57 numbers, seen from the player (x to their left, y up, z ahead): the hips' place, then 18 directions. No page and no network in here.
+   pose(name, seconds or 0..1, { left, u }) -> Float32Array   mix(a, b, u) -> a new pose   clip(name) -> { n, secs, v, root }
+========================================== */
+import { MOVES } from "./hoopsMoves.data.js?v=1";
+export const N = 57, FPS = 30;
+const ready = {};
+export function clip(k) {
+    if (ready[k]) return ready[k]; const m = MOVES[k]; if (!m) throw new Error("no move " + k); const s = atob(m.d), B = new Int8Array(s.length); for (let i = 0; i < s.length; i++) B[i] = s.charCodeAt(i);
+    const F = []; for (let f = 0; f < m.n; f++) { const p = new Float32Array(N); for (let j = 0; j < N; j++) { const v = B[f * N + j]; p[j] = j === 1 ? v / 2 + 50 : j < 3 ? v / 2 : v / 127; } F.push(p); }
+    return (ready[k] = { n: m.n, secs: (m.v != null ? m.n : m.n - 1) / FPS, v: m.v || 0, loop: m.v != null, root: m.root || null, F });
+}
+const LR = [[6, 9], [7, 10], [8, 11], [12, 15], [13, 16], [14, 17]];
+/** The same moment with left and right traded. */
+export function mirror(p) { const o = new Float32Array(p); o[0] = -p[0]; for (let i = 0; i < 6; i++) o[3 + i * 3] = -p[3 + i * 3]; for (const [a, b] of LR) for (let c = 0; c < 3; c++) { const s = c ? 1 : -1; o[3 + a * 3 + c] = s * p[3 + b * 3 + c]; o[3 + b * 3 + c] = s * p[3 + a * 3 + c]; } return o; }
+/** Where clip k is at u: a loop goes round (u: 0 to 1 is once), a move stops at its ends. */
+export function pose(k, u, left = false) { const c = clip(k), n = c.n; let x, a, b; if (c.loop) { x = (((u % 1) + 1) % 1) * n; a = Math.floor(x) % n; b = (a + 1) % n; } else { x = Math.max(0, Math.min(1, u)) * (n - 1); a = Math.min(n - 1, Math.floor(x)); b = Math.min(n - 1, a + 1); } const p = mix(c.F[a], c.F[b], x - Math.floor(x)); return left ? mirror(p) : p; }
+export function rootAt(k, u, left = false) { const c = clip(k), x = Math.max(0, Math.min(1, u)) * (c.n - 1), a = Math.min(c.n - 1, Math.floor(x)), b = Math.min(c.n - 1, a + 1), t = x - a, s = left ? -1 : 1, r = c.root[a].map((v, i) => v + (c.root[b][i] - v) * t); return [r[0] * s, r[1], r[2] * s]; }
+export function mix(a, b, u, from = 0, to = N) { const o = new Float32Array(a); if (u <= 0) return o; for (let i = from; i < to; i++) o[i] = a[i] + (b[i] - a[i]) * u; for (let d = Math.max(3, from); d < to; d += 3) { const l = Math.hypot(o[d], o[d + 1], o[d + 2]); if (l > 1e-4) { o[d] /= l; o[d + 1] /= l; o[d + 2] /= l; } else { o[d] = b[d]; o[d + 1] = b[d + 1]; o[d + 2] = b[d + 2]; } } return o; }
+/** Only an arm (or both): "l", "r". */
+export const ARM = { l: [21, 30], r: [30, 39] };
