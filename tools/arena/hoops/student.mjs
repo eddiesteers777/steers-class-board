@@ -1,16 +1,18 @@
 // A pretend student plays 1 on 1 against the rivals, and what went in is counted by how close the nearest defender was: up to 80 units "tight", to 118 "near", else "open" (60 units to a meter). A blocked shot counts as a try.
+// MODE=two or full: with teammates, who get a pass when the way is blocked.
 // ROOT=<another copy of the site> node tools/arena/hoops/student.mjs [three|drive|mix|wait|back|one-none|one-hesi|one-cross|one-back] [how shaky the hands are, seconds] [games a rival] [rivals, 0,3,5] [share of questions right]
 import { pathToFileURL } from "node:url"; const ROOT = process.env.ROOT || new URL("../../..", import.meta.url).pathname, { makeGame } = await import(pathToFileURL(ROOT + "/js/hoopsCore.js")), { RIVALS } = await import(pathToFileURL(ROOT + "/js/hoopsRules.js"));
-const [, , style = "three", sd0 = "0.06", N = "40", rv = "0,3,5", acc = "0.5"] = process.argv, lag = 0.22, out = [], all = {}, J = {};
+const MODE = process.env.MODE || "one", K_ = { one: 1, two: 2, full: 3 }[MODE], [, , style = "three", sd0 = "0.06", N = "40", rv = "0,3,5", acc = "0.5"] = process.argv, lag = 0.22, out = [], all = {}, J = {};
 const sum = (o, k, ok) => { o[k] = o[k] || [0, 0]; o[k][0]++; if (ok) o[k][1]++; }, pc = (v) => v ? v[1] + "/" + v[0] + "=" + Math.round(100 * v[1] / v[0]) + "%" : "-";
 for (const r of rv.split(",").map(Number)) { let w = 0, a = 0, b = 0, L = 0, qs = 0, strips = 0; const K = {}, V = {};
   for (let s = 1; s <= +N; s++) { let q = (s * 7919 + r * 13) | 0; const R = () => { q = (q * 1103515245 + 12345) & 0x7fffffff; return q / 0x7fffffff; }, nrm = () => (R() + R() + R() + R() - 2) * 1.73;
-    const G = makeGame({ mode: "one", seed: s * 37 + r, teams: [[{ nm: "Y", skill: .6 }], [{ nm: "R", skill: RIVALS[r].skill }]] }), m = G.me, c = G.players[1]; let pf = null, s0 = 0; const next = () => { if (pf) { const k = "PPP " + pf; J[k] = J[k] || [0, 0]; J[k][0]++; J[k][1] += G.score[0] - s0; } pf = null; s0 = G.score[0]; qs++; const ok = R() < +acc; if (ok) G.heat(0, 1); if (ok) pf = "plain"; G.check(ok ? 0 : 1); }; next();
+    const G = makeGame({ mode: MODE, seed: s * 37 + r, teams: [[{ nm: "Y", skill: .6 }, ...Array.from({ length: K_ - 1 }, () => ({ nm: "M", skill: .6 }))], [{ nm: "R", skill: RIVALS[r].skill }, ...Array.from({ length: K_ - 1 }, () => ({ nm: "S", skill: Math.max(.25, RIVALS[r].skill - .1) }))]] }), m = G.me, c = G.players[K_]; let pf = null, s0 = 0; const next = () => { if (pf) { const k = "PPP " + pf; J[k] = J[k] || [0, 0]; J[k][0]++; J[k][1] += G.score[0] - s0; } pf = null; s0 = G.score[0]; qs++; const ok = R() < +acc; if (ok) G.heat(0, 1); if (ok) pf = "plain"; G.check(ok ? 0 : 1); }; next();
     let t = 0, I, hold = null, buf = [], mv = 0, seenAct = 0, plan = null, back = 0, blk = 0;
-    for (; t < 400; t += 1 / 60) {
+    for (; t < 900; t += 1 / 60) {
       const before = m.act && !m.act.gone ? { d: Math.hypot(m.x - c.x, m.z - c.z), up: c.y > 8, k: m.act.k, id: m.act.id, three: m.act.three, best: m.act.best, front: Math.hypot(c.x, c.z - G.side(0) * 765) < Math.hypot(m.x, m.z - G.side(0) * 765) + 8 } : null, bc = c.act && !c.act.gone ? { d: Math.hypot(m.x - c.x, m.z - c.z), up: m.y > 8, k: c.act.k, id: c.act.id } : null;
       buf.push({ cx: c.x, cz: c.z, cy: c.y, bx: G.ball.x, bz: G.ball.z, cb: c.ball, ca: c.act && c.act.k, cat: c.act && c.act.t }); const o = buf[Math.max(0, buf.length - 1 - Math.round(lag * 60))]; if (buf.length > 60) buf.shift();
       const sd = G.side(0), hz = sd * 765; I = { x: 0, z: 0, run: true }; const go = (x, z, n = 10) => { const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz); if (d > n) { I.x = dx / d; I.z = dz / d; } return d; }, fire = () => { I.shoot = true; hold = 1.24 * .47 + nrm() * +sd0; }, d = Math.hypot(m.x, m.z - hz), dc = Math.hypot(o.cx - m.x, o.cz - m.z);
+      if (K_ > 1 && m.ball && !m.act && m.since > 1.2 && dc < 100 && R() < .02) I.pass = true;
       if (hold != null) { hold -= 1 / 60; if (hold > 0) I.shoot = true; else hold = null; I.x = I.z = 0; }
       else if (m.ball) {
         if (!G.clear) go(m.x * .6, hz - sd * 480);
