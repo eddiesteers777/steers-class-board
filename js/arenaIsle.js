@@ -10,10 +10,10 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, lathe, ell, ring, ground } from "./coastSkin.js?v=9";
 import { kit, into, pic, lampPost, flagpole, bent, dice, WHITE, STONE, COOL, NAVY, GOLD, BRASS, CEDAR, WARM } from "./townKit.js?v=8";
-import { ARENA, PLAZA, APRON, arenaPaved, isleD } from "./parkMap.js?v=13";
+import { ARENA, PLAZA, APRON, arenaPaved, isleD } from "./parkMap.js?v=14";
 import { paintLine, paintArc } from "./parkPlace.js?v=16";
-import { slab } from "./townSquare.js?v=18";
-import { heightAt } from "./townMap.js?v=16";
+import { slab } from "./townSquare.js?v=19";
+import { heightAt } from "./townMap.js?v=17";
 const { TAU, D2R, WORLD, clamp, mixN, mul, tint, rgb, turned } = G, I = ARENA.isle, SAND = rgb("#D3B88C"), LAWN = -1.2, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LEAF = rgb("#4A6B34"), LINE = mul(WHITE, 1.08);
 
 /* ---------- the ground ---------- */

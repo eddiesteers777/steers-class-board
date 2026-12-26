@@ -21,7 +21,7 @@
 import * as G from "./shape3d.js?v=2";
 import { bag, flat, tube, lathe, ell, ring, surf } from "./coastSkin.js?v=9";
 import { CEDAR, IRON, BRASS, ROPE, lantern } from "./coastWalk.js?v=11";
-import { makeWake as foam } from "./ferryWake.js?v=16";
+import { makeWake as foam } from "./ferryWake.js?v=17";
 const { rgb, light, mul, dot, unit, WORLD, TAU, mixN, clamp, smooth } = G;
 
 /* ---------- the numbers ---------- */
