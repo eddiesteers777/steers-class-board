@@ -68,7 +68,7 @@ export function gameStand(k, uv, p) {
     into(k, q, [p.x, 0, p.z], p.yaw);
 }
 export const LAND_STEPS = [
-    (k, uv) => { for (const p of PLAY) gameStand(k, uv, p); },
+    (k, uv) => { for (const p of PLAY) if (p.on !== "arena") gameStand(k, uv, p); },   // the arena's own stands on its island (js/park3d.js)
     (k) => { const q = WALKS[0]; stones(k, q.x0, q.z0, q.x1, q.z1, 0.3, 21); },
     (k) => { const q = WALKS[1]; stones(k, q.x0, q.z0, q.x1, q.z1, 0.25, 22); },
     (k, uv) => {
