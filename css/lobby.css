@@ -157,3 +157,21 @@ html.gw-on body{padding-top:calc(var(--gwb) + env(safe-area-inset-top,0px))}
 html.gw-on .gw-done{top:calc(var(--gwb) + 12px + env(safe-area-inset-top,0px))}
 @media(max-width:640px){.gw-bt{display:none}.gw-bar{gap:10px;padding-left:12px;padding-right:12px;font-size:14px}.gw-bd{gap:3px}}
 @media(prefers-reduced-motion:reduce){.gw-bd i{transition:none}}
+
+/* ---------- the lobby in its own colors (Dec 26 2026; Eddie: "it's not premium ... Avoid using the typical blue color"): walnut, brass, ivory and bottle green, as the room is (js/lobbyShell.js).
+   css/crest.css still says how its cards are made; here they only get the room's colors. art/harbor/lobbyopen.webp: the room out of focus (8 KB), there at once while the real one is made, and behind Simple view ---------- */
+.hl.lb.lb,.hl.lb .gw{--band:#4A2D1B;--cr-over:#FFFBF3;--cr-ink:#2A1A10;--cr-soft:#6B5644;--cr-line:#E9DDC9;--cr-edge:#CBB593;--cr-in:#FAF2E3;--cr-hov:#F4E9D6;--sky:#F1E2C6;--line:rgba(233,190,116,.5)}
+.hl.lb::before,.hl.lb .lb-cover:not(.cx-pic){background:linear-gradient(rgba(24,14,8,.34),rgba(24,14,8,.2) 45%,rgba(24,14,8,.5)),url(../art/harbor/lobbyopen.webp) 50% 50%/cover no-repeat,#2B1A10}
+.hl.lb.flat:not(.making)::before{background:linear-gradient(rgba(28,17,10,.72),rgba(28,17,10,.8)),url(../art/harbor/lobbyopen.webp) 50% 50%/cover no-repeat,#2B1A10}
+.lb .hl-ui::before{background:linear-gradient(rgba(24,14,8,.7),rgba(24,14,8,.34) 46%,transparent)}.lb .hl-brand img{content:url(../brand/logo-walnut.svg)}.lb .hl-brand{text-shadow:0 1px 6px rgba(24,14,8,.9)}.lb .hl-brand span{color:#EBDCC2}
+.hl.lb .hl-tools .hl-tool,.hl.lb .lb-back{background:rgba(36,21,13,.8);border:1px solid rgba(233,190,116,.6);color:#FFF6E4;box-shadow:0 6px 18px rgba(20,10,4,.32)}
+@media(hover:hover){.hl.lb .hl-tools .hl-tool:hover,.hl.lb .lb-back:hover{background:#5A3822;border-color:#F0CB88!important}}
+.hl.lb .hl-tool:focus-visible{outline-color:#F0CB88}
+.hl.lb :is(.lb-ask,.lb-today) h2{box-shadow:inset 0 -4px 0 #D6A453;color:#FFF6E4}.hl.lb :is(.lb-ask,.lb-today) .hl-tag{color:#EFCB8B}.hl.lb :is(.lb-ask,.lb-today) .hl-tag::before{border-color:rgba(233,190,116,.75)}
+.hl.lb .lb-wkb{background:var(--cr-over)}.hl.lb:not(.over) :is(.lb-more,.lb-door:not(.shut),.lb-roam){background:var(--cr-over)}
+.hl.lb .hl-prompt,.hl.lb .hl-tip,.hl.lb .hl-note{background:rgba(36,21,13,.9);border:1px solid rgba(233,190,116,.55)!important;--ink:#FFF6E4;--soft:#EBDCC2;--line:rgba(233,190,116,.35);color:#FFF6E4}
+.hl.lb .hl-tip kbd{background:rgba(255,246,228,.12);border-color:rgba(233,190,116,.5);color:#FFF6E4}.hl.lb .hl-prompt kbd{background:#EBC98A;color:#1F120A}
+.hl.lb .hl-pad{background:rgba(36,21,13,.55)}.hl.lb .hl-pad i{background:#EBC98A}
+@media(min-width:1700px) and (min-height:820px){.hl.lb.flat .lb-in,.hl.lb.flat .hl-top{zoom:1.35}}   /* a big board across the room */
+.hl.lb.three:not(.over):not(.roaming) .lb-in{background:rgba(247,239,225,.97)}
+.hl.lb.three.roaming:not(.over) .lb-in{background:none}.hl.lb.three.roaming .lb-peek{background:rgba(36,21,13,.86);color:#FFF6E4;border-color:rgba(233,190,116,.6)}

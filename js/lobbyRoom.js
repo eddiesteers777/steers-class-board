@@ -42,7 +42,7 @@ const DOTS = [17e5, 11e5, 8e5, 6e5];
 export async function openLobby(canvas, o) {
     let dead = false; const ends = [], breathe = async () => { if (o.rest) await o.rest(); if (dead) throw new Error("the graphics were taken away"); };
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (dead) return; end(); if (o.gone) o.gone("lost"); });
-    const S = makeStage(T, canvas, { shadows: false }), ren = S.renderer, scene = S.scene, cam = S.cam, C = { nv: rgb("#081B45"), bl: rgb("#173F86"), lt: rgb("#B9D3EE"), am: rgb("#F2B33D") }, mats = makeMats(T); ren.info.autoReset = false; ren.setClearColor(0x0a1a40, 1);
+    const S = makeStage(T, canvas, { shadows: false }), ren = S.renderer, scene = S.scene, cam = S.cam, C = { nv: rgb("#24150D"), bl: rgb("#6E4529"), lt: rgb("#F3E3C4"), am: rgb("#F2B33D") }, mats = makeMats(T); ren.info.autoReset = false; ren.setClearColor(0x1c120b, 1);
     const sh = sheet(2048), ns = sheet(1024), E = lights(ns), logo = neonLogo(ns, 300), white = [1, 1, 1], path = o.path !== false; let live = o.live || "", todo = o.todo || "", shut = Object.assign({}, o.shut);
     const FT = '"Bricolage Grotesque"', isDoor = (b) => b.kind === "door" && (b.id !== "ferry" || path), basic = (more) => { const m = new T.MeshBasicMaterial(Object.assign({ vertexColors: true, toneMapped: false }, more)); ends.push(() => m.dispose()); return m; }, glowM = basic();
     /** A shape of its own that can be put away or made again. */
@@ -61,10 +61,10 @@ export async function openLobby(canvas, o) {
     const af = flat(); af.quad([-BWD / 2, BOARD.y - BHT / 2, bz], [BWD / 2, BOARD.y - BHT / 2, bz], [BWD / 2, BOARD.y + BHT / 2, bz], [-BWD / 2, BOARD.y + BHT / 2, bz], white, { uv: { u0: 0, v0: 0, u1: 1, v1: 1 } }); mirror(solo(af.done(), basic({ map: at })));
 
     /* ---------- the stand under it: one big sign for what the class is doing now, the lobby's name the rest of the time ---------- */
-    const tilt = [[1, 0, 0], [0, 0.674, -0.739], [0, 0.739, 0.674]], label = (t) => (g, w, h) => { g.fillStyle = t ? "#F2B33D" : "#0F2F6B"; g.fillRect(0, 0, w, h); g.fillStyle = t ? "#1B1300" : "#FFF0CC"; g.textAlign = "center"; g.textBaseline = "alphabetic"; let q = t ? 84 : 66; do { g.font = "800 " + q + "px " + FT; q -= 2; } while (g.measureText(t || "Main Lobby").width > w - 40); g.fillText(t || "Main Lobby", w / 2, h / 2 + g.measureText("H").actualBoundingBoxAscent / 2); };
+    const tilt = [[1, 0, 0], [0, 0.674, -0.739], [0, 0.739, 0.674]], label = (t) => (g, w, h) => { g.fillStyle = t ? "#F2B33D" : "#24150D"; g.fillRect(0, 0, w, h); g.fillStyle = t ? "#1B1300" : "#EBC98A"; g.textAlign = "center"; g.textBaseline = "alphabetic"; let q = t ? 84 : 70; do { g.font = (t ? "800 " : "700 ") + q + "px " + FT; q -= 2; } while (g.measureText(t || "Main Lobby").width > w - 40); g.fillText(t || "Main Lobby", w / 2, h / 2 + g.measureText("H").actualBoundingBoxAscent / 2); };
     /** The sign's frame, twice: amber with arrows to it while something is on, plain gold the rest of the time. */
     const desk = [["#F2B33D", true], ["#C98F34", false]].map(([hot, on]) => {
-        const tone = rgb(hot), mine = [], D2 = stand({ x: 0, z: bs.z + 70 }, 0, { put: (kind, g) => mine.push(g), signs: [], lit: [] }); D2.put("gloss", sweep(214, 47, 13, [[0, 0], [0, 4], [0, 4], [-3, 7], [-3, 7], [null, 7]], (a, b, z, q) => mul(on ? tone : rgb("#0F2F6B"), q < 3 ? 0.6 : 1), { n: 6 }), [0, 69.6, 35.6], tilt); D2.put("glow", edge(226, 58, 16, 0, 1.4, 1.2, mul(tone, on ? 1 : 0.8)), [0, 69.6, 35.6], tilt);
+        const tone = rgb(hot), mine = [], D2 = stand({ x: 0, z: bs.z + 70 }, 0, { put: (kind, g) => mine.push(g), signs: [], lit: [] }); D2.put("gloss", sweep(214, 47, 13, [[0, 0], [0, 4], [0, 4], [-3, 7], [-3, 7], [null, 7]], (a, b, z, q) => mul(on ? tone : rgb("#24150D"), q < 3 ? 0.6 : 1), { n: 6 }), [0, 69.6, 35.6], tilt); D2.put("glow", edge(226, 58, 16, 0, 1.4, 1.2, mul(tone, on ? 1 : 0.8)), [0, 69.6, 35.6], tilt);
         if (on) { const f = flat(); for (let i = 0; i < 6; i++) { const z = -168 - i * 34; for (const q of [-1, 1]) f.quad([q * 3, 1, z - 16], [q * 18, 1, z], [q * 18, 1, z + 7], [q * 3, 1, z - 9], mul(tone, 0.45 + 0.09 * i), { out: [0, 1, 0] }); } mine.push(f.done()); }
         return solo(merge(mine));
     }), lab = sh.put(760, 150, label(live)); { const D = stand({ x: 0, z: bs.z + 70 }, 0, { put() {}, signs: shell.signs, lit: [] }); D.sign(face(200, 39.5, 8, lab), [0, 74.95, 40.5], tilt); } await breathe();
@@ -83,15 +83,15 @@ export async function openLobby(canvas, o) {
     const tank = makeTank(T, { hatch: HATCH, calm: !!o.calm }); ends.push(() => tank.end()); for (const m of tank.list) scene.add(m); mirror(tank.list[0]);
     const only = onlySeen(T, { round: [0, -60], cells: 40 }); for (const m of [solid, over, twins[0], twins[1], glowing]) only.add(m); ends.push(() => only.end());
     // light for the pet, which is made of the characters' own stuff
-    const hemi = scene.children.find((x) => x.isHemisphereLight); hemi.color.setRGB(...rgb("#C9D6F2")); hemi.groundColor.setRGB(...rgb("#C9B79A")); hemi.intensity = 1.25; S.key.color.setRGB(...rgb("#FFE2B8")); S.key.intensity = 1.5; S.key.position.set(120, 620, 260); S.key.target.position.set(0, 0, -100); S.back.intensity = 0.7; scene.environmentIntensity = 0.4;
+    const hemi = scene.children.find((x) => x.isHemisphereLight); hemi.color.setRGB(...rgb("#F0E2CC")); hemi.groundColor.setRGB(...rgb("#C9B79A")); hemi.intensity = 1.25; S.key.color.setRGB(...rgb("#FFE2B8")); S.key.intensity = 1.5; S.key.position.set(120, 620, 260); S.key.target.position.set(0, 0, -100); S.back.intensity = 0.7; scene.environmentIntensity = 0.4;
 
     /* ---------- on foot ---------- */
-    const mark = (() => { const g = merge([G.ring([0, 0, 0], G.WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), G.ring([0, 0, 0], G.WORLD, 8, 0.9, C.bl, { nu: 5, nv: 24 })]), m = solo(g); m.visible = false; return m; })(), rayV = new T.Vector3();
+    const mark = (() => { const g = merge([G.ring([0, 0, 0], G.WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), G.ring([0, 0, 0], G.WORLD, 8, 0.9, C.lt, { nu: 5, nv: 24 })]), m = solo(g); m.visible = false; return m; })(), rayV = new T.Vector3();
     const me = makeWalk({
         canvas, solid: shell.solid, path, calm: !!o.calm, near: (s) => { if (o.stepped) o.stepped(s); }, tap: (id) => { if (o.use) o.use(id); }, use: (id) => { if (o.use) o.use(id); }, petted: () => {}, moved: () => { if (o.moved) o.moved(); }, ring(x, z) { mark.visible = x != null; if (x != null) mark.position.set(x, 1.8, z); dirty = true; },
         ray(x, y) { const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return null; const p = cam.position; rayV.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); return { p: [p.x, p.y, p.z], d: [rayV.x, rayV.y, rayV.z] }; }, pet: () => Infinity,   // a tap on the pet is a tap on the floor under it: it comes along by itself
     }); ends.push(() => me.end());
-    const crew = makeCrew(T, { scene, mats, calm: !!o.calm, land: me.land, home: { x: -90, z: 60 }, C }); ends.push(() => crew.end()); crew.dress({ pet: o.pet || "", sign: "" }); crew.shine(true);
+    const crew = makeCrew(T, { scene, mats, calm: !!o.calm, land: me.land, home: { x: 120, z: 40 }, C }); ends.push(() => crew.end()); crew.dress({ pet: o.pet || "", sign: "" }); crew.shine(true);
 
     /* ---------- what is open, what is on, and what is still to do ---------- */
     /** The doors as the floor shows them: made again when one changes. */
