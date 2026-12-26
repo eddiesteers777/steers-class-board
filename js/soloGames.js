@@ -74,7 +74,7 @@ export const SOLO = {
     /* Harbor Kickoff (Dec 26 2026): soccer in Full Tide Stadium, on its own island past the park's soccer field (js/parkMap.js BOWL). Any class can play it, whatever its standards: js/kickPlay.js. It closes with the park. */
     kick: {
         park: true, t: "Harbor Kickoff", tag: "What you're learning", c: "#2FA36B", d: "Cross the bridge to the stadium and play soccer. Right answers win you the ball.", race: "Four minutes on the pitch. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
-        load: () => Promise.all([import("./kickRules.js?v=1"), import("./kickPlay.js?v=2")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
+        load: () => Promise.all([import("./kickRules.js?v=1"), import("./kickPlay.js?v=3")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),

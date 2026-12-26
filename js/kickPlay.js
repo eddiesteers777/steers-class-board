@@ -8,7 +8,7 @@
    mountKick(U, m) -> { el, state(), view(m), stop(), peek() }     U and m: js/soloPage.js
 ========================================== */
 import * as R from "./kickRules.js?v=1";
-import { makeGame } from "./kickCore.js?v=1";
+import { makeGame } from "./kickCore.js?v=2";
 import { makeSound } from "./kickSound.js?v=1";
 import { soloGame, lineIcon } from "./soloGame.js?v=8";
 import * as Buddy from "./buddy.js?v=2";
@@ -33,6 +33,9 @@ const WHY = { kickoff: "Kickoff", goal: "Goal! Kickoff", half: "Half time", thro
 /** What the card says before a question. */
 export const cardTitle = (why, due, way) => (way === "pens" ? (due ? "Their kick coming up" : "Your kick coming up") : why === "goal" ? (due ? "Goal! Kickoff" : "They scored. Kickoff") : why === "kickoff" || why === "half" || why === "break" ? WHY[why] : (WHY[why] || "Play") + " coming up");
 
+/** An offside call in plain words: who was too far up, and when. e: the match's G.off. ask: a question comes first, so whose free kick it is isn't settled yet. */
+export const offWords = (e, ask) => [e.team ? (ask ? "Offside!" : "Offside! Your free kick") : "Offside", e.p.nm + " was past " + (e.team ? "your" : "the") + " defense when " + (e.mine ? "you" : e.team ? "they" : e.by.nm) + ({ shot: " shot.", head: " headed it." }[e.kind] || " passed.")];
+
 /** Can this browser draw it? "chip": yes. "soft": only by working it out without the graphics chip, slowly. "": no 3D at all. As in js/hoopsPlay.js: asked of the browser itself each time. */
 const SOFT = /swiftshader|llvmpipe|software|basic render/i, FIX = "To fix it, open the browser's settings, find System, turn on graphics acceleration, and restart the browser.";
 export function chip(make = () => document.createElement("canvas").getContext("webgl2")) {
@@ -42,12 +45,12 @@ export function chip(make = () => document.createElement("canvas").getContext("w
 const PIC = "ab-kick-picture";
 
 export function mountKick(U, m0) {
-    const { el, btn } = U, root = el("div", "wickg hoopg kickg"), bar = el("div", "wkbar hpbar"), bug = el("div", "wkglass hpbug"), left = el("div", "wkglass hpheat"), side = el("div", "wkglass wkside"), hint = el("div", "wkhint hphint"), call = el("div", "hpcall"), foot = el("div", "kkfoot"), who = el("b", "kkwho"), power = el("div", "kkpower"), fill = el("i"), radar = el("canvas", "kkradar"), pad = el("div", "hppad"), menu = el("section", "wkglass hpmenu"), askB = el("div", "hpask"), stop = el("section", "kkstop");
-    let S = null, game = null, G = null, dead = false, held = false, raf = 0, last = 0, way = "walk", hype = 0.3, keys = new Set(), tapped = new Set(), stick = null, rival = 0, pend = null, asked = false, touch = matchMedia("(pointer: coarse)").matches, hintT = 0, hintWait = 0, lastRight = null, ended = null, over3 = 0, cv = null, drawn = 0, mineShot = false, myGoals = 0, endT = 0, has = null;
+    const { el, btn } = U, root = el("div", "wickg hoopg kickg"), bar = el("div", "wkbar hpbar"), bug = el("div", "wkglass hpbug"), left = el("div", "wkglass hpheat"), side = el("div", "wkglass wkside"), hint = el("div", "wkhint hphint"), call = el("div", "hpcall"), foot = el("div", "kkfoot"), offs = el("div", "kkoff"), offLine = el("i"), offTag = el("b"), who = el("b", "kkwho"), power = el("div", "kkpower"), fill = el("i"), radar = el("canvas", "kkradar"), pad = el("div", "hppad"), menu = el("section", "wkglass hpmenu"), askB = el("div", "hpask"), stop = el("section", "kkstop");
+    let S = null, game = null, G = null, dead = false, held = false, raf = 0, last = 0, way = "walk", hype = 0.3, offHint = false, keys = new Set(), tapped = new Set(), stick = null, rival = 0, pend = null, asked = false, touch = matchMedia("(pointer: coarse)").matches, hintT = 0, hintWait = 0, lastRight = null, ended = null, over3 = 0, cv = null, drawn = 0, mineShot = false, myGoals = 0, endT = 0, has = null;
     const view = { cam: "walk", hype: 0.3 }, st = () => G.S, sound = makeSound(() => U.store.get("mute") !== "1" && !(U.ST.room && U.ST.room.snd === false)), quiet = calm(), look = () => U.myLook(G.m) || Buddy.seedLook("you"), race = !!U.race;
     let seen = {}; try { seen = JSON.parse(U.store.get("kickhint") || "{}") || {}; } catch (e) { seen = {}; }
-    cv = canvas(); hint.setAttribute("role", "status"); call.setAttribute("aria-live", "polite"); radar.width = 300; radar.height = 200; radar.setAttribute("aria-hidden", "true"); menu.hidden = true; askB.hidden = true; hint.hidden = true; stop.hidden = true; power.append(fill); power.hidden = true; foot.append(who, power, radar); foot.hidden = true;
-    root.append(cv, foot, bar, hint, call, pad, askB, menu, stop);   // hint before call: a shout moves down when a hint is up (css/kick.css)
+    cv = canvas(); hint.setAttribute("role", "status"); call.setAttribute("aria-live", "polite"); radar.width = 300; radar.height = 200; radar.setAttribute("aria-hidden", "true"); menu.hidden = true; askB.hidden = true; hint.hidden = true; stop.hidden = true; power.append(fill); power.hidden = true; foot.append(who, power, radar); foot.hidden = true; offs.append(offLine, offTag); offs.hidden = true; offs.setAttribute("aria-hidden", "true");
+    root.append(cv, offs, foot, bar, hint, call, pad, askB, menu, stop);   // hint before call: a shout moves down when a hint is up (css/kick.css)
 
     G = soloGame(U, m0, {
         key: "kick", rules: R, root, words: { loading: "Opening the stadium…", back: () => (lastRight === false ? "Play on, their ball" : "Back to the pitch"), backTip: "Back to the pitch", right: () => "Right!", streak: (n) => n + " in a row", lost: "Keep playing. Your game is safe on this Chromebook.", over: "Time!", overSub: "Adding up everyone's points…" },
@@ -84,11 +87,11 @@ export function mountKick(U, m0) {
 
     /* ---------- words ---------- */
     const tell = (t, secs = 6) => { hint.textContent = t; hint.hidden = !t; hintT = secs; };
-    function shout(t, sub = "", cls = "") { call.className = "hpcall " + cls; call.replaceChildren(el("b", null, t)); if (sub) call.append(el("span", null, sub)); void call.offsetWidth; call.classList.add("in"); clearTimeout(shout.t); shout.t = setTimeout(() => call.classList.remove("in"), 1250); }
+    function shout(t, sub = "", cls = "") { call.className = "hpcall " + cls; call.replaceChildren(el("b", null, t)); if (sub) call.append(el("span", null, sub)); void call.offsetWidth; call.classList.add("in"); clearTimeout(shout.t); shout.t = setTimeout(() => call.classList.remove("in"), / off$/.test(cls) ? 2700 : 1250); }
     const HINTS = {
         walk: () => (touch ? "Push the stick to move. All the way to sprint." : "Arrows or W A S D move. Hold Shift to sprint."), ball: () => (touch ? "Hold Shoot, then let go. Pass finds a teammate." : "Hold Space, then let go to shoot. F passes."),
         lost: () => (touch ? "Get close, then Tackle. Switch picks another player." : "Get close, then press Space to tackle. F switches player."), near: () => (touch ? "Hold Shoot longer for more power." : "Hold Space longer for more power."),
-        kick: () => (touch ? "Aim with the stick. Hold Shoot, then let go." : "Aim with the arrows. Hold Space, then let go."), dive: () => (touch ? "You are the keeper. Hold a way and press Dive." : "You are the keeper. Hold an arrow and press Space."),
+        off: () => "Pass before your teammate runs past the last defender.", kick: () => (touch ? "Aim with the stick. Hold Shoot, then let go." : "Aim with the arrows. Hold Space, then let go."), dive: () => (touch ? "You are the keeper. Hold a way and press Dive." : "You are the keeper. Hold an arrow and press Space."),
     };
     /** Each hint three times at the most, one at a time, never one on top of another. */
     function help(k) { if (hintWait > 0 || !hint.hidden || (seen[k] || 0) >= 3) return; seen[k] = (seen[k] || 0) + 1; U.store.set("kickhint", JSON.stringify(seen)); hintWait = 9; tell(HINTS[k](), 5.5); }
@@ -118,12 +121,12 @@ export function mountKick(U, m0) {
     }
     /** The match stops for a question: a card with one button, then the whole-screen question with the whiteboard. */
     function ask() {
-        const t = cardTitle(game.why, game.due, way), g = game; asked = true; pend = { t, ready: false }; const wait = game.why === "goal" || (way === "pens" && g.pens && g.pens.shots[0].length) ? 1700 : 500;   // let a goal or a kick be seen first
+        const t = game.off ? "Offside. Free kick coming up" : cardTitle(game.why, game.due, way), g = game; asked = true; pend = { t, ready: false }; const wait = game.why === "goal" || (way === "pens" && g.pens && g.pens.shots[0].length) ? 1700 : game.off ? 2300 : 500;   // let a goal, a kick or an offside line be seen first
         setTimeout(() => { if (dead || !pend || game !== g || G.over) return; pend.ready = true; card(); }, wait);
     }
     function card() {
         const go = btn("pbtn go", way === "pens" ? "Step up" : "Answer to play", () => { askB.hidden = true; lastRight = null; G.open(); }); menu.hidden = true; call.classList.remove("in");
-        askB.replaceChildren(el("b", null, pend.t), el("span", null, way === "pens" ? "Right: a steadier kick, and a longer reach in goal" : "Right: your ball, and better form"), go); askB.hidden = false; tell(""); letGo(); paint(); setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, 40);
+        askB.replaceChildren(el("b", null, pend.t), el("span", null, way === "pens" ? "Right: a steadier kick, and a longer reach in goal" : "Right: your ball, and better form"), go); if (game.off) askB.firstChild.after(el("span", "kkwhy", offWords(game.off)[1])); askB.hidden = false; tell(""); letGo(); paint(); setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, 40);
     }
     function resume() {   // the question is done
         if (!pend || !game || way === "walk") return; const ok = lastRight; if (ok == null) { askB.hidden = false; paint(); return; } pend = null; askB.hidden = true; lastRight = null;
@@ -157,6 +160,7 @@ export function mountKick(U, m0) {
         else if (e.k === "tackle" || e.k === "slide") { sound.play("tackle", e.won ? 1 : 0.5); if (e.won && me) shout("Great tackle!", "", "gold"); }
         else if (e.k === "win") { if (ours && me && e.from !== p && points("win")) paint(); }
         else if (e.k === "foul") shout("Foul", "", "bad");
+        else if (e.k === "offside") { shout(...offWords(e, g.ask), (e.team ? "gold" : "bad") + " off"); if (!e.team && e.mine) offHint = true; }
         else if (e.k === "save") { sound.play("ooh", 1); hype = 0.85; if (way === "pens") return; if (ours) { points("save"); shout("Great save!", p.nm, "green"); } else if (p) { if (mineShot) points("shot"); shout("Saved!", p.nm, "bad"); } }
         else if (e.k === "block") sound.play("board", 0.4);
         else if (e.k === "post") { sound.play("post", hard(e, 0.8)); sound.play("ooh", 0.8); shout("Off the post!"); hype = 0.9; }
@@ -173,7 +177,7 @@ export function mountKick(U, m0) {
         else if (e.k === "pen") {
             const us = e.team === 0; hype = 0.95; sound.play(us === !!e.ok ? "cheer" : "ooh", us ? 1 : 0.6); if (us && e.ok) { myGoals++; points("goal"); } else if (!us && !e.ok) points("save"); shout(e.ok ? (us ? "Scored!" : "They score") : us ? "No goal" : "Saved!", "", us === !!e.ok ? "green" : "bad"); paint();
         }
-        else if (e.k === "set") { if (!e.ask && way !== "walk" && way !== "pens") shout(WHY[e.why] || "", "", "small"); }
+        else if (e.k === "set") { if (!e.ask && !g.off && way !== "walk" && way !== "pens") shout(WHY[e.why] || "", "", "small"); }
         else if (e.k === "fire") { if (e.team === 1) shout("They're heating up", "", "bad"); }
         else if (e.k === "end") finish();
     }
@@ -196,6 +200,11 @@ export function mountKick(U, m0) {
         const [h, a] = R.kitsFor(rival), dot = (x, y, r, fillC, ring) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fillC; c.fill(); c.lineWidth = 2; c.strokeStyle = ring; c.stroke(); };
         for (const p of g.players) dot(X(p.x), Y(p.z), p === g.me ? 8 : 6, p.team ? a : h, p === g.me ? "#FFE27A" : "rgba(255,255,255,.85)"); if (g.ball) dot(X(g.ball.x), Y(g.ball.z), 4.5, "#fff", "#081B45");
     }
+    /** An offside call, on the grass: a line where the last defender was at the kick, and where the player stood. The camera moves, so it is put in its place again for every picture. */
+    function drawOff() {
+        const o = game.off, on = !!o && !busy() && !!S.project; if (offs.hidden === on) offs.hidden = !on; if (!on) return; const P = game.pitch, z = o.at[1], W = root.clientWidth || innerWidth, a = S.project([o.x, 1, Math.max(-P.hz, z - 760)]); let c = null; for (let d = 420; d > 60 && !(c && c[2]); d -= 90) c = S.project([o.x, 1, Math.min(P.hz, z + d)]); const m = S.project([o.at[0], 1, z]); if (!a[2] || !c[2] || !m[2]) { offs.hidden = true; return; }
+        const dx = c[0] - a[0], dy = c[1] - a[1]; offLine.style.width = Math.hypot(dx, dy).toFixed(1) + "px"; offLine.style.transform = "translate(" + a[0].toFixed(1) + "px," + a[1].toFixed(1) + "px) rotate(" + Math.atan2(dy, dx).toFixed(4) + "rad)"; const t = o.p.nm + " was here"; if (offTag.textContent !== t) offTag.textContent = t; const h = offTag.offsetWidth / 2 + 8; offTag.style.transform = "translate(" + clamp(m[0], h, W - h).toFixed(1) + "px," + m[1].toFixed(1) + "px) translate(-50%,-50%)";
+    }
     function drawFoot() {
         const g = game, p = g.me, M_ = g.meter; const name = p ? p.nm : ""; if (who.textContent !== name) who.textContent = name; who.hidden = !name || way === "walk"; power.hidden = !M_; if (M_) { fill.style.transform = "scaleX(" + clamp(M_.v, 0.02, 1).toFixed(3) + ")"; power.className = "kkpower " + M_.k; }
     }
@@ -206,7 +215,7 @@ export function mountKick(U, m0) {
     }
     /** Hints, at the moment they matter. */
     function coach() {
-        const g = game, b = g.ball; if (way === "walk") return; if (way === "pens") { if (g.pens && g.pens.phase === "aim" && g.state === "live") help(g.pens.turn ? "dive" : "kick"); return; } if (g.state !== "live" || !b.by) return;
+        const g = game, b = g.ball; if (way === "walk") return; if (way === "pens") { if (g.pens && g.pens.phase === "aim" && g.state === "live") help(g.pens.turn ? "dive" : "kick"); return; } if (g.state !== "live" || !b.by) return; if (offHint) { offHint = false; help("off"); return; }
         if (b.by === g.me) { help(g.me.x > g.pitch.hx * 0.45 ? "near" : "ball"); } else if (b.by.team === 1) help("lost");
     }
 
@@ -225,7 +234,7 @@ export function mountKick(U, m0) {
         return true;
     }
     function show(dt, run) {
-        hype = Math.max(way === "walk" ? 0.22 : 0.3, hype - dt * 0.12); view.hype = hype; sound.crowd(hype); if (S.draw(game, run ? dt : 0.0001, view)) { const t = performance.now(); if (drawn && S.keep) S.keep(t - drawn); drawn = t; }
+        hype = Math.max(way === "walk" ? 0.22 : 0.3, hype - dt * 0.12); view.hype = hype; sound.crowd(hype); if (S.draw(game, run ? dt : 0.0001, view)) { const t = performance.now(); if (drawn && S.keep) S.keep(t - drawn); drawn = t; } drawOff();
         if (!foot.hidden) { drawRadar(); drawFoot(); } if (!pad.hidden) buttons();
     }
     function loop(t) {
