@@ -6,13 +6,13 @@ import * as Slip from "../../js/slipCore.js"; import { DIVE_STDS } from "../../j
 import { makeHub } from "../../functions-hub/hub.js"; import * as K from "../../functions-hub/core.js"; import { fakeStore, UID, T, seed } from "./fixture.mjs";
 const Bank = withBank(Fresh, (await Promise.all(["g7", "g8", "alg1"].map((f) => import("../../data/stdbank/" + f + ".js")))).flatMap((m) => m.default.items));   // what the games are handed (js/gameBank.js)
 let n = 0; const ok = async (name, fn) => { await fn(); n++; console.log("ok " + n + " - " + name); };
-const ALL = [...new Set(["7th", "8th", "8th-acc"].flatMap((c) => STANDARDS[c].standards.map((s) => s.code)))], FREE = ["mast", "cove", "stead", "glass", "four", "chess", "checkers", "eights"];
+const ALL = [...new Set(["7th", "8th", "8th-acc"].flatMap((c) => STANDARDS[c].standards.map((s) => s.code)))], FREE = ["mast", "cove", "stead", "glass", "hoops", "four", "chess", "checkers", "eights"];
 
 await ok("the list has every game the server counts rounds for, and every class game played alone, by the name on its machine", () => {
     assert.deepEqual([...G.IDS].sort(), [...K.ARCADE.games.filter((g) => g !== "path"), "blitz"].sort()); for (const g in SOLO) assert.equal(G.GAMES[g].t, SOLO[g].t, g);
     for (const g of G.IDS) { assert.ok(!!G.GAMES[g].on !== !!G.GAMES[g].none, g); if (G.GAMES[g].on) { const more = ["golf", "bridge", "drop", "merge", "grid"].includes(g); assert.ok(K.LOGGED.includes(g) || (more && K.cleanRuns([{ g, p: "std", n: 1, r: 1, q: [["8.9", 1, 1]] }])[0].q.length === 1), g + " says which standard each answer was on"); assert.equal(G.GAMES[g].any === true, ["climb", "depth", "drop", "merge", "grid"].includes(g) || FREE.includes(g), g); } }
 });
-await ok("thirteen games ask any standard there is: each is asked for a whole game on that one standard, and every question is on it", () => {
+await ok("fourteen games ask any standard there is: each is asked for a whole game on that one standard, and every question is on it", () => {
     for (const c of ALL) {
         const has = Bank.templatesFor(c).length > 0, Q = makeQs({ now: [c], old: [], cl: {}, bank: Bank, seed: 7, n: 24 }), C = newClimb({ now: [c], old: [], cl: {}, bank: Bank, seed: 7, len: 10 }); assert.equal(!!Q, has, c); assert.equal(!!C, has, c + " climb");
         assert.ok(has, c); for (const g of ["climb", ...FREE, "drop", "merge", "grid"]) assert.equal(G.fits(g, c), has, g + " " + c); if (!Q) continue; assert.equal(Q.qs.length, 24, c); for (let i = 0; i < 24; i++) { assert.equal(Q.mark(i, true, "2026-12-25")[0], c); assert.ok(Q.next(i), c); }
@@ -25,9 +25,9 @@ await ok("Depth Finder, Spot the Slip, the park's games and Bank Shot each fit j
     }
     for (const g of G.IDS) if (G.GAMES[g].on) for (const c of G.GAMES[g].on) assert.ok(ALL.includes(c), g + " " + c + " is on the state's list");
 });
-await ok("every standard in all three classes has the thirteen games that take any (step 1 had 20 of 22, 28 of 30 and 47 of 71)", () => {
-    const many = (c) => STANDARDS[c].standards.filter((s) => G.gamesFor(s.code).any.length === 13).length; assert.deepEqual([many("7th"), many("8th"), many("8th-acc")], [22, 30, 71]);
-    const x = G.gamesFor("8.16"); assert.deepEqual(x.made, ["slip", "pace"]); assert.equal(x.any.length, 13); assert.equal(x.no.length, 14); assert.deepEqual(G.gamesFor("8.9").made, ["slip", "golf"]); assert.deepEqual(G.gamesFor("8.11").made, ["slip", "bridge"]); assert.deepEqual(G.gamesFor("7.9").made, ["slip", "bridge"]); assert.equal(G.whyNot("golf"), "only 8.9"); assert.equal(G.whyNot("hoop"), "only 8.27, 8.28"); assert.equal(G.whyNot("blitz"), "facts, not a standard");
+await ok("every standard in all three classes has the fourteen games that take any (step 1 had 20 of 22, 28 of 30 and 47 of 71)", () => {
+    const many = (c) => STANDARDS[c].standards.filter((s) => G.gamesFor(s.code).any.length === 14).length; assert.deepEqual([many("7th"), many("8th"), many("8th-acc")], [22, 30, 71]);
+    const x = G.gamesFor("8.16"); assert.deepEqual(x.made, ["slip", "pace"]); assert.equal(x.any.length, 14); assert.equal(x.no.length, 14); assert.deepEqual(G.gamesFor("8.9").made, ["slip", "golf"]); assert.deepEqual(G.gamesFor("8.11").made, ["slip", "bridge"]); assert.deepEqual(G.gamesFor("7.9").made, ["slip", "bridge"]); assert.equal(G.whyNot("golf"), "only 8.9"); assert.equal(G.whyNot("hoop"), "only 8.27, 8.28"); assert.equal(G.whyNot("blitz"), "facts, not a standard");
 });
 await ok("Slope Golf and Balance Bridge on one standard: 7.9 has px + q = r and p(x + q) = r and never x on both sides; 8.11 has parentheses, then x on both sides; every answer solves its equation", () => {
     assert.deepEqual(Arc.GOLF_STDS, G.GAMES.golf.on); assert.deepEqual(Arc.BRIDGE_STDS, G.GAMES.bridge.on);
