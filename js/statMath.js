@@ -10,7 +10,7 @@
 
    numbers: what a sport hands over. Everything is a plain count, and every sentence is the sport's own:
      { tiles: [[word, number], ...] the stat board beside the question,
-       shares: [{ n tries, k of them good, fact, pct, miss, ratio, scale(N), more(p), chance, cry(p) }],     a share leaves out the ones that make no sense for it
+       shares: [{ n tries, k of them good, fact, pct, miss, ratio, scale(N), more(p), chance, cry, tiles }],     a share leaves out the ones that make no sense for it
        rates: [{ a, b, fact, per, one ("points per shot"), eq, at: [[how many, sentence], ...] }],     a for every b
        goal: { have, to, each, fact, ask, part (what to say to half a one) },     line: { have, each, xs, most, fact, eq, rule(eq), x(n) },     tables: [{ cols, rows: [[who, good, not], ...], fact, ask: [a question for each row, or ""] }] }
    make(N, plan, seed) -> { k, std, lv, q, a (as shown after a miss), why, c, ch, f, chk } or null      chk: how it is checked, plain data, so a game that is reopened still has it
@@ -48,18 +48,20 @@ const tok = (spec) => "[[table " + JSON.stringify(spec) + "]]", one = (l, rand) 
 /** Part of a whole as a percent. It comes out to one place or less, or the question says to round. */
 function percent(q, k, n) { const p = places(100 * k, n), even = p >= 0 && p <= 1, a = show(100 * k, n, 1, 0) + "%"; return { q: q + (even ? "" : " Round to the nearest whole percent."), a, chk: { t: "pct", n: 100 * k, d: n, p: even ? -1 : 0 }, why: k + " ÷ " + n + (places(k, n) >= 0 && places(k, n) <= 3 ? " = " + show(k, n, 3, 3) : " is about " + dec(k, n, 3)) + ". Times 100, that is " + (even ? "" : "about ") + a + "." }; }
 const pickShare = (N, rand, has) => { const l = (N.shares || []).filter((s) => s.n >= 3 && s.k > 0 && s.k < s.n && s[has]); return l.length ? one(l, rand) : null; };
+/** A share with a stat board of its own (threes, goals): the numbers in the question are always the ones on the board. */
+const seen = (s) => (s.tiles ? { tiles: s.tiles } : {});
 const MAKE = {
-    pct(N, r) { const s = pickShare(N, r, "pct"); return s && Object.assign(percent(s.fact + " " + s.pct, s.k, s.n), s.cry ? { cry: s.cry } : {}); },
-    miss(N, r) { const s = pickShare(N, r, "miss"); if (!s) return null; const x = percent(s.fact + " " + s.miss, s.n - s.k, s.n); x.why = s.n + " − " + s.k + " = " + (s.n - s.k) + ". " + x.why; return x; },
+    pct(N, r) { const s = pickShare(N, r, "pct"); return s && Object.assign(percent(s.fact + " " + s.pct, s.k, s.n), seen(s), s.cry ? { cry: s.cry } : {}); },
+    miss(N, r) { const s = pickShare(N, r, "miss"); if (!s) return null; const x = percent(s.fact + " " + s.miss, s.n - s.k, s.n); x.why = s.n + " − " + s.k + " = " + (s.n - s.k) + ". " + x.why; return Object.assign(x, seen(s)); },
     ratio(N, r) {
         const s = pickShare(N, r, "ratio"); if (!s) return null; const a = s.k, b = s.n - s.k, g = gcd(a, b);
-        return { q: s.fact + " " + s.ratio + (g > 1 ? " Write it in simplest form." : ""), a: a / g + " to " + b / g, chk: { t: "ratio", a, b, s: g > 1 ? 1 : 0 }, why: (s.two ? "" : s.n + " − " + a + " = " + b + ", so ") + (s.two ? "In that order, it is " : "it is ") + a + " to " + b + (g > 1 ? ". Divide both by " + g + "." : ".") };
+        return { ...seen(s), q: s.fact + " " + s.ratio + (g > 1 ? " Write it in simplest form." : ""), a: a / g + " to " + b / g, chk: { t: "ratio", a, b, s: g > 1 ? 1 : 0 }, why: (s.two ? "" : s.n + " − " + a + " = " + b + ", so ") + (s.two ? "In that order, it is " : "it is ") + a + " to " + b + (g > 1 ? ". Divide both by " + g + "." : ".") };
     },
-    chance(N, r) { const s = pickShare(N, r, "chance"); if (!s) return null; const [a, b] = frac(s.k, s.n); return { q: s.fact + " " + s.chance, a: "{" + a + "/" + b + "}", f: "frac", chk: { t: "prob", n: s.k, d: s.n }, why: s.k + " out of " + s.n + " is " + s.k + "/" + s.n + (b !== s.n ? ", the same as " + a + "/" + b : "") + ". " + (places(s.k, s.n) >= 0 && places(100 * s.k, s.n) <= 1 ? show(s.k, s.n, 3, 3) + " or " + show(100 * s.k, s.n, 1, 1) : dec(s.k, s.n, 2) + " or " + dec(100 * s.k, s.n, 0)) + "% is right too." }; },
+    chance(N, r) { const s = pickShare(N, r, "chance"); if (!s) return null; const [a, b] = frac(s.k, s.n); return { ...seen(s), q: s.fact + " " + s.chance, a: "{" + a + "/" + b + "}", f: "frac", chk: { t: "prob", n: s.k, d: s.n }, why: s.k + " out of " + s.n + " is " + s.k + "/" + s.n + (b !== s.n ? ", the same as " + a + "/" + b : "") + ". " + (places(s.k, s.n) >= 0 && places(100 * s.k, s.n) <= 1 ? show(s.k, s.n, 3, 3) + " or " + show(100 * s.k, s.n, 1, 1) : dec(s.k, s.n, 2) + " or " + dec(100 * s.k, s.n, 0)) + "% is right too." }; },
     scale(N, r) {
-        const l = []; (N.shares || []).filter((s) => s.n >= 3 && s.k > 0 && s.k < s.n && s.scale).forEach((s) => { const [a, b] = frac(s.k, s.n), T = [10, 12, 15, 16, 18, 20, 21, 24, 25, 28, 30, 36, 40, 45, 50, 60].filter((t) => t % b === 0 && t > s.n); if (T.length) { const t = one(T.slice(0, 4), r); l.push({ q: s.fact + " " + s.scale(t), n: (t / b) * a, why: (b === s.n ? "" : s.k + " out of " + s.n + " is " + a + " out of every " + b + ". ") + t + " ÷ " + b + " = " + t / b + ", and " + t / b + " × " + a + " = " + (t / b) * a + "." }); } });
+        const l = []; (N.shares || []).filter((s) => s.n >= 3 && s.k > 0 && s.k < s.n && s.scale).forEach((s) => { const [a, b] = frac(s.k, s.n), T = [10, 12, 15, 16, 18, 20, 21, 24, 25, 28, 30, 36, 40, 45, 50, 60].filter((t) => t % b === 0 && t > s.n); if (T.length) { const t = one(T.slice(0, 4), r); l.push({ ...seen(s), q: s.fact + " " + s.scale(t), n: (t / b) * a, why: (b === s.n ? "" : s.k + " out of " + s.n + " is " + a + " out of every " + b + ". ") + t + " ÷ " + b + " = " + t / b + ", and " + t / b + " × " + a + " = " + (t / b) * a + "." }); } });
         (N.rates || []).forEach((s) => (s.at || []).forEach(([t, ask]) => { if (s.a > 0 && s.b >= 3 && t !== s.b && (s.a * t) % s.b === 0) { const v = (s.a * t) / s.b; l.push({ q: s.fact + " " + ask, n: v, why: t + " is " + show(t, s.b, 2, 2) + " times " + s.b + (places(t, s.b) >= 0 && places(t, s.b) <= 2 ? ", and " + show(t, s.b, 2, 2) + " × " + s.a + " = " + v : ". " + s.a + " × " + t + " ÷ " + s.b + " = " + v) + "." }); } }));
-        if (!l.length) return null; const x = one(l, r); return { q: x.q, a: String(x.n), chk: { t: "num", n: x.n, d: 1, p: -1 }, why: x.why };
+        if (!l.length) return null; const x = one(l, r); return { ...seen(x), q: x.q, a: String(x.n), chk: { t: "num", n: x.n, d: 1, p: -1 }, why: x.why };
     },
     rate(N, r) {
         const l = (N.rates || []).filter((s) => s.a > 0 && s.b >= 3 && s.a !== s.b && 10 * s.a >= s.b); if (!l.length) return null; const s = one(l, r), p = places(s.a, s.b), even = p >= 0 && p <= 2, a = show(s.a, s.b, 2, 1);
@@ -71,7 +73,7 @@ const MAKE = {
     },
     more(N, r) {
         const l = []; (N.shares || []).filter((s) => s.n >= 3 && s.k > 0 && s.k < s.n && s.more).forEach((s) => [[1, 2, 50], [3, 5, 60], [3, 4, 75], [4, 5, 80]].forEach(([a, b, p]) => { const top = a * s.n - b * s.k, x = top / (b - a); if (top > 0 && Number.isInteger(x) && x <= 8) l.push([s, x, p]); })); if (!l.length) return null;
-        const [s, x, p] = one(l, r); return { q: s.fact + " " + s.more(p + "%"), a: String(x), chk: { t: "num", n: x, d: 1, p: -1 }, why: x + " more makes " + (s.k + x) + " out of " + (s.n + x) + ", and " + (s.k + x) + " ÷ " + (s.n + x) + " = " + p + "%." };
+        const [s, x, p] = one(l, r); return { ...seen(s), q: s.fact + " " + s.more(p + "%"), a: String(x), chk: { t: "num", n: x, d: 1, p: -1 }, why: x + " more makes " + (s.k + x) + " out of " + (s.n + x) + ", and " + (s.k + x) + " ÷ " + (s.n + x) + " = " + p + "%." };
     },
     win(N) {
         const g = N.goal; if (!g || g.have < 0 || g.to <= g.have || !(g.each > 0)) return null; const need = g.to - g.have, x = Math.ceil(need / g.each); if (x < 2) return null; const over = need % g.each;
