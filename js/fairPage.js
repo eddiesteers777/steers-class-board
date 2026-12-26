@@ -1,6 +1,6 @@
 /* ==========================================
    Anchor Board — Fairwinds, the page round the 3D (Dec 24 2026, QUEUE 387): the fair on its own island, one zip line away from Anchor Harbor. The island, its places, and (Dec 25, QUEUE 389) the game at Castaway Greens.
-   js/hub.js loads this file and css/fair.css only when a student goes there. The page itself is js/areaPage.js (Dec 26, QUEUE 399: Harbor Park alone has the same); this is what is the fair's own: its map, its places
+   js/hub.js loads this file and css/fair.css only when a student goes there. The page itself is js/areaPage.js (Dec 26, QUEUE 400: Harbor Park alone has the same); this is what is the fair's own: its map, its places
    (js/fairPlaces.js) and its 3D (js/fair3d.js, loaded only then).
    makeFair(o) -> as js/areaPage.js makeArea says.
 ========================================== */

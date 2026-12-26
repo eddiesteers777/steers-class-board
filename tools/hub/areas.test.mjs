@@ -1,4 +1,4 @@
-// One place at a time (Dec 26, QUEUE 399): a student whose class has one area starts there and can't get anywhere else, and is taken along when their teacher changes it mid-class.
+// One place at a time (Dec 26, QUEUE 400): a student whose class has one area starts there and can't get anywhere else, and is taken along when their teacher changes it mid-class.
 // The student's own page with the real server code, in plain node (page-node.mjs says what it needs). node tools/hub/areas.test.mjs, or one part of it: page, pk, fr, arc, change or keep. With 3D there (nothing drawn): WALK=1 node tools/hub/areas.test.mjs walk
 import assert from "node:assert/strict";
 import { open, $, $$, txt, until, btn, tap, check, area, tell, wait, errs, store, hub, teach, sign, link, page, walks } from "./page-node.mjs";

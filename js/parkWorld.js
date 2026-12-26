@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Harbor Park by itself (Dec 26 2026, QUEUE 399). Eddie: "they spawn into that specific room or area, but they can't go anywhere else", and "it only loads what is necessary for that specific area".
+   Anchor Board — Harbor Park by itself (Dec 26 2026, QUEUE 400). Eddie: "they spawn into that specific room or area, but they can't go anywhere else", and "it only loads what is necessary for that specific area".
    The same park as behind the Main Lobby (js/park3d.js, js/parkMap.js, js/arenaIsle.js), in the town's late sun, without the town: no hall, no Wardrobe, no ferry, no zip line. What shows of the town from here is there:
    the backs of its buildings and the ground, the sea and the lighthouse far out. The two lanes to the square are shut at the park's own end.
 

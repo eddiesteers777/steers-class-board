@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — walking about outside with the student's own character, in one place that stands alone (Dec 26 2026, QUEUE 399; it was js/fair3d.js, made for the fair on Dec 24, QUEUE 387). The same feel as My Path
+   Anchor Board — walking about outside with the student's own character, in one place that stands alone (Dec 26 2026, QUEUE 400; it was js/fair3d.js, made for the fair on Dec 24, QUEUE 387). The same feel as My Path
    (js/path3d.js): arrow keys or W A S D, Shift to run, drag to look round, tap to walk there. Which place it is comes with it: the fair (js/fair3d.js) or Harbor Park (js/parkWalk.js), and only that place's files are loaded.
 
    Everything here runs on the student's device. It never saves and never asks a server for anything.

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the page round one place of the 3D world that is a page of its own (Dec 26 2026, QUEUE 399; it was js/fairPage.js, made for the fair on Dec 24, QUEUE 387): the fair (js/fairPage.js) and Harbor Park by itself
+   Anchor Board — the page round one place of the 3D world that is a page of its own (Dec 26 2026, QUEUE 400; it was js/fairPage.js, made for the fair on Dec 24, QUEUE 387): the fair (js/fairPage.js) and Harbor Park by itself
    (js/parkPage.js). Everything here is words, buttons and the map; the place itself is js/walk3d.js with that place's own files. It lies over the hub's page, which stays as it is underneath. css/fair.css is its look.
    Nothing here saves and nothing is asked of a server. (Two small notes stay on the device for each place: that the 3D was slow here, and that the tip has been seen.)
    Every place in it can be reached without walking: the Map button has the map and a list of all of them, and when 3D isn't there or is too slow, that is the whole page.

@@ -8,7 +8,7 @@
    doorsOf / shutAll / openAgain    the doors: the same switches as before (hubTeach arcOff, mpOff, wardOff), read and changed together, and Harbor Park (parkOff, Dec 24), which is out on
                                     the Arcade's side of town: closed whenever the Arcade is. The fair's island (fairOn, Dec 24, QUEUE 387) is the other way round: closed for
                                     every class until the teacher opens it.
-   areaOf / setArea / reachOf       which part of the 3D world a class has (hubTeach area, Dec 26, QUEUE 399). Eddie: "they spawn into that specific room or area, but they can't go
+   areaOf / setArea / reachOf       which part of the 3D world a class has (hubTeach area, Dec 26, QUEUE 400). Eddie: "they spawn into that specific room or area, but they can't go
                                     anywhere else ... I can just toggle it on for specific class, or I can just not mess with it at all". Nothing set: the hub's own page and its games, no 3D.
 ========================================== */
 const DAY = 864e5, NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri"];

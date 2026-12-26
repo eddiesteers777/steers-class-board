@@ -41,7 +41,7 @@
    they read it, and a door each to the Arcade, My work, My Path and the Wardrobe. The page asks every 20 seconds (op lobby) which doors are open, what
    is happening now and whether the teacher called the class in; a door that closes sends whoever is behind it back here with what they finished kept.
 
-   "The front page, and one place at a time" (Dec 26 2026, QUEUE 399, js/hubFront.js; Eddie: "just the normal student hub ... the main thing they go to. Like it be the default" and "they spawn into that specific room or area, but
+   "The front page, and one place at a time" (Dec 26 2026, QUEUE 400, js/hubFront.js; Eddie: "just the normal student hub ... the main thing they go to. Like it be the default" and "they spawn into that specific room or area, but
    they can't go anywhere else ... I can just toggle it on for specific class"): a student lands on a plain page of their work, the week and the games, with no 3D at all. S.ar is what their teacher picked for the class on the Remote:
    "" just that; "arc" "pk" "fr" only the Arcade, Harbor Park or the fair, where they start and stay; "go" those three from a page of places, one loaded at a time; "all" the whole town and the lobby they walk in, as before. My work is
    there in all of them. It comes from the server with their work and with the 20-second check, so a refresh, the back button or an old link lands them in the same place.
@@ -811,7 +811,7 @@ async function openMyPath(flat, over) {
 }
 /* ---------- Fairwinds, the fair's island (Dec 24, QUEUE 387, js/fairPage.js). In at the zip line in town, out the same way or straight to the lobby. Nothing there saves ---------- */
 const canFair = () => S.fr === true && (S.arc || S.ar === "fr") && !!S.ar && !S.teach && extrasOpen() && !gwWait();
-/* ---------- one place at a time (Dec 26, QUEUE 399). S.ar: what their teacher picked for the class (functions-hub/lobby.js areaOf) ---------- */
+/* ---------- one place at a time (Dec 26, QUEUE 400). S.ar: what their teacher picked for the class (functions-hub/lobby.js areaOf) ---------- */
 const AREA = { arc: { t: "Arcade", the: "the Arcade", d: "Walk the hall and play any machine", view: "arcade" }, pk: { t: "Harbor Park", the: "the park", d: "Six courts and fields, and the stadium over the bridge", view: "park" }, fr: { t: "The fair", the: "the fair", d: "The midway, the rides and putt-putt", view: "fair" } };
 /** The one place this class has, or "". */
 const only = () => (!S.teach && AREA[S.ar] ? S.ar : "");

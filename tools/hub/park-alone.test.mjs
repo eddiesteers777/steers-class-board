@@ -1,4 +1,4 @@
-/* Harbor Park by itself (Dec 26, QUEUE 399; js/parkWalk.js, js/parkPlaces.js): a student whose class has only the park can reach every place in it, and no step takes them to the square, the town or the water.
+/* Harbor Park by itself (Dec 26, QUEUE 400; js/parkWalk.js, js/parkPlaces.js): a student whose class has only the park can reach every place in it, and no step takes them to the square, the town or the water.
    Run: node tools/hub/park-alone.test.mjs */
 import assert from "node:assert/strict";
 import { parkFloor, PARK } from "../../js/parkWalk.js"; import { SHUT_Z } from "../../js/parkWorld.js"; import * as M from "../../js/townMap.js"; import { ARENA, PLAY } from "../../js/parkMap.js";

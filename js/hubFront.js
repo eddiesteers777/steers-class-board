@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the Student hub's front page (Dec 26 2026, QUEUE 399). Eddie: "just the normal student hub ... where they just can click certain games and they just play those games ... I want that to be like the main thing
+   Anchor Board — the Student hub's front page (Dec 26 2026, QUEUE 400). Eddie: "just the normal student hub ... where they just can click certain games and they just play those games ... I want that to be like the main thing
    they go to. Like it be the default." Everything is a tap from here and nothing has to be walked to; no 3D is loaded for it. The main lobby they walk in (js/lobbyPage.js) is only for a class whose teacher has the whole town open.
 
    makeFront(ctx) -> what js/lobbyPage.js makeLobby gives (sync(), note(title, words), leaving(words, id), close(), plain), and root: js/hub.js puts it on the page under the student's name.

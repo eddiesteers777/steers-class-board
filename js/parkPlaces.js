@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the places in Harbor Park, for its page and its map when it is open by itself (Dec 26 2026, QUEUE 399). Every number is js/parkMap.js's, on the town's map: x east, z south, so the park is where z is far under 0.
+   Anchor Board — the places in Harbor Park, for its page and its map when it is open by itself (Dec 26 2026, QUEUE 400). Every number is js/parkMap.js's, on the town's map: x east, z south, so the park is where z is far under 0.
    PLACES: { id (the game, js/soloGames.js), g (its group), kind: "game", t, d, c, at: { x, z, yaw (radians) } where they stand to play, r: how near counts as standing there, pin: [x, z] the stand itself, dot: [x, z] on the map }
    Numbers only: tools/hub/areas.test.mjs runs this in node.
 ========================================== */

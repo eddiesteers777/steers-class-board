@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Harbor Park by itself, walked with the student's own character (Dec 26 2026, QUEUE 399). The walking is js/walk3d.js, the same as at the fair; the world js/parkWorld.js; the places js/parkPlaces.js; where you
+   Anchor Board — Harbor Park by itself, walked with the student's own character (Dec 26 2026, QUEUE 400). The walking is js/walk3d.js, the same as at the fair; the world js/parkWorld.js; the places js/parkPlaces.js; where you
    can walk js/townMap.js floor(), the very floor the park has in the town, with its two lanes shut. The page round it is js/parkPage.js.
    openPark(box, o) -> walk: js/walk3d.js openWalk says what both are. Its places and its student are on the hall's map (js/townMap.js toHall), as the world is.
 ========================================== */

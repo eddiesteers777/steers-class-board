@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Fairwinds in 3D (Dec 24 2026, QUEUE 387): the fair's island, walked with the student's own character. The walking itself is js/walk3d.js (Dec 26, QUEUE 399: Harbor Park alone uses it too); this says what is
+   Anchor Board — Fairwinds in 3D (Dec 24 2026, QUEUE 387): the fair's island, walked with the student's own character. The walking itself is js/walk3d.js (Dec 26, QUEUE 400: Harbor Park alone uses it too); this says what is
    the fair's own. The world is js/fairWorld.js, where you can walk js/fairFloor.js, the places js/fairPlaces.js, the numbers of the ride js/fairRide.js, the page round it js/fairPage.js.
    openFair(box, o) -> walk: js/walk3d.js openWalk says what both are.
 ========================================== */

@@ -829,7 +829,7 @@ export function makeArcade(ctx) {
         /** Game work (Dec 25): { w, r, n, done } with what is still waiting to save counted in, or null. play: straight into one of its games -> did it open? */
         gw: gwNow,
         play(id) { const w = gwWork(), x = opener(id); if (over || !w || !w.gs.includes(id) || !x || api.inGame()) return false; gwPlay = id; x.open(); if (x.active()) return true; gwPlay = ""; return false; },
-        /** Dec 26 (QUEUE 399): the games the hub's front page shows (js/hubFront.js), the ones for this class's math first -> [{ id, t, hot }], or null while the page still asks what the class is on. */
+        /** Dec 26 (QUEUE 400): the games the hub's front page shows (js/hubFront.js), the ones for this class's math first -> [{ id, t, hot }], or null while the page still asks what the class is on. */
         tiles() {
             if (ctx.board && !B.data && !B.err) { loadBoard(); return null; } const dl = daily(), std = Object.values(solos).filter((s) => s.words(best(s.id)) && !s.closed()), made = std.filter((s) => s.def.park || s.def.fair), any = std.filter((s) => !s.def.park && !s.def.fair && !s.def.table), tab = std.filter((s) => s.def.table), c = counting();
             const l = [dl && "blitz", climb.card(false, best("climb")) && "climb", ...made.map((s) => s.id), ...any.map((s) => s.id), depth.words(deepest()) && "depth", ...(/8|alg/i.test(String(ctx.cls || "")) ? ["golf", "bridge"] : ["bridge", "golf"]), !dl && "blitz", ...tab.map((s) => s.id), "drop", "merge", "grid"].filter(Boolean);
@@ -845,7 +845,7 @@ export function makeArcade(ctx) {
             game(place) -> null when that place has none, or { t, d, state, play(done) }. state: "ready", "none" (their class hasn't got to its math), "wait" (still asking what the class is on) or "err" (that didn't load; it is asked again).
             done(xp): the game is off the page, and what it earned. shut(): the fair closed. A game there ends and what they finished in it counts -> true when there was one. */
         fair: { game: (place) => gameOut(Object.values(solos).find((x) => x.def.fair === place), "fair"), shut() { const s = soloOn(); if (!s || !s.def.fair) return false; s.stop(); return true; } },
-        /** Dec 26 (QUEUE 399): the same for Harbor Park when it is open by itself (js/parkPage.js). A place there is its game. */
+        /** Dec 26 (QUEUE 400): the same for Harbor Park when it is open by itself (js/parkPage.js). A place there is its game. */
         yard: { game: (id) => gameOut(solos[id], "park"), shut() { const s = soloOn(); if (!s || !s.def.park) return false; s.stop(); return true; } },
 
         together: () => T.joined || T.armed || blitz.tg(),

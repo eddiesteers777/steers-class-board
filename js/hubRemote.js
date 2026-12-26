@@ -1,7 +1,7 @@
 /* ==========================================
    Anchor Board — the Student hub card on the Remote (Dec 23 2026), Class tab. Eddie: "I could close off the arcade that day and I could close off
    the path that day and I could close off the wardrobe that day ... it's intentional and it's not out of control. It's controlled by the teacher".
-   Dec 26 (QUEUE 399): the 3D world, by class. Eddie: "maybe there's like a setting or a toggle I could do for each class period ... they spawn into that specific room or area, but they can't go anywhere else ... or I can just not mess with it at all".
+   Dec 26 (QUEUE 400): the 3D world, by class. Eddie: "maybe there's like a setting or a toggle I could do for each class period ... they spawn into that specific room or area, but they can't go anywhere else ... or I can just not mess with it at all".
    One pick of six, first on the card: just the hub's own page (every class starts there), one area only, quick travel, or the whole town.
    For the period the Remote is on: a switch for each door of the lobby, everyone to the lobby in one tap, what is open right now with Bring the class in,
    how far their game work is (Dec 25, QUEUE 391), and who has answered this week's question. It follows the Remote's period until another one is tapped here.

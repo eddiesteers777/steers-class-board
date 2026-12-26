@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Harbor Park by itself, the page round the 3D (Dec 26 2026, QUEUE 399). Eddie: "you can walk around the park ... make it where they can only be in that specific area". The six courts and fields and the stadium over
+   Anchor Board — Harbor Park by itself, the page round the 3D (Dec 26 2026, QUEUE 400). Eddie: "you can walk around the park ... make it where they can only be in that specific area". The six courts and fields and the stadium over
    its bridge, with nothing of the town behind it but what can be seen. The page is js/areaPage.js, the same as the fair's; this is what is the park's own: its map, its places (js/parkPlaces.js) and its 3D (js/parkWalk.js, loaded only then).
    makeParkPage(o) -> as js/areaPage.js makeArea says.
 ========================================== */

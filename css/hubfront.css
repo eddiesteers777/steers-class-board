@@ -1,4 +1,4 @@
-/* Anchor Board — the Student hub's front page (js/hubFront.js), Dec 26 2026 (QUEUE 399). The Crest cards of css/crest.css: white, a band in the color of the place, one fine line. Every name starts with hf-. */
+/* Anchor Board — the Student hub's front page (js/hubFront.js), Dec 26 2026 (QUEUE 400). The Crest cards of css/crest.css: white, a band in the color of the place, one fine line. Every name starts with hf-. */
 .hb-home.hf-home{max-width:1180px}
 .hf{--band:#234A55;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;color:var(--cr-ink)}.hf>*{grid-column:1/-1;min-width:0}.hf [hidden]{display:none!important}
 .hf :is(h2,p,ul,ol){margin:0;padding:0}.hf :is(ul,ol){list-style:none}.hf :is(em,i){font-style:normal}.hf h2{font:700 1.4rem/1.15 var(--cr-disp);letter-spacing:-.01em;text-wrap:balance}

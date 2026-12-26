@@ -1,4 +1,4 @@
-// For page-node.mjs with WALK=1 (Dec 26, QUEUE 399): the student's page as on a computer with 3D, with nothing drawn. The Arcade hall and the walks in the park and the fair open and stand still,
+// For page-node.mjs with WALK=1 (Dec 26, QUEUE 400): the student's page as on a computer with 3D, with nothing drawn. The Arcade hall and the walks in the park and the fair open and stand still,
 // so a test can ask which one was opened, what loads with it and what leads out of it. globalThis.__walks says which: "hall alone", "hall and town" or "walk".
 import fs from "node:fs"; import path from "node:path"; import { registerHooks } from "node:module"; import { fileURLToPath } from "node:url";
 const JS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../js"), after = (f, name) => fs.readFileSync(path.join(JS, f), "utf8").split(name + "?v=")[1].split('"')[0];

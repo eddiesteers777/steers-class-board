@@ -1,4 +1,4 @@
-// The student's own page (hub.html, js/hub.js) with the real server code (functions-hub), in plain node (Dec 26, QUEUE 399). No browser and no 3D: the park and the fair are their maps
+// The student's own page (hub.html, js/hub.js) with the real server code (functions-hub), in plain node (Dec 26, QUEUE 400). No browser and no 3D: the park and the fair are their maps
 // and lists, and the Arcade is its page. For tests that ask where a student is and what they can do from there (areas.test.mjs).
 // Needs jsdom. If it isn't beside the project, JSDOM=/a/folder/that/has/it node tools/hub/areas.test.mjs
 import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module"; import { pathToFileURL, fileURLToPath } from "node:url";
