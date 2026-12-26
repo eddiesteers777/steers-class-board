@@ -3,7 +3,7 @@
    It opens on a kickabout with a menu: 5 v 5, 11 v 11 or a penalty shootout. The math is where soccer stops anyway: a kickoff, a corner, half time. Right: your ball and more form, and three right in
    a row sets you on fire. A miss shows the answer, the other side has the ball, and nothing is taken away. Between those, the match plays on.
 
-   The match: js/kickCore.js. The picture: js/kickScene.js. What is kept: js/kickRules.js. The question screen, the few saves and the rest: js/soloGame.js, as in every other game here.
+   The match: js/kickCore.js. The picture: js/kickScene.js, or js/kickSoft.js with no graphics chip. What is kept: js/kickRules.js. The question screen, the few saves and the rest: js/soloGame.js, as in every other game here.
    The frame, the card, the menu, the stick and the way it opens are Harbor Hoops' (js/hoopsPlay.js, css/hoops.css); css/kick.css adds only what differs.
    mountKick(U, m) -> { el, state(), view(m), stop(), peek() }     U and m: js/soloPage.js
 ========================================== */
@@ -38,8 +38,8 @@ const SOFT = /swiftshader|llvmpipe|software|basic render/i, FIX = "To fix it, op
 export function chip(make = () => document.createElement("canvas").getContext("webgl2")) {
     try { const g = make(); if (!g) return ""; const i = g.getExtension("WEBGL_debug_renderer_info"), who = String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ""), x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); return SOFT.test(who) ? "soft" : "chip"; } catch (e) { return ""; }
 }
-/** A view that needs no graphics chip, with the same shape as js/kickScene.js's (openFlat(canvas, opts) -> S). There is none for soccer yet: when there is, put its loader here and the rest is ready for it. */
-const PLAIN = null;
+/** Which picture this device had last, when it wasn't the full stadium. */
+const PIC = "ab-kick-picture";
 
 export function mountKick(U, m0) {
     const { el, btn } = U, root = el("div", "wickg hoopg kickg"), bar = el("div", "wkbar hpbar"), bug = el("div", "wkglass hpbug"), left = el("div", "wkglass hpheat"), side = el("div", "wkglass wkside"), hint = el("div", "wkhint hphint"), call = el("div", "hpcall"), foot = el("div", "kkfoot"), who = el("b", "kkwho"), power = el("div", "kkpower"), fill = el("i"), radar = el("canvas", "kkradar"), pad = el("div", "hppad"), menu = el("section", "wkglass hpmenu"), askB = el("div", "hpask"), stop = el("section", "kkstop");
@@ -123,7 +123,7 @@ export function mountKick(U, m0) {
     }
     function card() {
         const go = btn("pbtn go", way === "pens" ? "Step up" : "Answer to play", () => { askB.hidden = true; lastRight = null; G.open(); }); menu.hidden = true; call.classList.remove("in");
-        askB.replaceChildren(el("b", null, pend.t), el("span", null, way === "pens" ? "Right: you are ready, and in better form" : "Right: your ball, and better form"), go); askB.hidden = false; tell(""); letGo(); paint(); setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, 40);
+        askB.replaceChildren(el("b", null, pend.t), el("span", null, way === "pens" ? "Right: a steadier kick, and a longer reach in goal" : "Right: your ball, and better form"), go); askB.hidden = false; tell(""); letGo(); paint(); setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { /* ok */ } }, 40);
     }
     function resume() {   // the question is done
         if (!pend || !game || way === "walk") return; const ok = lastRight; if (ok == null) { askB.hidden = false; paint(); return; } pend = null; askB.hidden = true; lastRight = null;
@@ -237,44 +237,49 @@ export function mountKick(U, m0) {
     function fit() { if (dead) return; const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; root.classList.toggle("slim", w < 760 && h > w * 0.9); root.classList.toggle("low", h < 560); if (S) S.size(w, h); }
     const ro = new ResizeObserver(fit);
 
-    /* ---------- the picture. A match never waits for one: it is held until a picture is back. If the browser takes the graphics away, the plainest stadium is built again once; if that fails too, a card says
-       how to turn graphics on, and the match is still there to go back to. A slow computer keeps the stadium at its lowest step. ---------- */
+    /* ---------- the picture: the full stadium, or the light view (js/kickSoft.js, no graphics chip needed). A match never waits for one: if the browser takes the stadium's graphics away, the light view has the next
+       picture and play goes on. It stays for that visit: a browser that loses its graphics twice in a few minutes turns 3D off for the whole site for a while. Later visits try the plainest stadium, and one that
+       stops too means the light view for a few days. A pick in the menu wins. Only the pick or what happened is kept, on this device. As in js/hoopsPlay.js. ---------- */
     const forced = () => { try { return localStorage.getItem("anchor-3d") === "force"; } catch (e) { return false; } };   // previews and tests, as in js/char3d.js
-    let busy3d = null, soft = false, losses = 0;
+    let busy3d = null, soft = false, note = "", going = null; const DAY = 864e5, SOON = 15 * 6e4, mem = { get() { try { const v = JSON.parse(localStorage.getItem(PIC)); return v && v.v === 1 && Date.now() < v.to ? v : {}; } catch (e) { return {}; } }, set(k, days) { try { if (k) localStorage.setItem(PIC, JSON.stringify({ v: 1, k, at: Date.now(), to: Date.now() + days * DAY })); else localStorage.removeItem(PIC); } catch (e) { /* private window */ } } };
     const room = () => ({ w: root.clientWidth || innerWidth, h: root.clientHeight || innerHeight });
     /** Make picture maker n the one in use, on canvas c, in the middle of whatever is going on. */
-    function take(n, c) { const was = S, old = cv, had = document.activeElement === old; S = n; if (c !== old) { old.replaceWith(c); cv = c; } if (was) { try { was.end(); } catch (e) { /* its graphics are gone already */ } } drawn = 0; stop.hidden = true; fit(); if (game) { n.cast(game); colors(); n.cut(); } if (had) focus(); }
+    function take(n, c) { const was = S, old = cv, had = document.activeElement === old; S = n; if (c !== old) { old.replaceWith(c); cv = c; } if (was) { n.lens.copy(was.lens); try { was.end(); } catch (e) { /* its graphics are gone already */ } } drawn = 0; stop.hidden = true; fit(); if (game) { n.cast(game); colors(); } if (had) focus(); if (!menu.hidden) openMenu(); }
+    /** The light view: the same stadium and players, drawn without the graphics chip. */
+    const light = () => going || (going = (async () => {
+        const was = S, c = canvas(); let n = null; try { const X = await import("./kickSoft.js?v=1"), [home, away] = R.kitsFor(nextRival()); n = await X.openSoft(c, { ...room(), calm: quiet, home, away }); } catch (e) { console.warn("The light view didn't open:", e); } if (dead || S !== was) { if (n) n.end(); return; } if (n) take(n, c); else noPicture();
+    })().finally(() => { going = null; }));
     /** Build the stadium off to the side. lite: the plainest one. Resolves to it once it has drawn, and throws when it can't. */
     async function build(lite) {
-        const job = (busy3d = { off: false }), c = canvas(), n = navigator.hardwareConcurrency || 4, rich = n >= 8 && !touch && !lite, level = lite ? 2 : rich ? 0 : n >= 4 ? 1 : 2; let made = null, open_ = false; const rest = () => new Promise((r, no) => setTimeout(() => (job.off || dead ? no(new Error("called off")) : r()), 0)), cap = setTimeout(() => { if (!forced() && !soft) job.off = true; }, 45e3);
+        const job = (busy3d = { off: false }), c = canvas(), n = navigator.hardwareConcurrency || 4, rich = n >= 8 && !touch && !lite, level = lite ? 2 : rich ? 0 : n >= 4 ? 1 : 2; let made = null, open_ = false; const rest = () => new Promise((r, no) => setTimeout(() => (job.off || dead ? no(new Error("called off")) : r()), 0)), cap = setTimeout(() => { if (!forced()) job.off = true; }, 45e3);
         try {
             const X = await import("./kickScene.js?v=1"); if (dead) throw new Error("closed"); const [home, away] = R.kitsFor(nextRival());
-            made = await X.openKick(c, { ...room(), rest, level, step: lite ? 4 : 2, best: lite ? 3 : rich ? 0 : level < 2 ? 1 : 2, sharp: window.devicePixelRatio || 1, force: forced() || soft, calm: quiet, home, away, lost() { if (open_ && !dead && S === made) gone(); }, slow() {} });
+            made = await X.openKick(c, { ...room(), rest, level, step: lite ? 4 : 2, best: lite ? 3 : rich ? 0 : level < 2 ? 1 : 2, sharp: window.devicePixelRatio || 1, force: forced(), calm: quiet, home, away, lost() { if (open_ && !dead && S === made) gone("lost"); }, slow() { if (!dead && S === made) gone("slow"); } });
             await made.warm(game || kickabout(), view); if (dead || job.off) throw new Error("called off"); open_ = true; return [made, c];
         } catch (e) { if (made) made.end(); throw e; } finally { clearTimeout(cap); if (busy3d === job) busy3d = null; }
     }
-    /** The stadium stopped. */
-    async function gone() {
-        console.warn("The stadium stopped."); held = true; letGo(); tell("One moment. Your game is safe.", 9);
-        if (++losses < 2 && !PLAIN) { try { await new Promise((r) => setTimeout(r, 600)); const [n, c] = await build(true); if (dead) { n.end(); return; } take(n, c); held = false; last = 0; tell("Your game is safe. Keep playing.", 6); return; } catch (e) { console.warn("The stadium didn't come back:", e); } }
-        if (!dead) await fallback("The picture stopped. Your answers are safe.");
+    /** The stadium stopped, or this computer can't keep up with it. */
+    function gone(why) { mem.set(why === "slow" || mem.get().k === "lite" ? "flat" : "lite", 3); console.warn("The stadium stopped: " + why); held = why !== "slow"; if (held) { letGo(); tell("One moment. Your game is safe.", 9); } light().then(() => { if (dead || !stop.hidden) return; held = false; last = 0; tell(why === "slow" ? "Light view now, so the game keeps up. You can change it under Play." : "Your game is safe. Keep playing.", 7); }); }
+    /** They asked for the full stadium: it is built while the game goes on, and takes over when it is ready. */
+    async function full() {
+        const say = (t) => { note = t; if (menu.hidden) tell(t, 7); else openMenu(); }; if (busy3d || dead) return; if (!chip()) { say("This browser isn't showing 3D right now. Try again in a few minutes."); return; } const lite = soft || mem.get().k === "lite";
+        try { const [n, c] = await build(lite); if (dead) { n.end(); return; } note = ""; mem.set(lite && !soft ? "lite" : "", 3); take(n, c); } catch (e) { console.warn("The stadium didn't open:", e); if (dead) return; if (e.message === "called off") { if (!menu.hidden) openMenu(); return; } mem.set("flat", 3); say("This computer can't draw the full stadium. The light view plays the same."); }
     }
-    /** No stadium: the plain view if there is one, else the card. */
-    async function fallback(title) {
-        if (PLAIN) { const c = canvas(); try { const n = await PLAIN(c, { ...room(), calm: quiet }); if (dead) { n.end(); return; } take(n, c); held = false; return; } catch (e) { console.warn("The plain view didn't open:", e); } }
-        noPicture(title);
-    }
-    function noPicture(title) {
+    /** Not even the light view: a card, and the match is still there to go back to. */
+    function noPicture() {
         held = true; if (S) { try { S.end(); } catch (e) { /* gone already */ } S = null; } menu.hidden = true; askB.hidden = true; tell(""); root.classList.remove("shut");
-        const box = el("div"), again = btn("pbtn go", "Try again", async () => { stop.hidden = true; losses = 0; await open(); }), row = el("div", "hprow"); row.append(again, btn("pbtn ghost", "Go back", () => U.leave()));
-        box.append(el("b", null, title), el("p", null, "Soccer needs 3D graphics, and this browser isn't showing it right now."), el("p", null, FIX), row); stop.replaceChildren(box); stop.hidden = false; paint(); try { again.focus({ preventScroll: true }); } catch (e) { /* ok */ }
+        const box = el("div"), again = btn("pbtn go", "Try again", async () => { stop.hidden = true; await open(); }), row = el("div", "hprow"); row.append(again, btn("pbtn ghost", "Go back", () => U.leave()));
+        box.append(el("b", null, "The picture didn't open."), el("p", null, "Your answers are safe. Try again, or restart the browser if it keeps happening."), row); stop.replaceChildren(box); stop.hidden = false; paint(); try { again.focus({ preventScroll: true }); } catch (e) { /* ok */ }
     }
-    /** The menu's row about the picture: nothing to pick while there is only the stadium. */
-    function pictureRow() { return soft ? [el("p", "hplad", "Graphics acceleration is off in this browser, so this may run slowly. " + FIX)] : []; }
+    /** The menu's one row about the picture. */
+    function pictureRow() {
+        if (!S) return []; const r = el("div", "hppic"), three = S.kind !== "soft", b = (t, on, fn) => { const x = btn("hppick", t, fn); x.setAttribute("aria-pressed", String(on)); return x; }; r.setAttribute("role", "group"); r.setAttribute("aria-label", "Picture"); r.append(el("b", null, "Picture"), b(busy3d ? "Opening…" : "Full stadium", three, () => { if (S.kind !== "soft" || busy3d) return; full(); if (busy3d) openMenu(); }), b(going ? "Opening…" : "Light view", !three, () => { if (busy3d) busy3d.off = true; mem.set("flat", 60); if (S.kind !== "soft") light(); openMenu(); }));
+        const out = [r]; if (note && !three) out.push(el("p", "hplad", note)); return out;
+    }
     async function open() {
-        root.classList.add("shut"); const can = chip(); soft = can === "soft";
-        if (can) { try { const [n, c] = await build(soft); if (dead) { n.end(); return; } take(n, c); } catch (e) { console.warn("The stadium didn't open:", e); if (!dead && !soft) { try { const [n, c] = await build(true); if (dead) { n.end(); return; } take(n, c); } catch (x) { console.warn("Nor the plain one:", x); } } } }
-        if (dead) return; if (!S) { await fallback("The stadium didn't open."); if (!S) { G.ready(); return; } }
+        root.classList.add("shut"); const has = chip(), m_ = mem.get(), good = has === "chip" || (has && forced()); soft = has === "soft"; note = good ? "" : (soft ? "Graphics acceleration is off in this browser. " : "This browser isn't showing 3D right now. ") + FIX;
+        if (good && m_.k !== "flat" && !(m_.k === "lite" && Date.now() - m_.at < SOON)) { try { const [n, c] = await build(m_.k === "lite"); if (dead) { n.end(); return; } take(n, c); } catch (e) { console.warn("The stadium didn't open:", e); if (!dead) mem.set(m_.k === "lite" ? "flat" : "lite", 3); } }
+        if (dead) return; if (!S) await light(); if (dead) return; if (!S) { G.ready(); return; }
         /* after "Try again" the match, and its card, are where they were */
         root.classList.remove("shut"); held = false; fit(); if (!game) { if (race) { toWalk(false); begin("five"); } else toWalk(true); } else { cast(game); if (pend && pend.ready) card(); else if (way === "walk") openMenu(); paint(); }
         G.ready(); if (!raf) { ro.observe(root); raf = requestAnimationFrame(loop); } if (menu.hidden && askB.hidden) focus();

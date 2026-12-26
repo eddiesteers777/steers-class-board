@@ -28,8 +28,8 @@ export const STEPS = [{ sharp: 1.5 }, { sharp: 1.25 }, { sharp: 1 }, { sharp: 0.
 const FINE = { me: { fine: 0.4, px: 512, lump: 0 }, few: { fine: 0.2, px: 256, lump: 0.9 }, many: { fine: 0.2, px: 256, lump: 1.4 } };
 
 /* ---------- small pictures for marks: 4 across, 2 down ---------- */
-const CELLS = 128, MARK = { shadow: 0, ring: 1, land: 2, dot: 3, arrow: 4, glow: 5, sight: 6, wedge: 7 };
-function marks() {
+export const CELLS = 128, MARK = { shadow: 0, ring: 1, land: 2, dot: 3, arrow: 4, glow: 5, sight: 6, wedge: 7 };
+export function marks() {
     const c = document.createElement("canvas"); c.width = CELLS * 4; c.height = CELLS * 2; const g = c.getContext("2d"), cell = (i, f) => { g.save(); g.translate((i % 4) * CELLS + 64, Math.floor(i / 4) * CELLS + 64); g.beginPath(); g.rect(-64, -64, 128, 128); g.clip(); g.strokeStyle = g.fillStyle = "#fff"; g.lineCap = "round"; f(); g.restore(); }, glow = (r, stops) => { const q = g.createRadialGradient(0, 0, 0, 0, 0, r); stops.forEach(([a, b]) => q.addColorStop(a, "rgba(255,255,255," + b + ")")); g.fillStyle = q; g.fillRect(-r, -r, r * 2, r * 2); };
     /* under a player on a floodlit night: one soft patch, and four pale shadows, away from the four lamps */
     cell(MARK.shadow, () => { for (let i = 0; i < 4; i++) { g.save(); g.rotate(Math.PI / 4 + (i * Math.PI) / 2 + (i % 2 ? 0.16 : -0.16)); const q = g.createLinearGradient(0, 0, 60, 0); q.addColorStop(0, "rgba(255,255,255,.5)"); q.addColorStop(0.6, "rgba(255,255,255,.26)"); q.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = q; g.beginPath(); g.moveTo(0, -5); g.quadraticCurveTo(34, -10, 58, -7); g.lineTo(58, 7); g.quadraticCurveTo(34, 10, 0, 5); g.fill(); g.restore(); } glow(21, [[0, 1], [0.45, 0.72], [1, 0]]); });
