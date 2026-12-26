@@ -1,26 +1,18 @@
 /* ==========================================
    AnchorBoard — stadium seats and crowd.
-   Seat backs are one instanced draw. Spectators are crossed painted sprites,
+   Seat backs and pans are instanced. Spectators are crossed painted sprites,
    so a side stand still reads as people from the broadcast camera.
    Art is painted here on a canvas. No downloaded pictures.
 ========================================== */
 
-const COLS = 4, ROWS = 4, CELL_W = 128, CELL_H = 216, PAD = 8, VARIANTS = COLS * ROWS;
-const CAP = 14000, ALPHA = 0.42;
-const SKIN = ["#F6DCC0", "#E8C09A", "#C9926A", "#8D5A3C", "#F3E0CC", "#A86B45", "#6E432C", "#D7A57A"];
-const HAIR = ["#1A120C", "#3B2A1A", "#6B4A28", "#C4A46A", "#2C2420", "#8A6232", "#4A3020", "#D8C48A"];
-const SHIRT = ["#1E4FA8", "#F7F4EC", "#173F86", "#F2B33D", "#0B1C3A", "#E8F0FA", "#1E4FA8", "#F4F1E8", "#C9A227", "#2F7AD6", "#173F86", "#F7F4EC", "#D44538", "#1E4FA8", "#F2B33D", "#0E2756"];
-const PANT = ["#1A2436", "#2A3348", "#3A3228", "#1E3E7E", "#243044"];
-const POSE = [
-    { stand: false, arm: "none", hat: false }, { stand: false, arm: "left", hat: false },
-    { stand: false, arm: "right", hat: true }, { stand: false, arm: "both", hat: false },
-    { stand: true, arm: "none", hat: false }, { stand: true, arm: "left", hat: false },
-    { stand: true, arm: "right", hat: true }, { stand: true, arm: "both", hat: false },
-    { stand: false, arm: "none", hat: true }, { stand: false, arm: "right", hat: false },
-    { stand: true, arm: "none", hat: true }, { stand: false, arm: "left", hat: true },
-    { stand: true, arm: "both", hat: true }, { stand: false, arm: "both", hat: true },
-    { stand: true, arm: "left", hat: true }, { stand: true, arm: "right", hat: false },
-];
+const COLS = 8, ROWS = 4, CELL_W = 160, CELL_H = 280, PAD = 10, VARIANTS = COLS * ROWS;
+const CAP = 14000, ALPHA = 0.34;
+const SKIN = ["#F3D2B0", "#E4B48E", "#C68658", "#8A5536", "#F6E2CC", "#A56A42", "#6A3E28", "#D4A074"];
+const HAIR = ["#1A120C", "#3B2A1A", "#6B4A28", "#C4A46A", "#2C2420", "#8A6232", "#4A3020", "#E6D3A2", "#5A4638"];
+const SHIRT = ["#1B4C9E", "#F4F1E8", "#14386F", "#E2B13A", "#0C1C38", "#E7EEF6", "#2458B0", "#F7F4EC", "#C9A227", "#2C6FBF", "#173F86", "#D9D3C6", "#C4473C", "#1E4FA8", "#F0C14A", "#10284F", "#F2F0EA", "#3D7A4A"];
+const PANT = ["#1A2436", "#2A3348", "#3A3228", "#1E3E7E", "#243044", "#4A4036"];
+const POSE = [];
+for (let i = 0; i < VARIANTS; i++) POSE.push({ stand: i % 5 === 0 || i % 7 === 0, arm: ["none", "left", "right", "both"][i % 4], hat: i % 3 === 0, scarf: i % 6 === 0 });
 
 function hash(n) {
     let x = (n | 0) + 0x9e3779b9;
@@ -42,42 +34,51 @@ function limb(c, x0, y0, x1, y1, w) { c.lineCap = "round"; c.lineWidth = w; c.be
 function paintOne(c, ox, oy, v, night) {
     const pose = POSE[v], seed = hash(v * 97 + 11);
     const skin = pick(SKIN, seed, 1), hair = pick(HAIR, seed, 2);
-    const shirt = shade(pick(SHIRT, seed, 3), night ? 0.72 : 1);
-    const pants = shade(pick(PANT, seed, 4), night ? 0.8 : 1);
-    const cx = ox + CELL_W / 2, feet = oy + CELL_H - PAD - 6, stand = pose.stand;
-    const hip = feet - (stand ? 58 : 32), shoulder = hip - (stand ? 50 : 44), headY = shoulder - 24, headR = 16.5, bodyW = stand ? 24 : 26;
+    const shirt = shade(pick(SHIRT, seed, 3), night ? 0.78 : 1);
+    const pants = shade(pick(PANT, seed, 4), night ? 0.82 : 1);
+    const cx = ox + CELL_W / 2, feet = oy + CELL_H - PAD - 8, stand = pose.stand;
+    const hip = feet - (stand ? 78 : 42), shoulder = hip - (stand ? 64 : 56), headY = shoulder - 30, headR = 20, bodyW = stand ? 28 : 30;
     c.save();
-    c.beginPath(); c.rect(ox + 2, oy + 2, CELL_W - 4, CELL_H - 4); c.clip();
+    c.beginPath(); c.rect(ox + 3, oy + 3, CELL_W - 6, CELL_H - 6); c.clip();
+    c.fillStyle = "rgba(8,14,28,0.28)"; oval(c, cx, feet - 2, 28, 7);
     c.fillStyle = pants;
     if (stand) {
-        limb(c, cx - 9, hip + 4, cx - 11, feet - 7, 10); limb(c, cx + 9, hip + 4, cx + 11, feet - 7, 10);
-        c.fillStyle = night ? "#1A1E28" : "#2A241C"; oval(c, cx - 12, feet - 3, 9, 4.5); oval(c, cx + 12, feet - 3, 9, 4.5);
+        limb(c, cx - 11, hip + 6, cx - 13, feet - 10, 13); limb(c, cx + 11, hip + 6, cx + 13, feet - 10, 13);
+        c.fillStyle = night ? "#1A1E28" : "#241E18"; oval(c, cx - 14, feet - 4, 11, 5.5); oval(c, cx + 14, feet - 4, 11, 5.5);
     } else {
-        oval(c, cx, hip + 12, 22, 13); c.fillRect(cx - 20, hip + 6, 40, 18);
-        limb(c, cx - 13, hip + 16, cx - 18, feet - 6, 9); limb(c, cx + 13, hip + 16, cx + 18, feet - 6, 9);
-        c.fillStyle = night ? "#1A1E28" : "#2A241C"; oval(c, cx - 19, feet - 3, 9, 4.5); oval(c, cx + 19, feet - 3, 9, 4.5);
+        oval(c, cx, hip + 16, 26, 16); c.fillRect(cx - 24, hip + 8, 48, 22);
+        limb(c, cx - 16, hip + 20, cx - 22, feet - 8, 12); limb(c, cx + 16, hip + 20, cx + 22, feet - 8, 12);
+        c.fillStyle = night ? "#1A1E28" : "#241E18"; oval(c, cx - 23, feet - 4, 11, 5.5); oval(c, cx + 23, feet - 4, 11, 5.5);
     }
-    c.fillStyle = shirt;
+    const shirtGrad = c.createLinearGradient(cx, shoulder, cx, hip + 12);
+    shirtGrad.addColorStop(0, shade(shirt, 1.12));
+    shirtGrad.addColorStop(1, shade(shirt, 0.82));
+    c.fillStyle = shirtGrad;
     c.beginPath();
-    c.moveTo(cx - bodyW, shoulder + 8);
-    c.quadraticCurveTo(cx - bodyW - 2, hip + 6, cx - bodyW + 4, hip + 10);
-    c.lineTo(cx + bodyW - 4, hip + 10);
-    c.quadraticCurveTo(cx + bodyW + 2, hip + 6, cx + bodyW, shoulder + 8);
-    c.quadraticCurveTo(cx, shoulder - 2, cx - bodyW, shoulder + 8);
+    c.moveTo(cx - bodyW, shoulder + 10);
+    c.quadraticCurveTo(cx - bodyW - 3, hip + 8, cx - bodyW + 5, hip + 14);
+    c.lineTo(cx + bodyW - 5, hip + 14);
+    c.quadraticCurveTo(cx + bodyW + 3, hip + 8, cx + bodyW, shoulder + 10);
+    c.quadraticCurveTo(cx, shoulder - 4, cx - bodyW, shoulder + 10);
     c.fill();
-    oval(c, cx, shoulder + 12, bodyW + 2, 13);
+    oval(c, cx, shoulder + 16, bodyW + 3, 16);
+    c.fillStyle = shade(shirt, 0.7); c.fillRect(cx - 7, shoulder + 8, 14, 5);
     c.strokeStyle = shirt;
-    const shL = [cx - bodyW + 2, shoulder + 14], shR = [cx + bodyW - 2, shoulder + 14], armW = 9;
-    const down = hip + (stand ? 20 : 10);
-    if (pose.arm === "none" || pose.arm === "right") { limb(c, shL[0], shL[1], cx - bodyW - 5, down, armW); c.fillStyle = skin; oval(c, cx - bodyW - 6, down + 2, 5.4, 5.4); }
-    if (pose.arm === "none" || pose.arm === "left") { limb(c, shR[0], shR[1], cx + bodyW + 5, down, armW); c.fillStyle = skin; oval(c, cx + bodyW + 6, down + 2, 5.4, 5.4); }
-    if (pose.arm === "left" || pose.arm === "both") { c.strokeStyle = shirt; limb(c, shL[0], shL[1], cx - bodyW - 8, headY - 22, armW); c.fillStyle = skin; oval(c, cx - bodyW - 9, headY - 24, 5.6, 5.6); }
-    if (pose.arm === "right" || pose.arm === "both") { c.strokeStyle = shirt; limb(c, shR[0], shR[1], cx + bodyW + 8, headY - 22, armW); c.fillStyle = skin; oval(c, cx + bodyW + 9, headY - 24, 5.6, 5.6); }
-    c.fillStyle = skin; c.fillRect(cx - 5, shoulder - 2, 10, 14); oval(c, cx, headY, headR, headR + 1.6);
-    c.fillStyle = hair; c.beginPath(); c.ellipse(cx, headY - 3, headR + 0.8, headR - 0.6, 0, Math.PI, Math.PI * 2); c.fill();
-    if (hash(seed + 9) % 3 === 0) { oval(c, cx - headR + 2, headY + 3, 4.2, 8); oval(c, cx + headR - 2, headY + 3, 4.2, 8); }
-    if (pose.hat) { c.fillStyle = shade(pick(SHIRT, seed, 8), night ? 0.68 : 0.9); oval(c, cx, headY - 11, headR + 3, 7.5); c.fillRect(cx - headR - 5, headY - 11, (headR + 5) * 2, 5); }
-    c.fillStyle = night ? "#2A221C" : "#2C211C"; oval(c, cx - 5.2, headY + 1, 1.7, 2.1); oval(c, cx + 5.2, headY + 1, 1.7, 2.1);
+    const shL = [cx - bodyW + 2, shoulder + 18], shR = [cx + bodyW - 2, shoulder + 18], armW = 11;
+    const down = hip + (stand ? 26 : 14);
+    if (pose.arm === "none" || pose.arm === "right") { limb(c, shL[0], shL[1], cx - bodyW - 6, down, armW); c.fillStyle = skin; oval(c, cx - bodyW - 7, down + 3, 6.4, 6.4); }
+    if (pose.arm === "none" || pose.arm === "left") { limb(c, shR[0], shR[1], cx + bodyW + 6, down, armW); c.fillStyle = skin; oval(c, cx + bodyW + 7, down + 3, 6.4, 6.4); }
+    if (pose.arm === "left" || pose.arm === "both") { c.strokeStyle = shirt; limb(c, shL[0], shL[1], cx - bodyW - 10, headY - 28, armW); c.fillStyle = skin; oval(c, cx - bodyW - 11, headY - 30, 6.6, 6.6); }
+    if (pose.arm === "right" || pose.arm === "both") { c.strokeStyle = shirt; limb(c, shR[0], shR[1], cx + bodyW + 10, headY - 28, armW); c.fillStyle = skin; oval(c, cx + bodyW + 11, headY - 30, 6.6, 6.6); }
+    if (pose.scarf) { c.fillStyle = shade(pick(SHIRT, seed, 6), night ? 0.8 : 1); c.fillRect(cx - 16, shoulder + 2, 32, 8); c.fillRect(cx + 8, shoulder + 8, 7, 22); }
+    c.fillStyle = skin; c.fillRect(cx - 6, shoulder - 4, 12, 16); oval(c, cx, headY, headR, headR + 2);
+    c.fillStyle = shade(skin, 0.86); oval(c, cx, headY + 8, headR - 4, 8);
+    c.fillStyle = hair; c.beginPath(); c.ellipse(cx, headY - 4, headR + 1.2, headR - 0.4, 0, Math.PI, Math.PI * 2); c.fill();
+    if (hash(seed + 9) % 3 === 0) { oval(c, cx - headR + 2, headY + 4, 5, 10); oval(c, cx + headR - 2, headY + 4, 5, 10); }
+    if (hash(seed + 4) % 4 === 0) { c.fillStyle = hair; oval(c, cx, headY - headR + 2, 8, 7); }
+    if (pose.hat) { c.fillStyle = shade(pick(SHIRT, seed, 8), night ? 0.7 : 0.92); oval(c, cx, headY - 14, headR + 4, 9); c.fillRect(cx - headR - 7, headY - 14, (headR + 7) * 2, 6); }
+    c.fillStyle = night ? "#2A221C" : "#241C18"; oval(c, cx - 6.4, headY + 1, 2.1, 2.6); oval(c, cx + 6.4, headY + 1, 2.1, 2.6);
+    c.fillStyle = "rgba(255,255,255,0.35)"; oval(c, cx - 5.6, headY, 0.8, 0.8); oval(c, cx + 7.2, headY, 0.8, 0.8);
     c.restore();
 }
 
@@ -100,11 +101,12 @@ function evenSample(seats, cap) {
 function place(mesh, list) {
     const m = new Tmp.Matrix4(), turn = new Tmp.Matrix4(), move = new Tmp.Matrix4(), scale = new Tmp.Vector3();
     list.forEach((seat, i) => {
-        const tall = 0.94 + (hash(seat.seed || i) % 7) * 0.018;
-        turn.makeRotationY(((seat.yaw || 0) * Math.PI) / 180);
+        const tall = 0.92 + (hash(seat.seed || i) % 9) * 0.016;
+        const wide = 0.94 + (hash((seat.seed || i) + 5) % 5) * 0.02;
+        turn.makeRotationY((((seat.yaw || 0) + ((hash((seat.seed || i) + 8) % 7) - 3) * 1.4) * Math.PI) / 180);
         move.makeTranslation(seat.x, seat.y, seat.z);
         m.multiplyMatrices(move, turn);
-        m.scale(scale.set(1, tall, 1));
+        m.scale(scale.set(wide, tall, wide));
         mesh.setMatrixAt(i, m);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -123,7 +125,7 @@ function boxGeo(T, w, h, d, y0) {
     };
     face([[-x, y0, z], [x, y0, z], [x, y1, z], [-x, y1, z]], [0, 0, 1], 1);
     face([[x, y0, -z], [-x, y0, -z], [-x, y1, -z], [x, y1, -z]], [0, 0, -1], 0.72);
-    face([[-x, y1, z], [x, y1, z], [x, y1, -z], [-x, y1, -z]], [0, 1, 0], 1.08);
+    face([[-x, y1, z], [x, y1, z], [x, y1, -z], [-x, y1, -z]], [0, 1, 0], 1.12);
     face([[-x, y0, -z], [x, y0, -z], [x, y0, z], [-x, y0, z]], [0, -1, 0], 0.55);
     face([[x, y0, z], [x, y0, -z], [x, y1, -z], [x, y1, z]], [1, 0, 0], 0.84);
     face([[-x, y0, -z], [-x, y0, z], [-x, y1, z], [-x, y1, -z]], [-1, 0, 0], 0.8);
@@ -135,27 +137,29 @@ function boxGeo(T, w, h, d, y0) {
     return g;
 }
 
-/** Individual seat backs, navy with a gold row every sixth. */
+/** Seat backs and pans, navy with a gold row every sixth. */
 export function makeSeatMesh(T, seats) {
     Tmp.Matrix4 = T.Matrix4; Tmp.Vector3 = T.Vector3;
     const list = Array.isArray(seats) ? seats : [];
     const navy = list.filter((s) => !s.gold), gold = list.filter((s) => s.gold);
     const group = new T.Group(), geos = [], mats = [];
-    const add = (bucket, hex) => {
+    const add = (bucket, hex, pan) => {
         if (!bucket.length) return;
-        const geo = boxGeo(T, 40, 30, 5.4, 1);
+        const geo = pan ? boxGeo(T, 38, 5, 28, 0) : boxGeo(T, 40, 34, 5.2, 2);
         const mat = new T.MeshBasicMaterial({ color: hex, vertexColors: true });
         const mesh = new T.InstancedMesh(geo, mat, bucket.length);
-        place(mesh, bucket.map((s) => ({ ...s, z: s.z - 8, y: s.y - 2 })));
+        place(mesh, bucket.map((s) => ({ ...s, z: s.z + (pan ? 10 : -8), y: s.y - (pan ? 6 : 2) })));
         group.add(mesh); geos.push(geo); mats.push(mat);
     };
-    add(navy, "#1B3F86");
-    add(gold, "#D4AE3A");
+    add(navy, "#1B3F86", false);
+    add(gold, "#D4AE3A", false);
+    add(navy, "#16356E", true);
+    add(gold, "#B8922E", true);
     return { mesh: group, end() { geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); } };
 }
 
 function crossQuad(T) {
-    const hw = 20, tall = 86;
+    const hw = 26, tall = 112;
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute([
         -hw, 0, 0, hw, 0, 0, hw, tall, 0, -hw, tall, 0,
@@ -166,22 +170,31 @@ function crossQuad(T) {
     return g;
 }
 
-export function makeCrowdMesh(T, seats, night) {
+export function makeCrowdMesh(T, seats, night, M) {
     if (!T.InstancedMesh || !T.InstancedBufferAttribute) throw new Error("no instanced crowd");
     Tmp.Matrix4 = T.Matrix4; Tmp.Vector3 = T.Vector3;
-    const filled = (Array.isArray(seats) ? seats : []).filter((s, i) => hash((s.seed || i) + 3) % 11 !== 0);
+    const filled = (Array.isArray(seats) ? seats : []).filter((s, i) => hash((s.seed || i) + 3) % 13 !== 0);
     const list = evenSample(filled, CAP);
     const tex = new T.CanvasTexture(paintAtlas(!!night));
-    tex.colorSpace = T.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = T.LinearFilter; tex.magFilter = T.LinearFilter; tex.needsUpdate = true;
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = T.LinearFilter;
+    tex.magFilter = T.LinearFilter;
+    tex.needsUpdate = true;
     const geo = crossQuad(T);
     const atlas = new Float32Array(Math.max(1, list.length));
-    for (let i = 0; i < list.length; i++) atlas[i] = hash((list[i].seed || i) + 19) % VARIANTS;
+    const tint = new Float32Array(Math.max(1, list.length));
+    for (let i = 0; i < list.length; i++) {
+        atlas[i] = hash((list[i].seed || i) + 19) % VARIANTS;
+        tint[i] = 0.86 + (hash((list[i].seed || i) + 27) % 9) * 0.03;
+    }
     geo.setAttribute("atlas", new T.InstancedBufferAttribute(atlas, 1));
+    geo.setAttribute("tint", new T.InstancedBufferAttribute(tint, 1));
     const insetU = PAD / (COLS * CELL_W), insetV = PAD / (ROWS * CELL_H);
     const mat = new T.ShaderMaterial({
-        uniforms: { uMap: { value: tex }, uAlpha: { value: ALPHA }, uGrid: { value: [COLS, ROWS] }, uInset: { value: [insetU, insetV] } },
-        vertexShader: "attribute float atlas;uniform vec2 uGrid;uniform vec2 uInset;varying vec2 vUv;void main(){float col=mod(atlas,uGrid.x);float row=floor(atlas/uGrid.x);vec2 cell=vec2(1.0/uGrid.x,1.0/uGrid.y);vec2 uv0=vec2(col*cell.x,1.0-(row+1.0)*cell.y);vUv=uv0+uInset+uv*(cell-2.0*uInset);gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.0);}",
-        fragmentShader: "uniform sampler2D uMap;uniform float uAlpha;varying vec2 vUv;void main(){vec4 c=texture2D(uMap,vUv);if(c.a<uAlpha)discard;gl_FragColor=c;}",
+        uniforms: { uMap: { value: tex }, uAlpha: { value: ALPHA }, uGrid: { value: [COLS, ROWS] }, uInset: { value: [insetU, insetV] }, uNight: { value: night ? 1 : 0 } },
+        vertexShader: "attribute float atlas;attribute float tint;uniform vec2 uGrid;uniform vec2 uInset;varying vec2 vUv;varying float vTint;varying float vH;void main(){float col=mod(atlas,uGrid.x);float row=floor(atlas/uGrid.x);vec2 cell=vec2(1.0/uGrid.x,1.0/uGrid.y);vec2 uv0=vec2(col*cell.x,1.0-(row+1.0)*cell.y);vUv=uv0+uInset+uv*(cell-2.0*uInset);vTint=tint;vH=uv.y;gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.0);}",
+        fragmentShader: "uniform sampler2D uMap;uniform float uAlpha;uniform float uNight;varying vec2 vUv;varying float vTint;varying float vH;void main(){vec4 c=texture2D(uMap,vUv);if(c.a<uAlpha)discard;float shade=mix(0.70,1.06,vH);vec3 rgb=c.rgb*vTint*shade;if(uNight>0.5)rgb*=vec3(0.92,0.94,1.0);gl_FragColor=vec4(rgb,1.0);}",
         side: T.DoubleSide, transparent: false, depthWrite: true,
     });
     const mesh = new T.InstancedMesh(geo, mat, Math.max(1, list.length));

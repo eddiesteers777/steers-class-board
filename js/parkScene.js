@@ -22,9 +22,9 @@ import { skins, bag, LIT, made } from "./coastSkin.js?v=9";
 import { makeSea } from "./seaWater.js?v=3";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=22";
-import { makeCrowdMesh, makeSeatMesh } from "./stadiumCrowd.js?v=3";
-import { pitchShader, lawnShader } from "./stadiumLook.js?v=3";
+import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=23";
+import { makeCrowdMesh, makeSeatMesh } from "./stadiumCrowd.js?v=4";
+import { pitchShader, lawnShader } from "./stadiumLook.js?v=4";
 import { VIEW as LOOK, GRID, TRACK } from "./parkMap.js?v=13";
 
 /* ---------- poses ---------- */
@@ -82,7 +82,7 @@ export async function openPark(canvas, g, o = {}) {
         const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /* the pictures on the signs and the floor */
         try { await Promise.race([Promise.all(['800 40px "Bricolage Grotesque"'].map((f) => document.fonts.load(f, "A"))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* the page's other letters will do */ }
-        const B = g === "bank" ? await import("./fairBankPlace.js?v=4") : null, names = sheet(soccer ? 2048 : 1024), pics = B ? B.art(names) : OWN[g] ? await Promise.all([import("./parkCourts.js?v=16"), import("./townKit.js?v=8")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names, g === "field" || g === "stripe" || g === "keeper"); if (pics) { pics.night = night; pics.reg = g === "field" || g === "stripe" || g === "keeper"; } while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 8, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
+        const B = g === "bank" ? await import("./fairBankPlace.js?v=4") : null, names = sheet(soccer ? 2048 : 1024), pics = B ? B.art(names) : OWN[g] ? await Promise.all([import("./parkCourts.js?v=17"), import("./townKit.js?v=8")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names, g === "field" || g === "stripe" || g === "keeper"); if (pics) { pics.night = night; pics.reg = g === "field" || g === "stripe" || g === "keeper"; } while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 8, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
         const put = (k, to) => { const out = [], s = k.b.solid(), l = k.b.lamp(); if (s) out.push(S.mesh(s, S.solid)); if (l) out.push(S.mesh(l, S.lamp)); if (k.faces.length) out.push(S.mesh(G.merge(k.faces), signs)); if (k.flags.length) out.push(S.mesh(G.merge(k.flags), S.flag)); out.forEach((x) => to.add(x)); return out; };
         const K = B ? B.lawn() : place(g, pics); await rest(); put(K, world); await rest();
         let gridMesh = null;
@@ -97,7 +97,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
         if (soccer && K.seats && K.seats.length) {
             try { const chairs = makeSeatMesh(T, K.seats); world.add(chairs.mesh); ends.push(chairs.end); }
             catch (e) { console.warn("The stadium seats didn't start:", e); }
-            try { const crowd = makeCrowdMesh(T, K.seats, night); world.add(crowd.mesh); ends.push(crowd.end); }
+            try { const crowd = makeCrowdMesh(T, K.seats, night, M); world.add(crowd.mesh); ends.push(crowd.end); }
             catch (e) { console.warn("The stadium crowd didn't start:", e); }
         }
         let sea = null;
@@ -118,7 +118,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
         /* ---------- the players ---------- */
         if (B) for (const n in B.HANDS) if (!POSE[n]) POSE[n] = pose(B.HANDS[n]); const crowd = makeCrowd(T), poseOf = (n, t) => (n === "jog" ? jog(pose({}), t, 1) : Array.isArray(n) ? mix(POSE[n[0]], POSE[n[1]], n[2]) : POSE[n] || POSE.stand);
         function person(look) {
-            const b = crowd.body(look, 0.4), s = shade(soccer ? 54 : 34); if (soccer) b.mesh.scale.setScalar(1.62); world.add(b.mesh); const me = {
+            const b = crowd.body(look, 0.4), s = shade(soccer ? 62 : 34); if (soccer) b.mesh.scale.setScalar(1.92); world.add(b.mesh); const me = {
                 spot: [0, 0], turn: 0, at(p, face) { me.spot = p; const [x, z] = at(g, p); b.mesh.position.set(x, 1, z); s.position.x = x + 8; s.position.z = z - 6; if (typeof face === "number") me.turn = face; else if (face) { const [fx, fz] = at(g, face); if (Math.hypot(fx - x, fz - z) > 1) me.turn = Math.atan2(fx - x, fz - z); } b.mesh.rotation.y = me.turn; return me; },
                 pose(n, t = 0) { b.set(poseOf(n, t), 1.2 + t); if (B) hold(me, b.mesh, B.club(n)); return me; }, show(on) { b.mesh.visible = s.visible = !!on; return me; }, end() { if (!kids.delete(me)) return; b.dispose(); world.remove(s); } }; me.pose("stand"); kids.add(me); return me;
         }
@@ -168,7 +168,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
                 if (name === "goal") { cam.fov = 30; cam.position.set(30, 188, 540); look = [0, 78, -5 * 60]; }
                 else { cam.fov = 36; cam.position.set(70, 310, 1120); look = [0, 64, -160]; }
             } else if (name === "goal") { cam.fov = 30; cam.position.set(pitchX * 0.42, 640, pitchZ + 620); look = [pitchX * 0.78, 48, 40]; }
-            else { cam.fov = 32; cam.position.set(20, 820, pitchZ + 1420); look = [0, 180, -160]; }
+            else { cam.fov = 33; cam.position.set(16, 860, pitchZ + 1480); look = [0, 170, -120]; }
             cam.lookAt(look[0], look[1], look[2]); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
             A.haze.value = name === "overhead" ? 52000 : Math.max(16000, Math.min(28000, cam.position.length() * 1.7));
             shift();

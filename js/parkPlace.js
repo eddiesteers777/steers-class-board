@@ -44,39 +44,6 @@ export function art(g, names, bowl = false) {
     if (g === "hoop" || g === "key" || g === "fast") return { back: back(), disc: disc() };
     const slogans = [["SHOW YOUR WORK", "#0E2756", "#FFF3D6"], ["CHECK THE SIGN", "#F2B33D", "#081B45"], ["LABEL YOUR UNITS", "#173F86", "#FFFFFF"], ["EXPLAIN IT", "#F4F1EA", "#0E2756"], ["ONE STEP AT A TIME", "#0E2756", "#F2B33D"]].map(([t, b, f]) => board(t, b, f));
     if (!bowl) return { slogans };
-    const crowd = () => names.put(1920, 720, (c, w, h) => {
-        c.fillStyle = "#1A2436"; c.fillRect(0, 0, w, h);
-        const shirts = ["#F2B33D", "#F7F4EC", "#1E4FA8", "#D44538", "#2F7AD6", "#E8F0FA", "#E07A3A", "#2E8A52", "#0B1C3A", "#F0C14A", "#FFF8EA", "#173F86", "#A33D55", "#D5E6F6", "#F4F1EA", "#C94B3A"];
-        const skins = ["#F6DCC0", "#E8C09A", "#C9926A", "#8D5A3C", "#F8E6D0", "#A86B45", "#6E432C", "#D7A57A"];
-        const hairs = ["#1A120C", "#3B2A1A", "#6B4A28", "#C4A46A", "#2C2420", "#8A6232", "#4A3020", "#E6D3A4"];
-        const rows = 5, cols = 14, rowH = h / rows, colW = w / cols;
-        for (let r = 0; r < rows; r++) {
-            const y = h - (r + 1) * rowH;
-            c.fillStyle = r % 2 ? "#6A655C" : "#787268"; c.fillRect(0, y + rowH * 0.78, w, rowH * 0.22);
-            c.fillStyle = "#121A28"; c.fillRect(0, y + rowH * 0.74, w, 5);
-            for (let i = 0; i < cols; i++) {
-                const x = i * colW, seed = (i * 47 + r * 91 + 17) % 211;
-                const cx = x + colW * 0.5 + ((seed % 5) - 2) * 2.2;
-                if ((i * 3 + r) % 11 === 4) { c.fillStyle = "#9A9488"; c.fillRect(x + 4, y, colW - 8, rowH); c.fillStyle = "#D5CFC2"; c.fillRect(x + colW * 0.46, y + 10, 7, rowH - 20); continue; }
-                const block = ((i / 4) | 0) + ((r / 2) | 0) * 2, empty = seed % 17 === 0;
-                c.fillStyle = block % 3 === 0 ? "#C4A15A" : block % 3 === 1 ? "#E7E0D2" : "#1C4A96";
-                c.fillRect(x + 6, y + rowH * 0.56, colW - 12, rowH * 0.2);
-                c.fillStyle = "#0E1624"; c.fillRect(x + 10, y + rowH * 0.48, colW - 20, rowH * 0.1);
-                if (empty) continue;
-                const shirt = shirts[seed % shirts.length], skin = skins[(seed * 3) % skins.length], hair = hairs[(seed * 5) % hairs.length];
-                const stand = seed % 6 === 0, headY = y + rowH * (stand ? 0.22 : 0.28), bodyTop = y + rowH * (stand ? 0.36 : 0.42);
-                c.fillStyle = shirt;
-                c.beginPath(); c.ellipse(cx, y + rowH * 0.64, colW * 0.42, rowH * 0.2, 0, 0, TAU); c.fill();
-                c.fillRect(cx - colW * 0.32, bodyTop, colW * 0.64, rowH * 0.28);
-                c.fillStyle = skin; c.fillRect(cx - colW * 0.08, bodyTop - rowH * 0.08, colW * 0.16, rowH * 0.12);
-                c.beginPath(); c.arc(cx, headY, rowH * 0.2, 0, TAU); c.fill();
-                c.fillStyle = hair; c.beginPath(); c.arc(cx, headY - rowH * 0.04, rowH * 0.2, Math.PI, TAU); c.fill();
-                c.fillStyle = shirt;
-                if (stand) { c.fillRect(cx - colW * 0.46, bodyTop + 4, colW * 0.14, rowH * 0.26); c.fillRect(cx + colW * 0.32, bodyTop + 4, colW * 0.14, rowH * 0.26); }
-                else if (seed % 4 === 0) c.fillRect(cx + colW * 0.28, bodyTop + 6, colW * 0.14, rowH * 0.24);
-            }
-        }
-    });
     const led = () => names.put(1920, 160, (c, w, h) => {
         c.fillStyle = "#06101F"; c.fillRect(0, 0, w, h); c.fillStyle = "#F2B33D"; c.fillRect(0, 0, w, 10); c.fillRect(0, h - 10, w, 10);
         const words = [["SHOW YOUR WORK", "#F2B33D"], ["CHECK THE SIGN", "#FFF3D6"], ["LABEL YOUR UNITS", "#F2B33D"]];
@@ -90,7 +57,7 @@ export function art(g, names, bowl = false) {
         c.fillStyle = "#B9D3EE"; c.font = "700 46px " + FT; c.fillText("HOME                         AWAY", w / 2, 328);
         c.fillStyle = "#F2B33D"; c.font = "700 34px " + FT; c.fillText("HARBOR PARK", w / 2, 368);
     });
-    return { slogans, crowd: crowd(), led: led(), score: score() };
+    return { slogans, crowd: true, led: led(), score: score() };
 }
 
 /* ---------- lines painted on the ground ---------- */
@@ -203,7 +170,7 @@ function terrace(k, A, x, z, yaw, len, rows, roofOn = rows >= 12) {
             const a0 = cuts[s] + (s ? aisleW / 2 : 0), a1 = cuts[s + 1] - (s < cuts.length - 2 ? aisleW / 2 : 0); if (a1 - a0 < 24) continue;
             const mid = (a0 + a1) / 2, half = (a1 - a0) / 2;
             seat.beam([mid, y + 4.2, zz + 11], WORLD, [half, 2.2, 7.2], i % 6 === 0 ? SEATA : mul(SEATN, 0.72), 0.16);
-            if (A.crowd) for (let sx = a0 + 24; sx < a1 - 18; sx += 52) {
+            if (A.crowd) for (let sx = a0 + 24; sx < a1 - 18; sx += 48) {
                 const seed = ((Math.abs(sx) * 13 + i * 29 + len) | 0) % 997;
                 q.seats.push({ x: sx, y: y + 7, z: zz + 12, yaw: 0, seed, gold: i % 6 === 0 });
             }
@@ -216,15 +183,16 @@ function terrace(k, A, x, z, yaw, len, rows, roofOn = rows >= 12) {
     for (let x = -len / 2 + 48; x < len / 2 - 24; x += 160) conc.beam([x, top / 2, back - 42], WORLD, [7, top / 2 - 8, 5], rgb("#0E1830"), 0.2);
     q.b.put("paint", conc, seat, trim);
     if (roofOn) {
-        const roof = flat(), ribs = flat(), under = flat(), yR = top + 56, zF = back + rows * run * 0.78, zB = back - 140, zM = (zF + zB) / 2, d = (zF - zB) / 2, tilt = turned(WORLD, [-8, 0, 0]);
-        roof.beam([0, yR, zM], tilt, [len / 2 + 22, 14, d], rgb("#8E9AAB"), 0.45);
-        under.beam([0, yR - 16, zM], tilt, [len / 2 + 14, 3.4, d - 10], rgb("#0C1422"), 0.28);
-        roof.beam([0, yR - 4, zF + 4], WORLD, [len / 2 + 26, 28, 9], rgb("#081B45"), 0.32);
-        roof.beam([0, yR + 18, zF + 4], WORLD, [len / 2 + 26, 3.4, 8], rgb("#C9A227"), 0.2);
-        const nRib = Math.max(6, Math.round(len / 220));
-        for (let i = 0; i <= nRib; i++) { const rx = -len / 2 + (len * i) / nRib; ribs.beam([rx, yR + 12, zM], tilt, [4, 3, d - 8], rgb("#EEF2F6"), 0.18); }
+        const roof = flat(), ribs = flat(), under = flat(), yR = top + 62, zF = back + rows * run * 0.92, zB = back - 168, zM = (zF + zB) / 2, d = (zF - zB) / 2, tilt = turned(WORLD, [-7, 0, 0]);
+        roof.beam([0, yR, zM], tilt, [len / 2 + 28, 11, d], rgb("#D5DCE4"), 0.42);
+        under.beam([0, yR - 14, zM], tilt, [len / 2 + 18, 3.2, d - 12], rgb("#121A28"), 0.28);
+        roof.beam([0, yR - 8, zF + 6], WORLD, [len / 2 + 32, 22, 8], rgb("#F4F7FA"), 0.28);
+        roof.beam([0, yR - 28, zF + 6], WORLD, [len / 2 + 32, 8, 7], rgb("#081B45"), 0.3);
+        roof.beam([0, yR + 8, zF + 6], WORLD, [len / 2 + 32, 2.6, 7], rgb("#C9A227"), 0.18);
+        const nRib = Math.max(8, Math.round(len / 180));
+        for (let i = 0; i <= nRib; i++) { const rx = -len / 2 + (len * i) / nRib; ribs.beam([rx, yR + 10, zM], tilt, [3.2, 2.4, d - 10], rgb("#F7F9FB"), 0.16); }
         q.b.put("metal", roof, ribs); q.b.put("paint", under);
-        for (const s of [-len / 2 + 48, -len / 6, len / 6, len / 2 - 48]) q.b.put("metal", tube([[s, 0, back - 18], [s, yR - 20, back - 18], [s, yR - 8, zB + 18]], 8.4, IRON, { nu: 8, nv: 4 }));
+        for (const s of [-len / 2 + 56, -len / 6, len / 6, len / 2 - 56]) q.b.put("metal", tube([[s, 0, back - 22], [s, yR - 24, back - 22], [s, yR - 10, zB + 20]], 7.6, IRON, { nu: 8, nv: 4 }));
     }
     into(k, q, [x, 0, z], yaw);
 }
@@ -299,7 +267,7 @@ function isle(k, night) {
     const g = ground(nu, rows.length - 1, (u, v) => { const i = v * (rows.length - 1), i0 = Math.min(rows.length - 2, i | 0), t = i - i0, A = at(u, rows[i0]), B = at(u, rows[i0 + 1]); return [mixN(A[0], B[0], t), mixN(A[1], B[1], t), mixN(A[2], B[2], t)]; }, SAND, { round: true, flip: true, keep: "all" });
     g.b = new Float32Array(g.p.length / 3).map((_, i) => { const j = Math.floor(i / (nu + 1)), u = (i % (nu + 1)) / nu, d = rows[Math.min(rows.length - 1, j)], [x, , z] = rim(TAU * u, d); return sandyOf(x, z, d); });
     k.b.put("land", g);
-    const cap = ground(nu, 1, (u, v) => { if (!v) return [0, -8, 0]; const [x, z] = rim(TAU * u, -78); return [x, -8, z]; }, rgb(night ? "#2A6230" : "#3A7438"), { round: true, flip: true, keep: "all" });
+    const cap = ground(nu, 1, (u, v) => { if (!v) return [0, -8, 0]; const [x, z] = rim(TAU * u, -78); return [x, -8, z]; }, rgb(night ? "#245830" : "#3E7340"), { round: true, flip: true, keep: "all" });
     k.lawn = cap; k.shore = g;
     const foam = flat(); for (let i = 0; i < nu; i++) { const a0 = rim(TAU * i / nu, 18), a1 = rim(TAU * (i + 1) / nu, 18), b0 = rim(TAU * i / nu, 52), b1 = rim(TAU * (i + 1) / nu, 52); foam.quad([a0[0], SEA + 2, a0[1]], [a1[0], SEA + 2, a1[1]], [b1[0], SEA + 2, b1[1]], [b0[0], SEA + 2, b0[1]], rgb(night ? "#8AA4B4" : "#E7F3F6"), { out: [0, 1, 0] }); } k.b.put("smooth", foam);
     const rnd = dice(19); for (let i = 0, n = 0; i < 42 && n < 900; n++) { const a = rnd() * TAU, d = -36 + rnd() * 70, [x, z] = rim(a, d); if (Math.abs(z - (5 * U.field + 22 * 60)) < 220 && x > 0) continue; const r = (10 + rnd() ** 2 * 28) * (rnd() > 0.7 ? 0.55 : 1); k.b.put("rock", boulder(x, heightAt(landD(x, z)) - r * 0.12, z, r, rnd, undefined, [8, 6])); i++; }
@@ -346,7 +314,7 @@ function court(A, island, fresh = false) {
 }
 function field(A, island, fresh = false) {   // fresh: only the outside lines, so the stripes on it are the ones the problem is about
     const reg = !!A.reg, k = kit(), s = U.field, X = 8 * s, Z = 5 * s, M = 60, run = reg ? 5.5 * M : 130, XE = X + (island && !reg ? 44 : run), t = flat(), l = flat(), night = !!A.night;
-    const a1 = rgb(night ? "#3A8440" : reg ? "#3C8A3A" : "#6FA648"), a2 = rgb(night ? "#2E6C34" : reg ? "#2C6A30" : "#558C36"), edge = rgb(night ? "#347438" : reg ? "#2F7034" : "#5B9040"), P = (x, y) => at("field", [x, y]);
+    const a1 = rgb(night ? "#2F6A38" : reg ? "#3A7340" : "#6FA648"), a2 = rgb(night ? "#245830" : reg ? "#2A5C32" : "#558C36"), edge = rgb(night ? "#2A6234" : reg ? "#2C6234" : "#5B9040"), P = (x, y) => at("field", [x, y]);
     if (reg && !island) isle(k, night);
     else if (!island) { floor(t, -2800, -1700, 2800, -Z - 46, rgb("#5E9141"), -1.5, 260); floor(t, -2800, Z + 46, 2800, 1500, rgb("#5E9141"), -1.5, 260); floor(t, -2800, -Z - 46, -X - 130, Z + 46, rgb("#5E9141"), -1.5, 260); floor(t, X + 130, -Z - 46, 2800, Z + 46, rgb("#5E9141"), -1.5, 260); }
     const bands = reg ? 18 : 16, bw = (2 * X) / bands; for (let i = 0; i < bands; i++) floor(t, -X + i * bw, -Z, -X + (i + 1) * bw, Z, i % 2 ? a1 : a2, 1, reg ? 220 : 170);
@@ -379,6 +347,10 @@ function field(A, island, fresh = false) {   // fresh: only the outside lines, s
         bowl(k, A, X, Z);
         if (!island) {
             const z = Z + 22 * M, x0 = shoreX(z, -28); span(k, x0 - 80, x0 + 92 * M, z);
+            const walk = flat();
+            floor(walk, -70, z - 40, 70, Z + 12 * M, rgb("#C9C2B4"), 0.8, 160);
+            floor(walk, -90, -Z - 14 * M, 90, -Z - 8 * M, rgb("#C9C2B4"), 0.8, 160);
+            k.b.put("paint", walk);
             const apron = flat(), path = flat(), ax = X + run + 40, az = Z + run + 40, bx = X + 12 * M, bz = Z + 11 * M;
             floor(apron, -bx, -bz, bx, -az, rgb("#B7B2A8"), 0.4, 360); floor(apron, -bx, az, bx, bz, rgb("#B7B2A8"), 0.4, 360);
             floor(apron, -bx, -az, -ax, az, rgb("#B7B2A8"), 0.4, 360); floor(apron, ax, -az, bx, az, rgb("#B7B2A8"), 0.4, 360);
