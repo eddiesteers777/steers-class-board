@@ -100,7 +100,8 @@ export async function openSoft(canvas, o = {}) {
     function aim(G, dt, v) { const e = lens.aim(G, dt, v, W, H); eye = e.eye; Z = unit(e.at.map((q, i) => q - eye[i])); X = unit([-Z[2], 0, Z[0]]); Y = [X[1] * Z[2] - X[2] * Z[1], X[2] * Z[0] - X[0] * Z[2], X[0] * Z[1] - X[1] * Z[0]]; F = H / 2 / Math.tan((e.fov * Math.PI) / 360); }
     /* one picture at a time: this page draws the top rows itself, the helpers the rest, and it is shown when the last of them is in (as js/hoopsSoft.js does) */
     let left = 0, late = 0, turn = 0, cut = [], got = [], mine = 0, seen = null, next = null; const spare = [];
-    const post = () => { for (const [y, d] of got) ctx.putImageData(d, 0, y); got = []; seen = next; }, stop = () => { left = 0; turn++; got = []; crew.forEach((q) => { q.wait = false; }); };
+    /* a new size waits for its first picture: setting it wipes the canvas, and that was a blink of black */
+    const post = () => { if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } for (const [y, d] of got) ctx.putImageData(d, 0, y); got = []; seen = next; }, stop = () => { left = 0; turn++; got = []; crew.forEach((q) => { q.wait = false; }); };
     function quit(q) { const i = crew.indexOf(q); if (i < 0) return; crew.splice(i, 1); q.k.terminate(); if (q.wait) stop(); }
     function back(q, m) { if (m.ready) { q.on = true; return; } if (dead || m.turn !== turn) return; q.wait = false; q.ms = m.ms; got.push([m.y, new ImageData(new Uint8ClampedArray(m.buf), m.w, m.h)]); spare.push(m.buf); if (--left === 0) { even(); post(); } }
     /** Rows that took long are fewer next time. */
@@ -110,7 +111,7 @@ export async function openSoft(canvas, o = {}) {
         hands.forEach((q, i) => { const y0 = at[i + 1], y1 = at[i + 2], need = w * (y1 - y0) * 4, j = spare.findIndex((b) => b.byteLength === need), buf = j < 0 ? new ArrayBuffer(need) : spare.splice(j, 1)[0]; if (spare.length > 8) spare.length = 0; q.wait = true; q.k.postMessage({ f, w, h, y0, y1, turn, buf }, [buf]); });
         const t0 = performance.now(), rows = at[1]; if (!img || img.width !== w || img.height !== rows) img = new ImageData(w, rows); core.render(f, new Uint32Array(img.data.buffer), w, h, 0, rows); mine = performance.now() - t0; got.push([0, img]); if (!left) post(); return true;
     }
-    const pace = makePace(), fit = () => { const k = Math.min(FINE[step], Math.sqrt(MOST / (W * H))); w = Math.max(64, Math.round(W * k)); h = Math.max(48, Math.round(H * k)); if (left) stop(); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } };
+    const pace = makePace(), fit = () => { const k = Math.min(FINE[step], Math.sqrt(MOST / (W * H))); w = Math.max(64, Math.round(W * k)); h = Math.max(48, Math.round(H * k)); if (left) stop(); };
     function size(a, b) { W = Math.max(2, a); H = Math.max(2, b); fit(); } size(o.w || canvas.clientWidth || 800, o.h || canvas.clientHeight || 500);
     return {
         kind: "soft", lens, cast, draw, follow: aim, size, hit: lens.hit, cut: lens.cut, way: lens.way, idle: pace.clear, warm: async (G) => { cast(G); }, keep(ms) { const d = pace.tick(ms); if (!d) return; if (d > 0) { if (step >= FINE.length - 1) return; step = Math.min(FINE.length - 1, step + d); best = Math.max(best, step); fit(); } else if (step > best) { step--; fit(); } },
