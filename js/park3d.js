@@ -31,7 +31,7 @@ import { isle as bowlIsle } from "./bowlIsle.js?v=1";
 import { bridge as bowlBridge } from "./bowlBridge.js?v=1";
 import { house as bowlHouse } from "./bowlHouse.js?v=1";
 import { bowlFar } from "./arenaFar.js?v=1";
-import { signOn } from "./cabScreens.js?v=23";
+import { signOn } from "./cabScreens.js?v=24";
 import { mapArt, mapBoard } from "./townSquare.js?v=19";
 
 /** Every picture in the park on one sheet. In this order they fill it without holes (tools/hub/park-map.test.mjs checks that there is room). */

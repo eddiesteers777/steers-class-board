@@ -37,7 +37,7 @@ import { within as inPark } from "./parkMap.js?v=14";
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=12";
 import { cabinet, topper } from "./hallCabs.js?v=10";
 import { furnish } from "./hallThings.js?v=13";
-import { SHOWS } from "./cabScreens.js?v=23";   // every machine's show, and the signs of the ones the Arcade page had first
+import { SHOWS } from "./cabScreens.js?v=24";   // every machine's show, and the signs of the ones the Arcade page had first
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=9";
 import { cabArts } from "./hallArt.js?v=10";
 import { posters, outBoard } from "./hallSigns.js?v=13";
@@ -220,7 +220,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { town: () => import("./town3d.js?v=20"), ward: () => import("./ward3d.js?v=26") }, MAKE = { town: "openTown", ward: "openWard" };
+    const OPEN = { town: () => import("./town3d.js?v=22"), ward: () => import("./ward3d.js?v=26") }, MAKE = { town: "openTown", ward: "openWard" };
     /** Make a room (r: one of rooms), once. Its first pictures are drawn a few at a time inside the pictures of the room you are in (jobs), so nothing flickers. */
     function load(r) {
         return r.making || (r.making = (async () => {

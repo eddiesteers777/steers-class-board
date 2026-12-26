@@ -262,7 +262,7 @@ export function makeHub(store, opts = {}) {
        Before it refuses it reads the teacher's record again, so a copy of the server that hasn't heard yet never turns away a class whose teacher just opened it. */
     async function mustDress(x) {
         await mustBeOpen(x.uid);
-        if (!K.wardOn(await teachDocOf(x.uid), x.per) && !K.wardOn(await cached("hubTeach/" + x.uid, 0), x.per)) no("failed-precondition", "Your teacher closed the Wardrobe for now. It opens again when they say.");
+        if (!L.reachOf(await teachDocOf(x.uid), x.per).wd && !L.reachOf(await cached("hubTeach/" + x.uid, 0), x.per).wd) no("failed-precondition", "Your teacher closed the Wardrobe for now. It opens again when they say.");
     }
     /* The class game's document, which open pages already ask about (op game). It carries the Wardrobe switch too (wd: false = closed), so
        telling them costs no read of its own: tWard writes it together with the teacher's record. The board writes this document fresh
@@ -280,7 +280,7 @@ export function makeHub(store, opts = {}) {
         const full = await store.many(async (tx) => {
             const tc = await tx.get("hubTeach/" + uid), cur = await tx.get(path);
             if (!cur || typeof cur.wd === "boolean") return cur;
-            const nx = Object.assign({}, cur, { wd: K.wardOn(tc, per) }); tx.set(path, nx); return nx;
+            const nx = Object.assign({}, cur, { wd: L.reachOf(tc, per).wd }); tx.set(path, nx); return nx;
         }).catch((e) => (oops("Wardrobe switch", e), g));   // the class game goes on without it
         cache.set(path, { at: now(), data: full });
         return full;
@@ -298,7 +298,7 @@ export function makeHub(store, opts = {}) {
     }
     async function roomOk(uid, per, x) {
         if (x && x.t === 1) return;   // Dec 18: the teacher plays whenever they like
-        if (!K.arcOn(await teachDocOf(uid), per)) no("failed-precondition", "Your teacher turned the Arcade off for your class.");
+        if (!L.plays(L.reachOf(await teachDocOf(uid), per))) no("failed-precondition", "Your teacher turned the Arcade off for your class.");
         await mustBeOpen(uid);
     }
     /* Dec 16: Fact Blitz of the day. The week's plan (Plan the Week saves it at teacher/{uid}/plans/<week>, with its Monday),
@@ -440,8 +440,8 @@ export function makeHub(store, opts = {}) {
             const [items, me, pd, tc, bd] = await Promise.all([workOf(x.uid, x.per, x.nm, k), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null),
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
             const tk = await claimTokens(x, k, items, bd).catch((e) => (oops("tokens for work", e), Object.assign(K.tkSlim(k.tk), { got: [] })));   // a failure here never stops the page
-            const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), mp: K.pathOn(tc, x.per), ...(!K.wardOn(tc, x.per) && { wd: false }), ...(!L.doorsOf(tc, x.per).pk && { pk: false }), ...(L.doorsOf(tc, x.per).fr && { fr: true }), gw: GW.shown(GW.workFor(tc, x.per, x.nm)), gv: GW.stamp(tc, x.per), tk, now: t, lb: await labelOf(tc, x.per),
+            const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t)), dr = L.doorsFor(tc, x.per);   // Dec 17: hub hours (extras locked outside them)
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: dr.arc, mp: dr.mp, ...(!dr.wd && { wd: false }), ...(!dr.pk && { pk: false }), ...(dr.fr && { fr: true }), ar: L.areaOf(tc, x.per), gw: GW.shown(GW.workFor(tc, x.per, x.nm)), gv: GW.stamp(tc, x.per), tk, now: t, lb: await labelOf(tc, x.per),
                 hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until },
                 ag: await weekOf(x.uid, x.cls || "", K.localDay(d.date, t)).catch((e) => (oops("the lobby's week", e), null)), seen: (k.seen && typeof k.seen.h === "string" && k.seen.h) || "", lv: noCode(await liveOf(x.uid, x.per).catch(() => null)),
                 bl: h.open ? await bell.brief(x.uid, x.per, x.cls || "", x.nm, K.localDay(d.date, t), tc).catch((e) => (oops("the bell ringer", e), null)) : null };
@@ -460,7 +460,7 @@ export function makeHub(store, opts = {}) {
         async mypath(d) {
             const { x } = await sessionOf(d.s);
             if (x.t === 1) return { off: true };   // the teacher's sign-in is for the Arcade; the preview (hub.html?demo&preview) has a made-up student's
-            if (!K.pathOn(await teachDocOf(x.uid), x.per)) return { off: true };
+            if (!L.reachOf(await teachDocOf(x.uid), x.per).mp) return { off: true };
             await mustBeOpen(x.uid);
             return pathPart(x.uid, x.per, x.cls || "", x.nm);
         },
@@ -505,7 +505,7 @@ export function makeHub(store, opts = {}) {
             // the teacher turned the Arcade off for this period: its rounds count for nothing (a round that was going as the door closed still does, for a few minutes). My Path (Dec 22), Harbor Park's games (Dec 24) and the fair's (Dec 25) have their own switches.
             // Dec 25: a game the teacher gave them as game work counts whatever is closed: its rounds carry the work's id (js/hubArcade.js). An id this copy of the server hasn't heard of is looked up again first.
             let tcs = await teachDocOf(x.uid); if (sent.some((r) => r.w && r.w !== (GW.workFor(tcs, x.per, x.nm) || {}).id)) tcs = await cached("hubTeach/" + x.uid, 3e3);
-            const gw = GW.workFor(tcs, x.per, x.nm), on = K.arcOn(tcs, x.per) || L.justShut(tcs, x.per, "arc", now()), pOn = K.pathOn(tcs, x.per) || L.justShut(tcs, x.per, "mp", now()), kOn = on && (L.doorsOf(tcs, x.per).pk || L.justShut(tcs, x.per, "pk", now())), fOn = on && (L.doorsOf(tcs, x.per).fr || L.justShut(tcs, x.per, "fr", now())), runs = sent.filter((r) => GW.counts(gw, r) || (r.g === "path" ? pOn : K.PARK.includes(r.g) ? kOn : K.FAIR.includes(r.g) ? fOn : on)), blitz = on || (sentFb.length && ranTogether(await goOf(x.uid, x.per, 5e3).catch(() => null), x.nm)) ? sentFb : [];   // Dec 23: with the Arcade's door closed, a class game run still counts
+            const gw = GW.workFor(tcs, x.per, x.nm), rc = L.reachOf(tcs, x.per), can = (k) => rc[k] || L.justShut(tcs, x.per, k, now()), on = can("arc"), pOn = can("mp"), kOn = can("pk"), fOn = can("fr"), runs = sent.filter((r) => GW.counts(gw, r) || (r.g === "path" ? pOn : K.PARK.includes(r.g) ? kOn : K.FAIR.includes(r.g) ? fOn : on)), blitz = on || (sentFb.length && ranTogether(await goOf(x.uid, x.per, 5e3).catch(() => null), x.nm)) ? sentFb : [];   // Dec 23: with the Arcade's door closed, a class game run still counts
             if (!runs.length && !blitz.length) return { ok: true, xp: 0, off: true };
             await mustBeOpen(x.uid, K.HOURS.grace);   // Dec 17: outside hub hours the rounds stay on the Chromebook (a game finished just after closing still saves)
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
@@ -562,7 +562,7 @@ export function makeHub(store, opts = {}) {
             const l = await cached("hubLinks/" + d.k, 60e3); if (!l || !K.okUid(l.uid) || !K.okPer(l.per)) return { d: null, lv: null, b: null, now: now() };
             const [tc, lv] = await Promise.all([cached("hubTeach/" + l.uid, 10e3), liveOf(l.uid, l.per)]);
             const bs = bellSet(tc, l.per, K.localDay(d.date, now()));
-            return { d: L.doorsOf(tc, l.per), lv: noCode(lv), b: L.bringOf(tc, l.per, now()), bl: bs.on && !bs.x, ...GW.lobbyPart(tc, l.per), now: now() };
+            return { d: L.doorsFor(tc, l.per), ar: L.areaOf(tc, l.per), lv: noCode(lv), b: L.bringOf(tc, l.per, now()), bl: bs.on && !bs.x, ...GW.lobbyPart(tc, l.per), now: now() };
         },
         /* Dec 25 (game work, step 3): in a class where a few have their own, each page asks for its student's. Only theirs is in the answer. */
         async myGw(d) {
@@ -714,7 +714,7 @@ export function makeHub(store, opts = {}) {
         async board(d) {
             const { x } = await sessionOf(d.s);
             const tc = await teachDocOf(x.uid).catch(() => null);
-            if (x.t !== 1 && !K.arcOn(tc, x.per)) return { off: true };
+            if (x.t !== 1 && !L.plays(L.reachOf(tc, x.per))) return { off: true };
             if (x.t !== 1 && !(await hoursOf(x.uid)).open) return { off: true, closed: true };   // Dec 17: no board reads outside hub hours
             const wk = K.weekOf(K.dayUTC(now())), me = { nm: x.nm, per: x.per };
             const r = await cached("teacher/" + x.uid + "/rosters/all", 60e3), periods = r && r.periods && typeof r.periods === "object" ? r.periods : {};
@@ -797,7 +797,7 @@ export function makeHub(store, opts = {}) {
         async tHub(d, auth) {
             const uid = await teacherOf(auth); if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
             const [tc, lv, names] = await Promise.all([store.get("hubTeach/" + uid), liveOf(uid, d.per), namesOf(uid, d.per)]), k = tc && tc.links && tc.links[d.per], l = K.okLink(k) ? await cached("hubLinks/" + k, 60e3).catch(() => null) : null, cls = (l && l.cls) || (K.okCls(d.cls) ? d.cls : "");
-            const ag = await weekOf(uid, cls, K.localDay(d.date, now())).catch(() => null), out = { d: L.doorsOf(tc, d.per), all: L.calledIn(tc, d.per), lv: noCode(lv), ag: ag ? { h: ag.h } : null, n: names.length, link: !!l };
+            const ag = await weekOf(uid, cls, K.localDay(d.date, now())).catch(() => null), out = { d: L.doorsOf(tc, d.per), ar: L.areaOf(tc, d.per), all: L.calledIn(tc, d.per), lv: noCode(lv), ag: ag ? { h: ag.h } : null, n: names.length, link: !!l };
             const some = GW.groupsOf(tc, d.per).length > 0; if (!GW.workOf(tc, d.per) && !some) out.gw = null; else try { const c = GW.classOf(tc, d.per, names, await store.get("teacher/" + uid + "/profiles/" + K.perKey(d.per)), K); out.gw = GW.brief(c.w, c.kids); if (c.xs.length) out.gwx = c.xs.map((x) => Object.assign(GW.brief(x.w, x.kids), { who: x.kids.map((k) => k.nm) })); } catch (e) { oops("the game work card", e); }   // Dec 25: one read more, and only for a class that has some. If it fails, only this part of the card is missing
             const br = await bell.card(uid, d.per, cls, K.localDay(d.date, now()), tc, names).catch((e) => (oops("the bell ringer card", e), null)); if (br) out.bl = await afterBell(br);
             if (d.who === true && ag) { const by = new Map(); (await store.query("hubKids", [["uid", uid], ["per", d.per]])).forEach((r) => by.set(r.data.nm, r.data)); out.kids = names.map((nm) => { const q = by.get(nm); return { nm, seen: !!(q && q.seen && q.seen.h === ag.h) }; }); }
@@ -805,11 +805,11 @@ export function makeHub(store, opts = {}) {
         },
         async tDoors(d, auth) {
             const uid = await teacherOf(auth); if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
-            if (typeof d.all !== "boolean" && !L.DOORS.some((k) => typeof d[k] === "boolean")) no("invalid-argument", "Pick a door.");
+            if (typeof d.all !== "boolean" && d.ar !== "" && !L.AREAS.includes(d.ar) && !L.DOORS.some((k) => typeof d[k] === "boolean")) no("invalid-argument", "Pick a door.");
             const rec = "hubTeach/" + uid, go = goPath(uid, d.per), out = await store.many(async (tx) => {
-                const cur = await tx.get(rec), g = await tx.get(go), nx = d.all === false ? L.shutAll(cur, d.per) : d.all === true ? L.openAgain(cur, d.per) : L.setDoors(cur, d.per, d), was = L.doorsOf(cur, d.per), is = L.doorsOf(nx, d.per);
+                const cur = await tx.get(rec), g = await tx.get(go), nx = d.all === false ? L.shutAll(cur, d.per) : d.all === true ? L.openAgain(cur, d.per) : typeof d.ar === "string" ? L.setArea(cur, d.per, d.ar) : L.setDoors(cur, d.per, d), was = L.reachOf(cur, d.per), is = L.reachOf(nx, d.per);   // Dec 26: ar: which part of the 3D world this class has
                 tx.set(rec, Object.assign(nx, { doorAt: now(), shutAt: L.shutTimes(cur, d.per, was, is, now()) })); if (was.wd !== is.wd || (g && typeof g.wd === "boolean" && g.wd !== is.wd)) tx.set(go, Object.assign({}, g || {}, { wd: is.wd }));   // open pages in the Wardrobe hear about it from the class-game document, as before
-                return { d: is, all: L.calledIn(nx, d.per) };
+                return { d: L.doorsOf(nx, d.per), ar: L.areaOf(nx, d.per), all: L.calledIn(nx, d.per) };
             });
             cache.delete(rec); cache.delete(go); return out;
         },

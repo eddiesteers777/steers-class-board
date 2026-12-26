@@ -10,6 +10,13 @@
 .shrow .cdSw i{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(4,12,34,.3);transition:transform .18s}
 .shrow .cdSw[aria-checked="true"]{background:#1F9D55}.shrow .cdSw[aria-checked="true"] i{transform:translateX(24px)}
 .shrow .cdSw:focus-visible,.shbtn:focus-visible{outline:3px solid #7FAEDD;outline-offset:3px}.shrow .cdSw:disabled{opacity:.6;cursor:default}
+/* where they can walk (Dec 26): one pick of six */
+.shwalk{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:0 0 10px}
+.shwalk button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:74px;padding:9px 6px;border-radius:14px;border:1px solid var(--c-line,#D5DCE9);background:color-mix(in srgb,var(--c-ink,#0E1B3A) 5%,transparent);color:var(--c-ink,#0E1B3A);font:700 .92rem/1.15 "Instrument Sans",sans-serif;text-align:center;cursor:pointer}
+.shwalk svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.shwalk button[aria-checked="true"]{background:#F2B33D;border-color:#F2B33D;color:#1B1300}
+.shwalk button:not([aria-checked="true"]):hover:not(:disabled){background:color-mix(in srgb,var(--c-ink,#0E1B3A) 12%,transparent)}
+.shwalk button:focus-visible{outline:3px solid #7FAEDD;outline-offset:3px}.shwalk button:disabled{cursor:default}.shwalk button:disabled:not([aria-checked="true"]){opacity:.6}
 .shbtn{display:block;width:100%;min-height:50px;margin:2px 0 8px;padding:6px 14px;border-radius:14px;border:1px solid var(--c-line,#D5DCE9);background:color-mix(in srgb,var(--c-ink,#0E1B3A) 8%,transparent);color:var(--c-ink,#0E1B3A);font:700 1rem/1.15 "Instrument Sans",sans-serif;cursor:pointer}
 .shbtn.go{background:#F2B33D;border-color:#F2B33D;color:#1B1300}.shbtn:disabled{opacity:.6;cursor:default}
 a.shbtn{display:grid;place-items:center;text-decoration:none}.shgw{margin:0 2px 8px;font-size:.96rem;line-height:1.35;color:var(--c-ink,#0E1B3A)}.shp.shcheck{color:var(--c-ink,#0E1B3A);font-weight:700}

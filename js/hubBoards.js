@@ -42,7 +42,7 @@ import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { GROUPS, shortName } from "./hubBlitz.js?v=14";
-import { math, typeNum, numKeys, typedBox, choiceList, keyFor, today } from "./hubClimb.js?v=31";
+import { math, typeNum, numKeys, typedBox, choiceList, keyFor, today } from "./hubClimb.js?v=32";
 import { climbRight, readNum } from "./climbCore.js?v=3";
 import { makeQs } from "./soloQs.js?v=8";
 
@@ -443,7 +443,7 @@ export function makeBoards(ctx) {
         b.append(snd); return b;
     }
 
-    const homeWord = () => (ctx.home && ctx.home(B.m) ? "My games" : "Arcade"), homeSay = () => "Back to " + ((ctx.home && ctx.home(B.m)) || "the Arcade");
+    const homeWord = () => ({ "my games": "My games", "the hub": "Hub" }[ctx.home && ctx.home(B.m)] || "Arcade"), homeSay = () => "Back to " + ((ctx.home && ctx.home(B.m)) || "the Arcade");
     /* fetching the standard's questions */
     function loadView() {
         R.className = "ar-game ar-bd"; const info = MODES.find((x) => x.m === B.m), c = el("div", "bd-q cl-wait"), m = B.m, s = B.std, out = () => { B = null; ctx.redraw(); }; c.setAttribute("role", "status");
