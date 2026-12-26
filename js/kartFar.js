@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — kart country as it looks from the fair (Dec 26 2026, QUEUE 395): its hills, its woods and two balloons, far off behind the carnival games. The same hills as js/kartMap.js, drawn with
+   Anchor Board — kart country as it looks from the fair (Dec 26 2026, QUEUE 404): its hills, its woods and two balloons, far off behind the carnival games. The same hills as js/kartMap.js, drawn with
    few triangles, so what they see from the fair is where they drive.
      kartFar(b, rank)    puts it into a bag (js/coastSkin.js), in the fair's own places
 ========================================== */

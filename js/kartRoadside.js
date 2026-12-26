@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what stands beside the roads of kart country (Dec 26 2026, QUEUE 395), an area as js/kartThings.js wants one. Numbers first: things() reads the roads themselves (how sharply they bend, how high they
+   Anchor Board — what stands beside the roads of kart country (Dec 26 2026, QUEUE 404), an area as js/kartThings.js wants one. Numbers first: things() reads the roads themselves (how sharply they bend, how high they
    lie, how far the ground falls away beside them) and works out one list, LIST, of what stands where; pieces() builds the looks from the very same list. So when a road is moved, its signs and rails move with it.
      Bends      arrow boards on the outside, turned to who is coming; three boards with 3, 2, 1 bars before the hard ones
      Edges      open, except where leaving the road is a long way down: a timber rail, a low stone wall high up on the Kettle, tires where it also bends

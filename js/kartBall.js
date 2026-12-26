@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Big Ball, the soccer of kart country (Dec 26 2026, QUEUE 395): one ball three meters across, a boarded field, two goals. Numbers only. The ball itself (rolling, bouncing, being hit) is a loose thing of
+   Anchor Board — Big Ball, the soccer of kart country (Dec 26 2026, QUEUE 404): one ball three meters across, a boarded field, two goals. Numbers only. The ball itself (rolling, bouncing, being hit) is a loose thing of
    js/kartLoose.js; this file keeps it on the field, sees goals, and drives the computer's players. js/kartRoam.js starts and ends the games.
      PITCH              { x, z (the middle), hx, hz (half its length and width), cut (its corners), gate (half of the two openings in the long sides), goal: { half, high, deep } }
      makePitch({ L, world }) -> {

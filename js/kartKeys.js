@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what the driver of a kart is holding (Dec 26 2026, QUEUE 395): keys, a game controller, or the touch buttons of js/kartPage.js, all turned into one thing js/kartCore.js understands.
+   Anchor Board — what the driver of a kart is holding (Dec 26 2026, QUEUE 404): keys, a game controller, or the touch buttons of js/kartPage.js, all turned into one thing js/kartCore.js understands.
      makeKeys(on) -> keys      on: { tap(what) } for "put" (R), "camera" (C), "horn" (H), "map" (M), "photo" (F), "pause" (Esc, P), "go" (Enter), "back" (B held: { down }) }
        keys.read(k, set, dt) -> { steer, gas, brake, drift, help, top }     the same object each time. k: the student's kart; set: the settings (js/kartView.js)
        keys.touch({ steer, gas, brake, drift })    from the buttons on the screen; keys.roll(on): it goes by itself from now on, or stands; keys.let(): everything let go; keys.on(bool): listen or not; keys.end()

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what the wild side of kart country is built from (Dec 26 2026, QUEUE 395): the makers js/kartWildSide.js uses. Shapes only; where each thing stands is that file's.
+   Anchor Board — what the wild side of kart country is built from (Dec 26 2026, QUEUE 404): the makers js/kartWildSide.js uses. Shapes only; where each thing stands is that file's.
    A kart is 115 long, a student 97 tall and a road 680 wide, and everything goes by at 27 meters a second, so things here are big and plain: thick timbers, stone, canvas, lamps, a clear outline against the sky.
    Every maker puts its shapes into a kit() (js/townKit.js) in the kit's own frame: +z is its front, y 0 its floor. set(k, q, o, yaw) then stands kit q in the world (yaw in radians, as everywhere in the karts).
      stick, boards, cheeks, chevrons      timber: a post or beam between two places, a deck of planks, a ramp's sides, arrows painted on it

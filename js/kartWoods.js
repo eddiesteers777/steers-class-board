@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — where the trees of kart country stand (Dec 26 2026, QUEUE 395). Numbers only: js/kartRoadside.js asks for it last of all, so nothing grows where another part of the land has put something, on ground
+   Anchor Board — where the trees of kart country stand (Dec 26 2026, QUEUE 404). Numbers only: js/kartRoadside.js asks for it last of all, so nothing grows where another part of the land has put something, on ground
    that free drive needs (js/kartFun.js taken), or within 130 units of a road's edge. js/kartTrees3d.js draws them.
      sow(world, put, keep) -> how many      the pine woods on the west side with their clearings, edges and rides (clear lines through), broad trees in groups on the middle land, an orchard by Orchard Lane, palms on the beaches,
                                        shrubs at the edges and flowers in the clearings

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — kart country, the page round the driving (Dec 26 2026, QUEUE 395). The driving itself, the 3D and the sound are js/kartView.js; what lies over the picture while they drive is js/kartHud.js; the maps
+   Anchor Board — kart country, the page round the driving (Dec 26 2026, QUEUE 404). The driving itself, the 3D and the sound are js/kartView.js; what lies over the picture while they drive is js/kartHud.js; the maps
    are js/kartMiniMap.js; the look is css/kart.css (every name starts with kt-). This file is everything else: getting ready, the menu, picking a race, the garage, the map, the stamp card, settings, keys, results,
    photos, what to do when the 3D can't run, and keeping what they have done.
 

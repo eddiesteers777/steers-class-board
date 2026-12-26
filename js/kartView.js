@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — kart country, running (Dec 26 2026, QUEUE 395): the clock, the picture, the camera, the controls, and everything put together. The rules of driving are js/kartCore.js, what there is to do
+   Anchor Board — kart country, running (Dec 26 2026, QUEUE 404): the clock, the picture, the camera, the controls, and everything put together. The rules of driving are js/kartCore.js, what there is to do
    js/kartRoam.js and js/kartRace.js, the land js/kartWorld3d.js, the karts js/kartCars3d.js, what flies about js/kartFx3d.js and js/kartFun3d.js, the sound js/kartSound.js, the words and buttons js/kartPage.js.
 
    The rules run 60 steps a second whatever the picture does, and the picture shows the place between the last two steps, so it is smooth at any speed and the same drive on every device.

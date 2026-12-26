@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the woods, the trees and everything that grows in kart country (Dec 26 2026, QUEUE 395). Where the trees stand is said by the areas (js/kartThings.js put.tree; most of them by js/kartWoods.js), so a kart
+   Anchor Board — the woods, the trees and everything that grows in kart country (Dec 26 2026, QUEUE 404). Where the trees stand is said by the areas (js/kartThings.js put.tree; most of them by js/kartWoods.js), so a kart
    and a picture always agree; here they are drawn. The tall grass, ferns and flowers beside the roads are only for looks and are sown here.
      makeTrees(T, M, { A, S, world, dressed, rank, calm, rest }) -> { group, tick(dt, t, P) (P: { x, y, z: the camera, look: which way it looks }), tier(k), end(), info() }
      kinds of tree: "pine" (h: how tall), "tree" (broad), "oval" (narrow), "palm", "shrub" (h: how wide from its middle), "flower" (h: how tall)

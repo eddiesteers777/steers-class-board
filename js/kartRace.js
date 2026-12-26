@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the races and time trials of kart country (Dec 26 2026, QUEUE 395). Numbers only: no picture, no page, no clock but the steps, no chance but o.rnd, so node plays whole races in a blink (tools/hub/kart-race.test.mjs).
+   Anchor Board — the races and time trials of kart country (Dec 26 2026, QUEUE 404). Numbers only: no picture, no page, no clock but the steps, no chance but o.rnd, so node plays whole races in a blink (tools/hub/kart-race.test.mjs).
    The shape every mode has (before, after, hud, ev ...) is in tools/hub/world-mock/karts/PLAN.md. js/kartView.js steps the karts and lets them meet between before() and after().
 
      makeRace(o) -> mode      o: { world, dressed, road: "harbor" | "pine" | "kettle", laps, me: rider, rivals: [rider], level: 0 | 1 | 2, kind: "race" | "trial", ghost (a tape of js/kartGhost.js), best: { race, trial, lap }, rnd }

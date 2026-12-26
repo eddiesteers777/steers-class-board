@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — free drive's own places in kart country (Dec 26 2026, QUEUE 395): what there is to do, where it stands, and the ramps, pins, boards and signs that belong to it. Numbers first: the driving of it is
+   Anchor Board — free drive's own places in kart country (Dec 26 2026, QUEUE 404): what there is to do, where it stands, and the ramps, pins, boards and signs that belong to it. Numbers first: the driving of it is
    js/kartRoam.js, what gets knocked over is js/kartLoose.js. The shape of this file (things, art, pieces) is js/kartThings.js's.
      SITES     everything there is to do: { id, name, kind, x, z, yaw (which way you go), r (the room it needs round x, z), keep: [[x0, z0, x1, z1, half its width] ...] (more ground to leave free) }
      taken(x, z, r) -> id or ""     OTHER BUILDERS: is this place, r wide, on ground that free drive needs? Put nothing solid there. (Grass, flowers and loose things are fine, except on a ramp's run-up.)

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the harbor side of kart country (Dec 26 2026, QUEUE 395): the Paddock with its start line, garage and grandstand, the way back to the fair, the Boatyard, Long Beach, the lagoon's stepping stones, the
+   Anchor Board — the harbor side of kart country (Dec 26 2026, QUEUE 404): the Paddock with its start line, garage and grandstand, the way back to the fair, the Boatyard, Long Beach, the lagoon's stepping stones, the
    boats at the inlet and the seats round Big Ball Field. Where everything stands is said once, up here in numbers; things() makes it solid and pieces() draws it from the same numbers, so what you see is what you hit.
      GARAGE    { x, z, yaw, stand: { x, z, yaw } }: the player's kart is shown on the round plate at `stand`, its nose to the south and the sun, the open bays behind it
      GANTRY    { x, z, yaw (the way they race), lamps: [[x, y, z] ...] }: the five start lamps over the road, left to right as the drivers see them. Drawn dark: the race lights them. Each is 22 wide and looks back at the grid.

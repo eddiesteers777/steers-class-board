@@ -1,4 +1,4 @@
-/* Whole kart races without a picture (QUEUE 395): used by tools/hub/kart-race.test.mjs, medals.mjs and balance.mjs.
+/* Whole kart races without a picture (QUEUE 404): used by tools/hub/kart-race.test.mjs, medals.mjs and balance.mjs.
      race({ road, level, kind, who, laps, seed, rivals, body, ghost, best, secs }) -> what happened        steps the mode as js/kartView.js does: before, every kart, meet, tow, after
      PUPILS: made-up students at the keys. They see late (delay), hold keys all or nothing, and know the road more or less: "new" (first time, never drifts), "some" (a few races), "good" (practised), "keen" (many hours: knows the line and
      the drifts, but still has only keys, held or not, changed at most ten times a second and a tenth of a second late) */

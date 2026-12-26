@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the computer's drivers in kart country (Dec 26 2026, QUEUE 395). They hold the same four things a student holds (steer, gas, brake, drift) and js/kartCore.js moves their karts by the same rules: nobody is
+   Anchor Board — the computer's drivers in kart country (Dec 26 2026, QUEUE 404). They hold the same four things a student holds (steer, gas, brake, drift) and js/kartCore.js moves their karts by the same rules: nobody is
    put on a rail, nobody gets a faster kart. What makes one driver better than another is what makes a student better: a tidier line, later braking, longer drifts, a trick off a lip, fewer slips. Numbers only: node tests it.
 
      newTrack(road), follow(T, x, z), locate(T, x, z)   where something is along a road: T { s, a (left of the middle), i, far }. follow looks on from last time (cheap, makes nothing), locate looks everywhere

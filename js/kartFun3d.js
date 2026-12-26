@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what a mode of the kart game puts on the land, as you see it (Dec 26 2026, QUEUE 395): the things that can be knocked over (js/kartLoose.js), and the marks: gates, start rings with their signs, landing
+   Anchor Board — what a mode of the kart game puts on the land, as you see it (Dec 26 2026, QUEUE 404): the things that can be knocked over (js/kartLoose.js), and the marks: gates, start rings with their signs, landing
    places, panels to find. It draws what the mode says is there and decides nothing.
      makeFun(T, M, { A, S, world, dressed, rank, rest, calm }) -> { group, set(mode, dt, t, cam) (each picture), tier(k), end(), info() }
        mode.loose: js/kartLoose.js's things: { kind, x, y, z (its middle), q: [x, y, z, w], hid, moving, gy (the ground under it) }. Kinds: js/kartLoose.js KIND

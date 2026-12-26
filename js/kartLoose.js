@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what a kart can knock over (Dec 26 2026, QUEUE 395): crates, barrels, cones, hay, tires, signs, and the balls and the bowling pins of free drive. Numbers only, the same every time, no random numbers from
+   Anchor Board — what a kart can knock over (Dec 26 2026, QUEUE 404): crates, barrels, cones, hay, tires, signs, and the balls and the bowling pins of free drive. Numbers only, the same every time, no random numbers from
    outside, so node can test it. Races (js/kartRace.js) and free drive (js/kartRoam.js) both use it.
      makeLoose({ world, dressed }) -> {
        things      every one, always the same list and the same objects: { id, kind, x, y, z (its MIDDLE), q: [x, y, z, w], r (half its width), h (its height), moving, up (on the ground), hid (not there now) }

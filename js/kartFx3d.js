@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what flies up, glows and stays behind in kart country (Dec 26 2026, QUEUE 395): drift sparks in three stages, the boost, tire smoke, dust, sand, grass, spray, skid marks, wind lines, and the bursts when
+   Anchor Board — what flies up, glows and stays behind in kart country (Dec 26 2026, QUEUE 404): drift sparks in three stages, the boost, tire smoke, dust, sand, grass, spray, skid marks, wind lines, and the bursts when
    something is hit, found or won. Nothing here changes the driving: it only looks at it.
      makeFx(T, M, { A, S, rank, rest, calm }) -> {
        group                                   put it in the scene at 0, 0, 0

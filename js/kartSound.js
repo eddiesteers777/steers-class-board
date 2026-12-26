@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what kart country sounds like (Dec 26 2026, QUEUE 395): your engine and up to three others, tires on every kind of ground, wind, hits, chimes, the sea, birds, the fair's organ far away, and the music.
+   Anchor Board — what kart country sounds like (Dec 26 2026, QUEUE 404): your engine and up to three others, tires on every kind of ground, wind, hits, chimes, the sea, birds, the fair's organ far away, and the music.
    Everything is made in the browser. The hits, tires and instruments are worked out once in js/kartSoundBake.js; the tunes and the band are js/kartMusic.js; this file plays them and keeps them in balance.
 
      makeKartSound({ ctx, on, music, volume, rnd, store }) -> {      (only on, music and volume matter to the game; the others are for tests)

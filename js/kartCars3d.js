@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the karts and drivers of kart country in 3D (Dec 26 2026, QUEUE 395). The shapes are js/kartBodies.js, who can be picked js/kartGarage.js, how a kart drives js/kartCore.js; this file puts a kart and its
+   Anchor Board — the karts and drivers of kart country in 3D (Dec 26 2026, QUEUE 404). The shapes are js/kartBodies.js, who can be picked js/kartGarage.js, how a kart drives js/kartCore.js; this file puts a kart and its
    driver together into ONE mesh that bends on the graphics chip (33 joints: the body on its springs, four wheels, the steering wheel, the flag, the driver), so a kart is one draw however much moves on it.
 
      await makeCars(T, M, { A, S, rank, rest, calm, world }) -> { group, car(o), end(), tier(k), info() }     A, S: the world's light and materials (js/coastLight.js, js/coastSkin.js). world: optional (js/kartMap.js), for shadows on slopes while in the air

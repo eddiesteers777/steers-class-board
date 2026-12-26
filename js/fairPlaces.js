@@ -31,7 +31,7 @@ export const PLACES = [
     soon("swings", "rides", "Wave Swings", NAVY, "Swings that fly out in a circle.", 815, -524, 3.076, [830, -752], 80),
     soon("slide", "rides", "Lighthouse Slide", CORAL, "A slide that winds down a lighthouse.", 1040, -556, 1.85, [1205, -610], 80),
     soon("band", "rides", "Bandstand", GREEN, "A stage for class awards.", 890, -310, 1.77, [1012, -334], 64),
-    { ...soon("kart", "play", "Crosstide Kart Track", CORAL, "Karts to race, and a whole country to drive in.", -436, 215, W, [-950, 0], 92), kind: "game" },   // Dec 26 (QUEUE 395): the way into Kart Country (js/kartPage.js), which js/hub.js opens
+    { ...soon("kart", "play", "Crosstide Kart Track", CORAL, "Karts to race, and a whole country to drive in.", -436, 215, W, [-950, 0], 92), kind: "game" },   // Dec 26 (QUEUE 404): the way into Kart Country (js/kartPage.js), which js/hub.js opens
     { ...soon("putt", "play", "Castaway Greens", GREEN, "Mini golf. Bank Shot is played at the crab's hole.", 548, 215, E, [950, 400], 92), kind: "game" },
 ];
 export const placeOf = (id) => PLACES.find((p) => p.id === id) || null;

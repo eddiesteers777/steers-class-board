@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — how a kart drives (Dec 26 2026, QUEUE 395). Rules only: no picture, no page, no sound, no random numbers, so it is the same on every Chromebook and node can test it.
+   Anchor Board — how a kart drives (Dec 26 2026, QUEUE 404). Rules only: no picture, no page, no sound, no random numbers, so it is the same on every Chromebook and node can test it.
 
    The kart points one way (yaw) and travels another (dir); its grip pulls the second toward the first. Hold the drift key in a bend and the grip lets go a little: the tail hangs out, and the longer
    it is held the bigger the boost when it is let go. Ideas (no code) from published write-ups and MIT-licensed web racers, all listed in tools/hub/world-mock/karts/SOURCES.md.

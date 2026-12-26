@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the band of kart country (Dec 26 2026, QUEUE 395): the tunes, written for this game, and the player that turns them into sound. Nothing recorded, nothing borrowed: every tune is the notes below.
+   Anchor Board — the band of kart country (Dec 26 2026, QUEUE 404): the tunes, written for this game, and the player that turns them into sound. Nothing recorded, nothing borrowed: every tune is the notes below.
    Numbers only (no Web Audio, no page), so node can check that the bars add up and the notes fit their chords (tools/hub/kart-sound.test.mjs).
 
      SONGS      roam (free drive: sunny, D, 104 beats a minute, 40 bars, and the second time round other instruments play it), race (E minor, 148, 40 bars; the last lap is the same tune two steps higher and a tenth faster),

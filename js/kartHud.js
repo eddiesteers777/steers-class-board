@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what a driver sees over the picture in kart country (Dec 26 2026, QUEUE 395): speed and drift, the place, the time, the small map, what is near, the flow chain, one message at a time, the first
+   Anchor Board — what a driver sees over the picture in kart country (Dec 26 2026, QUEUE 404): speed and drift, the place, the time, the small map, what is near, the flow chain, one message at a time, the first
    drive's key hints, and the touch buttons. The page round it (menus, garage, saving) is js/kartPage.js; the look is css/kart.css.
 
    The middle of the picture stays clear: the road is there. Upper left: what they are in (their place, or what they are doing). Upper right: the time, beside the page's own buttons. Lower left: the small map

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the sounds of kart country, made by arithmetic (Dec 26 2026, QUEUE 395). No sound files, nothing to download, nothing recorded: every hit, chime, tire and instrument here is worked out once
+   Anchor Board — the sounds of kart country, made by arithmetic (Dec 26 2026, QUEUE 404). No sound files, nothing to download, nothing recorded: every hit, chime, tire and instrument here is worked out once
    into a list of numbers when the game opens, and js/kartSound.js plays those. Playing a list costs a weak Chromebook next to nothing; working all this out while driving would not.
    No Web Audio and no page in this file, so node can test it (tools/hub/kart-sound.test.mjs).
 

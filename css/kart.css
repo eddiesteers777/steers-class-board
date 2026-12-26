@@ -1,4 +1,4 @@
-/* Anchor Board — Kart Country, the page round the driving (js/kartPage.js, js/kartHud.js), Dec 26 2026 (QUEUE 395). Loaded only when a student goes there. The same navy boards in brass as the fair it belongs to
+/* Anchor Board — Kart Country, the page round the driving (js/kartPage.js, js/kartHud.js), Dec 26 2026 (QUEUE 404). Loaded only when a student goes there. The same navy boards in brass as the fair it belongs to
    (css/fair.css). Every name starts with kt-. Three parts: what lies over the picture while they drive, the touch buttons, and the screens. */
 .kt,.kt-page{--deep:#0B2150;--navy:#081B45;--sky:#B9D3EE;--am:#F2B33D;--ink:#F8F6F0;--soft:#C6D6EC;--ivory:#FFF3D8;--line:rgba(185,211,238,.26);--face:linear-gradient(180deg,#17357F,#0E2560);--gold:linear-gradient(180deg,#FFE7B0,#F2B33D 34%,#C27E1C 74%,#7C4A0B);--plate:#0A1B49;--edge:#2D4B92;--glass:rgba(8,22,58,.8);--show:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;--out:cubic-bezier(.2,.8,.2,1);
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:max(18px,env(safe-area-inset-left,0px));--sr:max(18px,env(safe-area-inset-right,0px))}

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — kart country on paper (Dec 26 2026, QUEUE 395): the painted map (the first screen and the Map screen), the small one while driving, and the shape of each loop. All of it comes from the very numbers
+   Anchor Board — kart country on paper (Dec 26 2026, QUEUE 404): the painted map (the first screen and the Map screen), the small one while driving, and the shape of each loop. All of it comes from the very numbers
    the karts drive on (js/kartMap.js: the height of the ground, the shore, the roads), so a road on the map is where the road is.
      VIEW                     what of the land the painting shows: { x, z (its north-west corner), w, h }; pin(x, z) -> [left, top], 0 to 1 across it
      paintLand(rest, seen)    -> a promise of the painting, W x H pixels, made once and kept. rest(): called between rows so nothing waits on it; seen(canvas, share): after each strip, for showing it being painted

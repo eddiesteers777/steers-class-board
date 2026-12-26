@@ -1,4 +1,4 @@
-/* Anchor Board (Dec 26 2026, QUEUE 395): what the harbor side of kart country (js/kartHarborSide.js) is made of: tents, huts, boats, flags, lamps, fences, people, parked karts. The fair's own look
+/* Anchor Board (Dec 26 2026, QUEUE 404): what the harbor side of kart country (js/kartHarborSide.js) is made of: tents, huts, boats, flags, lamps, fences, people, parked karts. The fair's own look
    (js/townKit.js, js/fairMidwayParts.js), made for looking at from a kart: bold shapes, few triangles, nothing smaller than a hand. Shapes only: what is solid is said in js/kartHarborSide.js.
    Every maker puts its shapes into kit k (js/townKit.js kit()). y is where its foot stands. Yaw is in radians, 0 looking along +z, as everywhere in kart country. */
 import * as G from "./shape3d.js?v=2";

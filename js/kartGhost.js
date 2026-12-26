@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — a drive written down and played back (Dec 26 2026, QUEUE 395): the ghost of a time trial. Numbers only: node tests it.
+   Anchor Board — a drive written down and played back (Dec 26 2026, QUEUE 404): the ghost of a time trial. Numbers only: node tests it.
    Where the kart was is kept seven and a half times a second (place to 2 units, the way it pointed to half a degree) and written as how much each thing changed from what was expected, so three laps are about 4 KB of plain
    letters. Played back on a smooth curve through those places, so it looks like the drive it was, jumps and all.
      makeTape() -> { add(k) once in every step, take() -> { v: 1, n, d: "letters" } or null when nothing or too much was driven, clear() }      js/kartRace.js adds m: when each mark of the road was passed

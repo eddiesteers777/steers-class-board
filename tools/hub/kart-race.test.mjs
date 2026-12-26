@@ -1,4 +1,4 @@
-/* The races of kart country (QUEUE 395), whole races driven in node: node --test tools/hub/kart-race.test.mjs. How the balance looks in numbers: tools/hub/kart/balance.mjs; the medal times: tools/hub/kart/medals.mjs. */
+/* The races of kart country (QUEUE 404), whole races driven in node: node --test tools/hub/kart-race.test.mjs. How the balance looks in numbers: tools/hub/kart/balance.mjs; the medal times: tools/hub/kart/medals.mjs. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { race, world, dressed, dice, input, kart, LOOPS, ROADS, U, DT, TUNE } from "./kart/race-sim.mjs";

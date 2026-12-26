@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — free drive in kart country (Dec 26 2026, QUEUE 395): from the first second you can go anywhere, and things to do are simply there. Nothing is accepted in a menu: driving through a start ring begins it, driving
+   Anchor Board — free drive in kart country (Dec 26 2026, QUEUE 404): from the first second you can go anywhere, and things to do are simply there. Nothing is accepted in a menu: driving through a start ring begins it, driving
    away ends it without a word, driving through the ring again starts it over at once. Numbers only: no page, no 3D, no clock but dt, chance only from o.rnd. Where everything stands: js/kartFun.js. What can be knocked
    over: js/kartLoose.js. The soccer: js/kartBall.js.
 

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the water round kart country and in its lagoon (Dec 26 2026, QUEUE 395): turquoise over the sand, blue further out, small waves that catch the light, foam that rolls in to every shore, and a horizon
+   Anchor Board — the water round kart country and in its lagoon (Dec 26 2026, QUEUE 404): turquoise over the sand, blue further out, small waves that catch the light, foam that rolls in to every shore, and a horizon
    that melts into the sky. The look of js/seaWater.js, for a sea forty times as big and a camera that is always moving, at a fraction of the cost: one flat sheet, two to four pictures looked up for each dot.
      await makeSea(use) -> { x (named "sea": it casts no shadow), tick(dt, t, P), tier(k), info(), end() }      use: what js/kartLand3d.js hands over
    How it works: the height grid is cut at the water's height once, and a small picture keeps, for every place, how deep it is and how far the nearest shore is. Depth gives the color (light dies in water, red first) and how

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the looks of what stands beside the roads of kart country (Dec 26 2026, QUEUE 395). js/kartRoadside.js says what stands where; here is how each of them is made.
+   Anchor Board — the looks of what stands beside the roads of kart country (Dec 26 2026, QUEUE 404). js/kartRoadside.js says what stands where; here is how each of them is made.
      BUILD { [t]: (kit, item, uv) }     one maker for each kind of thing in kartRoadside's LIST: arrow, bars, hump, leap, banner, arch, lamp, flag, bulbs, rail, fence, way, churns, post, pad. Into a js/townKit.js kit
      art(names, texts) -> uv            their pictures, on the shared sheet
      LAMPS_UP { pine, kettle }, ARCH    how high the start lamps hang over the road; how far from its edge an arch stands

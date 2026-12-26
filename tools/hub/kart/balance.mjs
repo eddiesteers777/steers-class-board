@@ -1,4 +1,4 @@
-/* How the races of kart country come out (QUEUE 395): node tools/hub/kart/balance.mjs [races each = 8] [road] [level]. For every loop and level: how far apart the five rivals finish, where four made-up students come in
+/* How the races of kart country come out (QUEUE 404): node tools/hub/kart/balance.mjs [races each = 8] [road] [level]. For every loop and level: how far apart the five rivals finish, where four made-up students come in
    (new: first time; some: a few races; good: practised; keen: many hours), passes and changes of the lead in a race, walls and rescues of a rival in a race. Then whether the four karts are equally fast. */
 import { race, LOOPS, DT, TUNE } from "./race-sim.mjs";
 import { BODIES } from "../../../js/kartGarage.js?v=1";

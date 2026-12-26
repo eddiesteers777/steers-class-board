@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the shapes of the karts of kart country (Dec 26 2026, QUEUE 395): four bodies of our own, their wheels, flags and helmets, and who the computer's drivers are. No page, no three.js: js/kartCars3d.js
+   Anchor Board — the shapes of the karts of kart country (Dec 26 2026, QUEUE 404): four bodies of our own, their wheels, flags and helmets, and who the computer's drivers are. No page, no three.js: js/kartCars3d.js
    puts them together, moves and draws them. The Harbor Launch grew out of the fair's kart (js/fairKartParts.js: a small varnished harbor launch on four tires); the other three are its cousins from the same harbor.
      body(id)              -> bag     Harbor Launch, Little Tug, Dune Hopper or Pine Wagon, without what can be picked separately
      wheels(id, kind)      -> bag     "fat", "spoke" or "white", the size that body has

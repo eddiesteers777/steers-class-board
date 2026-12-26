@@ -1,4 +1,4 @@
-// Kart Country's page from the student's side (js/kartPage.js, js/kartHud.js, js/kartMiniMap.js, QUEUE 395), in kart.html?demo with a stand-in for the 3D (fake-view.js), so it is about the words, buttons, keys and what is kept.
+// Kart Country's page from the student's side (js/kartPage.js, js/kartHud.js, js/kartMiniMap.js, QUEUE 404), in kart.html?demo with a stand-in for the 3D (fake-view.js), so it is about the words, buttons, keys and what is kept.
 // tools/hub/kart/page.sh [pictures-dir | -] [flow,race,garage,touch,lost,cost,look]      (left out: all but look, about a minute. look: a picture of every screen at four sizes. page.sh waits for a free browser place: three at once here)
 //   &real in place of the stand-in: PARTS=real, once js/kartView.js runs: opens the real thing, and only looks at whether it gets there and lets itself be paused, raced and left.
 import assert from "node:assert/strict"; import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";

@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the wild side of kart country (Dec 26 2026, QUEUE 395): the Kettle and its Leap, the tunnel's two mouths, Windmill Point, Pine Ridge, Lantern Cove and the far north west. What stands there, what a
+   Anchor Board — the wild side of kart country (Dec 26 2026, QUEUE 404): the Kettle and its Leap, the tunnel's two mouths, Windmill Point, Pine Ridge, Lantern Cove and the far north west. What stands there, what a
    kart hits, what it can jump. The makers are in js/kartWildParts.js; the shape of this file (things, art, pieces) is js/kartThings.js's.
      The high line on Pine Ridge   (-9880, 640) up the broken bridge, over Pine Run, through the hollow log, off the far end
      The lantern hop in the cove   the rock cave at (1330, -9080), the jetty, the raft, the far jetty, the rock arch at (5430, -9080). Both ways: keep right

@@ -1,4 +1,4 @@
-/* Where the medal times of kart country come from (QUEUE 395): node tools/hub/kart/medals.mjs. The computer's best driver (js/kartDrivers.js ACE: no slips, every drift that pays, every pad) goes round each loop alone, three laps
+/* Where the medal times of kart country come from (QUEUE 404): node tools/hub/kart/medals.mjs. The computer's best driver (js/kartDrivers.js ACE: no slips, every drift that pays, every pad) goes round each loop alone, three laps
    from a standing start with a good start, with a few settings of the wheel; the best of them is the measure. SHARE says how much longer than that gold, silver and bronze
    may take, to the half second; a little more on the harder roads, where a slip costs more. Gold is for somebody who knows the road, its pads and its drifts; bronze for nearly everybody who finishes.
    Copy the line it prints into MEDALS in js/kartRace.js when the roads or the driving change (tools/hub/kart-race.test.mjs notices). Then it says how made-up students at the keys do against them. */

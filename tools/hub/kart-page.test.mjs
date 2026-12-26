@@ -1,4 +1,4 @@
-// The rules behind Kart Country's words and what is kept (js/kartHud.js, js/kartPage.js, js/kartMiniMap.js, QUEUE 395). No browser: node --test tools/hub/kart-page.test.mjs. The page itself: tools/hub/kart/page.sh.
+// The rules behind Kart Country's words and what is kept (js/kartHud.js, js/kartPage.js, js/kartMiniMap.js, QUEUE 404). No browser: node --test tools/hub/kart-page.test.mjs. The page itself: tools/hub/kart/page.sh.
 import test from "node:test"; import assert from "node:assert/strict";
 import { makeTalk, makeHints, wordsFor, clock, nth, score } from "../../js/kartHud.js"; import { tidy, keep } from "../../js/kartPage.js"; import { loopPath, pin } from "../../js/kartMiniMap.js"; import { LOOPS, PLACES } from "../../js/kartMap.js";
 const run = (talk, from, to, each = 16) => { const out = []; for (let t = from; t <= to; t += each) { const m = talk.tick(t); if (!out.length || out.at(-1) !== (m && m.t)) out.push(m && m.t); } return out; };

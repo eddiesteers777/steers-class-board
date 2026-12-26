@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the roads of kart country as you see them (Dec 26 2026, QUEUE 395): asphalt with a worn racing line, edge lines and curbs on the bends, dirt with two ruts, the wooden bridge over the inlet, the
+   Anchor Board — the roads of kart country as you see them (Dec 26 2026, QUEUE 404): asphalt with a worn racing line, edge lines and curbs on the bends, dirt with two ruts, the wooden bridge over the inlet, the
    tunnel through the Kettle, and the two ends of the leap. js/kartLand3d.js puts them on the hills.
      await makeRoads(use) -> { meshes, shines (the lanterns' glow), live() (the shadows are drawn: from now on only what is in view), tick(dt, t, P), tier(k), info(), end() }
      use: what js/kartLand3d.js hands over: { T, M, A, S, W, F (uniforms), rank, rest, at(x, z) (the ground as drawn), kinds, stream, planes, sees, EARTH, EARTH_V, ARCH }
