@@ -11,7 +11,7 @@
    The chain: everything you do well is a link. DIFFERENT things make the multiplier; the same thing again gives less. PAUSE seconds of calm bank it. A hard crash banks it too, without the multiplier: nothing is ever lost.
 ========================================== */
 import { U, SEA, PLACES, ROADS, LOOPS } from "./kartMap.js?v=1";
-import { TUNE, newKart, push, rescue } from "./kartCore.js?v=1";
+import { TUNE, newKart, push, rescue } from "./kartCore.js?v=2";
 import { BODIES, RIVALS } from "./kartGarage.js?v=1";
 import { JUMPS, RUNS, BENDS, SPEEDS, DROPS, BOWL, BALL, MATCH, PANELS, LIMITS, spawnAt } from "./kartFun.js?v=1";
 import { makeLoose, KIND } from "./kartLoose.js?v=1";

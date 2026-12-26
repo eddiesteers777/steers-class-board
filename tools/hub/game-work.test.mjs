@@ -27,7 +27,7 @@ await ok("Depth Finder, Spot the Slip, the park's games and Bank Shot each fit j
 });
 await ok("every standard in all three classes has the fourteen games that take any (step 1 had 20 of 22, 28 of 30 and 47 of 71)", () => {
     const many = (c) => STANDARDS[c].standards.filter((s) => G.gamesFor(s.code).any.length === 15).length; assert.deepEqual([many("7th"), many("8th"), many("8th-acc")], [22, 30, 71]);
-    const x = G.gamesFor("8.16"); assert.deepEqual(x.made, ["slip", "pace"]); assert.equal(x.any.length, 15); assert.equal(x.no.length, 14); assert.deepEqual(G.gamesFor("8.9").made, ["slip", "golf"]); assert.deepEqual(G.gamesFor("8.11").made, ["slip", "bridge"]); assert.deepEqual(G.gamesFor("7.9").made, ["slip", "bridge"]); assert.equal(G.whyNot("golf"), "only 8.9"); assert.equal(G.whyNot("hoop"), "only 8.27, 8.28"); assert.equal(G.whyNot("blitz"), "facts, not a standard");
+    const x = G.gamesFor("8.16"); assert.deepEqual(x.made, ["slip", "pace"]); assert.equal(x.any.length, 15); assert.equal(x.no.length, 15); assert.deepEqual(G.gamesFor("8.9").made, ["slip", "golf"]); assert.deepEqual(G.gamesFor("8.11").made, ["slip", "bridge"]); assert.deepEqual(G.gamesFor("7.9").made, ["slip", "bridge"]); assert.equal(G.whyNot("golf"), "only 8.9"); assert.equal(G.whyNot("hoop"), "only 8.27, 8.28"); assert.equal(G.whyNot("blitz"), "facts, not a standard");
 });
 await ok("Slope Golf and Balance Bridge on one standard: 7.9 has px + q = r and p(x + q) = r and never x on both sides; 8.11 has parentheses, then x on both sides; every answer solves its equation", () => {
     assert.deepEqual(Arc.GOLF_STDS, G.GAMES.golf.on); assert.deepEqual(Arc.BRIDGE_STDS, G.GAMES.bridge.on);

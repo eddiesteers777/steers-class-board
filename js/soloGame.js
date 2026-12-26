@@ -9,6 +9,7 @@
    In the Student hub's Arcade (js/soloPage.js) U also has answered(i, ok), which may hand back a new question for place i, and leave().
    openBig({ k, q, chip, send(text, ms) }): one question of the game's own over the whole screen, the same for everyone in the room and with no way back until it is answered or closed (Lighthouse Defense's Big Question).
    openOwn(q): the next question is one the game made itself, from what the student has done in it (js/statMath.js), and the usual one waits its turn. o.own: { right(q, text), nudge(q, text), board(el, q) } checks and shows it; its answer goes on the list as ["m", 1 or 0].
+   chip(): something to say at the top of a question, as an element or null (Kart Country: what a right answer earns). once: one question at a time; after a miss the way on is out, not the next question.
    flush: put what the world has been counting on the list (called before an answer or a save). reset: the Remote sent a new copy.
 ========================================== */
 import * as CK from "./choiceKey.js?v=1";
@@ -75,7 +76,7 @@ export function soloGame(U, m0, o) {
         const L = (q.f === "ms" || q.f === "ord") && Array.isArray(q.ch) ? String(q.a).toUpperCase().split(/[\s,]+/).map((x) => "ABCDE".indexOf(x)).filter((i) => i >= 0 && q.ch[i] != null) : []; if (!L.length) return U.mathEl("b", null, String(q.a));
         const x = el(q.f === "ord" ? "ol" : "ul", "wkanl"); L.forEach((i) => x.append(U.mathEl("li", null, String(q.ch[i])))); return x;
     }
-    function open() { if (over || paused() || !pane.hidden) return; o.flush(); fb = lookS() > 0 && (look.own || qs[look.q]) ? { ok: false, q: look.q, own: look.own } : null; pane.hidden = false; root.classList.add("open", "full"); o.opened(); question(); if (fb) pane.focus({ preventScroll: true }); }
+    function open() { if (over || paused() || !pane.hidden) return; o.flush(); fb = !o.once && lookS() > 0 && (look.own || qs[look.q]) ? { ok: false, q: look.q, own: look.own } : null; pane.hidden = false; root.classList.add("open", "full"); o.opened(); question(); if (fb) pane.focus({ preventScroll: true }); }
     function openOwn(q) { own = q; open(); if (pane.hidden) own = null; }
     function openBig(b) { if (over) return; close(); o.flush(); fb = null; big = b; pane.hidden = false; root.classList.add("open", "full"); o.opened(); question(); }
     function close() { if (pane.hidden) return; clearTimeout(waitT); big = own = null; pane.hidden = true; pane.textContent = ""; root.classList.remove("open", "full"); ST.box = null; o.closed(); }
@@ -86,7 +87,7 @@ export function soloGame(U, m0, o) {
         const need = !missed && !big && !!(ST.room && ST.room.work), card = el("section", "pcard qview vrq wkq"), qc = el("div", "pqcard fit"), left = el("div", "pqleft"), top = el("div", "pqtop");
         if (big && big.chip) top.append(big.chip); if (fb && fb.ok) top.append(el("span", "pchip wkok", W.right(fb)));
         const st = !missed && !big && S.st >= 2 && R.bonusOf(S.st + 1) ? W.streak(S.st) : ""; if (st) top.append(el("span", "pchip wkrow3", st));
-        if (missed) top.append(el("span", "pchip wkno", "Not this time")); if (q.c) top.append(el("span", "pchip", q.c));
+        if (!missed && !big && o.chip) { const c = o.chip(); if (c) top.append(c); } if (missed) top.append(el("span", "pchip wkno", "Not this time")); if (q.c) top.append(el("span", "pchip", q.c));
         { const say = U.RA.speakBtn(() => ({ q: q.q, choices: Array.isArray(q.ch) && q.ch.length >= 2 ? q.ch : null })); if (say) top.append(say); }
         const fold = btn("pvfold", null, () => { const on = !qc.classList.contains("folded"); qc.classList.toggle("folded", on); folded = on ? padFor : ""; fold.lastChild.textContent = on ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!on)); if (U.fitQ) U.fitQ(); });
         fold.innerHTML = FOLD; const hide = !missed && folded === padFor; fold.lastChild.textContent = hide ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!hide)); fold.title = "Hide or show the problem"; if (hide) qc.classList.add("folded"); top.append(fold);
@@ -96,8 +97,8 @@ export function soloGame(U, m0, o) {
         const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.append(el("p", "ptag", missed ? "Look back at your work" : need ? "Show your work here (needed to submit)" : "Show your work here"));
         const stage = el("div", "pvstage"), dock = el("div", "pvdock"), back = btn("pbtn ghost wkgo", W.back(S), close); back.title = W.backTip;
         if (missed) {
-            const go = btn("pbtn go", "", () => { if (go.disabled) return; fb = null; question(); }), row = el("div", "wkdockrow"); row.append(back, el("p", "pnote", (look.fast ? "That was quick. Read this one again. " : look.run >= 2 ? "Two misses in a row, so take a longer look. " : "") + (mine ? "" : "You'll see it again soon.")), go); dock.append(row);
-            const tick = () => { const n = lookS(); go.disabled = n > 0; go.textContent = n > 0 ? "Next question in " + n : "Next question"; if (n > 0) waitT = setTimeout(tick, 250); else try { if (!pane.hidden) go.focus(); } catch (e) { /* ok */ } }; clearTimeout(waitT); tick();
+            const go = btn("pbtn go", "", () => { if (go.disabled) return; fb = null; if (o.once) close(); else question(); }), on = o.once ? W.on : "Next question", row = el("div", "wkdockrow"); row.append(back, el("p", "pnote", (look.fast ? "That was quick. Read this one again. " : look.run >= 2 ? "Two misses in a row, so take a longer look. " : "") + (mine ? "" : "You'll see it again soon.")), go); dock.append(row); if (o.once) back.remove();
+            const tick = () => { const n = lookS(); go.disabled = n > 0; go.textContent = n > 0 ? on + " in " + n : on; if (n > 0) waitT = setTimeout(tick, 250); else try { if (!pane.hidden) go.focus(); } catch (e) { /* ok */ } }; clearTimeout(waitT); tick();
         } else {
             const f = el("form", "pform ans"), box = U.answerBox(q.f || "", q.ch), err = el("p", "pnote err", ""), sub = el("button", "pbtn go arsubmit", "Submit"); sub.type = "submit"; ST.box = box;
             if (box.wide) { const c = el("div", "pvch"); c.append(box.wide); f.append(c); f.classList.add("wch"); } err.setAttribute("role", "status");

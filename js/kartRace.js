@@ -2,18 +2,22 @@
    Anchor Board — the races and time trials of kart country (Dec 26 2026, QUEUE 404). Numbers only: no picture, no page, no clock but the steps, no chance but o.rnd, so node plays whole races in a blink (tools/hub/kart-race.test.mjs).
    The shape every mode has (before, after, hud, ev ...) is in tools/hub/world-mock/karts/PLAN.md. js/kartView.js steps the karts and lets them meet between before() and after().
 
-     makeRace(o) -> mode      o: { world, dressed, road: "harbor" | "pine" | "kettle", laps, me: rider, rivals: [rider], level: 0 | 1 | 2, kind: "race" | "trial", ghost (a tape of js/kartGhost.js), best: { race, trial, lap }, rnd }
+     makeRace(o) -> mode      o: { world, dressed, road: "harbor" | "pine" | "kettle", laps, me: rider, rivals: [rider], level: 0 | 1 | 2, kind: "race" | "trial", ghost (a tape of js/kartGhost.js), best: { race, box, trial, lap }, rnd,
+                                   boxes: "ask" | "open" for item boxes (js/kartItems.js), left out for none }
      MEDALS                   seconds for three laps: { harbor: [gold, silver, bronze], ... }: worked out from the best computer drive there is, by tools/hub/kart/medals.mjs
    What is kept fair:
      A lap counts when its road was driven. Cutting a corner is allowed up to CUT units of road saved; more, and the race waits at the place where the road was left: "miss" says so, and after a moment the kart is set back there.
      Falling short of the big leap puts a kart back at its run-up, rolling. Deep water does the same. Nobody loses a lap or a medal for it, just the moment.
      Places go by how far each has come, and change only when somebody is clearly past. The computer's drivers hold the same wheel and pedals as the student (js/kartDrivers.js).
+   With item boxes: mode.halt is true while the student has a question, and nothing moves; mode.answer(ok), then mode.go(). mode.use() uses what is in hand. mode.items is js/kartItems.js's own.
+     A race in which the student used an item has a best of its own (best.box) and no medal; one without is the same race as ever.
    After the student's finish the race goes on behind the results: those still driving finish by themselves, and the student's kart rolls on by itself.
 ========================================== */
 import { U } from "./kartMap.js?v=1";
-import { TUNE, newKart, push, rescue } from "./kartCore.js?v=1";
-import { newTrack, follow, setTrack, lineOf, newDriver, skillOf, pack } from "./kartDrivers.js?v=1";
-import { makeTape, readTape } from "./kartGhost.js?v=1";
+import { TUNE, newKart, push, rescue } from "./kartCore.js?v=2";
+import { newTrack, follow, setTrack, lineOf, newDriver, skillOf, pack } from "./kartDrivers.js?v=2";
+import { makeTape, readTape } from "./kartGhost.js?v=2";
+import { makeItems } from "./kartItems.js?v=1";
 export const MEDALS = { harbor: [74.5, 84, 110], pine: [78, 89.5, 130], kettle: [84, 95.5, 132] };
 export const CUT = 900, LEAD = 3.6;
 const NAMES = ["gold", "silver", "bronze"], MARK = 400, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -28,14 +32,14 @@ export function makeRace(o) {
     const riders = [me, ...(trial ? [] : o.rivals || [])], ev = [], tape = trial ? makeTape() : null, old = trial ? readTape(o.ghost) : null, ghost = old ? { x: 0, y: 0, z: 0, yaw: 0, on: false } : null, N = riders.length;
     /** One of the karts in the race. total: how far it has come by the road; s: the last place on the road that counts; out: how far it has driven since it left the road. */
     const cars = riders.map((rider) => { const skill = rider.me ? 0.75 : skillOf(level, rider.how, rnd, road.id); return { rider, k: rider.k, T: newTrack(road), me: !!rider.me, total: 0, s: 0, out: 0, off: false, missed: 0, fell: 0, under: 0, lap: 0, since: 0, laps: [], done: 0, wrong: 0, right: 0, wait: 0, lead: 0, marks: new Float32Array(Math.ceil(whole / MARK) + 3), mark: 0, driver: newDriver({ world, road, rider, skill, how: rider.how, rnd, line }) }; });
-    const mine = cars[0], rank = cars.slice(), slots = [];
+    const mine = cars[0], rank = cars.slice(), slots = [], items = !trial && o.boxes ? makeItems({ road, laps, level, cars, rnd, ev, how: o.boxes, pilot: (dt) => mine.driver.think(dt, mine, cars, true) }) : null;
     { const mid = Math.floor(N / 2), others = cars.slice(1); for (let i = 0; i < N; i++) slots.push(i === mid ? mine : others.shift()); }   // the student in the middle of the grid
     let phase = "grid", clockT = -LEAD, said = 4, pressed = 0, wasGas = true, wasDrift = true, started = false, keyDown = false, final = false, result = null, far = 0, air = 0, seek = 0, delta = null, packT = 0;
     /** When the ghost passed each mark of the road: kept beside its tape, in hundredths of a second, each from the one before. */
     const gate = ghost && Array.isArray(o.ghost.m) && o.ghost.m.length ? Float32Array.from({ length: Math.max(3, o.ghost.m.length + 2) }, (() => { let t = 0; return (_, i) => (i < o.ghost.m.length ? (t += +o.ghost.m[i] || 0) / 100 : 1e9); })()) : null;
     /** Everybody on their marks: two by two, a little apart. */
     function line_up() {
-        phase = "grid"; clockT = -LEAD; said = 4; pressed = 0; wasGas = wasDrift = true; started = keyDown = false; final = false; result = null; far = air = 0; seek = 0; delta = null; ev.length = 0; mode.shot = "grid"; if (tape) tape.clear(); h.count = 3;
+        phase = "grid"; clockT = -LEAD; said = 4; pressed = 0; wasGas = wasDrift = true; started = keyDown = false; final = false; result = null; far = air = 0; seek = 0; delta = null; ev.length = 0; mode.shot = "grid"; if (tape) tape.clear(); if (items) items.clear(); h.count = 3;
         slots.forEach((c, i) => {
             const s = road.wrap(-(190 + i * 155)), a = N > 1 ? (i % 2 ? -125 : 125) : 0, p = road.place(s, a), d = road.dir(s), k = c.k, evs = k.ev; Object.assign(k, newKart({ x: p[0], y: p[1], z: p[2], yaw: Math.atan2(d[0], d[1]), feel: k.feel }), { ev: evs }); evs.length = 0; setTrack(c.T, s); follow(c.T, k.x, k.z);
             Object.assign(c, { s: c.T.s, total: road.gap(0, c.T.s), out: 0, off: false, missed: 0, fell: 0, under: 0, lap: 0, since: 0, done: 0, wrong: 0, right: 0, lead: 0, mark: 0, gx: k.x, gz: k.z, gyaw: k.yaw, start: 0 }); c.laps.length = 0; c.driver.reset(); c.driver.help = 1;
@@ -65,7 +69,7 @@ export function makeRace(o) {
     function lapsOf(c, dt) {
         const t = clockT; while (c.mark < c.marks.length && c.total >= c.mark * MARK) c.marks[c.mark++] = t; if (c.done || c.total < (c.lap + 1) * len) return;
         const at = t - Math.min(dt, (c.total - (c.lap + 1) * len) / Math.max(1, Math.abs(c.k.v))), time = at - c.since; c.laps.push(time); c.lap++; c.since = at; const top = Math.min(...c.laps); if (c.lap >= laps) { c.done = at; if (c.me) finish(); else c.driver.reset(); return; }
-        if (c.me) { ev.push({ t: "lap", n: c.lap, time, best: time <= top && !(best.lap <= time) && (c.lap > 1 || best.lap > 0) }); if (c.lap === laps - 1 && laps > 1) { final = true; ev.push({ t: "final" }); } }
+        if (c.me) { ev.push({ t: "lap", n: c.lap, time, best: !c.used && time <= top && !(best.lap <= time) && (c.lap > 1 || best.lap > 0) }); if (c.lap === laps - 1 && laps > 1) { final = true; ev.push({ t: "final" }); } }
     }
     /** Who is ahead of whom: only a clear pass counts, so side by side nothing flickers. */
     function places(dt) {
@@ -81,17 +85,18 @@ export function makeRace(o) {
         const u = Math.max(0, c.total / MARK), i = Math.min(c.marks.length - 2, Math.floor(u)); if (c.total <= 0 || first.mark <= i + 1) return Math.max(0, (first.total - c.total) / TUNE.top); return Math.max(0, clockT - (first.marks[i] + (first.marks[i + 1] - first.marks[i]) * (u - i)));
     }
     function finish() {
-        phase = "done"; mode.shot = "finish"; places(0); const time = mine.done, place = rank.indexOf(mine) + 1, bestLap = Math.min(...mine.laps), medal = medalFor(road.id, laps, time), key = trial ? "trial" : "race", record = !(best[key] <= time), n = NAMES.indexOf(medal), goal = medal === "gold" ? null : NAMES[(n < 0 ? 3 : n) - 1], need = goal ? (MEDALS[road.id][NAMES.indexOf(goal)] * laps) / 3 : 0;
+        phase = "done"; mode.shot = "finish"; places(0); const time = mine.done, place = rank.indexOf(mine) + 1, bestLap = Math.min(...mine.laps), used = mine.used || 0, medal = used ? "" : medalFor(road.id, laps, time), key = trial ? "trial" : used ? "box" : "race", record = !(best[key] <= time), n = NAMES.indexOf(medal), goal = used || medal === "gold" ? null : NAMES[(n < 0 ? 3 : n) - 1], need = goal ? (MEDALS[road.id][NAMES.indexOf(goal)] * laps) / 3 : 0;
         // one thing that is just ahead to beat: the nearest one, or else what went best
         const ahead = place > 1 ? rank[place - 2] : null, by = ahead ? time - ahead.done : 1e9, short = goal ? time - need : 1e9, own = record ? 1e9 : time - best[key]; let next;
-        if (ahead && (by <= short || place > 3)) next = ahead.rider.name + " was " + apart(by) + " s ahead."; else if (own < 1e8 && own < short) next = "Your best is " + clock(best[key]) + ". You were " + apart(own) + " s from it."; else if (goal) next = goal[0].toUpperCase() + goal.slice(1) + " is " + clock(need) + ". You were " + apart(short) + " s from it."; else next = air > 0.6 && far > 25 ? "Longest jump: " + Math.round(far) + " m." : "Best lap: " + bestLap.toFixed(1) + " s.";
-        result = { kind: key, place, time, laps: mine.laps.slice(), bestLap, medal, record, next, jump: { far: Math.round(far), air: Math.round(air * 10) / 10 }, ghost: null }; if (trial) { const t = tape.take(); if (t) { let was = 0; t.m = Array.from(mine.marks.subarray(0, mine.mark), (x) => { const v = Math.round(x * 100) - was; was += v; return v; }); result.ghost = t; } } h.result = result; mine.driver.reset(); ev.push({ t: "finish", result });
+        if (ahead && (by <= short || place > 3)) next = ahead.rider.name + " was " + apart(by) + " s ahead."; else if (own < 1e8 && own < short) next = (used ? "Your best with items is " : "Your best is ") + clock(best[key]) + ". You were " + apart(own) + " s from it."; else if (goal) next = goal[0].toUpperCase() + goal.slice(1) + " is " + clock(need) + ". You were " + apart(short) + " s from it."; else next = air > 0.6 && far > 25 ? "Longest jump: " + Math.round(far) + " m." : "Best lap: " + bestLap.toFixed(1) + " s.";
+        result = { kind: key, place, time, laps: mine.laps.slice(), bestLap, medal, record, items: used, next, jump: { far: Math.round(far), air: Math.round(air * 10) / 10 }, ghost: null }; if (trial) { const t = tape.take(); if (t) { let was = 0; t.m = Array.from(mine.marks.subarray(0, mine.mark), (x) => { const v = Math.round(x * 100) - was; was += v; return v; }); result.ghost = t; } } h.result = result; mine.driver.reset(); ev.push({ t: "finish", result });
     }
     const hold = (inp, steer) => { inp.steer = steer; inp.gas = 0; inp.brake = 0; inp.drift = false; inp.help = 0; inp.top = 1; };
     const h = { mode: trial ? "trial" : "race", speed: 0, top: 0, tier: 0, charge: 0, boost: 0, tow: 0, air: 0, dots: riders.map((r) => ({ x: 0, z: 0, yaw: 0, tint: r.tint, me: !!r.me, ghost: false })), phase, count: 3, lead: 0, lap: 1, laps, place: 1, of: N, time: 0, lapTime: 0, best: best.lap || null, delta: null, wrong: false, missed: false, final: false, order: riders.map(() => ({ id: "", name: "", tint: "", number: 0, me: false, gap: 0, done: false })), result: null }; if (ghost) h.dots.push({ x: 0, z: 0, yaw: 0, tint: me.tint, me: false, ghost: true });
 
     const mode = {
-        id: trial ? "trial" : "race", riders, ghost, loose: [], marks: [], ev, shot: "grid", road: road.id, cars,
+        id: trial ? "trial" : "race", riders, ghost, loose: [], marks: [], ev, shot: "grid", road: road.id, cars, items, get halt() { return !!items && items.halt; },
+        answer(ok) { if (items) items.answer(ok); }, go() { if (items) items.go(); }, use() { return !!items && phase === "go" && items.use(mine); },
         before(dt, input) {
             const inp = me.input; if (phase === "grid" || phase === "count") {
                 // a good start: the gas (or the drift key, when the kart goes by itself) pressed just before "go". The first press in the last second is the one that counts
@@ -102,6 +107,7 @@ export function makeRace(o) {
                 if (!started) { const gas = (input.gas || 0) > 0.5, drift = !!input.drift; if (!pressed && ((gas && !wasGas) || (drift && !wasDrift))) pressed = 1; wasGas = gas; wasDrift = drift; if (pressed || clockT > 0.14) { started = true; keyDown = keyDown || (pressed === 1 && drift); const good = pressed === 1 ? 1 : pressed < 0 && pressed > -0.24 ? 2 : pressed < 0 && pressed > -0.5 ? 1 : 0; if (good) push(me.k, good > 1 ? 1.15 : 0.7, good > 1 ? 0.26 : 0.18, "start", good); ev.push({ t: "start", good }); } }
             } else mine.driver.think(dt, mine, cars, false);
             for (let i = 1; i < N; i++) { const c = cars[i]; if (!c.done && clockT < c.wait) { hold(c.rider.input, 0); continue; } if (c.start) { push(c.k, c.start > 1 ? 1.15 : 0.7, c.start > 1 ? 0.26 : 0.18, "start", c.start); c.start = 0; } c.driver.think(dt, c, cars, !c.done); }
+            if (items) items.before(dt, phase === "go");
         },
         after(dt) {
             clockT += dt; if (phase === "grid" || phase === "count") {
@@ -109,7 +115,7 @@ export function makeRace(o) {
             }
             for (let i = 0; i < N; i++) {
                 const c = cars[i], k = c.k; let wet = false; for (let j = 0; j < k.ev.length; j++) { const e = k.ev[j]; if (e.t === "rescue") wet = true; else if (c.me && e.t === "land" && e.far > far && phase === "go") { far = e.far; air = e.air; } } if (wet) { back(c); continue; }
-                along(c, dt); lapsOf(c, dt); if (c.fell > 0.7 || c.missed > (c.me ? 3.4 : 0.5) || (!c.me || phase === "done" ? c.driver.lost > 3.2 : k.stuck > 3.5)) back(c);
+                const from = c.total; along(c, dt); if (items && phase === "go") items.pass(c, from, c.total); lapsOf(c, dt); if (c.fell > 0.7 || c.missed > (c.me ? 3.4 : 0.5) || (!c.me || phase === "done" ? c.driver.lost > 3.2 : k.stuck > 3.5)) back(c);
             }
             if (N > 1) { places(dt); packT -= dt; if (packT <= 0) { packT = 0.2; for (let i = 1; i < N; i++) { const c = cars[i]; c.driver.help += clamp((phase === "go" ? pack((c.total - mine.total) / TUNE.top, clockT, mine.total / whole, level) : 1) - c.driver.help, -0.004, 0.004); } } }
             if (phase === "go") {
@@ -118,9 +124,9 @@ export function makeRace(o) {
             } else if (ghost) ghost.on = false;
         },
         hud() {
-            const k = me.k, q = TUNE.tiers, lo = k.tier ? q[k.tier - 1] : 0; h.speed = Math.abs(k.v) / U; h.top = clamp(Math.abs(k.v) / (TUNE.top * TUNE.most), 0, 1); h.tier = k.drift ? k.tier : 0; h.charge = !k.drift ? 0 : k.tier > 2 ? 1 : clamp((k.charge - lo) / (q[k.tier] - lo), 0, 1); h.boost = clamp(k.boost / 1.8, 0, 1); h.tow = k.towed; h.air = k.up ? 0 : k.air;
+            const k = me.k, q = TUNE.tiers, lo = k.tier ? q[k.tier - 1] : 0; h.speed = Math.abs(k.v) / U; h.top = clamp(Math.abs(k.v) / (TUNE.top * TUNE.most), 0, 1); h.tier = k.drift ? k.tier : 0; h.charge = !k.drift ? 0 : k.tier > 2 ? 1 : clamp((k.charge - lo) / (q[k.tier] - lo), 0, 1); h.boost = k.using ? k.using.u : clamp(k.boost / 1.8, 0, 1); h.item = k.item || null; h.using = k.using || null; h.boxes = items ? items.how : ""; h.tow = k.towed; h.air = k.up ? 0 : k.air;
             for (let i = 0; i < N; i++) { const d = h.dots[i], c = cars[i].k; d.x = c.x; d.z = c.z; d.yaw = c.yaw; d.tint = riders[i].tint; } if (ghost) { const d = h.dots[N]; d.x = ghost.x; d.z = ghost.z; d.yaw = ghost.yaw; d.on = ghost.on; }
-            h.best = mine.laps.length ? Math.min(best.lap || 1e9, ...mine.laps) : best.lap || null; h.phase = phase; h.count = phase === "grid" ? 3 : phase === "count" ? Math.max(1, Math.ceil(-clockT)) : 0; h.lead = clamp(1 + clockT / LEAD, 0, 1); h.lap = Math.min(laps, mine.lap + 1); h.place = rank.indexOf(mine) + 1; h.time = mine.done || Math.max(0, clockT); h.lapTime = mine.done ? mine.laps[laps - 1] : Math.max(0, clockT - mine.since); h.delta = delta; h.missed = mine.missed > 0; h.final = final; h.result = result;
+            h.best = mine.laps.length && !mine.used ? Math.min(best.lap || 1e9, ...mine.laps) : best.lap || null; h.phase = phase; h.count = phase === "grid" ? 3 : phase === "count" ? Math.max(1, Math.ceil(-clockT)) : 0; h.lead = clamp(1 + clockT / LEAD, 0, 1); h.lap = Math.min(laps, mine.lap + 1); h.place = rank.indexOf(mine) + 1; h.time = mine.done || Math.max(0, clockT); h.lapTime = mine.done ? mine.laps[laps - 1] : Math.max(0, clockT - mine.since); h.delta = delta; h.missed = mine.missed > 0; h.final = final; h.result = result;
             for (let i = 0; i < N; i++) { const c = rank[i], r = c.rider, q2 = h.order[i]; q2.id = r.id; q2.name = r.name; q2.tint = r.tint; q2.number = r.number; q2.me = c.me; q2.gap = behind(c, rank[0]); q2.done = !!c.done; } return h;
         },
         again() { h.wrong = false; line_up(); }, put() { if (phase === "go") back(mine); },

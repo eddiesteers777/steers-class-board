@@ -53,7 +53,7 @@ export const GAMES = {
     golf: { t: "Slope Golf", on: ["8.9"], d: "Type the slope and sink the putt" },
     bridge: { t: "Balance Bridge", on: ["7.9", "8.11"], d: "Solve for x and cross the bridge" },
     coach: { t: "Coach's Map", on: ["7.17"], d: "Turn map inches into real feet" },
-    blitz: { t: "Fact Blitz", none: "facts, not a standard" }, signal: { t: "Signal Finder", none: "integers only" },
+    blitz: { t: "Fact Blitz", none: "facts, not a standard" }, signal: { t: "Signal Finder", none: "integers only" }, kart: { t: "Kart Country", none: "played at the fair" },
 };
 export const IDS = Object.keys(GAMES), GOALS = [10, 15, 20];
 /** A student to check in with: this many tries and under half of them right. */

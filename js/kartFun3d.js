@@ -1,8 +1,9 @@
 /* ==========================================
    Anchor Board — what a mode of the kart game puts on the land, as you see it (Dec 26 2026, QUEUE 404): the things that can be knocked over (js/kartLoose.js), and the marks: gates, start rings with their signs, landing
    places, panels to find. It draws what the mode says is there and decides nothing.
-     makeFun(T, M, { A, S, world, dressed, rank, rest, calm }) -> { group, set(mode, dt, t, cam, load, at) (each picture; load { n } or null and at, the kart's own matrix as 16 numbers: the boxes of a delivery on its back), tier(k), end(), info() }
+     makeFun(T, M, { A, S, world, dressed, rank, rest, calm }) -> { group, set(mode, dt, t, cam, load, at, frameOf) (each picture; load { n } or null and at, the kart's own matrix as 16 numbers: the boxes of a delivery on its back; frameOf(id): any kart's, for the items of a race), tier(k), end(), info() }
        mode.loose: js/kartLoose.js's things: { kind, x, y, z (its middle), q: [x, y, z, w], hid, moving, gy (the ground under it) }. Kinds: js/kartLoose.js KIND
+       mode.items: a race's item boxes (js/kartItems.js); how they look is js/kartItems3d.js, drawn in here with the rest
        mode.marks: [{ id, kind, x, y, z, yaw, r, on, next, done, hid }]     x, y, z: a place on the ground, or in the air when y is more than 40 above it; yaw: the way you go through or toward it
          "gate"     r: half as wide as the hoop. on: the one to go through now (teal, shining); next: the one after (teal, no light); done: been through (white); none of them: waiting (plain wood)
          "start"    a ring on the ground with a sign over it (amber). r: the ring. what: its picture ("jump" "run" "bend" "speed" "drop" "bowl" "ball" "race"), or found from id in js/kartFun.js SITES. on: false makes it fainter
@@ -20,6 +21,7 @@ import { flat, lodJoin } from "./fairSkin.js?v=7";
 import { IRON, BRASS, CREAM, ROPE, FT, anchorMark } from "./townKit.js?v=9";
 import { SITES } from "./kartFun.js?v=1";
 import { SEA } from "./kartMap.js?v=1";
+import { SHAPES, COPIES, makeShow } from "./kartItems3d.js?v=1";
 const { rgb, mul, turned, WORLD, TAU, clamp, mixN } = G, LIE = turned(WORLD, [90, 0, 0]);
 const WOOD = rgb("#B07A45"), PALE = rgb("#D2A26A"), DEEP = rgb("#7E5230"), NAVY = rgb("#1E3E7E"), GOLD = rgb("#F2B33D"), CORAL = rgb("#DD5648"), IVORY = rgb("#F1E8D3"), TEAL = rgb("#35C4B2"), RUBBER = rgb("#24262B"), STRAW = rgb("#D8B254"), LEAF = rgb("#55793A"), PUMP = rgb("#DE7420"), PAINT = [-1, -1, -1];   // PAINT: the copy's own color
 const hex = (h) => parseInt(h.slice(1), 16), AMBERH = hex("#FFB52E"), TEALH = hex("#2FE0C8"), WHITEH = hex("#FFFFFF"), DARKH = hex("#0A1020");
@@ -71,7 +73,8 @@ function hoop(b, from, to) {
 const PICS = ["jump", "run", "bend", "speed", "drop", "bowl", "ball", "race", "anchor", "shell", "kart", "gull", "fish", "sun"];
 /** Many copies as one shape; a thing's middle, not its foot, is where js/kartLoose.js turns it. */
 const BOX = 0.62, HIGH = { crate: 48, barrel: 60, cone: 34, tires: 44, hay: 46, sign: 84, flag: 110, pumpkin: 34, buoy: 60, plank: 40, pin: 196, parcel: 40, ball: 0, bowl: 0 }, WIDE = { crate: 23, barrel: 21, cone: 14, tires: 28, hay: 34, sign: 17, flag: 6, pumpkin: 20, buoy: 21, plank: 34, pin: 24, parcel: 22, ball: 84, bowl: 58 };
-const LEAST = { crate: 6, barrel: 5, cone: 5, tires: 4, hay: 4, sign: 3, flag: 3, pumpkin: 4, buoy: 3, plank: 3, pin: 12, parcel: 8, rack: 1, ball: 1, bowl: 2, gate: 5, air: 3, lift: 4, medal: 8, board: 5, stakes: 4 }, UPTO = 30;
+Object.assign(MAKE, SHAPES);
+const LEAST = { ...COPIES, crate: 6, barrel: 5, cone: 5, tires: 4, hay: 4, sign: 3, flag: 3, pumpkin: 4, buoy: 3, plank: 3, pin: 12, parcel: 8, rack: 1, ball: 1, bowl: 2, gate: 5, air: 3, lift: 4, medal: 8, board: 5, stakes: 4 }, UPTO = 30;
 /** The colors a copy may be painted, by what it is. */
 const HUES = { crate: [NAVY, TEAL, GOLD, PALE, CORAL], barrel: [mul(IRON, 1.15), BRASS], sign: [CORAL, NAVY], flag: [CORAL, GOLD, TEAL, NAVY], plank: [CORAL, NAVY], parcel: [CORAL, TEAL, NAVY] }, NONE = [1, 1, 1];
 
@@ -174,14 +177,16 @@ a*=c.a;if(a<.003)discard;gl_FragColor=vec4(v*a,a*k);}` });
     }
     const WAITING = mul(WOOD, 1.1), NOW = mul(TEAL, 1.55), SOON = mul(TEAL, 0.72), DONE = mul(IVORY, 1.05), stateOf = (m) => (m.done ? "done" : m.on ? "now" : m.next ? "next" : "wait");
     const nearer = (a, b) => a.d - b.d, wanted = [];
+    /** The item boxes of a race and what is on the karts. */
+    const show = makeShow({ calm, world }), shows = show.recs.map((o) => Object.assign(rec(o.kind, o), { mark: o, tint: o.tint, far: o.kind === "ibox" ? 1.6 : 1 }));
     /** What is shown, how plainly, and the lists the card draws them by: about ten times a second. */
     function choose(mode) {
         const R = REACH[lv], budget = MOST[lv]; wanted.length = 0; stamp++; const weigh = (r, x, y, z) => { const dx = x - look.x, dz = z - look.z; r.d = Math.hypot(dx, dz, (y - look.y) * 0.7) / r.far; if (r.d < R[2] && (dx * look.fx + dz * look.fz > -500 || r.d < 500)) wanted.push(r); };
-        for (let i = 0; i < looseRecs; i++) { const r = recs[i], o = r.o; if (!o.hid) weigh(r, o.x, o.y, o.z); } for (const q of byMark.values()) if (!q.gone && !q.m.hid) for (const r of q.list) weigh(r, r.x, r.y, r.z); for (let i = 0; i < held; i++) { rides[i].d = 0; wanted.push(rides[i]); } wanted.sort(nearer);
+        for (let i = 0; i < looseRecs; i++) { const r = recs[i], o = r.o; if (!o.hid) weigh(r, o.x, o.y, o.z); } for (const q of byMark.values()) if (!q.gone && !q.m.hid) for (const r of q.list) weigh(r, r.x, r.y, r.z); for (const r of shows) if (r.o.on) weigh(r, r.o.x, r.o.y, r.o.z); for (let i = 0; i < held; i++) { rides[i].d = 0; wanted.push(rides[i]); } wanted.sort(nearer);
         for (const k in kinds) kinds[k].used = 0; let tris = 0; for (const r of wanted) { const k = kinds[r.kind]; if (!k || k.used >= k.n) continue; const l = r.d < R[0] ? 0 : r.d < R[1] ? 1 : 2, n = k.j.runs[l][1] / 3; let e = l; if (tris + n > budget) { e = 2; if (tris + k.j.runs[2][1] / 3 > budget) continue; } k.used++; tris += k.j.runs[e][1] / 3; r.stamp = stamp; r.lod = e; } shownTris = tris;
         for (const k in kinds) for (const c of kinds[k].copies) if (c.rec && (c.rec.stamp !== stamp || c.rec.copy !== c)) { c.rec.copy = null; c.rec = null; }
         let n = 0, m = 0; const I = body.I, J = face.I; flats = 0; for (const r of wanted) { r.flat = -1; if (r.stamp !== stamp) continue; const k = kinds[r.kind]; if (!r.copy) { for (const c of k.copies) if (!c.rec) { c.rec = r; r.copy = c; r.fresh = true; break; } if (!r.copy) continue; } const [from, count] = k.j.runs[r.lod], src = k.j.i, at = r.copy.at; for (let i = from; i < from + count; i++) I[n++] = src[i] + at; const f = r.kind === "medal" || r.kind === "board" ? fI[r.kind][r.copy.slot] : null; if (f) for (let i = 0; i < f.length; i++) J[m++] = f[i]; }
-        for (const q of byMark.values()) if (!q.gone && !q.m.hid && Math.hypot(q.x - look.x, q.z - look.z) < (q.m.kind === "target" || (q.m.kind === "gate" && q.m.on) ? 16000 : 6200)) lay(q); for (const r of wanted) if (r.stamp === stamp && r.copy && !r.mark && r.d < 2900 && flats < LAID[lv]) { r.flat = flats++; shade(r); }
+        for (const q of byMark.values()) if (!q.gone && !q.m.hid && Math.hypot(q.x - look.x, q.z - look.z) < (q.m.kind === "target" || (q.m.kind === "gate" && q.m.on) ? 16000 : 6200)) lay(q); for (const q of show.spots) if (q.on && flats < LAID[lv] && Math.hypot(q.x - look.x, q.z - look.z) < 5200) { const o = flats++ * 16; for (let i = 0; i < 12; i++) D[o + i] = q.corners[i]; how(o, START, AMBERH, 0.8, 64); } for (const r of wanted) if (r.stamp === stamp && r.copy && !r.mark && r.d < 2900 && flats < LAID[lv]) { r.flat = flats++; shade(r); }
         for (const [b, c] of [[body, n], [face, m]]) { b.n = c; b.g.setDrawRange(0, Math.max(3, c)); if (c) { b.range.start = 0; b.range.count = c; b.ix.updateRanges.length = 0; b.ix.updateRanges.push(b.range); b.ix.needsUpdate = true; } b.x.visible = c > 0; } laid.count = Math.max(1, flats); laid.visible = flats > 0; reflat = true; void mode;
     }
     /** Marks come and go: anything new is made ready, anything the mode no longer has is let go. */
@@ -189,11 +194,13 @@ a*=c.a;if(a<.003)discard;gl_FragColor=vec4(v*a,a*k);}` });
         for (const q of byMark.values()) { const s = stateOf(q.m) + (q.m.hid ? "h" : ""); if (s !== q.state) { if (q.state && s === "done") q.pop = 1; q.state = s; changed = true; for (const r of q.list) { r.w = 0; if (r.kind === "gate" || r.kind === "air") r.tint = q.m.done ? DONE : q.m.on ? NOW : q.m.next ? SOON : WAITING; } } } return changed; }
     const drop = (q) => { for (const r of q.list) if (r.copy) { r.copy.rec = null; r.copy = null; } q.gone = true; };
 
-    function set(mode, dt, t, cam, load, at) {
+    const NOFRAME = () => null;
+    function set(mode, dt, t, cam, load, at, frameOf) {
         if (dead) return; const e = cam.matrixWorld.elements, p = cam.position, l = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / l, fz = -e[10] / l, turned2 = fx * look.fx + fz * look.fz < 0.8, jumped = Math.hypot(p.x - look.x, p.z - look.z) > 500; look.x = p.x; look.y = p.y; look.z = p.z; if (turned2 || jumped) wait = 0; const loose = mode.loose || [], marks = mode.marks || [];
         if (loose !== looseFrom || loose.length !== looseN) { const old = new Map(); if (loose === looseFrom) for (let i = 0; i < looseRecs; i++) old.set(recs[i].o, recs[i]); else for (let i = 0; i < looseRecs; i++) if (recs[i].copy) { recs[i].copy.rec = null; recs[i].copy = null; } recs.length = 0; loose.forEach((o, i) => { let r = old.get(o); if (!r) { r = rec(o.kind, o); r.tint = paintOf(o.kind, hash(String(o.id != null ? o.id : i))); } recs.push(r); }); looseRecs = recs.length; looseFrom = loose; looseN = loose.length; wait = 0; }
-        if (follow(marks)) wait = 0; carry(load ? load.n : 0, at); look.fx = fx; look.fz = fz; if (--wait <= 0) { choose(mode); wait = 6; if (held) carry(load.n, at); }
+        if (follow(marks)) wait = 0; if (show.set(mode, t, frameOf || NOFRAME)) wait = 0; carry(load ? load.n : 0, at); look.fx = fx; look.fz = fz; if (--wait <= 0) { choose(mode); wait = 6; if (held) carry(load.n, at); }
         for (let i = 0; i < looseRecs; i++) { const r = recs[i], o = r.o, c = r.copy; if (!c) continue; const q = o.q, w = q ? q[0] + q[1] * 3 + q[2] * 7 + q[3] * 13 : o.yaw || 0; if (!r.fresh && o.x === r.x && o.y === r.y && o.z === r.z && w === r.w) continue; r.fresh = false; r.x = o.x; r.y = o.y; r.z = o.z; r.w = w; if (q) row(c, o.x, o.hid ? -9000 : o.y, o.z, 1, q[0], q[1], q[2], q[3], r.tint, 0); else row(c, o.x, o.hid ? -9000 : o.y, o.z, 1, 0, Math.sin(w / 2), 0, Math.cos(w / 2), r.tint, 0); if (r.flat >= 0) shade(r); }
+        for (const r of shows) { const o = r.o, q = o.q; if (r.copy && o.on) row(r.copy, o.x, o.y, o.z, o.size, q[0], q[1], q[2], q[3], r.tint, 0); }
         const y = calm ? 0 : t; for (const q of byMark.values()) { const m = q.m; if (q.pop > 0) q.pop = Math.max(0, q.pop - dt * 3); for (const r of q.list) { const c = r.copy; if (!c) continue; let X = r.x, Y = r.y, Z = r.z, k = r.size, a = r.turn, live = false; if (r.kind === "medal") { const d = Math.hypot(X - p.x, Z - p.z); k = clamp(d / 1500, 1, 2.7) * (m.on === false ? 0.8 : 1); Y += Math.sin(y * 1.7 + X) * 7 + (k - 1) * 60; a = Math.atan2(p.x - X, p.z - Z) + Math.sin(y * 0.9 + Z) * 0.16; live = true; } else if (r.kind === "lift" || r.kind === "air" || (r.kind === "board" && q.high)) { Y += Math.sin(y * 1.3 + X) * 5; live = !calm; } if (q.pop > 0 && r.kind !== "medal") { k *= 1 + 0.1 * Math.sin(q.pop * Math.PI); live = true; } if (!live && !r.fresh && r.w === 1) continue; r.fresh = false; r.w = live ? 0 : 1; row(c, X, Y, Z, k, 0, Math.sin(a / 2), 0, Math.cos(a / 2), r.tint || NONE, r.pic); } }
         if (moved) { tf.needsUpdate = true; moved = false; } if (reflat) { laid.instanceMatrix.needsUpdate = true; reflat = false; } matD.uniforms.now.value = calm ? 0.4 : t % 1000;
     }

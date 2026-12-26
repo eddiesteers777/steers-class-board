@@ -18,8 +18,8 @@
    Kind to a small Chromebook: nothing is made while driving but the one small player each sound needs (the browser asks for a new one every time); everything else is made once and turned up and down.
    Off means off: no audio at all is opened while the sound is switched off. A tab nobody looks at is silent, and so is a paused game. Whatever overlaps, the last two steps before the speaker hold it under -1 dB.
 ========================================== */
-import { RATE, SFX, SLOW, LOOPS, KIT, surf, dice } from "./kartSoundBake.js?v=1";
-import { SONGS, LAP, makeTape, score } from "./kartMusic.js?v=1";
+import { RATE, SFX, SLOW, LOOPS, KIT, surf, dice } from "./kartSoundBake.js?v=2";
+import { SONGS, LAP, makeTape, score } from "./kartMusic.js?v=2";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, u) => a + (b - a) * u, up12 = (n) => 2 ** (n / 12);
 
 /* ---------- the balance: how loud everything is, in one place ---------- */
@@ -28,7 +28,7 @@ export const MIX = { engine: 0.09, rival: 0.11, roll: 0.16, slide: 0.28, wind: 0
 const CUES = {
     hop: [0.25, 2], land1: [0.24, 2], land2: [0.42, 3], land3: [0.6, 4], wall1: [0.4, 3], wall2: [0.62, 4], bump1: [0.36, 3], bump2: [0.4, 3], splash: [0.42, 3], trick: [0.34, 3, 1], go1: [0.28, 3], go2: [0.36, 4], go3: [0.46, 5], pad: [0.4, 4, 1], tow: [0.34, 3],
     tier1: [0.5, 6, 1], tier2: [0.52, 6, 1], tier3: [0.56, 6, 1], pop: [0.34, 2], putt: [0.15, 0], chirp: [0.13, 1], crate: [0.42, 2], barrel: [0.44, 2], cone: [0.34, 2], tires: [0.4, 2], hay: [0.36, 2], sign: [0.38, 2], flag: [0.3, 1], pumpkin: [0.4, 2], buoy: [0.4, 2], plank: [0.4, 2], pin: [0.34, 2], ball: [0.5, 3],
-    strike: [0.52, 5, 1], cheer: [0.4, 5], ding: [0.4, 5, 1], link: [0.22, 3, 1], bank: [0.36, 4, 1], find: [0.42, 5, 1], near: [0.12, 2, 1], begin: [0.32, 4, 1], beep: [0.42, 7, 1], start: [0.5, 7, 1], lap: [0.4, 5, 1], final: [0.5, 7, 1], finish: [0.5, 7, 1], medal: [0.42, 6, 1], up: [0.3, 4, 1], down: [0.24, 4, 1], wrong: [0.32, 5, 1],
+    strike: [0.52, 5, 1], cheer: [0.4, 5], ding: [0.4, 5, 1], link: [0.22, 3, 1], bank: [0.36, 4, 1], find: [0.42, 5, 1], near: [0.12, 2, 1], begin: [0.32, 4, 1], ibox: [0.46, 6, 1], igot: [0.42, 6, 1], iring: [0.44, 5, 1], ipuff: [0.5, 5], iline: [0.44, 5], isail: [0.5, 5], beep: [0.42, 7, 1], start: [0.5, 7, 1], lap: [0.4, 5, 1], final: [0.5, 7, 1], finish: [0.5, 7, 1], medal: [0.42, 6, 1], up: [0.3, 4, 1], down: [0.24, 4, 1], wrong: [0.32, 5, 1],
     rescue: [0.32, 4, 1], miss: [0.24, 3, 1], horn0: [0.42, 5], horn1: [0.46, 5], horn2: [0.36, 5], gull1: [0.09, 0], gull2: [0.09, 0], gull3: [0.08, 0], bird1: [0.055, 0], bird2: [0.045, 0], bird3: [0.055, 0], bird4: [0.04, 0], bird5: [0.05, 0],
 };
 /** The engines: how slow and fast they beat (a second), where the body rings, how much every other beat differs (a putt-putt), how bright. */
@@ -186,12 +186,13 @@ export function makeKartSound(o = {}) {
             switch (e.t) {
                 case "hop": if (me) say("hop"); break; case "drift": if (me && rig.roll.name === "asphalt") say("chirp"); break; case "trick": if (me) say("trick"); break;
                 case "tier": if (me) { say("tier" + clamp(e.n || 1, 1, 3)); dip(e.n === 3 ? 0.5 : 0.65, 0.22); } break;
-                case "boost": say(e.why === "pad" ? "pad" : e.why === "tow" ? "tow" : e.why === "drift" ? "go" + clamp(e.n || 1, 1, 3) : e.why === "trick" ? "go1" : "go2", me ? 1 : k * 0.6, 1, pan); break;
+                case "boost": if (e.why === "item") break; say(e.why === "pad" ? "pad" : e.why === "tow" ? "tow" : e.why === "drift" ? "go" + clamp(e.n || 1, 1, 3) : e.why === "trick" ? "go1" : "go2", me ? 1 : k * 0.6, 1, pan); break;
                 case "land": say(hard < 6 ? "land1" : hard < 12 ? "land2" : "land3", k * (0.35 + 0.65 * Math.min(1, hard / 15)), 1, pan); break; case "wall": say(hard < 7 ? "wall1" : "wall2", k * (0.25 + 0.75 * Math.min(1, hard / 14)), 1, pan); break;
                 case "bump": say(rnd() < 0.5 ? "bump1" : "bump2", k * (0.35 + 0.65 * Math.min(1, hard / 9)), 1, pan); break; case "splash": say("splash", k * (0.35 + 0.65 * Math.min(1, hard / 20)), 1, pan); break; case "rescue": if (me) say("rescue"); break; case "spin": if (me) say("miss"); break;
                 case "knock": say(KNOCKS[e.kind] || "crate", k * (0.35 + 0.65 * Math.min(1, hard / 13)), 1, pan); break;
                 case "count": if (e.n > 0) say("beep"); else { say("start"); dip(0.6, 0.4); } break; case "lap": say("lap"); break; case "final": say("final", 1, song === "race" && !lift ? up12(2) : 1); break;
                 case "finish": say("finish"); if (e.result && e.result.medal) say("medal", 1, 1, 0, 2.2); break; case "place": if (e.now < e.was) say("up"); else say("down"); break; case "wrong": if (e.on !== false) { say("wrong"); dip(0.5, 0.5); } break;
+                case "box": say("ibox"); dip(0.5, 0.6); break; case "got": if (e.me) say("igot"); else say("ibox", 0.35 * k, 1.1, pan); break; case "use": say("i" + (e.item || "ring"), e.me ? 1 : 0.55 * k, 1, pan); break; case "spent": if (e.me) say("down", 0.7); break;
                 case "near": say("near"); break; case "begin": say("begin"); break; case "place-in": say("begin", 0.7); break; case "quit": say("down"); break; case "miss": say("miss"); break;
                 case "gate": say("ding", 1, up12(STEPS[clamp((e.n || 1) - 1, 0, 10)])); if (e.of && e.n >= e.of) say("bank", 0.9, 1, 0, 0.12); break; case "link": say("link", 1, up12(STEPS[clamp(Math.round(e.x || 1) - 1, 0, 8)])); break; case "bank": say(e.crash ? "down" : "bank"); break; case "stamp": say("medal", 0.85); dip(0.5, 1); break; case "wave": say("horn0", 0.4 * k, 1.12, pan); break;
                 case "jump": for (let i = 0; i < clamp(e.stars || 0, 0, 3); i++) sayAgain("ding", 0.7, up12([0, 7, 12][i]), i * 0.13); if (e.record) say("find", 0.8, 1, 0, 0.45); break;

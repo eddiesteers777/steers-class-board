@@ -6,7 +6,7 @@
        shot: null, or { kind: "grid", u (0 to 1 through the countdown) } | { kind: "finish", t } | { kind: "turn", yaw, dist, up } (the garage and photos: the page turns it)
        cam.cut(p, k)               go there at once (a new start); cam.kick(hard)       a knock; cam.dip(hard)       a landing
 ========================================== */
-import { TUNE } from "./kartCore.js?v=1";
+import { TUNE } from "./kartCore.js?v=2";
 import { U } from "./kartMap.js?v=1";
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, u) => a + (b - a) * u, smooth = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); }, ease = (r, dt) => 1 - Math.exp(-r * dt);
 export function makeCamera(world) {

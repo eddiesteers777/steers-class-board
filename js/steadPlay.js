@@ -35,7 +35,7 @@ import * as BP from "./steadPrints.js?v=8";
 import * as P from "./steadPlans.js?v=2";
 import * as Q from "./steadWalk.js?v=3";
 import * as Y from "./steadLife.js?v=2";
-import { soloGame, lineIcon } from "./soloGame.js?v=8";
+import { soloGame, lineIcon } from "./soloGame.js?v=9";
 import { drafting } from "./steadDraft.js?v=10";
 import { ruling, colorsOf } from "./steadRules.js?v=8";
 

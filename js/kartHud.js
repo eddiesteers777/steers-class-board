@@ -5,22 +5,24 @@
    The middle of the picture stays clear: the road is there. Upper left: what they are in (their place, or what they are doing). Upper right: the time, beside the page's own buttons. Lower left: the small map
    (js/kartMiniMap.js). Lower right: speed, with the drift ring round it. Messages come high in the middle, over the sky. What is near stands low in the middle, under the kart.
 
-     makeHud(o) -> hud            o: { calm, trail (what color the best drift is), told: [ids of the hints that are done], done(id) (one more is), go() (they tapped what is near) }
+     makeHud(o) -> hud            o: { calm, trail (what color the best drift is), told: [ids of the hints that are done], done(id) (one more is), go() (they tapped what is near), use() (they tapped the item in hand) }
        hud.root, hud.set(h, now)  once a picture; h: a mode's hud() (tools/hub/world-mock/karts/PLAN.md). Only what changed is touched: about a tenth of a millisecond
        hud.hear(list, h)          mode.ev; hud.say(m) a message of the page's own; hud.start(spec, names) a new drive; hud.size(); hud.trail(color); hud.touch(on); hud.mini; hud.clear(); hud.end()
      makeTalk() -> { hear(m), hold(m), tick(t), clear(), size }         which message is up: rules only, so node tests it (tools/hub/kart-page.test.mjs)
-     wordsFor(ev, h) -> a message { t, d, p (how much it matters), ms, key, mark } or null
+     wordsFor(ev, h, touch) -> a message { t, d, p (how much it matters), ms, key, mark } or null
      makeTouch(o) -> { root, on(yes), read() }      o: { send({ steer, gas, brake, drift }), calm }: the slide pad, Drift and the brake
      icon(name), clock(seconds), nth(n), MPH
 ========================================== */
 import { makeMini } from "./kartMiniMap.js?v=1";
+import { ITEMS } from "./kartItems.js?v=1";
 const NS = "http://www.w3.org/2000/svg", TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const ICON = {
+export const ICON = {
     x: '<path d="M6 6l12 12M18 6 6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', menu: '<path d="M5 7h14M5 12h14M5 17h14"/>', play: '<path d="M8 5l11 7-11 7z"/>', again: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4h-4"/>', flag: '<path d="M6 21V4M6 5c5-3 7 2 12-.5v8C13 15 11 10 6 13"/>',
     map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>', garage: '<path d="M4 20V10l8-5 8 5v10M8 20v-7h8v7M8 16.5h8"/>', stamp: '<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.3 2.6 2.6 4.8-5.4"/>', camera: '<path d="M4 8h4l1.6-2.5h4.8L16 8h4v11H4z"/><circle cx="12" cy="13.2" r="3.4"/>',
     gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>', keys: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><path d="M7 10.5h.01M11 10.5h.01M15 10.5h.01M8 14h8"/>', out: '<path d="M14 4h5v16h-5M4 12h10M10 8l4 4-4 4"/>', road: '<path d="M7 20 10 4M17 20 14 4M12 6v2.5M12 11v2.5M12 16v2.5"/>',
-    save: '<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/>', turn: '<path d="M8 20V9a4.5 4.5 0 0 1 9 0v5M13.5 11 17 14.5 20.5 11"/>', medal: '<circle cx="12" cy="14.5" r="5.5"/><path d="M8.5 10 6 4h4l2 4.6L14 4h4l-2.5 6"/>', star: '<path d="m12 4.5 2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z"/>', panel: '<path d="M5 5h14v10H5zM12 15v5M9 20h6"/>', pin: '<path d="M12 21c4-5 6-8 6-11a6 6 0 0 0-12 0c0 3 2 6 6 11z"/><circle cx="12" cy="10" r="2"/>', ghost: '<path d="M6 20V11a6 6 0 0 1 12 0v9l-3-2-3 2-3-2z"/><path d="M10 11.5h.01M14 11.5h.01"/>',
+    save: '<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/>', turn: '<path d="M8 20V9a4.5 4.5 0 0 1 9 0v5M13.5 11 17 14.5 20.5 11"/>', medal: '<circle cx="12" cy="14.5" r="5.5"/><path d="M8.5 10 6 4h4l2 4.6L14 4h4l-2.5 6"/>', star: '<path d="m12 4.5 2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z"/>', panel: '<path d="M5 5h14v10H5zM12 15v5M9 20h6"/>', pin: '<path d="M12 21c4-5 6-8 6-11a6 6 0 0 0-12 0c0 3 2 6 6 11z"/><circle cx="12" cy="10" r="2"/>', box: '<path d="M5 8.5h14V20H5zM5 12.500h14M12 8.500V3M12 3l5 1.900-5 1.900"/>', ring: '<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="3.7"/><path d="M12 3.400v4.900M12 15.700v4.900M3.400 12h4.900M15.700 12h4.900"/>', puff: '<path d="M4 9.500 13 5v14l-9-4.500zM8.500 7.200v9.600M13 10.200h3v3.600h-3M18.600 9.300l2-1.200M19 12h2.500M18.600 14.700l2 1.200"/>', line: '<path d="M3.500 5C10 5 11 8.500 11 11.500V15a3.700 3.700 0 0 0 7.400 0v-2.600M15.900 14.900l2.500-2.700 2.500 2.700"/>', sail: '<path d="M12 4v15.500M10.400 5.500C6.200 8 4.600 12 4 16.200h6.400zM13.600 5.500C17.800 8 19.400 12 20 16.200h-6.400zM5.500 19.500h13"/>',
+    ghost: '<path d="M6 20V11a6 6 0 0 1 12 0v9l-3-2-3 2-3-2z"/><path d="M10 11.5h.01M14 11.5h.01"/>',
 };
 export const icon = (k) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "kt-i"); s.innerHTML = ICON[k] || ""; return s; };
 export const MPH = 2.236936, nth = (n) => ["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0];
@@ -48,7 +50,7 @@ export function makeTalk() {
     };
 }
 /** What there is to say about something that happened. h: the picture's numbers. */
-export function wordsFor(e, h = {}) {
+export function wordsFor(e, h = {}, touch = false) {
     switch (e.t) {
         case "start": return e.good > 0 ? { t: e.good > 1 ? "Great start" : "Good start", p: 2, ms: 1300, key: "start" } : null;
         case "lap": return { t: "Lap " + e.n + "  " + clock(e.time), d: e.best ? "Your best lap" : "", p: 4, ms: 2600, key: "lap", mark: e.best ? "star" : "" };
@@ -63,6 +65,8 @@ export function wordsFor(e, h = {}) {
         case "find": return { t: "Panel found", d: (e.name ? e.name + ", " : "") + e.n + " of " + e.of, p: 3, ms: 2600, key: "find", mark: "panel" };
         case "strike": return e.spare ? { t: "Spare", p: 3, ms: 2000, key: "pins" } : e.n >= 10 || e.all ? { t: "Strike", p: 3, ms: 2000, key: "pins" } : e.n > 0 ? { t: e.n + (e.n === 1 ? " pin down" : " pins down"), p: 1, ms: 1500, key: "pins" } : null;
         case "goal": return e.yours === false ? { t: "They scored", d: e.now + " to " + e.theirs, p: 3, ms: 2000, key: "goal" } : { t: "Goal", d: e.theirs != null ? e.now + " to " + e.theirs : "", p: 3, ms: 2000, key: "goal" };
+        case "got": { const q = e.me && ITEMS[e.item]; return q ? { t: q.t, d: (touch ? "Tap it. " : "Press E. ") + q.d, p: 4, ms: 3000, key: "item", mark: e.item } : null; }
+        case "use": { const q = e.me && ITEMS[e.item]; return q ? { t: q.t, p: 4, ms: 1000, key: "item", mark: e.item } : null; }   // in the place of "Press E"
         case "place-in": return { t: e.name || "", d: "New on your map", p: 2, ms: 2600, key: "place", mark: "pin" };
         default: return null;
     }
@@ -105,11 +109,12 @@ export function makeHud(o) {
     // low in the middle: what is near, or a hint
     const nK = el("kbd", null, "Enter"), nT = el("b"), nD = el("span"), near = el("button", "kt-plate kt-near"), wNT = words(nT), wND = words(nD); near.type = "button"; near.tabIndex = -1; near.onclick = () => { if (o.go) o.go(); }; near.append(nK, box("", nT, nD)); const hint = el("div", "kt-plate kt-hint");
     // lower corners
-    const map = el("canvas", "kt-mini"), dial = el("canvas", "kt-dial"), cP = el("b"), cX = el("strong"), cW = el("span"), cBar = el("i"), chain = box("kt-plate kt-chain", box("kt-cn", cP, cX), cW, box("kt-line", cBar)), wCP = words(cP), wCX = words(cX), wCW = words(cW), corner = box("kt-corner", chain, dial);
+    const map = el("canvas", "kt-mini"), dial = el("canvas", "kt-dial"), cP = el("b"), cX = el("strong"), cW = el("span"), cBar = el("i"), chain = box("kt-plate kt-chain", box("kt-cn", cP, cX), cW, box("kt-line", cBar)), wCP = words(cP), wCX = words(cX), wCW = words(cW), iB = el("b"), iS = el("span"), iBar = el("i"), iK = el("kbd", null, "E"), iPic = el("i", "kt-ip"), item = el("button", "kt-plate kt-item"), wIB = words(iB), wIS = words(iS), corner = box("kt-corner", chain, item, dial);
+    item.type = "button"; item.tabIndex = -1; item.append(iPic, box("", iB, iS), iK, box("kt-line", iBar)); item.addEventListener("pointerdown", (e) => { e.preventDefault(); if (o.use) o.use(); });
     root.append(race, doing, time, say, count, near, hint, map, corner);
-    const on = { race: swap(race, "on"), doing: swap(doing, "on"), time: swap(time, "on"), say: swap(say, "on"), near: swap(near, "on"), go: swap(near, "go"), hint: swap(hint, "on"), chain: swap(chain, "on"), bank: swap(chain, "bank"), gone: swap(chain, "gone"), final: swap(race, "final"), ahead: swap(tD, "ahead"), behind: swap(tD, "behind"), hurry: swap(doing, "hurry") };
+    const on = { race: swap(race, "on"), doing: swap(doing, "on"), time: swap(time, "on"), say: swap(say, "on"), near: swap(near, "on"), go: swap(near, "go"), hint: swap(hint, "on"), chain: swap(chain, "on"), bank: swap(chain, "bank"), item: swap(item, "on"), hand: swap(item, "hand"), gone: swap(chain, "gone"), final: swap(race, "final"), ahead: swap(tD, "ahead"), behind: swap(tD, "behind"), hurry: swap(doing, "hurry") };
     const mini = makeMini(map), talk = makeTalk(), hints = makeHints(o.told || [], o.done), g = dial.getContext("2d"), stage = STAGE.slice(); if (o.trail) stage[2] = o.trail; let D = 1, S = 0, key = -1, kind = "", touch = false, bankAt = -1e9, saidIs = null, drove = 0, prev = 0, hintIs = "", nearIs = "", partsN = -1, partsL = "", lastEv = null, dead = false, countT = 0;
-    let wasPlace = -1, wasOf = -1, wasLap = "", wasTenth = -1, wasDelta = NaN, wasPts = -1, wasX = -1, wasLeft = -1, wasDone = "", wasBar = -1, wasGoal = "", begun = null;
+    let wasPlace = -1, wasOf = -1, wasLap = "", wasTenth = -1, wasDelta = NaN, wasPts = -1, wasX = -1, wasLeft = -1, wasDone = "", wasBar = -1, wasGoal = "", begun = null, wasItem = "", wasUp = -1;
 
     const pop = (e) => { if (!o.calm) e.animate([{ scale: 1.28 }, { scale: 1 }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }); };
     /** Speed in the middle, and round it the drift: three thirds that fill one after another. A boost runs down on the inside. */
@@ -129,6 +134,11 @@ export function makeHud(o) {
         if (h.of > 1) { if (h.place !== wasPlace || h.of !== wasOf) { const up = wasPlace > 0 && h.place < wasPlace && h.phase === "go"; wasPlace = h.place; wasOf = h.of; wPlace(NUM[h.place] || ""); wNth(nth(h.place)); wOf("of " + h.of); if (up) pop(bPlace.parentNode); } } else if (wasOf !== 1) { wasOf = 1; wasPlace = -1; wPlace(""); wNth(""); wOf("Time trial"); }
         const l = h.final && h.laps > 1 ? "Final lap" : "Lap " + Math.max(1, Math.min(h.lap || 1, h.laps)) + " of " + h.laps; if (l !== wasLap) { wasLap = l; wLap(l); } on.final(h.final && h.laps > 1);
         const k = Math.floor((h.time || 0) * 10); if (k !== wasTenth) { wasTenth = k; wT(clock(k / 10, 1)); } const d = h.delta == null ? null : Math.round(h.delta * 10) / 10; if (d !== wasDelta) { wasDelta = d; if (d == null) wD(""); else { wD(d <= 0 ? Math.abs(d).toFixed(1) + " ahead" : d.toFixed(1) + " behind"); } on.ahead(d != null && d <= 0); on.behind(d != null && d > 0); }
+    }
+    /** What is in hand, and how much is left of what is working. */
+    function drawItem(h) {
+        const q = h.item, w = h.using, id = q ? q.id : w ? w.id : ""; on.item(!!id); if (!id) { wasItem = ""; return; } const k = id + (q ? q.n : "") + (w ? w.id : ""), kin = ITEMS[id];
+        if (k !== wasItem) { const fresh = q && !wasItem.startsWith(id); if (!wasItem.startsWith(id)) iPic.replaceChildren(icon(id)); wasItem = k; wIB(kin.t); wIS(q ? (q.n > 1 ? q.n + " left" : kin.n > 1 ? "Last one" : "Ready") : "Working"); on.hand(!!q); iBar.parentNode.classList.toggle("no", !w); if (fresh) pop(iPic); } if (w) { const u = Math.round(w.u * 60); if (u !== wasUp) { wasUp = u; iBar.style.transform = "scaleX(" + u / 60 + ")"; } }
     }
     function drawDoing(q) {
         const id = q.id || q.t; if (id !== wasDone) { wasDone = id; wasGoal = q.goal; wDT(q.t || ""); } else if (q.goal !== wasGoal) { wasGoal = q.goal; if (q.kind === "bowl" && q.goal) talk.hear({ t: q.goal, p: 3, ms: 3600, key: "doing" }, prev); } if (q.of != null && q.of > 0) { wDN(NUM[clamp(q.now | 0, 0, 199)]); wDG(q.id === "match" ? (/ to \d+$/.test(q.goal) ? q.goal.slice(q.goal.indexOf("to")) : "to 0") : q.unit === "left" ? "left" : "of " + q.of); } else { wDN(q.now == null ? "" : q.unit === "m" ? far(q.now) : q.unit === "mph" ? NUM[clamp(Math.round(q.now), 0, 199)] : many(q.now)); wDG(q.unit === "mph" || q.unit === "goals" ? (q.now === 1 && q.unit === "goals" ? "goal" : q.unit) : ""); }
@@ -152,21 +162,21 @@ export function makeHud(o) {
         set(h, now) {
             if (dead) return; const roam = h.mode === "roam" || !h.mode; if (h.mode !== kind) { kind = h.mode; root.dataset.mode = roam ? "roam" : "race"; }
             const mph = clamp(Math.round(Math.abs(h.speed || 0) * MPH), 0, 199), tier = h.tier | 0, ch = Math.round(clamp(h.charge || 0, 0, 1) * 30), bo = Math.round(clamp(h.boost || 0, 0, 1) * 30), to = Math.round(clamp(h.tow || 0, 0, 1) * 12), k = mph + 200 * (tier + 4 * (ch + 31 * (bo + 31 * to))); if (k !== key) { key = k; drawDial(mph, tier, ch / 30, bo / 30, to / 12); } mini.draw(h, now);
-            on.race(!roam); on.time(!roam && h.phase !== "grid"); if (!roam) { drawRace(h); on.doing(false); on.chain(false); on.near(false); nearIs = ""; }
+            on.race(!roam); on.time(!roam && h.phase !== "grid"); if (roam) on.item(false); if (!roam) { drawRace(h); drawItem(h); on.doing(false); on.chain(false); on.near(false); nearIs = ""; }
             else { on.doing(!!h.doing); if (h.doing) drawDoing(h.doing); drawChain(h.chain, now); const n = drawNear(h); if (hints.left.length) { drove += clamp(now - prev, 0, 100); const id = hints.tick(h, drove, lastEv), show = n && id !== "boost" ? "" : id; drawHint(show); on.near(n && !show); } else { drawHint(""); on.near(n); } } if (!roam) drawHint("");
             if (begun) { const m = wordsFor(begun, h); begun = null; if (m) talk.hear(m, now); }   // its words come with this picture, not with the event
             lastEv = null; prev = now; talk.hold(roam ? null : h.missed ? MISSED : h.wrong ? WRONG : null); drawSay(now);
         },
         hear(list, h, now) {
             lastEv = list; let lapSaid = null; for (const e of list) {
-                if (e.t === "count") { talk.clear(); clearTimeout(countT); count.textContent = e.n > 0 ? String(e.n) : "Go"; count.className = "kt-count on" + (e.n > 0 ? "" : " go"); if (!o.calm) count.animate([{ opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, offset: 0.25 }, { opacity: 1, scale: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)" }); countT = setTimeout(() => { count.className = "kt-count"; }, e.n > 0 ? 1100 : 800); continue; }
+                if (e.t === "count") { if (!e.soft) talk.clear(); clearTimeout(countT); count.textContent = e.n > 0 ? String(e.n) : "Go"; count.className = "kt-count on" + (e.n > 0 ? "" : " go") + (e.soft ? " soft" : ""); if (!o.calm) count.animate([{ opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, offset: 0.25 }, { opacity: 1, scale: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)" }); countT = setTimeout(() => { count.className = "kt-count"; }, e.n > 0 ? 1100 : 800); continue; }
                 if (e.t === "bank") { if (e.points > 0) { wasPts = -1; partsN = -1; wCP("+" + many(e.points)); wCX(""); wasX = -1; wCW("Banked"); on.bank(true); bankAt = now; } continue; }
-                if (e.t === "begin") { begun = e; continue; } const m = wordsFor(e, h); if (!m) continue; if (e.t === "lap") lapSaid = m; if (e.t === "final" && lapSaid) { m.d = lapSaid.t.replace("  ", ": ") + (lapSaid.d ? ", your best" : ""); m.ms = 2800; talk.hear({ ...m, key: "lap" }, now); continue; } talk.hear(m, now);
+                if (e.t === "begin") { begun = e; continue; } const m = wordsFor(e, h, touch); if (!m) continue; if (e.t === "lap") lapSaid = m; if (e.t === "final" && lapSaid) { m.d = lapSaid.t.replace("  ", ": ") + (lapSaid.d ? ", your best" : ""); m.ms = 2800; talk.hear({ ...m, key: "lap" }, now); continue; } talk.hear(m, now);
             }
         },
         say(m, now = performance.now()) { talk.hear(m, now); },
         /** A new drive. */
-        start(road) { talk.clear(); saidIs = begun = null; on.say(false); mini.show(road || ""); count.className = "kt-count"; wasPlace = wasOf = -1; wasLap = ""; wasTenth = -1; wasDelta = NaN; wasDone = ""; nearIs = ""; on.near(false); bankAt = -1e9; on.chain(false); on.doing(false); hints.rest(drove - 5200); },
+        start(road) { talk.clear(); saidIs = begun = null; on.say(false); mini.show(road || ""); count.className = "kt-count"; wasPlace = wasOf = -1; wasLap = ""; wasTenth = -1; wasDelta = NaN; wasDone = ""; nearIs = ""; on.near(false); bankAt = -1e9; on.chain(false); on.item(false); wasItem = ""; on.doing(false); hints.rest(drove - 5200); },
         size, trail(c) { stage[2] = c; key = -1; }, touch(yes) { touch = yes; nK.textContent = yes ? "Tap" : "Enter"; hintIs = "?"; near.tabIndex = -1; }, get near() { return nearIs; },
         end() { dead = true; clearTimeout(countT); mini.end(); root.remove(); },
     };

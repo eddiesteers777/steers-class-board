@@ -14,7 +14,7 @@
      makeTape(kit) -> { learn(song, pass), load(song, { fast, up }), mix(n), cut(l, r) }   mixes one bar at a time by plain adding, into the lists that js/kartSound.js then plays end to end. A bar is one thing to play however
                 many instruments are in it, which is why the music costs a weak Chromebook almost nothing; and each bar is laid over the last by a hair, so there is no gap and no click between them.
 ========================================== */
-import { RATE } from "./kartSoundBake.js?v=1";
+import { RATE } from "./kartSoundBake.js?v=2";
 const NAMES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export const midi = (s) => { const m = /^([A-G])([#b]?)(-?\d)$/.exec(s); if (!m) throw new Error("no such note: " + s); return NAMES[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + 12 * (+m[3] + 1); };
 const KINDS = { "": [0, 4, 7], m: [0, 3, 7], 6: [0, 4, 7, 9], 7: [0, 4, 7, 10], 9: [0, 4, 7, 10, 14], m7: [0, 3, 7, 10], m9: [0, 3, 7, 10, 14], maj7: [0, 4, 7, 11], maj9: [0, 4, 7, 11, 14], "7sus": [0, 5, 7, 10], m7b5: [0, 3, 6, 10], m6: [0, 3, 7, 9] };

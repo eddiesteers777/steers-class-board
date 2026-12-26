@@ -52,7 +52,7 @@
 ========================================== */
 import * as A from "./arcadeCore.js?v=5";
 import { topicOf } from "./findCore.js?v=2";
-import * as Work from "./gameWork.js?v=4";   // Dec 25: game work, a standard their teacher gave the class and the games that count for it
+import * as Work from "./gameWork.js?v=5";   // Dec 25: game work, a standard their teacher gave the class and the games that count for it
 import { gameBar } from "./gameWorkBar.js?v=1";   // Dec 25, step 2: how far along they are, over every game that counts
 import * as Buddy from "./buddy.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
@@ -65,11 +65,11 @@ import { makeHunt } from "./hubHunt.js?v=30";   // Dec 22: Signal Finder (intege
 import { makeDepth } from "./hubDepth.js?v=32";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=3";
 import { tableRoom } from "./tableCards.js?v=1";   // Dec 24: chess, checkers, four in a row, Crazy Eights
-import { SOLO } from "./soloGames.js?v=45";   // Dec 23: class games played alone or raced (Crow's Nest)
-import { makeSolo } from "./hubSolo.js?v=50";
+import { SOLO } from "./soloGames.js?v=46";   // Dec 23: class games played alone or raced (Crow's Nest)
+import { makeSolo } from "./hubSolo.js?v=51";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=2";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
-import { makeRooms } from "./hubRooms.js?v=55";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeRooms } from "./hubRooms.js?v=56";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -846,6 +846,8 @@ export function makeArcade(ctx) {
             done(xp): the game is off the page, and what it earned. shut(): the fair closed. A game there ends and what they finished in it counts -> true when there was one. */
         fair: { game: (place) => gameOut(Object.values(solos).find((x) => x.def.fair === place), "fair"), shut() { const s = soloOn(); if (!s || !s.def.fair) return false; s.stop(); return true; } },
         /** Dec 26 (QUEUE 400): the same for Harbor Park when it is open by itself (js/parkPage.js). A place there is its game. */
+        kart: { /** Dec 26 (QUEUE 406): the questions in the item boxes of the kart races (js/kartAsk.js), and the answers handed in, which go in the Arcade's one save like any game's. */
+            get() { if (!B.data) loadBoard(); const d = solos.kart.within(); return { state: d ? "ready" : B.data ? "none" : B.err ? "err" : "wait", data: d }; }, add: (r) => { if (r && r.g === "kart" && r.n > 0) addRun(r); } },
         yard: { game: (id) => gameOut(solos[id], "park"), shut() { const s = soloOn(); if (!s || !s.def.park) return false; s.stop(); return true; } },
 
         together: () => T.joined || T.armed || blitz.tg(),

@@ -13,7 +13,7 @@
 ========================================== */
 import * as Q from "./lobbyCore.js?v=1";
 import { pic } from "./crossing.js?v=21";
-import { workCard, artOf } from "./gameWorkCard.js?v=4";
+import { workCard, artOf } from "./gameWorkCard.js?v=5";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };

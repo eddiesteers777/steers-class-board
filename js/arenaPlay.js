@@ -22,10 +22,10 @@ export function mountArenaPlay(api) { U = api; }
 /* Dec 21: Wickwood; Dec 23: Crow's Nest, Harbor Glass, Cloudstead and Lighthouse Defense. Each fills the screen and runs itself (js/wickPlay.js, js/mastPlay.js, js/glassPlay.js, js/steadPlay.js), and is loaded only for its own game. */
 const OWN = {
     wick: { load: () => import("./wickPlay.js?v=9"), mount: (x, m) => x.mountWick(U, m), wait: "Loading the valley…" },
-    mast: { load: () => import("./mastPlay.js?v=9"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
-    glass: { load: () => import("./glassPlay.js?v=9"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
-    stead: { load: () => import("./steadPlay.js?v=13"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
-    cove: { load: () => import("./covePlay.js?v=3"), mount: (x, m) => x.mountCove(U, m), wait: "Lighting the lamp…" },
+    mast: { load: () => import("./mastPlay.js?v=10"), mount: (x, m) => x.mountMast(U, m), wait: "Raising the sails…" },
+    glass: { load: () => import("./glassPlay.js?v=10"), mount: (x, m) => x.mountGlass(U, m), wait: "Warming the kiln…" },
+    stead: { load: () => import("./steadPlay.js?v=14"), mount: (x, m) => x.mountStead(U, m), wait: "Finding your island…" },
+    cove: { load: () => import("./covePlay.js?v=4"), mount: (x, m) => x.mountCove(U, m), wait: "Lighting the lamp…" },
 };
 let WK = null;
 function stopWick() { if (WK) { WK.stop(); WK = null; } document.body.classList.remove("wkon"); }

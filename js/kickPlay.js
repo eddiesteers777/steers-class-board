@@ -11,7 +11,7 @@
 import * as R from "./kickRules.js?v=1";
 import { makeGame } from "./kickCore.js?v=2";
 import { makeSound } from "./kickSound.js?v=1";
-import { soloGame, lineIcon } from "./soloGame.js?v=8";
+import { soloGame, lineIcon } from "./soloGame.js?v=9";
 import * as Buddy from "./buddy.js?v=2";
 import { calm } from "./playKit.js?v=4";
 import * as Stat from "./statMath.js?v=1";
