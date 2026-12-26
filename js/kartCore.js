@@ -62,17 +62,17 @@ export function step(k, input, world, dt = DT) {
     let w; const fast = clamp(sp / top0, 0, 1);
     if (k.drift) { const inn = k.steer * k.drift; w = k.drift * (Q.driftBase + Q.driftLean * inn) * mix(1, 0.86, fast); if (k.up) { k.charge += dt * (0.6 + 0.65 * clamp(inn, 0, 1)); const n = Q.tiers.filter((t) => k.charge >= t).length; if (n > k.tier) { k.tier = n; say(k, "tier", { n }); } } }
     else w = k.steer * mix(Q.turnSlow, Q.turnFast, fast) * Math.min(1, sp / (3.2 * U)) * (k.v < 0 ? -1 : 1);
-    w *= k.feel.turn; if (!k.up) w *= Q.airTurn; if (k.spin > 0) { k.spin -= dt; k.spun += dt * 9; w = 0; } else k.spun = 0; k.turn += (w - k.turn) * ease(Q.turnEase); k.yaw = wrap(k.yaw + k.turn * dt);
+    w *= k.feel.turn; if (!k.up) w *= k.hopped ? 0.8 : Q.airTurn; if (k.spin > 0) { k.spin -= dt; k.spun += dt * 9; w = 0; } else k.spun = 0; k.turn += (w - k.turn) * ease(Q.turnEase); k.yaw = wrap(k.yaw + k.turn * dt);
 
     /* ---------- how fast ---------- */
     const grade = k.up ? -(k.nx * Math.sin(k.dir) + k.nz * Math.cos(k.dir)) / (k.ny || 1) : 0;   // above 0: uphill
     let top = top0 * (k.boost > 0 ? 1 + k.kick : K.top) * clamp(1 - 0.3 * grade, 0.84, 1.13) * (k.drift ? Q.driftKeep : 1) * (input.top || 1) * k.feel.top; top = Math.min(top, top0 * Q.most);
     if (k.up) {
         if (brake > 0 && k.v > 20) k.v = Math.max(0, k.v - Q.brake * brake * dt); else if (brake > 0 && !gas) k.v = Math.max(-Q.top * 0.36, k.v - Q.back * brake * dt);
-        else if (gas > 0 || k.boost > 0) { const t = top * (k.boost > 0 ? 1 : gas), cap = k.boost > 0 ? 25 * U : Q.acc * k.feel.acc; k.v = k.v < t ? Math.min(t, k.v + Math.min(cap, (t - k.v) * 2.3 + 0.9 * U) * dt) : Math.max(t, k.v - 11 * U * dt); }
+        else if (gas > 0 || k.boost > 0) { const t = top * (k.boost > 0 ? 1 : gas), cap = k.boost > 0 ? 25 * U : Q.acc * k.feel.acc; k.v = k.v < t ? Math.min(t, k.v + Math.min(cap, (t - k.v) * (k.boost > 0 ? 6 : 2.3) + 0.9 * U) * dt) : Math.max(t, k.v - 11 * U * dt); }
         else k.v -= Math.sign(k.v) * Math.min(Math.abs(k.v), Q.coast * dt); if (k.spin > 0) k.v *= Math.exp(-1.6 * dt);
         if (!gas && !brake) k.v -= grade * Q.g * 0.35 * dt; k.dir = wrap(k.dir + wrap(k.yaw - k.dir) * ease((k.drift ? Q.driftGrip : Q.grip) * K.grip));
-    }
+    } else if (k.hopped) k.dir = wrap(k.dir + wrap(k.yaw - k.dir) * ease(Q.driftGrip * 0.8 * K.grip));   // a hop still turns, so a drift starts in the bend and not past it
     if (k.boost > 0) k.boost -= dt; k.slip = wrap(k.dir - k.yaw);
 
     /* ---------- where to ---------- */
@@ -84,7 +84,7 @@ export function step(k, input, world, dt = DT) {
     }
     if (g.wall) { const bx = x0 - k.x, bz = z0 - k.z, l = Math.hypot(bx, bz) || 1; let nx = g.nx, nz = g.nz; const m = Math.hypot(nx, nz); if (m > 0.05) { nx /= m; nz /= m; } else { nx = bx / l; nz = bz / l; } k.x = x0; k.z = z0; bounce(k, nx, nz, 4, dt); g = world.surface(k.x, k.z, k.y, G); }
     /* ---------- up and down: it keeps to the ground unless the ground falls away faster than it can drop ---------- */
-    const was = k.gy; k.gy = g.y; const rate = clamp((g.y - was) / dt, -34 * U, 34 * U); k.gv += (rate - k.gv) * ease(40); k.vy -= Q.g * dt; let y = k.y + k.vy * dt;
+    const was = k.gy; k.gy = g.y; /* a step in the ground (a deck's side, a lip) isn't a ramp */ const lean = (-(g.nx * Math.sin(k.dir) + g.nz * Math.cos(k.dir)) / g.ny) * k.v, rate = clamp(Math.abs(g.y - was - lean * dt) > 16 ? lean : (g.y - was) / dt, -34 * U, 34 * U); k.gv += (rate - k.gv) * ease(40); k.vy -= Q.g * dt; let y = k.y + k.vy * dt;
     if (y <= g.y) {
         if (!k.up) { const hard = (k.gv - k.vy) / U, far = Math.hypot(k.x - k.from[0], k.z - k.from[1]) / U; if (k.air > 0.12) say(k, "land", { hard, air: k.air, far }); if (k.tricked) { push(k, ...Q.trick, "trick"); } k.tricked = false; if (k.hopped && k.air < 0.5 && k.drift === 0 && hold && Math.abs(want) > 0.3 && k.v > Q.driftFrom) { k.drift = Math.sign(want); k.charge = 0; k.tier = 0; say(k, "drift"); } k.gv = clamp(rate, -20 * U, 20 * U) * 0.5; }
         k.up = true; k.air = 0; k.hopped = false; y = g.y; k.vy = Math.max(k.vy, k.gv);

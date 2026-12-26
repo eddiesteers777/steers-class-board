@@ -178,6 +178,8 @@ export function open() {
     /* ---------- tunnels: their mouths ---------- */
     const mouths = []; for (const r of all) for (const [a, c] of r.tubes) for (const [s, out] of [[a, -1], [c, 1]]) { const p = r.at(s), d = r.dir(s); mouths.push({ road: r, s, x: p[0], z: p[1], y: r.y(s), dx: d[0] * out, dz: d[1] * out, half: r.half + 40, high: 520 }); }
     const cut = (x, z) => mouths.some((m) => { const ox = x - m.x, oz = z - m.z, along = ox * m.dx + oz * m.dz, side = Math.abs(ox * m.dz - oz * m.dx); return along > -190 && along < 60 && side < m.half; });
+    /** The last of the way in: the hill's edge slopes over the road here, and the road is what counts. */
+    const wayIn = (x, z) => mouths.some((m) => { const ox = x - m.x, oz = z - m.z, along = ox * m.dx + oz * m.dz; return along >= 0 && along < 240 && Math.abs(ox * m.dz - oz * m.dx) < m.half; });
 
     /* ---------- what a kart stands on ---------- */
     const CLIMB = 46, decksOf = [];   // more ways to stand (ramps, piers), added by js/kartThings.js: { x, z, r (how far they reach), at(x, z) -> height or null, kind }
@@ -187,7 +189,7 @@ export function open() {
     function surface(x, z, y, out = {}) {
         let best = ground(x, z), kind = null, on = null, os = 0, oa = 0, lean = 0, rise = 0; const k = nearAt(x, z), hidden = best > y + CLIMB, up = y + CLIMB; if (hidden) best = -1e9;
         for (let j = 0; j < K; j++) {
-            if (Rn[k + j] < 0 || Rd[k + j] > 200) continue; const r = strands[Rn[k + j]], q = r.near(x, z, Rs[k + j]); if (q.d > (r.link ? 0 : 34)) continue; const p = part(r, q.s); if (p === 3) continue; const h = r.y(q.s) + r.bank(q.s) * q.a, in0 = r.tubes.length && q.d < 30 && Math.abs(h - y) < 160 && (p === 2 || cut(x, z)); const joins = on && !!on.link !== !!r.link && Math.abs(h - best) < 140; if (joins && r.link) continue;   // where a link runs into a loop, the loop is what they stand on
+            if (Rn[k + j] < 0 || Rd[k + j] > 200) continue; const r = strands[Rn[k + j]], q = r.near(x, z, Rs[k + j]); if (q.d > (r.link ? 0 : 34)) continue; const p = part(r, q.s); if (p === 3) continue; const h = r.y(q.s) + r.bank(q.s) * q.a, in0 = r.tubes.length && q.d < 30 && ((Math.abs(h - y) < 160 && (p === 2 || cut(x, z))) || (p !== 2 && Math.abs(h - y) < 260 && wayIn(x, z))); const joins = on && !!on.link !== !!r.link && Math.abs(h - best) < 140; if (joins && r.link) continue;   // where a link runs into a loop, the loop is what they stand on
             if (h > up || (!in0 && !joins && h < best - (p ? 0 : 60))) continue;   // in0: in a tunnel, or in its mouth: its floor, not the hill over it
             best = h; on = r; os = q.s; oa = q.a; kind = p === 1 ? "wood" : q.d > -46 && !r.link && r.kind === "asphalt" ? "curb" : r.kind; lean = r.bank(q.s); rise = (r.y(q.s + 30) - r.y(q.s - 30)) / 60;
         }
