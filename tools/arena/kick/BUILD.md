@@ -47,5 +47,7 @@ Same shape as `js/hoopsScene.js`, so the page can be written the way `js/hoopsPl
 `view = { cam: "play" | "walk" | "pens" | "goal" | "show" | "intro", hype: 0..1 }`. It runs `js/kickAnim.js` itself inside `draw`.
 **Limits (the most important part of the job):** in any match view at most 45 draw calls and 70,000 triangles with ten players, 110,000 with twenty two; nothing downloaded but the code (move data under 60 KB); no shadow maps, no mirrors, no light beams, no post-processing; the stands are a few flat pieces with a painted crowd; opens plain and earns its way up exactly as Harbor Hoops does; never more than two pictures on the way to the chip.
 
+- The ball is never lost: `ballSize`, `EDGE`, `SEEN` in js/kickScene.js, used by the light view too. In play only. Check: `node tools/arena/kick/ball.mjs 3d 2` and `light 2`; "lost" has to stay 0.
+
 ## The outside
 `BOWL` in `js/parkMap.js`, the twin of `ARENA`. The stand that opens the game is `PLAY` entry `{ id: "kick", on: "bowl", t: "Harbor Kickoff", ... }` on the stadium's plaza.
