@@ -12,15 +12,15 @@ export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, 
 
 /** The other clubs, from friendly to very good. A win moves you on. home, away: their shirt colors (away when home is too close to yours). names: the keeper is last. All made up. */
 export const RIVALS = [
-    { nm: "Cove Rovers", short: "Rovers", skill: 0.22, say: "A new team. A good place to start.", home: "#1F9E8F", away: "#F4F1E8", names: ["Pip", "Wren", "Moss", "Teal", "Bramble"] },
-    { nm: "Driftwood", short: "Driftwood", skill: 0.38, say: "They like to run with the ball.", home: "#8A5A36", away: "#E9D3A6", names: ["Rowan", "Sorrel", "Birch", "Tansy", "Alder"] },
+    { nm: "Cove Rovers", short: "Rovers", skill: 0.22, say: "A new team. A good place to start.", home: "#F4F1E8", away: "#1F9E8F", names: ["Pip", "Wren", "Moss", "Teal", "Bramble"] },
+    { nm: "Driftwood", short: "Driftwood", skill: 0.38, say: "They like to run with the ball.", home: "#A81E3C", away: "#8A5A36", names: ["Rowan", "Sorrel", "Birch", "Tansy", "Alder"] },
     { nm: "Lantern Bay", short: "Lantern", skill: 0.52, say: "Quick passes. Stay close.", home: "#E8890C", away: "#2B2F38", names: ["Ember", "Sol", "Flint", "Lux", "Ash"] },
     { nm: "Breakwater", short: "Breakwater", skill: 0.66, say: "Hard to get past at the back.", home: "#2456C4", away: "#DDE7F5", names: ["Cliff", "Slate", "Brook", "Heath", "Stone"] },
     { nm: "Stormline", short: "Stormline", skill: 0.8, say: "They shoot from a long way out.", home: "#5B3FA8", away: "#C9F04B", names: ["Gale", "Rain", "Misty", "Sky", "Thorne"] },
     { nm: "Full Tide", short: "Full Tide", skill: 0.94, say: "Champions. Nobody has kept up yet.", home: "#101820", away: "#35C3E8", names: ["Neptune", "Kai", "Ripple", "Delta", "Harbor"] },
 ];
 /** The student's own club and the first names of their team mates, the keeper last. */
-export const CLUB = { nm: "Harbor United", short: "Harbor", home: "#C8293F", away: "#F2B33D" };
+export const CLUB = { nm: "Harbor United", short: "Harbor", home: "#F2B33D", away: "#C8293F" };
 export const MATES = ["Skipper", "Juniper", "Mako", "Coral", "Dune", "Reef", "Marina", "Finn", "Pearl", "Sandy"];
 /** A rival has five names; eleven a side needs six more, shared by all of them. */
 export const EXTRA = ["Bay", "Cedar", "Ocean", "Reed", "Sage", "Vale"];
