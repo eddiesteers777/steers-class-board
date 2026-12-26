@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><style>body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
 // The stadium earning its shine: opened plain, then told its pictures come quickly. window.done holds what it became.
-import { openHoops } from "/js/hoopsScene.js?v=1"; import { makeGame } from "/js/hoopsCore.js?v=1"; import * as Buddy from "/js/buddy.js?v=2";
+import { openHoops } from "/js/hoopsScene.js?v=4"; import { makeGame } from "/js/hoopsCore.js?v=3"; import * as Buddy from "/js/buddy.js?v=3";
 const S=await openHoops(c,{level:0,step:2,best:0,sharp:1.5,home:"#B3263A",away:"#1D4FB8",w:innerWidth,h:innerHeight}), G=makeGame({mode:"two",seed:3,teams:[["Marcus","Ava"].map(n=>({nm:n,lk:Buddy.seedLook(n)})),["Zed","Kim"].map(n=>({nm:n,lk:Buddy.seedLook(n)}))]}); G.check(0); S.cast(G);
 for(let i=0;i<40;i++)G.step(1/60,{x:0,z:-1}); const was=S.info().step; for(let i=0;i<1200;i++)S.keep(16.7); await new Promise(r=>setTimeout(r,1500)); const up=S.info(); S.draw(G,1/60,{cam:"play",hype:.4}); await new Promise(r=>setTimeout(r,2500)); S.draw(G,1/60,{cam:"play",hype:.4}); const top=S.info();
 window.shot=()=>S.draw(G,1/60,{cam:"play",hype:.4}); window.fall=()=>{for(let i=0;i<12;i++)S.keep(450);return S.info()}; window.done={was,up,top};

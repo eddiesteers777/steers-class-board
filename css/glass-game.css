@@ -1,6 +1,6 @@
 /* Anchor Board — Harbor Glass (js/glassPlay.js on a student's Chromebook, js/glassStage.js on the board, js/glassDesk.js on the
    Remote). The bars and the question screen come from css/wick.css. (css/glass.css is the teaching screens' look, not this game.) */
-.glassg{user-select:none;-webkit-user-select:none;background:linear-gradient(rgba(6,14,42,.5),rgba(6,14,42,.72)),url("../art/glass/wall.webp?v=1") center/cover #0A1534;--gt:52px}
+.glassg{user-select:none;-webkit-user-select:none;background:linear-gradient(rgba(6,14,42,.5),rgba(6,14,42,.72)),url("../art/glass/wall.webp?v=1") center/cover #0A1534;--gt:52px;overflow:clip}   /* clip, not hidden: the turning light sticks out below, and putting the cursor in the answer box slid the whole screen down to it */
 .glassg .wkbar{align-items:stretch;z-index:1}
 .gkiln{gap:12px;color:var(--light,#B9D3EE)}.gkiln>.wkic{font-size:1.25rem}
 .gkiln.hot{border-color:var(--amber,#F2B33D)}.gkiln.hot>.wkic{color:#FF9A3D}

@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><style>body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
 // one player, one script of what is pressed: ?do=run|cross|spin|shot|lay|dunk|stop|guard|walk  &t=..  cam=side|front|play
-import { openHoops } from "/js/hoopsScene.js?v=1"; import { makeGame } from "/js/hoopsCore.js?v=1"; import * as Buddy from "/js/buddy.js?v=2";
+import { openHoops } from "/js/hoopsScene.js?v=4"; import { makeGame } from "/js/hoopsCore.js?v=3"; import * as Buddy from "/js/buddy.js?v=3";
 const q=new URLSearchParams(location.search), d=q.get("do")||"run", S=await openHoops(c,{level:1,home:"#B3263A",away:"#1C9C9C"}); S.size(innerWidth,innerHeight,1);
 const G=makeGame({mode:"one",seed:+(q.get("seed")||3),teams:[[{nm:"You",lk:Buddy.seedLook(q.get("lk")||"Marcus")}],[{nm:"R",lk:Buddy.seedLook("Ava"),skill:.6}]],walls:S.arena.walls}); S.cast(G); G.check(d==="guard"?1:0); const me=G.me, r=G.players[1];
 const far=(p)=>{p.x=350;p.z=300;}; if(!q.get("foe")) far(r); if(d!=="guard"){me.z=d==="lay"||d==="dunk"?-360:-250; me.x=d==="lay"?120:0; if(d==="shot")me.z=-330;}

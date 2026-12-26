@@ -163,7 +163,9 @@ simpler, one less thing.
   nothing else. White on a band must reach 4.5 to 1. Not for the arcade machines, the board or teacher pages. A card over a 3D
   scene is `--cr-over`, not solid white: next to a big solid card Chrome can stop painting the scene. The games' own parts (answer
   pads, boards, the question over the work space, rooms) are in `css/crest-games.css`; flat Arcade games start with
-  `body:not(.cp-on)`, so a game on a 3D machine's glass keeps its arcade look.
+  `body:not(.cp-on)`, so a game on a 3D machine's glass keeps its arcade look. The class games on `play.html` (Vault
+  Raid, the team modes, Live Arena) are in `css/crest-play.css`: `js/play.js` puts the game's name on `<html data-game>`, and one
+  line there sets that game's band, drawing and page color. Medal buttons, maps, ships, reefs and the game boards stay as they are.
 - **Student game modes (Dec 21).** Island Grab, Kraken, Reef Builder and Deep or Done share one frame: the scene fills the
   left, the clock and standings sit on the right, the news runs under the scene (`js/modeStage.js`, `css/modes.css`). The
   scene is kept between redraws and updated in place. Pictures are in `art/modes`, made by `tools/raidart/modes`. Scores
