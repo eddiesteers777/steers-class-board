@@ -153,7 +153,7 @@ if (MORE) {
 /* a fix after a real try (12 s or more) pays the full amount, not half */
 if (MODE === "grab" || MODE === "reef") {
   const T = async () => Object.values((await room()).players).find((x) => x.nm === tester.nm), until = async (f) => { for (let k = 0; k < 24; k++) { const x = await T(); if (f(x)) return x; await sleep(500); } throw new Error("the tester never got there: " + JSON.stringify(await T()).slice(0, 500)); };
-  let v = await mine(tester); if (v.mdp) { await say(tester, { sb: { n: Date.now(), to: "", k: "md:2" } }); await sleep(1500); v = await mine(tester); } await sleep(12500);
+  let v = await mine(tester); if (v.mdp) { const t0 = Date.now(); await say(tester, { sb: { n: Date.now(), to: "", k: "md:2" } }); for (let k = 0; k < 40 && !(v.q && v.q.t); k++) { await sleep(500); v = await mine(tester); } assert.ok(v.q && v.q.t, "the medal they picked brings a question: " + JSON.stringify(v).slice(0, 700)); console.log("the question came", ((Date.now() - t0) / 1000).toFixed(1) + " s after the medal"); } await sleep(12500);
   const w = /What is (\d+) \+ (\d+)/.exec(v.q.t), send = (add) => say(tester, { a: { n: Date.now(), q: v.q.n, t: String(+w[1] + +w[2] + add) }, img: PNG, iq: v.q.n, it: Date.now() });
   await send(1); const t1 = await until((x) => x.n >= 1 && x.fb && x.fb.retry); assert.equal(t1.fb.full, 1, "the screen says full"); assert.equal(t1.gs.ef, 1); await sleep(6000); await send(0); const t2 = await until((x) => x.fb && x.fb.ok); assert.ok(t2.fb.second);
   if (MODE === "grab") assert.ok(t2.fb.gm.tr >= 3, "full troops: " + JSON.stringify(t2.fb.gm)); console.log("fix pays:", JSON.stringify(t2.fb.gm));
