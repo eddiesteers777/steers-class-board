@@ -250,7 +250,7 @@ export function makeArcade(ctx) {
     }
     const aimCtx = (id) => Object.assign({}, stdCtx, { tick: (run) => { live = run; bar(); }, mix: stdCtx.stds, stds: (start, only) => { const on = aim(id); if (start) { asks = { id, s: only || (on ? gwWork().s : "") }; bar(); } return on ? { now: [gwWork().s], old: [] } : stdCtx.stds(); }, given: () => (id === "depth" && aim(id) ? { std: gwWork().s, done: false } : stdCtx.given()),
         noPark: () => !aim(id) && !!(ctx.noPark && ctx.noPark()), noFair: () => !aim(id) && !!(ctx.noFair && ctx.noFair()), one: () => !!aim(id), hand: () => (aim(id) ? 5 : 10), need: () => gwNeed(id), home: () => (gwPlay === id ? "my games" : fromHome === id ? "the hub" : SOLO[id] && SOLO[id].fair && !atFair ? "the Arcade" : atFair === "park" ? "the park" : "") });
-    const climb = makeClimb(aimCtx("climb")), signal = makeHunt(stdCtx, "signal"), slip = makeHunt(aimCtx("slip"), "slip"), depth = makeDepth(aimCtx("depth"));
+    const climb = makeClimb(aimCtx("climb")), signal = makeHunt(Object.assign({}, stdCtx, { home: () => (fromHome === "signal" ? "the hub" : "") }), "signal"), slip = makeHunt(aimCtx("slip"), "slip"), depth = makeDepth(aimCtx("depth"));
     const solos = Object.fromEntries(Object.keys(SOLO).map((id) => [id, makeSolo(Object.assign({ nm: ctx.nm }, aimCtx(id)), id)]));
     /* Dec 18: rooms students start themselves (js/hubRooms.js); only where the page can reach the server's room calls */
     const rooms = typeof ctx.room === "function" ? makeRooms({ call: ctx.room, blitz, solos, nm: ctx.nm, lk: ctx.lk, redraw: () => ctx.redraw(), el, btn, icon }) : null;

@@ -12,7 +12,7 @@
 ========================================== */
 import * as C from "./climbCore.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
-import { el, btn, ls, icon, math, listOf, today, homeOf, backTo } from "./hubClimb.js?v=31";
+import { el, btn, ls, icon, math, listOf, today, homeBar, backTo } from "./hubClimb.js?v=31";
 import { cabCard } from "./cabCard.js?v=23";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 20, SKILL = "Signal Finder";
@@ -98,7 +98,7 @@ export function makeHunt(ctx, g) {
 
     /* ---------- drawing ---------- */
     function bar(sub) {
-        const b = el("div", "ar-gbar"), back = btn("ar-gx", null, leave); back.append(icon("back"), el("span", null, homeOf(ctx) ? "My games" : "Arcade")); back.setAttribute("aria-label", backTo(ctx));
+        const b = el("div", "ar-gbar"), back = btn("ar-gx", null, leave); back.append(icon("back"), el("span", null, homeBar(ctx))); back.setAttribute("aria-label", backTo(ctx));
         const t = el("div", "ar-gtitle"), s = el("div", "ar-gstars"), n = G && G.c ? G.c.camps : 0; t.append(el("b", null, I.t), el("span", null, sub));
         s.append(icon("star", "on"), el("b", null, String(n))); s.setAttribute("aria-label", n + " right"); b.append(back, t, s); return b;
     }

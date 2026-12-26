@@ -1,0 +1,50 @@
+// One place at a time (Dec 26, QUEUE 399): a student whose class has one area starts there and can't get anywhere else, and is taken along when their teacher changes it mid-class.
+// The student's own page with the real server code, in plain node (page-node.mjs says what it needs). node tools/hub/areas.test.mjs, or one part of it: page, pk, fr, arc, change or keep
+import assert from "node:assert/strict";
+import { open, $, $$, txt, until, btn, tap, check, area, tell, wait, errs, store, hub, teach, sign, link, page } from "./page-node.mjs";
+const part = process.argv[2] || "", on = (p) => !part || part === p;
+let n = 0; const ok = (t) => { n++; console.log("ok " + n + " - " + t); };
+/** Where they are. */
+const label = () => ($(".fw") ? $(".fw").getAttribute("aria-label") : "");
+const AT = { front: () => $(".hf"), park: () => label() === "Harbor Park", fair: () => label() && label() !== "Harbor Park", arcade: () => $(".ar-lobby") && !$(".fw"), work: () => $(".hb-lobbyback") && !$(".hf") && !$(".ar-lobby") && !$(".fw") };
+const at = (k) => until(AT[k], "being at " + k), words = (l) => l.map((b) => (b.getAttribute("aria-label") || b.textContent).trim());
+/** Every way out of where they are, by its words. */
+const ways = () => words($(".fw") ? $$(".fw-tools button") : $$(".hb-backs button"));
+const OUT = /town|zip line|lobby|ferry|My Path|Wardrobe|Harbor Park|^Places|page of places|The fair\b/i;
+
+if (on("page")) { await open(); await at("front"); assert.equal((store.docs.get("hubTeach/" + teach.uid) || {}).area, undefined); await until(() => btn(/The Climb/), "the games");
+assert.ok(btn(/^My work/)); assert.ok(!btn(/Walk around|^Harbor Park/)); ok("with nothing set the class has the hub's own page: work, the week and games to click");
+await tap(/Set the Play/); await until(() => !$(".hf") && btn(/Back to the hub/), "the game"); await tap(/Back to the hub/); await at("front"); ok("a game opens from the front page and goes back to it"); }
+
+/* ---------- one area ---------- */
+for (const [k, where, other] of [["pk", "park", /Slope Golf|Putt-putt/i], ["fr", "fair", /Set the Play|Slope Golf/], ["arc", "arcade", /Set the Play/]]) {
+    if (!on(k)) continue; await area(k); await open(); await at(where); ok(where + ": a refresh lands there");
+    await until(() => (where === "arcade" ? /Slope Golf/ : /Open to play/).test(txt()), "its games");
+    assert.deepEqual(ways().filter((x) => OUT.test(x)), [], "nothing on the page leads anywhere else"); assert.doesNotMatch(txt(), other, "and no other place's games are in it"); assert.ok(ways().some((x) => /My work/.test(x)));
+    await tap(/^My work/, where === "arcade" ? ".hb-backs" : ".fw-tools"); await at("work"); const back = words($$(".hb-backs button")); assert.equal(back.length, 1); assert.match(back[0], /^Back to the (park|fair|Arcade)$/); assert.ok(!btn(/^Wardrobe|^My Path/));
+    await tap(back[0]); await at(where); ok(where + ": the only way out is My work, and the only way on from there is back in");
+    page().history.pushState({}, "", "#x"); page().history.back(); await wait(300); await at(where); await open("?view=lobby"); await at(where); await open("?area=town&view=path"); await at(where); ok(where + ": the back button and an old link land them there too");
+    const no = async (d) => { try { const r = await hub(Object.assign({ s: sign.s }, d)); return !!(r && r.off); } catch (e) { return /closed|off/i.test(e.message); } };
+    assert.equal(await no({ op: "mypath" }), true); const r = await hub({ op: "lobby", k: link }); assert.deepEqual([r.d.arc, r.d.pk, r.d.fr, r.d.wd, r.d.mp], [k === "arc", k === "pk", k === "fr", false, false]); ok(where + ": the server says no to the others as well");
+}
+
+/* ---------- changed while they are in it ---------- */
+if (on("change")) {
+await area("pk"); await open(); await at("park");
+await area("fr"); await check(); await at("fair"); ok("park to fair: they are taken to the fair");
+await area("arc"); await check(); await at("arcade"); ok("fair to Arcade");
+await area(""); await check(); await until(() => (AT.front() || AT.arcade()) && !ways().some((x) => /My work/.test(x)), "the hub's page or the Arcade's page"); if (AT.arcade()) await tap("Home"); await at("front"); ok("back to just the hub: they can finish on the Arcade's page, and Home is the front page");
+await area("pk"); await check(); await at("park"); ok("the front page to the park");
+await area("go"); await tell({ fr: true }); await check(); await at("front"); await until(() => btn(/Harbor Park/), "the places"); ok("quick travel: out of the park to the page of places");
+for (const [t, where] of [[/Harbor Park/, "park"], [/The fair/, "fair"]]) { await tap(t, ".hf"); await at(where); assert.ok(!ways().some((x) => /town|zip/i.test(x))); await tap(/Places|page of places/, ".fw-tools"); await at("front"); } ok("quick travel: a place opens by itself, and out of it is the page of places");
+await tell({ pk: false }); await check(); const pk = $$(".hf button").find((b) => /Harbor Park/.test(b.textContent)); assert.ok(!pk || pk.disabled || pk.getAttribute("aria-disabled") === "true" || /closed/i.test(pk.textContent)); await tell({ pk: true }); ok("a place with its door closed says so");
+}
+
+/* ---------- what must not be cut off ---------- */
+if (on("keep")) {
+await area("arc"); await open(); await at("arcade"); await until(() => /Balance Bridge/.test(txt()), "games"); $$(".ar-cab").find((c) => /Balance Bridge/.test(c.textContent)).querySelector(".ar-play").click(); await until(() => btn(/Back to the Arcade/), "the game");
+await area("pk"); await check(); await wait(500); assert.ok(AT.park() || btn(/Back to the Arcade/), "the round or the park"); if (!AT.park()) await tap(/Back to the Arcade/); await at("park"); ok("a round that is going when it changes: they go along, with what they had kept");
+await tell({ all: false }); await open(); await at("front"); assert.ok(!btn(/The Climb/)); assert.ok(btn(/^My work/)); await tell({ all: true }); await check(); await at("park"); ok("everyone called in: only My work, and the same area again after");
+await hub({ op: "tGame", pers: ["1st"], std: "8.16", gs: ["pace"], n: 10, lk: true }, teach); await open(); await at("front"); await until(() => /0 of 10 right/.test(txt()), "their game work"); await wait(600); assert.ok(!AT.park()); ok("game work that comes first is on the front page, and the area waits for it");
+}
+assert.deepEqual(errs, []); ok("no page errors"); console.log("1.." + n); process.exit(0);
