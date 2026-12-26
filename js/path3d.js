@@ -19,7 +19,7 @@ import { at as course, behind as wakeOf, toLight, LEAVE, ARRIVE } from "./rideCo
 import { LIGHT } from "./townMap.js?v=17";
 import { SUN2 } from "./coastLight.js?v=7";
 import { makeLevel } from "./outLevel.js?v=1";
-import { openWorld } from "./pathWorld.js?v=18";
+import { openWorld } from "./pathWorld.js?v=19";
 import { makeRoom, K, LIFT } from "./pathRoom.js?v=12";
 const { rgb, clamp, mixN, smooth, TAU } = G;
 

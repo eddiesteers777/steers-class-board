@@ -31,7 +31,7 @@ import { LANDED, ZIPASHORE, outside, fairStop, toHall, toHallYaw } from "./townM
 import { PLACES, SHUT, NOWALK, NOPARK, NOFAIR, FAIRNOW, place, brief, dues, nextUp, paintOf, guide } from "./hallWords.js?v=10";
 import { makeCabPlay } from "./cabPlay.js?v=22";
 import { makeSound } from "./hallSound.js?v=4";
-import { pic } from "./crossing.js?v=17";
+import { pic } from "./crossing.js?v=18";
 import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
