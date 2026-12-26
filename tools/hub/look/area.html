@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
 <base href="../../../"><link rel="stylesheet" href="css/play.css"><link rel="stylesheet" href="css/hub.css"><link rel="stylesheet" href="css/fair.css"><link rel="stylesheet" href="css/hall.css"><link rel="stylesheet" href="css/crest.css"><link rel="stylesheet" href="css/hubfront.css"></head><body class="hub"><script type="module">
 // The real page round a place (js/areaPage.js) over a still that its own 3D drew in software. ?p=park or fair, &out=Places, &at=hoops: standing at that place, &live: something is open
-import { makeArea } from "../../../js/areaPage.js"; import { PARK } from "../../../js/parkPage.js"; import { FAIR } from "../../../js/fairPage.js";
+import { makeArea } from "./js/areaPage.js"; import { PARK } from "./js/parkPage.js"; import { FAIR } from "./js/fairPage.js";
 const q=new URLSearchParams(location.search),park=q.get("p")!=="fair",land=park?PARK:FAIR,no=()=>{},spot=land.places.find(p=>p.id===q.get("at"))||null;
 Object.defineProperty(window,"WebGL2RenderingContext",{value:window.WebGL2RenderingContext||function(){},configurable:true});localStorage.removeItem(land.rest);if(!q.has("tip"))localStorage.setItem(land.seen,"1");
 const walk=async(box,o)=>{box.style.background="center/cover url(tools/hub/look/"+(park?"park":"fair")+".webp)";await o.begin();setTimeout(()=>o.on.spot(spot),400);return new Proxy({at:{x:0,z:0,yaw:0},going:false},{get:(t,k)=>k in t?t[k]:k==="then"?undefined:no})};
