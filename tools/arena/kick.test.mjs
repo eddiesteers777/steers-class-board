@@ -34,6 +34,7 @@ ok("every list that counts games has Harbor Kickoff, and the park's switch close
     const P = await import("../../js/kickPlay.js"); assert.deepEqual(P.WAYS.map((w) => w.k), ["five", "match", "pens"]); assert.ok(P.WAYS.every((w) => R.WAYS.includes(w.k))); assert.equal(P.PADS.length, 5); assert.deepEqual(P.PADS.map((d) => d.k).sort(), ["lob", "pass", "shoot", "skill", "thru"]);
     assert.equal(P.chip(() => null), ""); const gl = (who) => () => ({ getExtension: () => null, getParameter: () => who, RENDERER: 1 }); assert.equal(P.chip(gl("Google SwiftShader")), "soft"); assert.equal(P.chip(gl("Intel UHD")), "chip");
     assert.equal(P.cardTitle("corner", 0, "five"), "Corner coming up"); assert.equal(P.cardTitle("goal", 1, "five"), "Goal! Kickoff"); assert.equal(P.cardTitle("half", 0, "match"), "Half time"); assert.equal(P.cardTitle("break", 0, "five"), "Water break");
+    const w = (o, ask) => P.offWords({ team: 0, p: { nm: "Mako" }, by: { nm: "Dune" }, mine: true, kind: "pass", ...o }, ask); assert.deepEqual(w({}), ["Offside", "Mako was past the defense when you passed."]); assert.deepEqual(w({ kind: "shot" })[1], "Mako was past the defense when you shot."); assert.equal(w({ mine: false, kind: "head" })[1], "Mako was past the defense when Dune headed it."); assert.deepEqual(w({ team: 1, mine: false }), ["Offside! Your free kick", "Mako was past your defense when they passed."]); assert.equal(w({ team: 1, mine: false }, true)[0], "Offside!");
 }
 ok("three ways to play, five buttons, and it asks the browser what it can draw");
 {
