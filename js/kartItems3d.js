@@ -35,10 +35,12 @@ export const SHAPES = {
     },
     /** Two boards and pleated leather between them, on the back of the kart, the brass nose pointing back. */
     ibell(b) { const Y = 47, Z = -66, f = flat(); for (const s of [1, -1]) f.beam([0, Y + s * 11, Z], turned(WORLD, [s * 8, 0, 0]), [20, 2, 15], [WOOD, PALE], 1); b.put("wood", f); for (let i = 0; i < 5; i++) b.put("cloth", ring([0, Y - 8 + i * 4, Z], WORLD, i % 2 ? 13 : 16, 3.4, i % 2 ? mul(LEATHER, 0.7) : LEATHER, { nu: 6, nv: 14, rx: 1.12, rz: 0.88 })); b.put("metal", lathe([0, Y, Z - 14], [[6.4, 0], [5, 6], [3, 17], [3.8, 19.5], [0, 19.5]], BRASS, { nu: 10, F: turned(WORLD, [-90, 0, 0]) })); },
+    /** The little crane the tow line runs from: over the helmet, so the driver sees where it goes. */
+    imast(b) { b.put("wood", tube([[0, 30, -46], [0, 132, -40], [0, 156, -8]], 2.6, PALE, { nu: 7, nv: 6 })); b.put("rope", tube([[0, 64, -44], [0, 154, -6]], 1, ROPE, { nu: 4, nv: 1 })); b.put("metal", ring([0, 154, -4], turned(WORLD, [0, 0, 90]), 8, 2.8, BRASS, { nu: 6, nv: 14 }), ell([0, 30, -46], [6, 4, 6], BRASS, { nu: 8, nv: 5 })); },
     /** A length of the tow line and one of its floats, along z from 0 to 62. */
-    ilink(b) { b.put("rope", tube([[0, 0, 0], [0, -2.5, 31], [0, 0, 62]], 2.6, ROPE, { nu: 5, nv: 4 })); b.put("smooth", ell([0, -2.5, 31], [7.4, 7.4, 10], CORAL, { nu: 10, nv: 7 }), ring([0, -2.5, 31], turned(WORLD, [90, 0, 0]), 6.6, 1.6, IVORY, { nu: 4, nv: 10 })); },
+    ilink(b) { b.put("rope", tube([[0, 0, 0], [0, -2.5, 31], [0, 0, 62]], 2.6, ROPE, { nu: 5, nv: 4 })); b.put("smooth", ell([0, -2.5, 31], [9, 9, 12.5], CORAL, { nu: 10, nv: 7 }), ring([0, -2.5, 31], turned(WORLD, [90, 0, 0]), 8.2, 1.9, IVORY, { nu: 4, nv: 10 })); },
 };
-export const COPIES = { ibox: 4, iring: 3, isail: 3, ibell: 4, ilink: 28 };
+export const COPIES = { ibox: 4, iring: 3, isail: 3, ibell: 4, imast: 3, ilink: 28 };
 const LINKS = 13, BACK = 1.6;   // BACK: seconds before a box the student took is there again
 
 export function makeShow({ calm = false, world }) {
@@ -54,15 +56,15 @@ export function makeShow({ calm = false, world }) {
         items.row.forEach((b, i) => { const r = pool.ibox[i], u = (b.pop - BACK) / 0.35; spots[i].on = u > 0; if (u <= 0) return; r.on = true; r.x = b.x; r.z = b.z; r.y = b.y + 56 + Math.sin(y * 2.1 + i * 1.3) * 6 + (b.nod < 0.6 ? Math.sin((b.nod / 0.6) * Math.PI) * 60 : 0); r.size = clamp(grow(u), 0.05, 1.4); yaw(r.q, b.yaw + 0.5 + i * 0.7 + y * 0.7); });
         for (const c of mode.cars) {
             const k = c.k, q = k.using; if (!q && !(k.item && k.item.id === "puff") && !(c.blown > 0)) continue; const e = frameOf(c.rider.id); if (!e) continue;
-            if (q) { const u = q.t / 0.3, s = q.u < 0.06 ? Math.max(0.05, q.u / 0.06) : clamp(grow(u), 0.05, 1.4); if (q.id === "ring") on("iring", e, s); else if (q.id === "sail") on("isail", e, s); else if (q.id === "line" && k.rope) rope(e, k.rope, q.t); }
+            if (q) { const u = q.t / 0.3, s = q.u < 0.06 ? Math.max(0.05, q.u / 0.06) : clamp(grow(u), 0.05, 1.4); if (q.id === "ring") on("iring", e, s); else if (q.id === "sail") on("isail", e, s); else if (q.id === "line") { on("imast", e, s); if (k.rope) rope(e, k.rope, q.t); } }
             if ((k.item && k.item.id === "puff") || c.blown > 0) on("ibell", e, c.blown > 0.75 ? 1 + 0.3 * Math.sin(((1.15 - c.blown) / 0.4) * Math.PI) : 1);
         }
         let now = ""; for (const r of recs) now += r.on ? "1" : "0"; const was = had; had = now; return now !== was;
     }
-    /** From the kart's nose to the far end, hanging a little, in lengths. */
+    /** From the little crane to the far end, hanging a little, in lengths. */
     function rope(e, to, t) {
-        const x0 = e[12] + e[8] * 58 + e[4] * 24, y0 = e[13] + e[9] * 58 + e[5] * 24, z0 = e[14] + e[10] * 58 + e[6] * 24, dx = to.x - x0, dy = to.y + 26 - y0, dz = to.z - z0, all = Math.hypot(dx, dy, dz), d = all * clamp(t / 0.35, 0.1, 1), n = Math.min(LINKS, Math.max(1, Math.round(d / 62))); if (all < 30) return; let px = x0, py = y0, pz = z0;
-        for (let i = 1; i <= n; i++) { const u = (i / n) * (d / all), v = i / n, X = x0 + dx * u, Z = z0 + dz * u, Y = y0 + dy * u - 14 * Math.sin(Math.PI * v) * Math.min(1, d / 500), r = pool.ilink.find((q) => !q.on); if (!r) return; const ax = X - px, ay = Y - py, az = Z - pz, l = Math.hypot(ax, ay, az) || 1, h = Math.atan2(ax, az), p = -Math.asin(clamp(ay / l, -1, 1)); r.on = true; r.x = px; r.y = py; r.z = pz; r.size = l / 62; const a = Math.sin(h / 2), b = Math.cos(h / 2), c = Math.sin(p / 2), g = Math.cos(p / 2); r.q[0] = b * c; r.q[1] = a * g; r.q[2] = -a * c; r.q[3] = b * g; px = X; py = Y; pz = Z; }
+        const x0 = e[12] + e[8] * -4 + e[4] * 149, y0 = e[13] + e[9] * -4 + e[5] * 149, z0 = e[14] + e[10] * -4 + e[6] * 149, dx = to.x - x0, dy = to.y + 58 - y0, dz = to.z - z0, all = Math.hypot(dx, dy, dz), d = all * clamp(t / 0.35, 0.1, 1), n = Math.min(LINKS, Math.max(1, Math.round(d / 62))); if (all < 30) return; let px = x0, py = y0, pz = z0;
+        for (let i = 1; i <= n; i++) { const u = (i / n) * (d / all), v = i / n, X = x0 + dx * u, Z = z0 + dz * u, Y = y0 + dy * u - 20 * Math.sin(Math.PI * v) * Math.min(1, d / 500), r = pool.ilink.find((q) => !q.on); if (!r) return; const ax = X - px, ay = Y - py, az = Z - pz, l = Math.hypot(ax, ay, az) || 1, h = Math.atan2(ax, az), p = -Math.asin(clamp(ay / l, -1, 1)); r.on = true; r.x = px; r.y = py; r.z = pz; r.size = l / 62; const a = Math.sin(h / 2), b = Math.cos(h / 2), c = Math.sin(p / 2), g = Math.cos(p / 2); r.q[0] = b * c; r.q[1] = a * g; r.q[2] = -a * c; r.q[3] = b * g; px = X; py = Y; pz = Z; }
     }
     return { recs, spots, set };
 }

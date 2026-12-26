@@ -883,7 +883,7 @@ function fairHome(words) {
     S.view = "arcade"; draw(); intoTown("in:zip", over).then((yes) => { if (!yes && S.step === "home" && S.view === "arcade") toLobby(words || ""); });
 }
 /* Kart Country (Dec 26, js/kartPage.js): the land behind the fair, in at its kart track. The fair is put away while they drive (two worlds in 3D at once are too much for a Chromebook) and they come back to the same spot.
-   It is closed whenever the fair is. No XP and no math in it yet. Their kart, best times and stamps stay on this device, under their own name's key as the Arcade's are. */
+   It is closed whenever the fair is. The item boxes of its races ask what the class is learning (QUEUE 406): those answers count like any Arcade game's. Their kart, best times and stamps stay on this device, under their own name's key as the Arcade's are. */
 const KARTS = { t: "Kart Country", d: "Race three tracks, or drive anywhere you like.", counts: "", state: "ready", play() { openKarts(); return true; } };
 const kartKept = (nm) => { const k = "anchorboard-hub-kart:" + (DEMO ? "demo" : link) + ":" + nm; return { get() { try { return JSON.parse(localStorage.getItem(k) || "null") || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: it lasts as long as the page */ } } }; };
 let kartLook = null; const kartCss = () => kartLook || (kartLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/kart.css?v=1"; l.onload = () => ok(); l.onerror = () => { l.remove(); kartLook = null; no(new Error("css")); }; document.head.append(l); }));
@@ -891,7 +891,7 @@ async function openKarts() {
     if (S.kart || S.fairBusy || !S.fair || !canFair()) return; const nm = S.nm, k = S.fairK, flat = S.fair.root.classList.contains("flat"), card = (words, pic) => makeCrossing({ way: "out", by: "zip", words, pic, calm: !rides() }), over = card("On the way to Kart Country", "karts"), back = (note) => openFair(card("Back to the fair", "fair"), flat, k, { at: "kart", note }); shutFair();
     S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./kartPage.js?v=1"), kartCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.kart || S.view !== "fair") { over.end(); return; } if (!canFair()) { over.end(); fairDoor(); return; }
-    if (!m) { back("Kart Country didn't open. Check the wifi and try again."); return; } S.kart = m.makeKart({ nm, sample: DEMO, over, lk: savedLk, store: kartKept(nm), left() { S.kart = null; if (S.step === "home" && S.view === "fair") back(""); } });
+    if (!m) { back("Kart Country didn't open. Check the wifi and try again."); return; } S.kart = m.makeKart({ nm, sample: DEMO, over, lk: savedLk, store: kartKept(nm), ask: { get: () => arcade().kart.get(), add: (r) => arcade().kart.add(r) }, left() { S.kart = null; if (S.step === "home" && S.view === "fair") back(""); } });
 }
 function shutFair() { clearTimeout(S.fairT); if (S.kart) { const k = S.kart; S.kart = null; k.close(); } const p = S.fair; if (!p) return; if (S.arcade) { S.arcade.fair.shut(); S.arcade.yard.shut(); } S.fair = null; p.close(); }
 /** Their page changed underneath (signed out, their code reset, the hours ended between stops): the room closes. */

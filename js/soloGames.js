@@ -13,6 +13,7 @@
    ways(R, o) -> null or [{ k, t, d, ... }]: more than one way to play it alone; the student picks first (Cloudstead: an island, or Blueprints).
    only: the only standards it has problems for; the machine shows for a class with one of them marked.  built(R, o) -> { ks, std } or null: it makes its own problems (no bank questions), one
    line for each kind. race "" and secs 0: it can't be raced (js/hubRooms.js and the server both leave it out).  css: its style sheet, when that isn't named after it.
+   within: the game is somewhere else and only its questions are asked here (js/hubSolo.js within()).
    art: its pictures, to fetch while a room waits. now(S) -> { v: points, h: how far, l: lap } from the student's own copy, row(p) -> the line js/arenaLive.js would send the game for a player
    { no, nm, lk, v, h, l, en }.
    big: how many Big Questions a race has: the same ones for everyone in it, and news that must cross quickly (js/hubSolo.js). now may then also give b: a short text the others may see.
@@ -76,6 +77,12 @@ export const SOLO = {
         park: true, t: "Harbor Kickoff", tag: "What you're learning", c: "#2FA36B", d: "Cross the bridge to the stadium and play soccer. Right answers win you the ball.", race: "Four minutes on the pitch. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
         load: () => Promise.all([import("./kickRules.js?v=1"), import("./kickPlay.js?v=3")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    },
+    /* Kart Country (Dec 26 2026, QUEUE 406): the question in an item box of a race (js/kartAsk.js). within: it is played somewhere else and only borrows this page's questions, so it has no machine, no room and no card of its own. */
+    kart: {
+        within: true, t: "Kart Country", tag: "What you're learning", c: "#E2584C", d: "Right answers open item boxes in a race.", race: "", secs: 0, unit: () => "", art: [],
+        load: () => Promise.all([import("./wickCore.js?v=6"), import("./kartAskPlay.js?v=1")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountAsk(U, m) })),
+        now: () => ({ v: 0, h: 0, l: 0 }), row: (p) => [p.no, p.nm, p.lk, 0, 0, 0, p.en],
     },
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
     /* The fair's games (Dec 25 2026, QUEUE 389): played from their places on the fair's island (js/fairPage.js), and nowhere else. The same page and engine as the park's. */

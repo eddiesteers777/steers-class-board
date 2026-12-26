@@ -4,9 +4,10 @@
    Remote (js/arenaLive.js). The game itself (js/soloGames.js) is the one from class and can't tell the difference.
 
    Nothing here saves or fetches: it tells the hub's page, and the Arcade's one save carries it.
-   From the hub:  { t: "begin", g, home: "my games" when it was opened from game work, hand: answers in a round (10; 5 for game work), need: right answers left to finish it (0: none; that one is handed in at once), key, nm, lk, now, old, cl, sets, race: { at: ms until the start, sd: the race's own number, the same for everyone in it, nms: who is in it } | null }, { t: "rivals", list: [{ nm, v, h, l, lk, b, out (they left), fin (my score, when the room already has one) }] }
+   From the hub:  { t: "begin", g, home: "my games" when it was opened from game work, hand: answers in a round (10; 5 for game work), need: right answers left to finish it (0: none; that one is handed in at once), key, nm, lk, now, old, cl, sets, race: { at: ms until the start, sd: the race's own number, the same for everyone in it, nms: who is in it } | null }, { t: "rivals", list: [{ nm, v, h, l, lk, b, out (they left), fin (my score, when the room already has one) }] },
+                  for a game that only borrows the questions (Kart Country, js/kartAsk.js): { t: "ask", item } show the next one now, { t: "hand" } hand in the answers so far
    To the hub:    { t: "ready" }, { t: "round", r } ten answers (five for game work) (js/climbCore.js climbRound's shape, with bt: the best score), { t: "tick", q } the answers since the last round, after each one (for the game work bar), { t: "live", v, h, l } somewhere new,
-                  { t: "done", v, q } a race is over (q: 1 or 0 for each answer; a game of turns adds b: all my moves, fo: their score, early: 1), { t: "leave", v, q }
+                  { t: "done", v, q } a race is over (q: 1 or 0 for each answer; a game of turns adds b: all my moves, fo: their score, early: 1), { t: "leave", v, q }, { t: "none", why: "" (this class has no questions) | "net" (they didn't load) }, { t: "set" } ready to play, { t: "asked", ok: true | false | null (left alone) }
 ========================================== */
 import { SOLO, isSolo } from "./soloGames.js?v=45";
 import { makeQs } from "./soloQs.js?v=8";
@@ -28,14 +29,14 @@ async function begin(o) {
     if (race) me.start = Date.now() + Math.max(0, +race.at || 0);
     const store = { get: (k) => { try { return localStorage.getItem(k === "mute" ? "anchorboard-play-mute" : pre + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem(k === "mute" ? "anchorboard-play-mute" : pre + k, v); } catch (e) { /* private window */ } } };   // sound on or off is the one from class
     main.replaceChildren(Object.assign(el("section", "pcard"), { innerHTML: "" })); main.firstChild.append(el("p", "plead", "Getting your questions…"));
-    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./gameBank.js?v=1").then((m) => m.bankFor(o.now, o.old))]); } catch (e) { G = null; card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
+    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./gameBank.js?v=1").then((m) => m.bankFor(o.now, o.old))]); } catch (e) { G = null; say({ t: "none", why: "net" }); card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
     if (G !== me) return; const [{ R, mount }, bank] = parts;
     /* Some games can be played more than one way alone: pick first. Each way keeps its own place on this Chromebook. */
     let way = null; const ways = !race && !o.sets && def.ways ? def.ways(R, o) : null; if (ways) { way = await pickWay(me, ways); if (G !== me || !way) return; if (way.k !== "free") pre += way.k + ":"; } const built = way && way.ks ? way : def.built ? def.built(R, o) : null;
     /* The visit: its questions and where the climb began. Alone, one from the last few hours goes on where it stopped. */
     let vis = null; if (!race && !o.sets) try { vis = JSON.parse(store.get("visit") || "null"); } catch (e) { vis = null; }
     const seed = Math.floor(Math.random() * 2147483646) + 1, Q = built ? { qs: built.ks.map((k, i) => ({ q: R.KINDS[k].n, a: "", c: built.std[i], ch: null, f: "" })), next: () => null, mark: () => null } : def.built ? null : makeQs({ now: o.now, old: o.old, cl: o.cl, sets: o.sets, bank, seed });   /* def.built: the game makes its own problems, so the problem templates aren't even loaded */
-    if (!Q || (def.built && !built)) { card("No questions for this class yet", "Your teacher hasn't marked a standard this game can use.", btn("pbtn go", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
+    if (!Q || (def.built && !built)) { say({ t: "none", why: "" }); G = null; card("No questions for this class yet", "Your teacher hasn't marked a standard this game can use.", btn("pbtn go", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
     const form = (q) => (q.f != null && q.f !== "" ? q.f : q.ch ? "mc" : V.answerKind(q.a) || "");
     if (!(vis && Date.now() - vis.at < REST_MS && vis.stds === String([o.now, o.old]) && vis.n === Q.qs.length)) vis = { id: "v" + seed, at: Date.now(), stds: String([o.now, o.old]), n: Q.qs.length };
     const X = race && def.big ? makeQs({ now: o.now, old: o.old, cl: Object.fromEntries([...(o.now || []), ...(o.old || [])].map((s) => [s, { lv: 2 }])), sets: o.sets, bank, seed: race.sd || 1, n: def.big }) : null, more = X ? X.qs.slice(0, def.big) : [];   // Big Questions: made from the race's own number, on level, so everyone in it gets the same ones
@@ -54,11 +55,11 @@ async function begin(o) {
         names: (race && race.nms) || [], live() { if (G === me && me.game && race && !me.told) say(Object.assign({ t: "live" }, now())); }, finish() { if (G === me && race) finish(me); },
         /** An answer went in. Returns the question to put in its place next time: the same standard with new numbers. */
         answered(i, ok, bp) { if (bp && !bp.first) return null; if (i >= Q.qs.length) { const x = X && X.mark(i - Q.qs.length, ok, day()); me.all.push(ok ? 1 : 0); if (x) me.log.push(x); return null; } const x = built ? [built.std[i], bp.lv, ok ? 1 : 0] : Q.mark(i, ok, day()); me.all.push(ok ? 1 : 0); if (x) { me.log.push(x); const there = o.need > 0 && !me.there && me.all.filter(Boolean).length >= o.need; if (there) me.there = true; if (there || me.log.length >= (o.hand === 5 ? 5 : 10)) setTimeout(round, 0); else if (!race) say({ t: "tick", q: me.log }); } const q = Q.next(i); return q ? R.show(R.hide(q, i, form(q)), i) : null; },
-        leave: () => out() };
+        asked: (ok) => say({ t: "asked", ok }), leave: () => out() };
     me.round = round; me.take = take; me.news = news; me.rivals = (l) => { rivals = (Array.isArray(l) ? l : []).slice(0, 8); news(); };
     const out = () => { if (G !== me) return; if (me.game) round(); const x = me.game ? now() : { v: 0 }; say(Object.assign({ t: "leave", v: Math.round(x.v), q: me.all }, def.turns ? { b: x.b, fo: x.over ? x.fo : 100 } : {})); shut(); };
     me.out = out;
-    main.replaceChildren(); me.game = mount(U, m); main.append(me.game.el); news();
+    main.replaceChildren(); me.game = mount(U, m); main.append(me.game.el); news(); say({ t: "set" });
     if (race) countIn(me, ST);
 }
 /** Which way to play? Resolves with the one they picked. */
@@ -81,7 +82,7 @@ function shut() { const me = G; G = null; if (me && me.game) try { me.game.stop(
 
 window.addEventListener("message", (e) => {
     if (e.source !== HUB || (self.origin !== "null" && e.origin !== self.origin) || !e.data || typeof e.data !== "object") return; const d = e.data;
-    if (d.t === "begin") begin(d); else if (d.t === "rivals" && G && G.rivals) G.rivals(d.list);
+    if (d.t === "begin") begin(d); else if (d.t === "rivals" && G && G.rivals) G.rivals(d.list); else if (d.t === "ask" && G && G.game && G.game.ask) G.game.ask(d.item); else if (d.t === "hand" && G && G.round && G.game) G.round();
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented && G && G.out && G.game && !document.querySelector(".mastg.open,.wickg.open")) setTimeout(() => G && G.out && G.out()); });
 /** The hub is closing this page now (a class change, sign out): the answers since the last ten, handed over on the spot. */

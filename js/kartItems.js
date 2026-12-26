@@ -22,10 +22,10 @@ import { U } from "./kartMap.js?v=1";
 import { push } from "./kartCore.js?v=1";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const ITEMS = {
-    ring: { t: "Life ring", d: "Nothing slows you for 8 seconds, and you roll a little faster", n: 1 },
-    puff: { t: "Bellows", d: "Three puffs of speed, one at a time", n: 3 },
+    ring: { t: "Life ring", d: "Nothing slows you for 8 seconds", n: 1 },
+    puff: { t: "Bellows", d: "Three puffs of speed", n: 3 },
     line: { t: "Tow line", d: "Pulls you up to the kart ahead", n: 1 },
-    sail: { t: "Twin sails", d: "Eight seconds of strong wind behind you", n: 1 },
+    sail: { t: "Twin sails", d: "Eight seconds of strong wind", n: 1 },
 };
 export const ORDER = ["ring", "puff", "line", "sail"];
 /** The further back, the more it helps. Of six: 1 / 2, 3 / 4, 5 / 6. */

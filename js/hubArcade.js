@@ -846,6 +846,8 @@ export function makeArcade(ctx) {
             done(xp): the game is off the page, and what it earned. shut(): the fair closed. A game there ends and what they finished in it counts -> true when there was one. */
         fair: { game: (place) => gameOut(Object.values(solos).find((x) => x.def.fair === place), "fair"), shut() { const s = soloOn(); if (!s || !s.def.fair) return false; s.stop(); return true; } },
         /** Dec 26 (QUEUE 400): the same for Harbor Park when it is open by itself (js/parkPage.js). A place there is its game. */
+        kart: { /** Dec 26 (QUEUE 406): the questions in the item boxes of the kart races (js/kartAsk.js), and the answers handed in, which go in the Arcade's one save like any game's. */
+            get() { if (!B.data) loadBoard(); const d = solos.kart.within(); return { state: d ? "ready" : B.data ? "none" : B.err ? "err" : "wait", data: d }; }, add: (r) => { if (r && r.g === "kart" && r.n > 0) addRun(r); } },
         yard: { game: (id) => gameOut(solos[id], "park"), shut() { const s = soloOn(); if (!s || !s.def.park) return false; s.stop(); return true; } },
 
         together: () => T.joined || T.armed || blitz.tg(),

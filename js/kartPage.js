@@ -6,15 +6,17 @@
    There is no menu before driving: it opens rolling. One thing is on top at a time (SCREENS), each has one amber button, Esc goes back one, and closing the last one drives on from the same spot.
 
    makeKart(o) -> { close(), busy, root }
-   o: { nm (their first name, as it was given), lk() their character, left(why), store: { get() -> object, set(object) }, over: the crossing that is on while this page is made (js/crossing.js) or nothing,
+   o: { nm (their first name, as it was given), lk() their character, left(why), store: { get() -> object, set(object) }, ask: { get(), add(round) } where the questions in the item boxes come from (js/kartAsk.js; left out: the boxes open by themselves), over: the crossing that is on while this page is made (js/crossing.js) or nothing,
         sample: true for the sample student (tests can look inside: window.__kt), view() -> a promise of js/kartView.js or a stand-in (tests), manual: a test calls the pictures itself }
    left why: "" they left. Called once, when the page is already gone. close(): it goes without that. busy: they are in the middle of a race.
-   What is kept (o.store): { v: 1, pick, set, best: { harbor: { race, trial, lap, medal, ghost }, ..., [activity id]: number }, found: [panel ids], seen: [place ids], met: [activity ids], told: [hint ids], last: { road, against }, n: times opened }.
-   Nothing is sent anywhere from here, and no names are kept.
+   What is kept (o.store): { v: 1, pick, set, best: { harbor: { race, box (a race in which they used an item), trial, lap, medal, ghost }, ..., [activity id]: number }, found: [panel ids], seen: [place ids], met: [activity ids], told: [hint ids], last: { road, against }, n: times opened }.
+   Nothing is sent anywhere from here but the answers of an item box, which the Arcade saves with its own (js/kartAsk.js), and no names are kept.
 ========================================== */
 import { ROADS, LOOPS, PLACES, FAIR } from "./kartMap.js?v=1";
 import { BODIES, TINTS, HATS, WHEELS, FLAGS, TRAILS, fit } from "./kartGarage.js?v=1";
 import { makeHud, makeTouch, el, icon, clock, nth, score } from "./kartHud.js?v=1";
+import { ITEMS, OPENS } from "./kartItems.js?v=1";
+import { makeAsk } from "./kartAsk.js?v=1";
 import { VIEW, HULL, paintLand, drawRoads, loopPath, pin } from "./kartMiniMap.js?v=1";
 const NAME = "Kart Country", SET = { sound: true, music: true, shake: true, help: 0, auto: true, quality: null, near: false }, LAPS = 3, RIVALS = 5, SVG = "http://www.w3.org/2000/svg", clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 /** The three loops, in words. */
@@ -26,18 +28,18 @@ const COLOR = { navy: "Navy", amber: "Amber", coral: "Coral", green: "Green", sk
 const KIND = { jump: ["star", "Jump"], run: ["flag", "Ring run"], bend: ["turn", "Bend to slide round"], speed: ["play", "Speed sign"], drop: ["pin", "Delivery"], bowl: ["stamp", "Bowling"], ball: ["stamp", "Big ball"], start: ["flag", "Race"] };
 const TIPS = [[["Space"], "hops. Hold it in a bend to drift, let go for a boost."], [["R"], "puts you back on the road, any time."], [["Space"], "as you leave a ramp does a trick, and a trick is a boost."], [["Esc"], "pauses. The races, the garage and the map are there."], [["M"], "opens the map. Pick a place and drive from there."], [["C"], "moves the camera closer, or back again."]];
 const TIPS_TOUCH = ["Hold Drift in a bend, let go for a boost.", "Tap Drift as you leave a ramp: a trick, and a trick is a boost.", "The gas is always on. Slide your left thumb to steer.", "The button at the top right has the races, the garage and the map."];
-const KEYS = [[["←", "→"], "Steer"], [["↑"], "Go"], [["↓"], "Brake, then back up"], [["Space"], "Hop. Hold it in a bend to drift, let go for a boost. As you leave a ramp: a trick"], [["R"], "Back on the road"], [["Enter"], "Start what you're at"], [["C"], "Camera closer or back"], [["B"], "Look behind"], [["H"], "Horn"], [["M"], "Map"], [["F"], "Photo"], [["Esc"], "Pause"]];
+const KEYS = [[["←", "→"], "Steer"], [["↑"], "Go"], [["↓"], "Brake, then back up"], [["Space"], "Hop. Hold it in a bend to drift, let go for a boost. As you leave a ramp: a trick"], [["R"], "Back on the road"], [["Enter"], "Start what you're at"], [["C"], "Camera closer or back"], [["B"], "Look behind"], [["H"], "Horn"], [["M"], "Map"], [["F"], "Photo"], [["E"], "Use the item you have"], [["Esc"], "Pause"]];
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; }, box = (cls, ...kids) => { const e = el("div", cls); e.append(...kids.filter((q) => q != null)); return e; }, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const list = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === "string" && x.length < 40))] : []);
 
 /** What was kept, with anything odd put right: it may be old, or somebody else's idea of it. */
 export function tidy(q) {
-    const s = q && typeof q === "object" ? q : {}, best = {}, set = { ...SET }; if (s.best && typeof s.best === "object") for (const [k, v] of Object.entries(s.best)) { if (LOOPS.includes(k)) { if (v && typeof v === "object") { const r = (best[k] = {}); for (const n of ["race", "trial", "lap"]) if (v[n] > 0 && isFinite(v[n])) r[n] = +v[n]; if (MEDALS.includes(v.medal)) r.medal = v.medal; if (v.ghost && typeof v.ghost === "object") r.ghost = v.ghost; } } else if (k.length < 40 && typeof v === "number" && isFinite(v)) best[k] = v; }
+    const s = q && typeof q === "object" ? q : {}, best = {}, set = { ...SET }; if (s.best && typeof s.best === "object") for (const [k, v] of Object.entries(s.best)) { if (LOOPS.includes(k)) { if (v && typeof v === "object") { const r = (best[k] = {}); for (const n of ["race", "box", "trial", "lap"]) if (v[n] > 0 && isFinite(v[n])) r[n] = +v[n]; if (MEDALS.includes(v.medal)) r.medal = v.medal; if (v.ghost && typeof v.ghost === "object") r.ghost = v.ghost; } } else if (k.length < 40 && typeof v === "number" && isFinite(v)) best[k] = v; }
     if (s.set && typeof s.set === "object") { for (const k of ["sound", "music", "shake", "auto", "near"]) if (typeof s.set[k] === "boolean") set[k] = s.set[k]; set.help = s.set.help ? 1 : 0; set.quality = [0, 1, 2].includes(s.set.quality) ? s.set.quality : null; }
     const l = s.last && typeof s.last === "object" ? s.last : {}; return { v: 1, pick: fit(s.pick && typeof s.pick === "object" ? s.pick : {}), set, best, found: list(s.found), seen: list(s.seen).filter((x) => PLACES.some((p) => p.id === x)), met: list(s.met), told: list(s.told), last: { road: LOOPS.includes(l.road) ? l.road : "harbor", against: AGAINST.some(([a]) => a === l.against) ? l.against : "0" }, n: s.n > 0 ? Math.min(9999, Math.floor(s.n)) : 0 };
 }
 /** A race's result put into the bests: what got better. */
-export function keep(best, road, trial, r) { const b = (best[road] = best[road] || {}), k = trial ? "trial" : "race"; if (r.time > 0 && !(b[k] <= r.time)) { b[k] = r.time; if (r.ghost) b.ghost = r.ghost; } if (r.bestLap > 0 && !(b.lap <= r.bestLap)) b.lap = r.bestLap; if (MEDALS.includes(r.medal) && (!b.medal || MEDALS.indexOf(r.medal) < MEDALS.indexOf(b.medal))) b.medal = r.medal; return b; }
+export function keep(best, road, trial, r) { const b = (best[road] = best[road] || {}), k = trial ? "trial" : r.items ? "box" : "race"; if (r.time > 0 && !(b[k] <= r.time)) { b[k] = r.time; if (r.ghost) b.ghost = r.ghost; } if (r.items) return b; if (r.bestLap > 0 && !(b.lap <= r.bestLap)) b.lap = r.bestLap; if (MEDALS.includes(r.medal) && (!b.medal || MEDALS.indexOf(r.medal) < MEDALS.indexOf(b.medal))) b.medal = r.medal; return b; }
 
 export function makeKart(o) {
     const root = el("div", "kt"), stage = el("div", "kt-stage"), ui = el("div", "kt-ui"), bar = el("div", "kt-bar"), veil = el("div", "kt-veil"), desk = el("div", "kt-desk"), wait = el("div", "kt-wait"), live = el("p", "kt-sr"), less = matchMedia("(prefers-reduced-motion: reduce)"), ends = [], times = new Set();
@@ -49,7 +51,7 @@ export function makeKart(o) {
     const write = () => { never(saveT); saveT = 0; savedAt = performance.now(); if (o.store) try { o.store.set(S); } catch (e) { console.warn("Not kept:", e); } }, save = () => { if (!saveT) saveT = later(write, Math.max(300, 2000 - (performance.now() - savedAt))); };
     root.classList.toggle("calm", calm); on(less, "change", () => root.classList.toggle("calm", less.matches));
 
-    const trail = () => (TRAILS.find((q) => q.id === S.pick.trail) || TRAILS[0]).c, hud = makeHud({ calm, trail: trail(), told: S.told, done(id) { S.told.push(id); save(); }, go: () => go() }), pads = makeTouch({ calm, send: (v) => { if (V && driving) V.touch(v); } });
+    const trail = () => (TRAILS.find((q) => q.id === S.pick.trail) || TRAILS[0]).c, hud = makeHud({ calm, trail: trail(), told: S.told, done(id) { S.told.push(id); save(); }, go: () => go(), use: () => use() }), pads = makeTouch({ calm, send: (v) => { if (V && driving) V.touch(v); } });
     const tool = (cls, k, words, fn) => { const b = btn("kt-tool " + cls, null, fn); b.append(icon(k), el("span", null, words)); return b; }, bRace = tool("race", "flag", "Race", () => show("race")), bMenu = tool("menu", "menu", "Menu", () => show("menu")); bMenu.setAttribute("aria-label", "Pause and menu"); bRace.setAttribute("aria-label", "Pick a race"); bar.append(bRace, bMenu);
     ui.append(hud.root, pads.root, bar); root.append(stage, ui, veil, desk, wait, live);
 
@@ -58,7 +60,7 @@ export function makeKart(o) {
     /** Off to somewhere else: a race, or free drive. */
     function play(s) { spec = s; result = null; never(resultT); hide(true); hud.start(roam() ? "" : s.road); root.classList.toggle("racing", !roam()); V.pause(false); V.play(s); mode(); drive(); if (!roam()) { const n = ROADS[s.road].name; hud.say({ t: n, d: s.mode === "trial" ? LAPS + " laps against the clock" : LAPS + " laps, " + (s.rivals + 1) + " karts", p: 3, ms: 2600 }); tell(n + ". " + LAPS + " laps."); } else tell("Free drive."); }
     const mode = () => { const s = V.state(); M = s && s.mode; hud.mini.aim(roam() ? aim : null); };
-    const race = (road, against = S.last.against) => { S.last = { road, against }; save(); const b = (S.best[road] = S.best[road] || {}), trial = against === "trial"; play({ mode: trial ? "trial" : "race", road, laps: LAPS, level: trial ? 0 : +against, rivals: trial ? 0 : RIVALS, ghost: trial ? b.ghost || null : null, best: b }); }, wander = (at = "paddock", spot) => play({ mode: "roam", at, ...(spot ? { spot } : {}) });
+    const race = (road, against = S.last.against) => { if (against !== "trial") warm(); S.last = { road, against }; save(); const b = (S.best[road] = S.best[road] || {}), trial = against === "trial"; play({ mode: trial ? "trial" : "race", road, laps: LAPS, level: trial ? 0 : +against, rivals: trial ? 0 : RIVALS, ghost: trial ? b.ghost || null : null, best: b, boxes: trial ? "" : quizzed() ? "ask" : "open" }); }, wander = (at = "paddock", spot) => play({ mode: "roam", at, ...(spot ? { spot } : {}) });
     /** They pressed Enter, or tapped, at something: a race's arch opens its race, the rest the free drive starts by itself. */
     const loopAt = (q) => (q ? LOOPS.find((id) => q.road === id || q.id === id || q.id === "race-" + id || q.id === "start-" + id) || "" : "");
     function go() { if (!driving || !roam() || !H.near) return; const id = loopAt(H.near); if (id && H.near.kind !== "bend" && H.near.kind !== "speed") { show("race", id); return; } if (V.go) V.go(); else if (M && M.go) M.go(); stage.focus({ preventScroll: true }); }
@@ -68,7 +70,8 @@ export function makeKart(o) {
             if (e.t === "find") { if (!S.found.includes(e.id)) { S.found.push(e.id); save(); } } else if (e.t === "place-in") { if (S.seen.includes(e.id)) e.known = true; else { S.seen.push(e.id); save(); } } else if (e.t === "stamp" || e.t === "bank") save();   // the bests are changed in place by the free drive
             if (e.t === "near") meet(e.id); else if (e.t === "begin") { meet(e.id); if (loopAt(e)) show("race", loopAt(e)); } else if (e.t === "jump") { meet(e.id); if (e.record || !(S.best[e.id] >= e.far)) { S.best[e.id] = Math.round(e.far * 10) / 10; save(); } }
             else if (e.t === "end") { const r = e.result || {}; save(); if (e.kind !== "dash" && typeof r.score === "number" && (r.record || !own(S.best, e.id))) { S.best[e.id] = Math.round(r.score * 100) / 100; save(); } }
-            else if (e.t === "finish") { result = e.result || H.result || {}; keep(S.best, spec.road, spec.mode === "trial", result); write(); never(resultT); resultT = later(() => { if (driving) show("result"); }, calm ? 900 : 2400); }
+            else if (e.t === "finish") { result = e.result || H.result || {}; keep(S.best, spec.road, spec.mode === "trial", result); write(); if (asker) asker.hand(); never(resultT); resultT = later(() => { if (driving) show("result"); }, calm ? 900 : 2400); }
+            else if (e.t === "box" && e.how === "ask") opened(e); else if (e.t === "got" && e.me) tell(ITEMS[e.item].t + ". " + ITEMS[e.item].d + ".");
             else if (e.t === "final") tell("Final lap."); else if (e.t === "wrong" && e.on) tell("Wrong way.");
         }
         hud.hear(l.filter((e) => !e.known), H, performance.now());
@@ -76,17 +79,32 @@ export function makeKart(o) {
     }
     const meet = (id) => { if (id && !S.met.includes(id) && sites.some((q) => q.id === id)) { S.met.push(id); save(); } };
 
+    /* ---------- item boxes: a question, and the race waits for it (js/kartItems.js, js/kartAsk.js) ---------- */
+    let asker = null, asking = false, countT = 0; const quizzed = () => !!o.ask && !(asker && asker.state === "none"), warm = () => { if (!o.ask || dead) return; if (!asker) asker = makeAsk({ get: o.ask.get, add: o.ask.add, host: root }); asker.warm(); };
+    /** Through a box: the race holds still. A moment to see it open, then the question. */
+    function opened(e) {
+        asking = true; driving = false; never(countT); pads.on(false); later(() => {
+            if (!V || !asking) return; if (!asker || asker.state !== "on") { asking = false; hud.say({ t: "This box is open", d: "Your questions are still loading", p: 5, ms: 2400, key: "ask", mark: "box" }); V.answer(true); drive(); countIn(); return; }   // not their fault: it opens
+            V.pause(true); ui.inert = stage.inert = true; tell("Item box. " + ITEMS[e.item].t + ". Answer the question."); asker.open({ id: e.item, t: ITEMS[e.item].t }, (ok) => {
+                if (dead || !V) return; asking = false; ui.inert = stage.inert = false; V.pause(false); V.answer(ok); if (ok === false) hud.say({ t: "Race on", d: "You'll see that one again soon", p: 4, ms: 2200, key: "item" }); drive(); if (document.hidden) show("menu"); else countIn();
+            });
+        }, calm ? 200 : 420);
+    }
+    /** 3, 2, 1, on with it: time to find the keys again. A menu opened meanwhile starts it over. */
+    function countIn(n = 3) { never(countT); if (!V || !driving || !M || !M.halt) return; const e = { t: "count", n, soft: true }; hud.hear([e], H, performance.now()); V.cue(e); if (n > 0) countT = later(() => countIn(n - 1), 520); else V.go(); }
+    function use() { if (!driving || !V || roam() || !H.item || (M && M.halt)) return; if (!V.use()) hud.say({ t: "Nobody ahead to hook on to", d: "It's still yours", p: 3, ms: 1700, key: "item", mark: H.item.id }); }
+
     /* ---------- one screen at a time ---------- */
     const SCREENS = { menu, race: races, garage, map, card, settings, keys, result: results, photo };
     /** Opens a screen over the driving, or over the screen it came from. Everything but the garage, a photo and the results stops the clock. */
     function show(name, arg) {
-        if (dead || !V) return; const was = screen; if (was === name && name !== "race") return; if (was) leaveScreen(); from = was && was !== name && was !== "photo" ? was : ""; if (name === "menu" || name === "result") from = ""; screen = name; driving = false; pads.on(false); root.classList.remove("drive"); root.dataset.screen = name;
+        if (dead || !V || asking) return; const was = screen; if (was === name && name !== "race") return; if (name === "race") warm(); never(countT); if (was) leaveScreen(); from = was && was !== name && was !== "photo" ? was : ""; if (name === "menu" || name === "result") from = ""; screen = name; driving = false; pads.on(false); root.classList.remove("drive"); root.dataset.screen = name;
         const turns = name === "garage" || name === "photo"; since = performance.now(); if (!turns) V.pause(name !== "result", name === "result"); const s = SCREENS[name](arg); shut = s.shut || null; sheet = s.e; sheet.classList.add("kt-sheet"); sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); if (!sheet.hasAttribute("aria-label")) sheet.setAttribute("aria-labelledby", "kt-title"); desk.replaceChildren(sheet); root.classList.toggle("still", !turns && name !== "result"); ui.inert = true; stage.inert = !turns;
         if (turns) { V.pause(false); if (name === "garage") V.garage(true, wide() ? -(sheet.offsetWidth / root.clientHeight) * 102 : 0); else V.photo(true); } (s.first || sheet.querySelector(".kt-go") || sheet.querySelector("button")).focus({ preventScroll: true }); if (s.after) s.after();
     }
     function leaveScreen() { const f = shut, n = screen; shut = null; if (f) f(); if (n === "garage") V.garage(false); else if (n === "photo") V.photo(false); sheet = null; screen = ""; }
     /** Takes the screen away. quiet: something else goes on, not this drive. */
-    function hide(quiet) { if (!screen) return; leaveScreen(); from = ""; desk.replaceChildren(); root.classList.remove("still"); delete root.dataset.screen; ui.inert = stage.inert = false; if (quiet) return; if (result && !roam()) { show("result"); return; } V.pause(false); drive(); }   // the race is over: there is nothing to drive on to
+    function hide(quiet) { if (!screen) return; leaveScreen(); from = ""; desk.replaceChildren(); root.classList.remove("still"); delete root.dataset.screen; ui.inert = stage.inert = false; if (quiet) return; if (result && !roam()) { show("result"); return; } V.pause(false); drive(); countIn(); }   // the race is over: there is nothing to drive on to
     /** Esc, and every Back and Close: one step out. After a race there is nothing to go back to, so that is free drive. */
     function back() { if (!screen) return; if (screen === "result") { wander("paddock"); return; } if (from) { const f = from; from = ""; show(f); return; } hide(); }
     const wide = () => root.clientWidth > root.clientHeight * 1.05;
@@ -108,8 +126,9 @@ export function makeKart(o) {
     const medal = (m, words) => { const s = el("span", "kt-medal " + m); s.append(icon("medal")); if (words) s.append(el("span", null, MEDAL[m])); else { s.setAttribute("role", "img"); s.setAttribute("aria-label", MEDAL[m]); } return s; };
     function races(first) {
         const e = el("section", "kt-races"), cards = el("div", "kt-cards"); let who = S.last.against, focus = null;
-        const fill = () => { cards.replaceChildren(...LOOPS.map((id) => { const r = ROADS[id], b = btn("kt-card", null, () => race(id, who)), q = S.best[id] || {}, t = who === "trial" ? q.trial : q.race, [hard, words] = LOOP[id]; const goes = el("span", "kt-start", who === "trial" ? "Drive" : "Race"); goes.append(icon("play")); b.dataset.road = id; b.append(shape(id), box("kt-cw", box("kt-ct", el("b", null, r.name), q.medal ? medal(q.medal) : null), el("p", null, words), box("kt-facts", el("span", null, hard), el("span", null, Math.round(r.len / 62) + " m"), el("span", null, r.kind === "dirt" ? "Dirt" : "Paved")), box("kt-best", el("span", null, t ? "Best " + clock(t) : who === "trial" ? "No time yet" : "Not raced yet"), q.lap ? el("span", null, "Lap " + clock(q.lap)) : null)), goes); if (id === (first && LOOPS.includes(first) ? first : S.last.road)) focus = b; return b; })); };
-        fill(); const w = choice("Who you race", AGAINST.map(([v, t]) => [v, t]), who, (v) => { who = v; S.last.against = v; save(); const at = document.activeElement; fill(); if (at) at.focus(); }, "who"); e.append(head("Pick a race"), box("kt-row", el("h3", null, "Against"), w), cards); return { e, first: focus };
+        const fill = () => { cards.replaceChildren(...LOOPS.map((id) => { const r = ROADS[id], b = btn("kt-card", null, () => race(id, who)), q = S.best[id] || {}, t = who === "trial" ? q.trial : q.race, [hard, words] = LOOP[id]; const goes = el("span", "kt-start", who === "trial" ? "Drive" : "Race"); goes.append(icon("play")); b.dataset.road = id; b.append(shape(id), box("kt-cw", box("kt-ct", el("b", null, r.name), q.medal ? medal(q.medal) : null), el("p", null, words), box("kt-facts", el("span", null, hard), el("span", null, Math.round(r.len / 62) + " m"), el("span", null, r.kind === "dirt" ? "Dirt" : "Paved")), box("kt-best", el("span", null, t ? "Best " + clock(t) : who === "trial" ? "No time yet" : "Not raced yet"), q.lap ? el("span", null, "Lap " + clock(q.lap)) : null, q.box && who !== "trial" ? el("span", null, "With items " + clock(q.box)) : null)), goes); if (id === (first && LOOPS.includes(first) ? first : S.last.road)) focus = b; return b; })); };
+        const about = el("p", "kt-small kt-about"), words = () => { about.textContent = who === "trial" ? "No item boxes here: just you and the clock." : (quizzed() && !(o.ask.get().state === "none") ? "A right answer opens an item box. " : "No questions for your class yet, so item boxes open by themselves. ") + AGAINST[+who][1] + " open " + OPENS[+who] + " a race" + ", you can open " + LAPS + ". Medals need a race without items."; };
+        fill(); words(); const w = choice("Who you race", AGAINST.map(([v, t]) => [v, t]), who, (v) => { who = v; S.last.against = v; save(); const at = document.activeElement; fill(); if (at) at.focus(); words(); }, "who"); e.append(head("Pick a race"), box("kt-row", el("h3", null, "Against"), w), about, cards); return { e, first: focus };
     }
 
     /* ---------- the garage: the kart is right there, so every pick shows at once ---------- */
@@ -168,14 +187,14 @@ export function makeKart(o) {
     /* ---------- after a race ---------- */
     function results() {
         const r = result || {}, b = S.best[spec.road] || {}, trial = spec.mode === "trial", e = el("section", "kt-result kt-side"), h = el("h2"), next = LOOPS[(LOOPS.indexOf(spec.road) + 1) % 3]; h.id = "kt-title"; if (!trial && r.place) h.append(el("b", null, String(r.place)), el("sup", null, nth(r.place)), el("span", null, "of " + (H.of || RIVALS + 1))); else h.append(el("b", "t", clock(r.time)));
-        const row = (t, v, star) => { const q = box("kt-fact", el("span", null, t), el("b", null, v)); if (star) q.append(icon("star")); return q; }, facts = box("kt-factl", trial ? null : row("Time", clock(r.time), !(b.race < r.time)), row("Best lap", clock(r.bestLap), !(b.lap < r.bestLap)), ...(trial && Array.isArray(r.laps) ? r.laps.map((v, i) => row("Lap " + (i + 1), clock(v))) : []));
+        const row = (t, v, star) => { const q = box("kt-fact", el("span", null, t), el("b", null, v)); if (star) q.append(icon("star")); return q; }, facts = box("kt-factl", trial ? null : row("Time", clock(r.time), !((r.items ? b.box : b.race) < r.time)), row("Best lap", clock(r.bestLap), !r.items && !(b.lap < r.bestLap)), r.items ? row("Items used", String(r.items)) : null, ...(trial && Array.isArray(r.laps) ? r.laps.map((v, i) => row("Lap " + (i + 1), clock(v))) : []));
         const ahead = nextWords(r.next, b, trial), a = btn("kt-go", null, () => again()), n = btn("kt-btn", null, () => race(next, S.last.against)), f = btn("kt-btn", null, () => wander("paddock")); a.append(icon("again"), el("span", null, "Again")); n.append(el("span", null, "Next: " + ROADS[next].name)); f.append(el("span", null, "Free drive"));
         const order = !trial && H.order && H.order.length > 1 ? el("ol", "kt-order") : null; if (order) H.order.forEach((q, i) => { const li = el("li", q.me ? "me" : ""), c = el("i"); c.style.setProperty("--c", HULL[q.tint] || "#fff"); li.append(el("b", null, String(i + 1)), c, el("span", null, q.me ? o.nm || "You" : q.name), el("em", null, q.gap ? "+" + q.gap.toFixed(1) : "")); order.append(li); });
         e.append(box("kt-title", el("p", null, ROADS[spec.road].name + (trial ? ", time trial" : "")), h), r.medal && MEDAL[r.medal] ? medal(r.medal, true) : null, facts, ahead ? el("p", "kt-ahead", ahead) : "", order || "", box("kt-acts", a, n, f)); tell((trial || !r.place ? "Finished in " : "You finished " + r.place + nth(r.place) + ", in ") + clock(r.time) + "."); return { e, first: a };
     }
     const again = () => { hide(true); result = null; hud.start(spec.road); if (spec.mode === "trial" && S.best[spec.road] && S.best[spec.road].ghost !== spec.ghost) { race(spec.road, "trial"); return; } V.pause(false); V.again(); mode(); drive(); };
     /** What is just ahead of them to beat, in words: what the race says, or their own best. */
-    function nextWords(n, b, trial) { if (typeof n === "string") return n; if (n && typeof n === "object") { const w = n.t || n.words; if (w) return w; if (n.name && n.gap != null) return n.name + " was " + n.gap.toFixed(2) + " s ahead."; if (n.medal && n.time) return MEDAL[n.medal] + ": " + clock(n.time) + "."; } const k = trial ? b.trial : b.race; return result && k && result.time > k + 0.005 ? "Your best is " + clock(k) + "." : ""; }
+    function nextWords(n, b, trial) { if (typeof n === "string") return n; if (n && typeof n === "object") { const w = n.t || n.words; if (w) return w; if (n.name && n.gap != null) return n.name + " was " + n.gap.toFixed(2) + " s ahead."; if (n.medal && n.time) return MEDAL[n.medal] + ": " + clock(n.time) + "."; } const k = trial ? b.trial : result && result.items ? b.box : b.race; return result && k && result.time > k + 0.005 ? "Your best is " + clock(k) + "." : ""; }
 
     /* ---------- a photo ---------- */
     function photo() {
@@ -204,7 +223,7 @@ export function makeKart(o) {
         if (k === "Tab") { const l = [...sheet.querySelectorAll("button:not(:disabled)")].filter((b) => b.offsetWidth), i = l.indexOf(document.activeElement); if (!l.length) return; if (e.shiftKey ? i <= 0 : i === l.length - 1 || i < 0) { e.preventDefault(); l[e.shiftKey ? l.length - 1 : 0].focus(); } }
     });
     /** What js/kartKeys.js can't do by itself. */
-    const KEY = { pause: () => show("menu"), map: () => show(roam() ? "map" : "menu"), photo: () => show("photo"), go };
+    const KEY = { pause: () => show("menu"), map: () => show(roam() ? "map" : "menu"), photo: () => show("photo"), go, use };
     /** Fingers or keys: the buttons on the picture come with the first touch and go with the first key. */
     function hands(yes) { if (yes === touch) return; touch = yes; root.classList.toggle("touch", yes); hud.touch(yes); if (driving) pads.on(yes); hud.size(); }
     on(root, "pointerdown", (e) => { if (!woke && V && V.unlock) { woke = true; V.unlock(); } if (e.pointerType === "touch") hands(true); }, { capture: true, passive: true });
@@ -242,13 +261,13 @@ export function makeKart(o) {
     /** The 3D can't run, or stopped: what happened, and two ways on. Never a dead end. */
     const WHY = { none: ["This computer can't draw it", "Kart Country is in 3D, and the browser on this computer can't show that.", "Try anyway"], net: ["It didn't load", "Check the wifi and try again.", "Try again"], open: ["It didn't open", "Something went wrong while the land was being made. A second try often works.", "Try again"], lost: ["The picture stopped", "The computer needed its graphics for something else. What you did is kept.", "Drive on"], slow: ["It runs slowly here", "This computer is having a hard time with the 3D. Closing other tabs helps. What you did is kept.", "Drive on anyway"] };
     function stopped(why) {
-        opening++; waited(); V = M = null; stopIt = null; driving = false; shut && shut(); shut = null; screen = from = ""; sheet = null; desk.replaceChildren(); root.classList.remove("drive", "still", "ready", "racing"); delete root.dataset.screen; ui.inert = stage.inert = false; pads.on(false); ashore(); if (why === "lost" && lostN++ < 1) { open(); return; }
+        opening++; waited(); V = M = null; stopIt = null; driving = asking = false; if (asker) asker.away(); shut && shut(); shut = null; screen = from = ""; sheet = null; desk.replaceChildren(); root.classList.remove("drive", "still", "ready", "racing"); delete root.dataset.screen; ui.inert = stage.inert = false; pads.on(false); ashore(); if (why === "lost" && lostN++ < 1) { open(); return; }
         const [t, d, b] = WHY[why] || WHY.open, h = el("h1", null, t), a = btn("kt-go", null, () => { if (why === "slow") plainest = true; open(); }), x = btn("kt-btn", "Back to the fair", () => leave()); a.append(icon("again"), el("span", null, b)); const c = box("kt-stop", h, el("p", null, d), box("kt-acts", a, x)); c.setAttribute("role", "alert"); wait.className = "kt-wait"; wait.replaceChildren(c); wait.hidden = false; a.focus({ preventScroll: true });
     }
     function leave() { if (dead) return; off(); if (o.left) o.left(""); }
-    function off() { write(); dead = true; opening++; ashore(); waited(); times.forEach(clearTimeout); times.clear(); ends.forEach((f) => f()); ends.length = 0; hud.end(); if (shut) shut(); if (V) { V.end(); V = null; } else if (stopIt) stopIt(); if (window.__kt) delete window.__kt; root.remove(); document.body.classList.remove("kt-on"); }
+    function off() { write(); dead = true; opening++; ashore(); waited(); times.forEach(clearTimeout); times.clear(); ends.forEach((f) => f()); ends.length = 0; if (asker) asker.end(); hud.end(); if (shut) shut(); if (V) { V.end(); V = null; } else if (stopIt) stopIt(); if (window.__kt) delete window.__kt; root.remove(); document.body.classList.remove("kt-on"); }
 
     document.body.classList.add("kt-on"); document.body.append(root); hands(matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches); open();
     return { close() { if (!dead) off(); }, /** In the middle of a race: whoever wants them out waits a little, but not for a paused one, and never more than two and a half minutes. */
-        get busy() { if (dead || !V || roam() || screen || !(H.phase === "go" || H.phase === "count")) { ask0 = 0; return false; } const now = performance.now(); if (!ask0 || now - ask1 > 6000) ask0 = now; ask1 = now; return now - ask0 < 150000; }, root };
+        get busy() { if (dead || !V || roam() || (screen && !asking) || !(H.phase === "go" || H.phase === "count")) { ask0 = 0; return false; } const now = performance.now(); if (!ask0 || now - ask1 > 6000) ask0 = now; ask1 = now; return now - ask0 < 150000; }, root };
 }
