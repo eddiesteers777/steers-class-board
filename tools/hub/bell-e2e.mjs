@@ -2,7 +2,7 @@
 // node tools/hub/bell-e2e.mjs
 import assert from "node:assert/strict"; import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
-import { makeHub } from "../../functions-hub/hub.js"; import { fakeStore, UID, seed, T } from "./fixture.mjs"; import { plain, door, answer } from "./doors.mjs";
+import { makeHub } from "../../functions-hub/hub.js"; import { townStore as fakeStore, UID, seed, T } from "./fixture.mjs"; import { plain, door, answer } from "./doors.mjs";
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.."); let n = 0; const ok = (name) => { n++; console.log("ok " + n + " - " + name); };
 const NOW = Date.now(), docs = JSON.parse(JSON.stringify(seed), (k, x) => (typeof x === "number" && Math.abs(x - T) < 90 * 864e5 ? NOW + (x - T) : x)), local = (d) => { const t = new Date(NOW + d * 864e5); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); }, back = (new Date(NOW).getDay() + 6) % 7, mon = local(-(back > 4 ? back - 7 : back));
 const d = (agendaLine) => ({ title: agendaLine, agendaLine, agenda: ["Bell ringer", "Notes"], reminders: [] }), week = { id: "w1", monday: mon, classes: { "8th": { weekLT: "I can find slope.", days: [d("Slope from a graph"), d("Slope from a table"), d("Review"), d("Slope quiz"), d("Fix it Friday")] } } };

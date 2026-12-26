@@ -31,6 +31,8 @@ export function fakeStore(seed) {
     };
 }
 export const UID = "teacherUid123456";
+/** Dec 26 (QUEUE 400): the same, with every period in the whole town (the Remote's Whole town), as every class was before a class could be anywhere else. For the browser tests of the lobby, the hall and the town. */
+export const townStore = (seed) => { const k = "hubTeach/" + UID, t = seed[k] || {}; return fakeStore(Object.assign({}, seed, { [k]: Object.assign({}, t, { area: Object.assign(Object.fromEntries(["1st", "2nd", "4th", "5th", "6th"].map((p) => [p, "all"])), t.area) }) })); };
 const roster = { periods: { "1st": ["Ava Robinson", "Ben Lee", "Cara Diaz"], "5th": ["Dan Moss", "Eve Hall"] } };
 const practice = { owner: UID, kind: "asg", title: "Slope practice", type: "practice", status: "open", due: T + 864e5, due0: T + 864e5, names: { "1st": ["Ava R.", "Ben L.", "Cara D."] }, opts: { need: 2, tries: 2 }, skills: [{ need: 2, pool: [{ q: "1" }, { q: "2" }] }] };
 const test = { owner: UID, kind: "asg", title: "Unit 3 test", type: "test", status: "open", due: T + 2 * 864e5, names: { "1st": ["Ava R.", "Ben L.", "Cara D."], "5th": ["Dan M.", "Eve H."] }, opts: {}, skills: [{ w: 1 }, { w: 1 }, { w: 1, bx: 1 }] };

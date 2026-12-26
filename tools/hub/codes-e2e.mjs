@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { makeHub } from "../../functions-hub/hub.js";
-import { fakeStore, UID, seed } from "./fixture.mjs";
+import { townStore as fakeStore, UID, seed } from "./fixture.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");

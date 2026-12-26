@@ -59,8 +59,8 @@ async function tick(now) {
     clearTimeout(timer); if (!seen() || !per()) return; const p = per(), d = D.get(p) || {}, age = Date.now() - (d.at || 0); if (now || age > 8e3) await load(p); clearTimeout(timer); if (seen()) timer = setTimeout(tick, EVERY);
 }
 async function load(p) {
-    const d = D.get(p) || {}; D.set(p, d); if (d.busy || d.loading) return; d.loading = true; const who = !(Date.now() - (d.who || 0) < WHO), my = ++tries;
-    try { const r = await hub({ op: "tHub", per: p, cls: clsOf(p), date: api.today(), who }); if (!d.busy) { d.r = r; d.err = ""; d.at = Date.now(); if (who) { d.kids = r.kids || null; d.who = Date.now(); } } } catch (e) { d.at = Date.now(); if (!d.r) d.err = words(e); if (my) console.warn("Student hub card:", e && e.code); }
+    const d = D.get(p) || {}; D.set(p, d); if (d.busy || d.loading) return; d.loading = true; const who = !(Date.now() - (d.who || 0) < WHO), my = ++tries, sv = d.sv || 0;   // sv: how many saves there have been. What was asked before one is out of date once it is saved
+    try { const r = await hub({ op: "tHub", per: p, cls: clsOf(p), date: api.today(), who }); if (!d.busy && (d.sv || 0) === sv) { d.r = r; d.err = ""; d.at = Date.now(); if (who) { d.kids = r.kids || null; d.who = Date.now(); } } } catch (e) { d.at = Date.now(); if (!d.r) d.err = words(e); if (my) console.warn("Student hub card:", e && e.code); }
     d.loading = false; draw();
 }
 /** The bell ringer students start themselves (functions-hub/bell.js): the switch, who is done, how each problem went, Time's up. */
@@ -105,7 +105,7 @@ function walkEl(head, B, p, r, d) {
 }
 /** Save, and show it straight away; put it back if it didn't go through. */
 async function save(p, data, guess) {
-    const d = D.get(p); if (!d || !d.r || d.busy) return; const was = d.r; d.busy = true; d.err = ""; d.r = Object.assign({}, was, guess); draw();
+    const d = D.get(p); if (!d || !d.r || d.busy) return; const was = d.r; d.sv = (d.sv || 0) + 1; d.busy = true; d.err = ""; d.r = Object.assign({}, was, guess); draw();
     try { const r = await hub(Object.assign({ per: p }, data)); if (r.d) d.r = Object.assign({}, d.r, { d: r.d, all: r.all, ...(typeof r.ar === "string" && { ar: r.ar }) }); if (data.op === "tBell") d.r = Object.assign({}, d.r, { bl: Object.assign({}, d.r.bl, { on: r.on, x: r.x }) }); if (data.op === "tBring") d.brought = Date.now(); } catch (e) { d.r = was; d.err = "That didn't save. " + words(e); }
     d.busy = false; d.at = Date.now(); draw();
 }
@@ -128,7 +128,7 @@ function draw() {
         const on = openTo(r.d, k), off = (k === "pk" || k === "fr") && !r.d.arc, row = el("div", "shrow"), ic = document.createElementNS("http://www.w3.org/2000/svg", "svg"), w = el("span"), sw = B("cdSw", null, "d" + k, () => save(p, { op: "tDoors", [k]: !on }, { d: Object.assign({}, r.d, { [k]: !on }), all: false }));
         ic.setAttribute("viewBox", "0 0 24 24"); ic.setAttribute("aria-hidden", "true"); ic.innerHTML = ICON[k]; row.style.setProperty("--c", c); w.appendChild(el("b", null, t)); w.appendChild(el("small", null, on ? "Open" : off && r.d[k] ? "Closed with the Arcade" : "Closed")); sw.appendChild(el("i")); sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(on)); sw.setAttribute("aria-label", t + " for " + p + " period"); sw.disabled = !!d.busy || off; row.append(ic, w, sw); body.appendChild(row);
     }
-    if (lock) open = 1; const all = B("shbtn", !open ? "Open the doors again" : ar === "all" ? "Everyone to the lobby" : "Only My work", "all", () => save(p, { op: "tDoors", all: !open }, open ? { d: Object.fromEntries(Object.keys(r.d).map((k) => [k, false])), all: true, ...(typeof r.ar === "string" && { ar: "" }) } : {})); all.disabled = !!d.busy; body.appendChild(all);
+    if (lock) open = 1; const all = B("shbtn", !open ? "Open the doors again" : ar === "all" ? "Everyone to the lobby" : "Only My work", "all", () => save(p, { op: "tDoors", all: !open }, open ? { d: Object.fromEntries(Object.keys(r.d).map((k) => [k, false])), all: true, ...(typeof r.ar === "string" && ar !== "all" && { ar: "" }) } : {})); all.disabled = !!d.busy; body.appendChild(all);
     body.appendChild(el("p", "shp", lock ? "Only My work takes everyone out to the hub page, until you open it again. What they finished is kept." : ar !== "all" ? (open ? "Closing a door sends anyone behind it back to the hub page within about half a minute. Only My work closes them all. What they finished is kept." : "Students are on the hub page with the week, My work and the Join button.") : open ? "Closing a door sends anyone behind it back to the lobby within about half a minute, or out of the park" + (ds.length > usual.length ? " or the fair" : "") + " and back to the town. What they finished is kept." + (ds.length > usual.length ? " The fair island stays closed until you open it. Students ride there on the zip line in town." : "") : "Students are in the lobby with the week's board, My work and the Join button."));
     bellEl(head, B, p, r, d);
     gameEl(head, p, r);

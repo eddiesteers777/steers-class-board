@@ -53,7 +53,7 @@ const put = (teach, per, on) => { const out = Object.assign({}, teach || {}); DO
 /** Change some of the doors. Changing one by hand forgets what "Everyone to the lobby" had put away. */
 export function setDoors(teach, per, on) { const out = put(teach, per, on), was = Object.assign({}, out.doorWas); delete was[per]; out.doorWas = was; return out; }
 /** Everyone to the lobby: all of them closed, and how they were is kept for openAgain. */
-export function shutAll(teach, per) { const now = doorsOf(teach, per), out = put(teach, per, SHUT), was = Object.assign({}, out.doorWas); const a = areaOf(teach, per); if (DOORS.some((k) => now[k]) || a) was[per] = Object.assign(now, a && { ar: a }); out.doorWas = was; if (a) { out.area = Object.assign({}, out.area); delete out.area[per]; } return out; }
+export function shutAll(teach, per) { const now = doorsOf(teach, per), out = put(teach, per, SHUT), was = Object.assign({}, out.doorWas); const a = areaOf(teach, per); if (!calledIn(teach, per) && (DOORS.some((k) => now[k]) || a)) was[per] = Object.assign(now, a && { ar: a }); out.doorWas = was; if (a && a !== "all") { out.area = Object.assign({}, out.area); delete out.area[per]; } return out; }   // a class with the whole town stays in its lobby, with the doors shut
 /** Open the doors again: as they were before; when nothing was kept, the way they start. A door that starts closed opens only if it was open, or still is. */
 export function openAgain(teach, per) { const q = teach && teach.doorWas && teach.doorWas[per], was = q && typeof q === "object" ? q : {}, now = doorsOf(teach, per); const out = setDoors(teach, per, Object.fromEntries(DOORS.map((k) => [k, starts(k) ? was[k] !== false : was[k] === true || now[k]]))); if (AREAS.includes(was.ar)) out.area = Object.assign({}, out.area, { [per]: was.ar }); return out; }
 /* ---------- the 3D world, by class (Dec 26) ---------- */
@@ -71,7 +71,7 @@ export const doorsFor = (teach, per) => (ONLY.includes(areaOf(teach, per)) ? rea
 /** Is there anything to play in at all: the Arcade's page, or the one area they have? */
 export const plays = (r) => r.arc || r.pk || r.fr;
 /** Is everything closed because the teacher called everyone to the lobby? */
-export const calledIn = (teach, per) => !!(teach && teach.doorWas && teach.doorWas[per]) && !areaOf(teach, per) && DOORS.every((k) => k === "pk" || !doorsOf(teach, per)[k]);   // the park goes with the Arcade
+export const calledIn = (teach, per) => !!(teach && teach.doorWas && teach.doorWas[per]) && ["", "all"].includes(areaOf(teach, per)) && DOORS.every((k) => k === "pk" || !doorsOf(teach, per)[k]);   // the park goes with the Arcade
 /** "Bring the class in" lasts this long: a Chromebook opened later isn't carried off by an old tap. */
 export const BRING_MS = 3 * 60e3;
 export function bringOf(teach, per, t) { const b = teach && teach.bring && teach.bring[per]; return b && typeof b === "object" && typeof b.k === "string" && t - (+b.at || 0) < BRING_MS ? { k: b.k, at: +b.at } : null; }

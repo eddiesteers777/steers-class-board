@@ -562,7 +562,7 @@ const lobbyCtx = {
     /** The door they come in by (from the town), said once: the room starts there and turns to the week. */
     get from() { const f = S.lobFrom || ""; S.lobFrom = ""; return f; },
     pick: (id) => goDoor(id), go: (id) => goPlace(id), start: (g) => startGame(g), play: (g) => playGw(g), join: () => (S.lv && GO_WORDS[S.lv.k] ? goLive() : bellNow() ? openBell() : goLive()),
-    async seen(h) { S.seen = h; setTimeout(() => celebrate("While you were away"), 1600); if (DEMO) return; const sv = saved.get(); if (sv) for (let i = 0; i < 3; i++) { try { await call({ op: "seen", s: sv.s, h }); return; } catch (e) { if (e.code !== "net") return; await new Promise((ok) => setTimeout(ok, 4e3)); } } },
+    async seen(h) { S.seen = h; if (only()) setTimeout(toPlace, 1700); setTimeout(() => celebrate("While you were away"), 1600); if (DEMO) return; const sv = saved.get(); if (sv) for (let i = 0; i < 3; i++) { try { await call({ op: "seen", s: sv.s, h }); return; } catch (e) { if (e.code !== "net") return; await new Promise((ok) => setTimeout(ok, 4e3)); } } },
     out: PREVIEW ? null : () => signOut(),
 };
 /* ---------- game work (Dec 25, QUEUE 391; js/gameWork.js): a standard their teacher gave the class and the games that count for it. S.gw: what they have (the class's, or their own when their teacher gave a few students something else), S.gv: the word that changes with it, S.me.gw: this student's count ---------- */
@@ -616,7 +616,7 @@ function gwNews() {
 const bellNow = () => !!(S.bl && S.bl.done < S.bl.n && extrasOpen());
 const bellWords = () => (S.bl && S.bl.n && S.bl.done >= S.bl.n ? { bell: S.bl.of ? "Bell ringer done: " + S.bl.first + " of " + S.bl.of + " right the first time" : "Bell ringer done" } : {});
 async function openBell() {
-    if (S.bell || S.lobGo) return; const L = S.lob, nm = S.nm; if (!L && S.arcade) S.arcade.leave(); S.lobGo = true; S.lob = null; S.view = "bell"; const bye = L ? L.leaving("Opening the bell ringer") : () => {}; if (!L) draw();   // Dec 26: from the one place a class has too let m = null;
+    if (S.bell || S.lobGo) return; const L = S.lob, nm = S.nm; if (!L && S.arcade) S.arcade.leave(); S.lobGo = true; S.lob = null; S.view = "bell"; const bye = L ? L.leaving("Opening the bell ringer") : () => {}; if (!L) draw(); let m = null;   // Dec 26: from the one place a class has too
     try { [m] = await Promise.all([import("./bellPage.js?v=1"), new Promise((ok) => { if (document.querySelector("link[data-bell]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/bell.css?v=1"; l.dataset.bell = "1"; l.onload = l.onerror = () => ok(); document.head.append(l); })]); } catch (e) { m = null; }
     S.lobGo = false; if (S.step !== "home" || S.nm !== nm || S.view !== "bell") { bye(); return; } if (!m) { bye(); toLobby("The bell ringer didn't open", "Check the wifi and try again."); return; }
     const ask = async (d) => { if (DEMO) return (await import("./hubDemo.js?v=11")).demoBell(d); const sv = saved.get(); if (!sv) throw { message: "Sign in again." }; return call(Object.assign({ s: sv.s, date: localDay() }, d)); };
