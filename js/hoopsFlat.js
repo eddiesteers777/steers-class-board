@@ -1,12 +1,12 @@
 /* ==========================================
    Anchor Board — Harbor Hoops without the graphics chip (Dec 26 2026, after Eddie's laptop said "The picture stopped"): the same game, players and camera, drawn with plain 2D lines and shapes, so it plays
-   where a browser has no 3D, has it turned off, or takes it away in the middle of a game. js/hoopsPlay.js picks between this and js/hoopsScene.js; both answer to the same calls, and this one is ready at once.
+   where a browser has no 3D, has it turned off, or takes it away in the middle of a game. Since the light view (js/hoopsSoft.js) this is the last resort only: when that one's pictures can't be had, or a computer is too slow for it. All three answer to the same calls.
 
    openFlat(canvas, { calm, home, away, w, h }) -> S     S.kind "flat", and the rest as in js/hoopsScene.js: cast, draw, size, project, follow, keep, hit, cut, dir, arena { screen, ribbon, net, board }, end
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
-import { COURT as C } from "./hoopsCourt.js?v=1";
-import { makeLens } from "./hoopsCam.js?v=1";
+import { COURT as C } from "./hoopsCourt.js?v=2";
+import { makeLens } from "./hoopsCam.js?v=2";
 import { skeleton } from "./hoopsMoves.js?v=1";
 const NEAR = 14, HX = 660, HZ = 1030, TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 const mixed = (h, k, to = 0) => { const n = parseInt(h.slice(1), 16); return "rgb(" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (to - v) * k)).join() + ")"; };

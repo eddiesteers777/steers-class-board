@@ -1,9 +1,9 @@
 /* ==========================================
-   Anchor Board — where Harbor Hoops is seen from (Dec 26 2026). Numbers only, so the stadium (js/hoopsScene.js) and the simple view (js/hoopsFlat.js) look from the same place, and one can take over from the
+   Anchor Board — where Harbor Hoops is seen from (Dec 26 2026). Numbers only, so the stadium (js/hoopsScene.js) the light view (js/hoopsSoft.js) and the plain one (js/hoopsFlat.js) look from the same place, and one can take over from the
    other in the middle of a play.
    makeLens({ calm }) -> { aim(G, dt, view, W, H) -> { eye, at, fov }, hit(n) a shake, cut() go there at once, copy(lens) start where another one is, dir }     view: see js/hoopsScene.js
 ========================================== */
-import { COURT } from "./hoopsCourt.js?v=1";
+import { COURT } from "./hoopsCourt.js?v=2";
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 export function makeLens({ calm = false } = {}) {
     const at = { x: 0, y: 70, z: 0 }, eye = { x: 0, y: 300, z: 700 }; let dir = 0, first = true, shake = 0, fov = 42;
