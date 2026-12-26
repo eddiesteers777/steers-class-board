@@ -14,7 +14,7 @@ import * as T from "./vendor/three.min.js?v=3";
 import { makeArena } from "./hoopsArena.js?v=2";
 import { makeTeam } from "./hoopsBody.js?v=1";
 import { COURT } from "./hoopsCourt.js?v=2";
-import { makeLens } from "./hoopsCam.js?v=1";
+import { makeLens } from "./hoopsCam.js?v=2";
 import { makePace, skin } from "./hoopsKit.js?v=1";
 export { makePace };
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));

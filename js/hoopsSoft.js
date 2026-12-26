@@ -7,7 +7,7 @@
 ========================================== */
 import * as T from "./vendor/three.min.js?v=3";
 import { COURT as C } from "./hoopsCourt.js?v=2";
-import { makeLens } from "./hoopsCam.js?v=1";
+import { makeLens } from "./hoopsCam.js?v=2";
 import { makeTeam } from "./hoopsBody.js?v=1";
 import { makePace, skin } from "./hoopsKit.js?v=1";
 import * as Sh from "./hoopsArenaShape.js?v=2";

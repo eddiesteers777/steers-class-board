@@ -3,7 +3,7 @@
    other in the middle of a play.
    makeLens({ calm }) -> { aim(G, dt, view, W, H) -> { eye, at, fov }, hit(n) a shake, cut() go there at once, copy(lens) start where another one is, dir }     view: see js/hoopsScene.js
 ========================================== */
-import { COURT } from "./hoopsCourt.js?v=1";
+import { COURT } from "./hoopsCourt.js?v=2";
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 export function makeLens({ calm = false } = {}) {
     const at = { x: 0, y: 70, z: 0 }, eye = { x: 0, y: 300, z: 700 }; let dir = 0, first = true, shake = 0, fov = 42;

@@ -68,7 +68,7 @@ export const SOLO = {
     /* Harbor Hoops (Dec 26 2026): the stadium on its own island, over the bridge past the park's volleyball court (js/parkMap.js ARENA). Any class can play it, whatever its standards: js/hoopsPlay.js. It closes with the park. */
     hoops: {
         park: true, t: "Harbor Hoops", tag: "What you're learning", c: "#E2584C", d: "Cross the bridge to the stadium and play. Right answers win you the ball.", race: "Four minutes on the court. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
-        load: () => Promise.all([import("./hoopsRules.js?v=1"), import("./hoopsPlay.js?v=3")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
+        load: () => Promise.all([import("./hoopsRules.js?v=1"), import("./hoopsPlay.js?v=4")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),

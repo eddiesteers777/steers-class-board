@@ -5,8 +5,8 @@
    openFlat(canvas, { calm, home, away, w, h }) -> S     S.kind "flat", and the rest as in js/hoopsScene.js: cast, draw, size, project, follow, keep, hit, cut, dir, arena { screen, ribbon, net, board }, end
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
-import { COURT as C } from "./hoopsCourt.js?v=1";
-import { makeLens } from "./hoopsCam.js?v=1";
+import { COURT as C } from "./hoopsCourt.js?v=2";
+import { makeLens } from "./hoopsCam.js?v=2";
 import { skeleton } from "./hoopsMoves.js?v=1";
 const NEAR = 14, HX = 660, HZ = 1030, TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 const mixed = (h, k, to = 0) => { const n = parseInt(h.slice(1), 16); return "rgb(" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (to - v) * k)).join() + ")"; };

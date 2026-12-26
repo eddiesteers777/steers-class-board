@@ -12,7 +12,7 @@ import * as R from "./hoopsRules.js?v=1";
 import { makeGame } from "./hoopsCore.js?v=2";
 import { makeSound } from "./hoopsSound.js?v=1";
 import { COURT, WALLS } from "./hoopsCourt.js?v=2";
-import { openFlat } from "./hoopsFlat.js?v=1";
+import { openFlat } from "./hoopsFlat.js?v=2";
 import { soloGame, lineIcon } from "./soloGame.js?v=8";
 import * as Buddy from "./buddy.js?v=2";
 import { calm } from "./playKit.js?v=4";
@@ -170,7 +170,7 @@ export function mountHoops(U, m0) {
     async function build(lite) {
         const job = (busy3d = { off: false }), c = canvas(), n = navigator.hardwareConcurrency || 4, rich = n >= 8 && !touch && !lite, level = lite ? 2 : rich ? 0 : n >= 4 ? 1 : 2; let made = null, open_ = false; const rest = () => new Promise((r, no) => setTimeout(() => (job.off || dead ? no(new Error("called off")) : r()), 0)), cap = setTimeout(() => { if (!forced()) job.off = true; }, 45e3);
         try {
-            const X = await import("./hoopsScene.js?v=2"); if (dead) throw new Error("closed"); made = await X.openHoops(c, { ...room(), rest, level, step: lite ? 4 : 2, best: lite ? 3 : rich ? 0 : level < 2 ? 1 : 2, sharp: window.devicePixelRatio || 1, force: forced(), calm: quiet, home: HOME, away: AWAY, lost() { if (open_ && !dead && S === made) gone("lost"); }, slow() { if (!dead && S === made) gone("slow"); } });
+            const X = await import("./hoopsScene.js?v=3"); if (dead) throw new Error("closed"); made = await X.openHoops(c, { ...room(), rest, level, step: lite ? 4 : 2, best: lite ? 3 : rich ? 0 : level < 2 ? 1 : 2, sharp: window.devicePixelRatio || 1, force: forced(), calm: quiet, home: HOME, away: AWAY, lost() { if (open_ && !dead && S === made) gone("lost"); }, slow() { if (!dead && S === made) gone("slow"); } });
             await made.warm(game || lobby(false), view); if (dead || job.off) throw new Error("called off"); open_ = true; return [made, c];
         } catch (e) { if (made) made.end(); throw e; } finally { clearTimeout(cap); if (busy3d === job) busy3d = null; }
     }
