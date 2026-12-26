@@ -14,7 +14,7 @@
 ========================================== */
 import * as T from "./vendor/three.min.js?v=3";
 import * as M from "./vendor/three.more.min.js?v=1";
-import { makeTeam } from "./hoopsBody.js?v=1";
+import { makeTeam } from "./hoopsBody.js?v=2";
 import { makePace } from "./hoopsKit.js?v=1";
 import { makeAnim, lift as offGround } from "./kickAnim.js?v=1";
 import { makeKits, ballSkin } from "./kickKit.js?v=1";

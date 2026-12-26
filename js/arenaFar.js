@@ -8,8 +8,8 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { bag, flat, tube, lathe, ell, surf, place } from "./coastSkin.js?v=9";
-import { ARENA, isleD, BOWL, bowlD, bowlPaved, TURF, APRON } from "./parkMap.js?v=14";
-import { heightAt } from "./townMap.js?v=17";
+import { ARENA, isleD, BOWL, bowlD, bowlPaved, TURF, APRON } from "./parkMap.js?v=15";
+import { heightAt } from "./townMap.js?v=18";
 import { round, WALLED, wallTop, roofAt, belly, FOOT, ROOF, OPEN, GAP, masts } from "./bowlShape.js?v=1";
 const { rgb, mul, tint, mixN, unit, WORLD, TAU } = G, { x: AX, z: AZ, rx, rz, high, ball, door, isle: I, span: S } = ARENA;
 const ORANGE = rgb("#D9702A"), HOOP = rgb("#FF7A1E"), SEAM = rgb("#2A1710"), SNOW = rgb("#EDE8DE"), NAVY = rgb("#1E3E7E"), GOLD = rgb("#F2B33D"), WARM = rgb("#FFC766"), LAMP = rgb("#FFB55A"), SAND = rgb("#D3B88C"), GRASS = rgb("#5B7A38"), LEAF = rgb("#3E6A2C"), WOOD = rgb("#8A6A4C");

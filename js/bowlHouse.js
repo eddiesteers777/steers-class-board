@@ -10,8 +10,8 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, surf, made } from "./coastSkin.js?v=9";
 import { pic, timber, WHITE, STONE, NAVY, GOLD, BRASS, WARM, CREAM } from "./townKit.js?v=8";
-import { BOWL } from "./parkMap.js?v=14";
-import { oval, frame, box4, gate, clean } from "./arenaHouse.js?v=1";
+import { BOWL } from "./parkMap.js?v=15";
+import { oval, frame, box4, gate, clean } from "./arenaHouse.js?v=2";
 import { PANELS, WALLED, cutTo, between, wallTop, roofAt, belly, FOOT, ROOF, OPEN, GAP, masts } from "./bowlShape.js?v=1";
 const { rgb, mul, tint, mixN, unit, WORLD, TAU, clamp } = G, { rx, rz, high, door, mast } = BOWL, { turn, outAt, P, sOf, spot, band, ROUND } = oval(rx, rz);
 const SNOW = rgb("#F6F3EA"), PEARL = rgb("#EEF1F2"), NV = mul(NAVY, 0.8), DEEP = rgb("#0B2254"), GD = mul(GOLD, 0.95), GRASS = rgb("#3E9A3C"), GLOW = rgb("#FFD58A"), TIDE = rgb("#2F7FD0"), STEEL = mul(WHITE, 1.02), ROPE = rgb("#FBF9F2");

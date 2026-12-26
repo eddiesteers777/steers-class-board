@@ -8,8 +8,8 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, lathe, ell, tube } from "./coastSkin.js?v=9";
 import { kit, into, pic, bunting, timber, WHITE, STONE, NAVY, BRASS, WARM, CREAM } from "./townKit.js?v=8";
-import { ARENA, BOWL } from "./parkMap.js?v=14";
-import { bridge as deckOf, HANG } from "./arenaBridge.js?v=1";
+import { ARENA, BOWL } from "./parkMap.js?v=15";
+import { bridge as deckOf, HANG } from "./arenaBridge.js?v=2";
 import { paintLine, paintArc } from "./parkPlace.js?v=16";
 import { football } from "./bowlHouse.js?v=1";
 const { rgb, mul, mixN, WORLD, clamp } = G, S = ARENA.span, Z = S.z, OX = BOWL.span.x1 + S.x0, OZ = BOWL.span.z + S.z, { X1 } = HANG, MID = (S.x0 + S.x1) / 2, NV = mul(NAVY, 0.85), SNOW = rgb("#F6F3EA"), STEEL = mul(WHITE, 1.04), LINE = mul(WHITE, 1.1);

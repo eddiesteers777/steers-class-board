@@ -26,10 +26,10 @@ import { skins } from "./coastSkin.js?v=9";
 import { makeSea } from "./seaWater.js?v=4";
 import { makeLevel } from "./outLevel.js?v=1";
 import { mapFor } from "./pathMap.js?v=4";
-import { makeBoat } from "./ferryWake.js?v=17";
-import { skyline, lightland, posts } from "./rideFar.js?v=18";
-import { at, camera, LEAVE, CROSS, ARRIVE, TURN } from "./rideCourse.js?v=17";
-import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=17";
+import { makeBoat } from "./ferryWake.js?v=18";
+import { skyline, lightland, posts } from "./rideFar.js?v=19";
+import { at, camera, LEAVE, CROSS, ARRIVE, TURN } from "./rideCourse.js?v=18";
+import { SEA, LIGHT, LOBBYBOX, ARCADEBOX, WARDBOX } from "./harborPlan.js?v=18";
 const { rgb, mul, light, clamp } = G;
 
 /* ---------- once a day the whole ride, then it can be skipped ---------- */

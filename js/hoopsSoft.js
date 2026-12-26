@@ -8,10 +8,10 @@
 import * as T from "./vendor/three.min.js?v=3";
 import { COURT as C } from "./hoopsCourt.js?v=2";
 import { makeLens } from "./hoopsCam.js?v=2";
-import { makeTeam } from "./hoopsBody.js?v=1";
+import { makeTeam } from "./hoopsBody.js?v=2";
 import { makePace, skin } from "./hoopsKit.js?v=1";
 import * as Sh from "./hoopsArenaShape.js?v=2";
-import { makeCore } from "./hoopsSoftCore.js?v=1";
+import { makeCore } from "./hoopsSoftCore.js?v=2";
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); }, rgb8 = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 /** How many dots, of those the screen has. */
 const FINE = [1, 0.85, 0.72, 0.6, 0.5, 0.4], MOST = 1.25e6;
@@ -32,7 +32,7 @@ export function plain(b) {
 export async function openSoft(canvas, o = {}) {
     const ctx = canvas.getContext("2d", { alpha: false }), lens = makeLens({ calm: o.calm }), team = makeTeam(T), kids = new Map(), hue = [o.home || "#B3263A", o.away || "#1D4FB8"], linear = hue.map((h) => rgb8(h).map((v) => Math.pow(v / 255, 2.2))), goals = [-1, 1].map((s) => ({ s, since: 9, kind: "", on: false, dip: 0 })), tail = []; let W = 800, H = 500, w = 2, h = 2, step = o.step == null ? 2 : o.step, dead = false, img = null, eye = [0, 0, 0], X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], F = 1, news = false;
     /* the helpers: the same drawing machine again, each on a core of its own, each with its own rows of every picture */
-    const core = makeCore(), crew = []; { const n = o.helpers == null ? Math.min(3, (navigator.hardwareConcurrency || 2) - 1, (navigator.deviceMemory || 8) <= 4 ? 1 : 3) : o.helpers; for (let i = 0; i < n; i++) try { const k = new Worker(new URL("./hoopsSoftWorker.js?v=1", import.meta.url), { type: "module" }), c_ = { k, on: false, wait: false, ms: 0 }; k.onmessage = (e_) => back(c_, e_.data); k.onerror = k.onmessageerror = () => quit(c_); crew.push(c_); } catch (e_) { break; } }
+    const core = makeCore(), crew = []; { const n = o.helpers == null ? Math.min(3, (navigator.hardwareConcurrency || 2) - 1, (navigator.deviceMemory || 8) <= 4 ? 1 : 3) : o.helpers; for (let i = 0; i < n; i++) try { const k = new Worker(new URL("./hoopsSoftWorker.js?v=2", import.meta.url), { type: "module" }), c_ = { k, on: false, wait: false, ms: 0 }; k.onmessage = (e_) => back(c_, e_.data); k.onerror = k.onmessageerror = () => quit(c_); crew.push(c_); } catch (e_) { break; } }
     const tell = (m) => crew.forEach((c_) => c_.k.postMessage(m)), give = (k, q, steps) => { core.set(k, q, steps); tell({ set: k, q, steps }); }, cast1 = (id, B) => { core.body(id, B); tell({ body: id, B }); };
     const all = Object.entries({ floor: 4, way: 3, stands: 3, long: 3, "long-back": 3, end: 3, "end-back": 3, beside: 3, inner: 3 }), art = await Promise.all(all.map(([k]) => load(k))).catch((e_) => { crew.forEach((q) => q.k.terminate()); throw e_; }); all.forEach(([k, n], i) => give(k, art[i], n)); art.length = 0;
     { const spot = { u0: 0, v0: 0, u1: 0, v1: 0 }, sign = { u0: 0.5, v0: 0.5, u1: 0.5, v1: 0.5 }, S = new Proxy({}, { get: (t, k) => (k === "white" ? spot : sign) }); for (const s of [-1, 1]) { const g = Sh.goal(S, s); give("goal" + s, still(g.solid, linear)); give("ring" + s, still(g.ring, linear, [0, C.rimY, C.boardZ])); } }

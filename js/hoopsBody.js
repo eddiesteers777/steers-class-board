@@ -12,7 +12,7 @@
 import * as Buddy from "./buddy.js?v=2";
 import * as G from "./shape3d.js?v=2";
 import { makeKid, makeCache, KINDS, eyeArt, mouthArt } from "./kid3d.js?v=5";
-import { skeleton } from "./hoopsMoves.js?v=1";
+import { skeleton } from "./hoopsMoves.js?v=2";
 const { smooth, clamp, unit, at, turned, frameOf, rgb } = G;
 
 const JOINTS = 20, CORE = ["pelvis", "chest", "head", "lArm", "lFore", "lHand", "rArm", "rFore", "rHand", "lThigh", "lShin", "lFoot", "rThigh", "rShin", "rFoot"], NO = Object.fromEntries(CORE.map((k, i) => [k, i]));

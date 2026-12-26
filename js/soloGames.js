@@ -68,7 +68,7 @@ export const SOLO = {
     /* Harbor Hoops (Dec 26 2026): the stadium on its own island, over the bridge past the park's volleyball court (js/parkMap.js ARENA). Any class can play it, whatever its standards: js/hoopsPlay.js. It closes with the park. */
     hoops: {
         park: true, t: "Harbor Hoops", tag: "What you're learning", c: "#E2584C", d: "Cross the bridge to the stadium and play. Right answers win you the ball.", race: "Four minutes on the court. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
-        load: () => Promise.all([import("./hoopsRules.js?v=1"), import("./hoopsPlay.js?v=4")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
+        load: () => Promise.all([import("./hoopsRules.js?v=1"), import("./hoopsPlay.js?v=5")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     /* Harbor Kickoff (Dec 26 2026): soccer in Full Tide Stadium, on its own island past the park's soccer field (js/parkMap.js BOWL). Any class can play it, whatever its standards: js/kickPlay.js. It closes with the park. */
@@ -109,7 +109,7 @@ function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
     return Object.assign({
         park: true, tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
-        load: () => Promise.all([import("./parkMath.js?v=15"), import("./parkPlay.js?v=23")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        load: () => Promise.all([import("./parkMath.js?v=15"), import("./parkPlay.js?v=24")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
         /** What this class can play: one line of questions for each kind of problem, or null. */
         built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
         fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },

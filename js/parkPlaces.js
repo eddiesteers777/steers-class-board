@@ -3,7 +3,7 @@
    PLACES: { id (the game, js/soloGames.js), g (its group), kind: "game", t, d, c, at: { x, z, yaw (radians) } where they stand to play, r: how near counts as standing there, pin: [x, z] the stand itself, dot: [x, z] on the map }
    Numbers only: tools/hub/areas.test.mjs runs this in node.
 ========================================== */
-import { PLAY, STAND, PLACES as FIELDS, ARENA, BOWL } from "./parkMap.js?v=14";
+import { PLAY, STAND, PLACES as FIELDS, ARENA, BOWL } from "./parkMap.js?v=15";
 const D2R = Math.PI / 180;
 /** Where they start: just inside the park's gate, the field on the left and the court on the right. */
 export const START = { x: 81, z: -1490, yaw: Math.PI, turn: 0.05 };

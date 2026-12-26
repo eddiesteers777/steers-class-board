@@ -6,7 +6,7 @@
    lift(p)   ankle(pose, "l" | "r")   makeAnim() -> { step(p, dt, world) -> pose, hands(p) -> [x, y, z] the middle of both hands in the world (the one that rolls it out, then), at(p, name) }
      p: a player of js/kickCore.js.  world: { ball: { x, y, z }, near: is this one worth the finer work, dead: is play stopped }
 ========================================== */
-import { clip, pose, mix, more, skeleton, SIZE, N, FPS } from "./hoopsMoves.js?v=1";
+import { clip, pose, mix, more, skeleton, SIZE, N, FPS } from "./hoopsMoves.js?v=2";
 import { MOVES } from "./kickMoves.data.js?v=1";
 import { ACTS, PACE, BALL } from "./kickField.js?v=1";
 import { clamp, smooth } from "./shape3d.js?v=2";
