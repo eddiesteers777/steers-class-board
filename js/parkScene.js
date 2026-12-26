@@ -22,7 +22,7 @@ import { skins, bag, LIT, made } from "./coastSkin.js?v=9";
 import { makeSea } from "./seaWater.js?v=3";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=19";
+import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=20";
 import { VIEW as LOOK, GRID, TRACK } from "./parkMap.js?v=13";
 
 /* ---------- poses ---------- */
@@ -80,7 +80,7 @@ export async function openPark(canvas, g, o = {}) {
         const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /* the pictures on the signs and the floor */
         try { await Promise.race([Promise.all(['800 40px "Bricolage Grotesque"'].map((f) => document.fonts.load(f, "A"))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* the page's other letters will do */ }
-        const B = g === "bank" ? await import("./fairBankPlace.js?v=4") : null, names = sheet(soccer ? 2048 : 1024), pics = B ? B.art(names) : OWN[g] ? await Promise.all([import("./parkCourts.js?v=16"), import("./townKit.js?v=8")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names, g === "field" || g === "stripe" || g === "keeper"); if (pics) { pics.night = night; pics.reg = g === "field" || g === "stripe" || g === "keeper"; } while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
+        const B = g === "bank" ? await import("./fairBankPlace.js?v=4") : null, names = sheet(soccer ? 2048 : 1024), pics = B ? B.art(names) : OWN[g] ? await Promise.all([import("./parkCourts.js?v=16"), import("./townKit.js?v=8")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names, g === "field" || g === "stripe" || g === "keeper"); if (pics) { pics.night = night; pics.reg = g === "field" || g === "stripe" || g === "keeper"; } while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 8, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
         const put = (k, to) => { const out = [], s = k.b.solid(), l = k.b.lamp(); if (s) out.push(S.mesh(s, S.solid)); if (l) out.push(S.mesh(l, S.lamp)); if (k.faces.length) out.push(S.mesh(G.merge(k.faces), signs)); if (k.flags.length) out.push(S.mesh(G.merge(k.flags), S.flag)); out.forEach((x) => to.add(x)); return out; };
         const K = B ? B.lawn() : place(g, pics); await rest(); put(K, world); await rest();
         let gridMesh = null;
@@ -95,7 +95,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
         let sea = null;
         if (soccer && K.shore) {
             const dgw = new T.BufferGeometry(); dgw.setAttribute("position", new T.Float32BufferAttribute([-24000, -52, -24000, 24000, -52, -24000, 24000, -52, 24000, -24000, -52, 24000], 3)); dgw.setIndex([0, 2, 1, 0, 3, 2]); const deep = new T.Mesh(dgw, new T.MeshBasicMaterial({ color: night ? "#06192C" : "#2A7C88" })); world.add(deep); ends.push(() => { dgw.dispose(); deep.material.dispose(); });
-            try { sea = await makeSea(T, A, { y: -46, rest, shapes: [K.shore], calm: true, tier: 1, air: { AIR, SUNNY }, close: [4200, 900, 7600, 1800], sand: [0.72, 0.58, 0.38], leaf: [0.12, 0.28, 0.1], towers: [], blocks: [] }); world.add(sea.x); ends.push(sea.end); sea.tier(1); }
+            try { sea = await makeSea(T, A, { y: -46, rest, shapes: [K.shore], calm: false, tier: 1, air: { AIR, SUNNY }, close: [4200, 900, 7600, 1800], sand: [0.72, 0.58, 0.38], leaf: [0.12, 0.28, 0.1], towers: [], blocks: [] }); world.add(sea.x); ends.push(sea.end); sea.tier(1); }
             catch (e) { console.warn("The stadium sea didn't start:", e); }
         }
         const plants = await createPlants(T, { spots: K.plants.map(([kind, x, z, h], i) => ({ kind, x, y: 0, z, h, turn: i * 2.4, hue: (i * 0.37) % 1, door: false })), air: A, look: { AIR, SUNNY }, quality: "medium", calm: true }); world.add(plants.group); ends.push(() => plants.dispose());
@@ -111,7 +111,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
         /* ---------- the players ---------- */
         if (B) for (const n in B.HANDS) if (!POSE[n]) POSE[n] = pose(B.HANDS[n]); const crowd = makeCrowd(T), poseOf = (n, t) => (n === "jog" ? jog(pose({}), t, 1) : Array.isArray(n) ? mix(POSE[n[0]], POSE[n[1]], n[2]) : POSE[n] || POSE.stand);
         function person(look) {
-            const b = crowd.body(look, 0.4), s = shade(34); world.add(b.mesh); const me = {
+            const b = crowd.body(look, 0.4), s = shade(soccer ? 54 : 34); if (soccer) b.mesh.scale.setScalar(1.62); world.add(b.mesh); const me = {
                 spot: [0, 0], turn: 0, at(p, face) { me.spot = p; const [x, z] = at(g, p); b.mesh.position.set(x, 1, z); s.position.x = x + 8; s.position.z = z - 6; if (typeof face === "number") me.turn = face; else if (face) { const [fx, fz] = at(g, face); if (Math.hypot(fx - x, fz - z) > 1) me.turn = Math.atan2(fx - x, fz - z); } b.mesh.rotation.y = me.turn; return me; },
                 pose(n, t = 0) { b.set(poseOf(n, t), 1.2 + t); if (B) hold(me, b.mesh, B.club(n)); return me; }, show(on) { b.mesh.visible = s.visible = !!on; return me; }, end() { if (!kids.delete(me)) return; b.dispose(); world.remove(s); } }; me.pose("stand"); kids.add(me); return me;
         }
@@ -155,13 +155,13 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
             const Uf = U.field, pitchX = 8 * Uf, pitchZ = 5 * Uf, shift = () => { cam.projectionMatrix.elements[8] = held.answer.e8; cam.projectionMatrix.elements[9] = held.answer.e9; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); plants.update(1.2, { x: cam.position.x, z: cam.position.z, yaw: Math.PI + held.round }); };
             cam.aspect = W / H;
             let look = [0, 36, -60];
-            if (name === "arrive") { cam.fov = 40; cam.position.set(pitchX + 980, 860, pitchZ + 1280); look = [-80, 90, 40]; }
+            if (name === "arrive") { cam.fov = 38; cam.position.set(pitchX + 720, 640, pitchZ + 980); look = [-40, 80, 20]; }
             else if (name === "overhead") { cam.fov = 36; cam.position.set(2100, 9800, 7600); look = [360, 20, 240]; }
             else if (g === "keeper") {
                 if (name === "goal") { cam.fov = 30; cam.position.set(30, 188, 540); look = [0, 78, -5 * 60]; }
                 else { cam.fov = 36; cam.position.set(70, 310, 1120); look = [0, 64, -160]; }
             } else if (name === "goal") { cam.fov = 30; cam.position.set(pitchX * 0.42, 640, pitchZ + 620); look = [pitchX * 0.78, 48, 40]; }
-            else { cam.fov = 36; cam.position.set(40, 1120, pitchZ + 1520); look = [0, 50, -80]; }
+            else { cam.fov = 32; cam.position.set(20, 820, pitchZ + 1180); look = [0, 150, -220]; }
             cam.lookAt(look[0], look[1], look[2]); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
             A.haze.value = name === "overhead" ? 52000 : Math.max(16000, Math.min(28000, cam.position.length() * 1.7));
             shift();
@@ -180,8 +180,8 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
         }
         function size(w, h, ratio, part) { W = Math.max(2, w); H = Math.max(2, h); dpr = ratio || dpr; free = part || null; ren.setPixelRatio(dpr); ren.setSize(W, H, false); frame(); if (shot !== "answer") poseShot(shot); }
         const project = (p, h = 0) => { const [x, z] = at(g, p); v.set(x, h, z).project(cam); return [(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * H]; };
-        const head = (p) => project(p, 128), pick = (px, py) => { v.set((px / W) * 2 - 1, 1 - (py / H) * 2, 0.5).unproject(cam); const c = cam.position, dy = v.y - c.y; if (dy >= -1e-6) return null; const t = -c.y / dy; return [(c.x + (v.x - c.x) * t) / U[g], -(c.z + (v.z - c.z) * t) / U[g]]; };
-        const draw = () => { if (dead || lost) return; if (camTo) tickCam(); if (sea) sea.tick(0, 0, cam.position, { here: true }); ren.setScissorTest(false); ren.setViewport(0, 0, W, H); ren.render(scene, cam); };
+        const head = (p) => project(p, soccer ? 196 : 128), pick = (px, py) => { v.set((px / W) * 2 - 1, 1 - (py / H) * 2, 0.5).unproject(cam); const c = cam.position, dy = v.y - c.y; if (dy >= -1e-6) return null; const t = -c.y / dy; return [(c.x + (v.x - c.x) * t) / U[g], -(c.z + (v.z - c.z) * t) / U[g]]; };
+        const draw = () => { if (dead || lost) return; if (camTo) tickCam(); if (sea) sea.tick(0, 12, cam.position, { here: true }); ren.setScissorTest(false); ren.setViewport(0, 0, W, H); ren.render(scene, cam); };
         /* slower than 24 pictures a second for a while: fewer dots first, then plainer light */
         let late = 0; const slow = (ms) => { late = ms > 42 ? late + 1 : Math.max(0, late - 0.5); if (late < 14) return; late = 0; if (dpr > 1) { dpr = Math.max(1, dpr - 0.5); } else if (A.lvl.value < 2) A.lvl.value += 1; else if (dpr > 0.7) dpr = 0.7; else return; ren.setPixelRatio(dpr); ren.setSize(W, H, false); };
         size(canvas.clientWidth || 800, canvas.clientHeight || 500, 1); if (gridMesh) gridMesh.visible = true;

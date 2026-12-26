@@ -45,31 +45,35 @@ export function art(g, names, bowl = false) {
     const slogans = [["SHOW YOUR WORK", "#0E2756", "#FFF3D6"], ["CHECK THE SIGN", "#F2B33D", "#081B45"], ["LABEL YOUR UNITS", "#173F86", "#FFFFFF"], ["EXPLAIN IT", "#F4F1EA", "#0E2756"], ["ONE STEP AT A TIME", "#0E2756", "#F2B33D"]].map(([t, b, f]) => board(t, b, f));
     if (!bowl) return { slogans };
     const crowd = () => names.put(1920, 720, (c, w, h) => {
-        c.fillStyle = "#243044"; c.fillRect(0, 0, w, h);
-        const shirts = ["#F2B33D", "#F4F1EA", "#1E3E7E", "#C94B3A", "#2F6FBF", "#E7EEF8", "#D4654A", "#2F6A45", "#081B45", "#E39A4A", "#FFF6E4", "#173F86", "#8E3D4A", "#D7E4F2"];
-        const skins = ["#F3D7B8", "#E4BC96", "#C9926A", "#8D5A3C", "#F7E4CC", "#A86B45", "#6E432C", "#D7A57A"];
+        c.fillStyle = "#1A2436"; c.fillRect(0, 0, w, h);
+        const shirts = ["#F2B33D", "#F7F4EC", "#1E4FA8", "#D44538", "#2F7AD6", "#E8F0FA", "#E07A3A", "#2E8A52", "#0B1C3A", "#F0C14A", "#FFF8EA", "#173F86", "#A33D55", "#D5E6F6", "#F4F1EA", "#C94B3A"];
+        const skins = ["#F6DCC0", "#E8C09A", "#C9926A", "#8D5A3C", "#F8E6D0", "#A86B45", "#6E432C", "#D7A57A"];
         const hairs = ["#1A120C", "#3B2A1A", "#6B4A28", "#C4A46A", "#2C2420", "#8A6232", "#4A3020", "#E6D3A4"];
-        const rows = 8, cols = 26, rowH = h / rows, colW = w / cols;
+        const rows = 5, cols = 14, rowH = h / rows, colW = w / cols;
         for (let r = 0; r < rows; r++) {
             const y = h - (r + 1) * rowH;
-            c.fillStyle = r % 2 ? "#5E5A54" : "#6A655E"; c.fillRect(0, y + rowH * 0.8, w, rowH * 0.2);
+            c.fillStyle = r % 2 ? "#6A655C" : "#787268"; c.fillRect(0, y + rowH * 0.78, w, rowH * 0.22);
+            c.fillStyle = "#121A28"; c.fillRect(0, y + rowH * 0.74, w, 5);
             for (let i = 0; i < cols; i++) {
                 const x = i * colW, seed = (i * 47 + r * 91 + 17) % 211;
-                const cx = x + colW * 0.5 + ((seed % 5) - 2) * 1.4;
-                if ((i * 3 + r) % 17 === 5) { c.fillStyle = "#8A8478"; c.fillRect(x + 3, y, colW - 6, rowH); c.fillStyle = "#C8C0B2"; c.fillRect(x + colW * 0.46, y + 8, 5, rowH - 16); continue; }
-                const block = ((i / 5) | 0) + ((r / 3) | 0) * 2, empty = seed % 13 === 0;
-                c.fillStyle = block % 4 === 0 ? "#C4A15A" : block % 3 === 0 ? "#E4DDD0" : "#1C3F86";
-                c.fillRect(x + 4, y + rowH * 0.58, colW - 8, rowH * 0.22);
-                c.fillStyle = "#152033"; c.fillRect(x + 6, y + rowH * 0.5, colW - 12, rowH * 0.1);
+                const cx = x + colW * 0.5 + ((seed % 5) - 2) * 2.2;
+                if ((i * 3 + r) % 11 === 4) { c.fillStyle = "#9A9488"; c.fillRect(x + 4, y, colW - 8, rowH); c.fillStyle = "#D5CFC2"; c.fillRect(x + colW * 0.46, y + 10, 7, rowH - 20); continue; }
+                const block = ((i / 4) | 0) + ((r / 2) | 0) * 2, empty = seed % 17 === 0;
+                c.fillStyle = block % 3 === 0 ? "#C4A15A" : block % 3 === 1 ? "#E7E0D2" : "#1C4A96";
+                c.fillRect(x + 6, y + rowH * 0.56, colW - 12, rowH * 0.2);
+                c.fillStyle = "#0E1624"; c.fillRect(x + 10, y + rowH * 0.48, colW - 20, rowH * 0.1);
                 if (empty) continue;
                 const shirt = shirts[seed % shirts.length], skin = skins[(seed * 3) % skins.length], hair = hairs[(seed * 5) % hairs.length];
+                const stand = seed % 6 === 0, headY = y + rowH * (stand ? 0.22 : 0.28), bodyTop = y + rowH * (stand ? 0.36 : 0.42);
                 c.fillStyle = shirt;
-                c.beginPath(); c.ellipse(cx, y + rowH * 0.66, colW * 0.4, rowH * 0.2, 0, 0, TAU); c.fill();
-                c.fillRect(cx - colW * 0.3, y + rowH * 0.46, colW * 0.6, rowH * 0.26);
-                c.fillStyle = skin; c.fillRect(cx - colW * 0.07, y + rowH * 0.36, colW * 0.14, rowH * 0.12);
-                c.beginPath(); c.arc(cx, y + rowH * 0.3, rowH * 0.17, 0, TAU); c.fill();
-                c.fillStyle = hair; c.beginPath(); c.arc(cx, y + rowH * 0.26, rowH * 0.17, Math.PI, TAU); c.fill();
-                if (seed % 5 === 0) { c.fillStyle = shirt; c.fillRect(cx + colW * 0.26, y + rowH * 0.4, colW * 0.12, rowH * 0.28); }
+                c.beginPath(); c.ellipse(cx, y + rowH * 0.64, colW * 0.42, rowH * 0.2, 0, 0, TAU); c.fill();
+                c.fillRect(cx - colW * 0.32, bodyTop, colW * 0.64, rowH * 0.28);
+                c.fillStyle = skin; c.fillRect(cx - colW * 0.08, bodyTop - rowH * 0.08, colW * 0.16, rowH * 0.12);
+                c.beginPath(); c.arc(cx, headY, rowH * 0.2, 0, TAU); c.fill();
+                c.fillStyle = hair; c.beginPath(); c.arc(cx, headY - rowH * 0.04, rowH * 0.2, Math.PI, TAU); c.fill();
+                c.fillStyle = shirt;
+                if (stand) { c.fillRect(cx - colW * 0.46, bodyTop + 4, colW * 0.14, rowH * 0.26); c.fillRect(cx + colW * 0.32, bodyTop + 4, colW * 0.14, rowH * 0.26); }
+                else if (seed % 4 === 0) c.fillRect(cx + colW * 0.28, bodyTop + 6, colW * 0.14, rowH * 0.24);
             }
         }
     });
@@ -186,7 +190,7 @@ function flood(k, x, z, yaw, h = 430, mast = false) {
 /** One raked stand, facing +z, with concrete rows, aisles, a crowd card, and a roof behind the seats. */
 function terrace(k, A, x, z, yaw, len, rows, roofOn = rows >= 12) {
     const q = kit(), conc = flat(), seat = flat(), trim = flat(), run = 50, rise = 27, wall = 74, top = wall + rows * rise, back = -rows * run;
-    const CONC = rgb("#8E8A82"), CONC2 = rgb("#7A766E"), SEATN = rgb("#1E3E7E"), SEATA = rgb("#C9A227");
+    const CONC = rgb("#C4C0B6"), CONC2 = rgb("#A8A49A"), SEATN = rgb("#1E3E7E"), SEATA = rgb("#C9A227"), BOWL = rgb("#1A2744"), BOWL2 = rgb("#243656");
     conc.beam([0, wall / 2, 24], WORLD, [len / 2 + 10, wall / 2, 11], CONC, 0.55);
     trim.beam([0, wall - 5, 35], WORLD, [len / 2 + 10, 3.2, 2.2], rgb("#F2B33D"), 0.25);
     const nAisle = Math.max(2, Math.round(len / 920)), aisles = [], aisleW = 38;
@@ -205,13 +209,14 @@ function terrace(k, A, x, z, yaw, len, rows, roofOn = rows >= 12) {
         }
         for (const ax of aisles) conc.beam([ax, y + 1, zz - run / 2], WORLD, [aisleW / 2, 3.2, run / 2], rgb("#A39E94"), 0.2);
     }
-    conc.beam([0, top / 2, back - 24], WORLD, [len / 2 + 16, top / 2, 16], rgb("#6E6A64"), 0.65);
-    for (const s of [-1, 1]) conc.beam([s * (len / 2 + 7), top / 2, (back + 24) / 2], WORLD, [8, top / 2, (24 - back) / 2], CONC2, 0.45);
-    for (let x = -len / 2 + 36; x < len / 2 - 20; x += 78) conc.beam([x, top / 2, back - 42], WORLD, [5, top / 2 - 10, 4], rgb("#5C5852"), 0.2);
+    conc.beam([0, top / 2, back - 24], WORLD, [len / 2 + 16, top / 2, 16], BOWL, 0.65);
+    trim.beam([0, top - 8, back - 40], WORLD, [len / 2 + 18, 4, 3], rgb("#F2B33D"), 0.22);
+    for (const s of [-1, 1]) conc.beam([s * (len / 2 + 7), top / 2, (back + 24) / 2], WORLD, [8, top / 2, (24 - back) / 2], BOWL2, 0.45);
+    for (let x = -len / 2 + 48; x < len / 2 - 24; x += 160) conc.beam([x, top / 2, back - 42], WORLD, [7, top / 2 - 8, 5], rgb("#0E1830"), 0.2);
     q.b.put("paint", conc, seat, trim);
     if (A.crowd) {
         const span = len - 32, yA = wall + 6, yB = top - 4, zA = 18, zB = 18 - (rows * run - 8);
-        const ny = Math.max(1, Math.round(rows / 8)), tileR = Math.hypot(yB - yA, zB - zA) / ny, tileW = tileR * (1920 / 720);
+        const ny = Math.max(1, Math.round(rows / 5)), tileR = Math.hypot(yB - yA, zB - zA) / ny, tileW = tileR * (1920 / 720);
         const nx = Math.max(1, Math.round(span / tileW));
         for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) {
             const x0 = -len / 2 + 16 + (span * ix) / nx, x1 = -len / 2 + 16 + (span * (ix + 1)) / nx;
@@ -222,15 +227,15 @@ function terrace(k, A, x, z, yaw, len, rows, roofOn = rows >= 12) {
         }
     }
     if (roofOn) {
-        const roof = flat(), ribs = flat(), under = flat(), yR = top + 42, zF = back + rows * run * 0.52, zB = back - 120, zM = (zF + zB) / 2, d = (zF - zB) / 2, tilt = turned(WORLD, [-7, 0, 0]);
-        roof.beam([0, yR, zM], tilt, [len / 2 + 18, 6, d], rgb("#C5CED8"), 0.45);
-        under.beam([0, yR - 8, zM], tilt, [len / 2 + 12, 2.2, d - 8], rgb("#121A28"), 0.28);
-        roof.beam([0, yR - 2, zF + 3], WORLD, [len / 2 + 22, 16, 7], rgb("#081B45"), 0.32);
-        roof.beam([0, yR + 12, zF + 3], WORLD, [len / 2 + 22, 2.6, 6], rgb("#C9A227"), 0.2);
-        const nRib = Math.max(6, Math.round(len / 240));
-        for (let i = 0; i <= nRib; i++) { const rx = -len / 2 + (len * i) / nRib; ribs.beam([rx, yR + 7, zM], tilt, [3.2, 2.2, d - 6], rgb("#D5DCE4"), 0.18); }
+        const roof = flat(), ribs = flat(), under = flat(), yR = top + 56, zF = back + rows * run * 0.78, zB = back - 140, zM = (zF + zB) / 2, d = (zF - zB) / 2, tilt = turned(WORLD, [-8, 0, 0]);
+        roof.beam([0, yR, zM], tilt, [len / 2 + 22, 14, d], rgb("#D5DCE4"), 0.45);
+        under.beam([0, yR - 16, zM], tilt, [len / 2 + 14, 3.4, d - 10], rgb("#0C1422"), 0.28);
+        roof.beam([0, yR - 4, zF + 4], WORLD, [len / 2 + 26, 28, 9], rgb("#081B45"), 0.32);
+        roof.beam([0, yR + 18, zF + 4], WORLD, [len / 2 + 26, 3.4, 8], rgb("#C9A227"), 0.2);
+        const nRib = Math.max(6, Math.round(len / 220));
+        for (let i = 0; i <= nRib; i++) { const rx = -len / 2 + (len * i) / nRib; ribs.beam([rx, yR + 12, zM], tilt, [4, 3, d - 8], rgb("#EEF2F6"), 0.18); }
         q.b.put("metal", roof, ribs); q.b.put("paint", under);
-        for (const s of [-len / 2 + 48, -len / 6, len / 6, len / 2 - 48]) q.b.put("metal", tube([[s, 0, back - 16], [s, yR - 16, back - 16], [s, yR - 6, zB + 16]], 7.2, IRON, { nu: 8, nv: 4 }));
+        for (const s of [-len / 2 + 48, -len / 6, len / 6, len / 2 - 48]) q.b.put("metal", tube([[s, 0, back - 18], [s, yR - 20, back - 18], [s, yR - 8, zB + 18]], 8.4, IRON, { nu: 8, nv: 4 }));
     }
     into(k, q, [x, 0, z], yaw);
 }
@@ -248,7 +253,7 @@ function bowl(k, A, X, Z) {
     terrace(k, A, X + gap + 20, Z + gap + 20, -135, 1180, 9, false);
     if (A.led) {
         const board = (x, z, yaw, len) => {
-            const q = kit(), f = flat(), face = 54, n = Math.max(1, Math.round(len / (face * 1920 / 160)));
+            const q = kit(), f = flat(), face = 74, n = Math.max(1, Math.round(len / (face * 1920 / 160)));
             f.beam([0, 34, -8], WORLD, [len / 2 + 8, 34, 10], rgb("#0B1730"), 0.6);
             f.beam([0, 70, -8], WORLD, [len / 2 + 10, 3, 12], rgb("#F2B33D"), 0.25);
             q.b.put("paint", f);
@@ -386,10 +391,10 @@ function field(A, island, fresh = false) {   // fresh: only the outside lines, s
         if (!island) {
             const z = Z + 22 * M, x0 = shoreX(z, -28); span(k, x0 - 80, x0 + 92 * M, z);
             const apron = flat(), path = flat(), ax = X + run + 40, az = Z + run + 40, bx = X + 12 * M, bz = Z + 11 * M;
-            floor(apron, -bx, -bz, bx, -az, rgb("#8A8680"), 0.4, 360); floor(apron, -bx, az, bx, bz, rgb("#8A8680"), 0.4, 360);
-            floor(apron, -bx, -az, -ax, az, rgb("#8A8680"), 0.4, 360); floor(apron, ax, -az, bx, az, rgb("#8A8680"), 0.4, 360);
-            floor(path, X + 10 * M, z - 90, x0 + 40, z + 90, rgb("#9A958C"), 0.6, 180);
-            k.b.put("stone", apron); k.b.put("stone", path);
+            floor(apron, -bx, -bz, bx, -az, rgb("#B7B2A8"), 0.4, 360); floor(apron, -bx, az, bx, bz, rgb("#B7B2A8"), 0.4, 360);
+            floor(apron, -bx, -az, -ax, az, rgb("#B7B2A8"), 0.4, 360); floor(apron, ax, -az, bx, az, rgb("#B7B2A8"), 0.4, 360);
+            floor(path, X + 10 * M, z - 90, x0 + 40, z + 90, rgb("#C4BEB2"), 0.6, 180);
+            k.b.put("paint", apron); k.b.put("paint", path);
         }
     } else {
         const bz = -Z - 40; for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 214, u = A.slogans[i % A.slogans.length], f = flat(); f.beam([x, 21, bz - 3], turned(WORLD, [-6, 0, 0]), [105, 21, 2], NV, 0.8); k.b.put("paint", f); pic(k.faces, u, [x - 103, 2, bz + 1.6], [x + 103, 2, bz + 1.6], [x + 103, 40, bz - 2.6], [x - 103, 40, bz - 2.6], [0, 0, 1]); }
