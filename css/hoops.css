@@ -40,8 +40,8 @@
 .hpbtns{position:absolute;right:16px;bottom:18px;width:230px;height:190px}
 .hpb{appearance:none;position:absolute;width:74px;height:74px;border-radius:50%;border:2px solid rgba(185,211,238,.5);background:rgba(8,27,69,.72);color:#F4F7FB;display:grid;place-content:center;justify-items:center;gap:1px;font:600 .7rem var(--ui,"Instrument Sans",sans-serif);pointer-events:auto;touch-action:none;padding:0}
 .hpb.shoot{width:96px;height:96px;right:0;bottom:0;background:#F2B33D;color:#081B45;border-color:#FFD98A;font-size:.85rem}.hpb.shoot .hpic{width:32px;height:32px}.hpb.move{right:106px;bottom:4px}.hpb.spin{right:88px;bottom:84px}.hpb.pass{right:6px;bottom:106px}.hpb.dn{scale:.92;filter:brightness(1.25)}
-.hoopg.touch .hphint{bottom:218px}
+.hoopg.touch .hphint{bottom:218px}.hoopg.touch.low .hphint{bottom:14px;max-width:calc(100% - 460px)}
 .hoopg.open :is(.hptags,.hpmeter,.hpcall,.hphint,.hppad){visibility:hidden}
-.hoopg.slim .hpbug{order:-1;flex:1 1 100%;justify-content:center}.hoopg.slim .hpbug .hpn{flex:1;text-align:center}.hoopg.slim .hpcall{top:26%}
+.hoopg.slim .hpbug{order:-1;flex:1 1 100%;justify-content:center}.hoopg.slim .hpbug .hpn{flex:1;text-align:center}.hoopg.slim .hpcall{top:31%;width:94%}.hoopg.slim.touch .hphint{bottom:auto;top:132px}.hoopg.slim .hpbug .hpinfo{flex:1}
 .hoopg.low .hpbug>*{height:42px;line-height:42px}.hoopg.low .hpcall{top:16%}
 @media (prefers-reduced-motion:reduce){.hpcall.in{animation:hpfade 1.25s linear both}@keyframes hpfade{0%,80%{opacity:1}100%{opacity:0}}.hpask{animation:none}}
