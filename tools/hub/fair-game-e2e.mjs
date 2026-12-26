@@ -7,12 +7,12 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
 await new Promise((r) => server.listen(0, "127.0.0.1", r)); if (dir) fs.mkdirSync(dir, { recursive: true }); const HOME = "http://127.0.0.1:" + server.address().port + "/", browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), errs = new Set(), ok = (m) => console.log(at() + "  ok  " + m);
 const shot = async (p, name) => { if (dir) await p.screenshot({ path: path.join(dir, name + ".jpg"), type: "jpeg", quality: 86 }); }, text = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.textContent).join(" | "), sel);
 /** The sample student, on the hub's page. three: this computer has 3D. shut: the clock that closes the fair is the test's to ring (window.__shut). */
-async function student({ three, shut, w = 1100, h = 620, calm = true }) {
+async function student({ three, shut, area = "town", w = 1100, h = 620, calm = true }) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: calm ? "reduce" : "no-preference" }), p = await ctx.newPage(); p.setDefaultTimeout(60000);
     p.on("pageerror", (e) => errs.add(e.message)); p.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/GPU stall|fonts\.g|ERR_|Too many active WebGL|map stays plain/.test(m.text())) errs.add(m.text().slice(0, 300)); }); p.on("request", (r) => { if (r.method() !== "GET") errs.add("asked for " + r.method() + " " + r.url().slice(0, 120)); });
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" })); await ctx.route(/\/js\/parkPlay\.js/, async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace("_: { get t()", "_: window.__park = { get t()") }); });   // the test reads the problem; the real page never shows this
     await ctx.addInitScript(([three, shuts]) => { try { localStorage.setItem("anchor-3d", three ? "force" : "off"); localStorage.setItem("anchorboard-play-mute", "1"); localStorage.setItem("ab-outside-level", JSON.stringify({ v: 1, k: 2, floor: 2, at: Date.now() })); } catch { /* the game's own page */ } window.HALL_FORCE = three; const later = window.setTimeout.bind(window); window.setTimeout = (f, d, ...a) => (d === shuts ? ((window.__shut = f), 0) : later(f, d, ...a)); }, [three, SHUTS]);
-    await p.goto(HOME + "hub.html?demo&area=town&fair&seen" + (shut ? "&shut=fair&in=" + SHUTS : "")); await p.waitForSelector(".lb.ready", { state: "attached" }); return p;
+    await p.goto(HOME + "hub.html?demo&area=" + area + (area === "town" ? "&fair" : "") + "&seen" + (shut ? "&shut=fair&in=" + SHUTS : "")); await p.waitForSelector(area === "town" ? ".lb.ready" : ".fw.ready.flat", { state: "attached" }); return p;
 }
 /** From the lobby to the island: on the zip line in town, or by the button on the plain Arcade page. */
 async function toFair(p, three) {
@@ -51,6 +51,11 @@ const parts = {
         const p = await student({ three: false, w: 1100, h: 700 }); await toFair(p, false); await p.context().addInitScript(() => localStorage.setItem("anchor-3d", "force")); await p.locator(".fw-row", { hasText: "Crosstide Kart Track" }).click(); assert.match(await text(p, ".fw-go"), /Play Kart Country/); await shot(p, "karts-door"); await p.locator(".fw-go").click();
         await p.waitForSelector(".kt", { state: "attached" }); assert.equal(await p.locator(".fw").count(), 0, "the fair is put away while they drive"); await p.waitForFunction(() => window.__kt, null, { timeout: 60000 }); await p.waitForTimeout(800); await shot(p, "karts-in"); ok("the kart track's place opens Kart Country, and the fair is put away");
         await p.keyboard.press("Escape"); await p.locator(".kt .kt-plain", { hasText: "Leave" }).click(); await p.waitForSelector(".fw.ready.flat"); assert.equal(await p.locator(".kt").count(), 0); assert.match(await text(p, ".fw-note"), /open to play/); await shot(p, "karts-back"); await p.context().close(); ok("leaving it goes back to the fair");
+    },
+    /** A class whose teacher picked "Fair only": they land at the fair, and the karts lead back there, never to a town they don't have. */
+    async kartsonly() {
+        const p = await student({ three: false, w: 1100, h: 700, area: "fair" }); await shot(p, "only-fair"); await p.context().addInitScript(() => localStorage.setItem("anchor-3d", "force")); await p.locator(".fw-row", { hasText: "Crosstide Kart Track" }).click(); await p.locator(".fw-go").click(); await p.waitForFunction(() => window.__kt, null, { timeout: 60000 });
+        await p.keyboard.press("Escape"); await p.locator(".kt .kt-plain", { hasText: "Leave" }).click(); await p.waitForSelector(".fw.ready.flat"); assert.equal(await p.locator(".kt").count(), 0); await shot(p, "only-back"); assert.equal(await p.locator(".lb").count(), 0, "no lobby for them"); await p.context().close(); ok("Fair only: straight to the fair, the karts, and back to the fair");
     },
     /** The teacher closes the fair while they are driving. */
     async kartshut() {

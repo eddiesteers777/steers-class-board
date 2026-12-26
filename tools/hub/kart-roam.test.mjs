@@ -70,6 +70,7 @@ test("a delivery rides on through a ring run's ring on the road; another load ma
 });
 test("bowling: rolling straight on through the pins still leaves time to come back for the second throw", () => {
     const g = game({ at: "bowl" }), straight = (i, k) => to(i, k, -6500, k.z - 500); g.run(12, straight, () => g.of("strike").length); assert.ok(g.of("strike").length && g.of("strike")[0].n < 10, "a first throw that leaves some"); g.run(8, straight); assert.equal(g.of("end").length, 0, "still waiting"); assert.ok(g.m.hud().doing.goal.includes("second throw")); g.run(12, straight); assert.equal(g.of("end").length, 1, "and it ends by itself for somebody who has gone");
+    const h = game({ at: "bowl" }), q = DROPS.find((x) => x.id === "pumpkins"); h.run(12, straight, () => h.of("strike").length); h.run(5, (i, k) => to(i, k, q.x, q.z)); assert.equal(h.of("begin", "pumpkins").length, 0, "the pumpkins' ring behind the pins waits"); assert.equal(h.m.hud().doing.id, "bowl");
 });
 test("the match: the goal you shoot at is named by its color, and nobody jumps about beside you afterwards", () => {
     const g = game({ at: "match" }); g.run(4, (i, k) => to(i, k, 200, k.z + 500), () => g.m.hud().doing); assert.match(g.m.hud().doing.goal, /coral goal/); g.run(60 * 3.2, (i) => { i.gas = 0; i.brake = 0; i.steer = 0; }, () => g.of("end").length); const others = g.m.riders.slice(1), was = others.map((r) => [r.k.x, r.k.z]); let jumps = 0;
