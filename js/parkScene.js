@@ -22,8 +22,8 @@ import { skins, bag, LIT, made } from "./coastSkin.js?v=9";
 import { makeSea } from "./seaWater.js?v=3";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=18";
-import { VIEW as LOOK, GRID, TRACK } from "./parkMap.js?v=12";
+import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=19";
+import { VIEW as LOOK, GRID, TRACK } from "./parkMap.js?v=13";
 
 /* ---------- poses ---------- */
 const pose = (d) => Object.assign(Buddy.poseAt("", 0, 1.2), d);
@@ -80,7 +80,7 @@ export async function openPark(canvas, g, o = {}) {
         const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /* the pictures on the signs and the floor */
         try { await Promise.race([Promise.all(['800 40px "Bricolage Grotesque"'].map((f) => document.fonts.load(f, "A"))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* the page's other letters will do */ }
-        const B = g === "bank" ? await import("./fairBankPlace.js?v=4") : null, names = sheet(soccer ? 2048 : 1024), pics = B ? B.art(names) : OWN[g] ? await Promise.all([import("./parkCourts.js?v=15"), import("./townKit.js?v=8")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names, g === "field" || g === "stripe" || g === "keeper"); if (pics) { pics.night = night; pics.reg = g === "field" || g === "stripe" || g === "keeper"; } while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
+        const B = g === "bank" ? await import("./fairBankPlace.js?v=4") : null, names = sheet(soccer ? 2048 : 1024), pics = B ? B.art(names) : OWN[g] ? await Promise.all([import("./parkCourts.js?v=16"), import("./townKit.js?v=8")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names, g === "field" || g === "stripe" || g === "keeper"); if (pics) { pics.night = night; pics.reg = g === "field" || g === "stripe" || g === "keeper"; } while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
         const put = (k, to) => { const out = [], s = k.b.solid(), l = k.b.lamp(); if (s) out.push(S.mesh(s, S.solid)); if (l) out.push(S.mesh(l, S.lamp)); if (k.faces.length) out.push(S.mesh(G.merge(k.faces), signs)); if (k.flags.length) out.push(S.mesh(G.merge(k.flags), S.flag)); out.forEach((x) => to.add(x)); return out; };
         const K = B ? B.lawn() : place(g, pics); await rest(); put(K, world); await rest();
         let gridMesh = null;

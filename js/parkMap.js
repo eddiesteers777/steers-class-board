@@ -71,6 +71,7 @@ export const TRACK = { x0: -647, z0: -122, lane: REAL.track.lane * s0.track, run
 /* ---------- the games played out here (js/soloGames.js), each from a stand of its own beside the place (Dec 24, QUEUE 377) ---------- */
 /** id: the game. on: its place. x, z, yaw: its stand, on the town's map. ask: the line on it. */
 export const PLAY = [
+    { id: "hoops", on: "hoops", t: "Harbor Hoops", c: "#FF7A4A", x: 176, z: -1240, yaw: -90, ask: "Step inside the stadium" },   // Dec 26: the arena, for any class (js/hoopsPlay.js). The other games below are played out on the court itself
     { id: "hoop", on: "hoops", t: "Shot Range", c: "#FF9F4A", x: 176, z: -1440, yaw: -90, ask: "How far is the shot?" },
     { id: "key", on: "hoops", t: "Paint the Key", c: "#F2B33D", x: 176, z: -1690, yaw: -90, ask: "How much paint does it take?" },
     { id: "fast", on: "hoops", t: "Fast Break", c: "#FFB45E", x: 176, z: -1940, yaw: -90, ask: "When and where do they meet?" },
@@ -85,10 +86,11 @@ export const PLAY = [
 /** Where a game's grid lies on its place: its (0, 0) and how many units one step is; y goes north, or, with a yaw, the grid is turned that far. js/parkPlace.js at() is the same thing round the game's own middle.
     serve: x runs down the volleyball court from the server's end line, y toward the sea. fast: x runs down the basketball court from its far end line, 3 meters to the field's side of its middle, y toward the benches. keeper: the ball in front of the west goal, y to the goal.
     bounce: up the near side of the tennis court, y to the net. coach: home plate, y to second base, in feet. */
-export const GRID = { hoop: { x: 0, z: 0, u: SCALE.hoops }, key: { x: 0, z: 0, u: SCALE.hoops }, field: { x: 0, z: 0, u: SCALE.soccer }, stripe: { x: 0, z: 0, u: SCALE.soccer }, pace: { x: TRACK.x0, z: TRACK.z0 + 2 * TRACK.lane, u: SCALE.track }, serve: { x: 0, z: -VOLLEY.hl, u: SCALE.volley, yaw: -90 }, fast: { x: -3 * SCALE.hoops, z: -COURT.hz, u: SCALE.hoops, yaw: -90 }, keeper: { x: 5 * BODY - FIELD.hx, z: 0, u: BODY, yaw: 90 }, bounce: { x: 0, z: 140, u: BODY }, coach: { x: 0, z: 0, u: SCALE.baseball, yaw: 45 } };
+export const GRID = { hoop: { x: 0, z: 0, u: SCALE.hoops }, hoops: { x: 0, z: 0, u: SCALE.hoops }, key: { x: 0, z: 0, u: SCALE.hoops }, field: { x: 0, z: 0, u: SCALE.soccer }, stripe: { x: 0, z: 0, u: SCALE.soccer }, pace: { x: TRACK.x0, z: TRACK.z0 + 2 * TRACK.lane, u: SCALE.track }, serve: { x: 0, z: -VOLLEY.hl, u: SCALE.volley, yaw: -90 }, fast: { x: -3 * SCALE.hoops, z: -COURT.hz, u: SCALE.hoops, yaw: -90 }, keeper: { x: 5 * BODY - FIELD.hx, z: 0, u: BODY, yaw: 90 }, bounce: { x: 0, z: 140, u: BODY }, coach: { x: 0, z: 0, u: SCALE.baseball, yaw: 45 } };
 /** What must be in the picture while a game is played, on its grid [x, y, height], and from where it is looked at: degrees down, from the grid's near side; turn: that many degrees round to its right (under 0: to its left). js/parkScene.js plays it from there, and js/hall3d.js flies there from the stand. */
 export const VIEW = {
     hoop: { pts: [[-6.4, -4.4, 0], [6.4, -4.4, 0], [-6.4, 10.6, 0], [6.4, 10.6, 0], [0, 9, 300], [-6, 9, 110], [6, 9, 110]], down: 41, fov: 30 },
+    hoops: { pts: [[-6.4, -4.4, 0], [6.4, -4.4, 0], [-6.4, 10.6, 0], [6.4, 10.6, 0], [0, 9, 300], [-6, 9, 110], [6, 9, 110]], down: 41, fov: 30 },   // the way in to the stadium: over the same court
     key: { pts: [[-5.9, -0.9, 0], [5.9, -0.9, 0], [-5.9, 10.5, 0], [5.9, 10.5, 0], [0, 9, 250]], down: 52, fov: 30 },
     field: { pts: [[-8.7, -5.3, 0], [8.7, -5.3, 0], [-8.7, 5.3, 0], [8.7, 5.3, 0], [-7, 5, 115], [7, 5, 115]], down: 54, fov: 28 },
     stripe: { pts: [[-6.6, -4.5, 0], [6.6, -4.5, 0], [-6.6, 4.5, 0], [6.6, 4.5, 0], [-5, 4.2, 100], [5, 4.2, 100]], down: 66, fov: 28 },
