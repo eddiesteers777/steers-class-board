@@ -56,7 +56,7 @@ body.vrgame .phtools .pbtn.hack.mdtool:not(.hot){background:none;color:#fff;bord
 .pansbox{border:0;border-radius:12px;background:color-mix(in srgb,var(--band) 9%,#fff)}.pansbox small{color:var(--band);font-weight:600}
 /* small tags, numbers, notes */
 .pcard :is(.pgain:not(:has(.wrh)),.pfxc){border-radius:8px;background:var(--cr-in);color:var(--cr-ink);font-weight:600}.pcard .pgain.hot:not(:has(.wrh)),.pfxc.hot{background:color-mix(in srgb,var(--band) 13%,#fff);color:var(--band)}.pcard :is(.pgain,.pfxc).bad{background:var(--cr-no);color:var(--cr-noi)}
-.pcard .pplus{color:var(--band);font-weight:700}.pcard .pnote.err{color:var(--cr-noi)}.pcard .ptile{border:0;border-radius:12px;background:var(--cr-in)}.pcard .ptile small{font-weight:500}
+.pcard .pplus{color:var(--band);font-weight:700}.pcard .pnote.err{color:var(--cr-noi)}.pcard .ptile{border:0;border-radius:12px;background:var(--cr-in)}.pcard .ptile small{font-weight:500}.pcard .ptiles:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}@media (min-width:521px){.pcard .ptiles:has(>:nth-child(5):last-child){grid-template-columns:repeat(5,1fr)}}
 .pcard .pgain:has(.wrh){border:1px solid var(--cr-line);border-radius:14px;background:#fff}
 .pres{border:1px solid var(--cr-line);border-radius:12px}.pres.miss{border-color:transparent;background:var(--cr-no)}.presmark{color:var(--cr-noi)}.pres.ok .presmark{color:var(--cr-yes)}.presq{font-weight:600}.presa{color:var(--cr-soft)}.presgot{border:1px solid var(--cr-line);background:#fff}
 .pteam{border-radius:10px;background:color-mix(in srgb,var(--band) 11%,#fff);color:var(--band);font-weight:600}

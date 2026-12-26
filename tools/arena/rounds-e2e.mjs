@@ -93,7 +93,7 @@ assert.equal(await answer(0, [1, 1, 1, 0, 1], A1), 80); assert.equal(await answe
 if (!TEAMS) { await ctxs[1].setOffline(true); console.log(tag, "Ben is off the Wi-Fi as the round ends, with 40 points not sent"); } else await flush(1);
 await endRound(1); assert.equal((await room()).status, "play"); assert.match(await card(0), /Round 1 is done.*80 of 100 This round 80 of 100 Your total.*Next Blueprints/);
 if (!TEAMS) { await ctxs[1].setOffline(false); await until(async () => (await byName()).Ben.sc === 40, 45000, "Ben's answers to come in during the break"); assert.match(await card(1), /40 of 100 This round/); console.log(tag, "Ben is back during the break: the 40 points count"); }
-{ const x = await said(); assert.match(x, /Right the first time Adding 6 of 8/i); console.log(tag, "break:", x.slice(0, 330)); } await shot("break");
+{ await until(async () => /Right the first time Adding 6 of 8/i.test(await said()), 15000, "the Remote to draw Ben's answers: 6 of 8 right the first time"); const x = await said(); console.log(tag, "break:", x.slice(0, 330)); } await shot("break");
 await enter(2); await until(async () => Object.keys((await host()).players).length === 3, 30000, "Cal joins in the break"); assert.match(await card(2), /You're in, Cal.*Your teacher starts the next round/); await kids[2].screenshot({ path: OUT + "/" + tag + "-late.png" }); console.log(tag, "Cal joined during the break");
 reloads++; await R.reload(); await until(async () => /Round 1 is done/i.test(await said()) && /Start round 2/.test(await said()), 60000, "the break after a reload"); assert.match(await said(), /Adding 6 of 8/); console.log(tag, "the Remote reloaded: still between rounds");
 if (TEAMS) {   // change the next round, then play it
