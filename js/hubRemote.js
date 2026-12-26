@@ -20,7 +20,7 @@ const WALK = [
     ["", "Hub page", "Students click a game and play, with no 3D to load. Every class starts here.", '<rect x="3" y="4.5" width="18" height="13" rx="2.5"/><path d="M3 9h18M9 21h6M7 13h3M14 13h3"/>'],
     ["arc", "Arcade only", "Students start in the Arcade and play any game there. Nothing else opens but My work.", ICON.arc],
     ["pk", "Park only", "Students start in Harbor Park: the fields, the courts and the two stadiums. Nothing else opens but My work.", ICON.pk],
-    ["fr", "Fair only", "Students start at the fair: the midway, the rides and putt-putt. Nothing else opens but My work.", ICON.fr],
+    ["fr", "Fair only", "Students start at the fair: go-karts, putt-putt, the midway and the rides. Nothing else opens but My work.", ICON.fr],
     ["go", "Quick travel", "Students tap a place and land in it. Only that place loads.", '<path d="M12 21s7-6.2 7-11.3A7 7 0 0 0 5 9.7C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.7" r="2.5"/>'],
     ["all", "Whole town", "Students walk everywhere, from the main lobby. This one is the most for a Chromebook to run.", '<path d="M3 20h18M5 20V9l4-3 4 3v11M13 20v-8h6v8M8 12h2M8 16h2M16 15.5h.01"/>'],
 ];

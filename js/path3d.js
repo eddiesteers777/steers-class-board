@@ -17,10 +17,10 @@ import { mapFor, groundOf, HOME_R } from "./pathMap.js?v=4";
 import { BACK, DECK, STAGE, MOORED, GANG, ASHORE, OUTSIDE, NEAR } from "./coastMap.js?v=10";
 import { at as course, behind as wakeOf, toLight, LEAVE, ARRIVE } from "./rideCourse.js?v=18";
 import { LIGHT } from "./townMap.js?v=18";
-import { SUN2 } from "./coastLight.js?v=7";
+import { SUN2 } from "./coastLight.js?v=8";
 import { makeLevel } from "./outLevel.js?v=1";
-import { openWorld } from "./pathWorld.js?v=20";
-import { makeRoom, K, LIFT } from "./pathRoom.js?v=12";
+import { openWorld } from "./pathWorld.js?v=21";
+import { makeRoom, K, LIFT } from "./pathRoom.js?v=13";
 const { rgb, clamp, mixN, smooth, TAU } = G;
 
 const SPEED = 360, RUN = 560, EYE = 92;

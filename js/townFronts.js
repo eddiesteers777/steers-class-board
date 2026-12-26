@@ -10,8 +10,8 @@
    The doors themselves are js/hallDoors.js makeDoors, hung by js/town3d.js; the frame their bulbs sit in (porch) is here.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, surf, bag } from "./coastSkin.js?v=9";
-import { kit, wall, lapped, wpic, signArt, bench, sag, WHITE, STONE, COOL, SAND, NAVY, IRON, BRASS, WARM, CREAM, ROPE, dice, lantern, timber } from "./townKit.js?v=8";
+import { flat, tube, lathe, ell, ring, surf, bag } from "./coastSkin.js?v=10";
+import { kit, wall, lapped, wpic, signArt, bench, sag, WHITE, STONE, COOL, SAND, NAVY, IRON, BRASS, WARM, CREAM, ROPE, dice, lantern, timber } from "./townKit.js?v=9";
 import { HALF, HIGH, porch, lean } from "./hallDoors.js?v=12";
 import { stand } from "./hallKit.js?v=5";
 import { WALL } from "./hallStops.js?v=13";

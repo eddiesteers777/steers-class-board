@@ -12,8 +12,8 @@
      The pictures come in after the room stands; until then, and if they never come, it is lit plainly. level: 0 all of it, 1 no relief and no reflections, 2 only color and light.
 ========================================== */
 import * as M from "./vendor/three.more.min.js?v=1";
-import { picture } from "./coastLight.js?v=7";
-import { flatQ } from "./coastSkin.js?v=9";
+import { picture } from "./coastLight.js?v=8";
+import { flatQ } from "./coastSkin.js?v=10";
 import { X, WALL, EAST, TOP, TABLE_Y, STOPS } from "./hallStops.js?v=13";
 import { VIEW, LINES, parkShape } from "./denView.js?v=11";
 const HERE = (f) => "../art/hall/" + f;

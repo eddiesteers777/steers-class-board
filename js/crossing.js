@@ -17,7 +17,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SOON = 7000, LATEST = 45000;
 let now = null;
 /** Pictures of the places, for the moment before one is there: pic(element, id) hangs it behind the words. Taken from the real thing (tools/hub/harbor/art.sh); a place with none keeps plain navy. */
-const PICS = ["arcade", "ward", "town", "ferry", "fair", "park"];
+const PICS = ["arcade", "ward", "town", "ferry", "fair", "park", "karts"];
 export const pic = (e, id) => { const yes = PICS.includes(id); e.classList.toggle("cx-pic", yes); if (yes) e.style.setProperty("--pic", "url(\"" + new URL("../art/harbor/" + id + ".webp?v=1", import.meta.url).href + "\")"); };
 
 export function makeCrossing(o) {
@@ -29,7 +29,7 @@ export function makeCrossing(o) {
     const done = (w) => { if (why != null) return; why = w; if (w !== "there") { words.textContent = say[1]; box.classList.remove("riding"); } shown(); came(w); };
     const late = setTimeout(() => { if (!isUp) done(""); }, SOON), last = setTimeout(() => end(), LATEST);
     if (o.calm || zip) done("");
-    else import("./ride.js?v=19").then((m) => (dead || why != null ? null : m.openRide(box, { way: out ? "out" : "home", look: o.look, cls: o.cls, lamps: o.lamps || {}, ready, skip: true, on: { done: (w) => done(w === "there" ? "there" : "skip") } }))).then((r) => {
+    else import("./ride.js?v=20").then((m) => (dead || why != null ? null : m.openRide(box, { way: out ? "out" : "home", look: o.look, cls: o.cls, lamps: o.lamps || {}, ready, skip: true, on: { done: (w) => done(w === "there" ? "there" : "skip") } }))).then((r) => {
         if (!r) return; if (dead || why != null) { r.end(); return; } ride = r; isUp = true; box.classList.add("riding"); const b = box.querySelector(".rd-skip"); if (b) b.focus({ preventScroll: true }); shown();
     }).catch((e) => { console.warn("The ferry's ride didn't open:", e); done(""); });
     function end(cut) {

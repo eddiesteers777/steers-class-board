@@ -8,8 +8,8 @@
      tickets   180 x 40    over the scarf stand;  plate 180 x 27 under the big ball
      pitch     480 x 300   the pitch from above, all its lines
    Used by js/bowlHouse.js, js/bowlBridge.js, js/bowlIsle.js. */
-import { FT } from "./townKit.js?v=8";
-import { disc, shape, path, fade, glow, slant, kid, ground, foot, swoosh } from "./arenaArt.js?v=2";
+import { FT } from "./townKit.js?v=9";
+import { disc, shape, path, fade, glow, slant, kid, ground, foot, swoosh } from "./arenaArt.js?v=3";
 const TAU = Math.PI * 2, NAVY = "#0E2F7A", DEEP = "#081B45", INK = "#050F2B", RED = "#D9483B", BLUE = "#1D4FB8", SKY = "#7FC4FF", GOLD = "#F2B33D", GREEN = "#2FA35A", CREAM = "#FFF6DF";
 
 /** A soccer ball, turned a: one dark panel in its middle, five round the edge, the seams between. */

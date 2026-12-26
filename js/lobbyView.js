@@ -11,7 +11,7 @@
    sunOn(at, o): where the sun's light through a window falls on the floor. SUNWAY: the way sunlight goes, on the lobby's map (js/coastLight.js SUN).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { SUN } from "./coastLight.js?v=7";
+import { SUN } from "./coastLight.js?v=8";
 import { ARCADEBOX, BAYBOX, WARDBOX, LOBBY, SIDE, CORNER, townToLobby, toTown, landD } from "./townMap.js?v=18";
 const { D2R, clamp, mixN } = G;
 export const VIEW = { x: 0, y: 104, z: 290 };

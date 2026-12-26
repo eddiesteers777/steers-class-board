@@ -9,7 +9,7 @@
    land: {
      open(T, o) -> the world, as js/fairWorld.js openFairWorld says it (seats: null where there is no ride)      floor(world) -> where you can walk, as js/fairFloor.js openFloor says it
      places: [{ id, t, d, kind, at: { x, z, yaw }, r, pin: [x, z] }]      bulk: { id: [how high its middle is, how far round] } for a tap, half: what one without a line in it has      gates: ids tapped at their gate
-     start: { x, z, yaw }, turn: how far the first picture is swung round      to: [x, z], a walk worked out before the first tap      see: [[x, z]], where the first pictures are made ready      flag: { y, out, big }, their "Counts today" signs
+     start: { x, z, yaw }, turn: how far the first picture is swung round      to: [x, z], a walk worked out before the first tap      see: [[x, z]], where the first pictures are made ready      far: how far off anything is drawn (14000)      flag: { y, out, big }, their "Counts today" signs
      ride: null, or the numbers of the zip line { ZIP, SIT, when, climb, chase, spotOn, BOARD, ASHORE, LEAVE, ARRIVE, CLIMB }
    }
 ========================================== */
@@ -159,7 +159,7 @@ export async function openWalk(box, land, o) {
 
     /* ---------- time ---------- */
     let drawn = 0, eased = 0, poor = 0; const forced = (() => { try { return localStorage.getItem("anchor-3d") === "force"; } catch { return false; } })();   // forced: never gives up for being slow (previews and tests, js/char3d.js)
-    const fovNow = () => (W < H ? 64 : 50), wide = (f) => (W < H ? f + 10 : f), lens = (f) => { if (Math.abs(cam.fov - f) > 0.01 || cam.near !== 12) { cam.fov = f; cam.near = 12; cam.far = 14000; cam.updateProjectionMatrix(); } };
+    const fovNow = () => (W < H ? 64 : 50), wide = (f) => (W < H ? f + 10 : f), lens = (f) => { if (Math.abs(cam.fov - f) > 0.01 || cam.near !== 12) { cam.fov = f; cam.near = 12; cam.far = land.far || 14000; cam.updateProjectionMatrix(); } };
     function size() { const r = box.getBoundingClientRect(), w = Math.max(2, Math.round(r.width)), h = Math.max(2, Math.round(r.height)); W = w; H = h; const px = Math.min(level.is.sharp, window.devicePixelRatio || 1, Math.sqrt(level.is.dots / (w * h))) * [1, 0.85, 0.7, 0.56][eased]; ren.setPixelRatio(1); ren.setSize(Math.round(w * px), Math.round(h * px), false); cam.aspect = w / h; cam.near = 0; lens(fovNow()); ren.setViewport(0, 0, Math.round(w * px), Math.round(h * px)); ren.setScissorTest(false); shift.again = true; }
     let tags = null, tagged = ""; function counts(ids) { const k = ids.join(); if (dead || k === tagged) return; tagged = k; if (!tags) { tags = makeCounts(T, scene, PLACES.filter((p) => p.kind === "game").map((p) => ({ id: p.id, x: p.at.x + Math.sin(p.at.yaw) * land.flag.out, z: p.at.z + Math.cos(p.at.yaw) * land.flag.out, y: land.flag.y, big: land.flag.big }))); ends.push(tags.end); } tags.set(ids); }
     function frame(ts, step) {
@@ -173,7 +173,7 @@ export async function openWalk(box, land, o) {
 
     /* ---------- where they are ---------- */
     function stand(p) { route = null; keys.clear(); spotKey = "-"; Object.assign(kid, { x: p.x, z: p.z, yaw: p.yaw, y: w3.floorAt(p.x, p.z), go: 0, sit: 0, want: null, vx: 0, vz: 0 }); eye.set = false; eye.pitch = 0.1; eye.yaw = angle(p.yaw + Math.PI) + (p === LANDED ? land.turn || 0 : 0); eye.free = p !== LANDED || W < H; eye.dist = eye.free ? BACK : NEAR; }
-    ends.push(level.on((k) => { w3.tier(k); size(); })); size(); box.append(canvas); w3.only.on(true); if (o.arrive && !still && land.ride) await comeIn(); else { stand(LANDED); await w3.ready(land.see); }
+    ends.push(level.on((k) => { w3.tier(k); size(); })); size(); box.append(canvas); w3.only.on(true); if (o.arrive && !still && land.ride) await comeIn(); else { const p = o.at && placeOf(o.at), s = p ? p.at : LANDED; stand(s); await w3.ready(p ? [[s.x, s.z], p.pin] : land.see); }
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (dead) return; size(); if (o.manual) frame(last, 0); }) : null; if (ro) ro.observe(box); ends.push(() => { if (ro) ro.disconnect(); });
 
     /* ---------- dragging to look round, and tapping to walk ---------- */
