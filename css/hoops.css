@@ -44,4 +44,5 @@
 .hoopg.open :is(.hptags,.hpmeter,.hpcall,.hphint,.hppad){visibility:hidden}
 .hoopg.slim .hpbug{order:-1;flex:1 1 100%;justify-content:center}.hoopg.slim .hpbug .hpn{flex:1;text-align:center}.hoopg.slim .hpcall{top:31%;width:94%}.hoopg.slim.touch .hphint{bottom:auto;top:132px}.hoopg.slim .hpbug .hpinfo{flex:1}
 .hoopg.low .hpbug>*{height:42px;line-height:42px}.hoopg.low .hpcall{top:16%}
+.hoopg.shut :is(.hppad,.hpbug,.hphint){visibility:hidden}.hpask2{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px}.hpask2 .pbtn.ghost{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.35)}
 @media (prefers-reduced-motion:reduce){.hpcall.in{animation:hpfade 1.25s linear both}@keyframes hpfade{0%,80%{opacity:1}100%{opacity:0}}.hpask{animation:none}}

@@ -14,7 +14,6 @@ import { makeSound } from "./hoopsSound.js?v=1";
 import { COURT } from "./hoopsCourt.js?v=1";
 import { soloGame, lineIcon } from "./soloGame.js?v=8";
 import * as Buddy from "./buddy.js?v=2";
-import { can } from "./char3d.js?v=4";
 import { calm } from "./playKit.js?v=4";
 
 const HOME = "#B3263A", AWAY = "#1D4FB8", clamp = (v, a, b) => Math.min(b, Math.max(a, v)), first = (s) => String(s || "You").split(" ")[0];
@@ -28,6 +27,12 @@ export const WAYS = [
     { k: "two", t: "2 on 2", d: "Half court, first to 15", at: [330, 330], c: "#1C9C9C" }, { k: "full", t: "3 on 3", d: "Full court, first to 15", at: [0, 560], c: "#E2584C" },
 ];
 
+/** Can this browser draw it? "chip": yes. "soft": only by working it out without the graphics chip, slowly. "": no 3D at all. Asked of the browser itself each time: js/char3d.js can() also says no for three days
+    after a character once ran slowly somewhere else, and Eddie's laptop was turned away at the arena's door for it or for its graphics setting (Dec 26 2026). A game someone chose to open tries. */
+const SOFT = /swiftshader|llvmpipe|software|basic render/i, FIX = "To fix it, open the browser's settings, find System, turn on graphics acceleration, and restart the browser.";
+export function chip(make = () => document.createElement("canvas").getContext("webgl2")) {
+    try { const g = make(); if (!g) return ""; const i = g.getExtension("WEBGL_debug_renderer_info"), who = String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ""), x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); return SOFT.test(who) ? "soft" : "chip"; } catch (e) { return ""; }
+}
 export function mountHoops(U, m0) {
     const { el, btn } = U, root = el("div", "wickg hoopg"), cv = el("canvas", "hpcv"), over = el("div", "hpover"), bar = el("div", "wkbar hpbar"), bug = el("div", "wkglass hpbug"), left = el("div", "wkglass hpheat"), side = el("div", "wkglass wkside"), hint = el("div", "wkhint hphint"), call = el("div", "hpcall"), meter = el("canvas", "hpmeter"), pad = el("div", "hppad"), menu = el("section", "wkglass hpmenu"), tags = el("div", "hptags"), askB = el("div", "hpask");
     let S = null, game = null, G = null, dead = false, raf = 0, last = 0, way = "walk", hype = 0.3, view = { cam: "walk", yaw: Math.PI, pitch: 0.17 }, I = {}, keys = new Set(), once = {}, stick = null, rival = 0, pend = null, touch = matchMedia("(pointer: coarse)").matches, near = null, contest = null, hintT = 0, tut = +U.store.get("hoopstut") || 0, lastRight = null, slowN = 0, ended = null, dragId = null, over3 = 0;
@@ -133,12 +138,13 @@ export function mountHoops(U, m0) {
         raf = 0; if (dead) return; raf = requestAnimationFrame(loop); if (root.bench.hold) return; if (document.hidden) { last = 0; return; } const ms = last ? t - last : 16; last = t; const dt = Math.min(0.05, ms / 1000); if (!S || !game) return; if (ms < 400 && S.slow(ms) && ++slowN > 3) { slowN = 0; tell("This computer is working hard. Close other tabs to help the game.", 6); }
         const run = step(dt); show(dt, run); if (hintT > 0) { hintT -= dt; if (hintT <= 0 && !near) hint.hidden = true; } over3 += dt; if (over3 > 0.25) { over3 = 0; paint(); }
     }
-    function fit() { if (dead || !S) return; const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; root.classList.toggle("slim", w < 760 && h > w * 0.9); root.classList.toggle("low", h < 560); S.size(w, h, Math.min(1.5, window.devicePixelRatio || 1)); }
-    const ro = new ResizeObserver(fit);
+    function fit() { if (dead || !S) return; const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; root.classList.toggle("slim", w < 760 && h > w * 0.9); root.classList.toggle("low", h < 560); S.size(w, h, anyway ? 0.6 : Math.min(1.5, window.devicePixelRatio || 1)); }
+    const ro = new ResizeObserver(fit); let anyway = false; const choose = (t, fn) => { const r = el("div", "hpask2"); r.append(btn("pbtn go", t, fn)); if (U.leave) r.append(btn("pbtn ghost", "Leave", () => U.leave())); return r; };
     async function open() {
-        if (!can()) { G.shade("This device can't draw the arena.", "Shot Range, Paint the Key and Fast Break play without it, at the same court in the park.", U.leave ? btn("pbtn go", "Leave", () => U.leave()) : null); return; }
-        try { const X = await import("./hoopsScene.js?v=1"), n = navigator.hardwareConcurrency || 4; S = await X.openHoops(cv, { level: n >= 8 && !touch ? 0 : n >= 4 ? 1 : 2, calm: quiet, home: HOME, away: AWAY, lost() { if (dead) return; G.shade("The picture stopped.", "Your answers are safe.", btn("pbtn go", "Open it again", () => location.reload())); } }); } catch (e) { console.warn("The arena didn't open:", e); if (!dead) G.shade("The arena didn't open.", "Close other tabs and try again.", btn("pbtn go", "Try again", () => { open(); })); return; }
-        if (dead) { S.end(); return; } ro.observe(root); fit(); toWalk(false); if (race) begin("one"); G.ready(); raf = requestAnimationFrame(loop); cv.focus({ preventScroll: true });
+        root.classList.add("shut"); const has = chip(); if (!has) { G.shade("This browser isn't showing 3D.", FIX, choose("Try again", () => { open(); })); return; }
+        if (has === "soft" && !anyway) { G.shade("3D will be slow in this browser.", FIX, choose("Play anyway", () => { anyway = true; open(); })); return; }
+        try { const X = await import("./hoopsScene.js?v=1"), n = navigator.hardwareConcurrency || 4; S = await X.openHoops(cv, { level: has === "soft" ? 2 : n >= 8 && !touch ? 0 : n >= 4 ? 1 : 2, calm: quiet, home: HOME, away: AWAY, lost() { if (dead) return; G.shade("The picture stopped.", "Your answers are safe.", btn("pbtn go", "Open it again", () => location.reload())); } }); } catch (e) { console.warn("The arena didn't open:", e); if (!dead) G.shade("The arena didn't open.", "Close other tabs and try again.", btn("pbtn go", "Try again", () => { open(); })); return; }
+        if (dead) { S.end(); return; } root.classList.remove("shut"); ro.observe(root); fit(); toWalk(false); if (race) begin("one"); G.ready(); raf = requestAnimationFrame(loop); cv.focus({ preventScroll: true });
     }
     root.bench = { peek: () => ({ game, S, way, view, G }), keys, go(ok) { lastRight = ok; resume(); }, tap(k) { once[k] = true; }, run(secs) { for (let i = 0; i < secs * 60; i++) { step(1 / 60); if (i % 12 === 11) S.follow(game, 0.2, view); } show(1 / 60, true); paint(); } };   // for the checks in tools/arena
     open();
