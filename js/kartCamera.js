@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the camera that follows a kart (Dec 26 2026, QUEUE 393). Numbers only: js/kartView.js gives them to three.js, and node can test that it never goes under the ground.
+   Anchor Board — the camera that follows a kart (Dec 26 2026, QUEUE 395). Numbers only: js/kartView.js gives them to three.js, and node can test that it never goes under the ground.
    It hangs on a spring behind where the kart is GOING, not where it points, so in a drift the kart turns under it. It opens up with speed, gives a little push back on a boost, dips on a landing, comes through tunnels
    without touching the roof, and tips down over a big jump so the landing is in the picture.
      makeCamera(world) -> cam      cam.step(p, k, dt, o) -> { x, y, z, tx, ty, tz, fov, roll }      p: the smoothed place (js/kartCore.js between); k: the kart; o: { near, shake, calm, back (look behind), aspect, shot }

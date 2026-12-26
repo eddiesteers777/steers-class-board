@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — kart country, the big land behind the carnival games at Fairwinds (Dec 26 2026, QUEUE 393). Eddie: "I want the go karts to be great ... Racing games free play games"
+   Anchor Board — kart country, the big land behind the carnival games at Fairwinds (Dec 26 2026, QUEUE 395). Eddie: "I want the go karts to be great ... Racing games free play games"
    and "It can have a larger space to itself behind all the caravel games". This file is the land itself, as numbers only: no picture, no page, so the driving (js/kartCore.js), the races
    (js/kartRace.js), the free drive (js/kartRoam.js) and the 3D (js/kartLand3d.js) all stand on the very same ground, and node can test it.
 

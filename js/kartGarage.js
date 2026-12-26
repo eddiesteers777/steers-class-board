@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what can be picked in the garage of kart country, and who drives against you (Dec 26 2026, QUEUE 393). Plain lists: the looks are js/kartCars3d.js, the words on the page js/kartPage.js.
+   Anchor Board — what can be picked in the garage of kart country, and who drives against you (Dec 26 2026, QUEUE 395). Plain lists: the looks are js/kartCars3d.js, the words on the page js/kartPage.js.
    Everything is there from the start: nothing is bought, won, rare or locked. The four karts feel a little different and are as fast round a lap as each other (tools/hub/kart-race.test.mjs drives them all).
      BODIES   the karts: feel: { top, acc, turn, weight }, each about 1 (js/kartCore.js)
      TINTS    the color ways (the fair's own: js/fairKartParts.js WAYS)

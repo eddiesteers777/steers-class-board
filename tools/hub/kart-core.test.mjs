@@ -1,4 +1,4 @@
-// How a kart drives (js/kartCore.js), on the real land (js/kartMap.js), and the camera behind it (js/kartCamera.js). Dec 26 2026, QUEUE 393.
+// How a kart drives (js/kartCore.js), on the real land (js/kartMap.js), and the camera behind it (js/kartCamera.js). Dec 26 2026, QUEUE 395.
 import test from "node:test"; import assert from "node:assert/strict";
 import * as M from "../../js/kartMap.js?v=1"; import * as C from "../../js/kartCore.js?v=1"; import { makeCamera } from "../../js/kartCamera.js?v=1"; import { BODIES, fit, START } from "../../js/kartGarage.js?v=1";
 const W = M.open(), U = M.U, T = C.TUNE, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

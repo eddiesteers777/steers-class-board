@@ -1,4 +1,4 @@
-# Kart country: the shared plan (Dec 26 2026, QUEUE 393)
+# Kart country: the shared plan (Dec 26 2026, QUEUE 395)
 
 Eddie, Dec 26: "I want the go karts to be great. Look up inspirations for go cart or racing games and go in depth on the details and mechanics to be high quality. Sellable game play. Racing games free play games like GTA 6 ... don't let it limit your creative freedom." "We can add math after the build." "It can have a larger space to itself behind all the caravel games."
 

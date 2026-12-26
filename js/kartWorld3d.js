@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — kart country in 3D (Dec 26 2026, QUEUE 393): the light, the sky, the ground (js/kartLand3d.js), what stands on it (the areas in js/kartThings.js), the trees (js/kartTrees3d.js), all put together
+   Anchor Board — kart country in 3D (Dec 26 2026, QUEUE 395): the light, the sky, the ground (js/kartLand3d.js), what stands on it (the areas in js/kartThings.js), the trees (js/kartTrees3d.js), all put together
    and kept light. No karts in it: those are js/kartCars3d.js, put in by js/kartView.js. The way things that stand still are sorted into cells with simpler versions is js/fairSkin.js's own.
      openKartWorld(T, { ren, calm, rank (0 High, 1 Medium, 2 Low), rest() (rejects when told to stop), ink(sheet), hour (0 morning to 1 evening) }) -> {
        scene, A (the light: js/coastLight.js), S (the materials), M, world (js/kartMap.js open(), dressed), dressed (js/kartThings.js), tick(dt, t, P) (P: { x, y, z: the camera, look }), tier(k), ready(points), end(), info() }

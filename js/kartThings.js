@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — what stands in kart country (Dec 26 2026, QUEUE 393). Each part of the land has a file of its own that says what is there; this one asks them all, once, and tells the world what can't be driven
+   Anchor Board — what stands in kart country (Dec 26 2026, QUEUE 395). Each part of the land has a file of its own that says what is there; this one asks them all, once, and tells the world what can't be driven
    through, what can be driven on, and what can be knocked over. Numbers only: the looks are made from the very same files by js/kartWorld3d.js.
      dress(world) -> { trees: [{ kind, x, y, z, h, turn }], loose: [{ id, kind, x, y, z, yaw, r, h }], areas }      asked twice it gives the same answer
    An area (js/kartHarborSide.js, js/kartWildSide.js, js/kartFun.js: the free drive's own places, js/kartRoadside.js: along the roads, and the woods) exports:

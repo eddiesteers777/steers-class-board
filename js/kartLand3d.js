@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the ground of kart country as you see it (Dec 26 2026, QUEUE 393): hills, beaches, roads, the bridge, the tunnel and the water, drawn from js/kartMap.js, so wheels sit on just what is drawn.
+   Anchor Board — the ground of kart country as you see it (Dec 26 2026, QUEUE 395): hills, beaches, roads, the bridge, the tunnel and the water, drawn from js/kartMap.js, so wheels sit on just what is drawn.
      makeLand(T, M, { A, S, world, rank, calm, rest }) -> { group, still: [meshes that cast the sun's shadow], tick(dt, t, P), tier(k), end(), info() }
    A: js/coastLight.js's light. S: js/coastSkin.js's materials. rest(): lets the page breathe between two pieces.
 ========================================== */
