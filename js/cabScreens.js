@@ -246,7 +246,7 @@ function hoops(c) {
         const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], ok = v - 1.05, k = c01(ok / 0.8), hot = j >= 2, jump = ok > -0.15 ? sin(c01((ok + 0.15) / 0.5) * PI) * 8 : 0, X = 34, R = 128, Y = 98;
         px(g, 0, 0, W, H, "#0B1C44"); for (let r = 0; r < 3; r++) for (let x = r % 2 ? 4 : 0; x < W; x += 8) px(g, x, 40 + r * 9 - (ok > 0.8 && (x + r) % 3 === 0 ? 3 : 0), 5, 6, ["#24468C", "#8E2C3C", "#2C3F77"][(x + r) % 3]); px(g, 0, 70, W, 50, "#D9A25E"); px(g, 92, 84, 68, 18, "#B3263A"); for (let y = 76; y < H; y += 9) px(g, 0, y, W, 1, "#C68F4E"); px(g, R + 13, 40, 3, 50, "#5C7CC0"); rim(g, R, 52);
         kid(g, 72 + (ok > 0 ? 5 : 0), Y - 2, "#1D4FB8", ok > 0); kid(g, X, Y - jump, c, ok > -0.3); if (ok < 0) ball(g, X + 9, ok > -0.3 ? Y - 28 - jump : Y - 8 + abs(sin(v * 9)) * 8, hot); else if (k < 1) ball(g, X + 7 + (R - X - 7) * k, Y - 30 + (50 - Y + 30) * k - sin(k * PI) * 34, hot); else { ball(g, R, 52 + min(44, (ok - 0.8) * 90), hot); sparks(g, R, 54, ok - 0.8, hot ? "#FF9A3C" : AMBER, 14, 26); }
-        px(g, 6, 5, 92, 32, "#071536"); big(g, s.q, 10, 9, s.q.length > 7 ? 1 : 2, WHITE); if (ok > -0.4) big(g, s.pre + s.a, 10, 25, 1, MINT); if (hot && ok > 0.85) big(g, "ON FIRE", 104, 12, 1, "#FF9A3C", 0, 2);
+        px(g, 6, 5, 92, 32, "#071536"); big(g, s.q, 10, 9, s.q.length > 7 ? 1 : 2, WHITE); if (ok > -0.4) big(g, s.pre + s.a, 10, 25, 1, MINT); if (hot && ok > 0.85) big(g, "ON FIRE", 104, 12, 1, flat("#FF9A3C"), 0, 2);
     }, LEN * 4, 2.4);
 }
 /* ---------- Harbor Kickoff (Dec 26): a right answer is your ball, and it ends up in the net ---------- */
