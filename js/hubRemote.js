@@ -68,14 +68,17 @@ function bellEl(head, B, p, r, d) {
 /** Game work (Dec 25, QUEUE 391): the standard this class has, how many are done and who to check on. Giving and changing it is the dashboard's (gamework.html), one tap away. A server from before it says nothing of it. */
 let topic = null; const some = (l) => (l.length > 8 ? l.slice(0, 7).join(", ") + " and " + (l.length - 7) + " more" : l.join(", "));
 function gameEl(head, p, r) {
-    const { el } = api, w = r.gw; if (w === undefined) return; const say = (t) => body.appendChild(el("p", "shp", /[.]$/.test(t) ? t : t + ".")), go = el("a", "shbtn", w ? "Open Game work" : "Give game work"); go.href = "gamework.html?per=" + encodeURIComponent(p); go.dataset.k = "gw";
-    head("Game work", !w ? "None right now" : w.of ? w.done + " of " + w.of + " done" : "");
+    const { el } = api, w = r.gw, xs = r.gwx || []; if (w === undefined) return; const say = (t) => body.appendChild(el("p", "shp", /[.]$/.test(t) ? t : t + ".")), go = el("a", "shbtn", w || xs.length ? "Open Game work" : "Give game work"); go.href = "gamework.html?per=" + encodeURIComponent(p); go.dataset.k = "gw";
+    head("Game work", !w ? (xs.length ? "A few have their own" : "None right now") : w.of ? w.done + " of " + w.of + " done" : "");
     if (w) {
-        if (!topic) import("./gameWorkCard.js?v=1").then((m) => { topic = m.topic; drawn = ""; draw(); }).catch(() => { /* the code says it too */ });
+        if (!topic) import("./gameWorkCard.js?v=2").then((m) => { topic = m.topic; drawn = ""; draw(); }).catch(() => { /* the code says it too */ });
         const l = el("p", "shgw"), t = topic && topic(w.s); l.append(el("b", null, w.s), ...(t && t !== w.s ? [document.createTextNode(" " + t)] : [])); body.appendChild(l); if (w.of) { const bar = el("div", "shbar"), i = el("i"); i.style.width = Math.round((w.done / w.of) * 100) + "%"; bar.appendChild(i); body.appendChild(bar); }
         say(w.n + " right in " + (w.g === 1 ? "one game" : "any of " + w.g + " games") + (w.lk ? ". Everything else waits until they finish." : ".")); if (w.help.length) say("Check in with " + some(w.help)).classList.add("shcheck");
-        if (!w.of) say("No class list for this period yet."); else if (w.done === w.of) say("Everyone is done."); else if (w.not.length && w.not.length < w.of) say("Not started: " + some(w.not)); else if (w.not.length) say("Nobody has started yet.");
-    } else say("Pick a standard and the games that count for it. It shows in their lobby.");
+        if (!w.of) say(xs.length ? "Everyone in this class has their own." : "No class list for this period yet."); else if (w.done === w.of) say("Everyone is done."); else if (w.not.length && w.not.length < w.of) say("Not started: " + some(w.not)); else if (w.not.length) say("Nobody has started yet.");
+    }
+    /* Dec 25, step 3: the few with their own */
+    if (xs.length) { const u = el("ul", "shfew"); xs.forEach((x) => { const li = el("li"); li.append(el("b", null, x.who.join(", ")), document.createTextNode(" " + x.s + ", " + (x.of === 1 ? (x.done ? "done" : x.not.length ? "not started" : "working on it") : x.done + " of " + x.of + " done") + (x.help.length ? ". Check in" + (x.of === 1 ? "" : " with " + x.help.join(", ")) : ""))); u.append(li); }); say(w ? "With their own work" : "Nothing for the whole class. With their own work"); body.appendChild(u); }
+    if (!w && !xs.length) say("Pick a standard and the games that count for it. It shows in their lobby.");
     body.appendChild(go);
 }
 /** Save, and show it straight away; put it back if it didn't go through. */

@@ -8,7 +8,7 @@
    makeClimb(ctx) -> { card(stds), open(), words(best), view(), active(), busy(), stop() }
    ctx: { key, lk(), cl() (their record, waiting rounds included), ft(), stds(), add(run), xpFor(rights), redraw() }
 ========================================== */
-import * as C from "./climbCore.js?v=2";
+import * as C from "./climbCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { mathText } from "./vaultCore.js?v=80";
@@ -28,6 +28,46 @@ export const today = () => new Date().toISOString().slice(0, 10);   // the serve
 /** Where a game goes back to: "my games" when it was opened from their game work (Dec 25), else the Arcade. */
 export const homeOf = (ctx) => (ctx.home && ctx.home()) || "", backTo = (ctx) => "Back to " + (homeOf(ctx) || "the Arcade");
 export const listOf = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+
+/* A question's answer, the same in The Climb and the puzzle games (js/hubBoards.js): a number typed on this pad, or one of its choices. */
+/** What is typed after key k. */
+export function typeNum(t, k) {
+    if (k === "del") return t.slice(0, -1); if (k === "±") return t.startsWith("-") ? t.slice(1) : "-" + t;
+    if (k === " ") return /^-?\d+$/.test(t) ? t + " " : t; if (k === "/") return /\d$/.test(t) && !/[/.]/.test(t) ? t + "/" : t; if (k === ".") return /[./ ]/.test(t) ? t : t + ".";
+    return t.length < 12 ? t + k : t;
+}
+export function numKeys(type) {
+    const w = el("div", "ar-keys bd-keys cl-keys");
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "±", "0", "del", ".", "/", " "].forEach((k) => {
+        const b = btn("ar-key" + (k === " " ? " cl-mix" : ""), k === "del" ? null : k === "±" ? "−/+" : k === " " ? "1 ½" : k, () => type(k));
+        if (k === "del") b.append(icon("del"));
+        const say = { del: "Delete", "±": "Make it negative or positive", ".": "Decimal point", "/": "Fraction bar", " ": "Space, for a whole number and a fraction like 1 2/3" }[k]; if (say) b.setAttribute("aria-label", say);
+        w.append(b);
+    });
+    return w;
+}
+/** The box their number goes in. ok: true or false once it is checked. */
+export function typedBox(it, typed, ok) {
+    const a = el("div", "cl-ans" + (ok == null ? "" : ok ? " ok" : " no"));
+    if (it.how.pre) a.append(el("span", null, it.how.pre));
+    a.append(el("b", null, typed === "" ? "?" : typed.replace("-", "−").replace(/ $/, " _")));
+    if (it.how.unit) a.append(el("span", null, it.how.unit.trim()));
+    a.setAttribute("aria-label", "Your answer: " + (typed || "empty")); return a;
+}
+/** The choices. pick: theirs; asking: false once it is checked, and the right one shows. */
+export function choiceList(it, pick, asking, onPick) {
+    const g = el("div", "cl-ch"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Choices");
+    it.ch.forEach((x, k) => {
+        const b = btn("cl-chb" + (!asking && x === it.a ? " ok" : !asking && x === pick ? " no" : ""), null, () => onPick(x));
+        b.append(el("i", null, "ABCD"[k]), math("span", null, x)); b.setAttribute("aria-pressed", String(pick === x)); b.disabled = !asking; g.append(b);
+    });
+    return g;
+}
+/** The key a keyboard gives this question, or "": a key of the pad, or { pick } for a choice. */
+export function keyFor(it, k) {
+    if (it.how.typed) return /^[0-9./ ]$/.test(k) ? k : k === "-" ? "±" : k === "Backspace" ? "del" : "";
+    const n = k.length === 1 ? "abcd".indexOf(k.toLowerCase()) : -1; return n >= 0 && it.ch[n] != null ? { pick: it.ch[n] } : "";
+}
 
 /* The way up: the start, then camps 1 to 10 (10 is the top), on a 320 x 400 picture. */
 const CAMPS = [[52, 374], [118, 352], [196, 338], [244, 306], [184, 280], [116, 260], [146, 222], [204, 200], [178, 162], [138, 128], [164, 74]];
@@ -49,9 +89,10 @@ export function makeClimb(ctx) {
 
     async function open() {
         const g = G = { step: "load" }; Cel.play("tap"); ctx.redraw();
-        try { bank = bank || await import("./freshAll.js?v=4"); } catch (e) { if (G === g) { G.step = "fail"; ctx.redraw(); } return; }
+        const stds = ctx.stds(true) || {};
+        try { bank = await (await import("./gameBank.js?v=1")).bankFor(stds.now, stds.old); } catch (e) { if (G === g) { G.step = "fail"; ctx.redraw(); } return; }
         if (G !== g) return;   // they left while it loaded
-        const stds = ctx.stds(true) || {}, m = ls.get(MEM), seed = Math.floor(Math.random() * 2147483646) + 1;
+        const m = ls.get(MEM), seed = Math.floor(Math.random() * 2147483646) + 1;
         const c = C.newClimb({ now: stds.now, old: stds.old, cl: ctx.cl(), miss: m && Array.isArray(m.miss) ? m.miss : [], seed, bank });
         G = c && c.item ? { step: "play", c, typed: "", pick: "", st: "ask", ft0: ctx.ft() } : { step: "fail", none: true };
         ctx.redraw(); window.scrollTo(0, 0);
@@ -79,13 +120,7 @@ export function makeClimb(ctx) {
     }
     function type(k) {
         if (!G || G.st !== "ask" || !G.c.item.how.typed) return;
-        let t = G.typed;
-        if (k === "del") t = t.slice(0, -1);
-        else if (k === "±") t = t.startsWith("-") ? t.slice(1) : "-" + t;
-        else if (k === " ") { if (/^-?\d+$/.test(t)) t += " "; }
-        else if (k === "/") { if (/\d$/.test(t) && !/[/.]/.test(t)) t += "/"; }
-        else if (k === ".") { if (!/[./ ]/.test(t)) t += "."; }
-        else if (t.length < 12) t += k;
+        const t = typeNum(G.typed, k);
         if (t !== G.typed) { G.typed = t; paint(); }
     }
     const paint = () => { if (R.isConnected) draw(); else ctx.redraw(); };
@@ -114,25 +149,14 @@ export function makeClimb(ctx) {
     function question() {
         const c = G.c, it = c.item, L = c.last, asking = G.st === "ask", q = el("div", "bd-q cl-q"), head = el("div", "cl-qh");
         head.append(el("span", "cl-std", it.std), el("span", "cl-lv", "Level " + it.lvl));
-        if (it.back) head.append(el("span", "cl-back", "Back with new numbers"));
+        if (it.back) head.append(el("span", "cl-back", it.same ? "Back for another try" : "Back with new numbers"));
         q.append(head, math("div", "cl-text", it.q));
         if (it.how.typed) {
-            const a = el("div", "cl-ans" + (asking ? "" : L.ok ? " ok" : " no"));
-            if (it.how.pre) a.append(el("span", null, it.how.pre));
-            a.append(el("b", null, G.typed === "" ? "?" : G.typed.replace("-", "−").replace(/ $/, " _")));
-            if (it.how.unit) a.append(el("span", null, it.how.unit.trim()));
-            a.setAttribute("aria-label", "Your answer: " + (G.typed || "empty")); q.append(a);
-        } else {
-            const g = el("div", "cl-ch"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Choices");
-            it.ch.forEach((x, k) => {
-                const b = btn("cl-chb" + (!asking && x === it.a ? " ok" : !asking && x === G.pick ? " no" : ""), null, () => { if (G.st === "ask") { G.pick = x; paint(); } });
-                b.append(el("i", null, "ABCD"[k]), math("span", null, x)); b.setAttribute("aria-pressed", String(G.pick === x)); b.disabled = !asking; g.append(b);
-            });
-            q.append(g);
-        }
+            q.append(typedBox(it, G.typed, asking ? null : L.ok));
+        } else q.append(choiceList(it, G.pick, asking, (x) => { if (G.st === "ask") { G.pick = x; paint(); } }));
         if (asking) {
             const go = btn("pbtn go ar-act bd-check", "Check", check); go.disabled = !ready(); go.setAttribute("aria-label", "Check (Enter)");
-            if (it.how.typed) q.append(pad()); q.append(go); return q;
+            if (it.how.typed) q.append(numKeys(type)); q.append(go); return q;
         }
         const m = el("div", "ar-msg cl-msg " + (L.ok ? "good" : "show")); m.setAttribute("role", "status");
         if (L.ok) {
@@ -140,21 +164,11 @@ export function makeClimb(ctx) {
             if (L.up) m.append(el("span", "cl-lvup", "Level " + L.up + " on " + it.std + ". The next ones are harder and climb more."));
             else if (L.top) m.append(el("span", "cl-lvup", "Two in a row at level 3 on " + it.std + ". That's the top level."));
         } else {
-            m.append(el("b", null, "Not yet. Here's how:")); const ol = el("ol", "cl-steps"); (it.st || []).forEach((s) => ol.append(math("li", null, s))); m.append(ol);
-            const an = el("span", "cl-was"); an.append("The answer is ", math("b", null, it.a), "."); m.append(an, el("span", null, !it.back && c.i + 1 < C.CLIMB.len ? "This kind comes back soon with new numbers." : "This kind comes back in your next climb."));
+            const how = it.st || []; m.append(el("b", null, how.length ? "Not yet. Here's how:" : "Not yet.")); const ol = el("ol", "cl-steps"); how.forEach((s) => ol.append(math("li", null, s))); if (how.length) m.append(ol);
+            const an = el("span", "cl-was"); an.append("The answer is ", math("b", null, it.a), "."); m.append(an, el("span", null, !it.back && c.i + 1 < C.CLIMB.len ? (it.same ? "This one comes back soon." : "This kind comes back soon with new numbers.") : it.same ? "This one comes back in your next climb." : "This kind comes back in your next climb."));
         }
         q.append(m, btn("pbtn go ar-act bd-next", c.i + 1 < C.CLIMB.len ? "Next question" : "See your climb", nextQ));
         return q;
-    }
-    function pad() {
-        const w = el("div", "ar-keys bd-keys cl-keys");
-        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "±", "0", "del", ".", "/", " "].forEach((k) => {
-            const b = btn("ar-key" + (k === " " ? " cl-mix" : ""), k === "del" ? null : k === "±" ? "−/+" : k === " " ? "1 ½" : k, () => type(k));
-            if (k === "del") b.append(icon("del"));
-            const say = { del: "Delete", "±": "Make it negative or positive", ".": "Decimal point", "/": "Fraction bar", " ": "Space, for a whole number and a fraction like 1 2/3" }[k]; if (say) b.setAttribute("aria-label", say);
-            w.append(b);
-        });
-        return w;
     }
     function over() {
         const c = G.c, w = el("div", "cl-stage cl-over"), q = el("div", "bd-q cl-q"), side = el("div", "cl-side bd-card"), total = G.ft0 + c.ft, a = C.peakOf(G.ft0), b = C.peakOf(total);
@@ -185,9 +199,7 @@ export function makeClimb(ctx) {
         const k = ev.key, hit = (fn) => { ev.preventDefault(); if (!ev.repeat || k === "Backspace") fn(); };
         if (G.st === "shown") { if (k === "Enter") hit(nextQ); return; }
         if (k === "Enter") return hit(check);
-        const it = G.c.item;
-        if (it.how.typed) { if (/^[0-9./ ]$/.test(k)) hit(() => type(k)); else if (k === "-") hit(() => type("±")); else if (k === "Backspace") hit(() => type("del")); }
-        else { const n = "abcd".indexOf(k.toLowerCase()); if (k.length === 1 && n >= 0 && it.ch[n] != null) hit(() => { G.pick = it.ch[n]; paint(); }); }
+        const x = keyFor(G.c.item, k); if (x) hit(() => { if (x.pick != null) { G.pick = x.pick; paint(); } else type(x); });
     });
 
     const me = {

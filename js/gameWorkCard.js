@@ -6,7 +6,7 @@
    workCard({ w: { s, gs, n }, r: right so far, play(g), quiet }) -> the card. play left out: a picture of the card, nothing to press. quiet: something else on the page is the one amber button.
    artOf(g) -> a game's picture.
 ========================================== */
-import { GAMES } from "./gameWork.js?v=1";
+import { GAMES } from "./gameWork.js?v=2";
 import { topicOf } from "./findCore.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

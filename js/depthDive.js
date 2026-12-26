@@ -17,14 +17,14 @@
    reading adds a little depth; that clock only runs on the prompt itself, and stops while they work it out on the slate
    (js/depthSlate.js: a small one hung from the sub, and Bigger). A dive can be on one standard, with its own best.
 ========================================== */
-import * as D from "./depthCore.js?v=2";
+import * as D from "./depthCore.js?v=3";
 import { topicOf } from "./findCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import { makeSea } from "./depthSea.js?v=2";
+import { makeSea } from "./depthSea.js?v=3";
 import { LIFE, draw as drawLife } from "./depthLife.js?v=1";
 import { makeSound } from "./depthSound.js?v=2";
-import { makeSlate } from "./depthSlate.js?v=26";
-import { el, btn as plainBtn, ls, icon as hubIcon, math, listOf, backTo } from "./hubClimb.js?v=29";
+import { makeSlate } from "./depthSlate.js?v=27";
+import { el, btn as plainBtn, ls, icon as hubIcon, math, listOf, backTo } from "./hubClimb.js?v=30";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 36000, num = (n) => Math.round(n || 0).toLocaleString("en-US"), FT = (n) => num(n) + " ft";
 const ICON = { shut: '<path d="M6 6l12 12M18 6 6 18"/>', on: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>', off: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>', full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', down: '<path d="M12 4v15M5 12l7 7 7-7"/>', next: '<path d="M4 12h15M12 5l7 7-7 7"/>', pen: '<path d="M4 20l1-4.2L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z"/><path d="m14.5 6.5 3 3"/>', tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', swap: '<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>', book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2 2 0 0 0 6 22h14v-4"/>' };
@@ -272,7 +272,7 @@ export function startDive(root, o) {
     const examples = (p) => p.ex.map((x) => ({ x, j: D.judge(p, D.typed(x)) })).filter((x) => x.j.ok).sort((a, b) => a.j.ft - b.j.ft);
     const exList = (p) => { const u = el("ul", "dv-ex"); examples(p).forEach((x) => { const r = el("li"); r.append(math("b", null, pretty(x.x)), el("span", null, FT(x.j.ft))); u.append(r); }); return u; };
     /** How a one-answer question is worked out, and what it comes to. */
-    const how = (p) => { const b = el("div", "dv-how"), l = el("ol"), pic = figs(p); b.append(el("h2", "dv-h", "Here's how")); if (pic) b.append(pic); b.append(l, math("p", "dv-ans", p.a)); if (pic && pic.classList.contains("side")) b.classList.add("haspic"); p.st.forEach((x) => { const i = el("li"); i.append(math("span", null, x)); l.append(i); }); return b; };
+    const how = (p) => { const b = el("div", "dv-how"), l = el("ol"), pic = figs(p); b.append(el("h2", "dv-h", p.st.length ? "Here's how" : "The answer")); if (pic) b.append(pic); b.append(l, math("p", "dv-ans", p.a)); if (pic && pic.classList.contains("side")) b.classList.add("haspic"); p.st.forEach((x) => { const i = el("li"); i.append(math("span", null, x)); l.append(i); }); return b; };
     function rankMark(pts) { const r = D.rankOf(pts), k = el("p", "dv-rank"), m = el("span", "dv-rk"); for (let i = 1; i <= D.RANKS.length; i++) m.append(el("i", i <= r.n ? "on" : "")); m.setAttribute("aria-hidden", "true"); k.append(m, el("b", null, r.name + " depth")); return k; }
     function thumb(x, w, dark) {
         const c = el("canvas"), k = Math.min(2, window.devicePixelRatio || 1), h = Math.round(w * 0.72); c.width = w * k; c.height = h * k; c.style.width = w + "px"; c.style.height = h + "px"; const g = c.getContext("2d"); g.scale(k, k); g.translate(w / 2, h / 2);

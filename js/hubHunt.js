@@ -10,9 +10,9 @@
    makeHunt(ctx, "signal" | "slip") -> { card(best), view(), active(), busy(), stop() }
    ctx: { key, lk(), cl(), stds(), add(run), xpFor(rights), redraw() }
 ========================================== */
-import * as C from "./climbCore.js?v=2";
+import * as C from "./climbCore.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
-import { el, btn, ls, icon, math, listOf, today, homeOf, backTo } from "./hubClimb.js?v=29";
+import { el, btn, ls, icon, math, listOf, today, homeOf, backTo } from "./hubClimb.js?v=30";
 import { cabCard } from "./cabCard.js?v=22";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 20, SKILL = "Signal Finder";
