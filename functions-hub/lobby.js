@@ -8,6 +8,8 @@
    doorsOf / shutAll / openAgain    the doors: the same switches as before (hubTeach arcOff, mpOff, wardOff), read and changed together, and Harbor Park (parkOff, Dec 24), which is out on
                                     the Arcade's side of town: closed whenever the Arcade is. The fair's island (fairOn, Dec 24, QUEUE 387) is the other way round: closed for
                                     every class until the teacher opens it.
+   areaOf / setArea / reachOf       which part of the 3D world a class has (hubTeach area, Dec 26, QUEUE 399). Eddie: "they spawn into that specific room or area, but they can't go
+                                    anywhere else ... I can just toggle it on for specific class, or I can just not mess with it at all". Nothing set: the hub's own page and its games, no 3D.
 ========================================== */
 const DAY = 864e5, NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 /** Plain words: no tags, no long runs. */
@@ -51,11 +53,25 @@ const put = (teach, per, on) => { const out = Object.assign({}, teach || {}); DO
 /** Change some of the doors. Changing one by hand forgets what "Everyone to the lobby" had put away. */
 export function setDoors(teach, per, on) { const out = put(teach, per, on), was = Object.assign({}, out.doorWas); delete was[per]; out.doorWas = was; return out; }
 /** Everyone to the lobby: all of them closed, and how they were is kept for openAgain. */
-export function shutAll(teach, per) { const now = doorsOf(teach, per), out = put(teach, per, SHUT), was = Object.assign({}, out.doorWas); if (DOORS.some((k) => now[k])) was[per] = now; out.doorWas = was; return out; }
+export function shutAll(teach, per) { const now = doorsOf(teach, per), out = put(teach, per, SHUT), was = Object.assign({}, out.doorWas); const a = areaOf(teach, per); if (DOORS.some((k) => now[k]) || a) was[per] = Object.assign(now, a && { ar: a }); out.doorWas = was; if (a) { out.area = Object.assign({}, out.area); delete out.area[per]; } return out; }
 /** Open the doors again: as they were before; when nothing was kept, the way they start. A door that starts closed opens only if it was open, or still is. */
-export function openAgain(teach, per) { const q = teach && teach.doorWas && teach.doorWas[per], was = q && typeof q === "object" ? q : {}, now = doorsOf(teach, per); return setDoors(teach, per, Object.fromEntries(DOORS.map((k) => [k, starts(k) ? was[k] !== false : was[k] === true || now[k]]))); }
+export function openAgain(teach, per) { const q = teach && teach.doorWas && teach.doorWas[per], was = q && typeof q === "object" ? q : {}, now = doorsOf(teach, per); const out = setDoors(teach, per, Object.fromEntries(DOORS.map((k) => [k, starts(k) ? was[k] !== false : was[k] === true || now[k]]))); if (AREAS.includes(was.ar)) out.area = Object.assign({}, out.area, { [per]: was.ar }); return out; }
+/* ---------- the 3D world, by class (Dec 26) ---------- */
+/** arc, pk, fr: only the Arcade, Harbor Park or the fair: they start there and nothing else opens. go: quick travel, one place at a time from a page of places. all: the whole town, walked from the main lobby. */
+export const ONLY = ["arc", "pk", "fr"], AREAS = [...ONLY, "go", "all"];
+/** What this period has: one of AREAS, or "" (the hub's page, the way every class starts). */
+export const areaOf = (teach, per) => { const a = teach && teach.area && typeof teach.area === "object" ? teach.area[per] : ""; return AREAS.includes(a) ? a : ""; };
+/** a: one of AREAS, or "" for none. If everyone had been called in, the doors open again first. */
+export function setArea(teach, per, a) { const out = calledIn(teach, per) ? openAgain(teach, per) : Object.assign({}, teach || {}), m = Object.assign({}, out.area); if (AREAS.includes(a)) m[per] = a; else delete m[per]; out.area = m; return out; }
+/** What a student in this period can really use, whatever page they came from: { arc, mp, wd, pk, fr }. One area is that area and nothing else, whatever the doors say. On the hub's own page the park's and
+    the fair's games are in the Arcade's list, so they go with the Arcade. */
+export function reachOf(teach, per) { const a = areaOf(teach, per), d = doorsOf(teach, per); if (ONLY.includes(a)) return Object.fromEntries(DOORS.map((k) => [k, k === a])); return Object.assign({}, d, a ? { pk: d.arc && d.pk, fr: d.arc && d.fr } : { pk: d.arc, fr: d.arc }); }
+/** The doors as a student's page hears them: a class with one area has the others closed, so a page from before areas keeps them out too. */
+export const doorsFor = (teach, per) => (ONLY.includes(areaOf(teach, per)) ? reachOf(teach, per) : doorsOf(teach, per));
+/** Is there anything to play in at all: the Arcade's page, or the one area they have? */
+export const plays = (r) => r.arc || r.pk || r.fr;
 /** Is everything closed because the teacher called everyone to the lobby? */
-export const calledIn = (teach, per) => !!(teach && teach.doorWas && teach.doorWas[per]) && DOORS.every((k) => k === "pk" || !doorsOf(teach, per)[k]);   // the park goes with the Arcade
+export const calledIn = (teach, per) => !!(teach && teach.doorWas && teach.doorWas[per]) && !areaOf(teach, per) && DOORS.every((k) => k === "pk" || !doorsOf(teach, per)[k]);   // the park goes with the Arcade
 /** "Bring the class in" lasts this long: a Chromebook opened later isn't carried off by an old tap. */
 export const BRING_MS = 3 * 60e3;
 export function bringOf(teach, per, t) { const b = teach && teach.bring && teach.bring[per]; return b && typeof b === "object" && typeof b.k === "string" && t - (+b.at || 0) < BRING_MS ? { k: b.k, at: +b.at } : null; }
