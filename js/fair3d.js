@@ -159,7 +159,7 @@ export async function openFair(box, o) {
 
     /* ---------- time ---------- */
     let drawn = 0, eased = 0, poor = 0; const forced = (() => { try { return localStorage.getItem("anchor-3d") === "force"; } catch { return false; } })();   // forced: never gives up for being slow (previews and tests, js/char3d.js)
-    const fovNow = () => (W < H ? 64 : 50), wide = (f) => (W < H ? f + 10 : f), lens = (f) => { if (Math.abs(cam.fov - f) > 0.01 || cam.near !== 12) { cam.fov = f; cam.near = 12; cam.far = 14000; cam.updateProjectionMatrix(); } };
+    const fovNow = () => (W < H ? 64 : 50), wide = (f) => (W < H ? f + 10 : f), lens = (f) => { if (Math.abs(cam.fov - f) > 0.01 || cam.near !== 12) { cam.fov = f; cam.near = 12; cam.far = 22000; cam.updateProjectionMatrix(); } };
     function size() { const r = box.getBoundingClientRect(), w = Math.max(2, Math.round(r.width)), h = Math.max(2, Math.round(r.height)); W = w; H = h; const px = Math.min(level.is.sharp, window.devicePixelRatio || 1, Math.sqrt(level.is.dots / (w * h))) * [1, 0.85, 0.7, 0.56][eased]; ren.setPixelRatio(1); ren.setSize(Math.round(w * px), Math.round(h * px), false); cam.aspect = w / h; cam.near = 0; lens(fovNow()); ren.setViewport(0, 0, Math.round(w * px), Math.round(h * px)); ren.setScissorTest(false); shift.again = true; }
     let tags = null, tagged = ""; function counts(ids) { const k = ids.join(); if (dead || k === tagged) return; tagged = k; if (!tags) { tags = makeCounts(T, scene, PLACES.filter((p) => p.kind === "game").map((p) => ({ id: p.id, x: p.at.x + Math.sin(p.at.yaw) * 60, z: p.at.z + Math.cos(p.at.yaw) * 60, y: 190, big: 1.8 }))); ends.push(tags.end); } tags.set(ids); }
     function frame(ts, step) {

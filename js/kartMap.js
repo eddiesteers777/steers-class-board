@@ -64,7 +64,7 @@ export const cliff = (x, z) => Math.max(1 - smooth((Math.hypot(x - 8800, z + 700
 /** The lagoon in the middle: how deep into it a place is, 0 to 1. */
 export const LAGOON = { x: 3250, z: 1150, rx: 900, rz: 700 };
 const lagoon = (x, z) => { const a = Math.atan2(z - LAGOON.z, x - LAGOON.x), d = Math.hypot((x - LAGOON.x) / LAGOON.rx, (z - LAGOON.z) / LAGOON.rz) / (1 + 0.1 * Math.sin(a * 2 + 0.8) + 0.06 * Math.sin(a * 3)); return 1 - smooth((d - 0.62) / 0.7); };
-function wild(x, z) { const y = dry(x, z), k = Math.abs(x - LAGOON.x) < 1700 && Math.abs(z - LAGOON.z) < 1400 ? lagoon(x, z) : 0; return k ? mix(y, SEA - 90, k) : y; }
+export function wild(x, z) { const y = dry(x, z), k = Math.abs(x - LAGOON.x) < 1700 && Math.abs(z - LAGOON.z) < 1400 ? lagoon(x, z) : 0; return k ? mix(y, SEA - 90, k) : y; }
 function dry(x, z) {
     const d = shore(x, z), c = cliff(x, z), wide = mix(1500, 210, c); if (d > 700) return SEA - 260; const y = hills(x, z), low = mix(26, y, smooth((-d - 120) / wide));
     if (d < -40) return mix(-34 + 34 * smooth((-d - 40) / 180) + 20, low, smooth((-d - 90) / 240)); return mix(-14, SEA - 260, smooth((d + 40) / mix(760, 200, c)));
