@@ -11,6 +11,7 @@ import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, surf } from "./coastSkin.js?v=9";
 import { SEA } from "./pathIsles.js?v=4";
 import { ISLE, landD, heightAt, FLAT, LOBBYBOX, BOWED, COLUMNS, ARCADEBOX, BAYBOX, WARDBOX, ARCADEDOOR, WARDDOOR, PROMENADE, DOCK, SQUARE, toPath } from "./townMap.js?v=17";
+import { arenaFar, FARPALMS } from "./arenaFar.js?v=1";
 const { rgb, mul, light, dark, mixN, TAU, WORLD } = G;
 const NAVY = rgb("#1E3E7E"), WHITE = rgb("#EDE8DE"), SLATE = rgb("#3A4458"), BLUE = rgb("#2F5296"), PLUM = rgb("#5A3E9A"), PLUMROOF = rgb("#4A3488"), SAND = rgb("#D3B88C"), GRASS = rgb("#5B7A38"), STONE = rgb("#B4AA98"), WOOD = rgb("#8A6A4C"), LEAF = rgb("#3E6A2C"), WARM = rgb("#FFC766"), LAMP = rgb("#FFB55A"), GOLD = rgb("#F2B33D"), VIOLET = rgb("#C9B6FF");
 
@@ -58,8 +59,10 @@ export function townFar(b) {
     { let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, two = (fn, c) => { for (const flip of [false, true]) b.put("turf", surf(3, 1, fn, c, { round: false, flip })); };
         const palm = (x, z, h) => { const lx = (rnd() - 0.5) * h * 0.3, lz = rnd() * h * 0.15, top = [x + lx, h, z + lz]; b.put("bark", tube([at(x, -8, z), at(x + lx * 0.4, h * 0.5, z + lz * 0.4), at(...top)], (t) => 8 - 3 * t, rgb("#7A6248"), { nu: 4, nv: 3, caps: false })); for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8 + rnd() * 0.5, dx = Math.sin(a), dz = Math.cos(a), c = mul(LEAF, 0.8 + 0.3 * rnd()); two((u, v) => { const r = u * 104, wd = (v - 0.5) * 38 * Math.sin(Math.PI * Math.min(1, 0.12 + u * 1.1)); return at(top[0] + dx * r + dz * wd, h + 22 * Math.sin(u * 2.2) - 46 * u * u, top[2] + dz * r - dx * wd); }, c); } };
         for (let i = 0; i < 17; i++) { const x = mixN(-1880, 1300, i / 16) + (rnd() - 0.5) * 70; if (Math.abs(x) > 150) palm(x, 626 + rnd() * 30, 210 + 90 * rnd()); }
+        for (const [x, z, h] of FARPALMS) palm(x, z, h);
         for (const [x, z] of [[-2010, -560], [-1700, -760], [-1360, -780], [-960, -740], [-700, -640], [700, -640], [960, -560], [1230, -420], [1420, -160], [-2040, 200]]) b.put("turf", ell(at(x, 120, z), [120 + 40 * rnd(), 110 + 50 * rnd(), 100], mul(LEAF, 0.75 + 0.3 * rnd()), { nu: 9, nv: 6 }));
         for (let x = PROMENADE.x0 + 70; x < PROMENADE.x1; x += 196) { if (Math.abs(x) < 90) continue; b.put("metal", tube([at(x, 0, PROMENADE.z1), at(x, 128, PROMENADE.z1)], 3.4, rgb("#3A3F4C"), { nu: 4, nv: 1, caps: false })); b.put("lamp", ell(at(x, 134, PROMENADE.z1), [9, 11, 9], WARM, { nu: 6, nv: 4 })); shine(x, 134, PROMENADE.z1, 84, 0.42); } }
+    shines.push(...arenaFar(b, toPath(0, 0)));   // the arena on its own island, over the bridge
     b.put("paint", f); b.put("lamp", glow); void WORLD; return { shines };
 }
 

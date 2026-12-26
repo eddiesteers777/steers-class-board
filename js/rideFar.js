@@ -11,6 +11,7 @@ import { dice, WARM, CREAM, POST, IRON } from "./coastWalk.js?v=11";
 import { tower } from "./coastTower.js?v=11";
 import { farIsle } from "./coastIsles.js?v=11";
 import { marks } from "./townFar.js?v=17";
+import { arenaFar, FARPALMS } from "./arenaFar.js?v=1";
 import { MARKS } from "./coastMap.js?v=10";
 import { way, fork } from "./pathLand.js?v=8";
 import { onWalk, WALK_W } from "./pathMap.js?v=4";
@@ -50,6 +51,7 @@ export function skyline() {
     /* trees behind, palms along the walk */
     const palm = (x, z, h) => { const l = [rnd() - 0.5, rnd() * 0.5], y = [x + l[0] * h * 0.2, h, z + l[1] * h * 0.2]; b.put("bark", tube([[x, 0, z], [x + l[0] * h * 0.07, h * 0.5, z + l[1] * h * 0.07], y], (t) => 7 - 3 * t, rgb("#7A6248"), { nu: 5, nv: 3 })); for (let i = 0; i < 7; i++) { const a = (i * TAU) / 7 + rnd() * 0.5, dx = Math.sin(a), dz = Math.cos(a); b.put("turf", two(surf(3, 1, (u, v) => { const r = u * 92, w = (v - 0.5) * 36 * Math.sin(Math.PI * Math.min(1, u * 1.3)); return [y[0] + dx * r + dz * w, h + 20 * Math.sin(u * 2.2) - 40 * u * u, y[2] + dz * r - dx * w]; }, mul(LEAF, 0.85 + 0.2 * rnd()), { round: false }))); } };
     for (let i = 0; i < 18; i++) { const x = mixN(PROMENADE.x0, PROMENADE.x1, i / 17) + (rnd() - 0.5) * 60; if (Math.abs(x) > 130) palm(x, 652 + rnd() * 20, 160 + 70 * rnd()); }
+    for (const [x, z, h] of FARPALMS) palm(x, z, h); shines.push(...arenaFar(b).map((q) => [...q, 0]));   // the arena on its own island, over the bridge
     for (let i = 0; i < 26; i++) { const x = mixN(-1900, 1300, i / 25) + (rnd() - 0.5) * 70, z = -760 - rnd() * 170, r = 60 + 50 * rnd(); b.put("turf", ell([x, r * 0.9, z], [r, r * (0.9 + 0.5 * rnd()), r], mul(LEAF, 0.7 + 0.35 * rnd()), { nu: 8, nv: 6 })); }
     b.put("paint", f); b.put("lamp", glow); return { b, shines, tower: top };
 }
