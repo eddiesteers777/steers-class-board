@@ -4,7 +4,7 @@
      kartFar(b, rank)    puts it into a bag (js/coastSkin.js), in the fair's own places
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat } from "./fairSkin.js?v=6";
+import { flat } from "./fairSkin.js?v=7";
 import { wild, shore, FAIR, KETTLE } from "./kartMap.js?v=1";
 const { rgb, mixN, clamp, smooth, ell, lathe, tube, surf } = G, tone = (c, k) => [c[0] * k, c[1] * k, c[2] * k], blend = (a, b, t) => [mixN(a[0], b[0], t), mixN(a[1], b[1], t), mixN(a[2], b[2], t)];
 const GRASS = rgb("#5E8E3C"), MOSS = rgb("#3E6B30"), SAND = rgb("#D3B88C"), ROCK = rgb("#A8703F"), PINE = rgb("#2C5230"), LEAF = rgb("#4C7F34"), CREAM = rgb("#F4E9D2"), CORAL = rgb("#E2583E"), GOLD = rgb("#F2B33D"), NAVY = rgb("#1E3E7E"), WOOD = rgb("#7A5636");

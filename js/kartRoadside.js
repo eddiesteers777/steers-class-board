@@ -15,7 +15,7 @@ import { SITES } from "./kartFun.js?v=1";
 import { sow, free, seg, RIDES, hash } from "./kartWoods.js?v=1";
 import { wildKeep } from "./kartWildSide.js?v=1";
 import * as Harbor from "./kartHarborSide.js?v=1";
-import { kit } from "./townKit.js?v=8";
+import { kit } from "./townKit.js?v=9";
 import * as P from "./kartRoadParts.js?v=1";
 export { makeMoving } from "./kartRoadParts.js?v=1";
 const { harbor, pine, kettle } = ROADS, yawOf = (d) => Math.atan2(d[0], d[1]);

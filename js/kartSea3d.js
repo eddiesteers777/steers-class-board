@@ -6,7 +6,7 @@
    much of the sand shows through; the distance gives the lines of foam. The sheet goes with the camera and the waves are drawn on it, so there is nothing to follow the shape of a swell with: from a kart nobody sees it.
 ========================================== */
 import { SEA, LAGOON } from "./kartMap.js?v=1";
-import { AIR, SUNNY } from "./coastLight.js?v=7";
+import { AIR, SUNNY } from "./coastLight.js?v=8";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), TAU = Math.PI * 2, REACH = 900;
 const F32 = new Float32Array(1), I32 = new Int32Array(F32.buffer), half = (v) => { F32[0] = v; const x = I32[0], e = ((x >> 23) & 255) - 112, s = (x >> 16) & 0x8000; return e <= 0 ? s : e > 30 ? s | 0x7bff : s | (e << 10) | ((x >> 13) & 1023); };
 /** Small waves that tile: r, g: which way the water leans, b: how high it is, a: slow soft patches. */

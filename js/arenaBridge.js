@@ -7,8 +7,8 @@
    The deck is level at y 0.4. How much is drawn goes by G.detail, as everywhere.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, lathe, ell, ring } from "./coastSkin.js?v=9";
-import { pic, bunting, timber, bent, lantern, dice, worn, WHITE, STONE, NAVY, GOLD, BRASS, POST, WARM, CREAM } from "./townKit.js?v=8";
+import { flat, lathe, ell, ring } from "./coastSkin.js?v=10";
+import { pic, bunting, timber, bent, lantern, dice, worn, WHITE, STONE, NAVY, GOLD, BRASS, POST, WARM, CREAM } from "./townKit.js?v=9";
 import { ARENA } from "./parkMap.js?v=15";
 const { rgb, mul, tint, turned, WORLD, mixN } = G, S = ARENA.span, Z = S.z, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), ORANGE = rgb("#EE6A22"), STEEL = mul(WHITE, 1.04), SEA = -46;
 const X0 = S.x0 + 6, X1 = S.x1 - 8, GX = S.x0 - 3, HOOP = { y: 80, r: 112 }, LEG = 124;   // the deck's two ends, the gateway: where it stands, its hoop, how far out its two posts are

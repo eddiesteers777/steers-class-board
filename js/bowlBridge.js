@@ -6,12 +6,12 @@
    It is made where the arena's lies and then moved as a whole: a point (x, z) of it goes to (OX - x, OZ - z).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, lathe, ell, tube } from "./coastSkin.js?v=9";
-import { kit, into, pic, bunting, timber, WHITE, STONE, NAVY, BRASS, WARM, CREAM } from "./townKit.js?v=8";
+import { flat, lathe, ell, tube } from "./coastSkin.js?v=10";
+import { kit, into, pic, bunting, timber, WHITE, STONE, NAVY, BRASS, WARM, CREAM } from "./townKit.js?v=9";
 import { ARENA, BOWL } from "./parkMap.js?v=15";
-import { bridge as deckOf, HANG } from "./arenaBridge.js?v=2";
-import { paintLine, paintArc } from "./parkPlace.js?v=16";
-import { football } from "./bowlHouse.js?v=1";
+import { bridge as deckOf, HANG } from "./arenaBridge.js?v=3";
+import { paintLine, paintArc } from "./parkPlace.js?v=17";
+import { football } from "./bowlHouse.js?v=2";
 const { rgb, mul, mixN, WORLD, clamp } = G, S = ARENA.span, Z = S.z, OX = BOWL.span.x1 + S.x0, OZ = BOWL.span.z + S.z, { X1 } = HANG, MID = (S.x0 + S.x1) / 2, NV = mul(NAVY, 0.85), SNOW = rgb("#F6F3EA"), STEEL = mul(WHITE, 1.04), LINE = mul(WHITE, 1.1);
 const GREENS = [rgb("#4BA64C"), rgb("#358C3D")], GX = S.x0 - 3, LEG = 124, TOP = 268, MOUTH = 214, foot = 74, lean = 24;   // the gateway: where it stands and how far out its posts are; the goal in the middle: how high its masts go, how high its bar is (from the landing the stadium's name shows under it), how far out they stand at the deck and how much further at the top
 const back = ([x, z, r]) => [OX - x, OZ - z, r], mast = (s, y) => [MID, y, Z + s * (foot + (lean * y) / TOP)];

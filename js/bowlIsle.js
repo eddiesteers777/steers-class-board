@@ -9,13 +9,13 @@
    Left open: the way from the bridge to the goal, and the ground in front of the game's sign (js/parkMap.js PLAY kick).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, lathe, ell, tube } from "./coastSkin.js?v=9";
-import { kit, into, pic, lampPost, timber, dice, WHITE, STONE, COOL, NAVY, GOLD, BRASS, CEDAR, WARM } from "./townKit.js?v=8";
+import { flat, lathe, ell, tube } from "./coastSkin.js?v=10";
+import { kit, into, pic, lampPost, timber, dice, WHITE, STONE, COOL, NAVY, GOLD, BRASS, CEDAR, WARM } from "./townKit.js?v=9";
 import { BOWL, TURF, LANDING, APRON, PLAY, bowlPaved, bowlD, bowlAt } from "./parkMap.js?v=15";
-import { paintLine, paintArc } from "./parkPlace.js?v=16";
-import { slab } from "./townSquare.js?v=20";
-import { land, seat, hedges } from "./arenaIsle.js?v=2";
-import { football } from "./bowlHouse.js?v=1";
+import { paintLine, paintArc } from "./parkPlace.js?v=17";
+import { slab } from "./townSquare.js?v=21";
+import { land, seat, hedges } from "./arenaIsle.js?v=3";
+import { football } from "./bowlHouse.js?v=2";
 import { masts } from "./bowlShape.js?v=1";
 const { TAU, D2R, WORLD, mixN, mul, tint, rgb, turned } = G, I = BOWL.isle, SITE = { I, isleD: bowlD }, SAND = rgb("#D3B88C"), LAWN = -1.2, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LINE = mul(WHITE, 1.1), SNOW = rgb("#F6F3EA"), GREENS = [rgb("#4CA94D"), rgb("#368F3E")];
 export const isleShore = () => land(true, false, SITE);

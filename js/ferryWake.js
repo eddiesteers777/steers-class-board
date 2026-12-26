@@ -12,7 +12,7 @@
 ========================================== */
 import { SEA } from "./harborPlan.js?v=18";
 import { at as pose, behind, toLight as onLight } from "./rideCourse.js?v=18";
-import { makeFerry, FERRY } from "./ferry3d.js?v=18";
+import { makeFerry, FERRY } from "./ferry3d.js?v=19";
 import { rgb, mul } from "./shape3d.js?v=2";
 export function float(sea, q, t, calm = false) {
     const s = Math.sin(q.yaw), c = Math.cos(q.yaw), L = 110, B = 34, h = (a, b) => sea.lift(q.x + c * a + s * b, q.z - s * a + c * b), bow = h(0, L), stern = h(0, -L), left = h(B, 0), right = h(-B, 0), v = q.speed || 0, k = calm ? 0 : 1;

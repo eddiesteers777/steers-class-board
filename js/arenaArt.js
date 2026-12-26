@@ -6,7 +6,7 @@
      b1 to b4  240 x 420   the tall banners: 1 on 1, 2 on 2, 3 on 3, the 3-point contest
    Its brushes (disc, shape, path, fade, glow, slant, kid, ground, foot, swoosh) paint js/bowlArt.js too.
    Used by js/arenaHouse.js, js/arenaBridge.js, js/arenaIsle.js. */
-import { FT } from "./townKit.js?v=8";
+import { FT } from "./townKit.js?v=9";
 const TAU = Math.PI * 2, NAVY = "#14387E", DEEP = "#081B45", INK = "#050F2B", RED = "#B3263A", BLUE = "#1D4FB8", GOLD = "#F2B33D", ORANGE = "#D9702A", CREAM = "#FFF3D6";
 
 /* ---------- pieces ---------- */

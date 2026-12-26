@@ -10,11 +10,11 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { ROADS, FAIR, SEA } from "./kartMap.js?v=1";
-import { tube, lathe, ell, ring } from "./coastSkin.js?v=9";
-import { flat } from "./fairSkin.js?v=6";
-import { kit, pic, timber, anchorMark, FT, IRON, BRASS, WARM, CEDAR, POST, ROPE, STONE } from "./townKit.js?v=8";
-import { fairSign, disc } from "./fairMidwayParts.js?v=6";
-import { numberArt } from "./fairKartParts.js?v=6";
+import { tube, lathe, ell, ring } from "./coastSkin.js?v=10";
+import { flat } from "./fairSkin.js?v=7";
+import { kit, pic, timber, anchorMark, FT, IRON, BRASS, WARM, CEDAR, POST, ROPE, STONE } from "./townKit.js?v=9";
+import { fairSign, disc } from "./fairMidwayParts.js?v=7";
+import { numberArt } from "./fairKartParts.js?v=7";
 import * as H from "./kartHarborParts.js?v=1";
 const { rgb, mul, turned, WORLD, TAU, mixN } = G, { C, box, stand, at2 } = H, PI = Math.PI, SLAB = rgb("#A39C8E"), ROOF = rgb("#A8473C"), BARN = rgb("#A9463A"), SLATE = rgb("#46707C");
 

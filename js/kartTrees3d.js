@@ -13,7 +13,7 @@
    sun, so a tree stands in the shade of the mountain or of its neighbors but not in its own. The boughs and leaves are cut out of one sheet: art/hall/plants.webp (js/outsidePlants.js's own) with fir boughs and ferns,
    drawn here, under it.
 ========================================== */
-import { AIR } from "./coastLight.js?v=7";
+import { AIR } from "./coastLight.js?v=8";
 import { ROADS } from "./kartMap.js?v=1";
 import { JUMPS } from "./kartFun.js?v=1";
 const TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, t) => a + (b - a) * t, ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };

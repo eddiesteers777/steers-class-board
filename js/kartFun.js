@@ -10,8 +10,8 @@
 ========================================== */
 import { ROADS, LEAP } from "./kartMap.js?v=1";
 import { PITCH } from "./kartBall.js?v=1";
-import { flat } from "./fairSkin.js?v=6";
-import { kit, signArt, pic, dice, WHITE, NAVY, GOLD, BRASS, CREAM, CEDAR, POST, ROPE } from "./townKit.js?v=8";
+import { flat } from "./fairSkin.js?v=7";
+import { kit, signArt, pic, dice, WHITE, NAVY, GOLD, BRASS, CREAM, CEDAR, POST, ROPE } from "./townKit.js?v=9";
 import { mul } from "./shape3d.js?v=2";
 import { rampLook, flagOn, stick, boards, chevrons, CORAL, TEAL, SKYB } from "./kartWildParts.js?v=1";
 const D = Math.PI / 180, on = (x, z, deg, d) => [x + Math.sin(deg * D) * d, z + Math.cos(deg * D) * d];

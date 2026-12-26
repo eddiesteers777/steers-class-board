@@ -5,7 +5,7 @@
      SUNNY2                the same two questions as js/coastLight.js SUNNY (sunAt, skyOn), asked of the map for where the point is
      second(T, M) -> { own, use(set), end() }   the second map's uniforms: put own into the light (Object.assign(A, own)) before any material is made. use(): what bake() drew
 ========================================== */
-import { SUNNY } from "./coastLight.js?v=7";
+import { SUNNY } from "./coastLight.js?v=8";
 import { toHall } from "./townMap.js?v=18";
 import { SIDE_X, LINE, ARENA, BOWL, EAST_X, WEST_X } from "./parkMap.js?v=15";
 /** How wide the band is where the town's shade goes over into the park's sun. */

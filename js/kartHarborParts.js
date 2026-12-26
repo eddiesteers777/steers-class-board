@@ -4,11 +4,11 @@
 import * as G from "./shape3d.js?v=2";
 import * as Buddy from "./buddy.js?v=3";
 import { bones } from "./kid3d.js?v=5";
-import { tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=9";
-import { flat } from "./fairSkin.js?v=6";
-import { kit, into, pic, timber, FT, IRON, BRASS, WARM, CEDAR, POST, ROPE, STONE } from "./townKit.js?v=8";
-import { dot } from "./fairWheelParts.js?v=6";
-import { WAYS } from "./fairKartParts.js?v=6";
+import { tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=10";
+import { flat } from "./fairSkin.js?v=7";
+import { kit, into, pic, timber, FT, IRON, BRASS, WARM, CEDAR, POST, ROPE, STONE } from "./townKit.js?v=9";
+import { dot } from "./fairWheelParts.js?v=7";
+import { WAYS } from "./fairKartParts.js?v=7";
 const { rgb, mul, turned, WORLD, TAU, D2R, mixN, clamp, smooth, unit } = G;
 export const C = { navy: rgb("#1E3E7E"), ink: rgb("#0B1D45"), gold: rgb("#F2B33D"), cream: rgb("#F1E8D6"), white: rgb("#EDE8DE"), coral: rgb("#DD5648"), teal: rgb("#2C9A94"), green: rgb("#3C9E68"), sky: rgb("#8DBBE4"), violet: rgb("#7F68CC"), tar: rgb("#565A66"), rubber: rgb("#2A2C32"), wood: CEDAR, post: POST, leaf: rgb("#4E7E38") };
 const BULBS = [mul(rgb("#FFE9BA"), 1.1), mul(WARM, 1.04)];

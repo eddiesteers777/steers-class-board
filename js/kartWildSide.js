@@ -12,9 +12,9 @@
 import * as G from "./shape3d.js?v=2";
 import { ROADS, SEA } from "./kartMap.js?v=1";
 import { taken } from "./kartFun.js?v=1";
-import { flat, lodJoin, LOOSE } from "./fairSkin.js?v=6";
-import { surf, tube, lathe, ell } from "./coastSkin.js?v=9";
-import { FT } from "./townKit.js?v=8";
+import { flat, lodJoin, LOOSE } from "./fairSkin.js?v=7";
+import { surf, tube, lathe, ell } from "./coastSkin.js?v=10";
+import { FT } from "./townKit.js?v=9";
 import * as W from "./kartWildParts.js?v=1";
 const { rgb, mul, tint, mixN, clamp, smooth, D2R, TAU, WORLD } = G, { kit, dice, set, lamp, stick, boards, rampLook, chevrons, rock, rocks, CORAL, HONEY, TEAL, CREAM, WHITE, NAVY, GOLD, POST, CEDAR, STONE, ROPE, WARM, CRAG, BARK, LEAF, WHEAT, SKYB, PLUM } = W;
 const HALF = Math.PI / 2;

@@ -17,8 +17,8 @@
 import * as G from "./shape3d.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { makeKid, makeCache, bones, eyeArt, mouthArt } from "./kid3d.js?v=5";
-import { flatQ } from "./coastSkin.js?v=9";
-import { lodJoin } from "./fairSkin.js?v=6";
+import { flatQ } from "./coastSkin.js?v=10";
+import { lodJoin } from "./fairSkin.js?v=7";
 import { KINDS as GROUND, U } from "./kartMap.js?v=1";
 import { TUNE } from "./kartCore.js?v=1";
 import { body as makeBody, wheels as makeWheels, flag as makeFlag, helmet as makeHelmet, numberArt, bag, SPEC, KIND, KINDS, J, PAINTS, RIVAL_LOOKS, SKIN, MAST, CLOTH } from "./kartBodies.js?v=1";

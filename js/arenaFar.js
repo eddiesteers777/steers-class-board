@@ -7,7 +7,7 @@
                      the near one's own lines: the same panels on the wall, the same roof, the same floodlights (js/bowlShape.js). few: for a place further off still, without what no one could make out, and without the side of its wall that looks north (My Path, the ferry and the fair all lie south of it).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { bag, flat, tube, lathe, ell, surf, place } from "./coastSkin.js?v=9";
+import { bag, flat, tube, lathe, ell, surf, place } from "./coastSkin.js?v=10";
 import { ARENA, isleD, BOWL, bowlD, bowlPaved, TURF, APRON } from "./parkMap.js?v=15";
 import { heightAt } from "./townMap.js?v=18";
 import { round, WALLED, wallTop, roofAt, belly, FOOT, ROOF, OPEN, GAP, masts } from "./bowlShape.js?v=1";

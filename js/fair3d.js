@@ -3,13 +3,13 @@
    the fair's own. The world is js/fairWorld.js, where you can walk js/fairFloor.js, the places js/fairPlaces.js, the numbers of the ride js/fairRide.js, the page round it js/fairPage.js.
    openFair(box, o) -> walk: js/walk3d.js openWalk says what both are.
 ========================================== */
-import { openWalk } from "./walk3d.js?v=1";
+import { openWalk } from "./walk3d.js?v=2";
 import { ZIP } from "./fairPlan.js?v=1";
 import { when, climb, chase, on as spotOn, BOARD, ASHORE, LEAVE, ARRIVE, CLIMB } from "./fairRide.js?v=1";
-import { SIT } from "./fairZip.js?v=6";
-import { openFairWorld } from "./fairWorld.js?v=12";
-import { openFloor } from "./fairFloor.js?v=11";
-import { PLACES } from "./fairPlaces.js?v=2";
+import { SIT } from "./fairZip.js?v=7";
+import { openFairWorld } from "./fairWorld.js?v=13";
+import { openFloor } from "./fairFloor.js?v=12";
+import { PLACES } from "./fairPlaces.js?v=3";
 
 export const FAIR = {
     open: openFairWorld, far: 22000, floor: (w) => openFloor(w.solid), places: PLACES,

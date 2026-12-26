@@ -10,9 +10,9 @@
 ========================================== */
 import { LOOPS } from "./kartMap.js?v=1";
 import * as G from "./shape3d.js?v=2";
-import { made } from "./coastSkin.js?v=9";
-import { flat, lodJoin, LOOSE } from "./fairSkin.js?v=6";
-import { dice, worn, CEDAR, IRON, CREAM, WARM } from "./townKit.js?v=8";
+import { made } from "./coastSkin.js?v=10";
+import { flat, lodJoin, LOOSE } from "./fairSkin.js?v=7";
+import { dice, worn, CEDAR, IRON, CREAM, WARM } from "./townKit.js?v=9";
 const { mul, unit, cross, sub, lerp, WORLD } = G, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, u) => a + (b - a) * u, smooth = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
 /** The round of cut stones at a mouth, as portal() in js/kartWildParts.js draws it; g: so much outside it. */
 const MOUTH = (u, half, high, g) => { const spring = high - half * 0.86, h = half + g; if (u < 0.24) return [h, mix(-60, spring, u / 0.24)]; if (u > 0.76) return [-h, mix(-60, spring, (1 - u) / 0.24)]; const a = ((u - 0.24) / 0.52) * Math.PI; return [h * Math.cos(a), spring + (high + g - spring) * Math.sin(a)]; };

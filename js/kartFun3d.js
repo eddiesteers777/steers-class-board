@@ -14,10 +14,10 @@
    times a second. Rings, shadows and lights are flat pieces laid on the ground's own height, in one more draw; the pictures on signs are the third; the light on solid things is the world's own (js/coastSkin.js).
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { AIR } from "./coastLight.js?v=7";
-import { tube, lathe, ell, ring, surf, bag, place } from "./coastSkin.js?v=9";
-import { flat, lodJoin } from "./fairSkin.js?v=6";
-import { IRON, BRASS, CREAM, ROPE, FT, anchorMark } from "./townKit.js?v=8";
+import { AIR } from "./coastLight.js?v=8";
+import { tube, lathe, ell, ring, surf, bag, place } from "./coastSkin.js?v=10";
+import { flat, lodJoin } from "./fairSkin.js?v=7";
+import { IRON, BRASS, CREAM, ROPE, FT, anchorMark } from "./townKit.js?v=9";
 import { SITES } from "./kartFun.js?v=1";
 import { SEA } from "./kartMap.js?v=1";
 const { rgb, mul, turned, WORLD, TAU, clamp, mixN } = G, LIE = turned(WORLD, [90, 0, 0]);

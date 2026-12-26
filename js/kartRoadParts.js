@@ -8,9 +8,9 @@
    Local places: a sign is made facing +z with its foot at 0; what stands over a road is made with +z the way they drive and +x to the driver's left.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat } from "./fairSkin.js?v=6";
-import { tube, lathe } from "./coastSkin.js?v=9";
-import { kit, into, pic, sag, FT, IRON, BRASS, WARM, CREAM, POST, CEDAR, ROPE } from "./townKit.js?v=8";
+import { flat } from "./fairSkin.js?v=7";
+import { tube, lathe } from "./coastSkin.js?v=10";
+import { kit, into, pic, sag, FT, IRON, BRASS, WARM, CREAM, POST, CEDAR, ROPE } from "./townKit.js?v=9";
 import { ROADS, PADS, PAD } from "./kartMap.js?v=1";
 const { rgb, mul, turned, WORLD, D2R, TAU, mixN } = G;
 const NAVY = rgb("#1C3C7C"), DEEP = rgb("#0F2450"), GOLD = rgb("#EFAA2B"), IVORY = rgb("#F0E7D2"), RED = rgb("#C6402C"), LOG = rgb("#8A6240"), DARK = rgb("#5D4430"), BASALT = rgb("#7E766F"), COPPER = rgb("#74402C"), SILVER = rgb("#A39A8C"), LOOKS = { navy: [NAVY, BRASS, mul(POST, 1.05)], wood: [mul(LOG, 0.9), LOG, DARK], red: [mul(RED, 0.85), IVORY, mul(POST, 0.9)] };

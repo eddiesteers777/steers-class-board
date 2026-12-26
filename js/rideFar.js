@@ -6,14 +6,14 @@
      lamps: { [code]: 0 to 3 }, what this student has lit. Both are pure shapes: tools/hub/harbor/course.test.mjs runs them in node.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { bag, flat, tube, lathe, ell, surf, guess } from "./coastSkin.js?v=9";
-import { dice, WARM, CREAM, POST, IRON } from "./coastWalk.js?v=11";
-import { tower } from "./coastTower.js?v=11";
-import { farIsle } from "./coastIsles.js?v=11";
-import { marks } from "./townFar.js?v=19";
-import { arenaFar, bowlFar, FARPALMS } from "./arenaFar.js?v=2";
+import { bag, flat, tube, lathe, ell, surf, guess } from "./coastSkin.js?v=10";
+import { dice, WARM, CREAM, POST, IRON } from "./coastWalk.js?v=12";
+import { tower } from "./coastTower.js?v=12";
+import { farIsle } from "./coastIsles.js?v=12";
+import { marks } from "./townFar.js?v=20";
+import { arenaFar, bowlFar, FARPALMS } from "./arenaFar.js?v=3";
 import { MARKS } from "./coastMap.js?v=10";
-import { way, fork } from "./pathLand.js?v=8";
+import { way, fork } from "./pathLand.js?v=9";
 import { onWalk, WALK_W } from "./pathMap.js?v=4";
 import { SEA, DOCK, BOOTH, ARCHWAYS, PROMENADE, SQUARE, LOBBYBOX, ARCADEBOX, BAYBOX, WARDBOX, BOWED, COLUMNS, ISLE, landD, heightAt, fromPath, LANDING } from "./harborPlan.js?v=18";
 const { rgb, mul, light, dark, tint, mixN, TAU, D2R } = G;

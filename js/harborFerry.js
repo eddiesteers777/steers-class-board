@@ -13,8 +13,8 @@
      lamp()         the ferry's lantern now, [x, y, z, size, color], for one more place in the halos (it moves)
      tall(yes)      a picture taller than it is wide: the cameras stand elsewhere }
 ========================================== */
-import { makeHarbor, BOARD } from "./harbor.js?v=18";
-import { makeBoat } from "./ferryWake.js?v=18";
+import { makeHarbor, BOARD } from "./harbor.js?v=19";
+import { makeBoat } from "./ferryWake.js?v=19";
 import { camera, toHallView } from "./rideCourse.js?v=18";
 import { BERTH, LANDED, SEA, toTown } from "./harborPlan.js?v=18";
 const still = { lift: () => SEA }, clamp = (v) => Math.min(1, Math.max(0, v)), soft = (k) => { k = clamp(k); return k * k * (3 - 2 * k); };

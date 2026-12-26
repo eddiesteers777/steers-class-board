@@ -13,10 +13,10 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { headPt } from "./kid3d.js?v=5";
-import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=9";
-import { flat } from "./fairSkin.js?v=6";
-import { WAYS } from "./fairKartParts.js?v=6";
-import { IRON, BRASS, ROPE, CREAM, FT } from "./townKit.js?v=8";
+import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=10";
+import { flat } from "./fairSkin.js?v=7";
+import { WAYS } from "./fairKartParts.js?v=7";
+import { IRON, BRASS, ROPE, CREAM, FT } from "./townKit.js?v=9";
 const { rgb, mul, lerp, turned, WORLD, TAU, D2R, clamp, mixN, smooth, unit, at } = G;
 
 /** What a kart is made of: [picture in the world's own stack (js/coastSkin.js), how big a tile is, how rough, how deep its relief, how much it shines, how much sky it mirrors]. brass and iron mirror in their own color. */

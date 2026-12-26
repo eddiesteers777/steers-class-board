@@ -10,7 +10,7 @@
    View: { stream, planes, sees, EARTH, EARTH_V } is handed to the roads, so grass at a road's edge is the same grass.
 ========================================== */
 import { SEA, KETTLE, shore, cliff, bumps } from "./kartMap.js?v=1";
-import { AIR, SUNNY } from "./coastLight.js?v=7";
+import { AIR, SUNNY } from "./coastLight.js?v=8";
 import { makeRoads } from "./kartRoad3d.js?v=1";
 import { makeSea } from "./kartSea3d.js?v=1";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, u) => a + (b - a) * u, smooth = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); }, TAU = Math.PI * 2;

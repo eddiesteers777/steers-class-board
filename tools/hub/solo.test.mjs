@@ -19,7 +19,7 @@ assert.deepEqual(Object.keys(K.SOLO).sort(), Object.keys(SOLO).sort()); assert.o
 }
 ok("the sports park's games are never a race, and make problems only for their own standards");
 {   // the fair's: the same, from a place on the island, closed with it, and nowhere else
-    const { PLACES } = await import("../../js/fairPlaces.js"), mine = Object.keys(SOLO).filter((id) => SOLO[id].fair); assert.deepEqual(mine, K.FAIR); assert.deepEqual(PLACES.filter((p) => p.kind === "game").map((p) => p.id), mine.map((id) => SOLO[id].fair));
+    const { PLACES } = await import("../../js/fairPlaces.js"), mine = Object.keys(SOLO).filter((id) => SOLO[id].fair); assert.deepEqual(mine, K.FAIR); assert.deepEqual(PLACES.filter((p) => p.kind === "game" && p.id !== "kart" /* driving, with no math yet: QUEUE 404 */).map((p) => p.id), mine.map((id) => SOLO[id].fair));
     for (const id of mine) { assert.ok(!SOLO[id].park && !SOLO[id].race && !K.PARK.includes(id) && !K.okRoomSet(id), id); const { R } = await SOLO[id].load(); assert.equal(SOLO[id].built(R, { now: ["7.4"], old: ["8.1"] }), null); for (const s of SOLO[id].only) assert.ok(SOLO[id].built(R, { now: [], old: [s] }).ks.length >= 3, id + " " + s); }
 }
 ok("the fair's games each have a place on the island, and the server closes them with it");

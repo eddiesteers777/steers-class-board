@@ -14,25 +14,25 @@
 ========================================== */
 import * as G from "./shape3d.js?v=2";
 import { sheet } from "./hallKit.js?v=5";
-import { bag, KINDS } from "./coastSkin.js?v=9";
+import { bag, KINDS } from "./coastSkin.js?v=10";
 import { onlySeen } from "./onlySeen.js?v=2";
-import { kit, into, cut } from "./townKit.js?v=8";
+import { kit, into, cut } from "./townKit.js?v=9";
 import * as P from "./parkMap.js?v=15";
 import { ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=18";
-import { place, art } from "./parkPlace.js?v=16";
-import { COURTS, courtArt, shelter } from "./parkCourts.js?v=17";
-import { LAND_STEPS, landArt, standArt, leaves, gameStand } from "./parkLand.js?v=17";
-import { arenaArt } from "./arenaArt.js?v=2";
-import { isle } from "./arenaIsle.js?v=2";
-import { bridge } from "./arenaBridge.js?v=2";
-import { house } from "./arenaHouse.js?v=2";
-import { bowlArt } from "./bowlArt.js?v=1";
-import { isle as bowlIsle } from "./bowlIsle.js?v=1";
-import { bridge as bowlBridge } from "./bowlBridge.js?v=1";
-import { house as bowlHouse } from "./bowlHouse.js?v=1";
-import { bowlFar } from "./arenaFar.js?v=2";
+import { place, art } from "./parkPlace.js?v=17";
+import { COURTS, courtArt, shelter } from "./parkCourts.js?v=18";
+import { LAND_STEPS, landArt, standArt, leaves, gameStand } from "./parkLand.js?v=18";
+import { arenaArt } from "./arenaArt.js?v=3";
+import { isle } from "./arenaIsle.js?v=3";
+import { bridge } from "./arenaBridge.js?v=3";
+import { house } from "./arenaHouse.js?v=3";
+import { bowlArt } from "./bowlArt.js?v=2";
+import { isle as bowlIsle } from "./bowlIsle.js?v=2";
+import { bridge as bowlBridge } from "./bowlBridge.js?v=2";
+import { house as bowlHouse } from "./bowlHouse.js?v=2";
+import { bowlFar } from "./arenaFar.js?v=3";
 import { signOn } from "./cabScreens.js?v=25";
-import { mapArt, mapBoard } from "./townSquare.js?v=20";
+import { mapArt, mapBoard } from "./townSquare.js?v=21";
 
 /** Every picture in the park on one sheet. In this order they fill it without holes (tools/hub/park-map.test.mjs checks that there is room). */
 export function parkArt(names, paint) { const land = landArt(names), field = art("field", names), courts = courtArt(names), board = mapArt(names, { here: P.BOARD }); return { ...land, ...field, board, ...art("hoop", names), ...standArt(names, paint), ...courts }; }   /* in this order nothing is left half empty on the sheet */

@@ -10,7 +10,7 @@
    (so hundreds of them cost the computer nothing), and light, shade and haze are worked out at its corners, not in every dot. Records go in backwards, so the newest (further from the camera, which follows) is drawn
    first and nothing has to be sorted. The skid marks and the glowing lines a boost leaves are a second ring of short pieces. No new objects are made while driving.
 ========================================== */
-import { AIR } from "./coastLight.js?v=7";
+import { AIR } from "./coastLight.js?v=8";
 import { SEA, U, PLACES } from "./kartMap.js?v=1";
 import { TUNE } from "./kartCore.js?v=1";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), TAU = Math.PI * 2;

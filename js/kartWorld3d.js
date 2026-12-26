@@ -8,9 +8,9 @@
 import * as M from "./vendor/three.more.min.js?v=1";
 import * as G from "./shape3d.js?v=2";
 import { sheet, halos } from "./hallKit.js?v=5";
-import { makeLight, heaven3 } from "./coastLight.js?v=7";
-import { skins } from "./coastSkin.js?v=9";
-import { LOOSE, chop, cells, lodJoin } from "./fairSkin.js?v=6";
+import { makeLight, heaven3 } from "./coastLight.js?v=8";
+import { skins } from "./coastSkin.js?v=10";
+import { LOOSE, chop, cells, lodJoin } from "./fairSkin.js?v=7";
 import { LAND, open } from "./kartMap.js?v=1";
 import { dress, AREAS } from "./kartThings.js?v=1";
 import { makeLand } from "./kartLand3d.js?v=1";

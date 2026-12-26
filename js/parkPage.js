@@ -3,7 +3,7 @@
    their bridges, with nothing of the town behind it but what can be seen. The page is js/areaPage.js, the same as the fair's; this is what is the park's own: its map, its places (js/parkPlaces.js) and its 3D (js/parkWalk.js, loaded only then).
    makeParkPage(o) -> as js/areaPage.js makeArea says.
 ========================================== */
-import { makeArea } from "./areaPage.js?v=1";
+import { makeArea } from "./areaPage.js?v=2";
 import { PLACES, GROUPS, VIEW, INSET, HALF, lay } from "./parkPlaces.js?v=2";
 import { PLOTS, WALKS, LOOKOUT, ARENA, PLAZA, isleD, BOWL, LANDING, TURF, bowlD, placeOf, from, FIELD, COURT, DIAMOND } from "./parkMap.js?v=15";
 import { landD, toTown, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=18";
@@ -23,7 +23,7 @@ function drawMap() {
 }
 export const PARK = {
     id: "park", t: "Harbor Park", the: "the park", places: PLACES, groups: GROUPS, view: VIEW, map: drawMap, seen: "anchorboard-park-seen", rest: "anchor-3d-park", walk: "Walk the park in 3D",
-    hello: "You're in Harbor Park. The soccer field is on the left and the basketball court on the right.", load: () => import("./parkWalk.js?v=2").then((m) => m.openPark),
+    hello: "You're in Harbor Park. The soccer field is on the left and the basketball court on the right.", load: () => import("./parkWalk.js?v=3").then((m) => m.openPark),
     where: (q) => { const [x, z] = lay(...toTown(q.x, q.z)); return { x, z, yaw: q.yaw + Math.PI / 2 }; },   // the student stands on the hall's map
 };
 export const makeParkPage = (o) => makeArea(PARK, o);

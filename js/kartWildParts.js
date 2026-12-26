@@ -10,11 +10,11 @@
    Pure: no three.js and no page in here.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=9";
-import { flat } from "./fairSkin.js?v=6";
-import { kit, into, pic, bent, dice, WHITE, STONE, SAND, NAVY, GOLD, BRASS, IRON, WARM, CREAM, CEDAR, POST, ROPE } from "./townKit.js?v=8";
-import { archBlock } from "./fairPuttParts.js?v=7";
-import { place as moved } from "./coastSkin.js?v=9";
+import { tube, lathe, ell, ring, surf } from "./coastSkin.js?v=10";
+import { flat } from "./fairSkin.js?v=7";
+import { kit, into, pic, bent, dice, WHITE, STONE, SAND, NAVY, GOLD, BRASS, IRON, WARM, CREAM, CEDAR, POST, ROPE } from "./townKit.js?v=9";
+import { archBlock } from "./fairPuttParts.js?v=8";
+import { place as moved } from "./coastSkin.js?v=10";
 const { rgb, tint, light, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth, sub, unit, cross, len, lerp, at } = G;
 export const CORAL = rgb("#E2584C"), HONEY = rgb("#C99255"), TEAL = rgb("#2F8C8E"), LEAF = rgb("#4E6B32"), CRAG = rgb("#8D857C"), SLATE = rgb("#5C6577"), BARK = rgb("#7A5A42"), WHEAT = rgb("#D9B25A"), SKYB = rgb("#5FA4DC"), PLUM = rgb("#8F74E0"), INKY = rgb("#101A33");
 export const HUES = [CORAL, GOLD, SKYB, rgb("#3DB277"), WHITE, PLUM];

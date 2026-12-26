@@ -15,8 +15,8 @@
      far() -> shape                   all of it in one very light shape, for seeing the town from out at sea
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, ring, place, bag } from "./coastSkin.js?v=9";
-import { kit, wall, lapped, pic, wpic, signArt, anchorMark, lampPost, flagpole, lantern, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, FT } from "./townKit.js?v=8";
+import { flat, tube, lathe, ell, ring, place, bag } from "./coastSkin.js?v=10";
+import { kit, wall, lapped, pic, wpic, signArt, anchorMark, lampPost, flagpole, lantern, dice, WHITE, STONE, COOL, SAND, NAVY, BRASS, IRON, WARM, CREAM, FT } from "./townKit.js?v=9";
 import { BAYS, outside, BOWED, LOBBYBOX, COLUMNS } from "./townMap.js?v=18";
 import { HALF, HIGH, porch } from "./hallDoors.js?v=12";
 const { rgb, tint, mul, turned, WORLD, TAU, D2R, mixN, lerp, sub, unit, dot } = G, UP = [0, 1, 0];
