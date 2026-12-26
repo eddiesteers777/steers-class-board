@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
+// a game with the computer playing both sides (or a script), stopped at a moment: ?mode=one&seed=1&t=12&n=6&every=.1 -> a strip
+import { openHoops } from "/js/hoopsScene.js?v=1"; import { makeGame } from "/js/hoopsCore.js?v=1"; import * as Buddy from "/js/buddy.js?v=2";
+const q=new URLSearchParams(location.search), mode=q.get("mode")||"one", n={one:1,two:2,full:3}[mode], L=["Ava","Marcus","Theo","Mina","Zeke","Jo"], mk=(t)=>Array.from({length:n},(_,i)=>({nm:L[t*n+i],lk:Buddy.seedLook(L[t*n+i]+(q.get("lk")||"")),skill:.6}));
+const S=await openHoops(c,{level:+(q.get("level")||0)}); S.size(innerWidth,innerHeight,1); const G=makeGame({mode,seed:+(q.get("seed")||1),teams:[mk(0),mk(1)],walls:S.arena.walls}); S.cast(G); G.check(0); const me=G.me; if(!q.get("me")) G.me=null; const view={cam:q.get("cam")||"play",yaw:+(q.get("yaw")||3.14),hype:.5};
+S.arena.screen((g,w,h)=>{g.fillStyle="#0B2559";g.fillRect(0,0,w,h);g.fillStyle="#fff";g.font="800 160px sans-serif";g.textAlign="center";g.fillText(G.score.join(" - "),w/2,h/2+50);});
+window.G=G; const until=(x)=>{ while(G.t<x){ G.step(1/60); for(const e of G.take()){ if(e.k==="next") G.check(e.team); if(e.k==="net") S.arena.net(e.s,"swish"); } G.me=me; S.draw(G,1/60,view); if(!q.get("me")) G.me=null; } };
+window.until=(x)=>{until(x);return G.players.map(p=>[p.nm,p.act&&p.act.k,p.x|0,p.z|0,p.face.toFixed(1)]).join("|")+" ball "+G.ball.st+" "+[G.ball.x|0,G.ball.y|0,G.ball.z|0]+" "+G.state;};
+until(+(q.get("t")||2)); window.info=S.info(); window.done=1;
+</script>
