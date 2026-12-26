@@ -3,7 +3,7 @@
    tools/hub/fair-floor.test.mjs walks to every one of them in node, and checks each name against the one painted on its sign.
 
    PLACES [{ id, t (the name on its sign), d (one plain line), g (the part of the fair it is in, GROUPS), c (its color), at: { x, z, yaw (radians: which way you look) }, r (this near counts as there),
-             pin: [x, z] (its middle), dot: [x, z] (where its number goes on the map), kind: "zip" (the way home) | "game" (one of js/soloGames.js is played there, the one whose fair is this id) | "soon" (nothing to play there yet) }]    everything on the fair's map (js/fairPlan.js)
+             pin: [x, z] (its middle), dot: [x, z] (where its number goes on the map), kind: "zip" (the way home) | "game" (something is played there: one of js/soloGames.js, the one whose fair is this id, or at "kart" Kart Country) | "soon" (nothing to play there yet) }]    everything on the fair's map (js/fairPlan.js)
    placeOf(id) -> one of them, or null
 ========================================== */
 import { on, BOARD } from "./fairRide.js?v=1";
@@ -31,7 +31,7 @@ export const PLACES = [
     soon("swings", "rides", "Wave Swings", NAVY, "Swings that fly out in a circle.", 815, -524, 3.076, [830, -752], 80),
     soon("slide", "rides", "Lighthouse Slide", CORAL, "A slide that winds down a lighthouse.", 1040, -556, 1.85, [1205, -610], 80),
     soon("band", "rides", "Bandstand", GREEN, "A stage for class awards.", 890, -310, 1.77, [1012, -334], 64),
-    soon("kart", "play", "Crosstide Kart Track", CORAL, "A track that crosses over itself on a bridge.", -436, 215, W, [-950, 0], 92),
+    { ...soon("kart", "play", "Crosstide Kart Track", CORAL, "Karts to race, and a whole country to drive in.", -436, 215, W, [-950, 0], 92), kind: "game" },   // Dec 26 (QUEUE 395): the way into Kart Country (js/kartPage.js), which js/hub.js opens
     { ...soon("putt", "play", "Castaway Greens", GREEN, "Mini golf. Bank Shot is played at the crab's hole.", 548, 215, E, [950, 400], 92), kind: "game" },
 ];
 export const placeOf = (id) => PLACES.find((p) => p.id === id) || null;

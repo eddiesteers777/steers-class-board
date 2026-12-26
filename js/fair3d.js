@@ -173,7 +173,7 @@ export async function openFair(box, o) {
 
     /* ---------- where they are ---------- */
     function stand(p) { route = null; keys.clear(); spotKey = "-"; Object.assign(kid, { x: p.x, z: p.z, yaw: p.yaw, y: w3.floorAt(p.x, p.z), go: 0, sit: 0, want: null, vx: 0, vz: 0 }); eye.set = false; eye.pitch = 0.1; eye.yaw = angle(p.yaw + Math.PI) + (p === LANDED ? 0.045 : 0); eye.free = p !== LANDED || W < H; eye.dist = eye.free ? BACK : NEAR; }
-    ends.push(level.on((k) => { w3.tier(k); size(); })); size(); box.append(canvas); w3.only.on(true); if (o.arrive && !still) await comeIn(); else { stand(LANDED); await w3.ready([[LANDED.x, LANDED.z], [0, 960]]); }
+    ends.push(level.on((k) => { w3.tier(k); size(); })); size(); box.append(canvas); w3.only.on(true); if (o.arrive && !still) await comeIn(); else { const p = o.at && PLACES.find((x) => x.id === o.at), s = p ? p.at : LANDED; stand(s); await w3.ready(p ? [[s.x, s.z], p.pin] : [[LANDED.x, LANDED.z], [0, 960]]); }
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (dead) return; size(); if (o.manual) frame(last, 0); }) : null; if (ro) ro.observe(box); ends.push(() => { if (ro) ro.disconnect(); });
 
     /* ---------- dragging to look round, and tapping to walk ---------- */

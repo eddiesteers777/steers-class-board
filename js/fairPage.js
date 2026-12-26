@@ -8,7 +8,7 @@
    A place with a game of its own (js/fairPlaces.js kind "game"): the game lies over all of this (js/hubSolo.js), the island waits behind it without drawing, and they come back to the same spot.
 
    makeFair(o) -> { close(), busy, root }
-   o: { nm, per, cls, lk() their character, left(why), arrive: true to come in on the zip line, flat: true to open as the map and the list,
+   o: { nm, per, cls, lk() their character, left(why), arrive: true to come in on the zip line, flat: true to open as the map and the list, at: a place's id to stand at it from the start (back from Kart Country), note: a line to say then,
         over: the crossing that is on while this page is made (js/crossing.js), or nothing,
         game(place): what is played there, or null: { t, d, counts (it counts for their game work: "3 of 10 right"; or ""), state: "ready" | "none" | "wait" | "err", play(done(xp)) } (js/hubArcade.js fair). Left out: nothing is }
    left why: "" they left, "zip" they rode home to town. Called once, when the page is already gone. close(): it goes without that. busy: they are on the zip line, wait a moment.
@@ -150,7 +150,7 @@ export function makeFair(o) {
     /** From the map back to the 3D (it was slow here last time, or it stopped). */
     async function walkAgain() { const m = await load3d(); if (dead || !flat) return; if (!m) { flash("The 3D didn't load. Check the wifi and try again."); return; } again = true; flat = shown = false; fails = 0; picked = ""; root.classList.remove("flat"); show(panel, false); try { localStorage.removeItem(REST); } catch { /* fine */ } start(m); }
     async function open() {
-        waiting("Getting the fair ready"); tidy(); if (o.flat || (rested() && !again)) { can3d = webgl(); plain(); return; } if (!webgl()) { plain("The 3D doesn't run on this computer, so here is the fair as a map and a list."); return; }
+        if (o.note) because = o.note; waiting("Getting the fair ready"); tidy(); if (o.flat || (rested() && !again)) { can3d = webgl(); plain(o.note); return; } if (!webgl()) { plain("The 3D doesn't run on this computer, so here is the fair as a map and a list."); return; }
         tooLong(); const m = await load3d(); if (dead || flat) return; if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load("800 40px 'Bricolage Grotesque'"), document.fonts.load("700 30px 'Instrument Sans'")]), new Promise((r) => later(r, 1200))]).catch(() => {}); if (dead || flat) return;   // the signs are painted with them
         if (!m) { plain("The 3D didn't load, so here is the fair as a map and a list."); return; } if (voyage) { await voyage.up(); if (dead || flat) return; } start(m, true);
     }
@@ -159,11 +159,11 @@ export function makeFair(o) {
     async function start(m, counting) {   // counting: the clock of open() goes on
         const mine = (opening = {}), going = () => !dead && opening === mine, come = arriving && !calm(); let got = null; arriving = false; if (!counting) { waiting("Getting the fair ready"); tooLong(); } tidy();
         try { got = await m.openFair(stage, { look: o.lk ? o.lk() : "", name: o.nm, calm: calm(), arrive: come, breathe: voyage ? voyage.breathe : null, held(f) { mine.stop = f; },
-            async begin() { never(late); if (!going()) return; riding = come ? "in" : ""; if (voyage) await voyage.land(); },
+            at: o.at, async begin() { never(late); if (!going()) return; riding = come ? "in" : ""; if (voyage) await voyage.land(); },
             on: { spot(s) { spot = s; if (s && s.id === target && /^Walking to /.test(toast.textContent)) show(toast, false); tidy(); }, use, landed, moved() { if (shown) here(); if (P && !P.going) { if (spot) target = ""; tidy(); } }, gone(why) { P = null; if (going()) stopped(m, why); } } }); }
         catch (e) { never(late); if (!going()) return; console.warn("The fair's 3D didn't open:", e); riding = ""; if (e && e.message === "lost" && fails++ < 1) { later(() => start(m), 400); return; } plain("The 3D didn't open on this computer, so here is the fair as a map and a list."); return; }
         if (!going()) { got.stop(); return; } P = got; ashoreNow(); window.__fw = o.sample ? { P } : undefined; wait.hidden = true; root.classList.add("ready"); if (riding && !P.riding) riding = ""; tidy();
-        if (riding) { bSkip.focus({ preventScroll: true }); say("You're on the zip line, coming in to the fair. Skip the ride is a button here."); return; } howTo(); rest(); say("You're at the fair. The gate is straight ahead, up the pier.");
+        if (riding) { bSkip.focus({ preventScroll: true }); say("You're on the zip line, coming in to the fair. Skip the ride is a button here."); return; } const from = o.at && PLACES.find((p) => p.id === o.at); if (!from) howTo(); rest(); if (o.note) flash(o.note); say(from ? "You're back at " + from.t + "." + (o.note ? " " + o.note : "") : "You're at the fair. The gate is straight ahead, up the pier.");
     }
     /** The 3D stopped by itself. */
     function stopped(m, why) {

@@ -181,7 +181,7 @@ function draw() {
     if (S.lob && !(home && S.view === "lobby" && !S.teach)) { S.lob.close(); S.lob = null; }
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
     if (S.arcade && !(S.step === "home" && S.view === "arcade")) S.arcade.shut();   // Dec 22: the 3D hall never stays up over another page (their code was reset, for one)
-    if (S.mypath && S.step !== "home") shutMyPath(); if (S.fair && !(home && S.view === "fair")) shutFair(); if (S.bell && !(home && S.view === "bell")) { S.bell.close(); S.bell = null; }
+    if (S.mypath && S.step !== "home") shutMyPath(); if ((S.fair || S.kart) && !(home && S.view === "fair")) shutFair(); if (S.bell && !(home && S.view === "bell")) { S.bell.close(); S.bell = null; }
     const main = $("main"), me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
     if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", S.teach ? "Sign out" : "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
@@ -586,7 +586,7 @@ function takeGw(w) {
 /** Everything else waits now: whoever is in a place that does is brought to the lobby, once they aren't in the middle of something. The Arcade page does it by itself (draw). */
 function gwDoor() {
     clearTimeout(S.gwT); if (S.step !== "home" || !gwWait() || !/^(ward|fair|path)$/.test(S.view) || (S.view === "path" && S.path && !S.mypath)) { if (S.view === "path" && S.path && !S.mypath) draw(); return; }
-    if ((S.arcade && S.arcade.inGame()) || (S.mypath && S.mypath.busy) || (S.fair && S.fair.busy)) { S.gwT = setTimeout(gwDoor, 2e3); return; }
+    if ((S.arcade && S.arcade.inGame()) || (S.mypath && S.mypath.busy) || (S.fair && S.fair.busy) || (S.kart && S.kart.busy)) { S.gwT = setTimeout(gwDoor, 2e3); return; }
     toLobby("Your teacher gave you game work", "Everything else opens when you finish.");
 }
 /** A word about game work over whatever they are in. Nothing stops. btns: [words, what it does]. stay: until they press one. hush: off the page, for good. */
@@ -698,7 +698,7 @@ function takeFair(open) {
 const noTown = () => (gwWait() ? ["Your teacher gave you game work", "The fair opens again when you finish."] : !extrasOpen() ? ["The fair is closed now", hoursShort()] : !S.arc ? ["Your teacher closed the Arcade", "The fair closes with it."] : null);
 /** It closed (or the Arcade did, and the town with it) while they were there: back to the town's end of the line, or to the lobby. A ride that is on ends first. */
 function fairDoor() {
-    if (canFair() || S.step !== "home" || S.view !== "fair") return; if ((S.fair && S.fair.busy) || (gwWait() && S.arcade && S.arcade.inGame())) { clearTimeout(S.fairT); S.fairT = setTimeout(fairDoor, 700); return; }
+    if (canFair() || S.step !== "home" || S.view !== "fair") return; if ((S.fair && S.fair.busy) || (S.kart && S.kart.busy) || (gwWait() && S.arcade && S.arcade.inGame())) { clearTimeout(S.fairT); S.fairT = setTimeout(fairDoor, 700); return; }
     const kept = S.arcade && S.arcade.fair.shut() ? " What you finished is kept." : "", none = noTown(); if (none) { toLobby(none[0], none[1] + kept); return; }   // Dec 25: a game there ends with it
     shutFair(); fairHome("Your teacher closed the fair" + (kept && "." + kept));
 }
@@ -805,13 +805,13 @@ const canFair = () => S.fr === true && S.arc && !S.teach && extrasOpen() && !gwW
 const zipCard = (way, words) => makeCrossing({ way, by: "zip", words, calm: !rides() });
 let fairLook = null;   // the fair's styles, asked for once: a second try waits for the same file, and never opens the fair without it
 const fairCss = () => fairLook || (fairLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/fair.css?v=2"; l.dataset.fair = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); fairLook = null; no(new Error("css")); }; document.head.append(l); }));
-async function openFair(over, flat) {   // flat: as the map and the list
-    if (S.fair || S.fairBusy || S.studio || S.store || !canFair()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
+async function openFair(over, flat, back) {   // flat: as the map and the list. back: { at: the place they come back to, note } from Kart Country
+    if (S.fair || S.kart || S.fairBusy || S.studio || S.store || !canFair()) { over.end(); if (!S.fair && !S.fairBusy) fairDoor(); return; }
     const nm = S.nm; S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./fairPage.js?v=10"), fairCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }   // wifi that hangs says no after 15 seconds
     S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.view !== "fair") { over.end(); return; }
     if (!m) { over.end(); toLobby("The fair didn't open", "Check the wifi and try again."); return; }
     if (!canFair()) { over.end(); fairDoor(); return; }   // it closed on the way
-    S.fair = m.makeFair({ nm, per: S.per, cls: S.cls, sample: DEMO, over, arrive: rides(), lk: savedLk, flat: !!flat, game: (place) => arcade().fair.game(place), left(why) { S.fair = null; if (why === "zip") fairHome(); else toLobby(); } }); draw();
+    S.fair = m.makeFair({ nm, per: S.per, cls: S.cls, sample: DEMO, over, arrive: !back && rides(), at: back && back.at, note: back && back.note, lk: savedLk, flat: !!flat, game: (place) => (place === "kart" ? KARTS : arcade().fair.game(place)), left(why) { S.fair = null; if (why === "zip") fairHome(); else toLobby(); } }); draw();
 }
 /** Back to town along the line, to the lobby when the town can't open. words: why, when it wasn't their idea. */
 function fairHome(words) {
@@ -819,7 +819,18 @@ function fairHome(words) {
     if (!town) { over.end(); toLobby(...(noTown() || [words || ""])); return; }
     S.view = "arcade"; draw(); intoTown("in:zip", over).then((yes) => { if (!yes && S.step === "home" && S.view === "arcade") toLobby(words || ""); });
 }
-function shutFair() { clearTimeout(S.fairT); const p = S.fair; if (!p) return; if (S.arcade) S.arcade.fair.shut(); S.fair = null; p.close(); }
+/* Kart Country (Dec 26, QUEUE 395, js/kartPage.js): the land behind the fair, in at its kart track. The fair is put away while they drive (two worlds in 3D at once are too much for a Chromebook) and they come back to the same spot.
+   It is closed whenever the fair is. No XP and no math in it yet. Their kart, best times and stamps stay on this device, under their own name's key as the Arcade's are. */
+const KARTS = { t: "Kart Country", d: "Race three tracks, or drive anywhere you like.", counts: "", state: "ready", play() { openKarts(); return true; } };
+const kartKept = (nm) => { const k = "anchorboard-hub-kart:" + (DEMO ? "demo" : link) + ":" + nm; return { get() { try { return JSON.parse(localStorage.getItem(k) || "null") || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: it lasts as long as the page */ } } }; };
+let kartLook = null; const kartCss = () => kartLook || (kartLook = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/kart.css?v=1"; l.onload = () => ok(); l.onerror = () => { l.remove(); kartLook = null; no(new Error("css")); }; document.head.append(l); }));
+async function openKarts() {
+    if (S.kart || S.fairBusy || !S.fair || !canFair()) return; const nm = S.nm, flat = S.fair.root.classList.contains("flat"), card = (words) => makeCrossing({ way: "out", by: "zip", words, calm: !rides() }), over = card("On the way to Kart Country"), back = (note) => openFair(card("Back to the fair"), flat, { at: "kart", note }); shutFair();
+    S.fairBusy = true; let m = null; try { [m] = await Promise.race([Promise.all([import("./kartPage.js?v=1"), kartCss()]), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15e3))]); } catch (e) { m = null; }
+    S.fairBusy = false; if (S.step !== "home" || S.nm !== nm || S.fair || S.kart || S.view !== "fair") { over.end(); return; } if (!canFair()) { over.end(); fairDoor(); return; }
+    if (!m) { back("Kart Country didn't open. Check the wifi and try again."); return; } S.kart = m.makeKart({ nm, sample: DEMO, over, lk: savedLk, store: kartKept(nm), left() { S.kart = null; if (S.step === "home" && S.view === "fair") back(""); } });
+}
+function shutFair() { clearTimeout(S.fairT); if (S.kart) { const k = S.kart; S.kart = null; k.close(); } const p = S.fair; if (!p) return; if (S.arcade) S.arcade.fair.shut(); S.fair = null; p.close(); }
 /** Their page changed underneath (signed out, their code reset, the hours ended between stops): the room closes. */
 function shutMyPath() { const p = S.mypath; if (!p) return; S.mypath = null; p.close(); if (S.arcade) S.arcade.path.walk(false); }
 /** The hours ended while they were in it: the question they are on is theirs to finish first. */
