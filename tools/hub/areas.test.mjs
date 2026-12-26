@@ -1,8 +1,8 @@
 // One place at a time (Dec 26, QUEUE 399): a student whose class has one area starts there and can't get anywhere else, and is taken along when their teacher changes it mid-class.
-// The student's own page with the real server code, in plain node (page-node.mjs says what it needs). node tools/hub/areas.test.mjs, or one part of it: page, pk, fr, arc, change or keep
+// The student's own page with the real server code, in plain node (page-node.mjs says what it needs). node tools/hub/areas.test.mjs, or one part of it: page, pk, fr, arc, change or keep. With 3D there (nothing drawn): WALK=1 node tools/hub/areas.test.mjs walk
 import assert from "node:assert/strict";
-import { open, $, $$, txt, until, btn, tap, check, area, tell, wait, errs, store, hub, teach, sign, link, page } from "./page-node.mjs";
-const part = process.argv[2] || "", on = (p) => !part || part === p;
+import { open, $, $$, txt, until, btn, tap, check, area, tell, wait, errs, store, hub, teach, sign, link, page, walks } from "./page-node.mjs";
+const part = process.argv[2] || (process.env.WALK ? "walk" : ""), on = (p) => (!part && p !== "walk") || part === p;
 let n = 0; const ok = (t) => { n++; console.log("ok " + n + " - " + t); };
 /** Where they are. */
 const label = () => ($(".fw") ? $(".fw").getAttribute("aria-label") : "");
@@ -46,5 +46,17 @@ await area("arc"); await open(); await at("arcade"); await until(() => /Balance 
 await area("pk"); await check(); await wait(500); assert.ok(AT.park() || btn(/Back to the Arcade/), "the round or the park"); if (!AT.park()) await tap(/Back to the Arcade/); await at("park"); ok("a round that is going when it changes: they go along, with what they had kept");
 await tell({ all: false }); await open(); await at("front"); assert.ok(!btn(/The Climb/)); assert.ok(btn(/^My work/)); await tell({ all: true }); await check(); await at("park"); ok("everyone called in: only My work, and the same area again after");
 await hub({ op: "tGame", pers: ["1st"], std: "8.16", gs: ["pace"], n: 10, lk: true }, teach); await open(); await at("front"); await until(() => /0 of 10 right/.test(txt()), "their game work"); await wait(600); assert.ok(!AT.park()); ok("game work that comes first is on the front page, and the area waits for it");
+}
+if (on("walk")) {
+const hall = () => $(".hl"), opened = async (w) => { await until(() => walks.length, w + " to open"); assert.deepEqual(walks.splice(0), [w]); }, tools = (q) => words($$(q + " button")), TOWN = /town|zip|lobby|ferry|square/i;
+await open(); await at("front"); await wait(900); assert.deepEqual(walks, []); ok("3D: the hub's own page opens none of it");
+await area("arc"); await open(); await opened("hall alone"); await until(hall, "the hall"); await until(() => btn(/^My work/, ".hl"), "its way out"); assert.deepEqual(tools(".hl-tools, .hl-top").filter((x) => TOWN.test(x)), []); ok("3D: a class with the Arcade starts in the hall, with no town behind it");
+await tap("Game list", ".hl"); assert.doesNotMatch($(".hl").textContent, /Town square|Harbor Park|ferry|Main lobby/i); ok("3D: the hall's list has nothing outside it");
+await tap(/^My work/, ".hl"); await until(() => !hall() && $(".hb-lobbyback"), "their work"); assert.deepEqual(words($$(".hb-backs button")), ["Back to the Arcade"]); await tap("Back to the Arcade"); await opened("hall alone"); await until(hall, "the hall"); ok("3D: out to My work, and back in the hall");
+await area("pk"); await check(); await opened("walk"); await at("park"); assert.ok(!hall()); ok("3D: Arcade to park while they walk: the hall goes and the park opens");
+await area("fr"); await check(); await opened("walk"); await at("fair"); ok("3D: park to fair");
+await area("arc"); await check(); await opened("hall alone"); await until(hall, "the hall"); assert.ok(!$(".fw")); ok("3D: fair to Arcade");
+await area("go"); await tell({ fr: true }); await check(); await at("front"); assert.ok(!hall()); assert.deepEqual(walks, []); for (const [t, w, q, there] of [[/^Go to Arcade|^Arcade/, "hall alone", ".hl", hall], [/Harbor Park/, "walk", ".fw", AT.park], [/The fair/, "walk", ".fw", AT.fair]]) { await tap(t, ".hf-places"); await opened(w); await until(there, "the place"); assert.deepEqual(tools(q).filter((x) => TOWN.test(x)), []); await tap(/Places|page of places/, q); await at("front"); } ok("3D: quick travel opens one place at a time, each by itself, and comes back to the page of places");
+await area(""); await check(); await at("front"); await wait(600); assert.deepEqual(walks, []); ok("3D: put away again: the hub's page, and nothing opens");
 }
 assert.deepEqual(errs, []); ok("no page errors"); console.log("1.." + n); process.exit(0);
