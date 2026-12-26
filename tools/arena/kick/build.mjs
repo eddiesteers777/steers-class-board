@@ -1,0 +1,15 @@
+// Builds Harbor Kickoff's trial page: OUT/index.html (stands in for the Student hub), play.html (the real solo.html page with js/soloPage.js, all in one file). Made-up student, nothing saved.
+// LIB=<folder with esbuild> node tools/arena/kick/build.mjs [out folder]
+import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module"; import { fileURLToPath } from "node:url";
+const here = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(here, "../../.."), OUT = process.argv[2] || "/tmp/kick/site", es = createRequire((process.env.LIB || "/home/user/kit") + "/x.js")("esbuild"); fs.mkdirSync(OUT, { recursive: true });
+const plug = { name: "site", setup(b) {
+    b.onResolve({ filter: /^(https|node):/ }, (a) => ({ path: a.path, external: true })); b.onResolve({ filter: /\?v=\d+$/ }, (a) => ({ path: path.join(a.resolveDir, a.path.replace(/\?v=\d+$/, "")) }));
+    b.onLoad({ filter: /js\/soloGames\.js$/ }, (a) => ({ contents: fs.readFileSync(a.path, "utf8").replace(/import\("\.\/(?!kick)[^"]+"\)/g, 'Promise.reject(new Error("not on this page"))'), loader: "js", resolveDir: path.dirname(a.path) }));   // just this game
+} };
+const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8"), js0 = (await es.build({ entryPoints: [path.join(ROOT, "js/soloPage.js")], bundle: true, format: "esm", write: false, plugins: [plug], logLevel: "error", charset: "utf8", target: "es2022", minifyWhitespace: true, legalComments: "none" })).outputFiles[0].text.replace(/AIza[\w-]{20,}/g, "none").replaceAll("steers-class-board", "none").replaceAll("Calera Math: ", "");
+const js = js0;
+const css = [...read("solo.html").matchAll(/href="(css\/[\w-]+\.css)/g)].map((m) => read(m[1])).join("\n").replace(/\/\*[\s\S]*?\*\//g, ""), fonts = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">';
+const STORE = "<script>(()=>{let ok=0;try{localStorage.getItem('x');ok=1}catch(e){}if(!ok)for(const k of ['localStorage','sessionStorage']){const m=new Map();Object.defineProperty(window,k,{value:{getItem:(a)=>m.has(a)?m.get(a):null,setItem:(a,v)=>m.set(a,String(v)),removeItem:(a)=>m.delete(a),clear:()=>m.clear()}})}try{localStorage.setItem('anchor-3d','on');}catch(e){}addEventListener('message',(e)=>{if(e.data&&e.data.t==='stop-graphics'){const c=document.querySelector('.hpcv'),g=c&&c.getContext('webgl2'),x=g&&g.getExtension('WEBGL_lose_context');if(x)x.loseContext()}})})()</script>";
+
+fs.writeFileSync(OUT + "/play.html", '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>The game</title><meta name="viewport" content="width=device-width, initial-scale=1">' + fonts + '<style>' + css + '</style>' + STORE + '</head><body class="wkon"><header class="pbar" hidden></header><main class="pmain" id="main"></main><script type="module">' + js.replaceAll('</script', '<\\/script') + '</script></body></html>\n');
+fs.copyFileSync(here + "/index.html", OUT + "/index.html"); console.log(fs.readdirSync(OUT).map((f) => f + " " + Math.round(fs.statSync(OUT + "/" + f).size / 1024) + "K").join(", "));

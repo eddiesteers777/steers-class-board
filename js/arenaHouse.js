@@ -2,6 +2,7 @@
    Anchor Board — Tip Tide Arena from outside (Dec 26 2026): the stadium Harbor Hoops is played in, on its own island (js/parkMap.js ARENA). Eddie wants it separate, over a bridge,
    so it has to be seen from far off: the whole building IS the shot going in. Its roof is half a basketball, the ring round its top is the hoop, the net hangs from that all the way
    round in front of the walls, and the front door is the square on the backboard.
+     (oval, frame, box4, gate, clean: js/bowlHouse.js, the soccer stadium on the park's other side, is put together with them too)
      house(k, uv)   puts it all into kit k (js/townKit.js) on its own map: 0, 0 its middle, x along its long side, the front door toward +z. uv: js/arenaArt.js's pictures.
    Everything round is measured as "s, y, d": s how far round it is (0 the front, 0.25 its +x end, 0.5 the back), y how high, d how far out from the oval ARENA.rx by ARENA.rz.
    What stops a student (js/parkMap.js WALLS, POSTS) reaches to about d 16, and |x| 180 beside the door: whatever stands further out than that hangs over their heads.
@@ -10,39 +11,39 @@ import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, surf, made } from "./coastSkin.js?v=9";
 import { pic, wall, WHITE, STONE, NAVY, GOLD, BRASS, WARM, CREAM } from "./townKit.js?v=8";
 import { ARENA } from "./parkMap.js?v=14";
+import { round } from "./bowlShape.js?v=1";
 const { rgb, mul, tint, mixN, unit, WORLD, TAU } = G, { rx, rz, high, ball, door } = ARENA;
 const NV = mul(NAVY, 0.8), DEEP = mul(NAVY, 0.42), GD = mul(GOLD, 0.95), SNOW = rgb("#F4F0E6"), ORANGE = rgb("#E2611C"), SEAM = rgb("#2A1710"), HOOP = [1, 0.37, 0.045], MAPLE = rgb("#CB9152"), ROPE = rgb("#FBF7EC");
 const RIM = { y: high + 9, d: 36, r: 18 }, NET = { y0: 20, y1: high + 5, d0: -44 };
 
 /* ---------- round the oval ---------- */
-const N = 1440, ARC = (() => { const t = [0]; for (let i = 1; i <= N; i++) { const a = ((i - 0.5) / N) * TAU; t.push(t[i - 1] + Math.hypot(rx * Math.cos(a), rz * Math.sin(a)) * (TAU / N)); } return t; })(), ROUND = ARC[N];
-/** s, even steps along the wall, to the angle there. */
-const turn = (s) => { const w = (((s % 1) + 1) % 1) * ROUND; let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ARC[m] <= w) lo = m; else hi = m; } return ((lo + (w - ARC[lo]) / (ARC[hi] - ARC[lo])) / N) * TAU; };
-const outAt = (s) => { const a = turn(s); return unit([Math.sin(a) / rx, 0, Math.cos(a) / rz]); };
-const P = (s, y, d) => { const a = turn(s), n = unit([Math.sin(a) / rx, 0, Math.cos(a) / rz]); return [rx * Math.sin(a) + n[0] * d, y, rz * Math.cos(a) + n[2] * d]; };
-/** How far round the wall stands x to the side of the front's middle. */
-const sOf = (x) => { let lo = 0, hi = 0.25; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (rx * Math.sin(turn(m)) < x) lo = m; else hi = m; } return lo; };
-/** A flat frame on the wall at s (js/townKit.js wall()): a along it, up, and out from the oval. */
-const spot = (s) => { const n = outAt(s); return wall(P(s, 0, 0), [n[2], 0, -n[0]], n); };
-/** A band round the building: rows of [y, d]. Going up it faces out, going in it is a top, going out it is an underside. gap: how much of s is left open at the front, each side. */
-const band = (n, rows, col, gap = 0) => surf(n, rows.length - 1, (u, v) => { const r = rows[Math.round(v * (rows.length - 1))]; return P(gap + (1 - 2 * gap) * u, r[0], r[1]); }, col, { round: !gap, flip: false, keep: "all" });
+/** Everything measured round an oval rx by rz (js/bowlHouse.js has one of its own): js/bowlShape.js round()'s numbers, and with them spot and band. */
+export function oval(rx, rz) {
+    const { turn, outAt, P, sOf, ROUND } = round(rx, rz);
+    /** A flat frame on the wall at s (js/townKit.js wall()): a along it, up, and out from the oval. */
+    const spot = (s) => { const n = outAt(s); return wall(P(s, 0, 0), [n[2], 0, -n[0]], n); };
+    /** A band round the building: rows of [y, d]. Going up it faces out, going in it is a top, going out it is an underside. gap: how much of s is left open at the front, each side. */
+    const band = (n, rows, col, gap = 0) => surf(n, rows.length - 1, (u, v) => { const r = rows[Math.round(v * (rows.length - 1))]; return P(gap + (1 - 2 * gap) * u, r[0], r[1]); }, col, { round: !gap, flip: false, keep: "all" });
+    return { turn, outAt, P, sOf, spot, band, ROUND };
+}
+const { turn, outAt, P, sOf, spot, band } = oval(rx, rz);
 /** How far out the net hangs at y: wide at the hoop, drawn in below, as a net is. */
 const netD = (y) => { const v = (NET.y1 - y) / (NET.y1 - NET.y0); return RIM.d + 1 - (RIM.d + 1 - NET.d0) * v * (1.42 - 0.42 * v); };
 
 /* ---------- frames with round corners, seen from the front ---------- */
 const arc = (x, y, r, from, to, n) => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return [x + r * Math.cos(a), y + r * Math.sin(a)]; }), Q = Math.PI / 2;
 /** A closed one, and one that stands on the ground (a doorway). */
-const box4 = (hw, y0, y1, r, n) => [...arc(hw - r, y0 + r, r, -Q, 0, n), ...arc(hw - r, y1 - r, r, 0, Q, n), ...arc(-hw + r, y1 - r, r, Q, 2 * Q, n), ...arc(-hw + r, y0 + r, r, 2 * Q, 3 * Q, n)];
-const gate = (hw, top, r, n, y0 = 0) => [[hw, y0], ...arc(hw - r, top - r, r, 0, Q, n), ...arc(-hw + r, top - r, r, Q, 2 * Q, n), [-hw, y0]];
+export const box4 = (hw, y0, y1, r, n) => [...arc(hw - r, y0 + r, r, -Q, 0, n), ...arc(hw - r, y1 - r, r, 0, Q, n), ...arc(-hw + r, y1 - r, r, Q, 2 * Q, n), ...arc(-hw + r, y0 + r, r, 2 * Q, 3 * Q, n)];
+export const gate = (hw, top, r, n, y0 = 0) => [[hw, y0], ...arc(hw - r, top - r, r, 0, Q, n), ...arc(-hw + r, top - r, r, Q, 2 * Q, n), [-hw, y0]];
 /** The frame between two such lines: its face at zf, its outer side back to zo, its inner side back to zi. at: from here to the building's map. */
-function frame(f, O, I, zf, zo, zi, c, { closed = false, at = (x, y, z) => [x, y, z], out = [0, 0, 1], side = c } = {}) {
+export function frame(f, O, I, zf, zo, zi, c, { closed = false, at = (x, y, z) => [x, y, z], out = [0, 0, 1], side = c } = {}) {
     const n = O.length, dir = (x, y) => { const a = at(0, 0, 0), b = at(x, y, 0); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
     for (let i = 0; i < (closed ? n : n - 1); i++) { const j = (i + 1) % n, [a, b, p, q] = [O[i], O[j], I[i], I[j]]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01) continue; const e = [b[1] - a[1], a[0] - b[0]], s = e[0] * (a[0] + b[0] - p[0] - q[0]) + e[1] * (a[1] + b[1] - p[1] - q[1]) < 0 ? -1 : 1;
         f.quad(at(...a, zf), at(...b, zf), at(...q, zf), at(...p, zf), c, { out }); if (zo !== null) f.quad(at(...a, zf), at(...b, zf), at(...b, zo), at(...a, zo), side, { out: dir(e[0] * s, e[1] * s) }); if (zi !== null) f.quad(at(...p, zf), at(...q, zf), at(...q, zi), at(...p, zi), side, { out: dir(-e[0] * s, -e[1] * s) }); }
 }
 
 /** Lacquer and enamel: a surface with no marks on it. */
-const clean = (g) => made("smooth", g.done ? g.done() : g, 0.5);
+export const clean = (g) => made("smooth", g.done ? g.done() : g, 0.5);
 
 /* ---------- the ball: what is not on a real one is not on this one ---------- */
 function roof(k, R) {

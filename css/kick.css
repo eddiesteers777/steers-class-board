@@ -1,0 +1,27 @@
+/* Anchor Board — Harbor Kickoff (js/kickPlay.js, Dec 26 2026). The frame, card, menu, stick and shouts are css/hoops.css (.hoopg, .hp...) and css/wick.css; this is only what differs for soccer. */
+.kickg.hoopg.hoopg{--band:#1F5240;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='m12 8.6 3.3 2.4-1.3 3.9h-4L8.700 11zM12 8.6V3.600M15.300 11l4.700-1.600M14 14.900l2.900 4M10 14.900l-2.900 4M8.700 11 4 9.400'/%3E%3C/svg%3E")}
+.kickg .kkteam{display:grid;place-content:center;justify-items:center;gap:3px;background:var(--kit,#B3263A);padding:0 14px}
+.kickg .kkteam .hpn{background:none;color:#fff;line-height:1.2;text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.6)}
+.kickg .kkdots{display:flex;gap:4px}.kickg .kkdots[hidden]{display:none}.kkdots i{width:10px;height:10px;border-radius:50%;background:rgba(0,0,0,.35);box-shadow:inset 0 0 0 1.5px #fff}.kkdots i.in{background:#fff}.kkdots i.miss{background:#1D2126;box-shadow:inset 0 0 0 1.5px #FF9C8A}
+/* the foot of the screen: who you are moving, how hard you are about to kick, and the radar. Narrow, so the pitch stays the star */
+.kkfoot{position:absolute;left:50%;bottom:10px;translate:-50% 0;z-index:2;display:grid;justify-items:center;gap:5px;pointer-events:none}.kkfoot[hidden]{display:none}
+.kkwho{font:700 .92rem "Bricolage Grotesque",var(--ui,"Instrument Sans"),sans-serif;color:#081B45;background:#FFE27A;border-radius:8px;padding:2px 10px}.kkwho[hidden]{display:none}
+.kkpower{width:190px;height:12px;border-radius:6px;background:rgba(5,14,40,.75);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55);overflow:hidden}.kkpower[hidden]{display:none}.kkpower i{display:block;width:100%;height:100%;transform-origin:0 50%;background:linear-gradient(90deg,#5BE38A,#F2B33D 60%,#FF6B4A)}
+.kkradar{width:150px;height:100px;border-radius:8px;opacity:.92}.kkradar[hidden]{display:none}
+.kickg .hphint{bottom:auto;top:74px}.kickg.touch .hphint,.kickg.touch.low .hphint{bottom:auto;top:62px;max-width:min(92vw,560px)}
+.kickg .hpbug[hidden]~.wkside{margin-left:auto}
+.kickg .hpcall{top:13%}.kickg .hphint:not([hidden])~.hpcall{top:max(13%,128px)}.kickg .hpcall.small b{font-size:clamp(1.3rem,2.6vw,2rem)}
+.kickg .hpbtns{width:262px;height:196px}
+.kickg .hpb{width:70px;height:70px}.kickg .hpb[hidden]{display:none}
+.kickg .hpb.shoot{width:94px;height:94px;right:0;bottom:0}.kickg .hpb.pass{right:104px;bottom:2px}.kickg .hpb.thru{right:90px;bottom:80px}.kickg .hpb.lob{right:8px;bottom:104px}.kickg .hpb.skill{right:178px;bottom:40px}
+.kickg .hpway:first-child{grid-column:1/-1;background:#EAF6EF;border-color:#BFE3CD}.kickg .hpway:first-child b{font-size:1.35rem}
+.kickg .kksw{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:3px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
+.kickg .hpmenu .pbtn.ghost{justify-self:stretch}
+/* a short screen: the three games side by side, so the controls still fit */
+.kickg.low .hpmenu{width:min(94vw,460px);padding:12px 16px 14px;gap:7px;font-size:.9rem}.kickg.low .hpmenu h2{font-size:1.2rem}.kickg.low .hpways{grid-template-columns:repeat(3,1fr);gap:7px}.kickg.low .hpway{min-height:52px;padding:7px 9px;align-content:start}.kickg.low .hpway:first-child{grid-column:auto}.kickg.low .hpway b,.kickg.low .hpway:first-child b{font-size:1rem}.kickg.low .hpway span{font-size:.78rem;line-height:1.3}.kickg.low .hphow{font-size:.82rem;gap:0}.kickg.low .hpmenu .pbtn.ghost{min-height:44px}
+.kickg.low .kkradar{width:120px;height:80px}.kickg.low .hpcall,.kickg.low .hphint:not([hidden])~.hpcall{top:25%}
+.kickg.slim .hpbug .kkteam{flex:1}.kickg.slim .hpcall{top:26%}.kickg.slim .kkfoot{bottom:222px}
+.kkstop{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:16px;background:linear-gradient(#0B2A20,#071536);overflow:auto}.kkstop[hidden]{display:none}
+.kkstop>div{box-sizing:border-box;width:min(100%,460px);background:#fff;color:#1D2126;border-radius:16px;border-top:10px solid var(--band);padding:22px 24px 24px;display:grid;gap:10px;text-align:center}
+.kkstop b{font:800 1.5rem/1.2 "Bricolage Grotesque",sans-serif}.kkstop p{margin:0;color:#3E454D}.kkstop .pbtn{border-radius:10px;min-height:48px;font-weight:700}.kkstop .pbtn.go{background:var(--band);color:#fff}.kkstop .pbtn.ghost{background:#fff;color:#1D2126;border:1px solid #DFE2E5}
+.kickg.open :is(.kkfoot,.hpcall,.hphint,.hppad),.kickg.shut :is(.kkfoot,.hppad,.hpbug,.hphint){visibility:hidden}

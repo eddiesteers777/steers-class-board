@@ -1,0 +1,36 @@
+// Plays the trial bench (try.html: the real solo.html with a pretend Student hub) with scripted keys and takes pictures, one browser at a time (BUILD.md).
+//   flock /tmp/kick-cam/1 node tools/arena/kick/shoot.mjs OUT_DIR      FAKE=1: the stand-ins in fake/ instead of the match and picture files.
+import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright"), HERE = path.dirname(new URL(import.meta.url).pathname), ROOT = path.resolve(HERE, "../../.."), OUT = process.argv[2] || "/tmp/kick/shots";
+const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".webp": "image/webp" };
+const server = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); const fake = process.env.FAKE && /\/js\/(kickCore|kickScene)\.js$/.exec(f); if (fake) f = path.join(HERE, "fake", fake[1] + ".js"); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
+await new Promise((r) => server.listen(0, r)); fs.mkdirSync(OUT, { recursive: true }); const base = "http://127.0.0.1:" + server.address().port + "/tools/arena/kick/try.html";
+const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), errs = new Set();
+async function open(w, h, touch, query = "", init = "") {
+    const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }); await c.addInitScript("try{localStorage.setItem('anchor-3d','force')}catch(e){}" + init); const p = await c.newPage(); p.on("pageerror", (e) => errs.add(e.message)); p.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/GPU stall|fonts\.g|ERR_|ReadPixels/.test(m.text())) errs.add(m.text().slice(0, 300)); });
+    await p.goto(base + query); await p.waitForTimeout(500); const f = () => p.frames()[1]; await f().waitForFunction(() => { const r = document.querySelector(".kickg"); return r && !r.classList.contains("shut") && (r.querySelector(".hpmenu:not([hidden])") || r.querySelector(".hpbug:not([hidden])") || r.querySelector(".kkstop:not([hidden])")); }, null, { timeout: 90000 }).catch((e) => errs.add("did not open: " + e.message.split("\n")[0])); await p.waitForTimeout(900);
+    const shot = async (n) => { await p.screenshot({ path: path.join(OUT, n + ".png"), timeout: 90000 }); console.log("shot", n); }, peek = () => f().evaluate(() => { const r = document.querySelector(".kickg"); if (!r || !r.bench) return null; const k = r.bench.peek(), g = k.game; return g && { way: k.way, state: g.state, why: g.why, ask: g.ask, score: g.score, sc: k.G.S.sc, me: g.me && [Math.round(g.me.x), Math.round(g.me.z)], scene: !!k.S, view: k.view.cam }; });
+    const until = (fn, ms = 30000) => f().waitForFunction(fn, null, { timeout: ms }).catch(() => errs.add("waited for " + String(fn).slice(0, 90)));
+    const hold = async (k, ms) => { await p.keyboard.down(k); await p.waitForTimeout(ms); await p.keyboard.up(k); };
+    const press = (sel) => f().locator(sel).first().click({ timeout: 20000 }).catch((e) => errs.add("no button " + sel));
+    return { c, p, f, shot, peek, until, hold, press };
+}
+/** The question on the screen, answered: right or wrong, by the bench (the screen itself is shot first). */
+const settle = async (t, ok) => { await t.f().evaluate((ok) => document.querySelector(".kickg").bench.go(ok), ok); };
+const want = (process.env.ONLY || "desk,touch,race,none").split(",");
+if (want.includes("desk")) {
+    const t = await open(1366, 768, false); await t.shot("1-menu"); console.log(await t.peek()); await t.press(".hpmenu .pbtn.ghost"); await t.hold("ArrowRight", 900); await t.shot("2-walk");
+    await t.press(".hpplay"); await t.press(".hpway"); await t.until(() => document.querySelector(".hpask:not([hidden])")); await t.shot("3-card"); await t.press(".hpask .pbtn.go"); await t.until(() => document.querySelector(".wkpane:not([hidden])")); await t.p.waitForTimeout(700); await t.shot("4-question");
+    await t.press(".wkpane .wkgo"); await t.until(() => document.querySelector(".hpask:not([hidden])"), 8000); await settle(t, true); await t.p.waitForTimeout(350); await t.shot("5-your-ball"); console.log(await t.peek()); await t.hold("d", 1200); await t.p.keyboard.down("Space"); await t.p.waitForTimeout(600); await t.shot("6-power"); await t.p.keyboard.up("Space"); await t.p.waitForTimeout(500); await t.shot("7-after-shot"); console.log(await t.peek());
+    await t.press(".hpplay"); await t.press(".hpmenu .pbtn.ghost:last-child"); await t.press(".hpmenu .pbtn.ghost"); await t.press(".hpplay"); await t.press(".hpway:nth-child(3)"); await t.until(() => document.querySelector(".hpask:not([hidden])")); await settle(t, true); await t.p.waitForTimeout(600); await t.shot("8-pens"); await t.hold("Space", 600); await t.p.waitForTimeout(900); await t.shot("9-pen-taken"); console.log(await t.peek());
+    await t.press(".wkside .wksnd:last-child"); await t.press(".hpway:nth-child(2)"); await t.until(() => document.querySelector(".hpask:not([hidden])")); await settle(t, false); await t.p.waitForTimeout(600); await t.shot("10-11v11"); console.log(await t.peek());
+    await t.f().evaluate(() => { const g = document.querySelector(".hpcv").getContext("webgl2"); g.getExtension("WEBGL_lose_context").loseContext(); }); await t.p.waitForTimeout(4000); await t.shot("11-lost-and-back"); console.log(await t.peek());
+    await t.f().evaluate(() => { const g = document.querySelector(".hpcv").getContext("webgl2"); if (g) g.getExtension("WEBGL_lose_context").loseContext(); }); await t.p.waitForTimeout(3000); await t.shot("12-lost-twice"); await t.c.close();
+}
+if (want.includes("touch")) {
+    const t = await open(844, 390, true); await t.shot("t1-menu"); await t.press(".hpway"); await t.until(() => document.querySelector(".hpask:not([hidden])")); await t.shot("t2-card"); await t.press(".hpask .pbtn.go"); await t.until(() => document.querySelector(".wkpane:not([hidden])")); await t.p.waitForTimeout(700); await t.shot("t3-question"); await t.press(".wkpane .wkgo"); await t.p.waitForTimeout(300); await settle(t, true); await t.p.waitForTimeout(2200); await t.shot("t4-play"); console.log(await t.peek());
+    await t.press(".wkside .wksnd:last-child"); await t.press(".hpway:nth-child(3)"); await t.until(() => document.querySelector(".hpask:not([hidden])")); await settle(t, true); await t.p.waitForTimeout(900); await t.shot("t5-pens"); await t.c.close();
+}
+if (want.includes("race")) { const t = await open(1366, 768, false, "?race=1"); await t.p.waitForTimeout(2500); await t.shot("r1-race"); console.log(await t.peek()); await t.c.close(); }
+if (want.includes("none")) { const t = await open(1366, 768, false, "", "const gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return /webgl/.test(k)?null:gc.call(this,k,...a)};"); await t.shot("n1-no-3d"); await t.c.close(); }
+console.log("errors:", errs.size ? [...errs].join("\n  ") : "none"); await b.close(); server.close();

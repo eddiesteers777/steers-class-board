@@ -1,7 +1,7 @@
 /* ==========================================
    Anchor Board — how a ball player moves (Dec 26 2026, Harbor Hoops): recorded motion (js/hoopsMoves.data.js, made by tools/arena/run/moves.mjs), read at any moment, turned round for the
    other hand, and mixed. A pose: 57 numbers, seen from the player (x to their left, y up, z ahead): the hips' place, then 18 directions. No page and no network in here.
-   pose(name, seconds or 0..1, { left, u }) -> Float32Array   mix(a, b, u) -> a new pose   clip(name) -> { n, secs, v, root }
+   pose(name, seconds or 0..1, { left, u }) -> Float32Array   mix(a, b, u) -> a new pose   clip(name) -> { n, secs, v, root }   more(clips) adds another game's (Harbor Kickoff)
 ========================================== */
 import { MOVES } from "./hoopsMoves.data.js?v=1";
 import { clamp, add, sub, mul, dot, cross, unit, len, at } from "./shape3d.js?v=2";
@@ -12,6 +12,8 @@ export function clip(k) {
     const F = []; for (let f = 0; f < m.n; f++) { const p = new Float32Array(N); for (let j = 0; j < N; j++) { const v = B[f * N + j]; p[j] = j === 1 ? v / 2 + 50 : j < 3 ? v / 2 : v / 127; } F.push(p); }
     return (ready[k] = { n: m.n, secs: (m.v != null ? m.n : m.n - 1) / FPS, v: m.v || 0, loop: m.v != null, root: m.root || null, F });
 }
+/** Another game's moves, already read into the same frames: { name: { n, secs, v, loop, root, F } } (js/kickAnim.js). A name used here already must not be used again. */
+export function more(clips) { Object.assign(ready, clips); }
 const LR = [[6, 9], [7, 10], [8, 11], [12, 15], [13, 16], [14, 17]];
 /** The same moment with left and right traded. */
 export function mirror(p) { const o = new Float32Array(p); o[0] = -p[0]; for (let i = 0; i < 6; i++) o[3 + i * 3] = -p[3 + i * 3]; for (const [a, b] of LR) for (let c = 0; c < 3; c++) { const s = c ? 1 : -1; o[3 + a * 3 + c] = s * p[3 + b * 3 + c]; o[3 + b * 3 + c] = s * p[3 + a * 3 + c]; } return o; }
