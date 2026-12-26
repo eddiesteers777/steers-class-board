@@ -13,7 +13,7 @@ import * as G from "./shape3d.js?v=2";
 import { tube, ell, ring, surf, lathe } from "./coastSkin.js?v=10";
 import { flat } from "./fairSkin.js?v=7";
 import { BRASS, ROPE } from "./townKit.js?v=9";
-const { rgb, mul, turned, WORLD, TAU, clamp, mixN } = G, WOOD = rgb("#B07A45"), PALE = rgb("#D2A26A"), DEEP = rgb("#7E5230"), NAVY = rgb("#1E3E7E"), GOLD = rgb("#F2B33D"), CORAL = rgb("#DD5648"), IVORY = rgb("#F1E8D3"), LEATHER = rgb("#8C4A2C");
+const { rgb, mul, turned, WORLD, TAU, clamp, mixN } = G, WOOD = rgb("#B07A45"), PALE = rgb("#D2A26A"), DEEP = rgb("#7E5230"), NAVY = rgb("#1E3E7E"), GOLD = rgb("#F2B33D"), CORAL = rgb("#DD5648"), IVORY = rgb("#F1E8D3");
 /** A life ring: four stripes of canvas and the rope round it. rx, rz: how wide and how long. */
 function float(b, y, rx, rz, r, n = 8) {
     const R = (rx + rz) / 2, ex = { rx: rx / R, rz: rz / R }, d = 360 / n; for (let i = 0; i < n; i++) b.put("smooth", ring([0, y, 0], WORLD, R, r, i % 2 ? IVORY : CORAL, { nu: 10, nv: Math.max(4, Math.round(32 / n)), from: i * d, to: (i + 1) * d, ...ex }));
@@ -34,7 +34,7 @@ export const SHAPES = {
             for (let i = 0; i < 4; i++) for (const flip of [true, false]) b.put("cloth", surf(4, 5, (u, v) => { const a = (i + u) / 4, w = v, x0 = mixN(32, 104, a), top = mixN(148, 66, a), y = mixN(54 + 11 * a, top, w), x = mixN(x0, mixN(39, 98, a), w), puffed = 26 * Math.sin(Math.PI * clamp(a * 0.9 + 0.05, 0, 1)) * Math.sin(Math.PI * clamp(w * 0.85 + 0.08, 0, 1)); return [s * x, y, -32 + puffed]; }, i % 2 ? CORAL : IVORY, { round: false, flip, keep: "all" })); b.put("rope", tube([[s * 106, 64, -30], [s * 30, 30, 20]], 0.9, ROPE, { nu: 4, nv: 1 })); }
     },
     /** Two boards and pleated leather between them, on the back of the kart, the brass nose pointing back. */
-    ibell(b) { const Y = 47, Z = -66, f = flat(); for (const s of [1, -1]) f.beam([0, Y + s * 11, Z], turned(WORLD, [s * 8, 0, 0]), [20, 2, 15], [WOOD, PALE], 1); b.put("wood", f); for (let i = 0; i < 5; i++) b.put("cloth", ring([0, Y - 8 + i * 4, Z], WORLD, i % 2 ? 13 : 16, 3.4, i % 2 ? mul(LEATHER, 0.7) : LEATHER, { nu: 6, nv: 14, rx: 1.12, rz: 0.88 })); b.put("metal", lathe([0, Y, Z - 14], [[6.4, 0], [5, 6], [3, 17], [3.8, 19.5], [0, 19.5]], BRASS, { nu: 10, F: turned(WORLD, [-90, 0, 0]) })); },
+    ibell(b) { const Y = 48, Z = -66, f = flat(), m = flat(); for (const s of [1, -1]) { const F = turned(WORLD, [s * 9, 0, 0]); f.beam([0, Y + s * 13, Z], F, [21, 1.8, 16], [WOOD, PALE], 1); m.beam([0, Y + s * 15.4, Z], F, [22, 1, 2.6], BRASS, 0.5); } f.beam([0, Y + 18, Z + 24], WORLD, [3, 3, 12], DEEP, 1); b.put("wood", f); b.put("metal", m); for (let i = 0; i < 6; i++) b.put("cloth", ring([0, Y - 10 + i * 4, Z], WORLD, i % 2 ? 11.5 : 17, 2.6, i % 2 ? mul(NAVY, 0.7) : NAVY, { nu: 6, nv: 14, rx: 1.12, rz: 0.88 })); b.put("metal", lathe([0, Y, Z - 14], [[7.4, 0], [6, 6], [3.4, 17], [5.6, 24], [0, 24]], BRASS, { nu: 12, F: turned(WORLD, [-90, 0, 0]) })); },
     /** The little crane the tow line runs from: over the helmet, so the driver sees where it goes. */
     imast(b) { b.put("wood", tube([[0, 30, -46], [0, 132, -40], [0, 156, -8]], 2.6, PALE, { nu: 7, nv: 6 })); b.put("rope", tube([[0, 64, -44], [0, 154, -6]], 1, ROPE, { nu: 4, nv: 1 })); b.put("metal", ring([0, 154, -4], turned(WORLD, [0, 0, 90]), 8, 2.8, BRASS, { nu: 6, nv: 14 }), ell([0, 30, -46], [6, 4, 6], BRASS, { nu: 8, nv: 5 })); },
     /** A length of the tow line and one of its floats, along z from 0 to 62. */

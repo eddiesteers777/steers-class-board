@@ -25,7 +25,7 @@ export const ITEMS = {
     ring: { t: "Life ring", d: "Nothing slows you for 8 seconds", n: 1 },
     puff: { t: "Bellows", d: "Three puffs of speed", n: 3 },
     line: { t: "Tow line", d: "Pulls you up to the kart ahead", n: 1 },
-    sail: { t: "Twin sails", d: "Eight seconds of strong wind", n: 1 },
+    sail: { t: "Twin sails", d: "Ten seconds of strong wind", n: 1 },
 };
 export const ORDER = ["ring", "puff", "line", "sail"];
 /** The further back, the more it helps. Of six: 1 / 2, 3 / 4, 5 / 6. */
@@ -33,7 +33,7 @@ export const itemFor = (place, of) => (of < 2 || place <= 1 ? "ring" : place >= 
 /** On a straight, with room after it, and far enough from the finish that what the last one gives can still be used. */
 export const ROWS = { harbor: 12000, pine: 24300, kettle: 8000 };
 /** How each one works. secs: how long; kick: how much faster (a drift's best boost is 0.28); near: how close the line brings you. */
-export const WORK = { ring: { secs: 8 }, puff: { push: [0.8, 0.24] }, line: { secs: 5.5, kick: 0.29, near: 4.5 * U, off: [0.9, 0.2] }, sail: { secs: 8, kick: 0.3 } };
+export const WORK = { ring: { secs: 8 }, puff: { push: [1.5, 0.28] }, line: { secs: 5.5, kick: 0.32, near: 4.5 * U, off: [1.2, 0.26] }, sail: { secs: 10, kick: 0.35 } };
 export const OPENS = [1, 2, 3], ACROSS = [-225, -75, 75, 225], REACH = 80;
 /** Does driver i open one in this lap (from 0)? Spread out, so they don't all sail off together. */
 export const opensIn = (level, i, lap) => (lap + i) % 3 < OPENS[level];
@@ -54,8 +54,8 @@ export function makeItems({ road, laps, level, cars, rnd = () => 0.5, ev, how = 
         answer(ok) { if (!asked) return; const q = asked; asked = null; if (ok) give(cars[0], q.id); },
         go() { if (!I.halt) return; I.halt = false; asked = null; ease = EASE; },
         use(c) {
-            const k = c.k, q = k.item; if (!q || I.halt || c.done) return false; const w = WORK[q.id]; if (q.id === "line" && !ahead(c)) return false; q.n--; if (q.n <= 0) k.item = null; c.used++; say("use", c, q.id);
-            if (q.id === "puff") { push(k, ...w.push, "item"); c.blown = w.push[0] + 0.35; return true; } k.using = { id: q.id, u: 1, t: 0 }; if (q.id === "line") k.rope = { x: k.x, y: k.y, z: k.z }; return true;
+            const k = c.k, q = k.item; if (!q || I.halt || c.done) return false; const w = WORK[q.id]; const hook = q.id === "line" ? ahead(c, w.near * 1.4) || ahead(c) : null; if (q.id === "line" && !hook) return false; q.n--; if (q.n <= 0) k.item = null; c.used++; say("use", c, q.id);
+            if (q.id === "puff") { push(k, ...w.push, "item"); c.blown = w.push[0] + 0.35; return true; } k.using = { id: q.id, u: 1, t: 0 }; c.hook = hook; if (hook) k.rope = { x: k.x, y: k.y, z: k.z }; return true;
         },
         before(dt, racing) {
             for (const b of row) { b.pop = Math.min(9, b.pop + dt); b.nod = Math.min(9, b.nod + dt); } if (ease > 0) { ease -= dt; if (!cars[0].k.using) steady(cars[0], dt, 0.8 * clamp(ease / 0.8, 0, 1)); }
@@ -65,13 +65,13 @@ export function makeItems({ road, laps, level, cars, rnd = () => 0.5, ev, how = 
     function give(c, id) { const k = c.k; if (k.item) { while (k.item && I.use2(c)); k.item = null; } k.item = { id, n: ITEMS[id].n }; c.wants = 0.5 + 1.3 * rnd(); say("got", c, id); }
     /** A second one while the first is still in hand: the first is used right there, so nothing earned is lost. */
     I.use2 = (c) => { const was = I.halt; I.halt = false; const ok = I.use(c); I.halt = was; return ok; };
-    /** Who is just ahead by the road, and still racing. */
-    function ahead(c) { let best = null; for (const o of cars) if (o !== c && !o.done && o.total > c.total && (!best || o.total < best.total)) best = o; return best; }
-    function stop(c) { const k = c.k, id = k.using.id; k.using = null; k.rope = null; k.safe = 0; ev.push({ t: "spent", item: id, me: c.me }); }
+    /** Who is just ahead by the road, at least so far, and still racing. */
+    function ahead(c, by = 0) { let best = null; for (const o of cars) if (o !== c && !o.done && o.total > c.total + by && (!best || o.total < best.total)) best = o; return best; }
+    function stop(c) { const k = c.k, id = k.using.id; k.using = null; k.rope = c.hook = null; k.safe = 0; ev.push({ t: "spent", item: id, me: c.me }); }
     function work(c, dt) {
         const k = c.k, q = k.using, w = WORK[q.id], inp = c.rider.input; q.t += dt; q.u = clamp(1 - q.t / w.secs, 0, 1); if (q.t >= w.secs || c.done) { stop(c); return; } if (q.id === "ring") { k.safe = 0.2; if (c.me) steady(c, dt, 0.4, true); return; }
         let pull = w.kick; if (q.id === "line") {
-            const o = ahead(c); if (!o) { stop(c); return; } const gap = o.total - c.total; if (gap < w.near) { stop(c); push(k, ...w.off, "item"); return; } if (gap < w.near * 2.2) pull *= 0.75;
+            const o = c.hook; if (!o || o.done) { stop(c); return; } const gap = o.total - c.total; if (gap < w.near) { stop(c); push(k, ...w.off, "item"); return; } if (gap < w.near * 2.2) pull *= 0.75;
             // the rope follows the road toward them, and shows no more of itself than looks right
             const far = Math.min(gap, 13 * U), p = gap <= 13 * U ? [o.k.x, o.k.y, o.k.z] : road.place(road.wrap(c.T.s + far), c.T.a * 0.6), r = k.rope || (k.rope = { x: 0, y: 0, z: 0 }), e = 1 - Math.exp(-9 * dt); r.x += (p[0] - r.x) * e; r.y += (p[1] - r.y) * e; r.z += (p[2] - r.z) * e;
         }
