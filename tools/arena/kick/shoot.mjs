@@ -33,4 +33,13 @@ if (want.includes("touch")) {
 }
 if (want.includes("race")) { const t = await open(1366, 768, false, "?race=1"); await t.p.waitForTimeout(2500); await t.shot("r1-race"); console.log(await t.peek()); await t.c.close(); }
 if (want.includes("none")) { const t = await open(1366, 768, false, "", "const gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return /webgl/.test(k)?null:gc.call(this,k,...a)};"); await t.shot("n1-no-3d"); await t.press(".hpway"); await t.until(() => document.querySelector(".hpask:not([hidden])")); await settle(t, true); await t.hold("ArrowRight", 1200); await t.shot("n2-light-play"); console.log(await t.peek()); await t.c.close(); }
+/* whole matches, hurried: every question answered three right in four, keys pressed at random, one way after another; then the end card */
+if (want.includes("whole")) {
+    const t = await open(1366, 768, false), ways = (process.env.WAYS || "1,3,2").split(","); await t.press(".hpmenu .pbtn.ghost");
+    for (const [i, w] of ways.entries()) {
+        await t.press(".hpplay"); await t.press(".hpway:nth-child(" + w + ")"); const said = await t.f().evaluate(async () => {
+            const r = document.querySelector(".kickg"), B = r.bench; B.hold = true; let q = 0, runs = 0; const all = ["u", "d", "l", "r", "run", "shoot", "pass", "lob", "thru", "skill"]; for (let i = 0; i < 1500; i++) { const k = B.peek(); if (k.game.state === "over") break; if (!r.querySelector(".hpask").hidden) { B.go(q++ % 4 !== 3); continue; } if (k.game.ask) { await new Promise((r) => setTimeout(r, 60)); continue; } B.keys.clear(); B.keys.add("r"); const m = k.game.me; if (m) B.keys.add(m.z > 0 ? "u" : "d"); if (Math.random() < 0.7) B.keys.add(all[4 + Math.floor(Math.random() * 6)]); B.run(0.4); runs++; if (i % 25 === 0) await new Promise((r) => setTimeout(r, 0)); } B.keys.clear(); B.hold = false; const k = B.peek(); return { state: k.game.state, score: k.game.score, asks: q, live: Math.round(runs * 0.4), sc: k.G.S.sc, wins: k.G.S.wins, lv: k.G.S.lv, info: k.S.info() };
+        }); delete said.info.people; console.log(w, JSON.stringify(said)); await t.p.waitForTimeout(5200); await t.shot("w" + (i + 1) + "-end"); console.log(await t.f().evaluate(() => [...document.querySelectorAll(".hpask:not([hidden]) b, .hpask:not([hidden]) span, .hpask:not([hidden]) button, .hpmenu:not([hidden]) button")].map((e) => e.textContent).slice(0, 14).join(" | ")));
+    } await t.c.close();
+}
 console.log("errors:", errs.size ? [...errs].join("\n  ") : "none"); await b.close(); server.close();
