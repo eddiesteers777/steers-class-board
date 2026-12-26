@@ -119,7 +119,7 @@ Keys: arrows or W A S D; **Space (or Shift) hops, and held in a bend drifts; pre
 
 ### Saving (Page)
 
-`o.store: { get() -> object, set(object) }`, handed in by whoever opens the page; the sample keeps it in `localStorage["anchorboard-kart"]`: `{ v: 1, pick, set, best: { harbor: { race, lap, ghost }, ... , [activity id]: number }, found: [ids], seen: [PLACES ids] }`. No names, nothing sent anywhere.
+`o.store: { get() -> object, set(object) }`, handed in by whoever opens the page; the sample keeps it in `localStorage["anchorboard-kart"]`: `{ v: 1, pick, set, best: { harbor: { race, box, lap, ghost }, ... , [activity id]: number }, found: [ids], seen: [PLACES ids] }`. No names, nothing sent anywhere.
 
 ## Limits
 
@@ -153,6 +153,19 @@ No new objects each picture. Nothing compiled after the start (warm everything u
 - Before you finish: `node --check` every file, your tests pass, `world.sh shoot` has no ERRORS.
 - Report: what is there, what it costs (triangles, draws, ms to build), what you could not do or are not sure about, and what you need from others.
 
-## Where the math will go later (don't build it, leave room)
+## The math: item boxes (Dec 26 2026, QUEUE 406)
 
-Pit stops in the paddock (a question fills the boost tank), gates in free drive that open to a right answer, a "Pit Crew" mode where right answers tune the kart. All of it adds something good; a wrong answer never slows anybody down. A mode can already pause (`openKart.pause`) and give a boost (`js/kartCore.js push`).
+One row of four boxes a lap on every road (`js/kartItems.js ROWS`). Driving through one **holds the whole race still**, everybody and the clock, and one question comes up on the whole screen with the whiteboard, as in every other game. A right answer is the item. A miss shows the answer and costs nothing. Then 3, 2, 1, with a little help at the wheel, from the same spot at the same speed.
+
+Why then: nobody can read a problem at 60 miles an hour, and with the clock stopped a slow reader loses nothing and a fast guess wins nothing (a wrong answer within 4 seconds is a longer look at the right one). A boost gate or a question at the pits would have made reading speed part of the race.
+
+- What is in a box goes by the place, never by luck, and is told before the question: first a **Life ring** (8 seconds nothing slows them), then **Bellows** (three puffs), a **Tow line** (up to the kart ahead), last **Twin sails** (10 seconds of strong wind). No item touches another kart.
+- The computer's drivers use the same rule. They don't answer, so they open fewer: one box a race at Easy, two at Medium, three at Hard, each in laps of their own. A student can open three.
+- A race with an item used keeps a best of its own and gets no medal; medals, laps, ghosts and time trials mean what they did. A race with every box left alone is the race it was.
+- No questions for the class: the boxes open by themselves, and the race picker says so.
+- The questions are solo.html's (`js/kartAsk.js`, `js/kartAskPlay.js`, `kart` in `js/soloGames.js`), fetched when a race is picked and never for a free drive. The answers go in the Arcade's one save, once a race, and close with the fair.
+- What it does to the places: `node tools/hub/kart/items-balance.mjs`. In the browser: `PAGE=items-e2e.mjs tools/hub/kart/page.sh`.
+
+## Where more math could go later (don't build it, leave room)
+
+Gates in free drive that open to a right answer, a "Pit Crew" mode where right answers tune the kart. All of it adds something good; a wrong answer never slows anybody down.

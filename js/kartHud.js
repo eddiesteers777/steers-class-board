@@ -66,6 +66,7 @@ export function wordsFor(e, h = {}, touch = false) {
         case "strike": return e.spare ? { t: "Spare", p: 3, ms: 2000, key: "pins" } : e.n >= 10 || e.all ? { t: "Strike", p: 3, ms: 2000, key: "pins" } : e.n > 0 ? { t: e.n + (e.n === 1 ? " pin down" : " pins down"), p: 1, ms: 1500, key: "pins" } : null;
         case "goal": return e.yours === false ? { t: "They scored", d: e.now + " to " + e.theirs, p: 3, ms: 2000, key: "goal" } : { t: "Goal", d: e.theirs != null ? e.now + " to " + e.theirs : "", p: 3, ms: 2000, key: "goal" };
         case "got": { const q = e.me && ITEMS[e.item]; return q ? { t: q.t, d: (touch ? "Tap it. " : "Press E. ") + q.d, p: 4, ms: 3000, key: "item", mark: e.item } : null; }
+        case "use": { const q = e.me && ITEMS[e.item]; return q ? { t: q.t, p: 4, ms: 1000, key: "item", mark: e.item } : null; }   // in the place of "Press E"
         case "place-in": return { t: e.name || "", d: "New on your map", p: 2, ms: 2600, key: "place", mark: "pin" };
         default: return null;
     }
