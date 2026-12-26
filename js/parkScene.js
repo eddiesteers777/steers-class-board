@@ -21,7 +21,7 @@ import { makeLight, heaven3, AIR, SUNNY } from "./coastLight.js?v=7";
 import { skins, bag } from "./coastSkin.js?v=9";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM } from "./parkPlace.js?v=16";
+import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=17";
 import { VIEW as LOOK, GRID, TRACK } from "./parkMap.js?v=12";
 
 /* ---------- poses ---------- */
@@ -58,20 +58,28 @@ const OWN = { pace: (C) => C.track, serve: (C) => C.volley.slice(0, 3), bounce: 
 
 export async function openPark(canvas, g, o = {}) {
     const V = { ...LOOK[g], ...VIEW[g] }, rest = o.rest || (() => new Promise((r) => setTimeout(r, 0))), S0 = makeStage(T, canvas, { shadows: false }), ren = S0.renderer, scene = new T.Scene(), world = new T.Group(), ends = []; scene.add(world);
-    let dead = false, W = 2, H = 2, dpr = 1, free = null, lost = false; const cam = new T.PerspectiveCamera(V.fov, 1, 20, 24000), kids = new Set();
+    const soccer = g === "field" || g === "stripe" || g === "keeper";
+    if (soccer) { setSoccerUnit(REG_U); ends.push(() => setSoccerUnit()); V.box = [[-10000, -80, -9000], [14000, 2000, 9000]]; }
+    let dead = false, W = 2, H = 2, dpr = 1, free = null, lost = false; const cam = new T.PerspectiveCamera(V.fov, 1, 20, soccer ? 120000 : 24000), kids = new Set();
     const onLost = (e) => { e.preventDefault(); lost = true; if (o.lost) o.lost(); }; canvas.addEventListener("webglcontextlost", onLost); ends.push(() => canvas.removeEventListener("webglcontextlost", onLost));
     const end = () => { if (dead) return; dead = true; kids.forEach((k) => k.end()); ends.reverse().forEach((f) => { try { f(); } catch (e) { /* already gone */ } }); try { ren.dispose(); const x = ren.getContext().getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch (e) { /* ok */ } };
     try {
-        const A = await makeLight(T, M, 0.86, { flat: true, box: V.box, ao: 1024, sun: V.cast ? V.sun : null }); ends.push(() => A.end()); A.sunD.value.set(...G.unit(V.sun)); A.haze.value = 9000; A.lvl.value = o.level == null ? 1 : o.level; await rest();
+        const night = !!o.night, A = await makeLight(T, M, night ? 0.04 : 0.86, { flat: true, box: V.box, ao: 1024, sun: V.cast ? V.sun : null }); ends.push(() => A.end()); A.sunD.value.set(...G.unit(V.sun)); A.haze.value = 9000; A.lvl.value = o.level == null ? 1 : o.level; await rest();
+        if (night) {   // the coast's first light is still a sunrise; a match at night wants a dark sky, stars, and the floods
+            A.zenC.value.set(0.012, 0.02, 0.055); A.midC.value.set(0.03, 0.05, 0.12); A.horC.value.set(0.06, 0.08, 0.16); A.antC.value.set(0.03, 0.04, 0.09);
+            A.lowC.value.set(0.02, 0.03, 0.07); A.glowC.value.set(0.08, 0.07, 0.1); A.cloudC.value.set(0.05, 0.06, 0.1); A.shadeC.value.set(0.04, 0.05, 0.1);
+            A.skyC.value.set(0.08, 0.1, 0.2); A.sunC.value.set(0.12, 0.14, 0.22); A.stars.value = 1;
+            const spots = soccer ? [[-4200, 980, -3000], [4200, 980, -3000], [-4200, 980, 2800], [4200, 980, 2800]] : [[-650, 430, -500], [650, 430, -500], [-720, 460, 80], [720, 460, 80]]; spots.forEach((p, i) => { A.lampP.value[i].set(p[0], p[1], p[2]); A.lampK.value[i] = soccer ? 8 : 3.2; });
+        }
         const S = await skins(T, M, A, rest); ends.push(() => S.end()); await rest();
         /* the pictures on the signs and the floor */
         try { await Promise.race([Promise.all(['800 40px "Bricolage Grotesque"'].map((f) => document.fonts.load(f, "A"))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* the page's other letters will do */ }
-        const B = g === "bank" ? await import("./fairBankPlace.js?v=4") : null, names = sheet(1024), pics = B ? B.art(names) : OWN[g] ? await Promise.all([import("./parkCourts.js?v=14"), import("./townKit.js?v=8")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names); while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
+        const B = g === "bank" ? await import("./fairBankPlace.js?v=4") : null, names = sheet(1024), pics = B ? B.art(names) : OWN[g] ? await Promise.all([import("./parkCourts.js?v=14"), import("./townKit.js?v=8")]).then(([C, K]) => ({ steps: OWN[g](C.COURTS), uv: C.courtArt(names), kit: K.kit, x0: TRACK.x0, z0: GRID.bounce.z })) : art(g, names, g === "field" || g === "stripe" || g === "keeper"); if (pics) { pics.night = night; pics.reg = g === "field" || g === "stripe" || g === "keeper"; } while (!names.work(12)) await rest(); const tex = new T.CanvasTexture(names.canvas); Object.assign(tex, { colorSpace: T.SRGBColorSpace, anisotropy: 4, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }); ends.push(() => tex.dispose()); const signs = S.paint(tex, 1.0);
         const put = (k, to) => { const out = [], s = k.b.solid(), l = k.b.lamp(); if (s) out.push(S.mesh(s, S.solid)); if (l) out.push(S.mesh(l, S.lamp)); if (k.faces.length) out.push(S.mesh(G.merge(k.faces), signs)); if (k.flags.length) out.push(S.mesh(G.merge(k.flags), S.flag)); out.forEach((x) => to.add(x)); return out; };
         const K = B ? B.lawn() : place(g, pics); await rest(); put(K, world); await rest();
         const plants = await createPlants(T, { spots: K.plants.map(([kind, x, z, h], i) => ({ kind, x, y: 0, z, h, turn: i * 2.4, hue: (i * 0.37) % 1, door: false })), air: A, look: { AIR, SUNNY }, quality: "medium", calm: true }); world.add(plants.group); ends.push(() => plants.dispose());
         const sky = heaven3(T, A); scene.add(sky.x); ends.push(() => sky.end());
-        const sun = new T.DirectionalLight("#FFD9B0", 2.5), fill = new T.HemisphereLight("#C4D3F5", "#8A7A5C", 1.55); sun.position.set(...V.sun.map((v) => v * 800)); scene.add(sun, fill); scene.environment = S0.scene.environment; scene.environmentIntensity = 0.45; world.updateMatrixWorld(true); await A.bake(ren, scene, world, [sky.x], rest); if (dead) throw new Error("closed");
+        const sun = new T.DirectionalLight(night ? "#9BB4D8" : "#FFD9B0", night ? 0.22 : 2.5), fill = new T.HemisphereLight(night ? "#1A2744" : "#C4D3F5", night ? "#0A1220" : "#8A7A5C", night ? 0.42 : 1.55); sun.position.set(...V.sun.map((v) => v * 800)); scene.add(sun, fill); scene.environment = S0.scene.environment; scene.environmentIntensity = night ? 0.12 : 0.45; world.updateMatrixWorld(true); await A.bake(ren, scene, world, [sky.x], rest); if (dead) throw new Error("closed");
 
         /* ---------- a soft shadow under what stands on the ground ---------- */
         const dark = document.createElement("canvas"); dark.width = dark.height = 64; { const c = dark.getContext("2d"), q = c.createRadialGradient(32, 32, 4, 32, 32, 32); q.addColorStop(0, "rgba(5,12,30,1)"); q.addColorStop(1, "rgba(5,12,30,0)"); c.fillStyle = q; c.fillRect(0, 0, 64, 64); }
@@ -109,18 +117,46 @@ export async function openPark(canvas, g, o = {}) {
 
         /* ---------- the camera: everything in VIEW fits the free part of the page ---------- */
         let P3 = V.pts.map(([x, y, h]) => { const [a, b] = at(g, [x, y]); return [a, h, b]; }), mid = P3.reduce((s, p) => [s[0] + p[0] / P3.length, 0, s[2] + p[2] / P3.length], [0, 0, 0]);
+        const easeCam = (u) => u * u * (3 - 2 * u);
+        let held = null, shot = "answer", camFrom = null, camTo = null, camT0 = 0, camMs = 1;
+        const snapCam = () => ({ p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov, e8: cam.projectionMatrix.elements[8], e9: cam.projectionMatrix.elements[9] });
+        const applySnap = (s) => { cam.position.copy(s.p); cam.quaternion.copy(s.q); cam.fov = s.fov; cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] = s.e8; cam.projectionMatrix.elements[9] = s.e9; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); };
         function frame() {
-            cam.aspect = W / H; const f = free || { x0: 0, y0: 0, x1: W, y1: H }, fw = Math.max(60, f.x1 - f.x0), fh = Math.max(60, f.y1 - f.y0), a = (V.down * Math.PI) / 180, round = ((V.turn || 0) * Math.PI) / 180, box = (d) => { cam.position.set(mid[0] + Math.sin(round) * Math.cos(a) * d, Math.sin(a) * d, mid[2] + Math.cos(round) * Math.cos(a) * d); cam.lookAt(mid[0], 0, mid[2]); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const b = [1e9, 1e9, -1e9, -1e9]; for (const p of P3) { v.set(...p).project(cam); const x = (v.x * 0.5 + 0.5) * W, y = (0.5 - v.y * 0.5) * H; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
-            let lo = 700, hi = 16000; for (let i = 0; i < 26; i++) { const d = (lo + hi) / 2, b = box(d); if (b[2] - b[0] <= fw && b[3] - b[1] <= fh) hi = d; else lo = d; } A.haze.value = Math.max(9000, hi * 3.2); const b = box(hi), sx = (f.x0 + f.x1) / 2 - (b[0] + b[2]) / 2, sy = (f.y0 + f.y1) / 2 - (b[1] + b[3]) / 2;
+            cam.aspect = W / H; cam.fov = V.fov; const f = free || { x0: 0, y0: 0, x1: W, y1: H }, fw = Math.max(60, f.x1 - f.x0), fh = Math.max(60, f.y1 - f.y0), a = (V.down * Math.PI) / 180, round = ((V.turn || 0) * Math.PI) / 180, box = (d) => { cam.position.set(mid[0] + Math.sin(round) * Math.cos(a) * d, Math.sin(a) * d, mid[2] + Math.cos(round) * Math.cos(a) * d); cam.lookAt(mid[0], 0, mid[2]); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const b = [1e9, 1e9, -1e9, -1e9]; for (const p of P3) { v.set(...p).project(cam); const x = (v.x * 0.5 + 0.5) * W, y = (0.5 - v.y * 0.5) * H; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
+            let lo = 700, hi = soccer ? 48000 : 16000; for (let i = 0; i < 26; i++) { const d = (lo + hi) / 2, b = box(d); if (b[2] - b[0] <= fw && b[3] - b[1] <= fh) hi = d; else lo = d; } A.haze.value = Math.max(9000, hi * 3.2); const b = box(hi), sx = (f.x0 + f.x1) / 2 - (b[0] + b[2]) / 2, sy = (f.y0 + f.y1) / 2 - (b[1] + b[3]) / 2;
             cam.projectionMatrix.elements[8] -= (2 * sx) / W; cam.projectionMatrix.elements[9] += (2 * sy) / H; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); plants.update(1.2, { x: cam.position.x, z: cam.position.z, yaw: Math.PI + round });
+            held = { d: hi, a, round, sx, sy, answer: snapCam() };
         }
-        function size(w, h, ratio, part) { W = Math.max(2, w); H = Math.max(2, h); dpr = ratio || dpr; free = part || null; ren.setPixelRatio(dpr); ren.setSize(W, H, false); frame(); }
+        /** Pulled-back match camera: lower, wider, still on the answering side so the card never covers the play. */
+        function poseShot(name) {
+            if (!held || name === "answer" || !soccer) { applySnap(held.answer); return; }
+            if (name === "arrive") { cam.fov = 42; cam.aspect = W / H; cam.position.set(8 * U.field + 5200, 2100, 5 * U.field + 4600); cam.lookAt(400, 120, 200); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return; }
+            const down = name === "goal" ? 16 : name === "follow" ? 26 : g === "stripe" ? 32 : g === "keeper" ? 18 : 24;
+            const a = (down * Math.PI) / 180, far = held.d * (name === "goal" ? 0.82 : name === "follow" ? 0.96 : g === "keeper" ? 1.05 : 1.08), fov = name === "goal" ? 32 : 36;
+            const look = name === "goal" ? [mid[0] + (g === "keeper" ? 0 : 8 * U.field * 0.42), 40, mid[2]] : [mid[0], 40, mid[2] - (g === "keeper" ? 40 : 180)];
+            cam.fov = fov; cam.aspect = W / H; cam.position.set(look[0] + Math.sin(held.round) * Math.cos(a) * far, Math.sin(a) * far, look[2] + Math.cos(held.round) * Math.cos(a) * far); cam.lookAt(look[0], look[1], look[2]); cam.updateProjectionMatrix();
+            cam.projectionMatrix.elements[8] = held.answer.e8; cam.projectionMatrix.elements[9] = held.answer.e9; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld();
+            plants.update(1.2, { x: cam.position.x, z: cam.position.z, yaw: Math.PI + held.round });
+        }
+        function setCamera(name = "answer", ms = 780) {
+            if (!soccer || !held) return; const next = name === "intro" ? "answer" : name; if (name === "intro") { poseShot("broadcast"); shot = "broadcast"; }
+            camFrom = snapCam(); poseShot(next); camTo = snapCam(); applySnap(camFrom); shot = next; camT0 = performance.now(); camMs = o.calm || ms <= 1 ? 1 : ms;
+            if (camMs <= 1) applySnap(camTo);
+        }
+        const moving = () => soccer && camTo && camMs > 1 && performance.now() - camT0 < camMs;
+        function tickCam() {
+            if (!camTo) return; const u = Math.min(1, (performance.now() - camT0) / Math.max(1, camMs)), e = easeCam(u);
+            cam.position.lerpVectors(camFrom.p, camTo.p, e); cam.quaternion.slerpQuaternions(camFrom.q, camTo.q, e); cam.fov = camFrom.fov + (camTo.fov - camFrom.fov) * e;
+            cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] = camFrom.e8 + (camTo.e8 - camFrom.e8) * e; cam.projectionMatrix.elements[9] = camFrom.e9 + (camTo.e9 - camFrom.e9) * e; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld();
+            if (u >= 1) { applySnap(camTo); camTo = null; }
+        }
+        function size(w, h, ratio, part) { W = Math.max(2, w); H = Math.max(2, h); dpr = ratio || dpr; free = part || null; ren.setPixelRatio(dpr); ren.setSize(W, H, false); frame(); if (shot !== "answer") poseShot(shot); }
         const project = (p, h = 0) => { const [x, z] = at(g, p); v.set(x, h, z).project(cam); return [(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * H]; };
         const head = (p) => project(p, 128), pick = (px, py) => { v.set((px / W) * 2 - 1, 1 - (py / H) * 2, 0.5).unproject(cam); const c = cam.position, dy = v.y - c.y; if (dy >= -1e-6) return null; const t = -c.y / dy; return [(c.x + (v.x - c.x) * t) / U[g], -(c.z + (v.z - c.z) * t) / U[g]]; };
-        const draw = () => { if (dead || lost) return; ren.setScissorTest(false); ren.setViewport(0, 0, W, H); ren.render(scene, cam); };
+        const draw = () => { if (dead || lost) return; if (camTo) tickCam(); ren.setScissorTest(false); ren.setViewport(0, 0, W, H); ren.render(scene, cam); };
         /* slower than 24 pictures a second for a while: fewer dots first, then plainer light */
         let late = 0; const slow = (ms) => { late = ms > 42 ? late + 1 : Math.max(0, late - 0.5); if (late < 14) return; late = 0; if (dpr > 1) { dpr = Math.max(1, dpr - 0.5); } else if (A.lvl.value < 2) A.lvl.value += 1; else if (dpr > 0.7) dpr = 0.7; else return; ren.setPixelRatio(dpr); ren.setSize(W, H, false); };
         size(canvas.clientWidth || 800, canvas.clientHeight || 500, 1);
-        return { kind: "3d", size, project, head, pick, person, ball, balls, marks, ...golf, draw, slow, end, info: () => ({ tris: ren.info.render.triangles, calls: ren.info.render.calls, dpr, lvl: A.lvl.value }), rim: RIM };
+        return { kind: "3d", size, project, head, pick, person, ball, balls, marks, ...golf, draw, slow, end, setCamera, moving, info: () => ({ tris: ren.info.render.triangles, calls: ren.info.render.calls, dpr, lvl: A.lvl.value, shot }), rim: RIM };
     } catch (e) { end(); throw e; }
 }
