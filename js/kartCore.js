@@ -9,6 +9,7 @@
        input { steer (-1 right to 1 LEFT), gas (0 to 1), brake (0 to 1), drift (held), help (0 to 1: steering help that keeps a beginner on the road) }
        k { x, y, z, yaw, dir, v (units a second along dir, under 0 backward), vy, up (true: on the ground), air (seconds since it left it), steer (smoothed), turn (radians a second), drift (0, or which way: 1 left, -1 right),
            charge (seconds' worth), tier (0 to 3), boost (seconds left), kick (how strong), spin (seconds left of a spin-out), wet, kind, road, s, a, nx, ny, nz (the ground's own up), slip (dir against yaw), off (off the road),
+           safe (seconds in which nothing slows it: js/kartItems.js's life ring),
            ev: what happened in this step: [{ t: "hop" | "drift" | "tier" (n) | "boost" (n, why) | "air" | "trick" | "land" (hard, air, far) | "wall" (hard) | "bump" (hard) | "splash" | "rescue" | "spin" | "surface" (kind) }] }
      push(k, seconds, strong, why)   a boost (a pad, a good start, a tow)
      rescue(k, world, road, s)       back on the road, standing still
@@ -29,9 +30,11 @@ export const TUNE = {
     pad: [1, 0.28], airTurn: 0.35, trick: [0.55, 0.2], trickIn: 0.22,          // press drift within this long of leaving a lip
     tow: { near: 2.5 * U, far: 13 * U, wide: 1.6 * U, need: 1.25, give: [0.9, 0.18] }, most: 1.3,
 };
+/** Under a wheel that nothing slows (js/kartItems.js, the life ring). */
+const AFLOAT = { ...KINDS.asphalt, top: 1.05 };
 const EVEN = { top: 1, acc: 1, turn: 1, weight: 1 };
 export function newKart(o = {}) {
-    return { x: o.x || 0, y: o.y || 0, z: o.z || 0, yaw: o.yaw || 0, dir: o.yaw || 0, v: 0, vy: 0, gy: 0, gv: 0, up: true, air: 0, steer: 0, turn: 0, drift: 0, held: false, charge: 0, tier: 0, boost: 0, kick: 0, spin: 0, spun: 0, wet: 0, kind: "asphalt", road: null, s: 0, a: 0, nx: 0, ny: 1, nz: 0, slip: 0, off: false, bump: 0, lip: 9, pad: null, tricked: false, towed: 0, stuck: 0, from: [0, 0], feel: o.feel || EVEN, weight: (o.feel || EVEN).weight, ev: [], first: true };
+    return { x: o.x || 0, y: o.y || 0, z: o.z || 0, yaw: o.yaw || 0, dir: o.yaw || 0, v: 0, vy: 0, gy: 0, gv: 0, up: true, air: 0, steer: 0, turn: 0, drift: 0, held: false, charge: 0, tier: 0, boost: 0, kick: 0, spin: 0, spun: 0, wet: 0, kind: "asphalt", road: null, s: 0, a: 0, nx: 0, ny: 1, nz: 0, slip: 0, off: false, bump: 0, lip: 9, pad: null, tricked: false, towed: 0, stuck: 0, safe: 0, from: [0, 0], feel: o.feel || EVEN, weight: (o.feel || EVEN).weight, ev: [], first: true };
 }
 const say = (k, t, more) => { k.ev.push(more ? Object.assign({ t }, more) : { t }); };
 export function push(k, secs, strong, why, n = 0) { k.boost = Math.min(2.6, Math.max(k.boost, 0) * 0.4 + secs); k.kick = Math.max(k.boost > secs ? k.kick : 0, strong); say(k, "boost", { why, n }); }
@@ -43,13 +46,13 @@ const G = {};
 /** The way out of a wall: slide along it, lose a little for a graze and a lot for a head-on, and turn to face along it. */
 function bounce(k, nx, nz, depth, dt) {
     k.x += nx * depth; k.z += nz * depth; let vx = Math.sin(k.dir) * k.v, vz = Math.cos(k.dir) * k.v; const into = -(vx * nx + vz * nz); if (into <= 0) return;
-    vx += nx * into * 1.28; vz += nz * into * 1.28; const hard = into / U; if (k.bump <= 0) { const keep = 1 - Math.min(0.34, 0.02 * hard); vx *= keep; vz *= keep; if (hard > 1.2) say(k, "wall", { hard }); k.bump = 0.25; if (hard > 9) { k.boost = 0; k.drift = 0; k.charge = 0; k.tier = 0; } } else { vx *= 1 - 0.25 * dt; vz *= 1 - 0.25 * dt; }
+    vx += nx * into * 1.28; vz += nz * into * 1.28; const hard = into / U; if (k.bump <= 0) { const keep = k.safe > 0 ? 1 : 1 - Math.min(0.34, 0.02 * hard); vx *= keep; vz *= keep; if (hard > 1.2) say(k, "wall", { hard }); k.bump = 0.25; if (hard > 9 && !(k.safe > 0)) { k.boost = 0; k.drift = 0; k.charge = 0; k.tier = 0; } } else { vx *= 1 - 0.25 * dt; vz *= 1 - 0.25 * dt; }
     const tx = -nz, tz = nx, side = Math.sin(k.yaw) * tx + Math.cos(k.yaw) * tz >= 0 ? 1 : -1, face = Math.atan2(tx * side + nx * 0.07, tz * side + nz * 0.07); k.yaw += wrap(face - k.yaw) * (1 - Math.exp(-5.5 * dt)) * (k.v >= 0 ? 1 : 0.2);
     const sp = Math.hypot(vx, vz), ahead = vx * Math.sin(k.yaw) + vz * Math.cos(k.yaw) >= 0 ? 1 : -1; if (sp > 1) { k.dir = Math.atan2(vx * ahead, vz * ahead); k.v = sp * ahead; }
 }
 export function step(k, input, world, dt = DT) {
     const Q = TUNE, ease = (r) => 1 - Math.exp(-r * dt); k.ev.length = 0; k.bump -= dt; if (k.first) { const g = world.surface(k.x, k.z, k.y + 60, G); k.y = k.gy = g.y; k.up = true; k.first = false; k.gv = 0; k.from[0] = k.x; k.from[1] = k.z; }
-    let want = k.spin > 0 ? 0 : clamp(input.steer || 0, -1, 1), gas = k.spin > 0 ? 0 : input.gas || 0, brake = k.spin > 0 ? 0 : input.brake || 0; const top0 = Q.top, sp = Math.abs(k.v), K = KINDS[k.kind] || KINDS.grass;
+    let want = k.spin > 0 ? 0 : clamp(input.steer || 0, -1, 1), gas = k.spin > 0 ? 0 : input.gas || 0, brake = k.spin > 0 ? 0 : input.brake || 0; const top0 = Q.top, sp = Math.abs(k.v), K = k.safe > 0 ? AFLOAT : KINDS[k.kind] || KINDS.grass; if (k.safe > 0) k.safe -= dt;
     // steering help: leans toward the middle of the road ahead when a beginner is about to leave it
     if (input.help && k.road && k.up && k.v > 6 * U) { const r = k.road, way = Math.cos(k.yaw - Math.atan2(...r.dir(k.s))) >= 0 ? 1 : -1, ahead = r.wrap(k.s + way * (260 + k.v * 0.5)), p = r.place(ahead, 0), e = wrap(Math.atan2(p[0] - k.x, p[2] - k.z) - k.dir), edge = clamp((Math.abs(k.a) / r.half - 0.3) / 0.6, 0, 1); want = clamp(want + e * 1.9 * input.help * (0.35 + edge) * (Math.sign(want) === Math.sign(e) || !want ? 1 : 0.55), -1, 1); }
     k.steer += (want - k.steer) * ease(Math.abs(want) > Math.abs(k.steer) && want * k.steer >= 0 ? Q.steerIn : Q.steerOut);
@@ -101,7 +104,7 @@ export function meet(list) {
     const D = TUNE.size * 2; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d >= D || Math.abs(a.y - b.y) > 70) continue; const nx = d > 1e-3 ? dx / d : 1, nz = d > 1e-3 ? dz / d : 0, wa = 1 / a.weight, wb = 1 / b.weight, over = D - d, sum = wa + wb; a.x -= (nx * over * wa) / sum; a.z -= (nz * over * wa) / sum; b.x += (nx * over * wb) / sum; b.z += (nz * over * wb) / sum;
         const va = [Math.sin(a.dir) * a.v, Math.cos(a.dir) * a.v], vb = [Math.sin(b.dir) * b.v, Math.cos(b.dir) * b.v], close = (va[0] - vb[0]) * nx + (va[1] - vb[1]) * nz; if (close <= 0) continue; const J = (1.35 * close) / sum;
-        for (const [k, v, m, s] of [[a, va, wa, -1], [b, vb, wb, 1]]) { v[0] += s * nx * J * m; v[1] += s * nz * J * m; const sp = Math.hypot(...v), f = v[0] * Math.sin(k.yaw) + v[1] * Math.cos(k.yaw) >= 0 ? 1 : -1; if (sp > 1) { k.dir = Math.atan2(v[0] * f, v[1] * f); k.v = sp * f; } if (close > 1.5 * U) k.ev.push({ t: "bump", hard: close / U, by: s < 0 ? b : a }); }
+        for (const [k, v, m, s] of [[a, va, wa, -1], [b, vb, wb, 1]]) { if (k.safe > 0) continue; v[0] += s * nx * J * m; v[1] += s * nz * J * m; const sp = Math.hypot(...v), f = v[0] * Math.sin(k.yaw) + v[1] * Math.cos(k.yaw) >= 0 ? 1 : -1; if (sp > 1) { k.dir = Math.atan2(v[0] * f, v[1] * f); k.v = sp * f; } if (close > 1.5 * U) k.ev.push({ t: "bump", hard: close / U, by: s < 0 ? b : a }); }
     }
 }
 /** Close behind another at speed: first the air goes quiet (k.towed 0 to 1), then a boost past them. */

@@ -7,8 +7,8 @@
 
      await openKart(box, o) -> game     o and game: tools/hub/world-mock/karts/PLAN.md, "The running game"; o.thin: the plainest picture from the start, and it isn't stopped for being slow (they asked for that)
        o: { look (their character), name, pick (js/kartGarage.js fit()), set (settings), calm, breathe(), held(fn), start: { mode, at }, saved: { found, best }, manual (a test calls frame(ms, dt)),
-            on: { step(words, share) (making it), hud(h), ev(list), ready(), key(what: "pause" | "map" | "photo" | "go"), lost(why: "lost" | "slow") } }
-       game: play({ mode: "roam", at } | { mode: "race" | "trial", road, laps, level, rivals, ghost, best }), again(), put(), pause(on), dress(pick), garage(on), touch(o), look(on) (look behind), turn(dx, dy) and zoom(d)
+            on: { step(words, share) (making it), hud(h), ev(list), ready(), key(what: "pause" | "map" | "photo" | "go" | "use"), lost(why: "lost" | "slow") } }
+       game: play({ mode: "roam", at } | { mode: "race" | "trial", road, laps, level, rivals, ghost, best }), again(), put(), pause(on), use() (the item in hand), answer(ok) and go() (a race that holds still for a question: js/kartItems.js), dress(pick), garage(on), touch(o), look(on) (look behind), turn(dx, dy) and zoom(d)
              (the garage and photos), photo(on), snap() -> Promise<Blob>, horn(), set(settings), camera(), frame(ms, dt), state(), info(), end()
 ========================================== */
 import * as T from "./vendor/three.min.js?v=3";
@@ -63,7 +63,7 @@ export async function openKart(box, o) {
             spec = s; const common = { world, dressed, me, rnd: o.rnd || Math.random }; Object.assign(me, { load: null, body: pick.body, tint: pick.tint, number: pick.number, input: { steer: 0, gas: 0, brake: 0, drift: false, help: 0, top: 1 } }); me.k = newKart({ feel: feel(pick.body) }); if (mode && mode.end) mode.end();
             if (s.mode === "roam") mode = makeRoam({ ...common, at: s.at || "paddock", spot: s.spot, found: store.found, best: store.best });
             else { const pool = RIVALS.filter((r) => r.tint !== pick.tint || r.body !== pick.body); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(common.rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-                const rivals = s.mode === "trial" ? [] : pool.slice(0, s.rivals != null ? s.rivals : 5).map((r) => ({ ...r, me: false, k: newKart({ feel: feel(r.body) }), input: { steer: 0, gas: 0, brake: 0, drift: false, help: 0, top: 1 } })); mode = makeRace({ ...common, road: s.road || "harbor", laps: s.laps || 3, rivals, level: s.level || 0, kind: s.mode, ghost: s.ghost || null, best: s.best || null }); }
+                const rivals = s.mode === "trial" ? [] : pool.slice(0, s.rivals != null ? s.rivals : 5).map((r) => ({ ...r, me: false, k: newKart({ feel: feel(r.body) }), input: { steer: 0, gas: 0, brake: 0, drift: false, help: 0, top: 1 } })); mode = makeRace({ ...common, road: s.road || "harbor", laps: s.laps || 3, rivals, level: s.level || 0, kind: s.mode, ghost: s.ghost || null, best: s.best || null, boxes: s.boxes || "" }); }
             begin();
         }
         function begin() { cast(); fx.clear(); acc = 0; slow = 0; garage = photo = null; keys.let(); keys.roll(true); snap(me.k, P); eye.cut(P, me.k); snd.music(mode.id === "roam" ? "roam" : "race"); evs.length = 0; }
@@ -92,10 +92,10 @@ export async function openKart(box, o) {
 
         /* ---------- one picture ---------- */
         const shot = { kind: "", u: 0, t: 0, yaw: 0, dist: 0, up: 0, fov: 0, side: 0 }; let done = 0, drawn = 0;
-        const LOUD = { knock: "crate", strike: "strike", goal: "goal", find: "find", finish: "confetti" };
+        const LOUD = { knock: "crate", strike: "strike", goal: "goal", find: "find", finish: "confetti", box: "crate" };
         function frame(ms, dtIn) {
-            if (dead || !mode) return; const dt = dtIn != null ? dtIn : last ? Math.min(0.1, (ms - last) / 1000) : DT; last = ms; const still = paused || garage;
-            if (!still && !photo) { acc += dt; let n = 0; while (acc >= DT && n < 6) { tick(); acc -= DT; n++; } if (n === 6) acc = 0; t += dt; } const u = still || photo ? 1 : acc / DT;
+            if (dead || !mode) return; const dt = dtIn != null ? dtIn : last ? Math.min(0.1, (ms - last) / 1000) : DT; last = ms; const still = paused || garage || !!mode.halt;
+            if (!still && !photo) { acc += dt; let n = 0; while (acc >= DT && n < 6 && !mode.halt) { tick(); acc -= DT; n++; } if (n === 6) acc = 0; t += dt; } const u = still || photo ? 1 : acc / DT;
             const mine = shown.get("me"); for (let i = 0; i < riders.length; i++) { const q = shown.get(riders[i].id), k = q.r.k, was = k.ev; between(q.a, q.b, u, q.p); if (garage) Object.assign(q.p, q.r.me ? garage.p : q.p); k.ev = q.evs; q.car.set(q.p, k, still ? 0 : dt, t); if (!still) fx.kart(q.r.id, q.p, k, q.r.me ? trailOf(pick.trail) : TRAILS[i % TRAILS.length], dt); k.ev = was; }
             if (ghostCar) { const g = mode.ghost; ghostCar.show(!!(g && g.on)); if (g && g.on) ghostCar.set(g, GHOST, still ? 0 : dt, t); }
             // the camera
@@ -103,10 +103,11 @@ export async function openKart(box, o) {
             opt.near = set.near; opt.shake = set.shake; opt.back = behind; opt.aspect = W / H; opt.shot = null; if (garage || photo) { const q = garage || photo; shot.kind = "turn"; shot.yaw = q.yaw; shot.dist = q.dist; shot.up = q.up; shot.fov = q.fov; shot.side = q.side || 0; opt.shot = shot; if (garage && !calm && !q.held) q.yaw += dt * 0.25; } else if (mode.shot === "grid") { shot.kind = "grid"; const h = mode.hud(); shot.u = h.phase === "go" ? 1 : clamp(h.lead != null ? h.lead : 1 - (h.count || 0) / 3, 0, 1); opt.shot = calm ? null : shot; } else if (mode.shot === "finish") { shot.kind = "finish"; shot.t = done += dt; shot.dist = 0; shot.up = null; shot.fov = 0; shot.side = 0; opt.shot = shot; } else done = 0;
             const c = eye.step(mine.p, me.k, Math.max(dt, 1e-4), opt); cam.position.set(c.x, c.y, c.z); cam.up.set(Math.sin(c.roll) * Math.cos(eye.yaw()), Math.cos(c.roll), -Math.sin(c.roll) * Math.sin(eye.yaw())); cam.lookAt(c.tx, c.ty, c.tz); if (Math.abs(cam.fov - c.fov) > 0.02) { cam.fov = c.fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
             view.x = c.x; view.y = c.y; view.z = c.z; view.look = eye.yaw(); view.kx = mine.p.x; view.ky = mine.p.y; view.kz = mine.p.z;
-            fun.set(mode, still ? 0 : dt, t, cam, me.load, mine.car.at.elements); for (const e of mode.ev) if (LOUD[e.t]) fx.burst(e.t === "knock" ? e.kind : LOUD[e.t], e.z != null ? e.x : me.k.x, e.y != null ? e.y : me.k.y, e.z != null ? e.z : me.k.z, e); fx.step(still ? 0 : dt, t, cam); w.tick(dt, t, view); ren.render(scene, cam); drawn++;
-            if (!still) { sounds(dt); for (const e of mode.ev) { if (e.z != null) { const q = ears(e.x, e.z); snd.hear(e, Math.max(0.15, q.near), q.pan); } else snd.hear(e, 1, 0); if (e.t === "final") snd.music("final"); else if (e.t === "finish") { snd.music("done"); mine.car.mood("cheer"); } else if (e.t === "find" && !store.found.includes(e.id)) store.found.push(e.id); } }
+            fun.set(mode, still ? 0 : dt, t, cam, me.load, mine.car.at.elements, frameOf); for (const e of mode.ev) if (LOUD[e.t]) fx.burst(e.t === "knock" ? e.kind : LOUD[e.t], e.z != null ? e.x : me.k.x, e.y != null ? e.y : me.k.y, e.z != null ? e.z : me.k.z, e); fx.step(still ? 0 : dt, t, cam); w.tick(dt, t, view); ren.render(scene, cam); drawn++;
+            if (!still) sounds(dt); if (!still || mode.halt) { for (const e of mode.ev) { if (e.z != null) { const q = ears(e.x, e.z); snd.hear(e, Math.max(0.15, q.near), q.pan); } else snd.hear(e, 1, 0); if (e.t === "final") snd.music("final"); else if (e.t === "finish") { snd.music("done"); mine.car.mood("cheer"); } else if (e.t === "find" && !store.found.includes(e.id)) store.found.push(e.id); } }
             if (mode.ev.length) { say("ev", mode.ev); mode.ev.length = 0; } for (let i = 0; i < riders.length; i++) shown.get(riders[i].id).evs.length = 0; say("hud", mode.hud());
         }
+        const frameOf = (id) => { const q = shown.get(id); return q ? q.car.at.elements : null; };
         const opt = { near: false, shake: true, calm, back: false, aspect: 1.6, shot: null }, view = { x: 0, y: 0, z: 0, look: 0, kx: 0, ky: 0, kz: 0 }, GHOST = Object.assign(newKart(), { ghost: true });
 
         /* ---------- how big, how detailed ---------- */
@@ -121,7 +122,7 @@ export async function openKart(box, o) {
         await w.ready([[me.k.x, me.k.y + 160, me.k.z], [6000, 700, 5200], [-2000, 1500, -2600], [7600, 1000, -6000], [-8800, 700, 400]]); await rest(); for (const id of LOOPS) { lineOf(world, ROADS[id]); await rest(); } frame(0, 1 / 60); keys.on(true); if (!o.manual) raf = requestAnimationFrame(loop); say("ready");
         const orbit = (yaw, dist, up, fov, side = 0) => ({ yaw, dist, up, fov, side, held: false });
         const game = {
-            play, again, put, horn, camera, touch: (v) => { keys.touch(v); snd.unlock(); }, look(v) { behind = !!v; }, unlock: () => snd.unlock(),
+            play, again, put, horn, camera, use: () => !!(mode && mode.use && !paused && mode.use()), answer(ok) { if (mode && mode.answer) mode.answer(ok); }, go() { if (mode && mode.go) { mode.go(); acc = 0; last = 0; } }, touch: (v) => { keys.touch(v); snd.unlock(); }, look(v) { behind = !!v; }, unlock: () => snd.unlock(),
             pause(v, still) { paused = !!v; keys.on(!paused && !garage && !photo && !still); last = 0; snd.pause(paused); redraw = 2; },
             dress(p) { pick = fit(p); Object.assign(me, { body: pick.body, tint: pick.tint, number: pick.number }); me.k.feel = feel(pick.body); me.k.weight = me.k.feel.weight; slot(me).car.dress(looks(me)); redraw = 2; },
             garage(v, side = 0) { if (!v) { garage = null; keys.on(!paused); eye.cut(P, me.k); shown.get("me").car.mood("drive"); return; } const g0 = AREAS.harbor.GARAGE, s = (g0 && g0.stand) || { x: me.k.x, z: me.k.z, yaw: me.k.yaw }, g = world.surface(s.x, s.z, 1e5); garage = { ...orbit(s.yaw + Math.PI + 0.7, 4.3 * U, 1.2 * U, 42, side), p: { x: s.x, y: g.y, z: s.z, yaw: s.yaw, nx: g.nx, ny: g.ny, nz: g.nz, steer: 0.35, slip: 0 } }; keys.on(false); shown.get("me").car.mood("look"); snd.music("garage"); redraw = 2; },
