@@ -764,8 +764,10 @@ function gate() {
     if (!want) { FG.off(); return; }
     FG.arm({ key: "vr-" + ST.code, ls: PK.ls, save: (v) => (ST.me && v ? writeMine({ fs: v }).catch(() => {}) : null) });
 }
+/** Which game this is, on <html>, so css/crest-play.css gives the page that game's color and drawing. Nothing until a code is in. */
+const gameLook = () => { const R = ST.room, d = document.documentElement.dataset, k = !R || ST.roomGone ? "" : R.kind === "arena" ? String(R.game || "") : MP.mode() || "vault"; if ((d.game || "") !== k) { if (k) d.game = k; else delete d.game; } };
 function draw(force) {
-    gate();
+    gameLook(); gate();
     pauseCover(); callBanner();
     const m = ST.me;
     if (m && m.nm && ST.step !== "play") ST.step = "play";

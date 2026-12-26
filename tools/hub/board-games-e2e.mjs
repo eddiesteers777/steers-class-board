@@ -48,7 +48,7 @@ const store = (page, suffix) => page.evaluate((sfx) => { const k = Object.keys(l
 /** The answer to the question on screen, worked out from the board kept in this browser and the games' own rules. */
 const answerNow = (page, m, p) => page.evaluate(async ({ m, p }) => {
     const k = Object.keys(localStorage).find((x) => x.endsWith(":board:" + m)), s = JSON.parse(localStorage.getItem(k));
-    const A = await import("/js/arcadeCore.js?v=4"), F = await import("/js/factCore.js?v=3");
+    const A = await import("/js/arcadeCore.js?v=5"), F = await import("/js/factCore.js?v=3");
     const i = s.n, rand = A.rng(s.seed + i * 7919);
     if (p === "golf") return A.golfAnswer(A.golfHole(i % 9, rand));
     if (p === "bridge") { const e = A.bridgeEq(i % 9, rand); return { x: e.x, eq: A.sideText(e.L) + " = " + A.sideText(e.R) }; }
@@ -244,7 +244,7 @@ let nm = "";
     assert.equal(await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").count(), 0, "no best before a first Block Drop round");
     await shot(page, "2b-picker-bests");
     // every practice the picker offers is one the server takes
-    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=13")).GROUPS.flatMap((g) => g[1]));
+    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=14")).GROUPS.flatMap((g) => g[1]));
     assert.equal(keys.length, 15); for (const k of keys.concat(["golf", "bridge"])) assert.ok(K.okPractice(k), k + " is taken by the server");
     assert.equal(K.okPractice("pinball"), false);
     ok("one save takes Slope Golf and board rounds together, each at its own rate (" + want + " XP); the mode cards show the saved bests; every practice on the picker is one the server takes");

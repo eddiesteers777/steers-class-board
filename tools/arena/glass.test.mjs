@@ -41,4 +41,7 @@ t("its styles touch nothing else on the board, the Remote or the student page", 
 t("a race's 3, 2, 1 is drawn over the game, not under it", () => {   // Dec 25: it was at 9 and the game at 40, so nobody racing could see it
     const css = readFileSync(new URL("../../css/wick.css", import.meta.url), "utf8"), z = (c) => +css.match(new RegExp("^\\" + c + "\\{[^}]*z-index:(\\d+)", "m"))[1]; assert.ok(z(".wkcount") > z(".wickg"), z(".wkcount") + " over " + z(".wickg"));
 });
+t("the question can't slide off the screen", () => {   // Dec 26: the turning light sticks out below the window; with overflow:hidden, the cursor going to the answer box scrolled down to it
+    assert.match(readFileSync(new URL("../../css/glass-game.css", import.meta.url), "utf8"), /^\.glassg\{[^}]*overflow:clip/m);
+});
 console.log("Harbor Glass: " + n + " checks passed");

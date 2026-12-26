@@ -17,17 +17,17 @@ import { skins, flat, lathe, tube, ell, ground, guess, join } from "/js/coastSki
 import { boulder, tower } from "/js/coastTower.js?v=11";
 import { bag } from "/js/coastSkin.js?v=9";
 import { heightAt } from "/js/coastMap.js?v=10";
-import { makeSea } from "/js/seaWater.js?v=3";
+import { makeSea } from "/js/seaWater.js?v=4";
 import { createPlants } from "/js/outsidePlants.js?v=4";
 import { makeCrowd } from "/js/crowd3d.js?v=3";
 import { lookOf } from "/js/hubLook.js?v=4";
 import { geo } from "/js/kid3d.js?v=5";
-import { skyline } from "/js/rideFar.js?v=15";
+import { skyline } from "/js/rideFar.js?v=19";
 import { kit, into, lampPost, bench, bunting, piling, post, worn, sag, STONE, COOL, SAND, NAVY, BRASS, WARM, CREAM, CEDAR, POST, ROPE, IRON, WHITE, dice, bulbs, timber, bent } from "/js/townKit.js?v=8";
 import * as P from "/js/fairPlan.js?v=1";
 import { openLand } from "/js/fairLand.js?v=6";
 import * as F3 from "/js/fairFar.js?v=6";
-import { LIGHT } from "/js/townMap.js?v=15";
+import { LIGHT } from "/js/townMap.js?v=18";
 const { rgb, tint, dark, mul, turned, WORLD, TAU, D2R, clamp, mixN, smooth } = G, SEA = -46;
 export const PIECES = ["gate", "midway", "rides", "wheel", "kart", "putt", "zip"];
 
