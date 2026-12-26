@@ -17,7 +17,7 @@ export const GRAV = 588;                                   // 9.8 m/s² at 60 un
 const C = COURT, R = C.ball, STEP = 1 / 120, TAU = Math.PI * 2, WALK = 150, RUN = 268, SPRINT = 384, ACC = 1500, STOP = 2100, TURN = 2700;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), wrap = (a) => a - Math.round(a / TAU) * TAU, ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const rng = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-export const MODES = { walk: { n: 0, half: true }, one: { n: 1, half: true, to: 11 }, two: { n: 2, half: true, to: 15 }, full: { n: 3, half: false, to: 21 }, racks: { n: 1, half: true } };
+export const MODES = { walk: { n: 0, half: true }, one: { n: 1, half: true, to: 11 }, two: { n: 2, half: true, to: 15 }, full: { n: 3, half: false, to: 15 }, racks: { n: 1, half: true } };
 
 export function makeGame(o = {}) {
     const mode = o.mode || "walk", M = MODES[mode], rand = rng(o.seed || 1), norm = () => (rand() + rand() + rand() + rand() - 2) * 0.86, players = [], score = [0, 0], events = [], walls = o.walls || [], hoopSide = o.hoop || -1;
