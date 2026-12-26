@@ -8,8 +8,9 @@ if (process.env.WALK) await import("./page-still3d.mjs");   // as on a computer 
 export const walks = globalThis.__walks || [];
 const clock = Date.now, skew = T - clock(); let on = 0; Date.now = () => clock() + on;   // on: how far the clock has been moved along
 const store = fakeStore(Object.assign(JSON.parse(JSON.stringify(seed)), { ["teacher/" + UID + "/standards/progress"]: { "8th": { "8.16": { s: "teaching", d: "2026-12-10" }, "8.17": { s: "taught", d: "2026-12-01" }, "8.14": { s: "taught", d: "2026-11-20" }, "8.22": { s: "taught", d: "2026-11-10" } } } })), hub = makeHub(store, { now: () => Date.now() + skew, approved: async () => true }), teach = { uid: UID, token: { email: "t@x.org", email_verified: true } }, day = new Date(T).toISOString().slice(0, 10);
-/** A week on the class page and a bell ringer for today, so there is a question to answer and something to start. */
+/** A week on the class page and a bell ringer for today, so there is a question to answer and something to start. The clock moves on ten minutes too: that is how long the server keeps the answer "no week posted yet" (hub.js weekOf), and a whole run has asked by then. */
 export const week = () => {
+    on += 601e3;
     const d = (l) => ({ title: l, agendaLine: l, agenda: ["Bell ringer", "Notes"], reminders: [] }), mon = new Date(T - ((new Date(T).getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10), w = { id: "w1", monday: mon, classes: { "8th": { weekLT: "I can find slope.", days: [d("Slope from a graph"), d("Slope from a table"), d("Review"), d("Slope quiz"), d("Fix it Friday")] } } }, PS = [{ q: "What is √49?", a: "7", std: "8.2", bankId: "b1" }];
     store.docs.set("pub/" + UID, { weeks: [{ id: "w1", monday: mon }] }); for (const full of [false, true]) { const x = JSON.parse(JSON.stringify(w)); x.classes["8th"].days.forEach((y) => { y.problems = PS.map((q) => (full ? q : { q: q.q })); }); if (full) store.docs.set("teacher/" + UID + "/weekfiles/w1", { json: JSON.stringify(x), at: T }); else store.docs.set("pub/" + UID + "/weeks/w1", x); }
 };
