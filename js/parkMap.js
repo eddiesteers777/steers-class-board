@@ -71,6 +71,7 @@ export const TRACK = { x0: -647, z0: -122, lane: REAL.track.lane * s0.track, run
 /* ---------- the games played out here (js/soloGames.js), each from a stand of its own beside the place (Dec 24, QUEUE 377) ---------- */
 /** id: the game. on: its place. x, z, yaw: its stand, on the town's map. ask: the line on it. */
 export const PLAY = [
+    { id: "hoops", on: "hoops", t: "Harbor Hoops", c: "#FF7A4A", x: 176, z: -1240, yaw: -90, ask: "Step inside the stadium" },   // Dec 26: the arena, for any class (js/hoopsPlay.js). The other games below are played out on the court itself
     { id: "hoop", on: "hoops", t: "Shot Range", c: "#FF9F4A", x: 176, z: -1440, yaw: -90, ask: "How far is the shot?" },
     { id: "key", on: "hoops", t: "Paint the Key", c: "#F2B33D", x: 176, z: -1690, yaw: -90, ask: "How much paint does it take?" },
     { id: "fast", on: "hoops", t: "Fast Break", c: "#FFB45E", x: 176, z: -1940, yaw: -90, ask: "When and where do they meet?" },

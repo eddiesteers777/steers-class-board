@@ -21,13 +21,20 @@ const srgb = (c) => Math.round(255 * Math.pow(clamp(c, 0, 1), 1 / 2.2));
 
 /* ---------- one small picture per character: the shirt on top, then eyes and mouths (as js/crowd3d.js) ---------- */
 const PIC = 256, CELL = 64, cellAt = (i) => [(i % 4) * CELL, PIC / 2 + Math.floor(i / 4) * CELL];
-function picture(o, shirt, px) {
+/** A jersey's own number, over the 7 that every jersey is drawn with (js/kid3d.js): a clean strip of the shirt, then the number the same way. */
+function numbered(shirt, no) {
+    const c = document.createElement("canvas"); c.width = 1024; c.height = 512; const g = c.getContext("2d", { willReadFrequently: true }), p = shirt.width / 1024; g.drawImage(shirt, 0, 0, 1024, 512); const at = (x, y) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3), ink = "rgb(" + at(256 - 18, 240).join() + ")", hem = at(400, 300), dark = "rgb(" + hem.map((v) => Math.round(v * 0.5)).join() + ")";
+    for (const [x, w] of [[512 - 92, 184], [0, 92], [1024 - 92, 92]]) g.drawImage(shirt, 330 * p, 120 * p, 40 * p, 270 * p, x, 120, w, 270);
+    const t = String(no), k = t.length > 1 ? 0.8 : 1; for (const [x, y, z] of [[512, 262, 200], [0, 240, 230], [1024, 240, 230]]) { g.save(); g.translate(x, y); g.scale(k * 0.86, 1); g.font = "800 " + z + "px 'Bricolage Grotesque','Arial Black',Arial,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = z * 0.1; g.strokeStyle = dark; g.strokeText(t, 0, 0); g.fillStyle = ink; g.fillText(t, 0, 0); g.restore(); } return c;
+}
+function picture(o, shirt, px, no) {
+    if (shirt && no != null && o.t === 3) shirt = numbered(shirt, no);
     const c = document.createElement("canvas"); c.width = c.height = px; const g = c.getContext("2d"); g.scale(px / PIC, px / PIC); if (shirt) g.drawImage(shirt, 0, 0, PIC, PIC / 2 - 4);
     const cell = (i, half, draw) => { const [x, y] = cellAt(i); g.save(); g.beginPath(); g.rect(x, y, CELL, CELL); g.clip(); g.translate(x + CELL / 2, y + CELL / 2); g.scale(CELL / 2 / half, CELL / 2 / half); draw(); g.restore(); };
     cell(0, 6.6, () => eyeArt(g, o.e, 1, 1)); cell(1, 6.6, () => eyeArt(g, o.e, 1, -1)); cell(2, 6.6, () => eyeArt(g, 0, 0, 1)); cell(3, 6.6, () => eyeArt(g, 1, 1, 1)); cell(4, 5.4, () => mouthArt(g, o.m)); cell(5, 5.4, () => mouthArt(g, 1)); cell(6, 5.4, () => mouthArt(g, 2)); return c;
 }
 const fake = (kind, extra) => ({ userData: { kind, two: !!(extra && extra.two) }, dispose() {} });
-function gather(T, look, cache, fine, px) {
+function gather(T, look, cache, fine, px, no) {
     const was = G.detail(fine), o = Buddy.parse(look); let kid; try { kid = makeKid(T, fake, look, { cache }); } finally { G.detail(was); }
     const b0 = kid.pose(STAND, 0, [0, 0, 0]); kid.root.updateMatrixWorld(true);
     const bind = inBind(b0), extra = [], P = [], N = [], C = [], M = [], J = [], U = [], I = []; let shirt = null, count = 0;
@@ -49,7 +56,7 @@ function gather(T, look, cache, fine, px) {
     });
     const geo = new T.BufferGeometry(), A = (n, a, k, q) => geo.setAttribute(n, new T.BufferAttribute(a, k, q));
     A("position", new Float32Array(P), 3); A("normal", new Int8Array(N), 4, true); A("aCol", new Uint8Array(C), 4); A("aMat", new Uint8Array(M), 4, true); A("aJ", new Uint8Array(J), 4); A("aUv", new Float32Array(U), 2); geo.setIndex(new T.BufferAttribute(count < 65536 ? new Uint16Array(I) : new Uint32Array(I), 1));
-    const pic = picture(o, shirt, px); kid.dispose(); return { geo, pic, bind, extra: extra.map(({ hang, fire, wing }) => ({ hang, fire, wing })), tris: I.length / 3, look: o };
+    const pic = picture(o, shirt, px, no); kid.dispose(); return { geo, pic, bind, extra: extra.map(({ hang, fire, wing }) => ({ hang, fire, wing })), tris: I.length / 3, look: o };
 }
 
 /* ---------- the graphics program: joints, one picture, how each surface shines, and a rim of the arena's light ---------- */
@@ -74,8 +81,8 @@ function shadowOf(T, uni) { const m = new T.MeshDepthMaterial(); m.onBeforeCompi
 
 export function makeTeam(T) {
     const cache = makeCache();
-    function body(look, { fine = 0.4, px = PIC } = {}) {
-        const g = gather(T, look, cache, fine, px), tex = new T.CanvasTexture(g.pic); tex.colorSpace = T.SRGBColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 2;
+    function body(look, { fine = 0.4, px = PIC, no } = {}) {
+        const g = gather(T, look, cache, fine, px, no), tex = new T.CanvasTexture(g.pic); tex.colorSpace = T.SRGBColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 2;
         const J = new Float32Array(JOINTS * 12); for (let i = 0; i < JOINTS; i++) J[i * 12] = J[i * 12 + 5] = J[i * 12 + 10] = 1; const uni = { uJ: { value: J }, uFace: { value: [0, 1, 4, 0] }, uPic: { value: tex }, uGlow: { value: new T.Color(0, 0, 0) }, uRim: { value: new T.Color(0.62, 0.78, 1) } };
         const mat = dress(T, new T.MeshStandardMaterial(), uni), sh = shadowOf(T, uni), mesh = new T.Mesh(g.geo, mat); mesh.frustumCulled = false; mesh.castShadow = true; mesh.customDepthMaterial = sh; let now = null, swing = [0, 0, 0];
         const put = (i, o, F, s) => { const [bo, B] = g.bind[i]; let a = i * 12; for (let r = 0; r < 3; r++) { const u = F[0][r] * s[0], v = F[1][r] * s[1], w = F[2][r] * s[2], x = u * B[0][0] + v * B[1][0] + w * B[2][0], y = u * B[0][1] + v * B[1][1] + w * B[2][1], z = u * B[0][2] + v * B[1][2] + w * B[2][2]; J[a++] = x; J[a++] = y; J[a++] = z; J[a++] = o[r] - (x * bo[0] + y * bo[1] + z * bo[2]); } };

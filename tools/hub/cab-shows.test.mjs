@@ -39,7 +39,7 @@ test("Bounce Test's bar is the same share of the new drop", () => { assert.equal
 test("Coach's Map lands the ball where the scale says, inside the fence", () => { assert.equal(ASKED.coach.length, 4); for (const { s, q, a } of ASKED.coach) { assert.ok(near(s * q, +a), [s, q, a].join()); assert.ok(+a < 200); assert.ok(canSay("1 IN=" + s + " FT" + q + " IN" + a + " FT")); } });
 test("Read the Keeper's saves are the same share of the new kicks", () => { assert.equal(ASKED.keeper.length, 4); for (const { k, of, n, a } of ASKED.keeper) { assert.equal(k * n, +a * of, [k, of, n, a].join()); assert.ok(canSay(k + " OF " + of + n + " KICKS ABOUT " + a + " SAVES SAVED")); } });
 test("every machine has its colors and something to play on its screen", () => {
-    assert.deepEqual(Object.keys(CABS).sort(), ["blitz", "bounce", "bridge", "climb", "coach", "cove", "depth", "drop", "fast", "field", "glass", "golf", "grid", "hoop", "keeper", "key", "mast", "merge", "pace", "serve", "signal", "slip", "stead", "stripe"]);
+    assert.deepEqual(Object.keys(CABS).sort(), ["blitz", "bounce", "bridge", "climb", "coach", "cove", "depth", "drop", "fast", "field", "glass", "golf", "grid", "hoop", "hoops", "keeper", "key", "mast", "merge", "pace", "serve", "signal", "slip", "stead", "stripe"]);
     for (const id of Object.keys(CABS)) assert.equal(typeof (SHOWS[id] || MAKERS[id]), "function", id);
 });
 test("no other product is named, and nothing here saves", () => { for (const f of ["js/cabCard.js", "js/cabScreens.js", "css/cabs.css"]) { const s = fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8"); assert.doesNotMatch(s, /krillion|tetris|minesweeper|2048|pac-?man/i, f); assert.doesNotMatch(s, /localStorage|setDoc|updateDoc|firestore/i, f); } });

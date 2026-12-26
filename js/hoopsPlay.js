@@ -60,7 +60,7 @@ export function mountHoops(U, m0) {
 
     /* ---------- walking around the stadium ---------- */
     function cast(g) { game = g; S.cast(g); S.cut(); }
-    const kidLook = (n, team) => { const l = Buddy.parse(Buddy.seedLook("hoops " + n)); if (team != null) Object.assign(l, { t: 3, b: 1, u: team ? 0 : 3, v: team ? 0 : 3, x: 0 }); return Buddy.stringify(l); };   // team 0 in red, 1 in navy
+    const suit = (lk, team) => Buddy.stringify(Object.assign(Buddy.parse(lk), { t: 3, b: 1, u: team ? 0 : 3, v: team ? 0 : 3, x: 0 })), kidLook = (n, team) => { const l = Buddy.seedLook("hoops " + n); return team == null ? l : suit(l, team); };   // team 0 in red, 1 in navy
     function toWalk(from) {
         ended = null; pend = null; contest = null; way = "walk"; if (!S) return; const g = makeGame({ mode: "walk", seed: (Date.now() & 0xffff) + 1, walls: S.arena.walls, teams: [[{ nm: first(m().nm), lk: look() }, ...["Skipper", "Mako"].map((n) => ({ nm: n, lk: kidLook(n), skill: 0.5 }))], [{ nm: "Coral", lk: kidLook("Coral"), skill: 0.5 }, { nm: "Dune", lk: kidLook("Dune"), skill: 0.5 }]] }), p = g.players; p[0].x = from ? 0 : -78; p[0].z = from ? 60 : 1290; p[0].face = Math.PI; [[-520, 330, 90], [520, 520, 90], [-150, -640, 150], [210, -560, 150]].forEach(([x, z, r], i) => { const q = p[i + 1]; q.home = [x, z, r]; q.x = x; q.z = z; }); view = { cam: "walk", yaw: Math.PI, pitch: 0.17 }; cast(g); if (from) g.handBall(p[0]); hype = 0.25;
         S.arena.ribbon("HARBOR HOOPS", "#7FAEDD"); board(); tell(from ? "Walk to a spot to play again, or just shoot around." : touch ? "Walk out with the stick. Drag to look around." : "Walk out with the arrow keys or W A S D. Drag to look around.", 7); menu.hidden = true; askB.hidden = true; paint();
@@ -70,9 +70,9 @@ export function mountHoops(U, m0) {
 
     /* ---------- a game ---------- */
     function begin(k) {
-        if (!S || G.over) return; way = k; ended = null; rival = Math.min(st().lv, R.RIVALS.length - 1); near = null; const riv = R.RIVALS[rival], you = { nm: first(m().nm), lk: look(), skill: 0.6 }; tell(""); tags.replaceChildren(); sound.play("whistle");
+        if (!S || G.over) return; way = k; ended = null; rival = Math.min(st().lv, R.RIVALS.length - 1); near = null; const riv = R.RIVALS[rival], you = { nm: first(m().nm), lk: suit(look(), 0), no: 1, skill: 0.6 }; tell(""); tags.replaceChildren(); sound.play("whistle");
         if (k === "racks") { const g = makeGame({ mode: "racks", seed: Date.now() & 0xffff, walls: S.arena.walls, teams: [[you], []] }); contest = { i: 0, in: 0 }; view = { cam: "racks" }; g.rack(0, false); cast(g); g.state = "check"; S.arena.ribbon("THREE POINT CONTEST", "#F2B33D"); board(); ask("Rack 1 of 5"); return; }
-        const n = { one: 1, two: 2, full: 3 }[k], g = makeGame({ mode: k, seed: Date.now() & 0xffff, walls: S.arena.walls, teams: [[you, ...R.MATES.slice(0, n - 1).map((x) => ({ nm: x, lk: kidLook(x, 0), skill: 0.6 }))], [{ nm: riv.nm, lk: kidLook(riv.nm, 1), skill: riv.skill }, ...["Coral", "Dune"].slice(0, n - 1).map((x) => ({ nm: x, lk: kidLook(x, 1), skill: Math.max(0.25, riv.skill - 0.1) }))]] });
+        const n = { one: 1, two: 2, full: 3 }[k], g = makeGame({ mode: k, seed: Date.now() & 0xffff, walls: S.arena.walls, teams: [[you, ...R.MATES.slice(0, n - 1).map((x, i) => ({ nm: x, no: [12, 5][i], lk: kidLook(x, 0), skill: 0.6 }))], [{ nm: riv.nm, no: [3, 8, 21, 10, 33, 99][rival], lk: kidLook(riv.nm, 1), skill: riv.skill }, ...["Coral", "Dune"].slice(0, n - 1).map((x, i) => ({ nm: x, no: [24, 6][i], lk: kidLook(x, 1), skill: Math.max(0.25, riv.skill - 0.1) }))]] });
         view = { cam: "play" }; g.check(0); g.take(); g.state = "check"; cast(g); S.arena.ribbon(first(m().nm).toUpperCase().slice(0, 12) + "  VS  " + riv.nm.toUpperCase(), "#F2B33D"); board(); shout(k === "full" ? "3 on 3" : k === "two" ? "2 on 2" : "You vs " + riv.nm, riv.say); ask("Answer for the first ball");
     }
     /** The game stops for a question: a card with one button, then the whole-screen question with the whiteboard. */

@@ -14,7 +14,7 @@ assert.deepEqual(Object.keys(K.SOLO).sort(), Object.keys(SOLO).sort()); assert.o
     for (const id of ["hoop", "field", "pace", "key", "serve", "stripe", "fast", "keeper", "bounce", "coach"]) {   // the sports park's ten: no clock, so never a race; and only for a class with one of their standards
         assert.equal(SOLO[id].race, ""); assert.ok(!K.okRoomSet(id), id + ": the server opens no room for it"); const [{ R }] = [await SOLO[id].load()];
         assert.equal(SOLO[id].built(R, { now: ["7.4"], old: ["8.1"] }), null); for (const s of SOLO[id].only) { const b = SOLO[id].built(R, { now: [], old: [s] }); assert.ok(b.ks.length >= 3 && b.ks.length === b.std.length && b.std.every((x) => x === s), id + " " + s); }
-        assert.ok(K.PARK.includes(id), id + ": the server closes it with the park"); assert.equal(K.PARK.length, 10);
+        assert.ok(K.PARK.includes(id), id + ": the server closes it with the park"); assert.equal(K.PARK.length, 11);
     } assert.ok(K.okRoomSet("mast") && K.okRoomSet("mul"));
 }
 ok("the sports park's games are never a race, and make problems only for their own standards");
