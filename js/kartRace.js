@@ -123,7 +123,7 @@ export function makeRace(o) {
             if (phase === "go") {
                 const k = me.k, T = mine.T, way = Math.sin(k.dir) * road.TX[T.i] + Math.cos(k.dir) * road.TZ[T.i]; if (k.up && k.v > 2.5 * U && way < -0.25) { mine.wrong += dt; mine.right = 0; } else if (way > 0 && k.v > U) { mine.right += dt; if (mine.right > 0.25) mine.wrong = 0; } if (mine.wrong > 1.2 !== h.wrong) { h.wrong = !h.wrong; ev.push({ t: "wrong", on: h.wrong }); }
                 // a new driver out on the grass, or going the wrong way, is picked up and set back where they left the road: soon, unless they are on their way back by themselves
-                if (mine.off) mine.stray += dt * (Math.abs(T.a) < strayed - 0.5 ? 0.45 : 1); else if (k.up && k.road === road) mine.stray = 0; strayed = Math.abs(T.a); if (mine.stray > PICK.off || mine.wrong > PICK.wrong) { back(mine); h.wrong = false; ev.push({ t: "back" }); }
+                if (mine.off) mine.stray += dt * (Math.abs(T.a) < strayed - 2 ? 0.65 : 1); else if (k.up && k.road === road) mine.stray = 0; strayed = Math.abs(T.a); if (mine.stray > PICK.off || mine.wrong > PICK.wrong) { back(mine); h.wrong = false; ev.push({ t: "back" }); }
                 if (tape) tape.add(k); if (ghost) { old.at(clockT - dt, ghost); if (gate && mine.total > 0) { const u = mine.total / MARK; while (seek < gate.length - 2 && seek < Math.floor(u)) seek++; const a = gate[seek], b = gate[seek + 1]; delta = b < 1e8 && u >= seek ? clockT - (a + (b - a) * Math.min(1, u - seek)) : null; } }
             } else if (ghost) ghost.on = false;
         },
