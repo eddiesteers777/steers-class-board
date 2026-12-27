@@ -115,15 +115,15 @@ export function tileNoise(n, cell, seed) {
 }
 /** Height of each paper, 0 (dip) to 1 (bump), on a seamless 256 tile. */
 export function paperHeight(type, n = 256) {
-    const a = tileNoise(n, 2, 11), b = tileNoise(n, 8, 23), c = tileNoise(n, 4, 37), d = tileNoise(n, 32, 41), out = new Float32Array(n * n);
+    const a = tileNoise(n, 1, 11), b = tileNoise(n, 4, 23), c = tileNoise(n, 2, 37), d = tileNoise(n, 32, 41), e = tileNoise(n, 8, 53), out = new Float32Array(n * n), P = Math.PI * 2 / 8;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-        const i = y * n + x; let v;
-        if (type === "water") v = 0.45 * b[i] + 0.3 * c[i] + 0.25 * a[i];
-        else if (type === "canvas") { const wx = Math.sin(x * Math.PI / 4), wy = Math.sin(y * Math.PI / 4), over = ((x >> 2) + (y >> 2)) & 1; v = 0.5 + 0.3 * (over ? Math.abs(wx) - 0.5 : Math.abs(wy) - 0.5) + 0.35 * (a[i] - 0.5); }
-        else if (type === "rough") v = 0.4 * a[i] + 0.35 * c[i] + 0.25 * b[i];
-        else if (type === "kraft") v = 0.45 * a[i] + 0.25 * c[i] + 0.3 * d[i];
-        else v = 0.6 * a[i] + 0.4 * c[i];
-        out[i] = clamp((v - 0.5) * 1.6 + 0.5, 0, 1);
+        const i = y * n + x; let v, k = 1.7;
+        if (type === "water") v = 0.5 * b[i] + 0.3 * c[i] + 0.1 * a[i] + 0.1 * e[i];                       // small round dimples
+        else if (type === "canvas") { const over = Math.sin(x * P) * Math.sin(y * P) > 0, t = over ? Math.abs(Math.sin(x * P)) : Math.abs(Math.sin(y * P)); v = 0.28 + 0.4 * t + 0.22 * a[i] + 0.1 * e[i]; k = 1.3; }   // threads over and under
+        else if (type === "rough") v = 0.3 * a[i] + 0.45 * c[i] + 0.25 * b[i];
+        else if (type === "kraft") v = 0.4 * a[i] + 0.35 * c[i] + 0.25 * d[i];
+        else { v = 0.6 * a[i] + 0.4 * c[i]; k = 1.2; }
+        out[i] = clamp((v - 0.5) * k + 0.5, 0, 1);
     }
     return out;
 }

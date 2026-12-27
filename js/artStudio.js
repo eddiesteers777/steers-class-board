@@ -6,8 +6,8 @@
 ========================================== */
 import { rgbHex, hexRgb, hsvRgb, rgbHsv, mixPaint, hueName, clamp } from "./artColor.js?v=1";
 import { symmetry, findShape, shapePoints } from "./artPixels.js?v=1";
-import { BRUSHES, brushById, Stroke, canvas, glow } from "./artBrushes.js?v=1";
-import { Doc, PAPERS, BLENDS, MAX_LAYERS, paperTile, grainTile } from "./artDoc.js?v=1";
+import { BRUSHES, KITS, brushById, canvas } from "./artBrushes.js?v=1";
+import { Doc, PAPERS, BLENDS, MAX_LAYERS, paperTile } from "./artDoc.js?v=1";
 import * as Store from "./artStore.js?v=1";
 
 const CSS = new URL("../css/art.css?v=1", import.meta.url).href;
@@ -48,24 +48,16 @@ const slider = (label, min, max, value, oninput, fmt) => {
 };
 const check = (label, on, change) => { const i = el("input", null, { type: "checkbox" }); i.checked = on; i.onchange = () => change(i.checked); return el("label", "art-check", null, i, el("span", null, { text: label })); };
 
-/** A little sample line, drawn with the real brush, for its button. */
-function sample(c, brush) {
-    const g = c.getContext("2d"), W = c.width, H = c.height, dark = brush.id === "neon" || brush.id === "glitter";
-    g.fillStyle = dark ? "#0d1838" : "#fdfcf9"; g.fillRect(0, 0, W, H);
-    const colors = { pencil: "#333a46", ink: "#111111", nib: "#10358a", marker: "#00acc1", crayon: "#e53935", chalk: "#7e57c2", water: "#1e88e5", oil: "#fb8c00", knife: "#2e7d32", spray: "#d81b60", splat: "#5e35b1", sketch: "#263238", glitter: "#f2b33d", neon: "#00e5ff", pixel: "#43a047" };
-    const layer = canvas(W, H), lg = layer.getContext("2d");
-    if (brush.id === "blend" || brush.id === "knife") { lg.fillStyle = "#1e62d0"; lg.fillRect(8, 12, W * 0.42, H - 24); lg.fillStyle = "#fdd835"; lg.fillRect(W * 0.45, 12, W * 0.45, H - 24); }
-    if (brush.erase) { lg.fillStyle = "#f2b33d"; lg.fillRect(6, 10, W - 12, H - 20); }
-    const wet = brush.direct ? layer : canvas(W, H), sheets = brush.bands ? Array.from({ length: brush.bands }, () => canvas(W, H)) : null, size = { pencil: 8, ink: 7, nib: 18, marker: 15, crayon: 17, chalk: 24, water: 30, oil: 24, blend: 28, knife: 28, spray: 38, splat: 36, sketch: 26, glitter: 30, neon: 7, pixel: 9, eraser: 18 }[brush.id];
-    const s = new Stroke(brush, { g: wet.getContext("2d"), bands: sheets && sheets.map((q) => q.getContext("2d")), source: layer, color: colors[brush.id] || "#111111", size, extra: brush.extra?.def, alpha: 1, syms: [[1, 0, 0, 1, 0, 0]], seed: 5, web: [] });
-    for (let i = 0; i <= 24; i++) { const t = i / 24, x = 12 + t * (W - 24), y = H / 2 + Math.sin(t * Math.PI * 2) * H * 0.24; s.point(x, y, i * (i > 16 ? 6 : 16), brush.taper ? Math.sin(t * Math.PI) * 0.6 + 0.2 : null); }
-    s.finish(); if (sheets) glow(wet.getContext("2d"), sheets, brush.extra.def, [0, 0, W, H]);
-    if (!brush.direct) {
-        if (brush.grain) { const w = wet.getContext("2d"); w.globalCompositeOperation = "destination-out"; w.globalAlpha = 0.75; w.fillStyle = w.createPattern(grainTile("rough", brush.grain), "repeat"); w.fillRect(0, 0, W, H); }
-        lg.globalAlpha = brush.op; lg.drawImage(wet, 0, 0);
-    }
-    g.drawImage(layer, 0, 0);
+/** A little sample line on a brush's button: the real brush on a small real painting. */
+let tiny = null;
+function sample(c, b) {
+    const W = c.width, H = c.height, w = b.show || {}, cv = canvas(W, H), D = tiny && tiny.W === W && tiny.H === H ? tiny : (tiny = new Doc(cv, W, H)), g = c.getContext("2d"), one = [[1, 0, 0, 1, 0, 0]]; D.view = D.view || cv; D.layers[0].g.clearRect(0, 0, W, H); D.web = [];
+    if (b.id === "blend" || b.id === "knife") { const q = D.layers[0].g, l = q.createLinearGradient(0, 0, W, 0); l.addColorStop(0.36, "#1e62d0"); l.addColorStop(0.37, "#f5b52e"); l.addColorStop(0.68, "#f5b52e"); l.addColorStop(0.69, "#e2463c"); q.fillStyle = l; q.fillRect(6, H * 0.2, W - 12, H * 0.6); }
+    const pass = (n) => { D.begin(b, { color: w.c || "#1e62d0", size: w.size || b.size, extra: b.extra ? b.extra.def : 0, opacity: b.op, syms: one, seed: 5 + n }); for (let i = 0; i <= 26; i++) { const t = i / 26, m = (w.size || b.size) * 0.42 + 6, y = b.id === "grass" ? H * 0.86 : b.id === "cloud" ? H * 0.62 : H / 2 + Math.sin(t * TAU + n) * H * (b.id === "sketch" ? 0.3 : 0.17); D.stroke.point(m + t * (W - 2 * m), y, i * (i > 17 ? 7 : 18), b.taper ? Math.sin(t * Math.PI) * 0.55 + 0.2 : null); } D.end(); };
+    pass(0); if (b.id === "sketch") pass(2.2);
+    g.fillStyle = w.dark ? "#0d1838" : w.on || "#fdfcf9"; g.fillRect(0, 0, W, H); g.drawImage(D.layers[0].c, 0, 0);
 }
+const TAU = Math.PI * 2;
 
 export function openArt(host, o = {}) {
     const ac = new AbortController(), on = (t, type, fn, opt) => t.addEventListener(type, fn, Object.assign({ signal: ac.signal }, opt));
@@ -353,7 +345,7 @@ export function openArt(host, o = {}) {
         rail.append(toolTiles[k]);
     }
     let drawn = 0;   // the sample lines, a few per frame so the studio opens at once
-    function drawTiles() { if (dead) return; const end = Math.min(BRUSHES.length, drawn + 3); for (; drawn < end; drawn++) sample(tiles[BRUSHES[drawn].id].firstChild, BRUSHES[drawn]); if (drawn < BRUSHES.length) requestAnimationFrame(drawTiles); }
+    function drawTiles() { if (dead) return; const end = Math.min(BRUSHES.length, drawn + 3); for (; drawn < end; drawn++) sample(tiles[BRUSHES[drawn].id].querySelector("canvas"), BRUSHES[drawn]); if (drawn < BRUSHES.length) requestAnimationFrame(drawTiles); }
     requestAnimationFrame(drawTiles);
     function setBrush(k) {
         const b = brushById(k); st.brush = b.id; if (!b.noColor) st.lastBrush = b.id;

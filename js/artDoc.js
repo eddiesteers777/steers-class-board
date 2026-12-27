@@ -5,10 +5,10 @@
 ========================================== */
 import { hexRgb, clamp } from "./artColor.js?v=1";
 import { History, floodMask, growMask, paperHeight, tileNoise } from "./artPixels.js?v=1";
-import { Stroke, canvas, glow } from "./artBrushes.js?v=1";
+import { Stroke, canvas } from "./artBrushes.js?v=1";
 
-export const PAPERS = [["smooth", "Smooth", [253, 252, 249], 7], ["water", "Watercolor", [250, 247, 239], 24], ["canvas", "Canvas", [240, 236, 224], 34],
-    ["rough", "Rough sketch", [245, 243, 236], 30], ["kraft", "Brown kraft", [190, 153, 108], 34], ["black", "Black", [22, 24, 31], 14]];
+export const PAPERS = [["smooth", "Smooth", [253, 252, 249], 5], ["water", "Watercolor", [250, 247, 240], 15], ["canvas", "Canvas", [241, 237, 226], 26],
+    ["rough", "Rough sketch", [245, 243, 236], 18], ["kraft", "Brown kraft", [190, 153, 108], 22], ["black", "Black", [22, 24, 31], 14]];
 export const MAX_LAYERS = 4;
 export const BLENDS = [["source-over", "Normal"], ["multiply", "Multiply"], ["screen", "Screen"]];
 
@@ -26,11 +26,12 @@ export function paperTile(kind) {
     if (kind === "kraft") { const g = c.getContext("2d"); for (let i = 0; i < 160; i++) { const x = 6 + (i * 97) % 242, y = 6 + (i * 57 + i * i) % 242, a = i * 2.4; g.strokeStyle = i % 3 ? "rgba(90,60,30,.22)" : "rgba(255,235,200,.28)"; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); g.stroke(); } }
     return (tiles[kind] = c);
 }
-/** What the paper rubs out of a dry line: kind "fine" (pencil), "wax" (crayon), "coarse" (chalk), "wash" (watercolor). */
+/** What the paper takes back from a line (js/artBrushes.js cook). Each is its own mix of the paper's bumps and the medium's own crumbs: [how much is paper, crumb sizes, where it starts to take, how gently, at most].
+    pool and settle are watercolor's: the slow patches where the color gathers, and the grains that sink into the paper. */
+const TOOTH = { fine: [0.35, [1, 2], 0.46, 0.3, 1], coal: [0.55, [1, 2], 0.5, 0.3, 1], wax: [0.6, [1, 2], 0.5, 0.24, 0.94], chalk: [0.6, [1, 2], 0.52, 0.3, 0.92], settle: [0.6, [1, 2], 0.42, 0.4, 0.9], pool: [0, [32, 64, 16], 0.3, 0.5, 1] };
 export function grainTile(paper, kind) {
-    const key = paper + kind; if (grains[key]) return grains[key];
-    const h = height(paper), [cell, at0, soft, top, mix] = { fine: [2, 0.47, 0.22, 0.9, 0.5], wax: [3, 0.50, 0.12, 1, 0.55], coarse: [5, 0.46, 0.18, 0.96, 0.45], wash: [4, 0.4, 0.4, 0.8, 0.8] }[kind], n = tileNoise(256, cell, 97 + cell);
-    return (grains[key] = tileCanvas((d, at, i) => { const v = h[i] * mix + n[i] * (1 - mix), t = clamp((v - at0) / soft, 0, 1); d[at + 3] = t * top * 255; }));
+    const key = paper + kind; if (grains[key]) return grains[key]; const [own, cells, at0, soft, top] = TOOTH[kind], h = height(paper), ns = cells.map((c, i) => tileNoise(256, c, 91 + c + i));
+    return (grains[key] = tileCanvas((d, at, i) => { let n = 0; for (const q of ns) n += q[i]; n = clamp((n / ns.length - 0.5) * 1.5 + 0.5, 0, 1); const t = clamp((h[i] * own + n * (1 - own) - at0) / soft, 0, 1); d[at + 3] = t * t * (3 - 2 * t) * top * 255; }));
 }
 
 export class Doc {
@@ -38,12 +39,14 @@ export class Doc {
     setSize(W, H) {
         this.W = W; this.H = H; this.view.width = W; this.view.height = H;
         this.sheet = canvas(W, H); this.wet = canvas(W, H); this.fx = canvas(W, H); this.mask = canvas(W, H); this.comp = canvas(W, H); this.before = canvas(W, H);
-        this.bands = null; this.layers = []; this.history.clear(); this.stroke = null; this.web = [];
+        this.scraps = []; this.layers = []; this.history.clear(); this.stroke = null; this.web = [];
         this.addLayer(); this.setPaper(this.paper);
     }
     newLayer() { const c = canvas(this.W, this.H), n = ++this.seq; return { id: n, name: "Layer " + (this.layers.length + 1), c, g: c.getContext("2d"), visible: true, opacity: 1, blend: "source-over", ver: 0 }; }
     addLayer() { if (this.layers.length >= MAX_LAYERS) return null; const l = this.newLayer(); let n = 1; while (this.layers.some((x) => x.name === "Layer " + n)) n++; l.name = "Layer " + n; this.layers.push(l); this.active = l; return l; }
-    pattern(g, kind) { return g.createPattern(grainTile(this.paper, kind), "repeat"); }
+    pattern(kind) { return this.fx.getContext("2d").createPattern(grainTile(this.paper, kind), "repeat"); }
+    /** Scrap sheet n, at least w by h. */
+    spare(n, w, h) { const c = this.scraps[n]; if (c && c.width >= w && c.height >= h) return c; return (this.scraps[n] = canvas(Math.max(w, c ? c.width : 0), Math.max(h, c ? c.height : 0))); }
     setPaper(kind) {
         this.paper = PAPERS.some((p) => p[0] === kind) ? kind : "smooth";
         const g = this.sheet.getContext("2d"); g.fillStyle = g.createPattern(paperTile(this.paper), "repeat"); g.fillRect(0, 0, this.W, this.H); this.render();
@@ -61,7 +64,7 @@ export class Doc {
         for (const l of this.layers) {
             if (!l.visible) continue;
             if (s && s.layer === l && !s.brush.direct) {
-                const c = this.comp.getContext("2d"); c.clearRect(...r); this.put(c, l.c, r); this.put(c, this.cooked(s.brush) ? this.fx : this.wet, r, s.opacity, s.brush.blend || "source-over");
+                const c = this.comp.getContext("2d"); c.clearRect(...r); this.put(c, l.c, r); this.put(c, s.brush.cook ? this.fx : this.wet, r, s.opacity, s.brush.blend || "source-over");
                 this.put(g, this.comp, r, l.opacity, l.blend);
             } else this.put(g, l.c, r, l.opacity, l.blend);
         }
@@ -76,56 +79,35 @@ export class Doc {
         const l = this.active; if (!l.visible) return null;
         const direct = !!brush.direct;
         if (direct) { const b = this.before.getContext("2d"); b.globalCompositeOperation = "copy"; b.drawImage(l.c, 0, 0); b.globalCompositeOperation = "source-over"; }
-        if (brush.bands && !this.bands) this.bands = Array.from({ length: brush.bands }, () => canvas(this.W, this.H));   // made only if Neon is used
-        const s = new Stroke(brush, { bands: brush.bands ? this.bands.map((c) => c.getContext("2d")) : null, g: direct ? l.g : this.wet.getContext("2d"), mask: brush.wash ? this.mask.getContext("2d") : null, source: l.c, color: o.color, size: o.size, extra: o.extra, alpha: direct ? o.opacity : 1, syms: o.syms, seed: (Math.random() * 1e9) | 0, web: this.web });
+        const s = new Stroke(brush, { g: direct ? l.g : this.wet.getContext("2d"), mask: brush.mask ? this.mask.getContext("2d") : null, source: l.c, color: o.color, size: o.size, extra: o.extra, alpha: direct ? o.opacity : 1, syms: o.syms, seed: o.seed || (Math.random() * 1e9) | 0, web: this.web });
         s.layer = l; s.opacity = o.opacity; s.webAt = this.web.length;
         return (this.stroke = s);
     }
-    /** Does this brush's line get worked on (grain, glow) before it is shown? */
-    cooked(b) { return !!(b.grain || b.wash || b.bands); }
-    /** After new points: the grain or the glow, then only the changed part of the screen. */
-    frame() {
-        const s = this.stroke; if (!s) return; const b = s.brush;
-        if (!s.dirty) return; const r = this.rect(s.dirty); s.dirty = null; if (!r) return;
-        if (b.bands) glow(this.fx.getContext("2d"), this.bands, s.extra, r); else if (b.grain || b.wash) this.grainOver(s, r);
-        this.render([r[0], r[1], r[0] + r[2], r[1] + r[3]]);
-    }
-    grainOver(s, r) {
-        const f = this.fx.getContext("2d"), b = s.brush;
-        f.clearRect(...r); this.put(f, this.wet, r);
-        const kind = b.wash ? "wash" : b.grain, k = b.wash ? 0.3 : b.id === "chalk" ? 0.92 : 0.25 + s.extra * 0.75;
-        f.globalCompositeOperation = "destination-out"; f.globalAlpha = k; f.fillStyle = this.pattern(f, kind); f.fillRect(...r);
-        f.globalAlpha = 1; f.globalCompositeOperation = "source-over";
-    }
-    /** Watercolor dries with a darker edge: the painted shape, minus the same shape shrunk a little. */
-    rim(s, r) {
-        const [x, y, w, h] = r, e = canvas(w, h), eg = e.getContext("2d"), out = canvas(w, h), og = out.getContext("2d"), d = Math.max(1.5, Math.min(5, s.size * 0.055));
-        eg.drawImage(this.mask, x, y, w, h, 0, 0, w, h); eg.globalCompositeOperation = "destination-in";
-        for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) eg.drawImage(this.mask, x, y, w, h, dx, dy, w, h);
-        og.drawImage(this.mask, x, y, w, h, 0, 0, w, h); og.globalCompositeOperation = "destination-out"; og.drawImage(e, 0, 0);
-        og.globalCompositeOperation = "source-in"; const c = hexRgb(s.color); og.fillStyle = "rgb(" + c.map((v) => v * 0.72 | 0).join(",") + ")"; og.fillRect(0, 0, w, h);
-        const g = this.wet.getContext("2d"); g.globalAlpha = 0.18; g.drawImage(out, x, y); g.globalAlpha = 1;
+    /** The rectangle a brush cooks for a changed box: grown by what it looks past, and for Neon to even squares, so its light doesn't shimmer. */
+    grown(s, box) { const b = s.brush, p = b.pad ? b.pad(s) : 0; let q = [box[0] - p, box[1] - p, box[2] + p, box[3] + p]; if (b.snap) { const k = b.snap; q = [Math.floor(q[0] / k) * k + 2, Math.floor(q[1] / k) * k + 2, Math.ceil(q[2] / k) * k - 2, Math.ceil(q[3] / k) * k - 2]; } return this.rect(q); }
+    /** After new points: cook what changed, then only that part of the screen. */
+    frame(last) {
+        const s = this.stroke; if (!s || !(s.dirty || last)) return; const r = this.grown(s, last ? s.box : s.dirty); s.dirty = null; if (!r) return;
+        if (s.brush.cook) s.brush.cook(this, s, r, last); this.render([r[0] + 2, r[1] + 2, r[0] + r[2] - 2, r[1] + r[3] - 2]);
     }
     /** Pen up: the wet line goes onto its layer, and the patch it covered is kept for Undo. */
     end() {
         const s = this.stroke; if (!s) return false;
-        s.finish(); this.frame();
-        const b = s.brush, r = s.box && this.rect(s.box), l = s.layer;
-        if (!r) { this.stroke = null; return false; }
-        if (b.wash) { this.rim(s, r); this.grainOver(s, r); }
+        s.finish(); if (!s.box) { this.stroke = null; return false; } this.frame(!!s.brush.cook);
+        const b = s.brush, r = this.grown(s, s.box), l = s.layer; if (!r) { this.stroke = null; return false; }
         const saved = this.copy(b.direct ? this.before : l.c, r);
-        if (!b.direct) this.put(l.g, this.cooked(b) ? this.fx : this.wet, r, s.opacity, b.blend || "source-over");
+        if (!b.direct) this.put(l.g, b.cook ? this.fx : this.wet, r, s.opacity, b.blend || "source-over");
         this.keep(l, r, saved); this.stroke = null; this.wipe(r); this.render([r[0], r[1], r[0] + r[2], r[1] + r[3]]); return true;
     }
-    wipe(r) { for (const c of [this.wet, this.fx, this.mask, ...(this.bands || [])]) c.getContext("2d").clearRect(...r); }
+    wipe(r) { for (const c of [this.wet, this.fx, this.mask]) c.getContext("2d").clearRect(...r); }
     /** Take the line back off (a second finger landed, or it is about to be redrawn as a neat shape). */
     undoLive() {
-        const s = this.stroke; if (!s || !s.box) return; const r = this.rect(s.box); if (!r) return;
+        const s = this.stroke; if (!s || !s.box) return; const r = this.grown(s, s.box); if (!r) return;
         if (s.brush.direct) { s.layer.g.globalCompositeOperation = "source-over"; s.layer.g.clearRect(...r); this.put(s.layer.g, this.before, r); }
         this.wipe(r); this.web.length = Math.min(this.web.length, s.webAt);
     }
     restart() { const s = this.stroke; if (!s) return; const old = s.box; this.undoLive(); s.reset(); if (old) s.dirty = old; return s; }
-    cancel() { const s = this.stroke; if (!s) return; const box = s.box; this.undoLive(); this.stroke = null; if (box) this.render(box); }
+    cancel() { const s = this.stroke; if (!s) return; const r = s.box && this.grown(s, s.box); this.undoLive(); this.stroke = null; if (r) this.render([r[0], r[1], r[0] + r[2], r[1] + r[3]]); }
 
     copy(src, r) { const c = canvas(r[2], r[3]); c.getContext("2d").drawImage(src, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); return c; }
     keep(layer, r, saved) {
