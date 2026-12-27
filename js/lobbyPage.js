@@ -22,7 +22,7 @@
 ========================================== */
 import * as Q from "./lobbyCore.js?v=1";
 import * as C3 from "./char3d.js?v=4";
-import { pic } from "./crossing.js?v=21";
+import { pic } from "./crossing.js?v=22";
 import { workCard, topic } from "./gameWorkCard.js?v=5";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -30,6 +30,7 @@ const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "bu
 const ICON = {
     arcade: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>', work: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
     ferry: '<path d="M3 14h18l-2.5 5h-13zM6 14V7h9l2 7M6 10h10M2.5 21.5c1.6 0 1.6-1 3.2-1s1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.2 1"/>', ward: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>',
+    art: '<path d="M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.6-2.2-.5-1.4.3-2.8 1.9-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z"/><path d="M7.5 12h.01M9.5 7.8h.01M14.5 7.8h.01"/>',
     walk: '<circle cx="13" cy="4" r="1.8"/><path d="M12.5 8.5 10 14l3 3 1 5M10 14l-2 7M12.5 8.5 8.5 10 7.5 13.5M12.5 8.5l2.5 3.5 3 1"/>', lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 };
 const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
@@ -93,6 +94,7 @@ export function makeLobby(ctx) {
         return [el("p", "hl-tag", "New this week"), h, say1, row];
     }
     const D = {}; for (const [id, t, s, c] of DOORS) { const b = btn("lb-door", null, () => open(id)), w = el("span"), sm = el("small"); b.style.setProperty("--c", c); w.append(el("b", null, t), sm); b.append(icon(id), w); D[id] = { b, sm, s, ic: id }; doors.append(b); }
+    const artB = btn("lb-door", null, () => { if (now.doors.art) { toast("The Art Studio is closed", now.doors.art); return; } ctx.pick("art"); }), artS = el("small"); { const w = el("span"); w.append(el("b", null, "Art Studio"), artS); artB.style.setProperty("--c", "#FF7FA8"); artB.append(icon("art"), w); doors.append(artB); }   // Dec 27, QUEUE 412: only on the simple page. In the 3D town it is the easel on the seaside walk
     const boardB = btn("lb-board", null, () => turn("board")); boardB.setAttribute("aria-label", "See the week up close"); doors.append(boardB);
     function paint() {
         const shut = now.doors; who.textContent = [now.nm, now.per ? now.per + " period" : ""].filter(Boolean).join(", "); root.classList.toggle("three", up && !plain); root.classList.toggle("flat", !(up && !plain)); root.dataset.mode = mode; root.classList.toggle("whole", whole || (peekWk && mode === "work")); root.classList.toggle("peekwk", peekWk); root.classList.toggle("live", !!now.live); root.classList.toggle("calm", less.matches); root.classList.toggle("roaming", roaming && mode === "room"); root.classList.toggle("docked", !(up && !plain && mode === "room"));
@@ -102,6 +104,7 @@ export function makeLobby(ctx) {
         work.hidden = mode !== "work"; const wk = mode === "work" && now.gw ? JSON.stringify([now.gw, now.todo, now.steps, now.doors, peekWk, !!now.live]) : ""; if (work.dataset.k !== wk) { const had = work.contains(document.activeElement); work.dataset.k = wk; work.replaceChildren(...(wk ? workEl() : [])); if (had && wk) work.querySelector("h2").focus({ preventScroll: true }); }
         doors.hidden = mode !== "room"; back.hidden = !(mode === "board" && up && !plain); boardB.hidden = !now.ag;
         for (const id in D) { const d = D[id], why = shut[id] || ""; d.b.hidden = id === "ferry" && !now.path; d.b.classList.toggle("shut", !!why); d.b.setAttribute("aria-disabled", String(!!why)); const k = why ? "lock" : id; if (d.ic !== k) { d.ic = k; d.b.firstChild.replaceWith(icon(k)); } d.sm.textContent = why ? (why === now.after ? "After your game work" : "Closed for now") : id === "work" && now.todo ? now.todo : d.s; }
+        artB.hidden = up && !plain; artB.classList.toggle("shut", !!now.doors.art); artB.setAttribute("aria-disabled", String(!!now.doors.art)); artS.textContent = now.doors.art ? (now.doors.art === now.after ? "After your game work" : "Closed for now") : "Draw and paint";
         lay(); showNear();
     }
     /** In the room, the buttons lie right over the doors and the board. */
@@ -118,7 +121,7 @@ export function makeLobby(ctx) {
     async function raise() {
         if (room || dead || plain || aside()) return; const my = ++making; root.classList.add("making");
         try {
-            const [m] = await Promise.all([import("./lobbyRoom.js?v=23"), document.fonts ? Promise.all(["800 40px 'Bricolage Grotesque'", "700 40px 'Bricolage Grotesque'", "600 40px 'Instrument Sans'"].map((f) => document.fonts.load(f).catch(() => 0))) : 0]); if (dead || my !== making || plain) return;
+            const [m] = await Promise.all([import("./lobbyRoom.js?v=24"), document.fonts ? Promise.all(["800 40px 'Bricolage Grotesque'", "700 40px 'Bricolage Grotesque'", "600 40px 'Instrument Sans'"].map((f) => document.fonts.load(f).catch(() => 0))) : 0]); if (dead || my !== making || plain) return;
             cv = el("canvas", "lb-c"); const r = await m.openLobby(cv, { agenda: Q.boardOf(now.ag, today), shut: now.doors, from: came, live: now.live ? now.live.t : "", todo: now.todo || "", path: now.path, pet: now.pet || "", calm: less.matches, rest: () => new Promise((ok) => setTimeout(ok, 0)), stepped: (q) => { near = q ? q.id : ""; showNear(); }, use: step, moved: walked,
                 gone(why) { if (dead) return; room = null; up = false; if (cv) cv.remove(); if (why === "slow") { mem.set(REST, String(Date.now())); plain = true; toast("The 3D lobby runs slowly here", "This is the simple view. Everything is on it."); } else plain = true; paint(); } });
             if (dead || my !== making || plain) { r.end(); return; } room = r; stage.replaceChildren(cv); room.size(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1); place(true); room.shot(); window.__lobby = room;

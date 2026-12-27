@@ -19,7 +19,7 @@ const many = (n) => (+n || 0).toLocaleString("en-US"), some = (n, one, more) => 
 
 import { PARTS, earned, needText } from "./buddy.js?v=3";
 /** The places, in the order the drawer lists them. */
-export const PLACES = [["With your class", ["class", "duel"]], ["Your things", ["work", "path", "ferry", "stats"]], ["Wardrobe", ["me", "store", "style"]], ["Around town", ["town", "in", "lob-arcade", "zip"]]];
+export const PLACES = [["With your class", ["class", "duel"]], ["Your things", ["work", "path", "ferry", "stats"]], ["Wardrobe", ["me", "store", "style"]], ["Around town", ["town", "in", "lob-arcade", "paint", "zip"]]];
 /** The Wardrobe is closed: their teacher switched it off for their class (Students > Codes). */
 export const SHUT = "Your teacher closed the Wardrobe for now. It opens again when they say.", NOWALK = "The ferry isn't running today. Your teacher opens My Path when it's time.", NOPARK = "Your teacher closed Harbor Park for now. It opens again when they say.", NOFAIR = "Your teacher closed the fair for now. It opens again when they say.";
 /** The fair opened while they were already in here: the zip line only stands in a town that is made after that. */
@@ -44,7 +44,7 @@ export const guide = (you) => (you && you.pet ? "your pet" : "the light");
 
 /** A few words for a place: under its name in the drawer, and on the "step up" prompt. */
 export function brief(id, you, tg) {
-    if (id === "class") return tg && tg.open ? "Game open. Step up to join" : "No game right now"; if (id === "duel") return "Start a room or join one"; if (!you) return "";
+    if (id === "class") return tg && tg.open ? "Game open. Step up to join" : "No game right now"; if (id === "duel") return "Start a room or join one"; if (id === "paint") return "Draw and paint by the water"; if (!you) return "";
     if (id === "work") return you.work.length ? some(you.work.length, "thing to do", "things to do") : "All caught up"; if (id === "path") return you.path && you.path.hold ? "On hold" : you.path && you.path.steps.length ? "See your next step" : "Nothing right now";
     if (id === "ward") return you.shut ? "Closed for now" : "Step inside"; if (id === "in") return "Back to the games"; if (id === "town" || id === "out") return "Step outside"; if (id === "ferry") return you.walk ? "Get on board" : "Not running today"; if (id === "zip") return you.fair == null ? "" : you.fair ? "Ride over to the fair" : "Closed for now"; if (LOBBY.test(id)) return "Go in"; if (id === "style") return "Colors and stickers for your page"; if (id in RACK) { const r = rackOf(id, you); return r.got + " of " + r.all + " unlocked"; }
     return id === "store" ? "You have " + some(you.tokens, "token", "tokens") : id === "stats" ? "See how you're doing" : id === "me" ? "Change your character" : "";
@@ -61,6 +61,7 @@ export function rackOf(id, you) {
 export function place(id, you, tg = {}) {
     if (id === "class") return { tag: "Class game", d: tg.msg || (tg.open ? tg.t + ". Everyone starts at the same time, and every right answer hits the class boss." : "When your teacher opens a class game on the board, this gate lights up and you can join from here."), facts: tg.open ? [["In the lobby", some(tg.kids, "student", "students")]] : [], go: tg.open ? [[tg.busy ? "Joining\u2026" : "Join", ["join"]]] : [] };
     if (id === "duel") return { tag: "Challenge", d: "Start a Fact Blitz room, 1v1 or a group of up to 6. Classmates in your class join with your code.", facts: [], go: [["Start a room", ["room", "make"]], ["Join with a code", ["room", "join"]]] };
+    if (id === "paint") return { tag: "Your easel", d: "Paint the view, or anything you like. Your pictures stay on this Chromebook.", facts: [], go: [["Start painting", ["paint"]]] };
     if (!you) return { tag: "", d: "", facts: [], go: [] };
     if (id === "ward") return { tag: "Wardrobe", d: you.shut ? SHUT : "Your character, the Store, and everything to try on.", facts: [], go: [] };
     if (id === "town" || id === "out") return { tag: "Outside", d: you.sea === false ? "The Main Lobby, the Wardrobe, and Harbor Park." : "The Main Lobby, the Wardrobe, Harbor Park, and the ferry to My Path.", facts: [], go: [] }; if (id === "in") return { tag: "Arcade", d: "Every game, the leaderboard, and your work.", facts: [], go: [] };   // open doors: you walk through them

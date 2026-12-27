@@ -34,21 +34,21 @@ import { makeLife } from "./coastLife.js?v=11";
 import { ROOMS } from "./hallStops.js?v=13";
 import { HALF, HIGH, pairOf } from "./hallDoors.js?v=12";
 import { makeCrew } from "./hallCrew.js?v=5";
-import { makePort } from "./harborFerry.js?v=19";
-import { blocks, onDock } from "./harbor.js?v=19";
-import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, shoreD, outside, floor, toHall, toTown, ZIPGROUND, onDeck } from "./townMap.js?v=18";
-import * as Q from "./townSquare.js?v=21";
-import * as L from "./townLobby.js?v=21";
-import * as B from "./townFronts.js?v=19";
+import { makePort } from "./harborFerry.js?v=20";
+import { blocks, onDock } from "./harbor.js?v=20";
+import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, shoreD, outside, floor, toHall, toTown, ZIPGROUND, onDeck } from "./townMap.js?v=19";
+import * as Q from "./townSquare.js?v=22";
+import * as L from "./townLobby.js?v=22";
+import * as B from "./townFronts.js?v=20";
 import * as Pt from "./townPaint.js?v=1";
 import { WARM, NAVY, cut } from "./townKit.js?v=9";
-import { SUNNY2, second } from "./parkLight.js?v=19";
-import { makePark } from "./park3d.js?v=22";
+import { SUNNY2, second } from "./parkLight.js?v=20";
+import { makePark } from "./park3d.js?v=23";
 import { plants as grown } from "./parkLand.js?v=18";
 import { LANES } from "./parkMap.js?v=15";
-import * as Isle from "./arenaIsle.js?v=3";
+import * as Isle from "./arenaIsle.js?v=4";
 import * as Bridge from "./arenaBridge.js?v=3";
-import * as West from "./bowlIsle.js?v=2";
+import * as West from "./bowlIsle.js?v=3";
 import { bridgeSolid as westBridge } from "./bowlBridge.js?v=2";
 const { rgb, light, dark, mul, turned, WORLD, TAU, clamp } = G;
 /** Where the gulls circle and the buoys ride: js/coastLife.js has them round 0, 0; here that is a place out in the harbor. */
@@ -73,7 +73,7 @@ export async function openTown(T, o) {
     const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); }; { const [x, z] = toHall(0, 0); world.position.set(x, 0, z); world.rotation.y = -Math.PI / 2; } scene.add(world);
     const facing = (P) => Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0));   // the way they look, on the town's map
     try {
-        const Zip = fair ? await import("./townZip.js?v=12") : null, A = await makeLight(T, M, 0.7, { box: fair ? WIDER : BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const two = second(T, M); Object.assign(A, two.own); ends.push(() => two.end()); const S = await skins(T, M, A, rest, SUNNY2); ends.push(() => S.end()); await rest();
+        const Zip = fair ? await import("./townZip.js?v=13") : null, A = await makeLight(T, M, 0.7, { box: fair ? WIDER : BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const two = second(T, M); Object.assign(A, two.own); ends.push(() => two.end()); const S = await skins(T, M, A, rest, SUNNY2); ends.push(() => S.end()); await rest();
         const still = (x, cull = true) => { x.frustumCulled = cull; x.updateMatrix(); x.matrixAutoUpdate = false; world.add(x); return x; }, add = (g, m, cull) => (g ? still(S.mesh(g, m), cull) : null);
 
         /* ---------- the pictures: one sheet for everything painted, and a small one for what changes (the clock's faces and the banner) ---------- */

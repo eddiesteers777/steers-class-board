@@ -12,7 +12,7 @@
    What the week, the question and today's plan are comes from js/lobbyCore.js, the same as in the lobby. My work never waits for the question.
 ========================================== */
 import * as Q from "./lobbyCore.js?v=1";
-import { pic } from "./crossing.js?v=21";
+import { pic } from "./crossing.js?v=22";
 import { workCard, artOf } from "./gameWorkCard.js?v=5";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -20,6 +20,7 @@ const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "bu
 const ICON = {
     work: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>', arcade: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>', ferry: '<path d="M9 21h6M10 21l.8-11h2.4l.8 11M10.5 10V6.5L12 4l1.5 2.5V10M4 7.5l3.4.9M20 7.5l-3.4.9"/>',
     ward: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>', stats: '<path d="M4 20h16M7 16v-5M12 16V6M17 16V9"/>', lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    art: '<path d="M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.6-2.2-.5-1.4.3-2.8 1.9-2.8H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><path d="M7.500 12h.01M9.500 7.800h.01M14.500 7.800h.01"/>',
     walk: '<circle cx="13" cy="4" r="1.8"/><path d="M12.5 8.5 10 14l3 3 1 5M10 14l-2 7M12.5 8.5 8.5 10 7.5 13.5M12.5 8.5l2.5 3.5 3 1"/>', grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
 };
 const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
@@ -58,6 +59,7 @@ export function makeFront(ctx) {
     function doorsEl() {
         const one = /^(arc|pk|fr)$/.test(now.area), x = now.doors, l = [door("work", "My work", now.todo || "Assignments and tests", "#1F5240", "", () => ctx.pick("work"))];
         if (!one && now.path) l.push(door("ferry", "My Path", now.steps ? now.steps + (now.steps === 1 ? " step" : " steps") + " from your teacher" : "Your lighthouse and islands", "#245078", x.ferry, () => after(() => ctx.pick("ferry"))));
+        if (!one) l.push(door("art", "Art Studio", "Draw and paint", "#8A3F5C", x.art, () => after(() => ctx.pick("art"))));
         if (!one) l.push(door("ward", "Wardrobe", "Your character and the Store", "#5B2F4F", x.ward, () => after(() => ctx.pick("ward")))); l.push(door("stats", "My stats", now.stats || "Levels, badges and bests", "#3A4048", "", () => ctx.pick("stats"))); return l;
     }
     const place = (p, big) => { const b = btn("hf-place" + (big ? " big" : "") + (p.shut ? " shut" : ""), null, () => (p.shut ? shutSays(p.t, p.shut) : after(() => ctx.go(p.id)))), im = el("img"), w = el("span"), g = el("i", null); im.src = card(p.id); im.alt = ""; im.width = 640; im.height = 360; im.decoding = "async"; w.append(el("b", null, p.t), el("small", null, p.shut ? "Closed for now" : p.d)); g.append(icon(p.shut ? "lock" : "walk")); b.append(im, w, g); if (p.shut) b.setAttribute("aria-disabled", "true"); else b.setAttribute("aria-label", "Go to " + p.t + ". " + p.d); return b; };

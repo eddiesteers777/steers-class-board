@@ -16,7 +16,7 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, bag } from "./coastSkin.js?v=10";
 import { kit, pic, signArt, piling, bulbs, worn, dice, WHITE, NAVY, BRASS, WARM, CREAM, CEDAR } from "./townKit.js?v=9";
-import { DECK, STEPS, EASEL } from "./townMap.js?v=18";
+import { DECK, STEPS, EASEL } from "./townMap.js?v=19";
 const { rgb, light, mul, turned, WORLD, TAU, mixN } = G;
 /** How far off all of it is drawn, and the plain one: High, Medium, Low. */
 const NEAR = [950, 800, 650], FAR = [2600, 2100, 1600];
