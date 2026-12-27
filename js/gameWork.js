@@ -32,6 +32,7 @@ export const GAMES = {
     glass: { t: "Harbor Glass", any: true, on: ANY, d: "Draw a stained glass window" },
     hoops: { t: "Harbor Hoops", any: true, on: ANY, d: "Right answers win you the ball" },
     kick: { t: "Harbor Kickoff", any: true, on: ANY, d: "Soccer: right answers win you the ball" },
+    paint: { t: "Paint Pier", any: true, on: ANY, d: "Paintball: right answers keep you in it" },
     four: { t: "Four in a Row", any: true, on: ANY, d: "Drop discs and line up four" },
     chess: { t: "Chess", any: true, on: ANY, d: "Right answers earn your moves" },
     checkers: { t: "Checkers", any: true, on: ANY, d: "Jump pieces and get crowned" },

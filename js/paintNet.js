@@ -12,7 +12,7 @@ export const SEND_S = 0.1, GONE_S = 6, TEXT_MAX = 3000;
 
 export function makeNet({ match: m, seats, meId, skill, channel }) {
     const seen = new Map(), rec = new Map(), outsSeen = new Map(); let wait = 0, sent = "", clock = 0;
-    const humans = seats.filter((s) => !s.bot), bots = seats.filter((s) => s.bot), myShots = new Map(), myClaims = [];
+    let humans = seats.filter((s) => !s.bot), bots = seats.filter((s) => s.bot); const myShots = new Map(), myClaims = [];
     let claimN = Math.floor(Date.now() / 100) % 1e8, shotN = claimN, host = false;   // start past anything sent before a reload
     const fresh = (id) => rec.has(id) && clock - rec.get(id).at < GONE_S;
     /* the first seat in line that is here looks after the computer players */
@@ -65,6 +65,13 @@ export function makeNet({ match: m, seats, meId, skill, channel }) {
     return {
         get host() { return host; },
         note,
+        /** The yard changed: somebody came in late, or a name was freed. */
+        seats(list) {
+            const want = new Set(list.map((s) => s.id));
+            for (const p of m.players.slice()) if (p.id !== meId && !want.has(p.id)) m.players.splice(m.players.indexOf(p), 1);
+            for (const s of list) if (!C.byId(m, s.id)) C.addPlayer(m, { id: s.id, nm: s.nm, team: s.team, lk: s.lk || "", own: false }); else C.byId(m, s.id).team = s.team;
+            humans = list.filter((s) => !s.bot); bots = list.filter((s) => s.bot); host = false; for (const b of bots) { const p = C.byId(m, b.id); if (p) { p.own = false; p.bot = null; } }
+        },
         /** all: { seat id: text } as the channel has it now. */
         hear(all) {
             for (const [id, text] of Object.entries(all || {})) {

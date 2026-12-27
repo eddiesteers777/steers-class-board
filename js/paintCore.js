@@ -355,6 +355,11 @@ export function apply(s, ev, qs) {
     }
     return null;
 }
+/** The most answers a student can have given after this many seconds, and how many a save would bring them to (js/wickCore.js). */
+export const answersBy = (secs) => 15 + Math.floor(Math.max(0, secs) / 2);
+export const answersIn = (s, t) => { const u = unpack(t); return u ? s.n + u.list.slice(Math.max(0, s.en - u.from)).filter((e) => Array.isArray(e) && e[0] === "a").length : 0; };
+/* the Remote asks every game these two; Paint Pier has no class goal */
+export const goalFor = () => 0, litOf = () => 0;
 /** The Remote: apply what s hasn't had yet. False when the list doesn't fit. */
 export function catchUp(s, t, qs, each) {
     const u = unpack(t); if (!u || u.from > s.en || +t.n < s.en) return false;

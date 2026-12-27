@@ -25,7 +25,8 @@ export function mountPaint(U, m0) {
     canvas.tabIndex = 0; canvas.setAttribute("role", "application"); canvas.setAttribute("aria-label", "Paint Pier. W A S D to move, the mouse or trackpad to aim, click or F to shoot, R to reload, E to answer a question."); root.append(canvas);
     let T = null, stage = null, match = null, me = null, net = null, yard = null, dead = false, raf = 0, last = 0, acc = 0, on = false, locked = false, touchy = false, pendT = 0, why = "", askAt = 0, hurt = 0, hitMark = 0, hitHead = false, feedList = [], yaw = 0, pitch = 0, skillKey = "med", teamsOn = true, menu = true, seenSweet = 0, board = null;
     const keys = new Set(), fireHeld = { mouse: false, key: false, touch: false }, stick = { x: 0, y: 0, id: null }, look = { id: null, x: 0, y: 0 }, pressed = { jump: false, reload: false, duck: false };
-    const cls = m0.pp || null;
+    const cls = m0.pp && U.yard ? m0.pp : null;
+    let names = [C.TEAMS[0].n, C.TEAMS[1].n], seatsAs = "";
     let sens = Math.max(0.3, Math.min(3, +(U.store.get(KEY_SENS) || 1) || 1));
 
     const G = soloGame(U, m0, {
@@ -129,7 +130,7 @@ export function mountPaint(U, m0) {
             if (!cls) {
                 seg("Game", [[true, "Teams"], [false, "Free for all"]], teamsOn, (v) => { teamsOn = v; newMatch(); });
                 seg("Computer players", Object.entries(C.SKILLS).map(([k, s]) => [k, s.n]), skillKey, (v) => { skillKey = v; newMatch(); });
-            } else card.append(el("p", "ptteam", match.teams ? "You're on " + C.TEAMS[me.team].n : "Free for all"));
+            } else card.append(el("p", "ptteam", match.teams ? "You're on " + names[me.team] : "Free for all"));
         }
         const keysRow = el("div", "ptkeys"); (touchy ? [["Left thumb", "move"], ["Right thumb", "aim"], ["Paint button", "shoot"], ["Reload", "tap again in the gold"]] : [["W A S D", "move"], ["Mouse or trackpad", "aim"], ["Click or F", "shoot"], ["R", "reload, R again in the gold"], ["Space", "jump"], ["Shift", "sprint"], ["C", "duck or slide"], ["E", "fill your tank"]]).forEach(([k, v]) => { const d = el("div"); d.append(el("kbd", null, k), el("span", null, v)); keysRow.append(d); }); card.append(keysRow);
         const slide = el("label", "ptsens"), inp = el("input"); inp.type = "range"; inp.min = "0.3"; inp.max = "3"; inp.step = "0.1"; inp.value = String(sens); inp.oninput = () => { sens = +inp.value; U.store.set(KEY_SENS, String(sens)); }; slide.append(el("span", null, "Aim speed"), inp); card.append(slide);
@@ -140,9 +141,9 @@ export function mountPaint(U, m0) {
     function newMatch() {
         const seed = Math.floor(Math.random() * 1e9) + 1;
         if (net) net = null;
-        match = C.makeMatch({ teams: cls ? m0.pp.teams : teamsOn, seed });
-        if (cls && U.yard) {
-            yard = yard || U.yard(cls.mt); net = makeNet({ match, seats: cls.seats, meId: U.uid, skill: cls.skill, channel: yard }); me = C.byId(match, U.uid); yard.hear((all) => { if (net) net.hear(all); });
+        match = C.makeMatch({ teams: cls ? cls.teams : teamsOn, seed });
+        if (cls) {
+            yard = yard || U.yard(cls.mt); net = makeNet({ match, seats: cls.seats, meId: U.ST.uid, skill: cls.skill, channel: yard }); me = C.byId(match, U.ST.uid); seatsAs = JSON.stringify(cls.seats); if (cls.names) names = cls.names; yard.hear((all) => { if (net) net.hear(all); });
         } else {
             me = C.addPlayer(match, { id: "me", nm: m0.nm || "You", team: 0 });
             const n = match.teams ? 7 : 5, names = C.BOT_NAMES.slice().sort(() => Math.random() - 0.5);
@@ -194,7 +195,7 @@ export function mountPaint(U, m0) {
         if (state === was) return; was = state;
         [...pips.children].forEach((x, i) => x.classList.toggle("on", i < me.mag)); tank.textContent = me.tank + " paint"; tank.classList.toggle("low", me.tank <= C.TUNE.mag); fill.classList.toggle("want", me.tank <= C.TUNE.mag);
         mid.textContent = "";
-        if (match.teams) C.TEAMS.forEach((x, i) => { const c = el("span", "wkglass ptteamc" + (me.team === i ? " me" : "")); c.style.setProperty("--tc", x.c); c.append(el("i"), el("span", null, x.n), el("b", null, String(teamPts[i]))); mid.append(c); });
+        if (match.teams) C.TEAMS.forEach((x, i) => { const c = el("span", "wkglass ptteamc" + (me.team === i ? " me" : "")); c.style.setProperty("--tc", x.c); c.append(el("i"), el("span", null, names[i]), el("b", null, String(teamPts[i]))); mid.append(c); });
         else { const top = match.players.slice().sort((a, b) => b.tags - a.tags), rank = top.indexOf(me) + 1, c = el("span", "wkglass ptteamc me"); c.style.setProperty("--tc", C.colorOf(match, me)); c.append(el("i"), el("span", null, "Place " + rank + " of " + top.length), el("b", null, String(me.tags))); mid.append(c); if (top[0] !== me) { const l = el("span", "wkglass ptteamc"); l.style.setProperty("--tc", C.colorOf(match, top[0])); l.append(el("i"), el("span", null, top[0].nm), el("b", null, String(top[0].tags))); mid.append(l); } }
     }
     function frameHud(dt) {
@@ -244,7 +245,8 @@ export function mountPaint(U, m0) {
     root.bench = { get match() { return match; }, get me() { return me; }, get stage() { return stage; }, G, go, look(y, p) { yaw = y; if (p != null) pitch = p; }, ask, pause, set on(v) { on = v; } };   // for tools/arena/paint's browser checks
     start();
     return {
-        el: root, state: () => ({ S: G.S }), view: (v) => G.view(v),
+        el: root, state: () => ({ S: G.S }),
+        view: (v) => { if (net && v.pp && JSON.stringify(v.pp.seats) !== seatsAs) { seatsAs = JSON.stringify(v.pp.seats); net.seats(v.pp.seats); was = ""; } G.view(v); },
         stop() {
             dead = true; cancelAnimationFrame(raf); clearTimeout(noteT); unlock();
             document.removeEventListener("pointerlockchange", onLock); document.removeEventListener("mousemove", onMouse); window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("blur", blur); window.removeEventListener("mouseup", onUp);
