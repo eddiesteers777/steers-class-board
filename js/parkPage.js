@@ -3,7 +3,7 @@
    their bridges, with nothing of the town behind it but what can be seen. The page is js/areaPage.js, the same as the fair's; this is what is the park's own: its map, its places (js/parkPlaces.js) and its 3D (js/parkWalk.js, loaded only then).
    makeParkPage(o) -> as js/areaPage.js makeArea says.
 ========================================== */
-import { makeArea } from "./areaPage.js?v=2";
+import { makeArea } from "./areaPage.js?v=3";
 import { PLACES, GROUPS, VIEW, INSET, HALF, lay } from "./parkPlaces.js?v=3";
 import { PLOTS, WALKS, LOOKOUT, ARENA, PLAZA, isleD, BOWL, LANDING, TURF, bowlD, RIDGE, ridgeD, ridgeOf, placeOf, from, FIELD, COURT, DIAMOND } from "./parkMap.js?v=16";
 import { landD, toTown, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=20";

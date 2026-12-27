@@ -5,7 +5,7 @@
 
    STOPS(path) -> what there is to step up to: { id, kind, x, z, yaw, tx, tz (where you would stand), near, hit: [half as wide, from, up to], out (how far its face is from x, z) }
    makeWalk(o) -> { P (where you are: { x, z, yaw, pitch }), free (are they on foot?), on(yes), put(x, z, yaw), stick(x, y), step(dt), near, busy, bob: { x, y }, walk(x, z), spot(x, z) (where a tap there would have them stand), land, end() }
-     o: { canvas, solid: [[x, z, r]], path, calm, ray(clientX, clientY) -> { p, d } | null, pet(p, d) -> how far, near(stop | null), tap(id) (a door, the desk or the board was tapped,
+     o: { canvas, solid: [[x, z, r]], more: other things to step up to (js/lobbyTable.js), safe: [x, z] open floor to start from, path, calm, ray(clientX, clientY) -> { p, d } | null, pet(p, d) -> how far, near(stop | null), tap(id) (a door, the desk or the board was tapped,
         or walked into), use(id) (E, Enter or Space), petted(), moved() (they have taken a step), ring(x, z | null), blink() }
 ========================================== */
 import { ground } from "./hallKit.js?v=5";
@@ -21,13 +21,13 @@ export function STOPS(path = true) {
 }
 
 export function makeWalk(o) {
-    const { canvas: cv, calm } = o, stops = STOPS(o.path), ends = [], P = { x: 0, z: 290, yaw: 0, pitch: 0, vx: 0, vz: 0 }, keys = new Set(), down = new Set(), stick = { x: 0, y: 0 }, bob = { x: 0, y: 0, k: 0, ph: 0 };
+    const { canvas: cv, calm } = o, stops = STOPS(o.path).concat(o.more || []), ends = [], P = { x: 0, z: 290, yaw: 0, pitch: 0, vx: 0, vz: 0 }, keys = new Set(), down = new Set(), stick = { x: 0, y: 0 }, bob = { x: 0, y: 0, k: 0, ph: 0 };
     // the walls: a square for the back of the room, and stones along the curved front for the rest
     const solids = o.solid.map(([x, z, r]) => [x, z, r, 1]); for (const b of BAYS) { const n = Math.ceil(b.w / 26), s = Math.sin(b.yaw * D2R), c = Math.cos(b.yaw * D2R); for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * b.w; solids.push([b.x + c * a - s * 14, b.z - s * a - c * 14, WALLR, 1]); } }
-    const land = ground(solids, { x1: SIDE - 30, z0: -LOBBY.R, z1: LOBBY.BACK - 36, me: 16, safe: [0, 60], rooms: [{ x0: 40 - SIDE, x1: SIDE - 40, z0: -LOBBY.R + 20, z1: LOBBY.BACK - 38 }] });
+    const land = ground(solids, { x1: SIDE - 30, z0: -LOBBY.R, z1: LOBBY.BACK - 36, me: 16, safe: o.safe || [0, 60], rooms: [{ x0: 40 - SIDE, x1: SIDE - 40, z0: -LOBBY.R + 20, z1: LOBBY.BACK - 38 }] });
     // the floor they can really get to, from the middle of the room, in squares: a tap behind the stand or a sofa takes them to the nearest of it, never into the gap
     const C = 11, X0 = 20 - SIDE, Z0 = -LOBBY.R, NX = Math.ceil((2 * SIDE - 40) / C), NZ = Math.ceil((LOBBY.BACK + LOBBY.R) / C), reached = new Uint8Array(NX * NZ), px = (i) => ({ x: X0 + (i % NX) * C, z: Z0 + Math.floor(i / NX) * C }), cell = (x, z) => clamp(Math.round((z - Z0) / C), 0, NZ - 1) * NX + clamp(Math.round((x - X0) / C), 0, NX - 1);
-    { const q = [cell(0, 60)]; reached[q[0]] = 1; while (q.length) { const i = q.pop(), x = i % NX; for (const j of [x ? i - 1 : -1, x < NX - 1 ? i + 1 : -1, i - NX, i + NX]) { if (j < 0 || j >= reached.length || reached[j]) continue; const p = px(j); if (land.open(p.x, p.z)) { reached[j] = 1; q.push(j); } } } }
+    { const q = [cell(...(o.safe || [0, 60]))]; reached[q[0]] = 1; while (q.length) { const i = q.pop(), x = i % NX; for (const j of [x ? i - 1 : -1, x < NX - 1 ? i + 1 : -1, i - NX, i + NX]) { if (j < 0 || j >= reached.length || reached[j]) continue; const p = px(j); if (land.open(p.x, p.z)) { reached[j] = 1; q.push(j); } } } }
     /** Where they would stand for a tap here. */
     function spot(x, z) { const p = land.stand(x, z); if (reached[cell(p.x, p.z)] && Math.hypot(p.x - x, p.z - z) < 90) return p; let best = null, w = Infinity; for (let i = 0; i < reached.length; i++) if (reached[i]) { const q = px(i), d = Math.hypot(q.x - x, q.z - z); if (d < w) { w = d; best = q; } } return best || p; }
     let free = false, go = null, near = null, drag = null, began = false;

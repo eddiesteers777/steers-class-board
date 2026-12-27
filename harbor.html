@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harbor Map | Anchor Board</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+    <script src="js/scheme.js?v=4"></script>
+    <link rel="stylesheet" href="css/board.css?v=57">
+    <link rel="stylesheet" href="css/console.css?v=72">
+    <link rel="stylesheet" href="css/theme-rings.css?v=2">
+    <link rel="stylesheet" href="css/progress.css?v=20">
+    <link rel="stylesheet" href="css/skin.css?v=4">
+    <link rel="stylesheet" href="css/topbar.css?v=4">
+    <link rel="stylesheet" href="css/harborteach.css?v=1">
+    <meta name="theme-color" content="#081B45">
+</head>
+<body class="console page">
+    <header class="cbar">
+        <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
+        <span class="live" id="status" role="status">Connecting…</span>
+        <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
+    </header>
+    <script src="js/topbar.js?v=11"></script>
+    <main class="hv">
+        <div class="hv-head"><h1>Harbor map</h1><div id="pers" class="hv-pers" role="group" aria-label="Class"></div></div>
+        <div class="hv-body"><div id="map" class="hv-map"></div><section id="side" class="hv-side" aria-label="What this class can open"></section></div>
+        <p class="hv-foot">Tap a place, then Go there. It opens in a new tab as a made-up student, so nothing saves. You can go in even when it's closed for the class.</p>
+    </main>
+    <script type="module">
+        import { mountHarbor } from "./js/harborTeach.js?v=1";
+        mountHarbor();
+    </script>
+</body>
+</html>

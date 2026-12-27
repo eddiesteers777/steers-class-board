@@ -143,7 +143,7 @@
 .hl-chk input{background:#C3C8CE;border-color:transparent}.hl-chk input:checked::before{background:#fff}
 
 .hl-note{background:var(--cr-over);border:0;border-radius:12px;padding:9px 10px 9px 18px;box-shadow:var(--cr-sh2)}.hl-note b{font-weight:600}
-.hl .hl-prompt{background:var(--cr-over);border:0!important;border-radius:14px;box-shadow:var(--cr-sh)}   /* css/hall.css puts its border there with !important */
+.hl .hl-prompt{background:var(--cr-over);color:var(--cr-ink);border:0!important;border-radius:14px;box-shadow:var(--cr-sh)}   /* css/hall.css puts its border there with !important */
 .hl kbd{background:#fff;border:1px solid var(--cr-edge);border-bottom-width:2px;color:var(--cr-ink)}.hl .hl-prompt kbd{background:var(--band);color:#fff;border-bottom:0;border-radius:10px}
 .hl-tip,.hl-load,.hl-tryon{background:var(--cr-over);border:0;border-radius:12px;box-shadow:var(--cr-sh2)}.hl-tryon span{color:var(--band)}
 .hl-pad{background:rgba(18,22,28,.42);border-color:rgba(255,255,255,.55)}.hl-pad i{background:#fff}

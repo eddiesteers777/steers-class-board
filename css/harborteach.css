@@ -1,0 +1,17 @@
+/* Anchor Board — the teacher's harbor map (harbor.html, js/harborTeach.js), Dec 27 2026, QUEUE 414 */
+main.hv{max-width:1500px;display:grid;gap:14px}
+.hv-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}.hv-head h1{margin:0}
+.hv-pers{display:flex;flex-wrap:wrap;gap:6px}
+.hv-pers button,.hv-walk button{font:600 1rem/1.1 inherit;font-family:inherit;min-height:44px;padding:0 16px;border-radius:11px;border:1.5px solid var(--k-line);background:var(--c-surface);color:var(--c-ink);cursor:pointer}
+.hv-pers button[aria-pressed=true],.hv-walk button[aria-pressed=true]{background:var(--s-grad);color:#fff;border-color:transparent}
+.hv-body{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:16px;align-items:start}
+.hv-map{position:relative;height:max(480px,calc(100vh - 168px));border-radius:18px;overflow:hidden;background:#0C3F77}
+.hv-side{background:var(--c-surface);border:1px solid var(--k-line);border-radius:18px;box-shadow:var(--k-shadow);padding:16px 18px;display:grid;gap:10px;align-content:start}
+.hv-side h2{margin:4px 0 0;font-size:1.15rem;line-height:1.2}.hv-say,.hv-foot{margin:0;color:var(--c-mute);line-height:1.4}
+.hv-walk{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hv-walk button:first-child{grid-column:1/-1}.hv-walk button{padding:0 8px}
+.hv-row{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--k-line);padding-top:8px}.hv-row>span{flex:1;min-width:0}.hv-row b{display:block;font-size:1.0625rem}.hv-row small{color:var(--c-mute);font-size:.875rem;line-height:1.3}
+.hv .cdSw{position:relative;flex:none;width:54px;height:44px;border:0;background:none;padding:0;cursor:pointer}.hv .cdSw::before{content:"";position:absolute;inset:7px 0;border-radius:15px;background:#8A94A8;transition:background .2s}.hv .cdSw i{position:absolute;left:3px;top:10px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .2s}
+.hv .cdSw[aria-checked=true]::before{background:#1F8A50}.hv .cdSw[aria-checked=true] i{transform:translateX(24px)}.hv .cdSw:disabled{opacity:.5;cursor:default}
+.hv-bad{margin:0;padding:10px 12px;border-radius:10px;background:var(--k-bad-bg,#FDECEB);color:var(--k-bad-ink,#B3261E);font-weight:600}
+@media(max-width:900px){.hv-body{grid-template-columns:minmax(0,1fr)}.hv-map{height:min(480px,62vh)}}
+@media(prefers-reduced-motion:reduce){.hv *,.hv *::before{transition:none!important}}

@@ -101,7 +101,7 @@ function walkEl(head, B, p, r, d) {
         b.append(ic, el("span", null, t)); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; b.disabled = !!d.busy;
         b.onkeydown = (e) => { const n = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (n) { e.preventDefault(); const l = [...g.children]; l[(i + n + l.length) % l.length].focus(); } }; g.appendChild(b);
     });
-    body.appendChild(g); body.appendChild(el("p", "shp", WALK.find((w) => w[0] === now)[2]));
+    body.appendChild(g); body.appendChild(el("p", "shp", WALK.find((w) => w[0] === now)[2])); const m = el("a", "shbtn", "See the harbor map"); m.href = "harbor.html?per=" + encodeURIComponent(p); m.dataset.k = "map"; body.appendChild(m);   // Dec 27, QUEUE 414: every place at once, with these switches
 }
 /** Save, and show it straight away; put it back if it didn't go through. */
 async function save(p, data, guess) {
