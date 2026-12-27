@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Anchor Board — the Art Studio bench (Dec 27 2026). Opens the studio full screen with a sample view.
+     From the repo root: python3 -m http.server, then /tools/art/bench.html  (?calm, ?nm=Lay, ?view=... ) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Art Studio bench</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<style>html,body{margin:0;height:100%;background:#081B45;color:#F4F7FB;font:16px system-ui}#studio{position:fixed;inset:0}#again{margin:24px}</style>
+</head>
+<body>
+<button id="again" type="button">Open the Art Studio</button>
+<div id="studio" hidden></div>
+<script type="module">
+import { openArt } from "../../js/artStudio.js?v=1";
+const q = new URLSearchParams(location.search), host = document.getElementById("studio");
+function open() {
+    host.hidden = false;
+    window.art = openArt(host, { nm: q.get("nm") || "Sam", cls: q.get("cls") || "bench", view: new URL(q.get("view") || "../../art/hall/seaview.webp", location.href).href, calm: q.has("calm"),
+        close() { window.art.end(); window.art = null; host.hidden = true; } });
+}
+document.getElementById("again").onclick = open;
+open();
+</script>
+</body>
+</html>
