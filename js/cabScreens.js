@@ -110,12 +110,22 @@ A.SCENE.kick = (g, w, h, c) => {   // the pitch under the lights, a player strik
     const X = 78, Y = h - 70, body = (k, z) => { seg(g, [[X - 2, Y + 22], [X - 16, Y + 50]], k, z); seg(g, [[X + 4, Y + 22], [X + 34, Y + 34]], k, z); seg(g, [[X - 4, Y - 4], [X, Y + 20]], k, z + 8); seg(g, [[X - 6, Y - 2], [X - 30, Y - 12]], k, z - 3); seg(g, [[X, Y - 2], [X + 20, Y + 8]], k, z - 3); dot(g, X - 6, Y - 24, z + 3, k); }; body(INK, 15); body(c, 9); dot(g, X - 6, Y - 24, 11, "#C98D62");
     dot(g, X + 62, Y + 24, 16, INK); dot(g, X + 62, Y + 24, 12, "#FFFFFF"); dot(g, X + 62, Y + 24, 4.5, INK); for (let i = 0; i < 3; i++) seg(g, [[X + 36 - i * 3, Y + 8 + i * 9], [X + 44 - i * 3, Y + 11 + i * 9]], AMBER, 3);
 };
+A.SCENE.paint = (g, w, h, c) => {   // inflatable cover on the pier, a round player with a marker, and paint in the air
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "#D29A62" : "#C68F58"; g.fillRect((i * w) / 8, h - 44, w / 8 + 1, 44); }
+    for (const [x, y, r, k] of [[w - 64, 44, 14, "#14C2A8"], [w - 30, 70, 9, "#14C2A8"], [w - 92, 30, 7, "#E8489B"], [22, 26, 11, "#F7C531"]]) { dot(g, x, y, r, k); for (let i = 0; i < 5; i++) dot(g, x + Math.cos(i * 1.3) * r * 1.6, y + Math.sin(i * 1.3) * r * 1.6, r * 0.24, k); }
+    rr(g, w - 66, h - 92, 52, 58, 22, INK); rr(g, w - 62, h - 88, 44, 50, 18, "#8B5CF6"); rr(g, w - 62, h - 72, 44, 9, 2, "#E9DDFF");
+    const X = 58, Y = h - 70;
+    rr(g, X - 25, Y - 30, 50, 68, 24, INK); rr(g, X - 21, Y - 26, 42, 60, 20, c); rr(g, X - 8, Y - 14, 34, 22, 10, CREAM); rr(g, X - 2, Y - 8, 28, 9, 4, "#152347"); dot(g, X - 12, Y + 38, 8, INK); dot(g, X + 12, Y + 38, 8, INK);
+    seg(g, [[X + 4, Y + 18], [X + 58, Y + 10]], INK, 14); seg(g, [[X + 4, Y + 18], [X + 58, Y + 10]], "#24345E", 8); dot(g, X + 28, Y + 2, 11, INK); dot(g, X + 28, Y + 2, 8, AMBER);
+    for (let i = 0; i < 3; i++) dot(g, X + 74 + i * 17, Y + 7 - i * 4, 6 - i, c);
+};
 Object.assign(A.STAND, { kick: (i) => [i % 2 ? 4 : -4, 0.04 * (i % 2 ? 1 : -1)], hoops: (i) => [i % 2 ? 4 : -4, 0.04 * (i % 2 ? 1 : -1)], bounce: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], coach: (i) => [3 * sin(i * 1.2), 0], fast: (i) => [i % 2 ? 3 : -3, 0], keeper: (i) => [4 * sin(i * 1.1), 0], serve: (i) => [2 * sin(i * 1.3), 0], stripe: (i) => [i % 2 ? 3 : -3, 0], pace: (i, n) => [0, 0.05 * (i - (n - 1) / 2) * 0.2], key: (i) => [2 * (i % 2), 0], hoop: (i) => [3 * sin(i * 1.2), 0], field: (i) => [i % 2 ? 4 : -4, 0], cove: (i) => [4 * sin(i * 0.9), 0], stead: (i) => [0, 0.05 * (i % 2 ? 1 : -1)], glass: (i, n) => [0, (i / max(1, n - 1) - 0.5) * 0.06], mast: (i) => [i % 2 ? 7 : -7, 0], climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], signal: (i) => [6 * sin(i * 1.1), 0], slip: (i, n) => [i > n - 5 ? 3 : -3, i > n - 5 ? 0.07 : 0] });
-const ROOM = { kick: 190, hoops: 190, climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172, cove: 176, hoop: 170, field: 170, pace: 120, key: 200, serve: 150, stripe: 176, fast: 176, keeper: 150, bounce: 176, coach: 176 }, NAMES = { kick: "Harbor Kickoff", hoops: "Harbor Hoops", bounce: "Bounce Test", coach: "Coach's Map", fast: "Fast Break", keeper: "Read the Keeper", serve: "Thread the Serve", stripe: "Stripe Pass", pace: "Pace Light", key: "Paint the Key", hoop: "Shot Range", field: "Set the Play", cove: "Lighthouse Defense", stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
+const ROOM = { paint: 176, kick: 190, hoops: 190, climb: 132, signal: 176, slip: 236, mast: 160, glass: 150, stead: 172, cove: 176, hoop: 170, field: 170, pace: 120, key: 200, serve: 150, stripe: 176, fast: 176, keeper: 150, bounce: 176, coach: 176 }, NAMES = { paint: "Paint Pier", kick: "Harbor Kickoff", hoops: "Harbor Hoops", bounce: "Bounce Test", coach: "Coach's Map", fast: "Fast Break", keeper: "Read the Keeper", serve: "Thread the Serve", stripe: "Stripe Pass", pace: "Pace Light", key: "Paint the Key", hoop: "Shot Range", field: "Set the Play", cove: "Lighthouse Defense", stead: "Cloudstead", mast: "Crow's Nest", glass: "Harbor Glass", climb: "The Climb", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", blitz: "Fact Blitz", golf: "Slope Golf", bridge: "Balance Bridge", drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" };
 
 /* ---------- The Climb: a right answer goes up a camp, a miss shows how and stays put ---------- */
 /** What the shows ask, so the test can check every one. */
 export const ASKED = {
+    paint: [{ q: "-9+14", pre: "=", a: "5" }, { q: "7x=56", pre: "x=", a: "8" }, { q: "10% OF 70", pre: "=", a: "7" }, { q: "-3*(-8)", pre: "=", a: "24" }],   // right answers, and the player is back in
     hoops: [{ q: "-7+12", pre: "=", a: "5" }, { q: "4x=28", pre: "x=", a: "7" }, { q: "15% OF 60", pre: "=", a: "9" }, { q: "-6*(-3)", pre: "=", a: "18" }],   // three right in a row, and the ball is on fire
     kick: [{ q: "-5+13", pre: "=", a: "8" }, { q: "6x=42", pre: "x=", a: "7" }, { q: "25% OF 36", pre: "=", a: "9" }, { q: "-4*(-7)", pre: "=", a: "28" }],   // right answers, and the ball goes in
     hoop: [{ a: 3, b: 4, c: 5 }, { a: 6, b: 8, c: 10 }, { a: 5, b: 12, c: 13 }, { a: 8, b: 15, c: 17 }],   // how far across, how far up, how far the shot is
@@ -259,6 +269,18 @@ function kick(c) {
         px(g, 6, 5, 92, 32, "#071536"); big(g, s.q, 10, 9, s.q.length > 7 ? 1 : 2, WHITE); if (ok > -0.4) big(g, s.pre + s.a, 10, 25, 1, MINT); if (ok > 0.8) big(g, "GOAL!", 104, 12, 1, MINT, 0, 2);
     }, LEN * 4, 2.4);
 }
+/* ---------- Paint Pier (Dec 27): frozen until the answer, then back in and the paint flies ---------- */
+function paint(c) {
+    const LEN = 3.2, S = ASKED.paint, man = (g, x, y, k, face) => { x = round(x); y = round(y); px(g, x - 5, y - 20, 11, 17, k); px(g, x - 3, y - 23, 7, 4, k); px(g, x - (face < 0 ? 5 : 0), y - 17, 6, 5, "#FFF1DC"); px(g, x - (face < 0 ? 4 : -1), y - 16, 4, 2, "#152347"); px(g, x - 4, y - 3, 3, 3, "#152347"); px(g, x + 2, y - 3, 3, 3, "#152347"); px(g, x + (face < 0 ? -12 : 6), y - 9, 7, 3, "#24345E"); px(g, x + (face < 0 ? -9 : 7), y - 12, 3, 3, AMBER); }, blot = (g, x, y, k) => { px(g, x - 3, y - 2, 7, 5, k); px(g, x - 2, y - 3, 5, 7, k); px(g, x + 5, y - 4, 2, 2, k); px(g, x - 7, y + 3, 2, 2, k); };
+    return K.show(c, ["PAINT", "PIER"], (g, x, y, u) => { const k = (u * 1.4) % 1; man(g, x - 28, y + 16, c, 1); man(g, x + 28, y + 16, "#14C2A8", -1); px(g, x - 18 + 38 * k, y + 6 - sin(k * PI) * 5, 3, 3, c); }, (g, u) => {
+        const j = floor(u / LEN) % S.length, v = u % LEN, s = S[j], ok = v - 1.1, k = c01((ok - 0.25) / 0.45), Y = 104;
+        px(g, 0, 0, W, H, "#0B1C44"); for (let i = 0; i < 10; i++) px(g, i * 16, 96, 16, 24, i % 2 ? "#C68F58" : "#B9834F"); px(g, 68, 76, 16, 30, "#8B5CF6"); px(g, 68, 86, 16, 4, "#E9DDFF"); for (let i = 0; i < j; i++) blot(g, 96 + i * 17, 44 + (i % 2) * 14, i % 2 ? "#E8489B" : "#F7C531");
+        man(g, 38, Y - (ok > 0 && ok < 0.3 ? 4 : 0), c, 1); man(g, 130, Y, "#14C2A8", -1);
+        if (ok < 0) { px(g, 29, Y - 27, 19, 1, "#BFEFFF"); px(g, 29, Y - 27, 1, 28, "#BFEFFF"); px(g, 47, Y - 27, 1, 28, "#BFEFFF"); px(g, 29, Y, 19, 1, "#BFEFFF"); }
+        else if (ok > 0.25 && k < 1) px(g, 50 + 76 * k, Y - 10 - sin(k * PI) * 9, 4, 4, c); else if (k >= 1) { blot(g, 130, Y - 12, c); sparks(g, 130, Y - 12, ok - 0.7, c, 14, 24); }
+        px(g, 6, 5, 92, 32, "#071536"); big(g, s.q, 10, 9, s.q.length > 7 ? 1 : 2, WHITE); if (ok > -0.4) big(g, s.pre + s.a, 10, 25, 1, MINT); if (ok > 0.85) big(g, "SPLAT!", 104, 12, 1, MINT, 0, 2);
+    }, LEN * 4, 2.4);
+}
 /* ---------- Set the Play (Dec 24): do the move to the spot, and send the runner there ---------- */
 function field(c) {
     const LEN = 3.4, S = ASKED.field, OX = 104, OY = 64, Q = 12, at = ([x, y]) => [OX + x * Q, OY - y * Q], runner = (g, [x, y], k, up) => { px(g, x - 3, y - 9 - up, 6, 5, "#C98D62"); px(g, x - 4, y - 5 - up, 8, 6, k); px(g, x - 3, y + 1 - up, 2, 3, "#fff"); px(g, x + 1, y + 1 - up, 2, 3, "#fff"); };
@@ -340,7 +362,7 @@ function coach(c) {
         const m = P(35, 111, 47, R); for (let i = 0; i < 9; i++) px(g, 35 + (m[0] - 35) * (i / 9), 111 + (m[1] - 111) * (i / 9), 1, 1, "#0B1C44"); px(g, m[0] - 1, m[1] - 1, 4, 4, "#E2584C"); big(g, "1 IN=" + s.s + " FT", 80, 5, 1, CLOUD, 0.5, 1); if (v > 0.5) big(g, s.q + " IN", 35, 24, 1, flat("#FF9F94"), 0.5, 1); if (v > 1.1) big(g, s.a + " FT", 116, 24, 1, got ? MINT : LEMON, 0.5, 1); const at = P(116, 112, 66, R * go + 0.08 * (1 - go)); kid(g, at[0], at[1], go > 0 && go < 1 ? floor(v * 9) : 0); const b = c01((v - 2.2) / 0.7); if (v > 2.2) { const q = P(116, 112, 66, R * b); px(g, q[0] - 1, q[1] - 6 - sin(b * PI) * 26, 4, 4, "#FFFFFF"); } if (got) sparks(g, e[0], e[1] - 8, v - 2.9, AMBER, 12, 20);
     }, LEN * 4, 3.1);
 }
-export const SHOWS = { ...MAKERS, kick, hoops, bounce, coach, fast, keeper, hoop, field, pace, key, serve, stripe, climb, signal, slip, mast, glass, stead, cove };
+export const SHOWS = { ...MAKERS, paint, kick, hoops, bounce, coach, fast, keeper, hoop, field, pace, key, serve, stripe, climb, signal, slip, mast, glass, stead, cove };
 
 /** A game's lit sign, painted w by h at 0, 0: here and on its stand in Harbor Park (js/parkLand.js). */
 export const signOn = (g, w, h, id) => A.sign(g, w, h, { id, t: NAMES[id], c: CABS[id][0], room: ROOM[id] });

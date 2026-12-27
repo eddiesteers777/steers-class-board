@@ -56,6 +56,12 @@ export const SOLO = {
         now: (S) => ({ v: S.sc, h: S.lb, l: Math.min(99, S.wv), b: CV ? CV.writeCove(S) : "" }), row: (p) => [p.no, p.nm, p.lk, p.v, p.l, p.h, p.en, p.b || ""],
         fresh: (R, nq, seed, race, way, o) => R.fresh(nq, seed, { neg: !youngOnly(o), big: race ? 2 : 0, own: true, secs: race ? 300 : 0 }),   // a class still in grade 5 or below gets no numbers below zero
     },
+    /* Paint Pier (Dec 27 2026): first-person paintball, aim and movement decide it; a right answer brings a frozen player back and fills the tank (js/paintCore.js). */
+    paint: {
+        t: "Paint Pier", tag: "What you're learning", c: "#FF8A2A", d: "Paintball on the pier. Aim, move and reload well. Right answers get you back in and fill your tank.", race: "Four minutes of paintball. The most points wins.", secs: 240, unit: (n) => n0(n) + " points",
+        load: () => Promise.all([import("./paintCore.js?v=1"), import("./paintPlay.js?v=1")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPaint(U, m) })),
+        now: (S) => ({ v: S.sc, h: S.tg, l: 0 }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    },
     /* The sports park's games (Dec 24): js/parkMap.js PLAY has where each one's stand is in the town. */
     hoop: park("hoop", { t: "Shot Range", c: "#FF9F4A", d: "Work out how far the shot is. The ball flies exactly as far as you say.", only: ["8.27", "8.28"] }),
     field: park("field", { t: "Set the Play", c: "#46D08A", d: "Slide, flip, turn and grow the play. Send each runner to the right spot.", only: ["8.23", "8.22"] }),
