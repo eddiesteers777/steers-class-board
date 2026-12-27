@@ -4,7 +4,7 @@
    (js/fairPlaces.js) and its 3D (js/fair3d.js, loaded only then).
    makeFair(o) -> as js/areaPage.js makeArea says.
 ========================================== */
-import { makeArea } from "./areaPage.js?v=2";
+import { makeArea } from "./areaPage.js?v=3";
 import { PLACES, GROUPS } from "./fairPlaces.js?v=3";
 import * as P2 from "./fairPlan.js?v=1";
 const NS = "http://www.w3.org/2000/svg", TAU = Math.PI * 2;

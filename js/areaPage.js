@@ -143,7 +143,7 @@ export function makeArea(land, o) {
             on: { spot(s) { spot = s; if (s && s.id === target && /^Walking to /.test(toast.textContent)) show(toast, false); tidy(); }, use, landed, moved() { if (shown) here(); if (P && !P.going) { if (spot) target = ""; tidy(); } }, gone(why) { P = null; if (going()) stopped(m, why); } } }); }
         catch (e) { never(late); if (!going()) return; console.warn("The 3D of " + the + " didn't open:", e); riding = ""; if (e && e.message === "lost" && fails++ < 1) { later(() => start(m), 400); return; } plain("The 3D didn't open on this computer" + LIST); return; }
         if (!going()) { got.stop(); return; } P = got; ashoreNow(); window.__fw = o.sample ? { P } : undefined; wait.hidden = true; root.classList.add("ready"); if (riding && !P.riding) riding = ""; tidy();
-        if (riding) { bSkip.focus({ preventScroll: true }); say("You're on the zip line, coming in to the fair. Skip the ride is a button here."); return; } const from = o.at && land.places.find((p) => p.id === o.at); if (!from) howTo(); rest(); if (o.note) flash(o.note); say(from ? "You're back at " + from.t + "." + (o.note ? " " + o.note : "") : land.hello);
+        if (riding) { bSkip.focus({ preventScroll: true }); say("You're on the zip line, coming in to the fair. Skip the ride is a button here."); return; } const from = o.at && land.places.find((p) => p.id === o.at); if (!from) howTo(); rest(); if (o.note) flash(o.note); say(from ? (o.note ? "You're back at " : "You're at ") + from.t + "." + (o.note ? " " + o.note : "") : land.hello);
     }
     /** The 3D stopped by itself. */
     function stopped(m, why) {
