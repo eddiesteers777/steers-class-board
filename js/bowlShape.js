@@ -8,7 +8,7 @@
      masts           [x, z, the way its lamps look] of the four floodlights, on the stadium's own map
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { BOWL } from "./parkMap.js?v=15";
+import { BOWL } from "./parkMap.js?v=16";
 const { TAU, clamp, unit } = G, { high } = BOWL;
 
 /* ---------- round the oval ---------- */

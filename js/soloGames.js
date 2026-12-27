@@ -78,6 +78,12 @@ export const SOLO = {
         load: () => Promise.all([import("./kickRules.js?v=2"), import("./kickPlay.js?v=6")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
+    /* Harbor Gridiron (Dec 27 2026): football in Riptide Stadium, on its own island straight behind the park (js/parkMap.js RIDGE). Any class can play it, whatever its standards: js/snapPlay.js. It closes with the park. */
+    snap: {
+        park: true, t: "Harbor Gridiron", tag: "What you're learning", c: "#3E7BC8", d: "Cross the bridge to the stadium and play football. Right answers win you a big return.", race: "Four minutes on the field. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
+        load: () => Promise.all([import("./snapRules.js?v=1"), import("./snapPlay.js?v=1")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountSnap(U, m) })),
+        now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    },
     /* Kart Country (Dec 26 2026, QUEUE 406): the question in an item box of a race (js/kartAsk.js). within: it is played somewhere else and only borrows this page's questions, so it has no machine, no room and no card of its own. */
     kart: {
         within: true, t: "Kart Country", tag: "What you're learning", c: "#E2584C", d: "Right answers open item boxes in a race.", race: "", secs: 0, unit: () => "", art: [],
@@ -116,7 +122,7 @@ function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
     return Object.assign({
         park: true, tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
-        load: () => Promise.all([import("./parkMath.js?v=15"), import("./parkPlay.js?v=25")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        load: () => Promise.all([import("./parkMath.js?v=15"), import("./parkPlay.js?v=26")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
         /** What this class can play: one line of questions for each kind of problem, or null. */
         built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
         fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },

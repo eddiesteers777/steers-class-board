@@ -17,7 +17,7 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, bag, made } from "./coastSkin.js?v=10";
 import { kit, pic, piling, bulbs, worn, dice, WHITE, NAVY, BRASS, WARM, CREAM, CEDAR, IRON } from "./townKit.js?v=9";
-import { DECK, STEPS, EASEL } from "./townMap.js?v=19";
+import { DECK, STEPS, EASEL } from "./townMap.js?v=20";
 import { art, leaf, HOLE } from "./townPaintArt.js?v=1";
 export { art };
 const { rgb, light, mul, tint, turned, WORLD, TAU, mixN, lerp, clamp } = G;
