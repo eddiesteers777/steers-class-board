@@ -15,8 +15,9 @@ export const ROOM = { eye: [30, 124, 470], look: [0, 100, -40], fov: (2 * Math.a
 export const SHEET = { w: 264, h: 200 };
 /** Where the kart is in the picture (its middle), and how much of it wants to be seen round it, in the picture's own units. */
 const KART = (() => { const [ex, ey, ez] = ROOM.eye, [lx, ly, lz] = ROOM.look, n = Math.hypot(lx - ex, ly - ey, lz - ez), f = [(lx - ex) / n, (ly - ey) / n, (lz - ez) / n], r0 = Math.hypot(f[0], f[2]), r = [-f[2] / r0, 0, f[0] / r0], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], p = [-ex, PLATE + 44 - ey, -ez], dot = (a) => a[0] * p[0] + a[1] * p[1] + a[2] * p[2]; return { x: L + (F * dot(r)) / dot(f), y: U - (F * dot(u)) / dot(f) }; })();
+ROOM.at = KART.x;
 export function fitRoom(W, H, free, zoom = 1) {
-    const w = L + R, h = U + D, low = free.h < H - 1 ? Math.min(H, free.h + 44) : H, s0 = Math.max(W / w, (low / h) * 0.72), s = Math.max(s0, Math.min(free.w / 545, free.h / 420)) * zoom, cx = free.x + free.w / 2, cy = free.y + free.h * 0.57, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const w = L + R, h = U + D, low = free.h < H - 1 ? Math.min(H, free.h + 44) : H, cx = free.x + free.w / 2, s0 = Math.max(W / w, (low / h) * 0.72, Math.min((W - cx) / (w - KART.x), free.w / 400)), s = Math.max(s0, Math.min(free.w / 545, free.h / 420)) * zoom, cy = free.y + free.h * 0.57, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     return { s, x: clamp(cx - KART.x * s, Math.min(0, W - w * s), 0), y: clamp(cy - KART.y * s, Math.min(0, low - h * s), 0), w: w * s, h: h * s };
 }
 export function makeRoom(T, box) {
