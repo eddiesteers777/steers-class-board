@@ -78,6 +78,10 @@ export function lines(g, list) {
 export function volley(o, r = 12) { const F = turned(WORLD, [24, 30, 10]), l = [ell(o, [r, r, r], rgb("#F7F3E4"), { nu: 24, nv: 16 })]; for (const [H, c] of [[F, GOLD], [turned(F, [90, 0, 0]), NV], [turned(F, [0, 0, 90]), GOLD]]) for (const s of [0.34, -0.34]) l.push(ring(G.at(o, H, 0, s * r, 0), H, r * Math.sqrt(1 - 0.34 ** 2) * 0.985, r * 0.055, c, { nu: 5, nv: 30 })); return l; }
 export function ball(g, r = 11, c = "") {
     if (g === "bounce") return [ell([0, 0, 0], [r, r, r], rgb(c || "#D8E84A"), { nu: 22, nv: 16 }), ring([0, 0, 0], turned(WORLD, [40, 20, 30]), r * 0.99, r * 0.06, LINE, { nu: 4, nv: 26 })];
+    if (g === "snap") {   // a football lying along x, half as long as r says: leather, two cream stripes, laces on top (Dec 27; the football stadium's big ones are this too, js/ridgeHouse.js)
+        const F = [[0, -1, 0], [1, 0, 0], [0, 0, 1]], LEATHER = rgb("#8A4526"), CR = rgb("#F7F0DC"), w = (t) => r * 0.6 * Math.pow(Math.max(0, 1 - t * t), 0.72), part = (t0, t1, n, c) => lathe([0, 0, 0], Array.from({ length: n + 1 }, (_, i) => { const t = t0 + ((t1 - t0) * i) / n; return [w(t), t * r]; }), c, { nu: 16, F }), f = flat();
+        f.beam([0, r * 0.605, 0], WORLD, [r * 0.3, r * 0.02, r * 0.028], CR, 0); for (let i = 0; i < 5; i++) f.beam([(i - 2) * r * 0.13, r * 0.6, 0], WORLD, [r * 0.024, r * 0.035, r * 0.1], CR, 0); return [part(-1, -0.62, 4, LEATHER), part(-0.62, -0.5, 1, CR), part(-0.5, 0.5, 5, LEATHER), part(0.5, 0.62, 1, CR), part(0.62, 1, 4, LEATHER), f.done()];
+    }
     if (g === "coach") { const l = [ell([0, 0, 0], [r, r, r], rgb("#F7F5EF"), { nu: 22, nv: 16 })], F = turned(WORLD, [20, 34, 12]); for (const s of [0.5, -0.5]) l.push(ring(G.at([0, 0, 0], F, 0, s * r, 0), F, r * Math.sqrt(1 - 0.25) * 0.99, r * 0.055, rgb("#C8372D"), { nu: 4, nv: 26 })); return l; }
     if (g === "pace") return [ell([0, 0, 0], [17, 8, 17], rgb("#FFE27A"), { nu: 18, nv: 10 })];   // the light
     if (g === "serve") return volley([0, 0, 0], r * 1.06);

@@ -78,6 +78,12 @@ export const SOLO = {
         load: () => Promise.all([import("./kickRules.js?v=2"), import("./kickPlay.js?v=6")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
+    /* Harbor Gridiron (Dec 27 2026): football in Riptide Stadium, on its own island straight behind the park (js/parkMap.js RIDGE). Any class can play it, whatever its standards: js/snapPlay.js. It closes with the park. */
+    snap: {
+        park: true, t: "Harbor Gridiron", tag: "What you're learning", c: "#3E7BC8", d: "Cross the bridge to the stadium and play football. Right answers win you a big return.", race: "Four minutes on the field. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
+        load: () => Promise.all([import("./snapRules.js?v=1"), import("./snapPlay.js?v=1")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountSnap(U, m) })),
+        now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
+    },
     /* Kart Country (Dec 26 2026, QUEUE 406): the question in an item box of a race (js/kartAsk.js). within: it is played somewhere else and only borrows this page's questions, so it has no machine, no room and no card of its own. */
     kart: {
         within: true, t: "Kart Country", tag: "What you're learning", c: "#E2584C", d: "Right answers open item boxes in a race.", race: "", secs: 0, unit: () => "", art: [],
