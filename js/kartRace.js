@@ -20,6 +20,8 @@ import { makeTape, readTape } from "./kartGhost.js?v=3";
 import { makeItems } from "./kartItems.js?v=2";
 export const MEDALS = { harbor: [74.5, 84, 110], pine: [78, 89.5, 130], kettle: [84, 95.5, 132] };
 export const CUT = 900, LEAD = 3.6;
+/** Seconds off the road, or going the wrong way, before the student is picked up and set back on it (the karts everybody knows do the same). R does it at once. */
+export const PICK = { off: 4, wrong: 6 };
 const NAMES = ["gold", "silver", "bronze"], MARK = 400, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 /** The words for a time: 1:17.0 */
 /** A gap in seconds, never "0.0". */
@@ -31,7 +33,7 @@ export function makeRace(o) {
     const { world, me } = o, road = world.roads[o.road] || world.roads.harbor, laps = o.laps || 3, trial = o.kind === "trial", level = clamp(o.level | 0, 0, 2), rnd = o.rnd || (() => 0.5), best = o.best || {}, len = road.len, whole = len * laps, line = lineOf(world, road);
     const riders = [me, ...(trial ? [] : o.rivals || [])], ev = [], tape = trial ? makeTape() : null, old = trial ? readTape(o.ghost) : null, ghost = old ? { x: 0, y: 0, z: 0, yaw: 0, on: false } : null, N = riders.length;
     /** One of the karts in the race. total: how far it has come by the road; s: the last place on the road that counts; out: how far it has driven since it left the road. */
-    const cars = riders.map((rider) => { const skill = rider.me ? 0.75 : skillOf(level, rider.how, rnd, road.id); return { rider, k: rider.k, T: newTrack(road), me: !!rider.me, total: 0, s: 0, out: 0, off: false, missed: 0, fell: 0, under: 0, lap: 0, since: 0, laps: [], done: 0, wrong: 0, right: 0, wait: 0, lead: 0, marks: new Float32Array(Math.ceil(whole / MARK) + 3), mark: 0, driver: newDriver({ world, road, rider, skill, how: rider.how, rnd, line }) }; });
+    const cars = riders.map((rider) => { const skill = rider.me ? 0.75 : skillOf(level, rider.how, rnd, road.id); return { rider, k: rider.k, T: newTrack(road), me: !!rider.me, total: 0, s: 0, out: 0, off: false, missed: 0, fell: 0, under: 0, lap: 0, since: 0, laps: [], done: 0, wrong: 0, right: 0, stray: 0, wait: 0, lead: 0, marks: new Float32Array(Math.ceil(whole / MARK) + 3), mark: 0, driver: newDriver({ world, road, rider, skill, how: rider.how, rnd, line }) }; });
     const mine = cars[0], rank = cars.slice(), slots = [], items = !trial && o.boxes ? makeItems({ road, laps, level, cars, rnd, ev, how: o.boxes, pilot: (dt) => mine.driver.think(dt, mine, cars, true) }) : null;
     { const mid = Math.floor(N / 2), others = cars.slice(1); for (let i = 0; i < N; i++) slots.push(i === mid ? mine : others.shift()); }   // the student in the middle of the grid
     let phase = "grid", clockT = -LEAD, said = 4, pressed = 0, wasGas = true, wasDrift = true, started = false, keyDown = false, final = false, result = null, far = 0, air = 0, seek = 0, delta = null, packT = 0;
@@ -42,16 +44,16 @@ export function makeRace(o) {
         phase = "grid"; clockT = -LEAD; said = 4; pressed = 0; wasGas = wasDrift = true; started = keyDown = false; final = false; result = null; far = air = 0; seek = 0; delta = null; ev.length = 0; mode.shot = "grid"; if (tape) tape.clear(); if (items) items.clear(); h.count = 3;
         slots.forEach((c, i) => {
             const s = road.wrap(-(190 + i * 155)), a = N > 1 ? (i % 2 ? -125 : 125) : 0, p = road.place(s, a), d = road.dir(s), k = c.k, evs = k.ev; Object.assign(k, newKart({ x: p[0], y: p[1], z: p[2], yaw: Math.atan2(d[0], d[1]), feel: k.feel }), { ev: evs }); evs.length = 0; setTrack(c.T, s); follow(c.T, k.x, k.z);
-            Object.assign(c, { s: c.T.s, total: road.gap(0, c.T.s), out: 0, off: false, missed: 0, fell: 0, under: 0, lap: 0, since: 0, done: 0, wrong: 0, right: 0, lead: 0, mark: 0, gx: k.x, gz: k.z, gyaw: k.yaw, start: 0 }); c.laps.length = 0; c.driver.reset(); c.driver.help = 1;
+            Object.assign(c, { s: c.T.s, total: road.gap(0, c.T.s), out: 0, off: false, missed: 0, fell: 0, under: 0, lap: 0, since: 0, done: 0, wrong: 0, right: 0, stray: 0, lead: 0, mark: 0, gx: k.x, gz: k.z, gyaw: k.yaw, start: 0 }); c.laps.length = 0; c.driver.reset(); c.driver.help = 1;
             // how well the computer's drivers get away
             const x = c.driver.skill; c.wait = 0.02 + (1 - x) * (0.12 + 0.3 * rnd()); c.start = rnd() < x * 0.9 - 0.1 ? (rnd() < x * 0.6 ? 2 : 1) : 0;
         });
         rank.length = 0; rank.push(...slots);
     }
-    const jumpAt = road.gaps.length ? road.gaps[0] : null, RUN = 1000;
+    let strayed = 0; const jumpAt = road.gaps.length ? road.gaps[0] : null, RUN = 1000;
     /** Back on the road at the last place that counted, rolling; at the leap: a little before it and fast enough that holding the gas carries them over. */
     function back(c) {
-        let s = c.s, v = 11 * U; if (jumpAt && road.within([[road.wrap(jumpAt[0] - RUN), jumpAt[1]]], s)) { s = road.wrap(jumpAt[0] - RUN); v = 24.5 * U; } c.total += road.gap(c.s, s); c.s = s; c.k.ev.length = 0; rescue(c.k, world, road, s); c.k.v = v; setTrack(c.T, s); c.out = 0; c.missed = c.fell = c.under = 0; c.off = false; c.driver.reset(); if (c.me && !final) delta = null;
+        let s = c.s, v = 11 * U; if (jumpAt && road.within([[road.wrap(jumpAt[0] - RUN), jumpAt[1]]], s)) { s = road.wrap(jumpAt[0] - RUN); v = 24.5 * U; } c.total += road.gap(c.s, s); c.s = s; c.k.ev.length = 0; rescue(c.k, world, road, s); c.k.v = v; setTrack(c.T, s); c.out = 0; c.missed = c.fell = c.under = c.stray = c.wrong = 0; c.off = false; c.driver.reset(); if (c.me && !final) delta = null;
     }
     /** How far has it come? */
     function along(c, dt) {
@@ -120,6 +122,8 @@ export function makeRace(o) {
             if (N > 1) { places(dt); packT -= dt; if (packT <= 0) { packT = 0.2; for (let i = 1; i < N; i++) { const c = cars[i]; c.driver.help += clamp((phase === "go" ? pack((c.total - mine.total) / TUNE.top, clockT, mine.total / whole, level) : 1) - c.driver.help, -0.004, 0.004); } } }
             if (phase === "go") {
                 const k = me.k, T = mine.T, way = Math.sin(k.dir) * road.TX[T.i] + Math.cos(k.dir) * road.TZ[T.i]; if (k.up && k.v > 2.5 * U && way < -0.25) { mine.wrong += dt; mine.right = 0; } else if (way > 0 && k.v > U) { mine.right += dt; if (mine.right > 0.25) mine.wrong = 0; } if (mine.wrong > 1.2 !== h.wrong) { h.wrong = !h.wrong; ev.push({ t: "wrong", on: h.wrong }); }
+                // a new driver out on the grass, or going the wrong way, is picked up and set back where they left the road: soon, unless they are on their way back by themselves
+                if (mine.off) mine.stray += dt * (Math.abs(T.a) < strayed - 0.5 ? 0.45 : 1); else if (k.up && k.road === road) mine.stray = 0; strayed = Math.abs(T.a); if (mine.stray > PICK.off || mine.wrong > PICK.wrong) { back(mine); h.wrong = false; ev.push({ t: "back" }); }
                 if (tape) tape.add(k); if (ghost) { old.at(clockT - dt, ghost); if (gate && mine.total > 0) { const u = mine.total / MARK; while (seek < gate.length - 2 && seek < Math.floor(u)) seek++; const a = gate[seek], b = gate[seek + 1]; delta = b < 1e8 && u >= seek ? clockT - (a + (b - a) * Math.min(1, u - seek)) : null; } }
             } else if (ghost) ghost.on = false;
         },

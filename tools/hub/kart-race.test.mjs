@@ -39,6 +39,11 @@ test("a lap has to be driven: a small cut counts, a big one is told and set back
     was = c.total; put(c.T.s + 9000); g.run(1, { gas: 1 }); assert.equal(g.got("miss")[0].what, "road"); assert.ok(Math.abs(c.total - was) < 60); g.run(4, { gas: 1 }); assert.equal(c.missed, 0); assert.ok(c.total < was + 6000 && c.total > was - 200); assert.ok(Math.abs(r.gap(c.T.s, r.wrap(c.total))) < 80); assert.equal(g.mode.hud().lap, 1);
     put(20000, 5000); was = c.total; g.mode.put(); g.run(0.5, { gas: 1 }); assert.ok(c.total > was && c.total < was + 900, "R puts the kart back where the road was left");
 });
+test("off the road for a few seconds, or a while the wrong way: picked up, set back where they left it, rolling and facing on", () => {
+    for (const how of ["off", "wrong"]) { const g = grid({ road: "harbor", level: 0 }); g.run(5, { gas: 1 }); const c = g.mode.cars[0], r = ROADS.harbor, s = c.s, p = r.place(s, how === "off" ? r.half + 900 : 0), d = r.dir(s), yaw = Math.atan2(d[0], d[1]) + (how === "off" ? 1.57 : Math.PI), was = c.total;
+        Object.assign(c.k, { x: p[0], y: p[1] + 20, z: p[2], yaw, dir: yaw, v: how === "off" ? 0 : 900, first: true }); let t = 0, got = 0; for (; t < 9 && !got; t += 0.1) { if (how === "wrong") { const e = r.dir(c.T.s), w = Math.atan2(e[0], e[1]) + Math.PI; Object.assign(c.k, { yaw: w, dir: w, v: 900 }); } g.run(0.1, { gas: how === "off" ? 0 : 1 }); got = g.got("back").length; }
+        assert.ok(got, how); assert.ok(t > 3 && t < 7.5, how + " after " + t); const q = c.k, f = r.dir(c.T.s); assert.ok(Math.abs(c.T.a) < 120 && Math.sin(q.yaw) * f[0] + Math.cos(q.yaw) * f[1] > 0.9 && q.v > 300, how); assert.ok(c.total < was + 200, how + " gains nothing"); assert.equal(g.mode.hud().wrong, false); }
+});
 test("the wrong way is told after a moment, and taken back", () => {
     const g = grid({ kind: "trial" }); g.run(6, { gas: 1 }); g.k.yaw = g.k.dir = wrap(g.k.yaw + Math.PI); g.run(1, { gas: 1 }); assert.equal(g.got("wrong").length, 0); g.run(0.6, { gas: 1 }); assert.equal(g.got("wrong")[0].on, true); assert.equal(g.mode.hud().wrong, true); g.k.yaw = g.k.dir = wrap(g.k.yaw + Math.PI); g.run(1, { gas: 1 }); assert.equal(g.got("wrong")[1].on, false); assert.equal(g.mode.hud().wrong, false);
 });
