@@ -3,7 +3,7 @@
      the canvas      on the easel: the view from that very spot, about two thirds done. SEEN is that view as a painter squints at it, 48 by 35 patches in 48 mixed colors (from art/harbor/paintview.webp), and every
                      stroke takes its color from the patch it lands on: a warm thin wash first, then broad strokes, then smaller ones, then thick light. Each layer stops sooner than the one under it, so toward
                      the right and the bottom corner the paint runs dry over the pencil drawing on bare primed canvas.
-     the sign        a painter's palette with the place's name brushed on it. leaf() is its outline, shared with the shape it is laid on.
+     the sign        the place's name on a slim navy board. leaf() is the outline of a painter's palette, for the one on the cart.
      eight little ones   each in a way of drawing the studio has: watercolor, dots, ink, cut paper, neon, crayon, chalk, tiles.
    art(names, k) -> uv     puts them on a js/hallKit.js sheet of 1024 (k 1) or 512 (k 0.5). A big picture is painted in several goes, so a slow device never stops for long.
 ========================================== */
@@ -73,24 +73,15 @@ function lights(g, w, h) {
     for (const [u, v, c] of [[0.955, 0.63, "#1F7C84"], [0.975, 0.66, "#F6B27C"], [0.95, 0.69, "#E9A9B4"], [0.972, 0.72, "#7F78B4"]]) put(u, v, -0.1, 30, 13, c, { dry: 0.2, bend: 0.1 });   // colors tried out at the side
 }
 
-/* ---------- the sign ---------- */
+/* ---------- the sign, and the outline of a palette ---------- */
 /** The outline of a painter's palette, its middle at 0, 0, -1 to 1 each way: n points round it; and HOLE, where a thumb goes [x, y, how wide, how high]. y is up. */
 export const leaf = (n) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, bite = Math.exp(-Math.pow((((a - 5.18 + 3 * Math.PI) % TAU) - Math.PI) / 0.24, 2)), r = 0.96 + 0.045 * Math.cos(2 * a - 0.9) - 0.26 * bite; return [Math.cos(a) * Math.min(1, r), Math.sin(a) * Math.min(1, r)]; });
 export const HOLE = [0.68, -0.44, 0.08, 0.16];
-const GOBS = ["#E2584C", "#FF9A4A", "#F2B33D", "#3DB277", "#1FA0A6", "#4C8FE0", "#8F74E0", "#FF7FA8"];
-function gob(g, x, y, r, c, seed) { const rnd = dice(seed), pts = Array.from({ length: 11 }, (_, i) => { const a = (i / 11) * TAU, k = r * (0.82 + 0.34 * rnd()); return [x + k * 1.12 * Math.cos(a), y + k * Math.sin(a)]; }), way = (dx, dy, k) => { g.beginPath(); pts.forEach((p, i) => { const q = pts[(i + 1) % 11], P = (v) => [x + (v[0] - x) * k + dx, y + (v[1] - y) * k + dy], a = P(p), b = P(q), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (i) g.quadraticCurveTo(...a, ...m); else g.moveTo(...m); }); const a = [x + (pts[0][0] - x) * k + dx, y + (pts[0][1] - y) * k + dy], b = [x + (pts[1][0] - x) * k + dx, y + (pts[1][1] - y) * k + dy]; g.quadraticCurveTo(...a, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); g.fill(); };
-    g.fillStyle = "rgba(70,38,16,.35)"; way(r * 0.1, r * 0.16, 1.03); g.fillStyle = css(mix(hex(c), [20, 10, 50], 0.28)); way(0, r * 0.05, 1); g.fillStyle = c; way(-r * 0.04, -r * 0.05, 0.9); g.strokeStyle = css(mix(hex(c), [255, 255, 255], 0.65), 0.9); g.lineWidth = r * 0.13; g.lineCap = "round"; g.beginPath(); g.arc(x - r * 0.05, y - r * 0.02, r * 0.52, Math.PI * 1.02, Math.PI * 1.55); g.stroke(); }
+/** The place's name, small: cream letters with air between them on a dark navy board, inside one thin brass line. */
 function sign(g, w, h) {
-    const rnd = dice(77), q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#F3D9AC"); q.addColorStop(1, "#DDB47C"); g.fillStyle = q; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) { const y = rnd() * h, b = (rnd() - 0.5) * h * 0.1; g.strokeStyle = rnd() > 0.5 ? "rgba(150,92,42,.13)" : "rgba(255,246,222,.22)"; g.lineWidth = 0.6 + rnd() * h * 0.012; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + b, w * 0.6, y - b, w, y + b * 0.5); g.stroke(); }
-    const at = (x, y) => [((x + 1) / 2) * w, ((1 - y) / 2) * h]; g.strokeStyle = "rgba(120,70,28,.6)"; g.lineWidth = h * 0.035; g.beginPath(); leaf(60).forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](...at(x, y))); g.closePath(); g.stroke(); g.lineWidth = h * 0.03; g.beginPath(); g.ellipse(...at(HOLE[0], HOLE[1]), (HOLE[2] * w) / 2, (HOLE[3] * h) / 2, 0, 0, TAU); g.stroke();
-    GOBS.forEach((c, i) => { const a = mixA(2.7, 0.44, i / 7); gob(g, ...at(0.8 * Math.cos(a), 0.86 * Math.sin(a) - 0.12), h * (0.082 + 0.014 * ((i * 5) % 3)), c, 9 + i); });
-    // the name, in navy with a full brush: letters first, then the bristles' marks inside them
-    const t = document.createElement("canvas"); t.width = Math.ceil(w); t.height = Math.ceil(h); const b = t.getContext("2d"); let z = h * 0.4; b.textAlign = "center"; b.textBaseline = "alphabetic"; do { b.font = `800 ${z}px ${FT}`; z -= 1; } while (b.measureText("Art Studio").width > w * 0.7); b.lineJoin = "round"; b.fillStyle = b.strokeStyle = "#12295F"; b.lineWidth = h * 0.014; b.translate(w * 0.455, h * 0.625); b.rotate(-0.02); b.strokeText("Art Studio", 0, 0); b.fillText("Art Studio", 0, 0); b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = "source-atop";
-    for (let i = 0; i < 260; i++) { const x = rnd() * w, y = h * (0.25 + rnd() * 0.5), l = h * (0.06 + rnd() * 0.16); b.strokeStyle = rnd() > 0.45 ? "rgba(92,134,214,.3)" : "rgba(4,10,40,.3)"; b.lineWidth = 0.6 + rnd() * h * 0.012; b.beginPath(); b.moveTo(x, y); b.lineTo(x + l * 0.35, y - l); b.stroke(); }
-    g.globalAlpha = 0.28; g.filter = "none"; g.drawImage(t, h * 0.012, h * 0.018); g.globalAlpha = 1; g.drawImage(t, 0, 0);
-    // one long pull of a loaded brush under it, changing color as it goes
-    for (let i = 0; i < 9; i++) { const y = h * (0.72 + 0.0075 * i), x0 = w * (0.13 + 0.012 * rnd()), x1 = w * (0.64 + 0.05 * rnd()), k = g.createLinearGradient(x0, 0, x1, 0); ["#E2584C", "#F2B33D", "#1FA0A6", "#8F74E0"].forEach((c, j) => k.addColorStop(j / 3, c)); g.strokeStyle = k; g.globalAlpha = 0.75 + 0.25 * rnd(); g.lineWidth = h * 0.0095; g.beginPath(); g.moveTo(x0, y + h * 0.02); g.bezierCurveTo(w * 0.3, y - h * 0.035, w * 0.5, y + h * 0.05, x1, y - h * 0.01); g.stroke(); } g.globalAlpha = 1;
+    const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#152C57"); q.addColorStop(1, "#0C1D40"); g.fillStyle = q; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(217,178,104,.8)"; g.lineWidth = Math.max(1, h * 0.022); g.strokeRect(h * 0.12, h * 0.12, w - h * 0.24, h - h * 0.24);
+    const z = h * 0.44, gap = z * 0.13; g.fillStyle = "#F3E8CF"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${z}px ${FT}`; g.letterSpacing = gap + "px"; g.fillText("Art Studio", w / 2 + gap / 2, h * 0.53); g.letterSpacing = "0px";
 }
 const mixA = (a, b, t) => a + (b - a) * t;
 
@@ -119,5 +110,5 @@ const LITTLES = Object.keys(LITTLE);
 
 export function art(names, k = 1) {
     const uv = { "p-canvas": names.put(800 * k, 590 * k, drawing) }; for (const f of [layer(3, 520, 88, 42, 0, { alpha: 0.86, vary: 15 }), layer(11, 390, 48, 21, 0.3, { thick: 0.16 }), layer(12, 390, 48, 21, 0.3, { thick: 0.16 }), ...[19, 20, 21, 22].map((q) => layer(q, 290, 25, 10, 0.55, { thick: 0.3 })), glints, lights]) names.again(uv["p-canvas"], f);   // one layer over the other: again() is the same place on the sheet, painted when its turn comes
-    uv["p-sign"] = names.put(488 * k, 244 * k, sign); LITTLES.forEach((id) => { uv["p-" + id] = names.put(156 * k, 116 * k, LITTLE[id]); }); return uv;
+    uv["p-sign"] = names.put(480 * k, 90 * k, sign); LITTLES.forEach((id) => { uv["p-" + id] = names.put(156 * k, 116 * k, LITTLE[id]); }); return uv;
 }
