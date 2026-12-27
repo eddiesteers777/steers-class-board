@@ -115,8 +115,12 @@
 .art-root .art-ask{max-width:360px;display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:14px;background:var(--art-deep);border:1px solid var(--art-line);font-size:16px}
 .art-root .art-askrow{display:flex;justify-content:flex-end;gap:8px}
 .art-root .art-bottom{display:none}
-.art-root.art-full{grid-template-columns:0 minmax(0,1fr) 0}
-.art-root.art-full .art-rail,.art-root.art-full .art-dock{visibility:hidden;padding:0;border:0;overflow:hidden}
+.art-root .art-card.art-float{display:none;flex-direction:column;gap:6px;left:8px;top:8px;background:none;border:0;box-shadow:none}
+.art-root .art-float .art-btn{background:var(--art-deep)}
+.art-root.art-full{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.art-root.art-full .art-top,.art-root.art-full .art-rail,.art-root.art-full .art-dock{display:none}
+.art-root.art-full .art-stage{grid-column:1;grid-row:1}
+.art-root.art-full .art-card.art-float{display:flex}
 
 @keyframes art-in{from{opacity:0;transform:translateY(-6px)}}
 .art-root.art-calm *{animation:none!important;transition:none!important}

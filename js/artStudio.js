@@ -489,14 +489,17 @@ export function openArt(host, o = {}) {
     const popper = (name, label, icon, fill) => { const b = btn("art-btn", label, icon, () => pop(name, b, fill)); b.setAttribute("aria-expanded", "false"); b.dataset.pop = name; return b; };
     const helpB = popper("helpers", "Helpers", "helpers", helpersPop), viewB = popper("view", "View", "view", viewPop);
     viewB.hidden = !o.view;
-    const fullB = btn("art-btn art-wide", "Big canvas", "full", () => { root.classList.toggle("art-full"); fullB.setAttribute("aria-pressed", String(root.classList.contains("art-full"))); layout(true); });
-    fullB.setAttribute("aria-pressed", "false");
+    const big = (yes) => { closePop(); root.classList.toggle("art-full", yes); layout(true); };
+    const fullB = btn("art-btn art-wide", "Big canvas", "full", () => big(true));
     top.append(btn("art-btn art-done", "Done", "done", done), undoB, redoB,
         el("div", "art-title", null, el("b", null, { text: "Art Studio" }), el("span", null, { text: o.nm ? o.nm + "'s painting" : "Your painting" })),
         helpB, popper("paper", "Paper", "paper", paperPop), popper("layers", "Layers", "layers", layersPop), viewB, popper("gallery", "Gallery", "gallery", galleryPop),
         btn("art-btn art-wide", "New", "plus", newPicture), btn("art-btn art-go", "Save picture", "save", download), fullB);
     const zoomPct = el("button", "art-pct", { type: "button", title: "Fit the picture", "aria-label": "Fit the picture", text: "100%", onclick: () => layout(true) });
     stage.append(el("div", "art-zoom", null, el("button", null, { type: "button", "aria-label": "Zoom out", text: "−", onclick: () => zoomTo(cam.s / 1.25) }), zoomPct, el("button", null, { type: "button", "aria-label": "Zoom in", text: "+", onclick: () => zoomTo(cam.s * 1.25) })));
+
+    /* big canvas: only the picture, with the few buttons you can't do without down the side */
+    stage.append(el("div", "art-card art-float", null, btn("art-btn", "Show the tools", "brush", () => big(false), "Tools"), btn("art-btn", "Undo", "undo", undo, false), btn("art-btn", "Redo", "redo", redo, false)));
 
     /* phones: the rail and the colors slide up from a bottom bar */
     const closeSheets = () => { const open = rail.classList.contains("art-up") || dock.classList.contains("art-up"); rail.classList.remove("art-up"); dock.classList.remove("art-up"); return open; };
