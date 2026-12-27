@@ -2,7 +2,7 @@
    (css/fair.css). Every name starts with kt-. Three parts: what lies over the picture while they drive, the touch buttons, and the screens. */
 .kt,.kt-page{--deep:#0B2150;--navy:#081B45;--sky:#B9D3EE;--am:#F2B33D;--ink:#F8F6F0;--soft:#C6D6EC;--ivory:#FFF3D8;--line:rgba(185,211,238,.26);--face:linear-gradient(180deg,#17357F,#0E2560);--gold:linear-gradient(180deg,#FFE7B0,#F2B33D 34%,#C27E1C 74%,#7C4A0B);--plate:#0A1B49;--edge:#2D4B92;--glass:rgba(8,22,58,.8);--show:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;--out:cubic-bezier(.2,.8,.2,1);
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:max(18px,env(safe-area-inset-left,0px));--sr:max(18px,env(safe-area-inset-right,0px))}
-.kt{position:fixed;inset:0;z-index:56;color-scheme:dark;background:var(--deep);color:var(--ink);font:500 1rem/1.45 "Instrument Sans",system-ui,sans-serif;overflow:hidden;overflow:clip;overscroll-behavior:none;text-align:left;-webkit-user-select:none;user-select:none}
+.kt{position:fixed;inset:0;z-index:56;color-scheme:dark;background:var(--deep);color:var(--ink);font:500 1rem/1.45 "Instrument Sans",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;text-align:left;-webkit-user-select:none;user-select:none}
 .kt *{box-sizing:border-box;min-width:0}.kt [hidden]{display:none!important}
 .kt :is(h1,h2,h3){font-family:var(--show);margin:0;line-height:1.1;text-wrap:balance;color:inherit}
 .kt :is(p,ul,ol,dl,dd,dt){margin:0;padding:0}.kt :is(ul,ol){list-style:none}.kt :is(i,em){font-style:normal}
