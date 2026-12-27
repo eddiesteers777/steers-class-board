@@ -91,10 +91,10 @@ console.log(tag, "yard lines", JSON.stringify(Object.values(await rt("rooms/" + 
 
 // each sees the other where they are
 const put = (pg, x, z) => pg.evaluate(({ x, z }) => { const b = document.querySelector(".paintg").bench; Object.assign(b.me, { x, z, y: 0, shield: 0 }); }, { x, z });
-await put(kids[0], -10, -14); await put(kids[1], -3, -14);
-await until(() => kids[0].evaluate((u) => { const p = document.querySelector(".paintg").bench.match.players.find((q) => q.id === u); return Math.abs(p.x + 3) < 0.5; }, uids[1]), 30000, "student 1 sees student 2 move");
+await put(kids[0], 16, -18); await put(kids[1], 23, -18);
+await until(() => kids[0].evaluate((u) => { const p = document.querySelector(".paintg").bench.match.players.find((q) => q.id === u); return Math.abs(p.x - 23) < 0.5; }, uids[1]), 30000, "student 1 sees student 2 move");
 // computer players out of the way, then student 1 freezes student 2 by aiming and holding F
-for (const pg of kids) await pg.evaluate(() => { for (const p of document.querySelector(".paintg").bench.match.players) if (p.bot) { Object.assign(p, { x: 20, z: 13 }); p.bot.skill = { ...p.bot.skill, react: 999, turn: 0 }; p.bot.path = []; p.bot.goal = { x: 20, z: 13 }; } });
+for (const pg of kids) await pg.evaluate(() => { for (const p of document.querySelector(".paintg").bench.match.players) if (p.bot) { Object.assign(p, { x: -25, z: 16 }); p.bot.skill = { ...p.bot.skill, react: 999, turn: 0 }; p.bot.path = []; p.bot.goal = { x: -25, z: 16 }; } });
 const enemy = await kids[0].evaluate((u) => { const b = document.querySelector(".paintg").bench, p = b.match.players.find((q) => q.id === u); if (b.match.teams && p.team === b.me.team) return false; const d = Math.hypot(p.x - b.me.x, p.z - b.me.z); b.look(Math.atan2(-(p.x - b.me.x), -(p.z - b.me.z)), Math.atan2(0.8 - 1.36 + 1.6 * (d / 46) ** 2, d)); return true; }, uids[1]);
 assert.ok(enemy || FMT === "teams", "they can hit each other");
 if (enemy) {

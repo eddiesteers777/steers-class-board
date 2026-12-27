@@ -9,6 +9,9 @@
 import * as G from "./shape3d.js?v=2";
 import * as C from "./paintCore.js?v=1";
 import { props, roofs } from "./paintProps.js?v=1";
+import { makeCrowd, jog } from "./crowd3d.js?v=3";
+import { setFrame, bones as kidBones, HR } from "./kid3d.js?v=5";
+import * as Buddy from "./buddy.js?v=2";
 import { skins, join, KINDS } from "./coastSkin.js?v=10";
 
 const rgb = G.rgb, SUN = [0.45, 0.82, 0.36], clamp = G.clamp;
@@ -70,24 +73,24 @@ function dome(T) {
 }
 
 /* ---------- players ---------- */
-function beanParts(T, color) {
-    const main = rgb(color), deep = mixC(main, [0, 0, 0], 0.35), skin = rgb("#FFF1DC"), dark = rgb("#152347"), glass = rgb("#5FD8FF"), gold = rgb("#FFD36B");
-    const body = [
-        G.ell([0, 0.86, 0], [0.4, 0.62, 0.36], (u, v) => (v < 0.3 ? deep : main), { nu: 24, nv: 18, e: 0.92 }),
-        box(0, 1.16, -0.27, 0.29, 0.2, 0.14, skin, 0.55, 18, 10),
-        box(0, 1.18, -0.38, 0.23, 0.1, 0.055, dark, 0.5, 16, 8),
-        G.ell([-0.09, 1.21, -0.43], [0.05, 0.03, 0.012], glass, { nu: 8, nv: 6 }),
-        box(0, 1.47, 0, 0.3, 0.075, 0.3, deep, 0.6, 16, 8),
-        // arms reaching to the marker
-        G.tube([[-0.36, 0.95, 0], [-0.3, 0.76, -0.3], [0.04, 0.8, -0.46]], 0.085, main, { nu: 8, nv: 10 }),
-        G.tube([[0.36, 0.95, 0], [0.34, 0.74, -0.18], [0.17, 0.8, -0.34]], 0.085, main, { nu: 8, nv: 10 }),
-        // the marker: plainly a toy, with its paint hopper on top
-        G.tube([[0.14, 0.82, -0.28], [0.14, 0.82, -0.82]], 0.065, dark, { nu: 10, nv: 4 }),
-        G.tube([[0.14, 0.82, -0.82], [0.14, 0.82, -0.9]], 0.085, gold, { nu: 10, nv: 3 }),
-        G.ell([0.14, 0.98, -0.45], [0.12, 0.11, 0.16], gold, { nu: 12, nv: 9 }),
-    ].map((g) => lit(g, { ao: false }));
-    return { body: geoOf(T, body), foot: geoOf(T, [lit(box(0, 0.11, -0.04, 0.13, 0.11, 0.2, deep, 0.7, 14, 8), { ao: false })]) };
+/** A paintball marker, pointing down -z, the grip at the middle: hopper of paint on top, air tank behind, ported barrel. In metres. */
+function markerShapes(main) {
+    const body = rgb("#2B3550"), steel = rgb("#8E99AB"), black = rgb("#141A2B"), balls = main, tube = (a, b, r, c, nu = 12) => G.tube([a, b], r, c, { nu, nv: 3 });
+    return [
+        box(0, 0.005, -0.03, 0.036, 0.047, 0.17, body, 0.35, 16, 10), box(0, 0.012, -0.03, 0.04, 0.014, 0.13, main, 0.3, 12, 6),
+        tube([0, 0.022, -0.19], [0, 0.022, -0.5], 0.019, black), tube([0, 0.022, -0.34], [0, 0.022, -0.5], 0.028, body),
+        ...[-0.37, -0.41, -0.45].map((z) => G.ring([0, 0.022, z], [[1, 0, 0], [0, 0, 1], [0, -1, 0]], 0.028, 0.006, main, { nu: 6, nv: 16 })),
+        // the hopper: a tall egg on a short neck, a few paintballs showing through its window
+        tube([0, 0.04, -0.06], [0, 0.085, -0.045], 0.022, black), G.ell([0, 0.135, -0.015], [0.052, 0.062, 0.105], black, { nu: 18, nv: 12 }),
+        ...[[-0.04, 0.125, -0.05], [-0.047, 0.14, -0.012], [-0.043, 0.12, 0.022], [0.04, 0.125, -0.05], [0.047, 0.14, -0.012], [0.043, 0.12, 0.022]].map((q) => G.ell(q, [0.018, 0.018, 0.018], balls, { nu: 8, nv: 6 })),
+        G.ell([0, 0.195, -0.015], [0.03, 0.01, 0.05], main, { nu: 12, nv: 6 }),
+        // grip and trigger guard, the foregrip, and the tank that drives it
+        tube([0, -0.03, 0.06], [0, -0.14, 0.105], 0.027, black), tube([0, -0.04, -0.02], [0, -0.095, -0.012], 0.01, body, 8), tube([0, -0.095, -0.012], [0, -0.1, 0.075], 0.01, body, 8), tube([0, -0.02, -0.14], [0, -0.1, -0.15], 0.022, black),
+        tube([0, -0.012, 0.12], [0, -0.03, 0.17], 0.022, steel), tube([0, -0.03, 0.17], [0, -0.075, 0.35], 0.05, steel, 16), G.ell([0, -0.077, 0.358], [0.05, 0.05, 0.03], steel, { nu: 14, nv: 8 }), tube([0, -0.042, 0.215], [0, -0.052, 0.255], 0.053, main, 16),
+    ];
 }
+/** How a character stands with a marker up: both arms forward, elbows bent. */
+const AIM = { rSh: [-28, 0, -6], rEl: [-68, 0, 0], lSh: [-58, -18, 2], lEl: [-38, -20, 0] };
 /** A splat: a lumpy blot with a few drops round it, flat, facing +z. */
 function splatShape(T) {
     const p = [], c = [], ix = []; let v = 0;
@@ -135,29 +138,57 @@ export function makeStage(T, canvas) {
     function burst(x, y, z, hex, n = 10, speed = 3) { for (let i = 0; i < n && flying.length < 120; i++) { const a = Math.random() * 6.28, b = Math.random() * 1.4 - 0.2, v = speed * (0.4 + Math.random()); flying.push({ x, y, z, vx: Math.cos(a) * Math.cos(b) * v, vy: Math.sin(b) * v + 1.5, vz: Math.sin(a) * Math.cos(b) * v, age: 0, c: col(hex), k: 0.35 + Math.random() * 0.6 }); } }
 
     /* players */
-    const parts = new Map(), beans = new Map(), partsFor = (hex) => { let p = parts.get(hex); if (!p) { parts.set(hex, (p = beanParts(T, hex))); bin.push(p.body, p.foot); } return p; };
+    /* players: each one is their own character (js/crowd3d.js makes it from the same look as the hub), in a vest and headband of their team's color, marker up */
+    const beans = new Map(), crowd = makeCrowd(T), gear = new Map();
+    const sun = new T.DirectionalLight("#FFE3C2", 2.1); sun.position.set(SUN[0] * 60, SUN[1] * 60, SUN[2] * 60); scene.add(sun, new T.HemisphereLight("#D6E4FF", "#A8855E", 1.9));   // only the characters are lit by these
     const iceMat = new T.MeshBasicMaterial({ color: "#BFEFFF", transparent: true, opacity: 0.42, depthWrite: false }), shieldMat = new T.MeshBasicMaterial({ color: "#FFF3B0", transparent: true, opacity: 0.22, depthWrite: false }), shadeMat = new T.MeshBasicMaterial({ color: "#2A1630", transparent: true, opacity: 0.3, depthWrite: false }); bin.push(iceMat, shieldMat, shadeMat);
     const iceGeo = keepGeo(geoOf(T, [box(0, 0.85, -0.1, 0.62, 0.86, 0.66, [1, 1, 1], 0.2, 20, 12)])), bubbleGeo = keepGeo(geoOf(T, [G.ell([0, 0.82, 0], [0.72, 0.95, 0.72], [1, 1, 1], { nu: 18, nv: 12 })])), shadeGeo = keepGeo(geoOf(T, [G.lathe([0, 0, 0], [[0.46, 0], [0, 0]], [1, 1, 1], { nu: 18 })]));
+    const REST = kidBones(Buddy.REST), SPINE = REST.chest[1] - REST.pelvis[1], WIDE = Math.abs(REST.l.sh[0]), TALL = REST.head[1] + HR, K = 1.55 / TALL;   // character units to metres
+    const gearFor = (hex) => {
+        let x = gear.get(hex); if (x) return x; const main = rgb(hex), deep = mixC(main, [0, 0, 0], 0.3);
+        x = {
+            vest: keepGeo(geoOf(T, [G.ell([0, 0, 0], [WIDE * 1.12, SPINE * 0.62, WIDE * 0.92], main, { e: 0.55, ey: 0.45, nu: 22, nv: 12 }), G.ell([0, SPINE * 0.06, 0], [WIDE * 1.16, SPINE * 0.09, WIDE * 0.96], [1, 0.96, 0.9], { e: 0.55, ey: 0.4, nu: 22, nv: 6 })].map((g) => lit(g, { ao: false })))),
+            band: keepGeo(geoOf(T, [lit(G.ring([0, 0, 0], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], HR * 1.09, HR * 0.13, main, { nu: 8, nv: 30 }), { ao: false }), lit(G.ell([0, 0, -HR * 1.12], [HR * 0.2, HR * 0.16, HR * 0.14], deep, { nu: 10, nv: 8 }), { ao: false })])),
+            gun: keepGeo(geoOf(T, markerShapes(main).map((g) => lit(g, { ao: false })))),
+        };
+        gear.set(hex, x); return x;
+    };
+    const lookFor = (p) => (p.lk && Buddy.validLook(p.lk) ? p.lk : Buddy.seedLook(p.nm || p.id));
+    const part = (geo, to) => { const x = new T.Mesh(geo, paint); x.matrixAutoUpdate = false; x.frustumCulled = false; to.add(x); return x; };
+    function drop(b) { scene.remove(b.g, b.shade); b.body.dispose(); }
     function beanFor(m, p) {
-        const hex = C.colorOf(m, p); let b = beans.get(p.id);
-        if (b && b.hex === hex) return b; if (b) scene.remove(b.g, b.shade);
-        const P = partsFor(hex), g = new T.Group(), tilt = new T.Group(), body = new T.Mesh(P.body, paint), l = new T.Mesh(P.foot, paint), r = new T.Mesh(P.foot, paint), ice = new T.Mesh(iceGeo, iceMat), bub = new T.Mesh(bubbleGeo, shieldMat), shade = new T.Mesh(shadeGeo, shadeMat);
-        tilt.add(body); g.add(tilt, l, r, ice, bub); scene.add(g, shade); b = { hex, g, tilt, l, r, ice, bub, shade, step: 0, x: p.x, z: p.z, flash: 0 }; beans.set(p.id, b); return b;
+        const hex = C.colorOf(m, p), look = lookFor(p), key = hex + look; let b = beans.get(p.id);
+        if (b && b.key === key) return b; if (b) drop(b);
+        const g = new T.Group(), body = crowd.body(look, 0.28), W = gearFor(hex), ice = new T.Mesh(iceGeo, iceMat), bub = new T.Mesh(bubbleGeo, shieldMat), shade = new T.Mesh(shadeGeo, shadeMat);
+        body.mesh.scale.setScalar(K); body.mesh.rotation.y = Math.PI;   // a character faces +z, a player at yaw 0 looks down -z
+        g.add(body.mesh, ice, bub); scene.add(g, shade);
+        b = { key, g, body, vest: part(W.vest, body.mesh), band: part(W.band, body.mesh), gun: part(W.gun, body.mesh), ice, bub, shade, step: 0, x: p.x, z: p.z, flash: 0 }; beans.set(p.id, b); return b;
+    }
+    const POSE = {}; for (const k in Buddy.REST) POSE[k] = Buddy.REST[k];
+    function stand(b, p, run) {
+        const P = {}; for (const k in POSE) { const v = POSE[k]; P[k] = Array.isArray(v) ? v.slice() : v; }
+        if (run > 0.05 && !p.frozen) jog(P, b.step, run);
+        for (const k in AIM) P[k] = AIM[k].slice();
+        if (p.low) P.pos = [P.pos[0], P.pos[1] - 13, P.pos[2]];
+        const tip = p.frozen ? 0 : clamp(p.pitch, -0.6, 0.6) * 38; P.neck = [(p.low ? -6 : 0) - tip * 0.6, 0, 0]; P.spine = [(p.low ? 14 : 4) - tip * 0.25, P.spine[1] * 0.4, 0]; P.mouth = p.frozen ? 2 : -1;
+        const B = b.body.set(P, p.frozen ? 0 : performance.now() / 1000), at = G.at;
+        setFrame(b.vest, at(B.pelvis, B.S, 0, SPINE * 0.56, 0), B.S);
+        setFrame(b.band, at(B.head, B.N, 0, HR * 0.38, -HR * 0.04), B.N);
+        setFrame(b.gun, at(B.chest, B.S, -WIDE * 0.42, -SPINE * 0.3, HR * 1.2), [[-B.S[0][0], -B.S[0][1], -B.S[0][2]], B.S[1], [-B.S[2][0], -B.S[2][1], -B.S[2][2]]], 1 / K);
     }
     function movePlayers(m, me, dt) {
         const seen = new Set();
         for (const p of m.players) {
-            seen.add(p.id); const b = beanFor(m, p), mine = me && p.id === me.id;
-            b.g.visible = !mine; b.shade.visible = !mine;
-            const moved = Math.hypot(p.x - b.x, p.z - b.z); b.x = p.x; b.z = p.z; b.step += moved * 3.4; const run = clamp(moved / Math.max(dt, 0.001) / 5, 0, 1);
-            b.g.position.set(p.x, p.y, p.z); b.g.rotation.y = p.yaw;
-            b.tilt.position.y = (p.low ? -0.3 : 0) + Math.abs(Math.sin(b.step)) * 0.07 * run; b.tilt.scale.set(1, p.low ? 0.82 : 1, 1); b.tilt.rotation.z = Math.sin(b.step) * 0.09 * run; b.tilt.rotation.x = p.frozen ? 0 : clamp(p.pitch * 0.35, -0.35, 0.35);
-            b.l.position.set(-0.19, Math.max(0, Math.sin(b.step)) * 0.18 * run, Math.cos(b.step) * 0.2 * run); b.r.position.set(0.19, Math.max(0, -Math.sin(b.step)) * 0.18 * run, -Math.cos(b.step) * 0.2 * run);
+            seen.add(p.id); const mine = me && p.id === me.id;
+            if (mine) { const b = beans.get(p.id); if (b) { b.g.visible = false; b.shade.visible = false; } continue; }
+            const b = beanFor(m, p); b.g.visible = true; b.shade.visible = true;
+            const moved = Math.hypot(p.x - b.x, p.z - b.z); b.x = p.x; b.z = p.z; b.step += moved * 0.62; const run = clamp(moved / Math.max(dt, 0.001) / 5, 0, 1);
+            b.g.position.set(p.x, p.y, p.z); b.g.rotation.y = p.yaw; stand(b, p, run);
             b.ice.visible = p.frozen; b.bub.visible = !p.frozen && (p.shield > 0 || p.busy);
             b.flash = Math.max(0, b.flash - dt); const k = 1 + b.flash * 0.9; b.g.scale.set(k, 1 / Math.sqrt(k), k);
             b.shade.position.set(p.x, C.floorAt(p.x, p.z, p.y) + 0.02, p.z);
         }
-        for (const [id, b] of beans) if (!seen.has(id)) { scene.remove(b.g, b.shade); beans.delete(id); }
+        for (const [id, b] of beans) if (!seen.has(id)) { drop(b); beans.delete(id); }
     }
     function moveBalls(m, me, dt) {
         let n = 0;
@@ -175,24 +206,21 @@ export function makeStage(T, canvas) {
 
     /* the marker in the player's own hands */
     const vm = new T.Group(); vmScene.add(vm); let vmFor = "", kickT = 0, bob = 0;
-    function marker(hex) {
-        if (vmFor === hex) return; vmFor = hex; vm.children.slice().forEach((c) => { vm.remove(c); c.geometry.dispose(); });
-        const main = rgb(hex), dark = rgb("#1B2B55"), gold = rgb("#FFD36B"), glove = rgb("#FFF1DC");
+    function marker(hex, skinHex) {
+        if (vmFor === hex + skinHex) return; vmFor = hex + skinHex; vm.children.slice().forEach((c) => { vm.remove(c); c.geometry.dispose(); });
+        const main = rgb(hex), skin = rgb(skinHex), cuff = rgb("#FFF6E8");
         const list = [
-            box(0, 0, -0.02, 0.05, 0.062, 0.19, dark, 0.35, 18, 10), box(0, 0.012, -0.05, 0.053, 0.02, 0.15, main, 0.3, 14, 6),
-            G.tube([[0, 0.012, -0.18], [0, 0.012, -0.46]], 0.031, dark, { nu: 14, nv: 4 }), G.tube([[0, 0.012, -0.46], [0, 0.012, -0.52]], 0.042, main, { nu: 14, nv: 3 }),
-            G.ell([0, 0.108, -0.04], [0.048, 0.046, 0.08], gold, { nu: 18, nv: 12 }), G.tube([[0, 0.05, -0.04], [0, 0.08, -0.04]], 0.022, dark, { nu: 10, nv: 3 }),
-            G.tube([[0, -0.04, 0.07], [0, -0.15, 0.12]], 0.035, dark, { nu: 10, nv: 4 }),
-            G.ell([0.012, -0.11, 0.11], [0.062, 0.055, 0.07], glove, { nu: 14, nv: 10 }), G.tube([[0.02, -0.14, 0.14], [0.13, -0.27, 0.36]], 0.05, main, { nu: 12, nv: 6 }),
-            G.ell([-0.028, -0.062, -0.2], [0.055, 0.045, 0.065], glove, { nu: 14, nv: 10 }), G.tube([[-0.04, -0.09, -0.19], [-0.2, -0.26, 0.1]], 0.046, main, { nu: 12, nv: 6 }),
+            ...markerShapes(main),
+            G.ell([0.012, -0.11, 0.11], [0.052, 0.05, 0.062], skin, { nu: 14, nv: 10 }), G.tube([[0.02, -0.14, 0.14], [0.055, -0.18, 0.21]], 0.038, skin, { nu: 12, nv: 4 }), G.tube([[0.05, -0.174, 0.2], [0.062, -0.19, 0.225]], 0.05, cuff, { nu: 12, nv: 3 }), G.tube([[0.06, -0.188, 0.22], [0.14, -0.28, 0.37]], 0.052, main, { nu: 12, nv: 6 }),
+            G.ell([-0.022, -0.068, -0.145], [0.045, 0.042, 0.055], skin, { nu: 14, nv: 10 }), G.tube([[-0.035, -0.085, -0.14], [-0.08, -0.13, -0.07]], 0.034, skin, { nu: 12, nv: 4 }), G.tube([[-0.075, -0.125, -0.078], [-0.09, -0.14, -0.055]], 0.046, cuff, { nu: 12, nv: 3 }), G.tube([[-0.088, -0.138, -0.058], [-0.21, -0.26, 0.11]], 0.047, main, { nu: 12, nv: 6 }),
         ].map((g) => lit(g, { ao: false }));
         vm.add(new T.Mesh(geoOf(T, list), paint));
     }
     function hold(me, m, dt, o) {
-        marker(C.colorOf(m, me));
+        marker(C.colorOf(m, me), Buddy.SKINS[Buddy.parse(lookFor(me)).s] || Buddy.SKINS[0]);
         const sp = Math.hypot(me.vx, me.vz); bob += dt * sp * 1.9; kickT = Math.max(0, kickT - dt * 9);
         const rl = me.reload ? Math.sin(Math.min(1, me.reload.t / (C.TUNE.reloadS + me.reload.extra)) * Math.PI) : 0, run = me.sprint ? 1 : 0, still = o.calm ? 0 : clamp(sp / 8, 0, 1);
-        const tall = cam.aspect < 1; vm.position.set((tall ? 0.11 : 0.23) + Math.sin(bob) * 0.008 * still - run * 0.05, -0.215 + Math.abs(Math.cos(bob)) * 0.008 * still - rl * 0.07 - (me.low ? 0.015 : 0), -0.6 + kickT * 0.05); vm.scale.setScalar(tall ? 0.72 : 0.9);
+        const tall = cam.aspect < 1; vm.position.set((tall ? 0.12 : 0.25) + Math.sin(bob) * 0.008 * still - run * 0.05, -0.27 + Math.abs(Math.cos(bob)) * 0.008 * still - rl * 0.07 - (me.low ? 0.015 : 0), -0.6 + kickT * 0.05); vm.scale.setScalar(tall ? 0.68 : 0.84);
         vm.rotation.set(kickT * 0.09 - rl * 0.5, run * 0.55 + 0.03, rl * 0.45);
         vm.visible = !me.frozen && !me.busy;
     }
@@ -230,6 +258,6 @@ export function makeStage(T, canvas) {
         frame, overview, splat, burst, screen, size,
         kick() { kickT = 1; }, flash(id) { const b = beans.get(id); if (b) b.flash = 0.16; }, clear() { marks.count = 0; at = 0; },
         get scale() { return scale; },
-        dispose() { gone = true; if (pictures) pictures.end(); vm.children.forEach((c) => c.geometry.dispose()); bin.forEach((x) => x.dispose()); renderer.dispose(); },
+        dispose() { gone = true; if (pictures) pictures.end(); beans.forEach(drop); beans.clear(); vm.children.forEach((c) => c.geometry.dispose()); bin.forEach((x) => x.dispose()); renderer.dispose(); },
     };
 }

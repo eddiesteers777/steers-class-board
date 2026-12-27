@@ -147,7 +147,7 @@ export function mountPaint(U, m0) {
         if (cls) {
             yard = yard || U.yard(cls.mt); net = makeNet({ match, seats: cls.seats, meId: U.ST.uid, skill: cls.skill, channel: yard }); me = C.byId(match, U.ST.uid); seatsAs = JSON.stringify(cls.seats); if (cls.names) names = cls.names; yard.hear((all) => { if (net) net.hear(all); });
         } else {
-            me = C.addPlayer(match, { id: "me", nm: m0.nm || "You", team: 0 });
+            me = C.addPlayer(match, { id: "me", nm: m0.nm || "You", team: 0, lk: U.myLook(m0) || "" });
             const n = match.teams ? 7 : 5, names = C.BOT_NAMES.slice().sort(() => Math.random() - 0.5);
             for (let i = 0; i < n; i++) C.addBot(match, { id: "bot" + i, nm: names[i], team: match.teams ? (i < 3 ? 0 : 1) : i + 1, skill: skillKey });
         }
@@ -242,7 +242,7 @@ export function mountPaint(U, m0) {
     function start() {
         import("./vendor/three.min.js?v=3").then((three) => {
             if (dead) return; T = three;
-            try { stage = makeStage(T, canvas); } catch (e) { G.shade("This game needs 3D graphics.", "This Chromebook couldn't start them. Tell your teacher."); return; }
+            try { stage = makeStage(T, canvas); } catch (e) { console.warn("Paint Pier: 3D did not start:", e && (e.stack || e.message)); G.shade("This game needs 3D graphics.", "This Chromebook couldn't start them. Tell your teacher."); return; }
             if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) goTouch();
             newMatch(); G.ready(); overlay(); raf = requestAnimationFrame(loop);
         }, () => G.shade("Couldn't load the game.", "Check the Wi-Fi, then reload the page."));
