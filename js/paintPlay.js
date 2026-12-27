@@ -42,7 +42,7 @@ export function mountPaint(U, m0) {
             if (on && !G.over) { lock(); canvas.focus({ preventScroll: true }); }
             hud(); overlay();
         },
-        answered(r) { if (r.ok) { why = "ok"; setTimeout(() => { if (G.asking) G.close(); }, 0); } },
+        answered(r) { G.saveSoon(); if (r.ok) { why = "ok"; setTimeout(() => { if (G.asking) G.close(); }, 0); } },   // saveSoon: at most one save each 15 seconds
         finish() { release(); unlock(); if (match) match.live = false; U.sfx("win"); }, paint: () => hud(), heard(d) { board = d; },
     });
 
@@ -82,7 +82,7 @@ export function mountPaint(U, m0) {
             return;
         }
         canvas.focus({ preventScroll: true });
-        if (!on || G.asking) return; if (!locked) { lock(); look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; } if (e.button === 0) fireHeld.mouse = true;
+        if (!on || G.asking) return; if (!locked) { lock(); look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; if (canvas.requestPointerLock) return; } if (e.button === 0) fireHeld.mouse = true;   // the click that catches the pointer doesn't shoot
     });
     canvas.addEventListener("pointermove", (e) => {
         if (stick.id === e.pointerId) { const dx = e.clientX - stick.ox, dy = e.clientY - stick.oy, l = Math.hypot(dx, dy), k = l > 56 ? 56 / l : 1; stick.x = (dx * k) / 56; stick.y = (dy * k) / 56; nub.style.transform = "translate(" + dx * k + "px," + dy * k + "px)"; }

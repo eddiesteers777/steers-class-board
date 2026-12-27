@@ -91,6 +91,10 @@
   .ptfeed div{font-size:.78rem}
   .ptkeys{grid-template-columns:1fr 1fr;font-size:.8rem}
 }
+@media (max-width:640px){
+  .paintg.touch .ptammo{left:8px;transform:none;bottom:196px}
+  .paintg.touch .ptammo .ptfill{min-width:130px}
+}
 @media (max-height:560px){
   .ptcard{gap:6px;padding:10px 16px}
   .ptcard h2{font-size:1.4rem}

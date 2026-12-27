@@ -207,7 +207,7 @@ export function makeStage(T, canvas) {
         marker(C.colorOf(m, me));
         const sp = Math.hypot(me.vx, me.vz); bob += dt * sp * 1.9; kickT = Math.max(0, kickT - dt * 9);
         const rl = me.reload ? Math.sin(Math.min(1, me.reload.t / (C.TUNE.reloadS + me.reload.extra)) * Math.PI) : 0, run = me.sprint ? 1 : 0, still = o.calm ? 0 : clamp(sp / 8, 0, 1);
-        const tall = cam.aspect < 1; vm.position.set((tall ? 0.11 : 0.23) + Math.sin(bob) * 0.008 * still - run * 0.05, -0.215 + Math.abs(Math.cos(bob)) * 0.008 * still - rl * 0.07 - (me.low ? 0.015 : 0), -0.6 + kickT * 0.05); vm.scale.setScalar(0.9);
+        const tall = cam.aspect < 1; vm.position.set((tall ? 0.11 : 0.23) + Math.sin(bob) * 0.008 * still - run * 0.05, -0.215 + Math.abs(Math.cos(bob)) * 0.008 * still - rl * 0.07 - (me.low ? 0.015 : 0), -0.6 + kickT * 0.05); vm.scale.setScalar(tall ? 0.72 : 0.9);
         vm.rotation.set(kickT * 0.09 - rl * 0.5, run * 0.55 + 0.03, rl * 0.45);
         vm.visible = !me.frozen && !me.busy;
     }

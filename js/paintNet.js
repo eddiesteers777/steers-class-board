@@ -8,7 +8,7 @@
 ========================================== */
 import * as C from "./paintCore.js?v=1";
 
-export const SEND_S = 0.1, GONE_S = 6, TEXT_MAX = 3000;
+export const SEND_S = 0.12, KEEP_S = 2, GONE_S = 6, TEXT_MAX = 3000;
 
 export function makeNet({ match: m, seats, meId, skill, channel }) {
     const seen = new Map(), rec = new Map(), outsSeen = new Map(); let wait = 0, sent = "", clock = 0;
@@ -29,12 +29,14 @@ export function makeNet({ match: m, seats, meId, skill, channel }) {
     }
     /** Something one of mine did: a shot or a hit to pass on. Called for every event of the match. */
     function note(e) {
-        if (e.k === "fire") { const p = C.byId(m, e.v); if (p && p.own) { const l = myShots.get(e.v) || []; l.push([++shotN, Math.round(e.x * 100), Math.round(e.y * 100), Math.round(e.z * 100), Math.round(e.yaw * 1000), Math.round(e.pitch * 1000)]); myShots.set(e.v, l.slice(-5)); } }
-        else if (e.k === "claim") { myClaims.push([++claimN, e.v, e.dmg, e.head ? 1 : 0, e.by]); if (myClaims.length > 8) myClaims.shift(); }
+        if (e.k === "fire") { const p = C.byId(m, e.v); if (p && p.own) { const l = myShots.get(e.v) || []; l.push({ at: clock, q: [++shotN, Math.round(e.x * 100), Math.round(e.y * 100), Math.round(e.z * 100), Math.round(e.yaw * 1000), Math.round(e.pitch * 1000)] }); myShots.set(e.v, l.slice(-5)); } }
+        else if (e.k === "claim") { myClaims.push({ at: clock, q: [++claimN, e.v, e.dmg, e.head ? 1 : 0, e.by] }); if (myClaims.length > 8) myClaims.shift(); }
     }
+    const recent = (l) => (l || []).filter((x) => clock - x.at < KEEP_S).map((x) => x.q);   // old news has arrived: leaving it out keeps the line small
     function pack() {
-        const bs = {}; if (host) for (const b of bots) { const p = C.byId(m, b.id); if (p) bs[b.id] = [C.netOf(p), myShots.get(b.id) || []]; }
-        return JSON.stringify({ h: Math.floor(clock / 2), p: C.netOf(me), s: myShots.get(meId) || [], c: myClaims, ...(host && bots.length ? { b: bs } : {}) });
+        const bs = {}; if (host) for (const b of bots) { const p = C.byId(m, b.id); if (p) { const s = recent(myShots.get(b.id)); bs[b.id] = s.length ? [C.netOf(p), s] : [C.netOf(p)]; } }
+        const s = recent(myShots.get(meId)), c = recent(myClaims);
+        return JSON.stringify({ h: Math.floor(clock / 2), p: C.netOf(me), ...(s.length ? { s } : {}), ...(c.length ? { c } : {}), ...(host && bots.length ? { b: bs } : {}) });
     }
     /** One player's news: where to head, and any new paint of theirs. */
     function puppet(id, text, shots) {
