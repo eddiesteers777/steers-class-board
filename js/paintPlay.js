@@ -69,7 +69,9 @@ export function mountPaint(U, m0) {
     /* ---------- controls ---------- */
     const aim = (dx, dy, k) => { yaw -= dx * k * sens; pitch = Math.max(-1.3, Math.min(1.3, pitch - dy * k * sens)); };
     function drag(e) { if (look.id !== e.pointerId) return; aim(e.clientX - look.x, e.clientY - look.y, 0.0065); look.x = e.clientX; look.y = e.clientY; }
-    const lock = () => { if (touchy || document.pointerLockElement === canvas || !canvas.requestPointerLock) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(() => overlay()); } catch (e) { try { canvas.requestPointerLock(); } catch (x) { /* dragging still aims */ } } };
+    let noLock = !canvas.requestPointerLock;   // some frames don't let a page catch the pointer: then drag to look, and a click shoots
+    const onNoLock = () => { if (!noLock) { noLock = true; if (on) say("Drag to look, click to shoot"); } };
+    const lock = () => { if (noLock || touchy || document.pointerLockElement === canvas || !canvas.requestPointerLock) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch((e) => { if (e && e.name !== "NotSupportedError") onNoLock(); }); } catch (e) { onNoLock(); } };
     const unlock = () => { if (document.pointerLockElement === canvas) { mine = true; document.exitPointerLock(); } };
     let mine = false;
     let lockedAt = 0; const onLock = () => { const had = locked; locked = document.pointerLockElement === canvas; if (locked) lockedAt = performance.now(); if (had && !locked && !mine && on && !G.asking && !G.over) pause(); mine = false; };
@@ -82,7 +84,7 @@ export function mountPaint(U, m0) {
             return;
         }
         canvas.focus({ preventScroll: true });
-        if (!on || G.asking) return; if (!locked) { lock(); look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; if (canvas.requestPointerLock) return; } if (e.button === 0) fireHeld.mouse = true;   // the click that catches the pointer doesn't shoot
+        if (!on || G.asking) return; if (!locked) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; if (!noLock) { lock(); return; } } if (e.button === 0) fireHeld.mouse = true;   // the click that catches the pointer doesn't shoot
     });
     canvas.addEventListener("pointermove", (e) => {
         if (stick.id === e.pointerId) { const dx = e.clientX - stick.ox, dy = e.clientY - stick.oy, l = Math.hypot(dx, dy), k = l > 56 ? 56 / l : 1; stick.x = (dx * k) / 56; stick.y = (dy * k) / 56; nub.style.transform = "translate(" + dx * k + "px," + dy * k + "px)"; }
@@ -100,7 +102,7 @@ export function mountPaint(U, m0) {
         if (k === "f" || k === "j") fireHeld.key = true; else if (k === "r") pressed.reload = true; else if (k === "e") ask(me.frozen ? "frozen" : me.tank <= 0 ? "dry" : "fill"); else if (k === "p") pause();
     }
     const blur = () => release(); const release = () => { keys.clear(); fireHeld.mouse = fireHeld.key = fireHeld.touch = false; pressed.jump = pressed.reload = false; stick.x = stick.y = 0; };
-    document.addEventListener("pointerlockchange", onLock); document.addEventListener("mousemove", onMouse); window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", blur);
+    document.addEventListener("pointerlockchange", onLock); document.addEventListener("pointerlockerror", onNoLock); document.addEventListener("mousemove", onMouse); window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", blur);
     const onUp = () => { fireHeld.mouse = false; }; window.addEventListener("mouseup", onUp);
 
     function ask(reason) {
@@ -249,7 +251,7 @@ export function mountPaint(U, m0) {
         view: (v) => { if (net && v.pp && JSON.stringify(v.pp.seats) !== seatsAs) { seatsAs = JSON.stringify(v.pp.seats); net.seats(v.pp.seats); was = ""; } G.view(v); },
         stop() {
             dead = true; cancelAnimationFrame(raf); clearTimeout(noteT); unlock();
-            document.removeEventListener("pointerlockchange", onLock); document.removeEventListener("mousemove", onMouse); window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("blur", blur); window.removeEventListener("mouseup", onUp);
+            document.removeEventListener("pointerlockchange", onLock); document.removeEventListener("pointerlockerror", onNoLock); document.removeEventListener("mousemove", onMouse); window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("blur", blur); window.removeEventListener("mouseup", onUp);
             if (yard && yard.stop) yard.stop(); if (stage) stage.dispose(); G.stop();
         },
     };
