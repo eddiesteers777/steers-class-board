@@ -258,7 +258,7 @@ export function mountKick(U, m0) {
     function take(n, c) { const was = S, old = cv, had = document.activeElement === old; S = n; if (c !== old) { old.replaceWith(c); cv = c; } if (was) { n.lens.copy(was.lens); try { was.end(); } catch (e) { /* its graphics are gone already */ } } drawn = 0; stop.hidden = true; fit(); if (game) { n.cast(game); colors(); } if (had) focus(); if (!menu.hidden) openMenu(); }
     /** The light view: the same stadium and players, drawn without the graphics chip. */
     const light = () => going || (going = (async () => {
-        const was = S, c = canvas(); let n = null; try { const X = await import("./kickSoft.js?v=2"), [home, away] = R.kitsFor(nextRival()); n = await X.openSoft(c, { ...room(), calm: quiet, home, away }); } catch (e) { console.warn("The light view didn't open:", e); } if (dead || S !== was) { if (n) n.end(); return; } if (n) take(n, c); else noPicture();
+        const was = S, c = canvas(); let n = null; try { const X = await import("./kickSoft.js?v=3"), [home, away] = R.kitsFor(nextRival()); n = await X.openSoft(c, { ...room(), calm: quiet, home, away }); } catch (e) { console.warn("The light view didn't open:", e); } if (dead || S !== was) { if (n) n.end(); return; } if (n) take(n, c); else noPicture();
     })().finally(() => { going = null; }));
     /** Build the stadium off to the side. lite: the plainest one. Resolves to it once it has drawn, and throws when it can't. */
     async function build(lite) {
