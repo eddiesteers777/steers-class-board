@@ -236,6 +236,9 @@ export function mountPaint(U, m0) {
         if (on) tags.hidden = false;
         hud(); const want = on && (me.frozen || me.tank <= 0) && !askAt; if (want && ov.hidden) overlay();
     }
+    /* A phone or Chromebook can drop the 3D picture (short on memory). Say so, and draw again when it comes back. */
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); say("The picture stopped. Hang on."); });
+    canvas.addEventListener("webglcontextrestored", () => { if (stage) stage.size(); say("Back"); });
     function start() {
         import("./vendor/three.min.js?v=3").then((three) => {
             if (dead) return; T = three;

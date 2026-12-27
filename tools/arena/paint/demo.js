@@ -9,6 +9,11 @@ import * as RA from "../../../js/readAloud.js";
 import { el, btn, mathEl, makeSfx, answerBox, confetti, toast, ordinal, fitQ } from "../../../js/playKit.js";
 import { createStudentPad } from "../../../js/studentPad.js";
 
+/* This page only: if something goes wrong on a real device, say what, so a screenshot of it tells us. */
+const report = (t) => { let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.style.cssText = "position:fixed;left:8px;right:8px;top:96px;z-index:99;background:#fff;color:#081B45;border-radius:10px;padding:8px 10px;font:600 12px/1.4 system-ui;pointer-events:none;white-space:pre-wrap"; document.body.append(b); } b.textContent = (b.textContent + "\n" + t).trim().slice(-600); };
+addEventListener("error", (e) => report("Error: " + (e.message || "something didn't load"))); addEventListener("unhandledrejection", (e) => report("Error: " + String((e.reason && e.reason.message) || e.reason).slice(0, 200)));
+for (const [k, t] of [["webglcontextlost", "The 3D picture was dropped by this device"], ["webglcontextrestored", "The 3D picture came back"]]) document.addEventListener(k, () => report(t), true);
+
 const mem = new Map(), main = document.getElementById("main"), now = ["7.7", "7.8", "7.9"];
 const store = { get: (k) => mem.get(k) || "", set: (k, v) => mem.set(k, v) };
 bankFor(now, []).then((bank) => {
