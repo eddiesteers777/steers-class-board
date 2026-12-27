@@ -4,10 +4,10 @@
    openPark(box, o) -> walk: js/walk3d.js openWalk says what both are. Its places and its student are on the hall's map (js/townMap.js toHall), as the world is.
 ========================================== */
 import { openWalk } from "./walk3d.js?v=2";
-import { openParkWorld, solid } from "./parkWorld.js?v=3";
-import { floor, toHall, toTown, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=18";
+import { openParkWorld, solid } from "./parkWorld.js?v=4";
+import { floor, toHall, toTown, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=19";
 import { ARENA, BOWL } from "./parkMap.js?v=15";
-import { BANNERS } from "./bowlIsle.js?v=2";
+import { BANNERS } from "./bowlIsle.js?v=3";
 import { PLACES, START } from "./parkPlaces.js?v=2";
 
 /** What is tall enough to come between the student and the picture behind them, on the town's map. */

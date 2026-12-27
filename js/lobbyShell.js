@@ -15,7 +15,7 @@ import { flat, tube, lathe, ell, ring, surf, place } from "./coastSkin.js?v=10";
 import { flat as sheetFlat } from "./hallKit.js?v=5";
 import { sweep, edge } from "./hallShapes.js?v=3";
 import { porch, HALF, HIGH } from "./hallDoors.js?v=12";
-import { BAYS, LOBBY, COLUMNS, SIDE, CORNER, outside } from "./townMap.js?v=18";
+import { BAYS, LOBBY, COLUMNS, SIDE, CORNER, outside } from "./townMap.js?v=19";
 import { made, KINDS } from "./lobbySkin.js?v=8";
 import { makeDesk } from "./lobbyDesk.js?v=8";
 const { rgb, tint, mul, light, lerp, turned, WORLD, TAU, D2R, smooth, clamp, mixN, unit } = G, { R, HI, BACK, THICK } = LOBBY;

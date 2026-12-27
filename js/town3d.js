@@ -34,20 +34,21 @@ import { makeLife } from "./coastLife.js?v=11";
 import { ROOMS } from "./hallStops.js?v=13";
 import { HALF, HIGH, pairOf } from "./hallDoors.js?v=12";
 import { makeCrew } from "./hallCrew.js?v=5";
-import { makePort } from "./harborFerry.js?v=19";
-import { blocks, onDock } from "./harbor.js?v=19";
-import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, shoreD, outside, floor, toHall, toTown, ZIPGROUND } from "./townMap.js?v=18";
-import * as Q from "./townSquare.js?v=21";
-import * as L from "./townLobby.js?v=21";
-import * as B from "./townFronts.js?v=19";
+import { makePort } from "./harborFerry.js?v=20";
+import { blocks, onDock } from "./harbor.js?v=20";
+import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH, LIGHT, shoreD, outside, floor, toHall, toTown, ZIPGROUND, onDeck } from "./townMap.js?v=19";
+import * as Q from "./townSquare.js?v=22";
+import * as L from "./townLobby.js?v=22";
+import * as B from "./townFronts.js?v=20";
+import * as Pt from "./townPaint.js?v=1";
 import { WARM, NAVY, cut } from "./townKit.js?v=9";
-import { SUNNY2, second } from "./parkLight.js?v=19";
-import { makePark } from "./park3d.js?v=22";
+import { SUNNY2, second } from "./parkLight.js?v=20";
+import { makePark } from "./park3d.js?v=23";
 import { plants as grown } from "./parkLand.js?v=18";
 import { LANES } from "./parkMap.js?v=15";
-import * as Isle from "./arenaIsle.js?v=3";
+import * as Isle from "./arenaIsle.js?v=4";
 import * as Bridge from "./arenaBridge.js?v=3";
-import * as West from "./bowlIsle.js?v=2";
+import * as West from "./bowlIsle.js?v=3";
 import { bridgeSolid as westBridge } from "./bowlBridge.js?v=2";
 const { rgb, light, dark, mul, turned, WORLD, TAU, clamp } = G;
 /** Where the gulls circle and the buoys ride: js/coastLife.js has them round 0, 0; here that is a place out in the harbor. */
@@ -72,7 +73,7 @@ export async function openTown(T, o) {
     const end = () => { if (dead) return; dead = true; ends.forEach((f) => { try { f(); } catch { /* already gone */ } }); }; { const [x, z] = toHall(0, 0); world.position.set(x, 0, z); world.rotation.y = -Math.PI / 2; } scene.add(world);
     const facing = (P) => Math.atan2(-Math.cos(P.yaw || 0), Math.sin(P.yaw || 0));   // the way they look, on the town's map
     try {
-        const Zip = fair ? await import("./townZip.js?v=12") : null, A = await makeLight(T, M, 0.7, { box: fair ? WIDER : BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const two = second(T, M); Object.assign(A, two.own); ends.push(() => two.end()); const S = await skins(T, M, A, rest, SUNNY2); ends.push(() => S.end()); await rest();
+        const Zip = fair ? await import("./townZip.js?v=13") : null, A = await makeLight(T, M, 0.7, { box: fair ? WIDER : BOX }); A.lvl.value = rank; A.haze.value = 7600; ends.push(() => A.end()); await rest(); const two = second(T, M); Object.assign(A, two.own); ends.push(() => two.end()); const S = await skins(T, M, A, rest, SUNNY2); ends.push(() => S.end()); await rest();
         const still = (x, cull = true) => { x.frustumCulled = cull; x.updateMatrix(); x.matrixAutoUpdate = false; world.add(x); return x; }, add = (g, m, cull) => (g ? still(S.mesh(g, m), cull) : null);
 
         /* ---------- the pictures: one sheet for everything painted, and a small one for what changes (the clock's faces and the banner) ---------- */
@@ -85,12 +86,13 @@ export async function openTown(T, o) {
         const square = made(() => Q.townSquare(uv, { sea, zip: fair })), lobby = made(() => L.townLobby(uv, { sea })); await rest(); const fronts = made(() => B.townFronts(uv)); await rest(); const lobbyDoors = ["arcade", "ferry", "ward"].filter((id) => sea || id !== "ferry"); made(() => {
         Q.doorFace(fronts.arcade, uv, ARCADEDOOR, "arcade"); for (const id of lobbyDoors) Q.doorFace(lobby, uv, outside(id), "lobby"); });
         const zip = Zip ? await Zip.makeZip(T, { S, rank, calm, rest, ink: o.ink, fine: made }) : null; if (zip) { ends.push(() => zip.end()); world.add(zip.group); }
-        const own = [square, lobby], all = [...own, fronts.arcade, fronts.ward, ...(zip ? [zip] : [])], solid = all.flatMap((k) => k.solid), shines = all.flatMap((k) => k.shines).concat(port ? port.shines : []), lights = all.flatMap((k) => k.lights).concat(port ? port.lights : []), matS = S.paint(names.tex(), 0.95), matL = S.paint(live.tex(), 0.95); names.tex().anisotropy = live.tex().anisotropy = 8;
+        const easel = sheet(rank > 1 ? 512 : 1024), pics = Pt.art(easel, rank > 1 ? 0.5 : 1); await o.ink(easel); easel.tex().anisotropy = 8; ends.push(() => easel.end()); const paint = made(() => Pt.makePaint(T, { S, rank, uv: pics, paint: S.paint(easel.tex(), 0.95) })); ends.push(() => paint.end()); world.add(paint.group);   // the painting place at the walk's west end (js/townPaint.js): draws itself plainer from far off, and not at all from farther
+        const own = [square, lobby], all = [...own, fronts.arcade, fronts.ward, paint, ...(zip ? [zip] : [])], solid = all.flatMap((k) => k.solid), shines = all.flatMap((k) => k.shines).concat(port ? port.shines : []), lights = all.flatMap((k) => k.lights).concat(port ? port.lights : []), matS = S.paint(names.tex(), 0.95), matL = S.paint(live.tex(), 0.95); names.tex().anisotropy = live.tex().anisotropy = 8;
         const south = [], yard = [], hid = (x, tall = false) => { if (!x) return x; x.geometry.computeBoundingBox(); const { min: a, max: b } = x.geometry.boundingBox; south.push([x, { x0: a.x, x1: b.x, z0: a.z, z1: b.z }, tall]); return x; }, small = [KINDS.rope, KINDS.metal].map((q) => Object.values(KINDS).indexOf(q)), fine = bag(), stood = [], put = (list, m = S.solid) => { const b = bag(); for (const k of list) b.by[m === S.solid ? "solid" : "lamp"].push(...k.b.by[m === S.solid ? "solid" : "lamp"]); const g = b.by.solid.length ? b.solid() : b.by.lamp.length ? b.lamp() : null; return g ? add(g, m) : null; };
         for (const k of own) k.b.by.solid = k.b.by.solid.filter((q) => { const yes = q.k && small.includes(Math.round(q.k[2])) && Math.max(...size(q)) < 44; if (yes) fine.by.solid.push(q); return !yes; });   // rope, brass and iron fittings: nobody can make them out from across the square
         // each in a few parts, so what a door or a corner hides isn't drawn (a few more draws, far fewer triangles through a doorway): the seaside walk, the square, the gardens; the lobby's tower, its porch, its walls
         { const g = square.b.solid(); stood.push(g); cut(g, 10, (x, y, z) => (z < -1030 ? 9 : z > 612 ? (x < -420 ? 0 : x < 420 ? 1 : 2) : z < -338 || Math.abs(x) > 776 || (z < -90 && Math.abs(x) > 600) ? 3 : z < 330 ? (x < 0 ? 4 : 5) : x < -300 ? 6 : x < 300 ? 7 : 8)).forEach((q) => { const x = add(q, S.solid); if (q.part === 9) yard.push(x); else if (q.part !== 3) hid(x); }); } await rest(); cut(lobby.b.solid(), 9, (x, y, z) => (y > 470 ? 0 : z < -340 ? (y > 252 ? 1 : 2) : (y > 252 ? 3 : 6) + (x < -190 ? 0 : x < 190 ? 1 : 2))).forEach((q) => { const x = add(q, S.solid); if (q.part) hid(x, q.part > 2 || null); }); await rest(); const isleLand = Isle.isleShore(), bare = (() => { const b = bag(); b.put("land", ...isleLand); return add(b.solid(), S.solid); })();   // the arena's island, just its land, until js/park3d.js has built on it
-         stood.push(...isleLand, ...West.isleShore()); if (port) stood.push(...port.foam); if (zip) { stood.push(zip.foam); [...zip.stand, ...zip.away].forEach((x) => hid(x, true)); } if (fine.by.solid.length) cut(fine.solid(), 3, (x) => (x < -300 ? 0 : x < 300 ? 1 : 2)).forEach((q) => { const x = add(q, S.solid); x.userData.reach = 1000; hid(x); }); put(own, S.lamp); await rest();
+         stood.push(...isleLand, ...West.isleShore(), paint.foam); if (port) stood.push(...port.foam); if (zip) { stood.push(zip.foam); [...zip.stand, ...zip.away].forEach((x) => hid(x, true)); } if (fine.by.solid.length) cut(fine.solid(), 3, (x) => (x < -300 ? 0 : x < 300 ? 1 : 2)).forEach((q) => { const x = add(q, S.solid); x.userData.reach = 1000; hid(x); }); put(own, S.lamp); await rest();
         const cloth = all.flatMap((k) => k.flags); if (cloth.length) add(G.merge(cloth), S.flag); add(G.merge([...own.flatMap((k) => k.faces), ...fronts.ward.faces, ...fronts.arcade.faces]), matS); await rest();
         // the two buildings apart, so either can be left out while they look out of it. arcade[], ward[]
         const house = {}; for (const id of ["arcade", "ward"]) { house[id] = [...cut(fronts[id].b.solid(), 4, (x, y, z) => (y > 300 ? 0 : z < -60 ? 1 : Math.abs(x) < 850 ? 2 : 3)).map((q) => { const x = add(q, S.solid); if (q.part) hid(x, q.part > 1 || null); return x; }), put([fronts[id]], S.lamp)].filter(Boolean); await rest(); }   // its top, its back, its front, its far side
@@ -136,7 +138,7 @@ export async function openTown(T, o) {
         };
         function tick(dt, t, P, at) {
             const [x, z] = toTown(P.x, P.z), y = calm ? 0 : t, yaw = facing(P); sights(x, z, !!at.here, P.y > 400 || !!at.all); park.tick(dt, calm); if (at.here && park.state === "" && !park.closed && (soon -= dt) <= 0) park.build(); next -= dt; if (next <= 0) { next = 0.12; near(x, z); } minute -= dt; if (minute <= 0) { minute = 1; keep(); }
-            A.haze.value = P.y > 2000 ? 60000 : 7600;   /* from high up: the whole harbor, clear (pictures from above) */ glow(x, P.y, z, t); shine.done(); water.tick(dt, y, P, at); if (port) { port.tall(at.aspect < 1); port.tick(dt, y); } if (zip) zip.tick(t, x, z); plants.through(!at.here); plants.update(y, P.y > 400 ? { x, z } : { x, z, yaw }); S.flag.uniforms.wt.value = rank < 2 ? y : 0;
+            A.haze.value = P.y > 2000 ? 60000 : 7600;   /* from high up: the whole harbor, clear (pictures from above) */ glow(x, P.y, z, t); shine.done(); water.tick(dt, y, P, at); if (port) { port.tall(at.aspect < 1); port.tick(dt, y); } if (zip) zip.tick(t, x, z); paint.tick(x, z); plants.through(!at.here); plants.update(y, P.y > 400 ? { x, z } : { x, z, yaw }); S.flag.uniforms.wt.value = rank < 2 ? y : 0;
             life.group.visible = !!at.here; if (at.here) { life.tick(dt, t, { x, z: z - OUT }, yaw); if (o.hear) for (const [sx, sz] of life.splashes()) o.hear("splash", clamp(1 - Math.hypot(sx - x, sz + OUT - z) / 700, 0.15, 1)); }
             for (const id in holes) holes[id].visible = !!at.here && opened(at, id); for (const [id, l] of [["town", house.arcade], ["ward", house.ward]]) { const no = !at.here && opened(at, id); if (no || gone[id]) l.forEach((m) => { m.visible = !no; }); if (gone[id] && !no) redo = true; gone[id] = no; }   // the building they look out of is not in the picture
             if (was !== !!at.here) { was = !!at.here; only.near(REACH[rank] * (was ? 1 : 0.4)); }   // through a doorway nobody makes out the brass and the rope
@@ -145,13 +147,13 @@ export async function openTown(T, o) {
         const dress = (q) => { const was = running(); you = Object.assign({}, you, q); if (crew) crew.dress(Object.assign({}, you, { sign: "" })); say(you.live); if (port && was !== running()) { port.set({ running: running() }); lay(); } };
         keep(); dress(o.you); banner.forEach((x) => { x.visible = !!said; });
         const air = [park.gates, bare, sky.x, water.x, shine.x, life.group, ...away, ...banner, ...(port ? port.hide : []), ...(zip ? zip.air : [])]; await A.bake(o.ren, scene, world, air, rest);
-        const moves = new Set([park.group, park.isle.group, park.west.group, park.gates, life.group, water.x, sky.x, shine.x, plants.group, ...(port ? port.moves : []), ...(zip ? [zip.group] : [])]), only = onlySeen(T, { round: [SQUARE.x, SQUARE.z], cells: 64, grow: 6 }), below = (x) => { for (let q = x; q; q = q.parent) if (moves.has(q)) return true; return false; }; only.all(world, (x) => below(x) || Object.values(holes).includes(x)); only.near(REACH[rank]); ends.push(only.end); if (zip) { const on = only.on; only.on = (yes) => { on(yes); zip.on(yes); }; }
+        const moves = new Set([park.group, park.isle.group, park.west.group, park.gates, life.group, water.x, sky.x, shine.x, plants.group, ...(port ? port.moves : []), paint.group, ...(zip ? [zip.group] : [])]), only = onlySeen(T, { round: [SQUARE.x, SQUARE.z], cells: 64, grow: 6 }), below = (x) => { for (let q = x; q; q = q.parent) if (moves.has(q)) return true; return false; }; only.all(world, (x) => below(x) || Object.values(holes).includes(x)); only.near(REACH[rank]); ends.push(only.end); if (zip) { const on = only.on; only.on = (yes) => { on(yes); zip.on(yes); }; }
         return {
             scene, only, park, land, /** Harbor Park closed by their teacher, or opened again: its gates, and the ground behind them. */ shutPark(on) { if (park.closed === !!on) return; park.shut(on); soon = 0.6; lay(); }, crew, tick, end, dress, port, zip, sea: water, plants, /** The camera as the ferry leaves with them, k from 0 to 1, on the hall's map; null: all back at the dock. */ board: (k) => (port ? port.board(k) : null), stops: ROOMS.town.stops.filter((s) => (sea || (s.id !== "ferry" && s.id !== "lob-ferry")) && (fair || s.id !== "zip")),
-            tier(k) { if (k === rank) return; rank = k; A.lvl.value = k; S.tier(k); was = null; water.tier(k); plants.setQuality(LV[k]); if (port) port.tier(k); },
+            tier(k) { if (k === rank) return; rank = k; A.lvl.value = k; S.tier(k); was = null; water.tier(k); plants.setQuality(LV[k]); if (port) port.tier(k); paint.tier(k); },
             /** How far the light is down, for the walk in at a door. */
             dim(k) { A.dim.value = 1 - 0.55 * k; }, warm: () => { const a = []; scene.traverse((q) => { if (q.isMesh) a.push(q); }); return a; },
-            under(hx, hz) { const [x, z] = toTown(hx, hz); return port && onDock(x, z) && z > DOCK.z0 + 30 ? "wood" : Q.underfoot(x, z); },
+            under(hx, hz) { const [x, z] = toTown(hx, hz); return (port && onDock(x, z) && z > DOCK.z0 + 30) || onDeck(x, z) ? "wood" : Q.underfoot(x, z); },
             info: () => ({ live: said, minute: told, walk: running(), solids: solid.length, ...(zip && { fair: true }), pet: crew ? crew.info() : null, park: park.info() }),
         };
     } catch (e) { end(); throw e; }

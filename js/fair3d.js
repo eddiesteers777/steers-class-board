@@ -7,7 +7,7 @@ import { openWalk } from "./walk3d.js?v=2";
 import { ZIP } from "./fairPlan.js?v=1";
 import { when, climb, chase, on as spotOn, BOARD, ASHORE, LEAVE, ARRIVE, CLIMB } from "./fairRide.js?v=1";
 import { SIT } from "./fairZip.js?v=7";
-import { openFairWorld } from "./fairWorld.js?v=13";
+import { openFairWorld } from "./fairWorld.js?v=14";
 import { openFloor } from "./fairFloor.js?v=12";
 import { PLACES } from "./fairPlaces.js?v=3";
 
