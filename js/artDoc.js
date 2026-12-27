@@ -6,6 +6,8 @@
 import { hexRgb, clamp } from "./artColor.js?v=1";
 import { History, floodMask, growMask, paperHeight, tileNoise } from "./artPixels.js?v=1";
 import { Stroke, canvas } from "./artBrushes.js?v=1";
+/** See-through paint darkens what is under it, but white and the palest colors would then show nothing: those cover instead, like a paint pen. */
+const lay = (s) => (s.brush.blend && Math.min(...hexRgb(s.color)) < 185 ? s.brush.blend : "source-over");
 
 export const PAPERS = [["smooth", "Smooth", [253, 252, 249], 5], ["water", "Watercolor", [250, 247, 240], 15], ["canvas", "Canvas", [241, 237, 226], 26],
     ["rough", "Rough sketch", [245, 243, 236], 18], ["kraft", "Brown kraft", [190, 153, 108], 22], ["black", "Black", [22, 24, 31], 14]];
@@ -64,7 +66,7 @@ export class Doc {
         for (const l of this.layers) {
             if (!l.visible) continue;
             if (s && s.layer === l && !s.brush.direct) {
-                const c = this.comp.getContext("2d"); c.clearRect(...r); this.put(c, l.c, r); this.put(c, s.brush.cook ? this.fx : this.wet, r, s.opacity, s.brush.blend || "source-over");
+                const c = this.comp.getContext("2d"); c.clearRect(...r); this.put(c, l.c, r); this.put(c, s.brush.cook ? this.fx : this.wet, r, s.opacity, lay(s));
                 this.put(g, this.comp, r, l.opacity, l.blend);
             } else this.put(g, l.c, r, l.opacity, l.blend);
         }
@@ -96,7 +98,7 @@ export class Doc {
         s.finish(); if (!s.box) { this.stroke = null; return false; } this.frame(!!s.brush.cook);
         const b = s.brush, r = this.grown(s, s.box), l = s.layer; if (!r) { this.stroke = null; return false; }
         const saved = this.copy(b.direct ? this.before : l.c, r);
-        if (!b.direct) this.put(l.g, b.cook ? this.fx : this.wet, r, s.opacity, b.blend || "source-over");
+        if (!b.direct) this.put(l.g, b.cook ? this.fx : this.wet, r, s.opacity, lay(s));
         this.keep(l, r, saved); this.stroke = null; this.wipe(r); this.render([r[0], r[1], r[0] + r[2], r[1] + r[3]]); return true;
     }
     wipe(r) { for (const c of [this.wet, this.fx, this.mask]) c.getContext("2d").clearRect(...r); }
