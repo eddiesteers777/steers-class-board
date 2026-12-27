@@ -12,7 +12,7 @@
 ========================================== */
 import { AIR } from "./coastLight.js?v=8";
 import { SEA, U, PLACES } from "./kartMap.js?v=1";
-import { TUNE } from "./kartCore.js?v=3";
+import { TUNE } from "./kartCore.js?v=4";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), TAU = Math.PI * 2;
 /** How many particles and pieces of skid mark at High, Medium and Low; how much of everything is made; how many of the first are rewritten every picture (flames, glows). */
 const CAP = [860, 560, 260], LAID = [620, 420, 220], LOT = [1, 0.72, 0.42], LIVE = 36;

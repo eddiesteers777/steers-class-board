@@ -14,7 +14,7 @@
      icon(name), clock(seconds), nth(n), MPH
 ========================================== */
 import { makeMini } from "./kartMiniMap.js?v=1";
-import { ITEMS } from "./kartItems.js?v=2";
+import { ITEMS } from "./kartItems.js?v=3";
 const NS = "http://www.w3.org/2000/svg", TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const ICON = {

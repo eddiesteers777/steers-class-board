@@ -6,8 +6,8 @@
        mode: js/kartRace.js or js/kartRoam.js; k: the student's kart; line: arrows on the road, yes or no (a setting); aim: { x, z } in free drive, or null
      bends(road) -> [{ s, kind }]   where they lie, in the order they are passed
 ========================================== */
-import { lineOf } from "./kartDrivers.js?v=3";
-import { TUNE } from "./kartCore.js?v=3";
+import { lineOf } from "./kartDrivers.js?v=4";
+import { TUNE } from "./kartCore.js?v=4";
 export const ARROWS = 6;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), smooth = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
 /** Too sharp for full speed: the arrow says slow. */

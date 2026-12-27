@@ -5,7 +5,7 @@
      makeTape() -> { add(k) once in every step, take() -> { v: 1, n, d: "letters" } or null when nothing or too much was driven, clear() }      js/kartRace.js adds m: when each mark of the road was passed
      readTape(tape) -> null, or { n, secs, at(t, out) -> out { x, y, z, yaw, on }, place(i) -> [x, y, z, yaw], every (seconds between two places) }
 ========================================== */
-import { DT } from "./kartCore.js?v=3";
+import { DT } from "./kartCore.js?v=4";
 const EVERY = 8, FINE = 2, TURN = 720 / (Math.PI * 2), MOST = 3000, ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", CODE = new Map([...ABC].map((c, i) => [c, i]));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function makeTape() {

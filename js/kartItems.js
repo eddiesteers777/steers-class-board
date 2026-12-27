@@ -19,7 +19,7 @@
    Events: box { how, item, place, x, y, z } (the student went through one)   got { item, id, me, x, y, z }   use { item, id, me, x, y, z }   spent { item, me }
 ========================================== */
 import { U } from "./kartMap.js?v=1";
-import { push } from "./kartCore.js?v=3";
+import { push } from "./kartCore.js?v=4";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const ITEMS = {
     ring: { t: "Life ring", d: "Nothing slows you for 8 seconds", n: 1 },
@@ -78,8 +78,8 @@ export function makeItems({ road, laps, level, cars, rnd = () => 0.5, ev, how = 
         if (c.me) steady(c, dt, 0.9); if (!(inp.brake > 0.1)) { if (k.kick < pull || k.boost <= 0) k.kick = pull; k.boost = Math.max(k.boost, 0.12); }
     }
     /** The wind and the rope know the way: somebody who is far back is mostly somebody who finds the bends hard, and more speed alone would only put them on the grass (tools/hub/kart/items-balance.mjs). The student's own
-     *  wheel still counts, and their brake always does. light: the wheel only, and not while they slide: somebody who can is left to it. */
-    function steady(c, dt, much, light) { if (!pilot) return; const inp = c.rider.input, st = inp.steer, br = inp.brake, dr = inp.drift, top = inp.top, gas = inp.gas; if (light && (dr || c.k.drift)) return; pilot(dt); if (light) { inp.steer = clamp(inp.steer * much + st * (1.15 - much), -1, 1); inp.gas = gas; inp.brake = br; inp.drift = dr; inp.top = top; return; } inp.steer = clamp(inp.steer * much + st * (1.15 - much), -1, 1); inp.drift = dr && !!c.k.drift; inp.top = top; if (br > 0.1) { inp.brake = br; inp.gas = 0; } }
+     *  wheel still counts, and their brake always does. With steering help on (js/kartCore.js guide) that knows the way already: two hands on one wheel put beginners on the grass. light: the wheel only, and not while they slide: somebody who can is left to it. */
+    function steady(c, dt, much, light) { if (!pilot || c.rider.input.help) return; const inp = c.rider.input, st = inp.steer, br = inp.brake, dr = inp.drift, top = inp.top, gas = inp.gas; if (light && (dr || c.k.drift)) return; pilot(dt); if (light) { inp.steer = clamp(inp.steer * much + st * (1.15 - much), -1, 1); inp.gas = gas; inp.brake = br; inp.drift = dr; inp.top = top; return; } inp.steer = clamp(inp.steer * much + st * (1.15 - much), -1, 1); inp.drift = dr && !!c.k.drift; inp.top = top; if (br > 0.1) { inp.brake = br; inp.gas = 0; } }
     /** When a computer's driver uses what it has: after a moment, on a straight, one puff when the last has blown out. */
     function choose(c, dt) { const k = c.k, id = k.item.id; c.wants -= dt; if (c.wants > 0 || !k.up || k.drift || k.boost > 0.05 || k.using) return; if (id !== "ring") { let m = 0; for (let j = 0; j < 5; j++) m = Math.max(m, Math.abs(road.curv(road.wrap(c.T.s + 150 + j * 260)))); if (m > 1 / 2400) return; } if (I.use(c)) c.wants = 0.7 + 0.8 * rnd(); else c.wants = 0.5; }
     I.clear(); return I;

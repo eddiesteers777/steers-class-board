@@ -14,7 +14,7 @@
    its line has a speed it can be turned at, worked back from the bend to where the braking starts. A drift is begun when enough bend is left to earn a boost, and let go when the next step up won't come in time.
 ========================================== */
 import { U, PADS, PAD } from "./kartMap.js?v=1";
-import { TUNE } from "./kartCore.js?v=3";
+import { TUNE, topOn, gripOn } from "./kartCore.js?v=4";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, u) => a + (b - a) * u, wrap = (a) => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a), TOP = TUNE.top, G = TUNE.g;
 
 /* ---------- where along a road ---------- */
@@ -80,11 +80,11 @@ function plan(world, road, base, my) {
 }
 
 /** Easy, medium, hard on each loop, set so that somebody new, somebody with a few races behind them and somebody practised each find their match (tools/hub/kart/balance.mjs). */
-const SKILL = { harbor: [-0.06, 0.17, 0.62], pine: [-0.22, 0.08, 0.66], kettle: [-0.26, -0.04, 0.38] };
-export const skillOf = (level, how = {}, rnd = () => 0.5, road = "harbor") => clamp((SKILL[road] || SKILL.harbor)[level] + ((how.pace || 1) - 0.975) * [5.5, 5, 4][level] + (rnd() - 0.5) * 0.06, -0.5, 1);
-/** Keeps a field together, hardly at all; but at Easy the ones in front wait for somebody who is far back, up to a twelfth of their speed, so a first race is still a race (tools/hub/kart/easy-check.mjs). gone: how many seconds a driver is ahead of the student (under 0: behind). Nothing within a second and a half, nothing in the first moments, less and less over the last fifth of the
+export const SKILLS = { harbor: [0.26, 0.45, 0.68], pine: [0.1, 0.36, 0.68], kettle: [0.08, 0.36, 0.54] };
+export const skillOf = (level, how = {}, rnd = () => 0.5, road = "harbor") => clamp((SKILLS[road] || SKILLS.harbor)[level] + ((how.pace || 1) - 0.975) * [5.5, 5, 4][level] + (rnd() - 0.5) * 0.06, -0.5, 1);
+/** Keeps a field together, hardly at all; but at Easy the ones in front wait for somebody who is far back, up to a sixteenth of their speed, so a first race is still a race (tools/hub/kart/easy-check.mjs). gone: how many seconds a driver is ahead of the student (under 0: behind). Nothing within a second and a half, nothing in the first moments, less and less over the last fifth of the
  *  race, and never more than three parts in a hundred of top speed: less than one drift is worth. */
-export function pack(gone, time, share, level = 1) { const far = Math.abs(gone) - 1.5; if (far <= 0 || time < 8) return 1; if (!level && gone > 3) return 1 - 0.08 * Math.min(1, (gone - 3) / 6) * Math.min(1, (time - 8) / 6) * clamp((1 - share) / 0.06, 0, 1); return 1 - Math.sign(gone) * 0.03 * Math.min(1, far / 5) * Math.min(1, (time - 8) / 6) * clamp((1 - share) / 0.2, 0, 1) * (level > 1 ? 0.6 : 1); }
+export function pack(gone, time, share, level = 1) { const far = Math.abs(gone) - 1.5; if (far <= 0 || time < 8) return 1; if (!level && gone > 3) return 1 - 0.06 * Math.min(1, (gone - 3) / 6) * Math.min(1, (time - 8) / 6) * clamp((1 - share) / 0.06, 0, 1); return 1 - Math.sign(gone) * 0.03 * Math.min(1, far / 5) * Math.min(1, (time - 8) / 6) * clamp((1 - share) / 0.2, 0, 1) * (level > 1 ? 0.6 : 1); }
 /** What a driver of that skill is like. */
 function manner(skill, how, rnd) {
     const x = skill, { brave = 0.5, slide = 0.5, rough = 0.4 } = how; return {
@@ -98,7 +98,7 @@ export const ACE = { tidy: 1, bias: 0, wander: 0, phase: 0, turn: 0.985, cap: 1,
 /** How long the wheel needs to answer, in seconds: so far ahead a driver reads the bend. */
 const FF = 0.16;
 export function newDriver({ world, road, rider, skill = 0.6, how = {}, rnd, line, my }) {
-    const base = line || lineOf(world, road), m = my || manner(skill, how, rnd), P = plan(world, road, base, m), { n, step } = road, { A, H, K, V, R, L, dash } = P, flying = base.flying, k = rider.k, inp = rider.input, wide = road.half - 70, Q = TUNE, kindGrip = road.kind === "dirt" ? 0.84 : 1;
+    const base = line || lineOf(world, road), m = my || manner(skill, how, rnd), P = plan(world, road, base, { ...m, turn: m.turn * rider.k.feel.turn }), { n, step } = road, { A, H, K, V, R, L, dash } = P, flying = base.flying, k = rider.k, inp = rider.input, wide = road.half - 70, Q = TUNE, kindGrip = road.kind === "dirt" ? gripOn("dirt", k.feel.rough) : 1, LONG = 0.5 + 0.5 * k.feel.boost;
     const read = (B, s) => { let v = s / step; const i = Math.floor(v); v -= i; const a = ((i % n) + n) % n; return B[a] + (B[a + 1 === n ? 0 : a + 1] - B[a]) * v; }, readH = (s) => { let v = s / step; const i = Math.floor(v); v -= i; const a = ((i % n) + n) % n; return H[a] + wrap(H[(a + 1) % n] - H[a]) * v; }, ix = (s) => { const i = Math.floor(s / step) % n; return i < 0 ? i + n : i; };
     const d = { rider, skill, manner: m, plan: P, help: 1, lost: 0, side: 0, aside: 0, easy: 1, slip: null, slipLeft: 0, slipAt: 0, back: 0, look: 0, aim: 0, ponder: 0, trick: false, inAir: false, lane: false, gate: -1 };
     const roll = () => (rnd ? rnd() : 0.5), sharp = m.sharp || 3.9;
@@ -113,16 +113,16 @@ export function newDriver({ world, road, rider, skill = 0.6, how = {}, rnd, line
         if (drift) return clamp(((u * drift) / (k.feel.turn * (1 - 0.14 * fast)) - Q.driftBase) / Q.driftLean, -1, 1) * drift; return clamp(u / ((Q.turnSlow + (Q.turnFast - Q.turnSlow) * fast) * k.feel.turn * Math.min(1, vv / (3.2 * U))), -1, 1);
     }
     /* ---------- thinking ahead: if the drift is begun now (or held, or let go) and kept till step n, where is the kart in a few seconds? In the line's own terms, 30 looks a second ---------- */
-    const h = 1 / 30, E = (r) => 1 - Math.exp(-r * h), IN = E(Q.steerIn), OUT = E(Q.steerOut), TURN = E(Q.turnEase), GRIP = E(Q.grip * kindGrip), LOOSE = E(Q.driftGrip * kindGrip), HOP = E(Q.driftGrip * 0.8 * kindGrip), road1 = road.kind === "dirt" ? 0.975 : 1;
+    const h = 1 / 30, E = (r) => 1 - Math.exp(-r * h), IN = E(Q.steerIn), OUT = E(Q.steerOut), TURN = E(Q.turnEase), GRIP = E(Q.grip * kindGrip), LOOSE = E(Q.driftGrip * kindGrip), HOP = E(Q.driftGrip * 0.8 * kindGrip), road1 = road.kind === "dirt" ? topOn("dirt", k.feel.rough) : 1;
     function ahead(s, off, phi, psi, aim, way, secs) {
         let v = k.v, st = k.steer, turn = k.turn, drift = k.drift, charge = k.charge, tier = k.tier, boost = k.boost, kick = k.kick, hop = 0, bad = 0, go = 0, done = false;
-        if (aim && !drift) { drift = way; charge = 0; tier = 0; hop = 0.25; } if (!aim && drift) { if (tier) { boost = Q.boosts[tier - 1][0]; kick = Q.boosts[tier - 1][1]; } drift = 0; }
+        if (aim && !drift) { drift = way; charge = 0; tier = 0; hop = 0.25; } if (!aim && drift) { if (tier) { boost = Q.boosts[tier - 1][0] * LONG; kick = Q.boosts[tier - 1][1]; } drift = 0; }
         for (let t = 0; t < secs; t += h) {
             const i = ix(s), fly = flying[i] || hop > 0, grip = (drift ? Q.driftGrip : Q.grip) * kindGrip, want = wheel(s, off, phi, psi, v, drift, grip, hop > 0 ? hop : 0), x = want - st; st += x * (Math.abs(want) > Math.abs(st) && want * st >= 0 ? IN : OUT); const fast = Math.min(1, v / TOP);
-            if (drift && tier >= aim && !done) { boost = Q.boosts[tier - 1][0]; kick = Q.boosts[tier - 1][1]; drift = 0; done = true; }
-            let w; if (drift) { const inn = st * drift; w = drift * (Q.driftBase + Q.driftLean * inn) * (1 - 0.14 * fast); if (!fly) { charge += h * (0.6 + 0.65 * clamp(inn, 0, 1)); while (tier < 3 && charge >= Q.tiers[tier]) tier++; } } else w = st * (Q.turnSlow + (Q.turnFast - Q.turnSlow) * fast);
+            if (drift && tier >= aim && !done) { boost = Q.boosts[tier - 1][0] * LONG; kick = Q.boosts[tier - 1][1]; drift = 0; done = true; }
+            let w; if (drift) { const inn = st * drift; w = drift * (Q.driftBase + Q.driftLean * inn) * (1 - 0.14 * fast); if (!fly) { charge += h * (0.6 + 0.65 * clamp(inn, 0, 1)) * k.feel.boost; while (tier < 3 && charge >= Q.tiers[tier]) tier++; } } else w = st * (Q.turnSlow + (Q.turnFast - Q.turnSlow) * fast);
             w *= k.feel.turn * (hop > 0 ? 0.8 : fly ? Q.airTurn : 1); turn += (w - turn) * TURN; const top = TOP * k.feel.top * (boost > 0 ? 1 + kick : road1) * (drift ? Q.driftKeep : 1), most = V[i];
-            if (!fly) { if (v > most * 1.05) v -= Q.brake * 0.5 * h; else if (v < top) v = Math.min(top, v + Math.min(boost > 0 ? 25 * U : Q.acc * k.feel.acc, (top - v) * (boost > 0 ? 6 : 2.3) + 0.9 * U) * h); else v = Math.max(top, v - 11 * U * h); }
+            if (!fly) { if (v > most * 1.05) v -= Q.brake * 0.5 * h; else if (v < top) v = Math.min(top, v + Math.min(boost > 0 ? 25 * U : Q.acc * k.feel.acc, (top - v) * (boost > 0 ? 6 : 2.3 * k.feel.acc) + 0.9 * U) * h); else v = Math.max(top, v - 11 * U * h); }
             boost -= h; hop -= h; const bend = K[i], ds = (v * Math.cos(phi) * h) / Math.max(0.4, 1 - bend * off); if (hop > 0) phi += (psi - phi) * HOP; else if (!fly) phi += (psi - phi) * (drift ? LOOSE : GRIP); const e = off + v * Math.sin(phi) * h; phi -= bend * ds; psi += turn * h - bend * ds; off = e; s += ds; go += ds; const a = Math.abs(A[i] + d.side + off) - wide; if (a > 0) { bad += a * h * 6; if (a > 95) bad += 60; }
         }
         return go + Math.max(0, boost) * kick * TOP * 0.8 + (drift ? tier * 40 : 0) - bad - Math.abs(off) * 0.12;

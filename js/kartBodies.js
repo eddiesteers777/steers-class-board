@@ -2,7 +2,8 @@
    Anchor Board — the shapes of the karts of kart country (Dec 26 2026, QUEUE 404): four bodies of our own, their wheels, flags and helmets, and who the computer's drivers are. No page, no three.js: js/kartCars3d.js
    puts them together, moves and draws them. The Harbor Launch grew out of the fair's kart (js/fairKartParts.js: a small varnished harbor launch on four tires); the other three are its cousins from the same harbor.
      body(id)              -> bag     Harbor Launch, Little Tug, Dune Hopper or Pine Wagon, without what can be picked separately
-     wheels(id, kind)      -> bag     "fat", "spoke" or "white", the size that body has
+     wheels(id, kind)      -> bag     "fat", "spoke", "white" or "mud", the size that body has
+     engine(id, kind)      -> bag     what shows of it at the stern: "ferry" (nothing more), "long", "spring" or "boiler"
      flag(id, kind)        -> bag     "pennant", "wind" or "none"
      helmet(kind)          -> bag     "open" or "goggles", in the head's own frame (js/kid3d.js bones().head)
      SPEC[id]              where things are on it: hip (the driver's), wheel (the steering wheel's middle), rear and front ([x, z, radius, width]), pipes (where the exhaust comes out), puff (the tug's funnel), foot, mast
@@ -204,9 +205,9 @@ export function body(id) { const b = bag(); (MAKE[id] || launch)(b); return b; }
 export function wheels(id, kind) {
     const b = bag(), S = SPEC[id] || SPEC.launch, knob = id === "hopper";
     for (const [w4, js] of [[S.rear, [J.BL, J.BR]], [S.front, [J.FL, J.FR]]]) [1, -1].forEach((s, i) => {
-        const [x, z, r, w0] = w4, j = js[i], F = side(s), o = [s * x, r, z], w = kind === "spoke" ? w0 * 0.72 : w0, h = w / 2, N = knob ? 9 : 12, ri = r * (kind === "spoke" ? 0.76 : 0.6), T = (rows, c, o2 = {}) => b.put("rubber", j, 0, lathe(o, rows, c, { nu: N * 2, F, ...o2 }));
+        const [x, z, r, w0] = w4, j = js[i], F = side(s), o = [s * x, r, z], mud = kind === "mud", w = kind === "spoke" ? w0 * 0.72 : mud ? w0 * 1.14 : w0, h = w / 2, N = mud ? 8 : knob ? 9 : 12, ri = r * (kind === "spoke" ? 0.76 : 0.6), T = (rows, c, o2 = {}) => b.put("rubber", j, 0, lathe(o, rows, c, { nu: N * 2, F, ...o2 }));
         // the tire: a round shoulder, blocks of tread, a groove round its middle
-        T([[ri, -h * 0.86], [r * 0.86, -h], [r * 0.965, -h * 0.72], [r, -h * 0.36], [r * 0.985, -h * 0.06], [r * 0.985, h * 0.06], [r, h * 0.36], [r * 0.965, h * 0.72], [r * 0.86, h], [ri, h * 0.86]], (u, v) => { const k = Math.round(u * N * 2) % 2, e = Math.abs(v - 0.5); return mul(RUBBER, e < 0.08 ? 0.45 : e < 0.3 ? (k ? 1.35 : 0.6) : 1.05); }, { wav: (a, v) => (Math.abs(v - 0.5) < 0.36 ? 1 - (knob ? 0.065 : 0.03) * (Math.round((a / TAU + 0.5) * N * 2) % 2) : 1) });
+        T([[ri, -h * 0.86], [r * 0.86, -h], [r * 0.965, -h * 0.72], [r, -h * 0.36], [r * 0.985, -h * 0.06], [r * 0.985, h * 0.06], [r, h * 0.36], [r * 0.965, h * 0.72], [r * 0.86, h], [ri, h * 0.86]], (u, v) => { const k = Math.round(u * N * 2) % 2, e = Math.abs(v - 0.5); return mul(RUBBER, e < 0.08 ? 0.45 : e < 0.3 ? (k ? 1.35 : 0.6) : 1.05); }, { wav: (a, v) => (Math.abs(v - 0.5) < (mud ? 0.42 : 0.36) ? 1 - (mud ? 0.13 : knob ? 0.065 : 0.03) * (Math.round((a / TAU + 0.5) * N * 2) % 2) : 1) });
         if (kind === "white") b.put("satin", j, 0, lathe(o, [[r * 0.63, h * 0.95], [r * 0.7, h * 1.04], [r * 0.84, h * 1.02]].reverse(), WHITE, { nu: 20, F }));
         if (kind === "spoke") {
             b.put("varnish", j, 0, lathe(o, [[ri, -h * 0.86], [ri * 0.9, -h * 0.7], [ri * 0.9, h * 0.7], [ri, h * 0.86]].reverse(), VARN, { nu: 20, F })); for (let k = 0; k < 8; k++) { const a = (k * TAU) / 8, d = [0, Math.cos(a), Math.sin(a)]; b.put("varnish", j, 0, tube([[o[0], o[1] + d[1] * r * 0.16, o[2] + d[2] * r * 0.16], [o[0], o[1] + d[1] * ri * 0.93, o[2] + d[2] * ri * 0.93]], (t) => 1.15 - 0.35 * t, mul(VARN, 1.1), { nu: 5, nv: 1, caps: false })); }
@@ -217,6 +218,24 @@ export function wheels(id, kind) {
             if (!dome) b.put("brass", j, 0, lathe(o, [[r * 0.23, h * 0.76], [r * 0.22, h * 1], [r * 0.1, h * 1.1], [0, h * 1.12]], BRASS, { nu: 12, F })); else for (let k = 0; k < 3; k++) { const a = (k * TAU) / 3; b.put("enamel", j, HULL, ell([o[0] + s * h * 1.0, o[1] + r * 0.33 * Math.cos(a), o[2] + r * 0.33 * Math.sin(a)], [1, r * 0.09, r * 0.09], ONE, { nu: 6, nv: 4 })); }
         }
     }); return b;
+}
+
+/* ---------- engines: what stands out at the back, where the camera sees it ---------- */
+export function engine(id, kind) {
+    const b = bag(), S = SPEC[id] || SPEC.launch, [px, py, pz] = S.pipes[1], F = side(1);
+    if (kind === "long") for (const s of [1, -1]) {   // two long trumpets, up and out
+        const P = [[s * px, py, pz + 5], [s * (px + 1), py + 1, pz - 4], [s * (px + 3), py + 9, pz - 10], [s * (px + 5), py + 21, pz - 13]], end = P[3], G0 = G.frameOf(unit([s * 0.16, 0.95, -0.24]), [0, 0, 1]);
+        b.put("brass", 0, 0, tube(P, 2.7, BRASS, { nu: 9, nv: 12, caps: false }), lathe(end, [[2.7, -1], [3.1, 3], [5.6, 9], [6, 9.4], [5.2, 9.2], [2.4, 3], [0, 2]], BRASS, { nu: 14, F: G0 })); b.put("enamel", 0, LINE, ring(at(end, G0, 0, 0.5, 0), G0, 3.2, 1.1, ONE, { nu: 6, nv: 14 }));
+    }
+    else if (kind === "spring") {   // a wound spring, and the key it was wound with
+        const y = py + 8, z = pz + 3; b.put("satin", 0, 0, coil([0, y, z + 2], [0, y, z - 9], 5.2, 6, GOLD)); b.put("iron", 0, 0, tube([[0, y, z + 3], [0, y, z - 13]], 1.6, IRON, { nu: 7, nv: 2 }));
+        for (const s of [1, -1]) b.put("brass", 0, 0, ring([s * 6.4, y, z - 13], BACK, 5.2, 1.5, BRASS, { nu: 7, nv: 18 })); b.put("brass", 0, 0, ell([0, y, z - 13], [2.6, 3.2, 2.2], BRASS, { nu: 10, nv: 6 }));
+    }
+    else if (kind === "boiler") {   // a riveted drum across the stern, with two stacks
+        const y = py + 6, z = pz - 5, L = Math.max(8, px - 2.6), o = [-L, y, z]; b.put("brass", 0, 0, lathe(o, [[6.6, 0], [7, 1.2], [7, L * 2 - 1.2], [6.6, L * 2]], BRASS, { nu: 18, F })); for (const x of [0.16, 0.5, 0.84]) b.put("iron", 0, 0, ring([mixN(-L, L, x), y, z], F, 7.1, 0.7, IRON, { nu: 5, nv: 18 }));
+        for (const s of [1, -1]) { b.put("enamel", 0, HULL, lathe([s * L, y, z], [[6.6, -0.2], [5.4, 1.6], [0, 2.4]], ONE, { nu: 16, F: side(s) })); b.put("iron", 0, 0, lathe([s * L * 0.55, y + 5.6, z], [[2.4, 0], [2.1, 1], [2.1, 11]], IRON, { nu: 9 })); b.put("brass", 0, 0, lathe([s * L * 0.55, y + 16, z], [[2.2, 0], [3.4, 1.4], [3.2, 2.2], [1.9, 1.6]], BRASS, { nu: 10 })); }
+    }
+    return b;
 }
 
 /* ---------- a flag on a whip aerial: three joints one after another, so it can stream ---------- */

@@ -22,7 +22,7 @@ import { IRON, BRASS, CREAM, ROPE, FT, anchorMark } from "./townKit.js?v=9";
 import { SITES } from "./kartFun.js?v=1";
 import { SEA } from "./kartMap.js?v=1";
 import { SHAPES, COPIES, makeShow } from "./kartItems3d.js?v=1";
-import { makeGuide, ARROWS } from "./kartGuide.js?v=1";
+import { makeGuide, ARROWS } from "./kartGuide.js?v=2";
 const { rgb, mul, turned, WORLD, TAU, clamp, mixN } = G, LIE = turned(WORLD, [90, 0, 0]);
 const WOOD = rgb("#B07A45"), PALE = rgb("#D2A26A"), DEEP = rgb("#7E5230"), NAVY = rgb("#1E3E7E"), GOLD = rgb("#F2B33D"), CORAL = rgb("#DD5648"), IVORY = rgb("#F1E8D3"), TEAL = rgb("#35C4B2"), RUBBER = rgb("#24262B"), STRAW = rgb("#D8B254"), LEAF = rgb("#55793A"), PUMP = rgb("#DE7420"), PAINT = [-1, -1, -1];   // PAINT: the copy's own color
 const hex = (h) => parseInt(h.slice(1), 16), AMBERH = hex("#FFB52E"), TEALH = hex("#2FE0C8"), WHITEH = hex("#FFFFFF"), DARKH = hex("#0A1020");

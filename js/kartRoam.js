@@ -11,8 +11,8 @@
    The chain: everything you do well is a link. DIFFERENT things make the multiplier; the same thing again gives less. PAUSE seconds of calm bank it. A hard crash banks it too, without the multiplier: nothing is ever lost.
 ========================================== */
 import { U, SEA, PLACES, ROADS, LOOPS } from "./kartMap.js?v=1";
-import { TUNE, newKart, push, rescue } from "./kartCore.js?v=3";
-import { BODIES, RIVALS } from "./kartGarage.js?v=1";
+import { TUNE, newKart, push, rescue } from "./kartCore.js?v=4";
+import { RIVALS, feelOf } from "./kartGarage.js?v=2";
 import { JUMPS, RUNS, BENDS, SPEEDS, DROPS, BOWL, BALL, MATCH, PANELS, LIMITS, spawnAt } from "./kartFun.js?v=1";
 import { makeLoose, KIND } from "./kartLoose.js?v=1";
 import { makePitch } from "./kartBall.js?v=1";
@@ -43,7 +43,7 @@ export function makeRoam({ world, dressed, me, found = [], best = {}, at = "padd
 
     /* ---------- three others, out for a drive ---------- */
     const mates = ["skipper", "gizmo", "breeze"].map((id) => RIVALS.find((r) => r.id === id)).filter((r) => r.tint !== me.tint || r.body !== me.body); for (const r of RIVALS) if (mates.length < 3 && !mates.includes(r) && (r.tint !== me.tint || r.body !== me.body)) mates.push(r);
-    const friends = mates.map((r, i) => ({ r: { id: r.id, name: r.name, body: r.body, tint: r.tint, number: r.number, me: false, k: newKart({ feel: BODIES.find((b) => b.id === r.body).feel }), input: { steer: 0, gas: 0, brake: 0, drift: false, help: 0, top: 1 } }, road: null, i: 0, side: 110, pace: 0.72 + 0.05 * i, stuck: 0, away: 0, wave: 0, role: "", kid: i, back: 0 })), riders = [me, ...friends.map((f) => f.r)];
+    const friends = mates.map((r, i) => ({ r: { id: r.id, name: r.name, body: r.body, tint: r.tint, number: r.number, me: false, k: newKart({ feel: feelOf(r) }), input: { steer: 0, gas: 0, brake: 0, drift: false, help: 0, top: 1 } }, road: null, i: 0, side: 110, pace: 0.72 + 0.05 * i, stuck: 0, away: 0, wave: 0, role: "", kid: i, back: 0 })), riders = [me, ...friends.map((f) => f.r)];
     me.load = null;
     function track(f, all) { const { X, Z, n: m } = f.road, k = f.r.k; let b = 1e18, i0 = f.i; if (all) { for (let i = 0; i < m; i++) { const e = (X[i] - k.x) ** 2 + (Z[i] - k.z) ** 2; if (e < b) { b = e; f.i = i; } } return; } for (let j = -4; j <= 14; j++) { const i = (i0 + j + m) % m, e = (X[i] - k.x) ** 2 + (Z[i] - k.z) ** 2; if (e < b) { b = e; f.i = i; } } f.off = Math.sqrt(b); }
     function onto(f, road, s, v = 700) { const p = road.place(road.wrap(s), f.side), d = road.dir(road.wrap(s)); if (world.part(road, road.wrap(s))) { s += 0; } f.road = road; place(f.r.k, p[0], p[2], Math.atan2(d[0], d[1]), v); f.r.k.y = p[1]; f.i = Math.round(road.wrap(s) / road.step) % road.n; f.stuck = 0; f.away = 0; }

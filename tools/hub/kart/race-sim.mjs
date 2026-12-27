@@ -5,14 +5,14 @@
      the drifts, but still has only keys, held or not, changed at most ten times a second and a tenth of a second late) */
 import { open, ROADS, U, LOOPS } from "../../../js/kartMap.js?v=1";
 import { DT, newKart, step, meet, tow, TUNE } from "../../../js/kartCore.js?v=1";
-import { BODIES, RIVALS } from "../../../js/kartGarage.js?v=1";
+import { RIVALS, feelOf } from "../../../js/kartGarage.js?v=1";
 import { dress } from "../../../js/kartThings.js?v=1";
 import { makeRace } from "../../../js/kartRace.js?v=1";
 import { newDriver, lineOf, ACE } from "../../../js/kartDrivers.js?v=1";
 export const world = open(), dressed = dress(world);
 export const dice = (seed) => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), feel = (id) => BODIES.find((b) => b.id === id).feel;
-export const input = () => ({ steer: 0, gas: 0, brake: 0, drift: false, help: 0, top: 1 }), kart = (r) => ({ ...r, me: false, k: newKart({ feel: feel(r.body) }), input: input() });
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), feel = (r) => feelOf(r);
+export const input = () => ({ steer: 0, gas: 0, brake: 0, drift: false, help: 0, top: 1 }), kart = (r) => ({ ...r, me: false, k: newKart({ feel: feel(r) }), input: input() });
 export const PUPILS = {
     first: { feel: 0.08, delay: 0.32, look: 0.24, dead: 0.2, line: 0, slide: 0, lift: 9, brake: 0.01, nap: 2.6, trick: 0, start: 0 },   // never held a wheel, on a phone: sees the bend late, turns too long, never lets go of the gas
     new: { feel: 0.2, delay: 0.24, look: 0.42, dead: 0.13, line: 0.15, slide: 0, lift: 0.75, brake: 1.25, nap: 5, trick: 0, start: 0.15 }, some: { feel: 0.24, delay: 0.19, look: 0.4, dead: 0.09, line: 0.5, slide: 0.45, aim: 2, lift: 0.6, brake: 1.0, nap: 11, trick: 0.2, start: 0.4 },
@@ -40,7 +40,7 @@ function keen(road, mode, rnd) {
     };
 }
 export function race(q) {
-    const rnd = dice(q.seed || 1), road = ROADS[q.road], body = q.body || "launch", me = { id: "me", name: "You", me: true, body, tint: "coral", number: 8, k: newKart({ feel: feel(body) }), input: input() }, pool = RIVALS.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const rnd = dice(q.seed || 1), road = ROADS[q.road], body = q.body || "launch", me = { id: "me", name: "You", me: true, body, tint: "coral", number: 8, k: newKart({ feel: feel({ body, wheels: q.wheels, engine: q.engine }) }), input: input() }, pool = RIVALS.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const mode = makeRace({ world, dressed, road: q.road, laps: q.laps || 3, me, rivals: q.kind === "trial" ? [] : (q.rivals || pool.slice(0, 5)).map(kart), level: q.level || 0, kind: q.kind || "race", boxes: q.boxes || "", ghost: q.ghost, best: q.best, rnd }), ks = mode.riders.map((r) => r.k), out = { mode, evs: [], walls: 0, mine: 0, overtakes: 0, leads: 0, resc: 0, bumps: 0, off: 0, t: 0, places: [], marks: [], sum: 0 };
     const p = q.who === "ace" ? null : q.who === "keen" ? keen(road, mode, rnd) : pupil(PUPILS[q.who || "some"], road, mode, rnd), ace = p ? null : newDriver({ world, road, rider: { k: me.k, input: input() }, my: { ...ACE, ...(q.my || {}) }, rnd: () => 0.5 }), none = { ...input(), gas: 1 }; let order = "", first = "", clock = -3.6, stood = 0, came = 0, held = 0; const luck = dice((q.seed || 1) + 977);
     for (let i = 0; i < (q.secs || 260) / DT; i++) {
