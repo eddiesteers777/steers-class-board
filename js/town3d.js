@@ -40,7 +40,7 @@ import { SQUARE, ARCADEBOX, WARDBOX, LOBBYBOX, ARCADEDOOR, WARDDOOR, DOCK, BERTH
 import * as Q from "./townSquare.js?v=23";
 import * as L from "./townLobby.js?v=23";
 import * as B from "./townFronts.js?v=21";
-import * as Pt from "./townPaint.js?v=2";
+import * as Pt from "./townPaint.js?v=3";
 import { WARM, NAVY, cut } from "./townKit.js?v=9";
 import { SUNNY2, second } from "./parkLight.js?v=21";
 import { makePark } from "./park3d.js?v=24";
