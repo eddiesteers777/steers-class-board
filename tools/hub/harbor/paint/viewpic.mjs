@@ -1,4 +1,4 @@
-/* The view from the painting place (QUEUE 411, Dec 27 2026): where a student stands at the easel (js/townMap.js stop "paint"), looking out past it to sea, with the deck, the easel and the pet
+/* The view from the painting place (QUEUE 412, Dec 27 2026): where a student stands at the easel (js/townMap.js stop "paint"), looking out past it to sea, with the deck, the easel and the pet
    left out, so only the harbor is in it: art/harbor/paintview.webp, 1280 x 720, for the Art Studio to show as a picture to paint from. The real town (tools/hub/harbor/town/index.html?look).
      node tools/hub/harbor/paint/viewpic.mjs OUT.png [pics...]          pics: name="x,z,look at x,look at z,pitch,fov,height" more pictures with the painting place in them (into OUT's folder)
    ./viewpic.sh waits for one of the three browsers this computer can take, then makes the .webp (Python with Pillow). */

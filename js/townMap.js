@@ -87,7 +87,7 @@ export const FLAT = -78, heightAt = (d) => (d < FLAT ? 0 : d < 34 ? -58 * Math.p
 export const LIGHT = { x: 0, z: 6200 };
 export const fromPath = (x, z) => [x + LIGHT.x, z + LIGHT.z], toPath = (x, z) => [x - LIGHT.x, z - LIGHT.z];
 
-/* ---------- the painting place (QUEUE 411): a raised deck at the west end of the seaside walk, out over the beach, with an easel that looks out to sea (js/townPaint.js) ---------- */
+/* ---------- the painting place (QUEUE 412): a raised deck at the west end of the seaside walk, out over the beach, with an easel that looks out to sea (js/townPaint.js) ---------- */
 /** DECK: its boards on the town's map (from the walk's edge out over the water), y how high they are; the two steps up to it lie on the walk, STEPS deep. EASEL: the easel's stop, and the way it
     faces (toward whoever paints): they look past the canvas a little west of south, the lighthouse on their left and the low sun on their right. The canvas is js/hall3d.js INTO.easel: 84 wide,
     62 high, its middle at y 92, 2 in front of the stop. */

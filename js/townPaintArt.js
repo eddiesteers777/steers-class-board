@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the pictures at the painting place in Anchor Harbor (Dec 27 2026, QUEUE 411): what js/townPaint.js hangs up. All of them are painted here, stroke by stroke, in code: nothing is fetched.
+   Anchor Board — the pictures at the painting place in Anchor Harbor (Dec 27 2026, QUEUE 412): what js/townPaint.js hangs up. All of them are painted here, stroke by stroke, in code: nothing is fetched.
      the canvas      on the easel: the view from that very spot, about two thirds done. SEEN is that view as a painter squints at it, 48 by 35 patches in 48 mixed colors (from art/harbor/paintview.webp), and every
                      stroke takes its color from the patch it lands on: a warm thin wash first, then broad strokes, then smaller ones, then thick light. Each layer stops sooner than the one under it, so toward
                      the right and the bottom corner the paint runs dry over the pencil drawing on bare primed canvas.

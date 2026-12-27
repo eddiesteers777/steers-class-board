@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — the painting place in Anchor Harbor (Dec 27 2026, QUEUE 411). Eddie: "somewhere on the main island area where there is a painting station looking out to a pretty view
+   Anchor Board — the painting place in Anchor Harbor (Dec 27 2026, QUEUE 412). Eddie: "somewhere on the main island area where there is a painting station looking out to a pretty view
    where students can draw". At the west end of the seaside walk a small raised deck of cedar boards stands out over the beach on pilings, and somebody has made a studio of it. Its two front posts are
    giant paintbrushes, their wet tips standing over a coral and cream awning; the sign on the awning is a painter's palette. Under it: the easel, with the view it looks at two thirds painted; a painter's
    cart with jars of brushes, a palette and tins; a stool; an apron and a straw hat on a post; a drop cloth and years of splashes on the boards; flowers in two big paint tins; small finished pictures
