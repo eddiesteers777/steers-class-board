@@ -26,16 +26,16 @@ export const TUNE = {
     speed: 46, drop: 3.2, range: 2.4,     // paint: metres a second, how fast it falls, seconds it flies
     reloadS: 1.5, sweetAt: 0.52, sweetTo: 0.70, jamS: 0.7,   // press reload again inside the gold part to finish at once; outside it costs jamS
     hp: 2, headDmg: 2, healS: 4,          // hits to freeze, what a head hit counts as, seconds until a splat wears off
-    shieldS: 2,
+    shieldS: 3, startS: 6,                 // seconds nobody can splat you: after coming back, and as a game starts
     kick: 0.0075, kickMore: 0.0035,       // each shot nudges the aim up; the more in a row, the more (a set pattern, not luck)
     r: 0.42, tall: 1.55, low: 1.02, eye: 1.36, eyeLow: 0.86, headBand: 0.3,
     tagPts: 100, rightPts: 100,
 };
-/** Computer players. react: seconds before they shoot at someone new. err: how far their aim wanders (radians). turn: how fast they turn. lead: how well they lead a runner (1 is perfect). */
+/** Computer players. react: seconds before they shoot at someone new. err: how far their aim wanders (radians). turn: how fast they turn. lead: how well they lead a runner (1 is perfect). far: metres they shoot from. */
 export const SKILLS = {
-    easy: { n: "Easy", react: 0.75, err: 0.095, turn: 3, lead: 0.35, strafe: 0.45, burst: 2, rest: 0.85 },
-    med: { n: "Medium", react: 0.5, err: 0.065, turn: 5, lead: 0.65, strafe: 0.75, burst: 3, rest: 0.55 },
-    hard: { n: "Hard", react: 0.28, err: 0.028, turn: 8, lead: 0.95, strafe: 1, burst: 4, rest: 0.38 },
+    easy: { n: "Easy", react: 1.5, err: 0.17, turn: 2.2, lead: 0.15, strafe: 0.3, burst: 1, rest: 1.6, far: 15 },
+    med: { n: "Medium", react: 0.75, err: 0.085, turn: 4, lead: 0.55, strafe: 0.7, burst: 2, rest: 0.8, far: 26 },
+    hard: { n: "Hard", react: 0.32, err: 0.03, turn: 8, lead: 0.95, strafe: 1, burst: 4, rest: 0.4, far: 40 },
 };
 export const TEAMS = [{ n: "Sunset", c: "#FF8A2A" }, { n: "Lagoon", c: "#14C2A8" }];
 export const FFA_COLORS = ["#FF8A2A", "#14C2A8", "#E8489B", "#8B5CF6", "#F7C531", "#59C83C", "#F25C54", "#2FA8F0"];
@@ -43,27 +43,36 @@ export const BOT_NAMES = ["Pebble", "Marlin", "Skipper", "Coral", "Barnacle", "G
 export const colorOf = (m, p) => (m.teams ? TEAMS[p.team].c : FFA_COLORS[p.team % FFA_COLORS.length]);
 
 /* ======================= the yard ======================= */
-export const W = 22, D = 15;   // half the width (x) and half the depth (z)
+export const W = 28, D = 19;   // half the width (x) and half the depth (z)
 /* kind "box": x, z middle, hw, hd half sizes. kind "can": a round one, r. h: how high. up to about 1.1 can be jumped onto. look: how it is drawn. */
+const box = (x0, x1, z0, z1, h, look, more) => ({ kind: "box", x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2, h, look, ...more });
+const can = (x, z, r, h, look) => ({ kind: "can", x, z, r, h, look });
+/** A wall of a house: taller than anyone, so nobody sees or shoots over it. Doorways are the gaps between walls. */
+const TALL = 3.2, T = 0.2, wall = (x0, x1, z0, z1, c) => box(x0 - T, x1 + T, z0 - T, z1 + T, TALL, "house", { c });
+/* One half of the yard. Two houses with rooms to get into, tall stacks to break the long views, and low cover to jump. */
 const HALF = [
-    { kind: "box", x: -7, z: -3, hw: 0.7, hd: 2, h: 2.3, look: "wall" },
-    { kind: "can", x: -7, z: 6, r: 1.1, h: 1.1, look: "drum" },
-    { kind: "box", x: -12, z: 0, hw: 0.65, hd: 1.7, h: 1.05, look: "snake" },
-    { kind: "box", x: -12.5, z: -8, hw: 1.1, hd: 1.1, h: 2.4, look: "cube" },
-    { kind: "box", x: -4.5, z: 8.6, hw: 2.1, hd: 0.6, h: 1.05, look: "snake" },
-    { kind: "can", x: -3.6, z: -5.4, r: 0.95, h: 2.5, look: "pin" },
-    { kind: "box", x: -16, z: 7, hw: 0.6, hd: 1.6, h: 1.7, look: "wall" },
-    { kind: "can", x: -10, z: 11.6, r: 1.35, h: 1, look: "drum" },
-    { kind: "box", x: -15.5, z: -3.6, hw: 1.3, hd: 0.55, h: 1.05, look: "snake" },
-    { kind: "box", x: -2.6, z: 3.4, hw: 0.9, hd: 0.9, h: 0.75, look: "step" },
-    { kind: "box", x: -1.2, z: -10.6, hw: 3, hd: 1.1, h: 1.05, look: "deck" },
+    // the boathouse: two doors in the sides, one at the front, a crate inside
+    wall(-17, -9, -15, -15, 0), wall(-17, -14.5, -7, -7, 0), wall(-11.5, -9, -7, -7, 0),
+    wall(-17, -17, -15, -12.5, 0), wall(-17, -17, -9.5, -7, 0), wall(-9, -9, -15, -12.5, 0), wall(-9, -9, -9.5, -7, 0),
+    box(-13.7, -12.3, -11.7, -10.3, 1.05, "cube"),
+    // the bait shop: a front door and a side door
+    wall(-12, -10.6, 7, 7, 1), wall(-7.4, -6, 7, 7, 1), wall(-12, -6, 13, 13, 1), wall(-12, -12, 7, 13, 1), wall(-6, -6, 7, 8.6, 1), wall(-6, -6, 11.4, 13, 1),
+    // screens in front of home, so nobody is shot as they step out
+    box(-21.4, -20.6, -6.5, -2.5, 2.6, "wall"), box(-21.4, -20.6, 3.5, 7.5, 2.6, "wall"),
+    // the middle ground
+    box(-7, -5.6, -5, -0.6, 2.6, "wall"), box(-15.6, -14.4, -0.5, 3.5, 1.05, "snake"), box(-12, -8.6, -2.6, -1.5, 1.05, "snake"),
+    box(-23, -19, 12, 13.2, 1.05, "snake"), box(-22.5, -20.3, -13.6, -11.4, 2.4, "cube"), box(-18.4, -16.2, 8.6, 10.8, 2.4, "cube"),
+    box(-3.7, -1.9, 2.4, 4.2, 0.75, "step"), box(-5, 1, -18, -15.8, 1.05, "deck"),
+    can(-4, 8.4, 1.2, 1.1, "drum"), can(-14, 16, 1.35, 1, "drum"), can(-2.8, -11.5, 0.95, 2.5, "pin"), can(-17.5, -2.6, 0.95, 2.5, "pin"),
 ];
 /** Both sides get the same cover, turned half way round, so neither has the better end. */
 export const SOLIDS = [{ kind: "can", x: 0, z: 0, r: 1.5, h: 3.6, look: "light" }].concat(...HALF.map((s) => [s, { ...s, x: -s.x, z: -s.z }]));
+/** Where the two houses stand, for their roofs (drawn only: the walls are what block). */
+export const HOUSES = [{ x: -13, z: -11, hw: 4.2, hd: 4.2, c: 0 }, { x: -9, z: 10, hw: 3.2, hd: 3.2, c: 1 }].flatMap((h) => [h, { ...h, x: -h.x, z: -h.z }]);
 const spot = (x, z) => ({ x, z });
-export const BASES = [[spot(-19.5, -6), spot(-19.5, -2), spot(-19.5, 2), spot(-19.5, 6), spot(-19, -11), spot(-19, 11), spot(-17.5, 0), spot(-20.5, 0)], []];
+export const BASES = [[spot(-25, -6), spot(-25, -2), spot(-25, 2), spot(-25, 6), spot(-24, -11), spot(-24, 11), spot(-23.5, 0), spot(-26, 0)], []];
 BASES[1] = BASES[0].map((s) => spot(-s.x, -s.z));
-export const SPOTS = [spot(-19, -11), spot(19, 11), spot(-19, 11), spot(19, -11), spot(0, -13.4), spot(0, 13.4), spot(-19.5, 0), spot(19.5, 0), spot(-6, -12), spot(6, 12), spot(-5, 2), spot(5, -2)];
+export const SPOTS = [spot(-25, -16), spot(25, 16), spot(-25, 16), spot(25, -16), spot(0, -8), spot(0, 8), spot(-25, 0), spot(25, 0), spot(-15, -11), spot(15, 11), spot(-9, 10), spot(9, -10)];
 
 const overlaps = (s, x, z, r) => (s.kind === "can" ? (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + r) ** 2 : Math.abs(x - s.x) < s.hw + r && Math.abs(z - s.z) < s.hd + r);
 /** The floor under (x, z) for somebody whose feet are at y. */
@@ -144,7 +153,7 @@ export function spawn(m, p) {
     }
     p.x = best.x; p.z = best.z; p.y = 0; p.vx = p.vy = p.vz = 0; p.yaw = yawTo(-best.x, -best.z * 0.6); p.pitch = 0; p.ground = true; p.low = false; p.slide = 0;
 }
-export function addPlayer(m, o) { const p = makePlayer(o); m.players.push(p); spawn(m, p); return p; }
+export function addPlayer(m, o) { const p = makePlayer(o); m.players.push(p); spawn(m, p); p.shield = TUNE.startS; return p; }
 export const paintLeft = (p) => p.tank;
 export function refill(p) { p.tank = TUNE.tank; p.mag = TUNE.mag; p.reload = null; }
 export function freeze(m, p, by, head) {
@@ -176,7 +185,7 @@ function shoot(m, p) {
     m.balls.push({ n: ++m.seq, by: p.id, x: p.x, y, z: p.z, vx: dx * TUNE.speed, vy: dy * TUNE.speed, vz: dz * TUNE.speed, age: 0, live: true });
     m.events.push({ k: "fire", v: p.id, yaw, pitch, x: p.x, y, z: p.z });
     p.heat++; p.heatT = 0.26;
-    const up = TUNE.kick + TUNE.kickMore * Math.min(p.heat - 1, 6), side = [0, 0, 1, 1, -1, -1][(p.heat - 1) % 6] * 0.004; p.kp += up; p.ky += side;
+    const up = TUNE.kick + TUNE.kickMore * Math.min(p.heat - 1, 6), side = [0, 0, 1, 1, -1, -1][Math.floor(p.heat - 1) % 6] * 0.004; p.kp += up; p.ky += side;
     if (p.tank <= 0) m.events.push({ k: "dry", v: p.id }); else if (p.mag <= 0) startReload(m, p);
 }
 /** One player this Chromebook looks after, for one step. in: { mx, mz (right and forward, -1 to 1), jump, sprint, duck, fire, reload (pressed now), yaw, pitch } */
@@ -210,6 +219,7 @@ function drive(m, p, dt, k) {
 function fly(m, dt) {
     for (const b of m.balls) {
         const ax = b.x, ay = b.y, az = b.z; b.vy -= TUNE.drop * dt; const bx = ax + b.vx * dt, by = ay + b.vy * dt, bz = az + b.vz * dt; b.age += dt;
+        if (!Number.isFinite(bx + by + bz)) { b.live = false; continue; }   // paint with no place to be hits nobody
         const from = byId(m, b.by), wall = hitWorld(ax, ay, az, bx, by, bz); let t = wall ? wall.t : 1, who = null, head = false;
         for (const p of m.players) {
             if (p.id === b.by || p.frozen || (from && !enemies(m, from, p))) continue;
@@ -293,7 +303,7 @@ function think(m, p, dt) {
         goX = -uz * B.side * S.strafe + ux * push; goZ = ux * B.side * S.strafe + uz * push;
         k.duck = p.reload != null && rnd(m) < 0.5;
         if (B.restT > 0) B.restT -= dt;
-        else if (B.seen >= S.react && Math.abs(turnBy(p.yaw, wantYaw)) < 0.12 && d < 34) { k.fire = true; if (p.shots !== B.shot) { B.shot = p.shots; if (++B.burst >= S.burst) { B.burst = 0; B.restT = S.rest * (0.6 + rnd(m) * 0.8); } } }
+        else if (B.seen >= S.react && Math.abs(turnBy(p.yaw, wantYaw)) < 0.12 && d < (S.far || 34)) { k.fire = true; if (p.shots !== B.shot) { B.shot = p.shots; if (++B.burst >= S.burst) { B.burst = 0; B.restT = S.rest * (0.6 + rnd(m) * 0.8); } } }
     } else {
         // go to where they were last seen, or go hunting
         if (B.last && Math.hypot(B.last.x - p.x, B.last.z - p.z) < 2) B.last = null;

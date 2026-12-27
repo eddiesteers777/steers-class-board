@@ -10,7 +10,7 @@ const run = (m, secs, inputs) => { const all = []; for (let i = 0; i < secs / ST
 /** Two players facing each other across open floor. */
 function duel(dist = 8) {
     const m = C.makeMatch({ teams: true, seed: 5 }), a = C.addPlayer(m, { id: "a", team: 0 }), b = C.addPlayer(m, { id: "b", team: 1 });
-    Object.assign(a, { x: -10, z: -14, yaw: -Math.PI / 2 }); Object.assign(b, { x: -10 + dist, z: -14, yaw: Math.PI / 2 }); return { m, a, b };
+    Object.assign(a, { x: 16, z: -18, yaw: -Math.PI / 2, shield: 0 }); Object.assign(b, { x: 16 + dist, z: -18, yaw: Math.PI / 2, shield: 0 }); return { m, a, b };
 }
 const aimAt = (a, b, h = 0.8) => { const d = Math.hypot(b.x - a.x, b.z - a.z), t = d / C.TUNE.speed; return { yaw: C.yawTo(b.x - a.x, b.z - a.z), pitch: Math.atan2(b.y + h + 0.5 * C.TUNE.drop * t * t - C.eyeOf(a), d) }; };
 
@@ -22,11 +22,19 @@ test("one paint to the head freezes", () => {
     const { m, a, b } = duel(); run(m, 0.02, { a: { ...aimAt(a, b, 1.4), fire: true } }); run(m, 0.4, {}); assert.equal(b.frozen, true); assert.equal(a.shots, 1);
 });
 test("a runner has to be led", () => {
-    const miss = (lead) => { const { m, a, b } = duel(14); b.z += 0; let hits = 0;
-        const t = 14 / C.TUNE.speed, aim = aimAt(a, { x: b.x, y: 0, z: b.z + C.TUNE.walk * (lead ? t + 0.02 : 0) });
-        C.step(m, STEP, { b: { yaw: Math.PI / 2, mx: -1 } }); b.z = -14; b.vz = C.TUNE.walk; b.vx = 0;
-        const ev = run(m, 0.6, () => ({ a: { ...aim, fire: a.shots === 0 }, b: { yaw: Math.PI / 2, mx: -1 } })); hits = ev.filter((e) => e.k === "mark").length; return { hits, moved: b.z + 14 }; };
+    const miss = (lead) => { const { m, a, b } = duel(11.5); let hits = 0;
+        const t = 11.5 / C.TUNE.speed, aim = aimAt(a, { x: b.x, y: 0, z: b.z + C.TUNE.walk * (lead ? t + 0.02 : 0) });
+        C.step(m, STEP, { b: { yaw: Math.PI / 2, mx: -1 } }); b.z = -18; b.vz = C.TUNE.walk; b.vx = 0;
+        const ev = run(m, 0.6, () => ({ a: { ...aim, fire: a.shots === 0 }, b: { yaw: Math.PI / 2, mx: -1 } })); hits = ev.filter((e) => e.k === "mark").length; return { hits, moved: b.z + 18 }; };
     const straight = miss(false), led = miss(true); assert.ok(Math.abs(led.moved) > 1.5, "the runner moved " + led.moved); assert.equal(straight.hits, 0); assert.equal(led.hits, 1);
+});
+test("shooting again while the marker is still cooling keeps the aim a number", () => {
+    // Dec 27: a second shot inside about a third of a second read past the recoil pattern; the view went black and every paint hit someone
+    for (const gap of [0.2, 0.27, 0.29, 0.31, 0.35, 0.4]) {
+        const { m, a, b } = duel(); Object.assign(b, { x: a.x, z: a.z + 3.5 }); const aim = { yaw: C.yawTo(1, 0), pitch: 0 }, ev = [];
+        for (let i = 0; i < 4; i++) ev.push(...run(m, 0.02, { a: { ...aim, fire: true } }), ...run(m, gap, { a: aim }));
+        assert.ok(Number.isFinite(a.kp) && Number.isFinite(a.ky), "aim after a gap of " + gap); assert.equal(ev.filter((e) => e.k === "mark").length, 0, "nobody off to the side is hit");
+    }
 });
 test("reload: the gold part finishes at once, outside it jams, and one try each", () => {
     const { m, a } = duel(); a.mag = 2; C.startReload(m, a); run(m, C.TUNE.reloadS * 0.6, {}); C.tapReload(m, a); assert.equal(a.mag, 10); assert.equal(a.reload, null);
@@ -57,10 +65,10 @@ test("two Chromebooks in one yard: hits, freezes, computer players and late seat
     const A = side("u1"), B = side("u2");
     const tick = (secs, inA = {}, inB = {}) => { for (let i = 0; i < secs / STEP; i++) for (const [S, k] of [[A, inA], [B, inB]]) { if (i % 6 === 0) S.net.hear({ ...room }); C.step(S.m, STEP, { [S.id]: typeof k === "function" ? k(S) : k }); for (const e of S.m.events.splice(0)) S.net.note(e); S.net.tick(STEP); } };
     const me = (S) => C.byId(S.m, S.id);
-    for (const S of [A, B]) { Object.assign(C.byId(S.m, "u1"), { x: -10, z: -14 }); Object.assign(C.byId(S.m, "u2"), { x: -2, z: -14 }); me(S).shield = 0; }
+    for (const S of [A, B]) { Object.assign(C.byId(S.m, "u1"), { x: 16, z: -18 }); Object.assign(C.byId(S.m, "u2"), { x: 24, z: -18 }); me(S).shield = 0; }
     tick(0.6); assert.equal(A.net.host, true); assert.equal(B.net.host, false);
-    Object.assign(C.byId(A.m, "bot-1-0"), { x: -19, z: 12 }); C.byId(A.m, "bot-1-0").bot.skill = { ...C.SKILLS.easy, react: 999, turn: 0 };
-    assert.ok(Math.abs(C.byId(A.m, "u2").x + 2) < 0.3, "A sees B where B is"); assert.ok(room.u1.length < 600, "a small line: " + room.u1.length);
+    Object.assign(C.byId(A.m, "bot-1-0"), { x: -25, z: 16 }); C.byId(A.m, "bot-1-0").bot.skill = { ...C.SKILLS.easy, react: 999, turn: 0 };
+    assert.ok(Math.abs(C.byId(A.m, "u2").x - 24) < 0.3, "A sees B where B is"); assert.ok(room.u1.length < 600, "a small line: " + room.u1.length);
     tick(1, (S) => ({ ...aimAt(me(S), C.byId(S.m, "u2")), fire: me(S).shots < 2 }));
     assert.equal(me(B).frozen, true, "B froze on B's own screen"); tick(0.5); assert.equal(C.byId(A.m, "u2").frozen, true); assert.equal(C.byId(A.m, "u2").by, "u1"); assert.equal(C.byId(B.m, "bot-1-0").own, false);
     assert.ok(Math.hypot(C.byId(B.m, "bot-1-0").x - C.byId(A.m, "bot-1-0").x, C.byId(B.m, "bot-1-0").z - C.byId(A.m, "bot-1-0").z) < 1.5, "B sees the computer player where the host has it");

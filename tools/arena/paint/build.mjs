@@ -10,7 +10,9 @@ const plug = { name: "site", setup(b) {
 } };
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const js = (await es.build({ entryPoints: [path.join(here, "demo.js")], bundle: true, format: "esm", write: false, plugins: [plug], logLevel: "error", charset: "utf8", target: "es2022", minify: true, legalComments: "none" })).outputFiles[0].text
-    .replace(/AIza[\w-]{20,}/g, "none").replaceAll("steers-class-board", "none").replaceAll("Calera Math: ", "");
+    .replace(/AIza[\w-]{20,}/g, "none").replaceAll("steers-class-board", "none").replaceAll("Calera Math: ", "").replaceAll("../art/coast/", "art/coast/");
+// the surface pictures go beside the page (js/coastSkin.js reads them)
+fs.mkdirSync(OUT + "/art/coast", { recursive: true }); for (const f of ["skin", "relief"]) fs.copyFileSync(path.join(ROOT, "art/coast/" + f + ".webp"), OUT + "/art/coast/" + f + ".webp");
 const css = ["wb", "play", "padbar", "vaultplay", "arena", "wick", "paint", "crest", "crest-games"].map((n) => read("css/" + n + ".css")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
 const fonts = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">';
 const about = '<meta name="claude:search" content="A playable preview of Paint Pier, a first-person paintball game for math class. Aim, movement and reload timing decide it. A tagged player is frozen until they answer a question on the whiteboard screen, and the paint tank refills only with a right answer. Teams or free for all against computer players. Works with a keyboard and mouse or trackpad, or by touch.">';

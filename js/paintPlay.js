@@ -23,7 +23,7 @@ const KEY_SENS = "anchor-paint-sens";
 export function mountPaint(U, m0) {
     const { el, btn, ST } = U, root = el("div", "wickg paintg"), canvas = el("canvas", "wkmap");
     canvas.tabIndex = 0; canvas.setAttribute("role", "application"); canvas.setAttribute("aria-label", "Paint Pier. W A S D to move, the mouse or trackpad to aim, click or F to shoot, R to reload, E to answer a question."); root.append(canvas);
-    let T = null, stage = null, match = null, me = null, net = null, yard = null, dead = false, raf = 0, last = 0, acc = 0, on = false, locked = false, touchy = false, pendT = 0, why = "", askAt = 0, hurt = 0, hitMark = 0, hitHead = false, feedList = [], yaw = 0, pitch = 0, skillKey = "med", teamsOn = true, menu = true, seenSweet = 0, board = null;
+    let T = null, stage = null, match = null, me = null, net = null, yard = null, dead = false, raf = 0, last = 0, acc = 0, on = false, locked = false, touchy = false, pendT = 0, why = "", askAt = 0, hurt = 0, hitMark = 0, hitHead = false, feedList = [], yaw = 0, pitch = 0, skillKey = "easy", teamsOn = true, menu = true, seenSweet = 0, board = null;
     const keys = new Set(), fireHeld = { mouse: false, key: false, touch: false }, stick = { x: 0, y: 0, id: null }, look = { id: null, x: 0, y: 0 }, pressed = { jump: false, reload: false, duck: false };
     const cls = m0.pp && U.yard ? m0.pp : null;
     let names = [C.TEAMS[0].n, C.TEAMS[1].n], seatsAs = "";
