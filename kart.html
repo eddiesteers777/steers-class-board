@@ -13,7 +13,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
-    <link rel="stylesheet" href="css/kart.css?v=4">
+    <link rel="stylesheet" href="css/kart.css?v=5">
 </head>
 <body class="kt-page">
     <main class="kt-gate" id="gate">
@@ -29,7 +29,7 @@
             const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* full or not allowed: this visit still works */ } } };
             /* A made-up class: what it is learning, and answers that go nowhere. */
             const std = (q.get("std") || "8.9,8.11,7.9,7.2").split(","), ask = { get: () => (q.has("none") ? { state: "none" } : { state: "ready", data: { t: "begin", g: "kart", home: "", hand: 10, need: 0, key: "demo", nm: "Ava", lk: "s2h3c1u0v0w1", now: std, old: [], cl: {}, sets: null, race: null } }), add(r) { (window.rounds = window.rounds || []).push(r); } };
-            const open = () => import("./js/kartPage.js?v=4").then(({ makeKart }) => { window.page = makeKart({ nm: "Ava", sample: true, lk: () => q.get("lk") || "s2h3c1u0v0w1", store, ask, manual: q.has("manual"), ...(q.has("first") ? { first: true } : q.has("manual") || q.has("fake") ? { first: false } : {}), ...(q.has("fake") ? { view: () => import("./tools/hub/kart/fake-view.js") } : {}), left() { gate.hidden = false; gate.querySelector("p").textContent = "Thanks for driving. What you did is kept in this browser."; const a = gate.querySelector("a"); a.textContent = "Drive again"; a.href = location.href; a.focus(); } }); });
+            const open = () => import("./js/kartPage.js?v=5").then(({ makeKart }) => { window.page = makeKart({ nm: "Ava", sample: true, lk: () => q.get("lk") || "s2h3c1u0v0w1", store, ask, manual: q.has("manual"), ...(q.has("first") ? { first: true } : q.has("manual") || q.has("fake") ? { first: false } : {}), ...(q.has("fake") ? { view: () => import("./tools/hub/kart/fake-view.js") } : {}), left() { gate.hidden = false; gate.querySelector("p").textContent = "Thanks for driving. What you did is kept in this browser."; const a = gate.querySelector("a"); a.textContent = "Drive again"; a.href = location.href; a.focus(); } }); });
             open().catch((e) => { console.warn(e); gate.hidden = false; gate.querySelector("p").textContent = "It didn't load. Check the wifi and try again."; const a = gate.querySelector("a"); a.textContent = "Try again"; a.href = location.href; });
         }
     </script>

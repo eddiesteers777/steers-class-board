@@ -81,7 +81,7 @@ export const SOLO = {
     /* Kart Country (Dec 26 2026, QUEUE 406): the question in an item box of a race (js/kartAsk.js). within: it is played somewhere else and only borrows this page's questions, so it has no machine, no room and no card of its own. */
     kart: {
         within: true, t: "Kart Country", tag: "What you're learning", c: "#E2584C", d: "Right answers open item boxes in a race.", race: "", secs: 0, unit: () => "", art: [],
-        load: () => Promise.all([import("./wickCore.js?v=6"), import("./kartAskPlay.js?v=4")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountAsk(U, m) })),
+        load: () => Promise.all([import("./wickCore.js?v=6"), import("./kartAskPlay.js?v=5")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountAsk(U, m) })),
         now: () => ({ v: 0, h: 0, l: 0 }), row: (p) => [p.no, p.nm, p.lk, 0, 0, 0, p.en],
     },
     key: park("key", { t: "Paint the Key", c: "#F2B33D", d: "Work out how much paint the court needs. Your number is what gets poured.", only: ["7.20", "7.22"] }),
