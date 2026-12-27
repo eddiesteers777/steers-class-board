@@ -91,7 +91,7 @@ export function makeRace(o) {
         if (ahead && (by <= short || place > 3)) next = ahead.rider.name + " was " + apart(by) + " s ahead."; else if (own < 1e8 && own < short) next = (used ? "Your best with items is " : "Your best is ") + clock(best[key]) + ". You were " + apart(own) + " s from it."; else if (goal) next = goal[0].toUpperCase() + goal.slice(1) + " is " + clock(need) + ". You were " + apart(short) + " s from it."; else next = air > 0.6 && far > 25 ? "Longest jump: " + Math.round(far) + " m." : "Best lap: " + bestLap.toFixed(1) + " s.";
         result = { kind: key, place, time, laps: mine.laps.slice(), bestLap, medal, record, items: used, next, jump: { far: Math.round(far), air: Math.round(air * 10) / 10 }, ghost: null }; if (trial) { const t = tape.take(); if (t) { let was = 0; t.m = Array.from(mine.marks.subarray(0, mine.mark), (x) => { const v = Math.round(x * 100) - was; was += v; return v; }); result.ghost = t; } } h.result = result; mine.driver.reset(); ev.push({ t: "finish", result });
     }
-    const hold = (inp, steer) => { inp.steer = steer; inp.gas = 0; inp.brake = 0; inp.drift = false; inp.help = 0; inp.top = 1; };
+    const hold = (inp, steer) => { inp.steer = steer; inp.gas = 0; inp.brake = 0; inp.drift = false; inp.help = 0; inp.top = 1; inp.on = null; };
     const h = { mode: trial ? "trial" : "race", speed: 0, top: 0, tier: 0, charge: 0, boost: 0, tow: 0, air: 0, dots: riders.map((r) => ({ x: 0, z: 0, yaw: 0, tint: r.tint, me: !!r.me, ghost: false })), phase, count: 3, lead: 0, lap: 1, laps, place: 1, of: N, time: 0, lapTime: 0, best: best.lap || null, delta: null, wrong: false, missed: false, final: false, order: riders.map(() => ({ id: "", name: "", tint: "", number: 0, me: false, gap: 0, done: false })), result: null }; if (ghost) h.dots.push({ x: 0, z: 0, yaw: 0, tint: me.tint, me: false, ghost: true });
 
     const mode = {
@@ -103,7 +103,7 @@ export function makeRace(o) {
                 const gas = (input.gas || 0) > 0.5, drift = !!input.drift, fresh = (gas && !wasGas) || (drift && !wasDrift); wasGas = gas; wasDrift = drift; if (fresh && clockT > -1 && !pressed) pressed = clockT; for (const c of cars) hold(c.rider.input, 0); inp.steer = input.steer || 0; return;
             }
             if (phase === "go") {
-                Object.assign(inp, input); inp.top = 1; if (keyDown) { if (input.drift) inp.drift = false; else keyDown = false; }   // the press that made the start isn't a hop too
+                Object.assign(inp, input); inp.top = 1; inp.on = mine.T; if (keyDown) { if (input.drift) inp.drift = false; else keyDown = false; }   // the press that made the start isn't a hop too
                 if (!started) { const gas = (input.gas || 0) > 0.5, drift = !!input.drift; if (!pressed && ((gas && !wasGas) || (drift && !wasDrift))) pressed = 1; wasGas = gas; wasDrift = drift; if (pressed || clockT > 0.14) { started = true; keyDown = keyDown || (pressed === 1 && drift); const good = pressed === 1 ? 1 : pressed < 0 && pressed > -0.24 ? 2 : pressed < 0 && pressed > -0.5 ? 1 : 0; if (good) push(me.k, good > 1 ? 1.15 : 0.7, good > 1 ? 0.26 : 0.18, "start", good); ev.push({ t: "start", good }); } }
             } else mine.driver.think(dt, mine, cars, false);
             for (let i = 1; i < N; i++) { const c = cars[i]; if (!c.done && clockT < c.wait) { hold(c.rider.input, 0); continue; } if (c.start) { push(c.k, c.start > 1 ? 1.15 : 0.7, c.start > 1 ? 0.26 : 0.18, "start", c.start); c.start = 0; } c.driver.think(dt, c, cars, !c.done); }

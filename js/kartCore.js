@@ -6,7 +6,7 @@
 
      newKart(o) -> k             o: { x, z, yaw, y, feel (js/kartGarage.js BODIES feel: { top, acc, turn, weight }, each about 1) }
      step(k, input, world, dt)   one moment, always DT long (js/kartView.js keeps the clock). world: js/kartMap.js open()
-       input { steer (-1 right to 1 LEFT), gas (0 to 1), brake (0 to 1), drift (held), help (0 to 1: steering help that keeps a beginner on the road) }
+       input { steer (-1 right to 1 LEFT), gas (0 to 1), brake (0 to 1), drift (held), help (0 to 1: steering help that keeps a beginner on the road), on (in a race: { road, s, a } js/kartRace.js knows; left out: the road under it) }
        k { x, y, z, yaw, dir, v (units a second along dir, under 0 backward), vy, up (true: on the ground), air (seconds since it left it), steer (smoothed), turn (radians a second), drift (0, or which way: 1 left, -1 right),
            charge (seconds' worth), tier (0 to 3), boost (seconds left), kick (how strong), spin (seconds left of a spin-out), wet, kind, road, s, a, nx, ny, nz (the ground's own up), slip (dir against yaw), off (off the road),
            safe (seconds in which nothing slows it: js/kartItems.js's life ring),
@@ -34,7 +34,7 @@ export const TUNE = {
 const AFLOAT = { ...KINDS.asphalt, top: 1.05 };
 const EVEN = { top: 1, acc: 1, turn: 1, weight: 1 };
 export function newKart(o = {}) {
-    return { x: o.x || 0, y: o.y || 0, z: o.z || 0, yaw: o.yaw || 0, dir: o.yaw || 0, v: 0, vy: 0, gy: 0, gv: 0, up: true, air: 0, steer: 0, turn: 0, drift: 0, held: false, charge: 0, tier: 0, boost: 0, kick: 0, spin: 0, spun: 0, wet: 0, kind: "asphalt", road: null, s: 0, a: 0, nx: 0, ny: 1, nz: 0, slip: 0, off: false, bump: 0, lip: 9, pad: null, tricked: false, towed: 0, stuck: 0, safe: 0, from: [0, 0], feel: o.feel || EVEN, weight: (o.feel || EVEN).weight, ev: [], first: true };
+    return { x: o.x || 0, y: o.y || 0, z: o.z || 0, yaw: o.yaw || 0, dir: o.yaw || 0, v: 0, vy: 0, gy: 0, gv: 0, up: true, air: 0, steer: 0, turn: 0, drift: 0, held: false, charge: 0, tier: 0, boost: 0, kick: 0, spin: 0, spun: 0, wet: 0, kind: "asphalt", road: null, s: 0, a: 0, nx: 0, ny: 1, nz: 0, slip: 0, off: false, bump: 0, lip: 9, pad: null, tricked: false, towed: 0, stuck: 0, safe: 0, lazy: 0, from: [0, 0], feel: o.feel || EVEN, weight: (o.feel || EVEN).weight, ev: [], first: true };
 }
 const say = (k, t, more) => { k.ev.push(more ? Object.assign({ t }, more) : { t }); };
 export function push(k, secs, strong, why, n = 0) { k.boost = Math.min(2.6, Math.max(k.boost, 0) * 0.4 + secs); k.kick = Math.max(k.boost > secs ? k.kick : 0, strong); say(k, "boost", { why, n }); }
@@ -50,11 +50,21 @@ function bounce(k, nx, nz, depth, dt) {
     const tx = -nz, tz = nx, side = Math.sin(k.yaw) * tx + Math.cos(k.yaw) * tz >= 0 ? 1 : -1, face = Math.atan2(tx * side + nx * 0.07, tz * side + nz * 0.07); k.yaw += wrap(face - k.yaw) * (1 - Math.exp(-5.5 * dt)) * (k.v >= 0 ? 1 : 0.2);
     const sp = Math.hypot(vx, vz), ahead = vx * Math.sin(k.yaw) + vz * Math.cos(k.yaw) >= 0 ? 1 : -1; if (sp > 1) { k.dir = Math.atan2(vx * ahead, vz * ahead); k.v = sp * ahead; }
 }
+const LANE = { steer: 0, top: 1, edge: 0 };
+/** The road for somebody who is new to it: which way to turn the wheel for the place on the road they are asking for, and how fast the bend ahead can be driven. In a race it knows the road and which way is on (input.on); in free drive
+ *  it is the road under the wheels, the way they are going, and only while there is one. Nothing here is faster than driving well: it slows for bends sooner than a good driver does, and never drifts. */
+function guide(k, asked, input) {
+    const on = input.on, r = on ? on.road : k.road; if (!r || !k.up || k.v < 3 * U) return null; const s = on ? on.s : k.s, a = on ? on.a : k.a, T = r.dir(s), way = on || Math.cos(k.yaw - Math.atan2(T[0], T[1])) >= 0 ? 1 : -1, edge = r.half - 95, off = Math.abs(a) > r.half + 20;
+    const far = 230 + k.v * 0.42, lat = !on ? a + way * asked * 420 : off ? clamp(a, -edge * 0.5, edge * 0.5) : clamp(a * 0.9 + way * asked * 190, -edge, edge), p = r.place(r.wrap(s + way * far), lat), e = wrap(Math.atan2(p[0] - k.x, p[2] - k.z) - k.dir);
+    let bend = 0; for (let n = 0; n < 7; n++) bend = Math.max(bend, Math.abs(r.curv(r.wrap(s + way * (n * 0.17) * Math.max(k.v, 500))))); const Q = TUNE, can = ((k.drift ? 1.35 : 0.78) * Q.turnFast) / Math.max(bend, 1e-6);
+    LANE.steer = clamp((e - k.turn * 0.1) * 3, -1, 1); LANE.top = clamp(can / Q.top, 0.55, 1); if (asked || !on) k.lazy = 0; else if (Math.abs(r.curv(s)) > 1 / 4500) k.lazy = Math.min(3, (k.lazy || 0) + DT); if (k.lazy > 0.7) LANE.top = Math.min(LANE.top, 1 - 0.17 * (k.lazy - 0.7));   // it helps whoever steers: bend after bend with no hand on the wheel gets round, and gets round last
+    LANE.edge = clamp((Math.abs(a + way * Math.sin(k.dir - Math.atan2(T[0] * way, T[1] * way)) * k.v * 0.45) / edge - 0.7) / 0.4, 0, 1); if (off || Math.abs(e) > 1) LANE.top = Math.min(LANE.top, 0.8); if (!on) { LANE.edge = 0; LANE.top = Math.max(LANE.top, 0.85); if (asked) LANE.steer = LANE.steer * 0.5 + asked * 0.5; } return LANE;
+}
 export function step(k, input, world, dt = DT) {
     const Q = TUNE, ease = (r) => 1 - Math.exp(-r * dt); k.ev.length = 0; k.bump -= dt; if (k.first) { const g = world.surface(k.x, k.z, k.y + 60, G); k.y = k.gy = g.y; k.up = true; k.first = false; k.gv = 0; k.from[0] = k.x; k.from[1] = k.z; }
     let want = k.spin > 0 ? 0 : clamp(input.steer || 0, -1, 1), gas = k.spin > 0 ? 0 : input.gas || 0, brake = k.spin > 0 ? 0 : input.brake || 0; const top0 = Q.top, sp = Math.abs(k.v), K = k.safe > 0 ? AFLOAT : KINDS[k.kind] || KINDS.grass; if (k.safe > 0) k.safe -= dt;
-    // steering help: leans toward the middle of the road ahead when a beginner is about to leave it
-    if (input.help && k.road && k.up && k.v > 6 * U) { const r = k.road, way = Math.cos(k.yaw - Math.atan2(...r.dir(k.s))) >= 0 ? 1 : -1, ahead = r.wrap(k.s + way * (260 + k.v * 0.5)), p = r.place(ahead, 0), e = wrap(Math.atan2(p[0] - k.x, p[2] - k.z) - k.dir), edge = clamp((Math.abs(k.a) / r.half - 0.3) / 0.6, 0, 1); want = clamp(want + e * 1.9 * input.help * (0.35 + edge) * (Math.sign(want) === Math.sign(e) || !want ? 1 : 0.55), -1, 1); }
+    // steering help (js/kartPage.js, on to begin with): the wheel says where on the road to be, and the bends are followed for them. Letting go too late, or turning too long, no longer ends on the grass
+    let hush = 1, tame = 1; if (input.help) { const g = guide(k, want, input); if (g) { const h = mix(input.help, 1, g.edge); want = mix(want, g.steer, h); hush = mix(1, g.top, h); if (k.drift && g.steer * k.drift < -0.15) tame = 1 + 1.3 * h * g.steer * k.drift; } }
     k.steer += (want - k.steer) * ease(Math.abs(want) > Math.abs(k.steer) && want * k.steer >= 0 ? Q.steerIn : Q.steerOut);
 
     /* ---------- the drift: a hop, a slide, a charge, a boost ---------- */
@@ -63,13 +73,13 @@ export function step(k, input, world, dt = DT) {
     if (hold && !k.drift && k.v > Q.driftFrom && Math.abs(want) > 0.3 && (fresh || k.up)) { k.drift = Math.sign(want); k.charge = 0; k.tier = 0; say(k, "drift"); }
     if (k.drift && (!hold || k.v < Q.driftFrom * 0.8)) { if (!hold && k.tier) { const [a, b] = Q.boosts[k.tier - 1]; push(k, a, b, "drift", k.tier); } k.drift = 0; k.charge = 0; k.tier = 0; }
     let w; const fast = clamp(sp / top0, 0, 1);
-    if (k.drift) { const inn = k.steer * k.drift; w = k.drift * (Q.driftBase + Q.driftLean * inn) * mix(1, 0.86, fast); if (k.up) { k.charge += dt * (0.6 + 0.65 * clamp(inn, 0, 1)); const n = Q.tiers.filter((t) => k.charge >= t).length; if (n > k.tier) { k.tier = n; say(k, "tier", { n }); } } }
+    if (k.drift) { const inn = k.steer * k.drift; w = k.drift * (Q.driftBase + Q.driftLean * inn) * mix(1, 0.86, fast) * tame; if (k.up) { k.charge += dt * (0.6 + 0.65 * clamp(inn, 0, 1)); const n = Q.tiers.filter((t) => k.charge >= t).length; if (n > k.tier) { k.tier = n; say(k, "tier", { n }); } } }
     else w = k.steer * mix(Q.turnSlow, Q.turnFast, fast) * Math.min(1, sp / (3.2 * U)) * (k.v < 0 ? -1 : 1);
     w *= k.feel.turn; if (!k.up) w *= k.hopped ? 0.8 : Q.airTurn; if (k.spin > 0) { k.spin -= dt; k.spun += dt * 9; w = 0; } else k.spun = 0; k.turn += (w - k.turn) * ease(Q.turnEase); k.yaw = wrap(k.yaw + k.turn * dt);
 
     /* ---------- how fast ---------- */
     const grade = k.up ? -(k.nx * Math.sin(k.dir) + k.nz * Math.cos(k.dir)) / (k.ny || 1) : 0;   // above 0: uphill
-    let top = top0 * (k.boost > 0 ? 1 + k.kick : K.top) * clamp(1 - 0.3 * grade, 0.84, 1.13) * (k.drift ? Q.driftKeep : 1) * (input.top || 1) * k.feel.top; top = Math.min(top, top0 * Q.most);
+    let top = top0 * (k.boost > 0 ? 1 + k.kick : K.top) * clamp(1 - 0.3 * grade, 0.84, 1.13) * (k.drift ? Q.driftKeep : 1) * (input.top || 1) * k.feel.top * (k.boost > 0 ? Math.max(hush, 0.86) : hush); top = Math.min(top, top0 * Q.most);
     if (k.up) {
         if (brake > 0 && k.v > 20) k.v = Math.max(0, k.v - Q.brake * brake * dt); else if (brake > 0 && !gas) k.v = Math.max(-Q.top * 0.36, k.v - Q.back * brake * dt);
         else if (gas > 0 || k.boost > 0) { const t = top * (k.boost > 0 ? 1 : gas), cap = k.boost > 0 ? 25 * U : Q.acc * k.feel.acc; k.v = k.v < t ? Math.min(t, k.v + Math.min(cap, (t - k.v) * (k.boost > 0 ? 6 : 2.3) + 0.9 * U) * dt) : Math.max(t, k.v - 11 * U * dt); }

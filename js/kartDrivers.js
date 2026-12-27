@@ -82,9 +82,9 @@ function plan(world, road, base, my) {
 /** Easy, medium, hard on each loop, set so that somebody new, somebody with a few races behind them and somebody practised each find their match (tools/hub/kart/balance.mjs). */
 const SKILL = { harbor: [-0.06, 0.17, 0.62], pine: [-0.22, 0.08, 0.66], kettle: [-0.26, -0.04, 0.38] };
 export const skillOf = (level, how = {}, rnd = () => 0.5, road = "harbor") => clamp((SKILL[road] || SKILL.harbor)[level] + ((how.pace || 1) - 0.975) * [5.5, 5, 4][level] + (rnd() - 0.5) * 0.06, -0.5, 1);
-/** Keeps a field together, hardly at all. gone: how many seconds a driver is ahead of the student (under 0: behind). Nothing within a second and a half, nothing in the first moments, less and less over the last fifth of the
+/** Keeps a field together, hardly at all; but at Easy the ones in front wait for somebody who is far back, up to a twelfth of their speed, so a first race is still a race (tools/hub/kart/easy-check.mjs). gone: how many seconds a driver is ahead of the student (under 0: behind). Nothing within a second and a half, nothing in the first moments, less and less over the last fifth of the
  *  race, and never more than three parts in a hundred of top speed: less than one drift is worth. */
-export function pack(gone, time, share, level = 1) { const far = Math.abs(gone) - 1.5; if (far <= 0 || time < 8) return 1; return 1 - Math.sign(gone) * 0.03 * Math.min(1, far / 5) * Math.min(1, (time - 8) / 6) * clamp((1 - share) / 0.2, 0, 1) * (level > 1 ? 0.6 : 1); }
+export function pack(gone, time, share, level = 1) { const far = Math.abs(gone) - 1.5; if (far <= 0 || time < 8) return 1; if (!level && gone > 3) return 1 - 0.08 * Math.min(1, (gone - 3) / 6) * Math.min(1, (time - 8) / 6) * clamp((1 - share) / 0.06, 0, 1); return 1 - Math.sign(gone) * 0.03 * Math.min(1, far / 5) * Math.min(1, (time - 8) / 6) * clamp((1 - share) / 0.2, 0, 1) * (level > 1 ? 0.6 : 1); }
 /** What a driver of that skill is like. */
 function manner(skill, how, rnd) {
     const x = skill, { brave = 0.5, slide = 0.5, rough = 0.4 } = how; return {

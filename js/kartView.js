@@ -9,7 +9,7 @@
        o: { look (their character), name, pick (js/kartGarage.js fit()), set (settings), calm, breathe(), held(fn), start: { mode, at }, saved: { found, best }, manual (a test calls frame(ms, dt)),
             on: { step(words, share) (making it), hud(h), ev(list), ready(), key(what: "pause" | "map" | "photo" | "go" | "use"), lost(why: "lost" | "slow") } }
        game: play({ mode: "roam", at } | { mode: "race" | "trial", road, laps, level, rivals, ghost, best }), again(), put(), pause(on), use() (the item in hand), answer(ok) and go() (a race that holds still for a question: js/kartItems.js), cue(ev) (a sound of the page's own), dress(pick), garage(on), touch(o), look(on) (look behind), turn(dx, dy) and zoom(d)
-             (the garage and photos), photo(on), snap() -> Promise<Blob>, horn(), set(settings), camera(), frame(ms, dt), state(), info(), end()
+             (the garage and photos), aim(place or null) (free drive: where the big arrow points), photo(on), snap() -> Promise<Blob>, horn(), set(settings), camera(), frame(ms, dt), state(), info(), end()
 ========================================== */
 import * as T from "./vendor/three.min.js?v=3";
 import { rgb } from "./shape3d.js?v=2";
@@ -29,7 +29,7 @@ import { makeKartSound } from "./kartSound.js?v=2";
 import { makeRace } from "./kartRace.js?v=2";
 import { lineOf } from "./kartDrivers.js?v=2";
 import { makeRoam } from "./kartRoam.js?v=2";
-export const SET = { sound: true, music: true, shake: true, help: 0, auto: true, quality: null, near: false };
+export const SET = { sound: true, music: true, shake: true, help: 1, line: true, auto: true, quality: null, near: false };
 const feel = (id) => (BODIES.find((b) => b.id === id) || BODIES[0]).feel, trailOf = (id) => TRAILS.find((q) => q.id === id) || TRAILS[0], clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 /** How far a sound carries, and how many other engines are heard. */
 const HEAR = 46 * U, ENGINES = 3;
@@ -103,12 +103,12 @@ export async function openKart(box, o) {
             opt.near = set.near; opt.shake = set.shake; opt.back = behind; opt.aspect = W / H; opt.shot = null; if (garage || photo) { const q = garage || photo; shot.kind = "turn"; shot.yaw = q.yaw; shot.dist = q.dist; shot.up = q.up; shot.fov = q.fov; shot.side = q.side || 0; opt.shot = shot; if (garage && !calm && !q.held) q.yaw += dt * 0.25; } else if (mode.shot === "grid") { shot.kind = "grid"; const h = mode.hud(); shot.u = h.phase === "go" ? 1 : clamp(h.lead != null ? h.lead : 1 - (h.count || 0) / 3, 0, 1); opt.shot = calm ? null : shot; } else if (mode.shot === "finish") { shot.kind = "finish"; shot.t = done += dt; shot.dist = 0; shot.up = null; shot.fov = 0; shot.side = 0; opt.shot = shot; } else done = 0;
             const c = eye.step(mine.p, me.k, Math.max(dt, 1e-4), opt); cam.position.set(c.x, c.y, c.z); cam.up.set(Math.sin(c.roll) * Math.cos(eye.yaw()), Math.cos(c.roll), -Math.sin(c.roll) * Math.sin(eye.yaw())); cam.lookAt(c.tx, c.ty, c.tz); if (Math.abs(cam.fov - c.fov) > 0.02) { cam.fov = c.fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
             view.x = c.x; view.y = c.y; view.z = c.z; view.look = eye.yaw(); view.kx = mine.p.x; view.ky = mine.p.y; view.kz = mine.p.z;
-            fun.set(mode, still ? 0 : dt, t, cam, me.load, mine.car.at.elements, frameOf); for (const e of mode.ev) if (LOUD[e.t]) fx.burst(e.t === "knock" ? e.kind : LOUD[e.t], e.z != null ? e.x : me.k.x, e.y != null ? e.y : me.k.y, e.z != null ? e.z : me.k.z, e); fx.step(still ? 0 : dt, t, cam); w.tick(dt, t, view); ren.render(scene, cam); drawn++;
+            mine.p.up = me.k.up; fun.set(mode, still ? 0 : dt, t, cam, me.load, mine.car.at.elements, frameOf, mine.p, way); for (const e of mode.ev) if (LOUD[e.t]) fx.burst(e.t === "knock" ? e.kind : LOUD[e.t], e.z != null ? e.x : me.k.x, e.y != null ? e.y : me.k.y, e.z != null ? e.z : me.k.z, e); fx.step(still ? 0 : dt, t, cam); w.tick(dt, t, view); ren.render(scene, cam); drawn++;
             if (!still) sounds(dt); if (!still || mode.halt) { for (const e of mode.ev) { if (e.z != null) { const q = ears(e.x, e.z); snd.hear(e, Math.max(0.15, q.near), q.pan); } else snd.hear(e, 1, 0); if (e.t === "final") snd.music("final"); else if (e.t === "finish") { snd.music("done"); mine.car.mood("cheer"); } else if (e.t === "find" && !store.found.includes(e.id)) store.found.push(e.id); } }
             if (mode.ev.length) { say("ev", mode.ev); mode.ev.length = 0; } for (let i = 0; i < riders.length; i++) shown.get(riders[i].id).evs.length = 0; say("hud", mode.hud());
         }
         const frameOf = (id) => { const q = shown.get(id); return q ? q.car.at.elements : null; };
-        const opt = { near: false, shake: true, calm, back: false, aspect: 1.6, shot: null }, view = { x: 0, y: 0, z: 0, look: 0, kx: 0, ky: 0, kz: 0 }, GHOST = Object.assign(newKart(), { ghost: true });
+        const way = { line: set.line !== false, aim: null }, opt = { near: false, shake: true, calm, back: false, aspect: 1.6, shot: null }, view = { x: 0, y: 0, z: 0, look: 0, kx: 0, ky: 0, kz: 0 }, GHOST = Object.assign(newKart(), { ghost: true });
 
         /* ---------- how big, how detailed ---------- */
         let eased = o.thin ? 3 : 0, poor = 0; const SCALE = [1, 0.85, 0.72, 0.6];
@@ -122,12 +122,12 @@ export async function openKart(box, o) {
         await w.ready([[me.k.x, me.k.y + 160, me.k.z], [6000, 700, 5200], [-2000, 1500, -2600], [7600, 1000, -6000], [-8800, 700, 400]]); await rest(); for (const id of LOOPS) { lineOf(world, ROADS[id]); await rest(); } frame(0, 1 / 60); keys.on(true); if (!o.manual) raf = requestAnimationFrame(loop); say("ready");
         const orbit = (yaw, dist, up, fov, side = 0) => ({ yaw, dist, up, fov, side, held: false });
         const game = {
-            play, again, put, horn, camera, use: () => !!(mode && mode.use && !paused && mode.use()), answer(ok) { if (mode && mode.answer) mode.answer(ok); }, go() { if (mode && mode.go) { mode.go(); acc = 0; last = 0; } }, touch: (v) => { keys.touch(v); snd.unlock(); }, look(v) { behind = !!v; }, unlock: () => snd.unlock(), cue(e) { snd.hear(e, 1, 0); },
+            play, again, put, horn, camera, aim(p) { way.aim = p || null; }, use: () => !!(mode && mode.use && !paused && mode.use()), answer(ok) { if (mode && mode.answer) mode.answer(ok); }, go() { if (mode && mode.go) { mode.go(); acc = 0; last = 0; } }, touch: (v) => { keys.touch(v); snd.unlock(); }, look(v) { behind = !!v; }, unlock: () => snd.unlock(), cue(e) { snd.hear(e, 1, 0); },
             pause(v, still) { paused = !!v; keys.on(!paused && !garage && !photo && !still); last = 0; snd.pause(paused); redraw = 2; },
             dress(p) { pick = fit(p); Object.assign(me, { body: pick.body, tint: pick.tint, number: pick.number }); me.k.feel = feel(pick.body); me.k.weight = me.k.feel.weight; slot(me).car.dress(looks(me)); redraw = 2; },
             garage(v, side = 0) { if (!v) { garage = null; keys.on(!paused); eye.cut(P, me.k); shown.get("me").car.mood("drive"); return; } const g0 = AREAS.harbor.GARAGE, s = (g0 && g0.stand) || { x: me.k.x, z: me.k.z, yaw: me.k.yaw }, g = world.surface(s.x, s.z, 1e5); garage = { ...orbit(s.yaw + Math.PI + 0.7, 4.3 * U, 1.2 * U, 42, side), p: { x: s.x, y: g.y, z: s.z, yaw: s.yaw, nx: g.nx, ny: g.ny, nz: g.nz, steer: 0.35, slip: 0 } }; keys.on(false); shown.get("me").car.mood("look"); snd.music("garage"); redraw = 2; },
             photo(v) { if (!v) { photo = null; keys.on(!paused && !garage); return; } photo = orbit(eye.yaw() + 0.5, 6 * U, 1.5 * U, 50); keys.on(false); }, turn(dx, dy) { const q = garage || photo; if (q) { q.yaw += dx; q.up = clamp(q.up + dy, 0.3 * U, 6 * U); q.held = true; } }, zoom(d) { const q = garage || photo; if (q) q.dist = clamp(q.dist * d, 2.8 * U, 16 * U); },
-            snap: () => new Promise((go) => { ren.render(scene, cam); canvas.toBlob(go, "image/jpeg", 0.92); }), set(v) { Object.assign(set, v); if ("sound" in v || "music" in v) snd.set({ on: set.sound, music: set.music }); if ("quality" in v) { eased = 0; level.set(v.quality); size(); } },
+            snap: () => new Promise((go) => { ren.render(scene, cam); canvas.toBlob(go, "image/jpeg", 0.92); }), set(v) { Object.assign(set, v); way.line = set.line !== false; if ("sound" in v || "music" in v) snd.set({ on: set.sound, music: set.music }); if ("quality" in v) { eased = 0; level.set(v.quality); size(); } },
             frame, state: () => ({ mode, spec, me, k: me.k, hud: mode && mode.hud(), paused, garage: !!garage, photo: !!photo, level: level.k, eased, drawn, cam: { x: cam.position.x, y: cam.position.y, z: cam.position.z, fov: cam.fov } }), info: () => ({ ...w.info(), cars: cars.info(), fx: fx.info(), fun: fun.info(), calls: ren.info.render.calls, tris: ren.info.render.triangles, level: level.k, eased }), push: (s, k) => push(me.k, s, k, "gift"), debug: { w, cam, ren, scene, keys, eye, cars, fx, fun, snd, shown }, end() { if (!dead) away(); },
         };
         return game;

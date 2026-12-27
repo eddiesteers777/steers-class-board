@@ -26,7 +26,7 @@ export function makeKeys(on = {}) {
             const h = (n) => (down.has(n) || tapped.has(n) ? 1 : 0);   // a tap shorter than a picture still counts once
              let steer = h("left") - h("right") + pad.steer, gas = Math.max(h("up"), pad.gas), brake = Math.max(h("down"), pad.brake), drift = !!h("drift") || pad.drift; tapped.clear(); if (g) { steer += g.steer; gas = Math.max(gas, g.gas); brake = Math.max(brake, g.brake); drift = drift || g.drift; }
             if (gas > 0.1) rolling = true; if (brake > 0.1 && k.v < 60) rolling = false; if (set.auto && rolling && !brake) gas = 1;
-            out.steer = steer < -1 ? -1 : steer > 1 ? 1 : steer; out.gas = brake > 0.1 ? 0 : gas; out.brake = brake; out.drift = drift; out.help = set.help ? 0.75 : 0; return out;
+            out.steer = steer < -1 ? -1 : steer > 1 ? 1 : steer; out.gas = brake > 0.1 ? 0 : gas; out.brake = brake; out.drift = drift; out.help = set.help ? 0.8 : 0; return out;
         },
         touch(o) { for (const n in o) pad[n] = o[n]; if (o.drift) tapped.add("drift"); }, roll(v) { rolling = !!v; }, let: all, on(v) { live = !!v; if (!v) all(); }, held: (n) => down.has(n), end() { removeEventListener("keydown", press); removeEventListener("keyup", lift); removeEventListener("blur", all); },
     };
