@@ -87,6 +87,14 @@ export const FLAT = -78, heightAt = (d) => (d < FLAT ? 0 : d < 34 ? -58 * Math.p
 export const LIGHT = { x: 0, z: 6200 };
 export const fromPath = (x, z) => [x + LIGHT.x, z + LIGHT.z], toPath = (x, z) => [x - LIGHT.x, z - LIGHT.z];
 
+/* ---------- the painting place (QUEUE 411): a raised deck at the west end of the seaside walk, out over the beach, with an easel that looks out to sea (js/townPaint.js) ---------- */
+/** DECK: its boards on the town's map (from the walk's edge out over the water), y how high they are; the two steps up to it lie on the walk, STEPS deep. EASEL: the easel's stop, and the way it
+    faces (toward whoever paints): they look past the canvas a little west of south, the lighthouse on their left and the low sun on their right. The canvas is js/hall3d.js INTO.easel: 84 wide,
+    62 high, its middle at y 92, 2 in front of the stop. */
+export const DECK = { x0: -1420, x1: -1240, z0: 797, z1: 975, y: 16 }, STEPS = 24, EASEL = { x: -1330, z: 902, yaw: 165 };
+/** On the deck or its steps? p: that much more all round. */
+export const onDeck = (x, z, p = 0) => x > DECK.x0 - p && x < DECK.x1 + p && z > DECK.z0 - STEPS - p && z < DECK.z1 + p;
+
 /* ---------- what there is to do outside, as js/hall3d.js wants it: on the hall's map ---------- */
 const out = (id, kind, t, c, [x, z], yaw, more) => { const [a, b] = toHall(x, z); return { id, kind, t, c, x: a, z: b, yaw: toHallYaw(yaw), ...more }; }, spotOf = (id) => { const o = outside(id); return [[o.x, o.z], o.yaw]; };
 /** in: back into the Arcade. ward: the Wardrobe's front door. lob-*: the lobby's three doors, by the name of the bay they are in. ferry: the gangway. The rest: the games' stands in Harbor Park. A "mouth" opens a page of its own. */
@@ -95,6 +103,7 @@ export const TOWN = [
     out("ward", "door", "Wardrobe", "#A98BFF", [WARDDOOR.x, WARDDOOR.z], WARDDOOR.yaw, { at: 128, fit: [130, 176, 92] }),
     ...["arcade", "ferry", "ward"].map((id) => out("lob-" + id, "mouth", "Main Lobby", "#7FC4FF", ...spotOf(id), { bay: id, at: 150, fit: [150, 190, 92] })),
     out("ferry", "mouth", "Ferry to My Path", "#3FD6C8", [DOCK.x + DOCK.w, BERTH.z], -90, { at: 66, fit: [190, 150, 80] }),
+    out("paint", "easel", "Art Studio", "#FF7FA8", [EASEL.x, EASEL.z], EASEL.yaw, { at: 104, fit: [124, 118, 100] }),   // you stand at the top of its steps, the canvas and the sea ahead
     ...PLAY.map((p) => out(p.id, "pitch", p.t, p.c, [p.x, p.z], p.yaw, { at: STAND.at, fit: [STAND.w + 14, STAND.h + 16, STAND.y] })),
 ];
 ROOMS.town.stops.splice(0, 99, ...TOWN);   // js/hallStops.js stop("in"), stop("ferry") ... find them from now on
@@ -129,8 +138,9 @@ export const YARD = [{ x0: -FRONT, x1: FRONT, z0: -330, z1: 800 }, { x0: PROMENA
 export function floor(solid = [], me = 20, more = []) {
     const boxes = [ARCADEBOX, WARDBOX, LOBBYBOX, BAYBOX, ...WALLS].map((b) => ({ x0: b.x0 - me, x1: b.x1 + me, z0: b.z0 - me, z1: b.z1 + me })), Q = [...solid, ...POSTS, [BOWED.x, BOWED.z, BOWED.r], ...COLUMNS.at.map((a) => [BOWED.x - COLUMNS.r * Math.sin(a * D2R), BOWED.z + COLUMNS.r * Math.cos(a * D2R), COLUMNS.thick])].map(([x, z, r]) => [x, z, r + me]);
     const C = 130, bins = new Map(), NONE = [], bin = (i, j) => i * 4096 + j, by = (x, z) => bins.get(bin(Math.floor(x / C), Math.floor(z / C))) || NONE; for (const q of Q) for (let i = Math.floor((q[0] - q[2] - 2) / C); i <= Math.floor((q[0] + q[2] + 2) / C); i++) for (let j = Math.floor((q[1] - q[2] - 2) / C); j <= Math.floor((q[1] + q[2] + 2) / C); j++) { const k = bin(i, j); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(q); }   // what stands near each place, so a step asks about a few of them, not all
-    const LAND = more.length ? [...GROUNDS, ...more] : GROUNDS, pier = { x0: DOCK.x - DOCK.w + me, x1: DOCK.x + DOCK.w - me, z0: DOCK.z0 - 40, z1: DOCK.z1 - me }, spans = [ARENA.span, BOWL.span].map((q) => ({ x0: q.x0, x1: q.x1, z0: q.z - q.w + me, z1: q.z + q.w - me })), within = (r, x, z, s = 0) => x >= r.x0 - s && x <= r.x1 + s && z >= r.z0 - s && z <= r.z1 + s;
-    const ground = (x, z, s = 0) => within(pier, x, z, s) || within(spans[0], x, z, s) || within(spans[1], x, z, s) || (LAND.some((r) => within(r, x, z, s)) && shoreD(x, z) <= FLAT + s * 2), clearOf = (x, z, s = 0) => !boxes.some((b) => within(b, x, z, -s - 1e-6)) && by(x, z).every(([a, b, r]) => Math.hypot(x - a, z - b) >= r - s), ok = (x, z, s = 0.3) => ground(x, z, s) && clearOf(x, z, s);
+    // deck: the painting place's boards (no shore under them, like the pier's); steps: the walk in front of its steps, right up to the sea wall's rail (js/townSquare.js EDGE)
+    const LAND = more.length ? [...GROUNDS, ...more] : GROUNDS, pier = { x0: DOCK.x - DOCK.w + me, x1: DOCK.x + DOCK.w - me, z0: DOCK.z0 - 40, z1: DOCK.z1 - me }, deck = { x0: DECK.x0 + me, x1: DECK.x1 - me, z0: DECK.z0 - STEPS - 30, z1: DECK.z1 - me }, steps = { x0: DECK.x0 - 60, x1: DECK.x1 + 60, z0: DECK.z0 - STEPS - 40, z1: 806 - me }, spans = [ARENA.span, BOWL.span].map((q) => ({ x0: q.x0, x1: q.x1, z0: q.z - q.w + me, z1: q.z + q.w - me })), within = (r, x, z, s = 0) => x >= r.x0 - s && x <= r.x1 + s && z >= r.z0 - s && z <= r.z1 + s;
+    const ground = (x, z, s = 0) => within(pier, x, z, s) || within(deck, x, z, s) || within(steps, x, z, s) || within(spans[0], x, z, s) || within(spans[1], x, z, s) || (LAND.some((r) => within(r, x, z, s)) && shoreD(x, z) <= FLAT + s * 2), clearOf = (x, z, s = 0) => !boxes.some((b) => within(b, x, z, -s - 1e-6)) && by(x, z).every(([a, b, r]) => Math.hypot(x - a, z - b) >= r - s), ok = (x, z, s = 0.3) => ground(x, z, s) && clearOf(x, z, s);
     /** Out of whatever p is in, and onto the ground. False if there is no place right there. */
     function settle(p) {
         for (let i = 0; i < 8; i++) {
@@ -138,7 +148,7 @@ export function floor(solid = [], me = 20, more = []) {
             for (const b of boxes) if (within(b, p.x, p.z)) { const d = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], k = d.indexOf(Math.min(...d)); if (k < 2) p.x = k ? b.x1 : b.x0; else p.z = k > 2 ? b.z1 : b.z0; }
             for (const [x, z, r] of by(p.x, p.z)) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const k = r / Math.max(d, 0.01); p.x = x + dx * k; p.z = z + (d < 0.01 ? r : dz * k); } }
             if (!ground(p.x, p.z)) {   // the nearest of the places there are
-                let bx = p.x, bz = p.z, bd = Infinity; for (const r of [pier, ...spans, ...LAND]) { let x = clamp(p.x, r.x0, r.x1), z = clamp(p.z, r.z0, r.z1); if (r !== pier && !spans.includes(r)) for (let k = 0; k < 6 && shoreD(x, z) > FLAT; k++) { const d = shoreD(x, z), a = shoreD(x + 1, z) - d, b = shoreD(x, z + 1) - d, q = (d - FLAT + 0.5) / (Math.hypot(a, b) || 1); x -= a * q; z -= b * q; } const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; bx = x; bz = z; } }
+                let bx = p.x, bz = p.z, bd = Infinity; for (const r of [pier, deck, steps, ...spans, ...LAND]) { let x = clamp(p.x, r.x0, r.x1), z = clamp(p.z, r.z0, r.z1); if (r !== pier && r !== deck && r !== steps && !spans.includes(r)) for (let k = 0; k < 6 && shoreD(x, z) > FLAT; k++) { const d = shoreD(x, z), a = shoreD(x + 1, z) - d, b = shoreD(x, z + 1) - d, q = (d - FLAT + 0.5) / (Math.hypot(a, b) || 1); x -= a * q; z -= b * q; } const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; bx = x; bz = z; } }
                 p.x = bx; p.z = bz;
             }
         }

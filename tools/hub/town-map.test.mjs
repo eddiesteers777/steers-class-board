@@ -19,7 +19,7 @@ t("each door of the lobby is on the side of the building its place is on, and th
 t("the town's map and the hall's turn into each other, and both front doors are the real doorways", () => {
     for (const [x, z] of [[0, 0], [-1900, 300], [1200, -80]]) { const [a, b] = M.toTown(...M.toHall(x, z)); near(a, x); near(b, z); }
     let [x, z] = M.toTown(0, Z + WALL); near(x, M.ARCADEDOOR.x); near(z, M.ARCADEDOOR.z); [x, z] = M.toTown(0, M.WARD_N - WALL); near(x, M.WARDDOOR.x); near(z, M.WARDDOOR.z);
-    for (const s of M.TOWN) { if (s.kind === "pitch") continue; /* the park's stands face their own courts: tools/hub/park-map.test.mjs */ const r = s.yaw * D, [a, b] = M.toTown(s.x, s.z), [c, d] = M.toTown(s.x + Math.sin(r) * 100, s.z + Math.cos(r) * 100), o = s.bay ? M.outside(s.bay).yaw : s.id === "in" ? 90 : -90; near(c - a, 100 * Math.sin(o * D)); near(d - b, 100 * Math.cos(o * D)); }
+    for (const s of M.TOWN) { if (s.kind === "pitch") continue; /* the park's stands face their own courts: tools/hub/park-map.test.mjs */ const r = s.yaw * D, [a, b] = M.toTown(s.x, s.z), [c, d] = M.toTown(s.x + Math.sin(r) * 100, s.z + Math.cos(r) * 100), o = s.bay ? M.outside(s.bay).yaw : s.id === "in" ? 90 : s.id === "paint" ? M.EASEL.yaw : -90; near(c - a, 100 * Math.sin(o * D)); near(d - b, 100 * Math.cos(o * D)); }
     near(M.ARCADEBOX.x1, -M.FRONT); near(M.WARDBOX.x0, M.FRONT); near(M.ARCADEBOX.z1 - M.ARCADEBOX.z0, 2 * (X + WALL)); near(M.BAYBOX.z0, M.DOORS - EAST - WALL);
 });
 t("the hall's file puts the Wardrobe where the town does", () => near(W.N, M.WARD_N));
@@ -30,11 +30,20 @@ t("every building stands on the island, clear of the others and of the paving", 
 const L = M.floor([[0, 350, 20], [-300, 420, 14], [300, 420, 14]]);
 t("from every door to every other, and to the ferry, there is a way, never through a wall or the water, and it never jumps", () => {
     const at = M.TOWN.map((s) => { const r = s.yaw * D, x = s.x + Math.sin(r) * s.at, z = s.z + Math.cos(r) * s.at; assert.ok(L.open(x, z), "nowhere to stand at " + s.id + " " + M.toTown(x, z)); return [s.id, x, z]; });
-    for (const a of at) for (const b of at) if (a !== b) { const w = L.way(a[1], a[2], b[1], b[2]); let was = null; for (let i = 0; i <= 300; i++) { const o = {}; w.at(i / 300, o); const p = L.stand(o.x, o.z); assert.ok(Math.hypot(p.x - o.x, p.z - o.z) < 6, a[0] + " to " + b[0] + ": " + M.toTown(o.x, o.z)); if (was) assert.ok(Math.hypot(o.x - was.x, o.z - was.z) < 40); was = o; } assert.ok(w.len < 1.35 * Math.hypot(a[1] - b[1], a[2] - b[2]) + 160, a[0] + " to " + b[0] + " is long: " + w.len); }
+    for (const a of at) for (const b of at) if (a !== b) { const w = L.way(a[1], a[2], b[1], b[2]); let was = null; for (let i = 0; i <= 300; i++) { const o = {}; w.at(i / 300, o); const p = L.stand(o.x, o.z); assert.ok(Math.hypot(p.x - o.x, p.z - o.z) < 6, a[0] + " to " + b[0] + ": " + M.toTown(o.x, o.z)); if (was) assert.ok(Math.hypot(o.x - was.x, o.z - was.z) < 40); was = o; } const park = (id) => M.TOWN.find((s) => s.id === id).kind === "pitch"; if (!([a[0], b[0]].includes("paint") && (park(a[0]) || park(b[0])))) assert.ok(w.len < 1.35 * Math.hypot(a[1] - b[1], a[2] - b[2]) + 160, a[0] + " to " + b[0] + " is long: " + w.len); }   // the painting place is at the far end of the walk: to Harbor Park it is back along it to the lanes, however the crow flies
     const back = M.toHall(M.LANDED.x, M.LANDED.z); assert.ok(L.open(...back));
 });
 t("wherever they walk they stay on the ground and out of the walls", () => { let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 500; k++) { const p = L.stand(...M.toHall((rnd() - 0.5) * 3400, rnd() * 1900 - 700)); for (let i = 0; i < 40; i++) L.slide(p, (rnd() - 0.5) * 30, (rnd() - 0.5) * 30); assert.ok(L.open(p.x, p.z), String(M.toTown(p.x, p.z))); } });
 t("the lighthouse is far out, straight ahead of the square, and no island of any class is in the ferry's way", () => { for (const c of ["7th", "8th", "8th-acc"]) for (const i of mapFor(c).isles) { const [x, z] = M.fromPath(i.x, i.z); assert.ok(z > 2600, i.code); assert.ok(z > M.LIGHT.z || Math.abs(x) > i.r + 160 + (M.LIGHT.z - z) * 0.2, i.code + " " + x + " " + z); } });
+
+/* ---------- the painting place (QUEUE 411): a deck at the walk's west end, its easel facing whoever paints ---------- */
+t("the painting place: its stop faces whoever stands at the easel, they stand on its steps, and the deck can be walked out to its rail but never past it", () => {
+    const s = M.TOWN.find((q) => q.id === "paint"), r = s.yaw * D, [x, z] = M.toTown(s.x, s.z), { DECK: K, EASEL: E } = M; assert.ok(s && s.kind === "easel"); near(x, E.x); near(z, E.z); near(M.toTownYaw(s.yaw), E.yaw);
+    assert.ok(M.onDeck(x, z) && x > K.x0 + 60 && x < K.x1 - 60 && z > K.z0 + 60 && z < K.z1 - 40, "the easel stands well in on the deck"); const sx = s.x + Math.sin(r) * s.at, sz = s.z + Math.cos(r) * s.at, [a, b] = M.toTown(sx, sz); assert.ok(L.open(sx, sz) && M.onDeck(a, b, 2), "where they stand: " + [a, b]);
+    assert.ok(Math.cos((E.yaw + 180) * D) > 0.9, "they look out to sea"); assert.ok(M.landD(M.LIGHT.x, M.LIGHT.z) > 0 && M.landD((K.x0 + K.x1) / 2, K.z1) > 60, "its far end is out over the water");
+    for (let x2 = K.x0 + 22; x2 < K.x1 - 21; x2 += 17) { assert.ok(L.open(...M.toHall(x2, K.z1 - 22)), "the far rail at " + x2); assert.ok(!L.open(...M.toHall(x2, K.z1 + 6)), "past the rail at " + x2); }
+    for (let z2 = K.z0 - 10; z2 < K.z1; z2 += 23) assert.ok(!L.open(...M.toHall(K.x0 - 8, z2)) && !L.open(...M.toHall(K.x1 + 8, z2 + 2)) || z2 < K.z0 + 2, "over its side rails at " + z2);
+});
 
 /* ---------- the zip line to the fair's island (QUEUE 387): only in a town whose class has the fair ---------- */
 const FAR = await import("../../js/fairFar.js"), R = await import("../../js/fairRide.js"), S = await import("../../js/hallStops.js" + /hallStops\.js(\?v=\d+)/.exec(readFileSync(new URL("../../js/townMap.js", import.meta.url), "utf8"))[1]);   // the same copy of it js/townMap.js fills
