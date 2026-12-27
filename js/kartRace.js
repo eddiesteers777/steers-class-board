@@ -14,10 +14,10 @@
    After the student's finish the race goes on behind the results: those still driving finish by themselves, and the student's kart rolls on by itself.
 ========================================== */
 import { U } from "./kartMap.js?v=1";
-import { TUNE, newKart, push, rescue } from "./kartCore.js?v=2";
-import { newTrack, follow, setTrack, lineOf, newDriver, skillOf, pack } from "./kartDrivers.js?v=2";
-import { makeTape, readTape } from "./kartGhost.js?v=2";
-import { makeItems } from "./kartItems.js?v=1";
+import { TUNE, newKart, push, rescue } from "./kartCore.js?v=3";
+import { newTrack, follow, setTrack, lineOf, newDriver, skillOf, pack } from "./kartDrivers.js?v=3";
+import { makeTape, readTape } from "./kartGhost.js?v=3";
+import { makeItems } from "./kartItems.js?v=2";
 export const MEDALS = { harbor: [74.5, 84, 110], pine: [78, 89.5, 130], kettle: [84, 95.5, 132] };
 export const CUT = 900, LEAD = 3.6;
 const NAMES = ["gold", "silver", "bronze"], MARK = 400, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);

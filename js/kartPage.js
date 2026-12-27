@@ -14,8 +14,8 @@
 ========================================== */
 import { ROADS, LOOPS, PLACES, FAIR } from "./kartMap.js?v=1";
 import { BODIES, TINTS, HATS, WHEELS, FLAGS, TRAILS, fit } from "./kartGarage.js?v=1";
-import { makeHud, makeTouch, el, icon, clock, nth, score } from "./kartHud.js?v=2";
-import { ITEMS, OPENS } from "./kartItems.js?v=1";
+import { makeHud, makeTouch, el, icon, clock, nth, score } from "./kartHud.js?v=3";
+import { ITEMS, OPENS } from "./kartItems.js?v=2";
 import { makeAsk } from "./kartAsk.js?v=1";
 import { VIEW, HULL, paintLand, drawRoads, loopPath, pin } from "./kartMiniMap.js?v=1";
 const NAME = "Kart Country", SET = { sound: true, music: true, shake: true, help: 1, line: true, auto: true, quality: null, near: false }, LAPS = 3, RIVALS = 5, SVG = "http://www.w3.org/2000/svg", clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -58,7 +58,9 @@ export function makeKart(o) {
     /* ---------- driving ---------- */
     const roam = () => spec.mode === "roam", drive = () => { driving = true; root.classList.add("drive"); pads.on(touch); stage.focus({ preventScroll: true }); };
     /** Off to somewhere else: a race, or free drive. */
-    function play(s) { spec = s; result = null; never(resultT); hide(true); hud.start(roam() ? "" : s.road); root.classList.toggle("racing", !roam()); V.pause(false); V.play(s); mode(); drive(); if (!roam()) { const n = ROADS[s.road].name; hud.say(s.fresh ? { t: "Follow the arrows", d: "Red ones: a sharp bend", p: 3, ms: 3400, mark: "road" } : { t: n, d: s.mode === "trial" ? LAPS + " laps against the clock" : LAPS + " laps, " + (s.rivals + 1) + " karts", p: 3, ms: 2600 }); tell(n + ". " + LAPS + " laps."); } else tell("Free drive."); }
+    function play(s) { spec = s; result = null; never(resultT); hide(true); hud.start(roam() ? "" : s.road); root.classList.toggle("racing", !roam()); V.pause(false); V.play(s); mode(); drive(); if (!roam()) { const n = ROADS[s.road].name; hud.say({ t: n, d: s.mode === "trial" ? LAPS + " laps against the clock" : LAPS + " laps, " + (s.rivals + 1) + " karts", p: 3, ms: 2600 }); tell(n + ". " + LAPS + " laps."); } else { tell("Free drive."); free(); } }
+    /** So nobody takes the open land for a race they are losing. */
+    const free = () => hud.say({ t: "Free drive", d: touch ? "Go anywhere. Tap the flag to race" : "Go anywhere. Press Race, top right, to race", p: 3, ms: 3600, key: "free", mark: "flag" });
     const mode = () => { const s = V.state(); M = s && s.mode; led(); }, led = () => { const a = roam() ? aim : null; hud.mini.aim(a); if (V.aim) V.aim(a); };
     const raced = () => LOOPS.some((id) => own(S.best, id)), race = (road, against = S.last.against) => { if (against !== "trial") warm(); S.last = { road, against }; aim = null; const first = !raced(); save(); const b = (S.best[road] = S.best[road] || {}), trial = against === "trial"; play({ mode: trial ? "trial" : "race", fresh: first && S.set.line, road, laps: LAPS, level: trial ? 0 : +against, rivals: trial ? 0 : RIVALS, ghost: trial ? b.ghost || null : null, best: b, boxes: trial ? "" : quizzed() ? "ask" : "open" }); }, wander = (at = "paddock", spot) => play({ mode: "roam", at, ...(spot ? { spot } : {}) });
     /** They pressed Enter, or tapped, at something: a race's arch opens its race, the rest the free drive starts by itself. */
@@ -74,7 +76,7 @@ export function makeKart(o) {
             else if (e.t === "box" && e.how === "ask") opened(e); else if (e.t === "got" && e.me) tell(ITEMS[e.item].t + ". " + ITEMS[e.item].d + ".");
             else if (e.t === "final") tell("Final lap."); else if (e.t === "wrong" && e.on) tell("Wrong way.");
         }
-        hud.hear(l.filter((e) => !e.known), H, performance.now());
+        hud.hear(l.filter((e) => !e.known), H, performance.now()); if (spec.fresh && l.some((e) => e.t === "count" && !e.n)) hud.say({ t: "Arrows show the bends", d: "Slow down for a red one", p: 4, ms: 3000, mark: "road" });
         if (aim && H.dots && H.dots[0] && Math.hypot(H.dots[0].x - aim.x, H.dots[0].z - aim.z) < (aim.r || 500)) { aim = null; led(); }
     }
     const meet = (id) => { if (id && !S.met.includes(id) && sites.some((q) => q.id === id)) { S.met.push(id); save(); } };
@@ -104,7 +106,7 @@ export function makeKart(o) {
     }
     function leaveScreen() { const f = shut, n = screen; shut = null; if (f) f(); if (n === "garage") V.garage(false); else if (n === "photo") V.photo(false); sheet = null; screen = ""; }
     /** Takes the screen away. quiet: something else goes on, not this drive. */
-    function hide(quiet) { if (!screen) return; leaveScreen(); from = ""; desk.replaceChildren(); root.classList.remove("still"); delete root.dataset.screen; ui.inert = stage.inert = false; if (quiet) return; if (result && !roam()) { show("result"); return; } V.pause(false); drive(); countIn(); }   // the race is over: there is nothing to drive on to
+    function hide(quiet) { if (!screen) return; const picked = screen === "race"; leaveScreen(); from = ""; desk.replaceChildren(); root.classList.remove("still"); delete root.dataset.screen; ui.inert = stage.inert = false; if (quiet) return; if (result && !roam()) { show("result"); return; } V.pause(false); drive(); countIn(); if (picked && roam()) free(); }   // the race is over: there is nothing to drive on to
     /** Esc, and every Back and Close: one step out. After a race there is nothing to go back to, so that is free drive. */
     function back() { if (!screen) return; if (screen === "result") { wander("paddock"); return; } if (from) { const f = from; from = ""; show(f); return; } hide(); }
     const wide = () => root.clientWidth > root.clientHeight * 1.05;
@@ -179,7 +181,7 @@ export function makeKart(o) {
     /* ---------- settings and keys ---------- */
     function settings() {
         const e = el("section", "kt-set"), l = el("div", "kt-rows"), put = (k, v) => { S.set[k] = v; V.set({ [k]: v }); save(); }, row = (k, t, d, num) => { const b = btn("kt-switch", null, () => { const v = !S.set[k]; put(k, num ? +v : v); b.setAttribute("aria-checked", String(v)); }); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", String(!!S.set[k])); b.append(box("", el("b", null, t), el("span", null, d)), el("i")); l.append(b); };
-        row("sound", "Sound", "Engines, tires, splashes"); row("music", "Music", "Plays quietly under the engines"); row("help", "Steering help", "Follows the bends with you and slows for them", true); row("line", "Arrows on the road", "Teal is the way to go, red is a sharp bend"); row("auto", "Keeps going by itself", "Two keys at a time are enough"); row("near", "Camera close behind", "C changes it while you drive"); if (!calm) row("shake", "Camera shake", "On bumps and hard landings");
+        row("sound", "Sound", "Engines, tires, splashes"); row("music", "Music", "Plays quietly under the engines"); row("help", "Steering help", "Follows the bends with you and slows for them", true); row("line", "Arrows on the road", "At bends, red at the sharp ones"); row("auto", "Keeps going by itself", "Two keys at a time are enough"); row("near", "Camera close behind", "C changes it while you drive"); if (!calm) row("shake", "Camera shake", "On bumps and hard landings");
         const q = box("kt-group", el("h3", null, "How detailed the picture is"), choice("How detailed the picture is", [["null", "Auto"], ["0", "High"], ["1", "Medium"], ["2", "Low"]], String(S.set.quality), (v) => put("quality", v === "null" ? null : +v)), el("p", "kt-small", "Auto finds what runs smoothly on this computer.")); e.append(head("Settings"), l, q); return { e, first: l.firstChild };
     }
     function keys() { const e = el("section", "kt-keys"), l = el("dl"); for (const [ks, t] of KEYS) { const dt = el("dt"); ks.forEach((x) => dt.append(el("kbd", null, x))); l.append(box("", dt, el("dd", null, t))); } e.append(head("Keys"), l, el("p", "kt-small", "W A S D steer too, and Shift does what Space does. A game controller works as well.")); return { e, first: e.querySelector(".kt-x") }; }
@@ -246,7 +248,7 @@ export function makeKart(o) {
     /** The way in, and in again after something stopped. */
     async function open() {
         const mine = ++opening, going = () => !dead && mine === opening; waiting(); if (voyage && !voyage.riding) ashore(); wait.focus({ preventScroll: true }); if (!webgl()) { stopped("none"); return; } slowT = later(() => { if (wWords) wWords.textContent = "Still going. The first time takes the longest"; }, 15000);
-        let m = null; try { m = await (o.view ? o.view() : import("./kartView.js?v=2")); } catch (e) { console.warn("The driving didn't load:", e); } if (!going()) return; if (!m) { stopped("net"); return; }
+        let m = null; try { m = await (o.view ? o.view() : import("./kartView.js?v=3")); } catch (e) { console.warn("The driving didn't load:", e); } if (!going()) return; if (!m) { stopped("net"); return; }
         if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load("800 40px 'Bricolage Grotesque'"), document.fonts.load("700 30px 'Instrument Sans'")]), new Promise((r) => later(r, 1500))]).catch(() => {}); if (!going()) return; if (voyage && voyage.up) await voyage.up(); if (!going()) return;   // the signs are painted with them
         import("./kartFun.js?v=1").then((f) => { sites = [...(f.SITES || []).filter((q) => KIND[q.kind]), ...LOOPS.map((id) => { const [x, z] = ROADS[id].at(0); return { id, name: ROADS[id].name, kind: "start", x, z }; })]; }).catch(() => {}); spec = { mode: "roam", at: "paddock" };
         try {
@@ -255,7 +257,7 @@ export function makeKart(o) {
             if (!going()) { got.end(); return; } stopIt = null; V = got; if (voyage) { await voyage.land(); if (!going()) return; } ashore();
         } catch (e) { if (!going()) return; stopIt = null; console.warn("The driving didn't open:", e); stopped(e && e.message === "lost" ? "lost" : "open"); return; }
         if (o.sample) window.__kt = { V, S, get H() { return H; }, get screen() { return screen; }, get driving() { return driving; }, show, race, hud, spec: () => spec }; share = 1; root.classList.add("ready"); hud.size(); hud.start(""); mode(); waited(); if (calm) wait.hidden = true; else { wait.classList.add("bye"); later(() => { wait.hidden = true; }, 620); }
-        const look = V.state && document.hidden; drive(); hud.touch(touch); tell(NAME + ". You're driving. Escape opens the menu."); if (look) show("menu"); else if (o.first != null ? o.first : !raced()) { const [x, z] = ROADS.harbor.at(0); aim = { x, z, r: 420 }; led(); show("race"); }   // the first time: a race to pick, not an open field. Who closes it has an arrow to the start line
+        const look = V.state && document.hidden; drive(); hud.touch(touch); tell(NAME + ". You're driving. Escape opens the menu."); if (look) show("menu"); else if (o.first != null ? o.first : !raced()) show("race");   // the first time: a race to pick, not an open field
         save();
         import("./kartThings.js?v=1").then(async ({ dress }) => { const { open: land } = await import("./kartMap.js?v=1"); woods = dress(land()).trees; }).catch(() => {});
     }

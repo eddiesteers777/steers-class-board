@@ -19,7 +19,7 @@
    Events: box { how, item, place, x, y, z } (the student went through one)   got { item, id, me, x, y, z }   use { item, id, me, x, y, z }   spent { item, me }
 ========================================== */
 import { U } from "./kartMap.js?v=1";
-import { push } from "./kartCore.js?v=2";
+import { push } from "./kartCore.js?v=3";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const ITEMS = {
     ring: { t: "Life ring", d: "Nothing slows you for 8 seconds", n: 1 },

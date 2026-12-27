@@ -14,7 +14,7 @@
    its line has a speed it can be turned at, worked back from the bend to where the braking starts. A drift is begun when enough bend is left to earn a boost, and let go when the next step up won't come in time.
 ========================================== */
 import { U, PADS, PAD } from "./kartMap.js?v=1";
-import { TUNE } from "./kartCore.js?v=2";
+import { TUNE } from "./kartCore.js?v=3";
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, u) => a + (b - a) * u, wrap = (a) => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a), TOP = TUNE.top, G = TUNE.g;
 
 /* ---------- where along a road ---------- */

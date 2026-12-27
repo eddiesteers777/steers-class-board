@@ -197,7 +197,7 @@ a*=c.a;if(a<.003)discard;gl_FragColor=vec4(v*a,a*k);}` });
     const drop = (q) => { for (const r of q.list) if (r.copy) { r.copy.rec = null; r.copy = null; } q.gone = true; };
 
     /** The arrows that say which way: laid anew with every picture, before everything else that lies on the ground. */
-    const guide = makeGuide({ world, calm }), CORALH = hex("#FF5A48"), INK = { on: TEALH, slow: CORALH, back: CORALH, aim: AMBERH };
+    const guide = makeGuide({ world, calm }), CORALH = hex("#FF5A48"), INK = { on: hex("#FFF3D8"), slow: CORALH, back: CORALH, aim: AMBERH };
     function lead(mode, k, t, way) { const had = guide.n; guide.set(mode, k, t, way); if (!guide.n && !had) return; for (let i = 0; i < LED; i++) { const q = guide.list[i], o = i * 16; for (let j = 0; j < 12; j++) D[o + j] = q.c[j]; how(o, ARROW, INK[q.kind], q.al, 64); } laid.visible = flats > LED || guide.n > 0; reflat = true; }
     const NOFRAME = () => null;
     function set(mode, dt, t, cam, load, at, frameOf, k, way) {

@@ -14,7 +14,7 @@
      icon(name), clock(seconds), nth(n), MPH
 ========================================== */
 import { makeMini } from "./kartMiniMap.js?v=1";
-import { ITEMS } from "./kartItems.js?v=1";
+import { ITEMS } from "./kartItems.js?v=2";
 const NS = "http://www.w3.org/2000/svg", TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const ICON = {
@@ -113,7 +113,7 @@ export function makeHud(o) {
     item.type = "button"; item.tabIndex = -1; item.append(iPic, box("", iB, iS), iK, box("kt-line", iBar)); item.addEventListener("pointerdown", (e) => { e.preventDefault(); if (o.use) o.use(); });
     root.append(race, doing, time, say, count, near, hint, map, corner);
     const on = { race: swap(race, "on"), doing: swap(doing, "on"), time: swap(time, "on"), say: swap(say, "on"), near: swap(near, "on"), go: swap(near, "go"), hint: swap(hint, "on"), chain: swap(chain, "on"), bank: swap(chain, "bank"), item: swap(item, "on"), hand: swap(item, "hand"), gone: swap(chain, "gone"), final: swap(race, "final"), ahead: swap(tD, "ahead"), behind: swap(tD, "behind"), hurry: swap(doing, "hurry") };
-    const mini = makeMini(map), talk = makeTalk(), hints = makeHints(o.told || [], o.done), g = dial.getContext("2d"), stage = STAGE.slice(); if (o.trail) stage[2] = o.trail; let D = 1, S = 0, key = -1, kind = "", touch = false, bankAt = -1e9, saidIs = null, drove = 0, prev = 0, hintIs = "", nearIs = "", partsN = -1, partsL = "", lastEv = null, dead = false, countT = 0;
+    const mini = makeMini(map), talk = makeTalk(), hints = makeHints(o.told || [], o.done), g = dial.getContext("2d"), stage = STAGE.slice(); if (o.trail) stage[2] = o.trail; let D = 1, S = 0, key = -1, kind = "", touch = false, bankAt = -1e9, saidIs = null, drove = 0, prev = 0, hintIs = "", nearIs = "", partsN = -1, partsL = "", lastEv = null, dead = false, countT = 0, quietTo = 0;
     let wasPlace = -1, wasOf = -1, wasLap = "", wasTenth = -1, wasDelta = NaN, wasPts = -1, wasX = -1, wasLeft = -1, wasDone = "", wasBar = -1, wasGoal = "", begun = null, wasItem = "", wasUp = -1;
 
     const pop = (e) => { if (!o.calm) e.animate([{ scale: 1.28 }, { scale: 1 }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }); };
@@ -165,18 +165,18 @@ export function makeHud(o) {
             on.race(!roam); on.time(!roam && h.phase !== "grid"); if (roam) on.item(false); if (!roam) { drawRace(h); drawItem(h); on.doing(false); on.chain(false); on.near(false); nearIs = ""; }
             else { on.doing(!!h.doing); if (h.doing) drawDoing(h.doing); drawChain(h.chain, now); const n = drawNear(h); if (hints.left.length) { drove += clamp(now - prev, 0, 100); const id = hints.tick(h, drove, lastEv), show = n && id !== "boost" ? "" : id; drawHint(show); on.near(n && !show); } else { drawHint(""); on.near(n); } } if (!roam) drawHint("");
             if (begun) { const m = wordsFor(begun, h); begun = null; if (m) talk.hear(m, now); }   // its words come with this picture, not with the event
-            lastEv = null; prev = now; talk.hold(roam ? null : h.missed ? MISSED : h.wrong ? WRONG : null); drawSay(now);
+            lastEv = null; prev = now; talk.hold(roam ? null : h.missed ? MISSED : h.wrong ? WRONG : null); if (now >= quietTo) drawSay(now); else if (saidIs) { saidIs = null; on.say(false); }   // 3, 2, 1, Go stands alone: what there is to say waits for it
         },
         hear(list, h, now) {
             lastEv = list; let lapSaid = null; for (const e of list) {
-                if (e.t === "count") { if (!e.soft) talk.clear(); clearTimeout(countT); count.textContent = e.n > 0 ? String(e.n) : "Go"; count.className = "kt-count on" + (e.n > 0 ? "" : " go") + (e.soft ? " soft" : ""); if (!o.calm) count.animate([{ opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, offset: 0.25 }, { opacity: 1, scale: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)" }); countT = setTimeout(() => { count.className = "kt-count"; }, e.n > 0 ? 1100 : 800); continue; }
+                if (e.t === "count") { if (!e.soft) { talk.clear(); quietTo = now + (e.n > 0 ? 1100 : 850); } clearTimeout(countT); count.textContent = e.n > 0 ? String(e.n) : "Go"; count.className = "kt-count on" + (e.n > 0 ? "" : " go") + (e.soft ? " soft" : ""); if (!o.calm) count.animate([{ opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, offset: 0.25 }, { opacity: 1, scale: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)" }); countT = setTimeout(() => { count.className = "kt-count"; }, e.n > 0 ? 1100 : 800); continue; }
                 if (e.t === "bank") { if (e.points > 0) { wasPts = -1; partsN = -1; wCP("+" + many(e.points)); wCX(""); wasX = -1; wCW("Banked"); on.bank(true); bankAt = now; } continue; }
                 if (e.t === "begin") { begun = e; continue; } const m = wordsFor(e, h, touch); if (!m) continue; if (e.t === "lap") lapSaid = m; if (e.t === "final" && lapSaid) { m.d = lapSaid.t.replace("  ", ": ") + (lapSaid.d ? ", your best" : ""); m.ms = 2800; talk.hear({ ...m, key: "lap" }, now); continue; } talk.hear(m, now);
             }
         },
         say(m, now = performance.now()) { talk.hear(m, now); },
         /** A new drive. */
-        start(road) { talk.clear(); saidIs = begun = null; on.say(false); mini.show(road || ""); count.className = "kt-count"; wasPlace = wasOf = -1; wasLap = ""; wasTenth = -1; wasDelta = NaN; wasDone = ""; nearIs = ""; on.near(false); bankAt = -1e9; on.chain(false); on.item(false); wasItem = ""; on.doing(false); hints.rest(drove - 5200); },
+        start(road) { quietTo = 0; talk.clear(); saidIs = begun = null; on.say(false); mini.show(road || ""); count.className = "kt-count"; wasPlace = wasOf = -1; wasLap = ""; wasTenth = -1; wasDelta = NaN; wasDone = ""; nearIs = ""; on.near(false); bankAt = -1e9; on.chain(false); on.item(false); wasItem = ""; on.doing(false); hints.rest(drove - 5200); },
         size, trail(c) { stage[2] = c; key = -1; }, touch(yes) { touch = yes; nK.textContent = yes ? "Tap" : "Enter"; hintIs = "?"; near.tabIndex = -1; }, get near() { return nearIs; },
         end() { dead = true; clearTimeout(countT); mini.end(); root.remove(); },
     };

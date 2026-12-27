@@ -6,7 +6,7 @@
 ========================================== */
 import * as R from "./wickCore.js?v=6";
 import { soloGame, lineIcon } from "./soloGame.js?v=10";
-import { ICON } from "./kartHud.js?v=2";
+import { ICON } from "./kartHud.js?v=3";
 
 export function mountAsk(U, m0) {
     const { el } = U, root = el("div", "wickg kartask"); let item = null, last = null, G = null;
