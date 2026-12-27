@@ -32,7 +32,8 @@ const ICON = {
     fill: '<path d="M5 11l7-7 7 7-7 7z"/><path d="M5 11h14"/><path d="M20 16s1.6 2.2 1.6 3.2a1.6 1.6 0 01-3.2 0c0-1 1.6-3.2 1.6-3.2z"/>',
     shape: '<rect x="3" y="10" width="10" height="10" rx="1"/><circle cx="15.5" cy="8.5" r="5.5"/>', drop: '<path d="M14 6l4 4M16 3a2.8 2.8 0 014 4l-3 3-4-4z"/><path d="M13 7l-8 8-1 5 5-1 8-8"/>',
     hand: '<path d="M8 13V6.5a1.5 1.5 0 013 0V12M11 11.5V4.5a1.5 1.5 0 013 0v7M14 11.5V6a1.5 1.5 0 013 0v7M17 9.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1.2a6 6 0 01-4.6-2.2L4.6 14.4a1.6 1.6 0 012.3-2.2L8 13.3"/>',
-    brush: '<path d="M20 4c-5 2-9 6-10.5 9.500l1 1C14 13 18 9 20 4z"/><path d="M9 15c-3 0-3 4-5 5 3 1 7 0 6.500-3.500z"/>',
+    erase: '<path d="M8.5 20l-5-5a1.8 1.8 0 010-2.5l8.7-8.7a1.8 1.8 0 012.5 0l5 5a1.8 1.8 0 010 2.5L11 20z"/><path d="M8 8.3l7.7 7.7M8.5 20H20"/>',
+    brush: '<path d="M20 4c-5 2-9 6-10.5 9.5l1 1C14 13 18 9 20 4z"/><path d="M9 15c-3 0-3 4-5 5 3 1 7 0 6.5-3.5z"/>',
 };
 
 function el(tag, cls, attrs, ...kids) {
@@ -48,12 +49,13 @@ const slider = (label, min, max, value, oninput, fmt) => {
 };
 const check = (label, on, change) => { const i = el("input", null, { type: "checkbox" }); i.checked = on; i.onchange = () => change(i.checked); return el("label", "art-check", null, i, el("span", null, { text: label })); };
 
-/** A little sample line on a brush's button: the real brush on a small real painting. */
+/** A little sample line: the real brush on a small real painting. On a brush's button it wears its own best color (b.show); in the color panel it wears yours (mine). */
 let tiny = null;
-function sample(c, b) {
-    const W = c.width, H = c.height, w = b.show || {}, cv = canvas(W, H), D = tiny && tiny.W === W && tiny.H === H ? tiny : (tiny = new Doc(cv, W, H)), g = c.getContext("2d"), one = [[1, 0, 0, 1, 0, 0]]; D.view = D.view || cv; D.layers[0].g.clearRect(0, 0, W, H); D.web = [];
+function sample(c, b, mine) {
+    const W = c.width, H = c.height, w = Object.assign({}, b.show, mine), cv = canvas(W, H), D = tiny && tiny.W === W && tiny.H === H ? tiny : (tiny = new Doc(cv, W, H)), g = c.getContext("2d"), one = [[1, 0, 0, 1, 0, 0]]; D.view = D.view || cv; D.layers[0].g.clearRect(0, 0, W, H); D.web = [];
+    if (b.erase) { const q = D.layers[0].g; q.fillStyle = "#1e62d0"; q.fillRect(6, 4, W - 12, H - 8); }
     if (b.id === "blend" || b.id === "knife") { const q = D.layers[0].g, l = q.createLinearGradient(0, 0, W, 0); l.addColorStop(0.36, "#1e62d0"); l.addColorStop(0.37, "#f5b52e"); l.addColorStop(0.68, "#f5b52e"); l.addColorStop(0.69, "#e2463c"); q.fillStyle = l; q.fillRect(6, H * 0.2, W - 12, H * 0.6); }
-    const pass = (n) => { D.begin(b, { color: w.c || "#1e62d0", size: w.size || b.size, extra: b.extra ? b.extra.def : 0, opacity: b.op, syms: one, seed: 5 + n }); for (let i = 0; i <= 26; i++) { const t = i / 26, m = (w.size || b.size) * 0.42 + 6, y = b.id === "grass" ? H * 0.86 : b.id === "cloud" ? H * 0.62 : H / 2 + Math.sin(t * TAU + n) * H * (b.id === "sketch" ? 0.3 : 0.17); D.stroke.point(m + t * (W - 2 * m), y, i * (i > 17 ? 7 : 18), b.taper ? Math.sin(t * Math.PI) * 0.55 + 0.2 : null); } D.end(); };
+    const pass = (n) => { D.begin(b, { color: w.c || "#1e62d0", size: w.size || b.size, extra: w.extra ?? (b.extra ? b.extra.def : 0), opacity: w.op ?? b.op, syms: one, seed: 5 + n }); for (let i = 0; i <= 26; i++) { const t = i / 26, m = (w.size || b.size) * 0.42 + 6, y = b.id === "grass" ? H * 0.86 : b.id === "cloud" ? H * 0.62 : H / 2 + Math.sin(t * TAU + n) * H * (b.id === "sketch" ? 0.3 : 0.17); D.stroke.point(m + t * (W - 2 * m), y, i * (i > 17 ? 7 : 18), b.taper ? Math.sin(t * Math.PI) * 0.55 + 0.2 : null); } D.end(); };
     pass(0); if (b.id === "sketch") pass(2.2);
     g.fillStyle = w.dark ? "#0d1838" : w.on || "#fdfcf9"; g.fillRect(0, 0, W, H); g.drawImage(D.layers[0].c, 0, 0);
 }
@@ -80,6 +82,8 @@ export function openArt(host, o = {}) {
     const stage = el("div", "art-stage", null, paperEl, ring, toast);
     const top = el("div", "art-top"), rail = el("div", "art-rail", { role: "toolbar", "aria-label": "Brushes and tools" }), dock = el("div", "art-dock", { "aria-label": "Color and size" }), bottom = el("div", "art-bottom");
     root.append(top, rail, stage, dock, bottom); host.append(root);
+    /* the view, softened, behind everything: the picture shrunk to a thumbnail and stretched back out, so there is no blur to work out */
+    if (o.view) { const im = new Image(); im.onload = () => { if (dead) return; const c = canvas(40, 24); c.getContext("2d").drawImage(im, 0, 0, 40, 24); root.style.setProperty("--art-view", "url(" + c.toDataURL() + ")"); }; im.src = o.view; }
     /* ---------- the painting and the screen ---------- */
     const cam = { s: 1, x: 0, y: 0, fit: 1 };
     let doc = null;
@@ -305,13 +309,19 @@ export function openArt(host, o = {}) {
     stick.oninput = () => { st.mixT = stick.value / 100; paintMix(); }; mixed.onclick = () => setColor(mixed.dataset.c);
 
     /* ---------- size, strength, the one extra slider ---------- */
-    const sizeDot = el("span", "art-sizedot");
+    const tryOut = el("canvas", "art-tryout", { width: 264, height: 84, "aria-hidden": "true" }); let tryT = 0;
     const sizeAt = (t) => { const b = brush(); return Math.round(b.min + (b.max - b.min) * (t / 100) ** 2); };
     const posOf = (size) => { const b = brush(); return Math.round(Math.sqrt(clamp((size - b.min) / (b.max - b.min), 0, 1)) * 100); };
     const sizeS = slider("Size", 0, 100, 0, (v) => { st.set[st.brush].size = sizeAt(v); showDot(); }, (v) => String(sizeAt(v)));
     const opS = slider("Strength", 5, 100, 100, (v) => { st.set[st.brush].op = v / 100; showDot(); }, (v) => v + "%");
     const exS = slider("Extra", 0, 100, 0, (v) => { if (st.tool === "fill") st.tol = v; else st.set[st.brush].extra = v / 100; }, (v) => String(v));
-    function showDot() { const s = st.set[st.brush], d = clamp(s.size * (cam.s || 1), 3, 34); sizeDot.style.width = sizeDot.style.height = d + "px"; sizeDot.style.opacity = s.op; }
+    /** The strip under the brush's name: this brush, this color, this size, as it will land on the paper. */
+    function showDot() {
+        cancelAnimationFrame(tryT); tryT = requestAnimationFrame(() => {
+            if (dead || !doc) return; const b = brush(), s = st.set[b.id];
+            sample(tryOut, b, { c: st.color, size: clamp(s.size * cam.s * 1.5, 1.5, 62), extra: s.extra, op: s.op, dark: false, on: rgbHex(PAPERS.find((p) => p[0] === doc.paper)[2]) });
+        });
+    }
     const shapeRow = el("div", "art-seg", { role: "group", "aria-label": "Shape" }, ...[["line", "Line"], ["rect", "Box"], ["circle", "Circle"]].map(([k, n]) => el("button", null, { type: "button", "data-k": k, text: n, onclick: () => { st.shape = k; refresh(); } })));
     const toolName = el("div", "art-toolname");
     function sync() {
@@ -329,26 +339,37 @@ export function openArt(host, o = {}) {
         el("div", "art-svwrap", null, sv, svDot), el("div", "art-huewrap", null, hue, hueDot),
         pal, swatches, recents,
         el("div", "art-mix", null, el("span", "art-slab", { text: "Mix paint" }), el("div", "art-mixrow", null, cupA, stick, cupB), mixed),
-        el("div", "art-sizes", null, el("div", "art-toolrow", null, toolName, el("span", "art-sizebox", null, sizeDot)), shapeRow, sizeS.row, opS.row, exS.row));
+        el("div", "art-sizes", null, el("div", "art-toolrow", null, toolName), tryOut, shapeRow, sizeS.row, opS.row, exS.row));
     fillSwatches(); paintMix(); paintPicker();
 
     /* ---------- the tool rail ---------- */
-    const tiles = {};
+    // four kits of brushes, one showing at a time; the tools that aren't brushes stay at the foot
+    const tiles = {}, kitTabs = {}, racks = {}, kitRow = el("div", "art-kits", { role: "group", "aria-label": "Kinds of brushes" }), foot = el("div", "art-foot");
+    let kit = "";
+    function showKit(k) { if (!racks[k] || kit === k) return; kit = k; for (const n in racks) { racks[n].hidden = n !== k; kitTabs[n].setAttribute("aria-pressed", String(n === k)); } }
+    rail.append(kitRow);
+    for (const [k, n] of KITS) {
+        kitTabs[k] = el("button", "art-kit", { type: "button", text: n, onclick: () => showKit(k) }); kitRow.append(kitTabs[k]);
+        racks[k] = el("div", "art-rack", { role: "group", "aria-label": n + " brushes" }); rail.append(racks[k]);
+    }
+    rail.append(foot);
     for (const b of BRUSHES) {
-        const c = el("canvas", "art-tip", { width: 104, height: 60, "aria-hidden": "true" });
-        tiles[b.id] = el("button", "art-tile", { type: "button", "aria-label": b.name + (b.erase ? " (E)" : ""), onclick: () => { setBrush(b.id); closeSheets(); } }, c, el("span", null, { text: b.name }));
-        rail.append(tiles[b.id]);
+        const pick = () => { setBrush(b.id); closeSheets(); };
+        if (b.erase) { tiles[b.id] = el("button", "art-tile art-tooltile", { type: "button", "aria-label": b.name + " (E)", onclick: pick, html: SVG(ICON.erase) + "<span>" + b.name + "</span>" }); foot.append(tiles[b.id]); continue; }
+        tiles[b.id] = el("button", "art-tile", { type: "button", "aria-label": b.name, onclick: pick }, el("canvas", "art-tip", { width: 216, height: 72, "aria-hidden": "true" }), el("span", null, { text: b.name }));
+        racks[b.kit].append(tiles[b.id]);
     }
     const toolTiles = {};
     for (const [k, n] of [["fill", "Fill"], ["shape", "Shapes"], ["drop", "Picker"], ["hand", "Move"]]) {
         toolTiles[k] = el("button", "art-tile art-tooltile", { type: "button", "aria-label": n, onclick: () => { setTool(k); closeSheets(); }, html: SVG(ICON[k]) + "<span>" + n + "</span>" });
-        rail.append(toolTiles[k]);
+        foot.append(toolTiles[k]);
     }
+    showKit("draw");
     let drawn = 0;   // the sample lines, a few per frame so the studio opens at once
-    function drawTiles() { if (dead) return; const end = Math.min(BRUSHES.length, drawn + 3); for (; drawn < end; drawn++) sample(tiles[BRUSHES[drawn].id].querySelector("canvas"), BRUSHES[drawn]); if (drawn < BRUSHES.length) requestAnimationFrame(drawTiles); }
+    function drawTiles() { if (dead) return; const end = Math.min(BRUSHES.length, drawn + 3); for (; drawn < end; drawn++) { const c = tiles[BRUSHES[drawn].id].querySelector("canvas"); if (c) sample(c, BRUSHES[drawn]); } if (drawn < BRUSHES.length) requestAnimationFrame(drawTiles); }
     requestAnimationFrame(drawTiles);
     function setBrush(k) {
-        const b = brushById(k); st.brush = b.id; if (!b.noColor) st.lastBrush = b.id;
+        const b = brushById(k); st.brush = b.id; if (!b.noColor) st.lastBrush = b.id; showKit(b.kit);
         if (st.tool !== "shape" || b.direct) st.tool = "brush";
         if (b.id === "neon" && doc && doc.paper !== "black") say("Neon glows best on black paper. Change it in Paper.");
         refresh();
@@ -498,7 +519,7 @@ export function openArt(host, o = {}) {
     const sheet = (p) => { const was = p.classList.contains("art-up"); closePop(); closeSheets(); p.classList.toggle("art-up", !was); if (!was) showDot(); };
     const colorTab = el("button", "art-btn", { type: "button", "aria-label": "Color and size", onclick: () => sheet(dock) }, el("span", "art-chip"), el("span", "art-lbl", { text: "Color" }));
     bottom.append(btn("art-btn", "Brushes", "brush", () => sheet(rail)), colorTab,
-        btn("art-btn", "Eraser", null, () => { setBrush("eraser"); closeSheets(); }, "Eraser"), btn("art-btn", "Fit", "full", () => { closeSheets(); layout(true); }));
+        btn("art-btn", "Eraser", "erase", () => { setBrush("eraser"); closeSheets(); }, "Eraser"), btn("art-btn", "Fit", "full", () => { closeSheets(); layout(true); }));
 
     function refresh() {
         if (!doc) return;
