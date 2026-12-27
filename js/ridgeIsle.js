@@ -8,9 +8,9 @@
 import * as G from "./shape3d.js?v=2";
 import { tube, lathe, place } from "./coastSkin.js?v=10";
 import { kit, into } from "./townKit.js?v=9";
-import { BOWL, TURF, OVERLOOK, ridgeOf, bowlOf, RIDGE_TURN } from "./parkMap.js?v=15";
-import { paintLine } from "./parkPlace.js?v=17";
-import * as Twin from "./bowlIsle.js?v=3";
+import { BOWL, TURF, OVERLOOK, ridgeOf, bowlOf, RIDGE_TURN } from "./parkMap.js?v=16";
+import { paintLine } from "./parkPlace.js?v=18";
+import * as Twin from "./bowlIsle.js?v=4";
 import { football, RED } from "./ridgeHouse.js?v=1";
 const { WORLD, turned, mul } = G, [OX, OZ] = ridgeOf(0, 0), AT = [OX, 0, OZ], F = turned(WORLD, [0, RIDGE_TURN, 0]), over = ([x, z, ...more]) => [...ridgeOf(x, z), ...more];
 export const isleShore = () => Twin.isleShore().map((g) => place(g, AT, F));

@@ -2,7 +2,7 @@
    ridgeArt(names) -> name, crowd, led, b1 to b4 (full game, two minute drill, overtime, the club), tickets, plate, pitch: the same names and sizes as js/bowlArt.js bowlArt(). Used by js/ridgeHouse.js, js/ridgeBridge.js, js/ridgeIsle.js. */
 import { FT } from "./townKit.js?v=9";
 import { disc, shape, path, kid, ground, foot, swoosh } from "./arenaArt.js?v=3";
-import { nameOf, crowdOf, ledOf, small, flag } from "./bowlArt.js?v=2";
+import { nameOf, crowdOf, ledOf, small, flag } from "./bowlArt.js?v=3";
 const TAU = Math.PI * 2, WINE = "#4A1014", BRICK = "#A8321F", ORANGE = "#F0812B", CREAM = "#FFF3DC", GOLD = "#F6C43A", INK = "#24080A", LEATHER = "#8A4526";
 /** A football r long each way from its middle, turned a: leather, two stripes, laces. */
 export function football(g, x, y, r, a = 0) {

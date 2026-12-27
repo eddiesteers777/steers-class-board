@@ -5,9 +5,9 @@
      bridgeSolid       what stops you: [x, z, r]
 ========================================== */
 import { kit, into } from "./townKit.js?v=9";
-import { ridgeOf, RIDGE_TURN } from "./parkMap.js?v=15";
-import { paintLine } from "./parkPlace.js?v=17";
-import { bridge as deckOf, bridgeSolid as twin } from "./bowlBridge.js?v=2";
+import { ridgeOf, RIDGE_TURN } from "./parkMap.js?v=16";
+import { paintLine } from "./parkPlace.js?v=18";
+import { bridge as deckOf, bridgeSolid as twin } from "./bowlBridge.js?v=3";
 import { football, RED } from "./ridgeHouse.js?v=1";
 const [OX, OZ] = ridgeOf(0, 0);
 export const bridgeSolid = twin.map(([x, z, r]) => [...ridgeOf(x, z), r]);

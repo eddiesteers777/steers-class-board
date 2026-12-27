@@ -11,9 +11,9 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, surf, made } from "./coastSkin.js?v=10";
 import { pic, timber, WHITE, STONE, NAVY, GOLD, BRASS, WARM, CREAM } from "./townKit.js?v=9";
-import { BOWL } from "./parkMap.js?v=15";
-import { oval, frame, box4, gate, clean } from "./arenaHouse.js?v=3";
-import { PANELS, WALLED, cutTo, between, wallTop, roofAt, belly, FOOT, ROOF, OPEN, GAP, masts } from "./bowlShape.js?v=1";
+import { BOWL } from "./parkMap.js?v=16";
+import { oval, frame, box4, gate, clean } from "./arenaHouse.js?v=4";
+import { PANELS, WALLED, cutTo, between, wallTop, roofAt, belly, FOOT, ROOF, OPEN, GAP, masts } from "./bowlShape.js?v=2";
 const { rgb, mul, tint, mixN, unit, WORLD, TAU, clamp } = G, { rx, rz, high, door, mast } = BOWL, { turn, outAt, P, sOf, spot, band, ROUND } = oval(rx, rz);
 const STEEL = mul(WHITE, 1.02), ROPE = rgb("#FBF9F2");
 /** What it is painted with. FIVES, SIXES: the wall's two kinds of panel; EDGE: along the roof; BLUE: the gates and doors; FLAGS: on the floodlights; HAZE: the light behind the wall, at its top. */

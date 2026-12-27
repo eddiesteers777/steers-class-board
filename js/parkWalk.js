@@ -4,12 +4,12 @@
    openPark(box, o) -> walk: js/walk3d.js openWalk says what both are. Its places and its student are on the hall's map (js/townMap.js toHall), as the world is.
 ========================================== */
 import { openWalk } from "./walk3d.js?v=2";
-import { openParkWorld, solid } from "./parkWorld.js?v=4";
-import { floor, toHall, toTown, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=19";
-import { ARENA, BOWL, RIDGE } from "./parkMap.js?v=15";
-import { BANNERS } from "./bowlIsle.js?v=3";
+import { openParkWorld, solid } from "./parkWorld.js?v=5";
+import { floor, toHall, toTown, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=20";
+import { ARENA, BOWL, RIDGE } from "./parkMap.js?v=16";
+import { BANNERS } from "./bowlIsle.js?v=4";
 import { BANNERS as NORTH } from "./ridgeIsle.js?v=1";
-import { PLACES, START } from "./parkPlaces.js?v=2";
+import { PLACES, START } from "./parkPlaces.js?v=3";
 
 /** What is tall enough to come between the student and the picture behind them, on the town's map. */
 const HIGH = [ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX, { x0: ARENA.x - ARENA.door.out - 6, x1: ARENA.x, z0: ARENA.z - 184, z1: ARENA.z + 184 }, { x0: BOWL.x, x1: BOWL.x + BOWL.door.out + 6, z0: BOWL.z - BOWL.door.w - 60, z1: BOWL.z + BOWL.door.w + 60 }, ...BANNERS.map(([, x, z]) => ({ x0: x - 14, x1: x + 14, z0: z > BOWL.z ? z - 6 : z - 106, z1: z > BOWL.z ? z + 106 : z + 6 })), { x0: RIDGE.x - RIDGE.door.w - 60, x1: RIDGE.x + RIDGE.door.w + 60, z0: RIDGE.z, z1: RIDGE.z + RIDGE.door.in + 20 }, ...NORTH.map(([, x, z]) => ({ x0: x > RIDGE.x ? x - 6 : x - 106, x1: x > RIDGE.x ? x + 106 : x + 6, z0: z - 14, z1: z + 14 }))], ROUND = [...[ARENA, BOWL].map((q) => [q.x, q.z, q.rz + 20, q.rx + 20]), [RIDGE.x, RIDGE.z, RIDGE.rx + 20, RIDGE.rz + 20]], IN = 12;

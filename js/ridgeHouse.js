@@ -8,9 +8,9 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, place } from "./coastSkin.js?v=10";
 import { STONE } from "./townKit.js?v=9";
-import { RIDGE } from "./parkMap.js?v=15";
-import { ball } from "./parkPlace.js?v=17";
-import { house as shell } from "./bowlHouse.js?v=2";
+import { RIDGE } from "./parkMap.js?v=16";
+import { ball } from "./parkPlace.js?v=18";
+import { house as shell } from "./bowlHouse.js?v=3";
 const { rgb, mul, WORLD } = G, { w, h, out } = RIDGE.door;
 export const RED = { cream: rgb("#F8EEDA"), dark: rgb("#4A1014"), brick: rgb("#8E2A1C"), leather: rgb("#A03A22"), orange: rgb("#F0812B"), post: rgb("#F6C43A"), wine: rgb("#6B1719") };
 export const football = (k, o, r, F = WORLD, R = 0) => { const was = G.detail(1); G.detail(R > 1 ? was * 0.6 : was); try { k.b.put("smooth", ...ball("snap", r).map((g) => place(g, o, F))); } finally { G.detail(was); } };

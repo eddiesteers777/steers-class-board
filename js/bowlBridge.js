@@ -9,10 +9,10 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, lathe, ell, tube } from "./coastSkin.js?v=10";
 import { kit, into, pic, bunting, timber, WHITE, STONE, NAVY, BRASS, WARM, CREAM } from "./townKit.js?v=9";
-import { ARENA, BOWL } from "./parkMap.js?v=15";
-import { bridge as deckOf, HANG } from "./arenaBridge.js?v=3";
-import { paintLine, paintArc } from "./parkPlace.js?v=17";
-import { football } from "./bowlHouse.js?v=2";
+import { ARENA, BOWL } from "./parkMap.js?v=16";
+import { bridge as deckOf, HANG } from "./arenaBridge.js?v=4";
+import { paintLine, paintArc } from "./parkPlace.js?v=18";
+import { football } from "./bowlHouse.js?v=3";
 const { rgb, mul, mixN, WORLD, clamp } = G, S = ARENA.span, Z = S.z, OX = BOWL.span.x1 + S.x0, OZ = BOWL.span.z + S.z, { X1 } = HANG, MID = (S.x0 + S.x1) / 2, STEEL = mul(WHITE, 1.04), LINE = mul(WHITE, 1.1);
 const SEA = { GREENS: [rgb("#4BA64C"), rgb("#358C3D")], SNOW: rgb("#F6F3EA"), NV: mul(NAVY, 0.85), FLAGS: [rgb("#F0A92B"), rgb("#E8503A")] };
 const GX = S.x0 - 3, LEG = 124, HIGH = 268, MOUTH = 214, foot = 74, lean = 24;   // the gateway: where it stands and how far out its posts are; the goal in the middle: how high its masts go, how high its bar is (from the landing the stadium's name shows under it), how far out they stand at the deck and how much further at the top

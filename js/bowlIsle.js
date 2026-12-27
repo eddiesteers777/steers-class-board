@@ -12,12 +12,12 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, lathe, ell, tube } from "./coastSkin.js?v=10";
 import { kit, into, pic, lampPost, timber, dice, WHITE, STONE, COOL, NAVY, GOLD, BRASS, CEDAR, WARM } from "./townKit.js?v=9";
-import { BOWL, TURF, LANDING, APRON, PLAY, bowlPaved, bowlD, bowlAt } from "./parkMap.js?v=15";
-import { paintLine, paintArc } from "./parkPlace.js?v=17";
-import { slab } from "./townSquare.js?v=22";
-import { land, seat, hedges } from "./arenaIsle.js?v=4";
-import { football } from "./bowlHouse.js?v=2";
-import { masts } from "./bowlShape.js?v=1";
+import { BOWL, TURF, LANDING, APRON, PLAY, bowlPaved, bowlD, bowlAt } from "./parkMap.js?v=16";
+import { paintLine, paintArc } from "./parkPlace.js?v=18";
+import { slab } from "./townSquare.js?v=23";
+import { land, seat, hedges } from "./arenaIsle.js?v=5";
+import { football } from "./bowlHouse.js?v=3";
+import { masts } from "./bowlShape.js?v=2";
 const { TAU, D2R, WORLD, mixN, mul, tint, rgb, turned } = G, I = BOWL.isle, SITE = { I, isleD: bowlD }, SAND = rgb("#D3B88C"), LAWN = -1.2, LINE = mul(WHITE, 1.1);
 const SEA = { NV: mul(NAVY, 0.85), GD: mul(GOLD, 0.92), SNOW: rgb("#F6F3EA"), GREENS: [rgb("#4CA94D"), rgb("#368F3E")], GR: rgb("#2FA35A"), WARMER: rgb("#E8503A") }; let { NV, GD, SNOW, GREENS, GR, WARMER } = SEA, OWN = {}; const dress = (c) => { ({ NV, GD, SNOW, GREENS, GR, WARMER } = c); }, orb = (...a) => (OWN.ball || football)(...a);
 export const isleShore = () => land(true, false, SITE);
