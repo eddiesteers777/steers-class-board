@@ -11,8 +11,8 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, place as moved } from "./coastSkin.js?v=10";
 import { kit, into, pic, signArt, marquee, lampPost, bench, flagpole, dice, WHITE, STONE, COOL, SAND, NAVY, GOLD, BRASS, WARM } from "./townKit.js?v=9";
-import { LANES, FENCE, WALKS, LOOKOUT, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=15";
-import { ball } from "./parkPlace.js?v=17";
+import { LANES, FENCE, WALKS, LOOKOUT, LOOKFLAG, GATE, LAMPS, SIGNS, PLACES, PLAY, STAND, placeOf, from, taken } from "./parkMap.js?v=16";
+import { ball } from "./parkPlace.js?v=18";
 const { rgb, tint, mul, turned, WORLD, D2R, mixN } = G, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LEAF = rgb("#39532B");
 
 /* ---------- cut stone in rows, like the town's (js/townSquare.js slab()), from (x0, z0) to (x1, z1) ---------- */
@@ -61,14 +61,14 @@ export function gameStand(k, uv, p) {
     const q = kit(), f = flat(), { w, h, y } = STAND, W = w / 2, H = h / 2; for (const s of [1, -1]) { f.beam([s * (W + 6), (y + H) / 2 + 1, -1], WORLD, [4.4, (y + H) / 2 + 1, 4.4], WHITE, 0.8); f.beam([s * (W + 6), 5, -1], WORLD, [8, 6, 10], mul(STONE, 0.94), 1, { low: false }); f.beam([s * (W + 6), y + H + 3.4, -1], WORLD, [6, 1.6, 6], WHITE, 0); }
     f.beam([0, y, -1], WORLD, [W + 2, H + 3, 3], NV, 0.8); f.beam([0, y + H + 2.4, -1], WORLD, [W + 2, 1.8, 4.6], GD, 0); f.beam([0, y - H - 4, -1], WORLD, [W + 2, 1.8, 4.6], GD, 0); q.b.put("paint", f); pic(q.faces, uv["g-" + p.id], [-W, y - H, 2.6], [W, y - H, 2.6], [W, y + H, 2.6], [-W, y + H, 2.6], [0, 0, 1]);
     for (let i = 0; i < 6; i++) q.b.put("lamp", ell([(i - 2.5) * (w / 6.4), y + H + 5.6, -1], [2.4, 2.4, 2.4], WARM, { nu: 8, nv: 6 })); q.shines.push([0, y, 30, 150, mul(WARM, 0.1), 24]);
-    if (["hoop", "hoops", "kick", "field", "serve", "fast", "keeper", "bounce", "coach"].includes(p.id)) q.b.put("smooth", ...ball(p.id === "hoops" ? "hoop" : p.id === "kick" ? "field" : p.id, p.id === "hoop" || p.id === "hoops" || p.id === "fast" ? 11 : 10).map((g) => moved(g, [W - 22, 11.4, 15])));
+    if (["hoop", "hoops", "kick", "snap", "field", "serve", "fast", "keeper", "bounce", "coach"].includes(p.id)) q.b.put("smooth", ...ball(p.id === "hoops" ? "hoop" : p.id === "kick" ? "field" : p.id, p.id === "hoop" || p.id === "hoops" || p.id === "fast" ? 11 : 10).map((g) => moved(g, [W - 22, 11.4, 15])));
     else if (p.id === "stripe") for (const [x, z, c] of [[W - 18, 12, "#FF7A3D"], [W - 44, 20, "#FFD23F"]]) q.b.put("smooth", lathe([x, 0, z], [[9.5, 0], [9.5, 1.6], [6.4, 2], [2, 17], [0, 17.4]], rgb(c), { nu: 14 }));
     else if (p.id === "key") { q.b.put("metal", lathe([W - 24, 0, 14], [[8.4, 0.4], [10.4, 19], [11, 19], [11, 20.4], [9.8, 20.4], [9.4, 17]], mul(COOL, 1.2), { nu: 20 })); q.b.put("paint", lathe([W - 24, 0, 14], [[9.5, 17.2], [0, 17.4]], GD, { nu: 20 }), lathe([W - 24, 0, 14], [[9.8, 6], [10.4, 13]], GD, { nu: 20 })); }
     else for (let i = 0; i < 3; i++) { const b = flat(); b.beam([W - 48 + i * 20, 5, 15], WORLD, [7, 5, 7], NV, 1); q.b.put("paint", b); q.b.put("lamp", ell([W - 48 + i * 20, 10, 15], [5, 3.4, 5], rgb("#7CF0A0"), { nu: 12, nv: 6 })); }
     into(k, q, [p.x, 0, p.z], p.yaw);
 }
 export const LAND_STEPS = [
-    (k, uv) => { for (const p of PLAY) if (p.on !== "arena" && p.on !== "bowl") gameStand(k, uv, p); },   // the arena's own stands on its island, and the stadium's on that one (js/park3d.js)
+    (k, uv) => { for (const p of PLAY) if (!["arena", "bowl", "ridge"].includes(p.on)) gameStand(k, uv, p); },   // the arena's own stands on its island, and the two stadiums' on theirs (js/park3d.js)
     (k) => { const q = WALKS[0]; stones(k, q.x0, q.z0, q.x1, q.z1, 0.3, 21); },
     (k) => { const q = WALKS[1]; stones(k, q.x0, q.z0, q.x1, q.z1, 0.25, 22); },
     (k, uv) => {
@@ -76,8 +76,8 @@ export const LAND_STEPS = [
         marquee(q, uv.gate, 0, 226, 32, { deep: 20 }); pic(q.faces, uv.gateBack, [113, -16, -20.8], [-113, -16, -20.8], [-113, 16, -20.8], [113, 16, -20.8], [0, 0, -1]); into(k, q, [x, 232, z + 10], 0); k.b.put("paint", f); k.lights.push([x, 150, z + 40, 0.7]);
     },
     (k) => {
-        const O = LOOKOUT; k.b.put("stone", lathe([O.x, 0, O.z], [[O.r, -20], [O.r, 1], [O.r - 6, 2.2], [0, 2.2]], mul(STONE, 0.95), { nu: 40 }), lathe([O.x, 0, O.z], [[O.r - 16, 2.3], [O.r - 16, 3], [O.r - 22, 3], [O.r - 22, 2.3]], mul(NAVY, 0.8), { nu: 40 })); bench(k, O.x - 44, O.z - 22, 180, 70); bench(k, O.x + 44, O.z - 22, 180, 70); flagpole(k, O.x, O.z - 64, 250, 0, 2);
-        const P = O.r - 6, at = (i, y) => { const a = Math.PI * (0.55 + 0.9 * i); return [O.x + Math.sin(a) * P, y, O.z + Math.cos(a) * P]; }; for (let i = 0; i <= 10; i++) k.b.put("paint", tube([at(i / 10, 0), at(i / 10, 40)], 2, WHITE, { nu: 6, nv: 1 })); for (const [y, r] of [[40, 2.2], [22, 1.2]]) k.b.put("paint", tube(Array.from({ length: 21 }, (_, i) => at(i / 20, y)), r, WHITE, { nu: 6, nv: 24 }));
+        const O = LOOKOUT; k.b.put("stone", lathe([O.x, 0, O.z], [[O.r, -20], [O.r, 1], [O.r - 6, 2.2], [0, 2.2]], mul(STONE, 0.95), { nu: 40 }), lathe([O.x, 0, O.z], [[O.r - 16, 2.3], [O.r - 16, 3], [O.r - 22, 3], [O.r - 22, 2.3]], mul(NAVY, 0.8), { nu: 40 })); bench(k, O.x - 62, O.z + 4, -90, 70); bench(k, O.x + 62, O.z + 4, 90, 70); flagpole(k, ...LOOKFLAG, 250, 0, 2);   // the way north goes between the benches, on to the football stadium's bridge (Dec 27); they look out to sea on both sides
+        const P = O.r - 6; for (const e of [1, -1]) { const at = (i, y) => { const a = Math.PI * (1 + e * (0.29 + 0.19 * i)); return [O.x + Math.sin(a) * P, y, O.z + Math.cos(a) * P]; }; for (let i = 0; i <= 3; i++) k.b.put("paint", tube([at(i / 3, 0), at(i / 3, 40)], 2, WHITE, { nu: 6, nv: 1 })); for (const [y, r] of [[40, 2.2], [22, 1.2]]) k.b.put("paint", tube(Array.from({ length: 7 }, (_, i) => at(i / 6, y)), r, WHITE, { nu: 6, nv: 8 })); }
     },
     (k, uv) => { for (const [id, x, z, yaw, w, y] of SIGNS) { const p = placeOf(id), [a, b] = from(p, x, z); sign(k, uv["s-" + id], a, b, yaw + p.yaw, w, y); } },
     (k) => { for (const [x, z] of LAMPS.slice(4)) lampPost(k, x, z, 0); bench(k, -360, -1052, 0, 80); bench(k, 640, -1052, 0, 80); bench(k, 40, -1560, 90, 70); },

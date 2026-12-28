@@ -8,18 +8,20 @@
      places   [{ id: "arc" | "pk" | "fr", t, d, shut: "" or why it is closed }] where they can go in 3D
      games    [{ id, t, d, hot }] to play right from here, or null while the page is still asking what the class is on
      stats    a line for My stats
+   ctx.map()      the harbor map, when now() says map
    ctx.go(id)     to one of the places      ctx.start(g)   one of the games      ctx.pick("arcade")   the Arcade's whole page      ctx.pick("stats")
    What the week, the question and today's plan are comes from js/lobbyCore.js, the same as in the lobby. My work never waits for the question.
 ========================================== */
 import * as Q from "./lobbyCore.js?v=1";
-import { pic } from "./crossing.js?v=22";
-import { workCard, artOf } from "./gameWorkCard.js?v=5";
+import { pic } from "./crossing.js?v=23";
+import { workCard, artOf } from "./gameWorkCard.js?v=6";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
 const ICON = {
     work: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>', arcade: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>', ferry: '<path d="M9 21h6M10 21l.8-11h2.4l.8 11M10.5 10V6.5L12 4l1.5 2.5V10M4 7.5l3.4.9M20 7.5l-3.4.9"/>',
     ward: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>', stats: '<path d="M4 20h16M7 16v-5M12 16V6M17 16V9"/>', lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    map: '<path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
     art: '<path d="M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.6-2.2-.5-1.4.3-2.8 1.9-2.8H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><path d="M7.500 12h.01M9.500 7.800h.01M14.500 7.800h.01"/>',
     walk: '<circle cx="13" cy="4" r="1.8"/><path d="M12.5 8.5 10 14l3 3 1 5M10 14l-2 7M12.5 8.5 8.5 10 7.5 13.5M12.5 8.5l2.5 3.5 3 1"/>', grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
 };
@@ -69,11 +71,13 @@ export function makeFront(ctx) {
         const l = (now.games || []).slice(0, TILES); l.forEach((x) => { const b = btn("hf-game" + (x.hot ? " hot" : ""), null, () => after(() => ctx.start(x.id))), im = el("img"); im.src = artOf(x.id); im.alt = ""; im.width = 420; im.height = 296; im.loading = "lazy"; im.decoding = "async"; b.append(im, el("b", null, x.t)); if (x.hot) b.append(el("em", null, x.hot)); b.setAttribute("aria-label", "Play " + x.t + (x.hot ? ", " + x.hot : "")); g.append(b); });
         const all = btn("hf-game all", null, () => after(() => ctx.pick("arcade"))); all.append(icon("grid"), el("b", null, "All games"), el("small", null, "Leaderboards too")); g.append(all); return part("Play", now.games ? "Tap a game to start it." : "Getting your games ready\u2026", g);
     }
+    /** The harbor map (Dec 27, QUEUE 414, js/harborMap.js): every place at once, and where in it to start. */
+    function mapEl() { const b = btn("hf-place map", null, () => after(() => ctx.map())), im = el("img"), w = el("span"), g = el("i"); im.src = new URL("../art/harbor/map-s.webp?v=1", import.meta.url).href; im.alt = ""; im.width = 1024; im.height = 576; im.decoding = "async"; w.append(el("b", null, "Harbor map"), el("small", null, "See all of it and pick where you start")); g.append(icon("map")); b.append(im, w, g); b.setAttribute("aria-label", "Open the harbor map"); return b; }
     function mainEl() {
         if (now.gw && now.gw.wait) return [workCard({ w: now.gw.w, r: now.gw.r, quiet: !!now.live, play: (id) => after(() => ctx.play(id)) })];
         const out = now.gw ? [workCard({ w: now.gw.w, r: now.gw.r, quiet: !!now.live, play: (id) => after(() => ctx.play(id)) })] : [], ps = now.places || [];
         if (/^(arc|pk|fr)$/.test(now.area)) { if (ps[0]) out.push(part("Today's place", ps[0].shut ? "" : "Your teacher opened it for your class.", place(ps[0], true))); return out; }
-        if (now.area === "go" && ps.length) { const g = el("div", "hf-places"); g.append(...ps.map((p) => place(p))); out.push(part("Places to go", "Tap one and you're there.", g)); }
+        if (now.area === "go" && ps.length) { const g = el("div", "hf-places"); g.append(...ps.map((p) => place(p))); if (now.map) g.prepend(mapEl()); out.push(part("Places to go", "Tap one and you're there.", g)); }
         out.push(tilesEl()); return out;
     }
     function paint() {
@@ -83,7 +87,7 @@ export function makeFront(ctx) {
         days.replaceChildren(...weekEl()); doors.replaceChildren(...doorsEl()); main.replaceChildren(...mainEl());
         if (had && document.activeElement === document.body) { const b = [...root.querySelectorAll("button")].find((x) => (x.getAttribute("aria-label") || x.textContent) === had); if (b) b.focus({ preventScroll: true }); }
     }
-    function sync() { if (dead) return; const was = now; now = ctx.now(); today = Q.todayAt(now.ag, now.day); const s = JSON.stringify([now.doors, now.live, now.bell, now.todo, now.steps, now.path, now.ag, now.day, now.seen, now.gw, now.gwSay, now.area, now.places, now.games, now.stats]); if (s === sig) return; const first = !sig; sig = s; paint(); if (!first && now.live && !was.live) say(now.live.t + ". " + now.live.go + " is at the top."); }
+    function sync() { if (dead) return; const was = now; now = ctx.now(); today = Q.todayAt(now.ag, now.day); const s = JSON.stringify([now.doors, now.live, now.bell, now.todo, now.steps, now.path, now.ag, now.day, now.seen, now.gw, now.gwSay, now.area, now.map, now.places, now.games, now.stats]); if (s === sig) return; const first = !sig; sig = s; paint(); if (!first && now.live && !was.live) say(now.live.t + ". " + now.live.go + " is at the top."); }
     function close() { if (dead) return; dead = true; clearTimeout(toasting); root.remove(); }
     /** The way out is loading: a card over the page with a picture of where they are going (id: "arc" "pk" "fr", or a door) -> a function that takes it away. */
     function leaving(words, id) { const c = el("div", "hf-cover"), i = el("div"); c.setAttribute("role", "status"); pic(c, { arc: "arcade", pk: "park", fr: "fair" }[id] || id); i.append(el("i", "hb-spin"), el("p", null, words)); c.append(i); document.body.append(c); return () => { c.classList.add("bye"); setTimeout(() => c.remove(), less.matches ? 0 : 240); if (!root.isConnected) close(); }; }

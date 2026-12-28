@@ -1,8 +1,9 @@
 /* ==========================================
    Anchor Board — the soccer stadium's island (Dec 26 2026): its ground, its paving, what stands and grows on it. Every number is js/parkMap.js's (BOWL, TURF, APRON, bowlPaved(), bowlD()), on the town's map; the
    grass and sand, the seats and the hedges are made as the arena's are (js/arenaIsle.js).
-     isle(k, uv)     everything but the plants, into the town's kit (js/townKit.js): a small pitch let into the stone, its halfway line the way from the bridge to the stadium's goal, a training goal at each end of it;
+     isle(k, uv, own)     everything but the plants, into the town's kit (js/townKit.js): a small pitch let into the stone, its halfway line the way from the bridge to the stadium's goal, a training goal at each end of it;
                      the slabs round the stadium, the club's banners, lamps, seats, the big ball you can stand beside for a picture, the scarf stand; and landing(), the paved place at the park's end of the bridge
+                     own: the same island dressed for another sport (js/ridgeIsle.js, Dec 27): { colors (any of SEA), ball (js/bowlHouse.js football()'s like), field(paint, x, z, hw, hl, LINE) the little field's lines, goal(k, x, z, yaw, R), landing (js/parkMap.js LANDING's like) }
      isleShore()     its ground alone, plain: for js/seaWater.js
      islePlants      [[kind, x, z, high, y, lean]], as js/townSquare.js has them
      isleSolid       what stops you: [x, z, r]
@@ -11,13 +12,14 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, lathe, ell, tube } from "./coastSkin.js?v=10";
 import { kit, into, pic, lampPost, timber, dice, WHITE, STONE, COOL, NAVY, GOLD, BRASS, CEDAR, WARM } from "./townKit.js?v=9";
-import { BOWL, TURF, LANDING, APRON, PLAY, bowlPaved, bowlD, bowlAt } from "./parkMap.js?v=15";
-import { paintLine, paintArc } from "./parkPlace.js?v=17";
-import { slab } from "./townSquare.js?v=22";
-import { land, seat, hedges } from "./arenaIsle.js?v=4";
-import { football } from "./bowlHouse.js?v=2";
-import { masts } from "./bowlShape.js?v=1";
-const { TAU, D2R, WORLD, mixN, mul, tint, rgb, turned } = G, I = BOWL.isle, SITE = { I, isleD: bowlD }, SAND = rgb("#D3B88C"), LAWN = -1.2, NV = mul(NAVY, 0.85), GD = mul(GOLD, 0.92), LINE = mul(WHITE, 1.1), SNOW = rgb("#F6F3EA"), GREENS = [rgb("#4CA94D"), rgb("#368F3E")];
+import { BOWL, TURF, LANDING, APRON, PLAY, bowlPaved, bowlD, bowlAt } from "./parkMap.js?v=16";
+import { paintLine, paintArc } from "./parkPlace.js?v=18";
+import { slab } from "./townSquare.js?v=23";
+import { land, seat, hedges } from "./arenaIsle.js?v=5";
+import { football } from "./bowlHouse.js?v=3";
+import { masts } from "./bowlShape.js?v=2";
+const { TAU, D2R, WORLD, mixN, mul, tint, rgb, turned } = G, I = BOWL.isle, SITE = { I, isleD: bowlD }, SAND = rgb("#D3B88C"), LAWN = -1.2, LINE = mul(WHITE, 1.1);
+const SEA = { NV: mul(NAVY, 0.85), GD: mul(GOLD, 0.92), SNOW: rgb("#F6F3EA"), GREENS: [rgb("#4CA94D"), rgb("#368F3E")], GR: rgb("#2FA35A"), WARMER: rgb("#E8503A") }; let { NV, GD, SNOW, GREENS, GR, WARMER } = SEA, OWN = {}; const dress = (c) => { ({ NV, GD, SNOW, GREENS, GR, WARMER } = c); }, orb = (...a) => (OWN.ball || football)(...a);
 export const isleShore = () => land(true, false, SITE);
 
 /* ---------- where things stand ---------- */
@@ -45,14 +47,15 @@ function paving(k, R) {
     { const x0 = X - hx - edge, x1 = X + hx + edge, w = hz + edge, xb = BOWL.span.x0 + 7, xg = BOWL.x + BOWL.door.out + 6; for (const [a, b, h] of [[x0, x1, w], [x1, xb, 95], [xg - 60, x0, BOWL.door.w + 46]]) low.quad([a, -0.6, Z - h], [b, -0.6, Z - h], [b, -0.6, Z + h], [a, -0.6, Z + h], mul(STONE, 0.42), up); const on = (x, z) => Math.abs(x - X) < hx && Math.abs(z - Z) < hz; slabs(f, x0, X - hx, Z - w, Z + w, 60, 76, hue, !R); slabs(f, X + hx, x1, Z - w, Z + w, 60, 76, hue, !R); for (const s of [1, -1]) slabs(f, X - hx, X + hx, s > 0 ? Z + hz : Z - w, s > 0 ? Z + w : Z - hz, 78, 60, hue, !R); slabs(f, x1, xb, Z - 95, Z + 95, 32, 62, hue, !R); void on; }
     // the little pitch: mown in stripes, every line of it, and a gold edge
     const m = 8, y = 0.62; for (let i = 0; i < m; i++) turf.quad([X - hx, y, Z - hz + (2 * hz * i) / m], [X + hx, y, Z - hz + (2 * hz * i) / m], [X + hx, y, Z - hz + (2 * hz * (i + 1)) / m], [X - hx, y, Z - hz + (2 * hz * (i + 1)) / m], GREENS[i % 2], up);
+    if (OWN.field) OWN.field(paint, X, Z, hx - 11, hz - 11, LINE, R); else {
     const e = 11, L = (a, b, c, d) => paintLine(paint, X + a, Z + b, X + c, Z + d, 5, 1, LINE), hw = hx - e, hl = hz - e; for (const s of [1, -1]) { L(s * hw, -hl, s * hw, hl); L(-hw, s * hl, hw, s * hl); L(s * 88, s * 0 + hl, s * 88, hl - 64); L(s * 88, -hl, s * 88, -hl + 64); L(-88, s * (hl - 64), 88, s * (hl - 64)); paintArc(paint, X, Z + s * (hl - 64), 40, s > 0 ? Math.PI / 2 : -Math.PI / 2, s > 0 ? Math.PI * 1.5 : Math.PI / 2, 5, 1.05, LINE, 10); for (const t of [1, -1]) paintArc(paint, X + s * hw, Z + t * hl, 17, Math.atan2(-s, 0) + (s * t > 0 ? -Math.PI / 2 : 0), Math.atan2(-s, 0) + (s * t > 0 ? 0 : Math.PI / 2), 4, 1.05, LINE, 4); } L(-hw, 0, hw, 0); paintArc(paint, X, Z, 78, 0, TAU, 5, 1.05, LINE, R > 1 ? 24 : 40);
     // the club's ball in the middle of it
-    { const c = (r, y1, col) => { const q = R > 1 ? 12 : 20; for (let i = 0; i < q; i++) { const a = (i * TAU) / q, b = ((i + 1) * TAU) / q; paint.quad([X, y1, Z], [X + r * Math.sin(a), y1, Z + r * Math.cos(a)], [X + r * Math.sin(b), y1, Z + r * Math.cos(b)], [X + r * Math.sin(b), y1, Z + r * Math.cos(b)], col, up); } }, five = (cx, cz, r, t, cut = 99) => { for (let i = 0; i < 5; i++) { const p = (j) => { let x = cx + r * Math.sin(t + (j * TAU) / 5), z = cz + r * Math.cos(t + (j * TAU) / 5); const l = Math.hypot(x, z); if (l > cut) { x *= cut / l; z *= cut / l; } return [X + x, 1.55, Z + z]; }; paint.quad([X + cx * 0.98, 1.55, Z + cz * 0.98], p(i), p(i + 1), p(i + 1), NV, up); } }; c(47, 1.2, NV); c(43, 1.35, LINE); five(0, 0, 15, 0); for (let i = 0; i < 5; i++) { const a = (i * TAU) / 5, s = Math.sin(a), q = Math.cos(a); five(s * 40, q * 40, 14.5, a + Math.PI, 43); paintLine(paint, X + s * 15, Z + q * 15, X + s * 27, Z + q * 27, 2.6, 1.5, NV); } }
+    { const c = (r, y1, col) => { const q = R > 1 ? 12 : 20; for (let i = 0; i < q; i++) { const a = (i * TAU) / q, b = ((i + 1) * TAU) / q; paint.quad([X, y1, Z], [X + r * Math.sin(a), y1, Z + r * Math.cos(a)], [X + r * Math.sin(b), y1, Z + r * Math.cos(b)], [X + r * Math.sin(b), y1, Z + r * Math.cos(b)], col, up); } }, five = (cx, cz, r, t, cut = 99) => { for (let i = 0; i < 5; i++) { const p = (j) => { let x = cx + r * Math.sin(t + (j * TAU) / 5), z = cz + r * Math.cos(t + (j * TAU) / 5); const l = Math.hypot(x, z); if (l > cut) { x *= cut / l; z *= cut / l; } return [X + x, 1.55, Z + z]; }; paint.quad([X + cx * 0.98, 1.55, Z + cz * 0.98], p(i), p(i + 1), p(i + 1), NV, up); } }; c(47, 1.2, NV); c(43, 1.35, LINE); five(0, 0, 15, 0); for (let i = 0; i < 5; i++) { const a = (i * TAU) / 5, s = Math.sin(a), q = Math.cos(a); five(s * 40, q * 40, 14.5, a + Math.PI, 43); paintLine(paint, X + s * 15, Z + q * 15, X + s * 27, Z + q * 27, 2.6, 1.5, NV); } } }
     const rect = (x0, x1, z0, z1, w, c, y0) => { for (const [a, b, c0, d] of [[x0 - w, x1 + w, z0 - w, z0], [x0 - w, x1 + w, z1, z1 + w], [x0 - w, x0, z0, z1], [x1, x1 + w, z0, z1]]) paint.quad([a, y0, c0], [b, y0, c0], [b, y0, d], [a, y0, d], c, up); }; rect(X - hx, X + hx, Z - hz, Z + hz, 7, NV, 0.7); rect(X - hx - 7, X + hx + 7, Z - hz - 7, Z + hz + 7, 3, GD, 0.7);
     k.b.put("stone", f, low).put("paint", paint).put("turf", turf);
 }
 /** The paved place at the park's end of the bridge, behind the soccer field's goal. (js/park3d.js puts it in with the bridge.) */
-export function landing(k) { const f = flat(), rnd = dice(71), hue = hueOf(rnd), { x0, x1, z, w } = LANDING; f.quad([x0, -0.7, z - w], [x1, -0.7, z - w], [x1, -0.7, z + w], [x0, -0.7, z + w], mul(STONE, 0.42), { out: [0, 1, 0] }); slabs(f, x0, x1, z - w, z + w, 48, 62, hue, false, undefined, 0.15); k.b.put("stone", f); }
+export function landing(k) { const f = flat(), rnd = dice(71), hue = hueOf(rnd), { x0, x1, z, w } = OWN.landing || LANDING; f.quad([x0, -0.7, z - w], [x1, -0.7, z - w], [x1, -0.7, z + w], [x0, -0.7, z + w], mul(STONE, 0.42), { out: [0, 1, 0] }); slabs(f, x0, x1, z - w, z + w, 48, 62, hue, false, undefined, 0.15); k.b.put("stone", f); }
 
 /* ---------- what stands on it ---------- */
 /** One of the club's banners on a white pole, the same on both sides. */
@@ -68,20 +71,21 @@ function goal(k, x, z, yaw, R) {
 /** The big ball on its stone ring, the name on a plate toward the way in. */
 function statue(k, uv, R) {
     const [x, z] = BALL, pale = tint(STONE, WHITE, 0.45), f = flat(); k.b.put("stone", lathe([x, LAWN, z], [[56, 0], [56, 9], [52, 12], [40, 12], [37, 22], [34, 24], [0, 24]], (u, v) => mul(pale, v < 0.35 ? 0.88 : 1.02), { nu: raw(28, R) })); k.b.put("metal", lathe([x, 21, z], [[36, 0], [36, 4], [30, 9], [24, 9]], BRASS, { nu: raw(24, R) }));
-    football(k, [x, 77, z], 50, turned(WORLD, [-14, 24, 12]), 0); const F = turned(WORLD, [0, 20, 0]), at = (a, y, c) => G.at([x, 0, z], F, a, y, c); f.beam(at(0, 13, 55), F, [38, 7, 3], GD, 0); k.b.put("metal", f); pic(k.faces, uv.plate, at(-36, 7.6, 58.4), at(36, 7.6, 58.4), at(36, 18.4, 58.4), at(-36, 18.4, 58.4), F[2]);
+    orb(k, [x, 77, z], 50, turned(WORLD, [-14, 24, 12]), 0); const F = turned(WORLD, [0, 20, 0]), at = (a, y, c) => G.at([x, 0, z], F, a, y, c); f.beam(at(0, 13, 55), F, [38, 7, 3], GD, 0); k.b.put("metal", f); pic(k.faces, uv.plate, at(-36, 7.6, 58.4), at(36, 7.6, 58.4), at(36, 18.4, 58.4), at(-36, 18.4, 58.4), F[2]);
 }
 const raw = (n, R) => Math.round(n * [1, 0.8, 0.6][R]);
 /** The scarf stand: navy boards, a counter, a striped roof, the club's scarves hung along the front, facing +z. */
 function kiosk(k, uv) {
-    const q = kit(), f = flat(), s = flat(), w = flat(), c = flat(), b = (g, x0, y0, z0, x1, y1, z1, col, o = {}) => g.beam([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], WORLD, [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], col, 0, o), H = 100, GR = rgb("#2FA35A");
+    const q = kit(), f = flat(), s = flat(), w = flat(), c = flat(), b = (g, x0, y0, z0, x1, y1, z1, col, o = {}) => g.beam([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], WORLD, [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], col, 0, o), H = 100;
     b(s, -48, -2, -30, 48, 5, 30, mul(STONE, 1.05), { low: false }); b(f, -44, 5, -26, 44, 40, 24, [mul(NV, 0.8), NV], { low: false }); b(f, -44, 40, -26, 44, H, -22, mul(WHITE, 0.72)); for (const x of [-44, 40]) b(f, x, 40, -26, x + 4, H, 24, WHITE); b(w, -49, 40, -28, 49, 43, 31, CEDAR); for (const y of [12, 33]) b(f, -44.6, y, -26.6, 44.6, y + 2, 24.6, GD);
-    const bands = [[NV, GD, SNOW], [GR, SNOW, NV], [rgb("#E8503A"), SNOW, NV], [GD, NV, SNOW], [SNOW, GR, GD]]; bands.forEach((col, i) => { const x = -32 + i * 16; for (let j = 0; j < 7; j++) c.quad([x - 5, 92 - j * 6, 25], [x + 5, 92 - j * 6, 25], [x + 5, 86 - j * 6, 25], [x - 5, 86 - j * 6, 25], col[[0, 1, 0, 2, 0, 1, 0][j]], { out: [0, 0, 1] }); }); b(f, -42, 92, 24, 42, 94, 26, BRASS); q.b.put("cloth", c); football(q, [34, 51.5, 12], 8.5, turned(WORLD, [20, 10, 0]), 2); football(q, [14, 51.5, 14], 8.5, turned(WORLD, [70, 40, 0]), 2);
+    const bands = [[NV, GD, SNOW], [GR, SNOW, NV], [WARMER, SNOW, NV], [GD, NV, SNOW], [SNOW, GR, GD]]; bands.forEach((col, i) => { const x = -32 + i * 16; for (let j = 0; j < 7; j++) c.quad([x - 5, 92 - j * 6, 25], [x + 5, 92 - j * 6, 25], [x + 5, 86 - j * 6, 25], [x - 5, 86 - j * 6, 25], col[[0, 1, 0, 2, 0, 1, 0][j]], { out: [0, 0, 1] }); }); b(f, -42, 92, 24, 42, 94, 26, BRASS); q.b.put("cloth", c); orb(q, [34, 51.5, 12], 8.5, turned(WORLD, [20, 10, 0]), 2); orb(q, [14, 51.5, 14], 8.5, turned(WORLD, [70, 40, 0]), 2);
     const N = 8, top = [0, H + 34, 0], e = [[-54, -36], [54, -36], [54, 40], [-54, 40]]; for (let i = 0; i < 4; i++) { const [a, d] = [e[i], e[(i + 1) % 4]], out = [a[0] + d[0], 60, a[1] + d[1]]; for (let j = 0; j < N; j++) { const p = (t) => [mixN(a[0], d[0], t), H + 3, mixN(a[1], d[1], t)], col = j % 2 ? LINE : GR, p0 = p(j / N), p1 = p((j + 1) / N); f.quad(p0, p1, top, top, col, { out }); for (const [m, o] of [[0.95, 1], [0.4, -1]]) f.quad([p0[0], H - 6, p0[2]], [p1[0], H - 6, p1[2]], p1, p0, mul(col, m), { out: [o * out[0], 0, o * out[2]] }); } }
     b(f, -53, H - 0.5, -35, 53, H, 39, mul(WHITE, 0.5)); b(f, -44, 101, 40.4, 44, 119, 43, NV); pic(q.faces, uv.tickets, [-41, 101, 43.4], [41, 101, 43.4], [41, 119.2, 43.4], [-41, 119.2, 43.4], [0, 0, 1]); q.b.put("metal", ell([0, H + 38, 0], [5.5, 5.5, 5.5], BRASS, { nu: 12, nv: 8 })); q.b.put("lamp", ell([0, H - 7, 6], [5, 3, 5], WARM, { nu: 10, nv: 6 })); q.shines.push([0, 78, 20, 96, mul(WARM, 0.16), 14]); q.b.put("paint", f).put("stone", s).put("wood", w); into(k, q, [KIOSK[0], 0, KIOSK[1]], KIOSK[2]);
 }
-export function isle(k, uv) {
+export function isle(k, uv, own = null) { OWN = own || {}; dress({ ...SEA, ...OWN.colors }); try { build(k, uv); } finally { OWN = {}; dress(SEA); } }
+function build(k, uv) {
     const D = G.points(100, 1), R = D > 70 ? 0 : D > 40 ? 1 : 2; k.b.put("land", ...land(false, R > 1, SITE)); paving(k, R); hedges(k, HEDGES, R); landing(k); for (const [id, x, z] of BANNERS) banner(k, uv[id], x, z, R); for (const [x, z] of LIGHTS) lampPost(k, x, z, bowlPaved(x, z) ? 0 : LAWN); for (const [x, z, yaw] of SEATS) seat(k, x, z, yaw); statue(k, uv, R); kiosk(k, uv);
-    for (const s of [1, -1]) goal(k, TURF.x, Z + s * (TURF.hz - 11), s > 0 ? 180 : 0, R); for (const [x, dz, i] of LOOSE) football(k, [x, 9.6, Z + dz], 9, turned(WORLD, [i * 50, i * 33, 0]), Math.max(1, R)); for (const [x, dz] of CONES) k.b.put("smooth", lathe([x, 0.8, Z + dz], [[8, 0], [8, 1.4], [5.4, 1.8], [1.8, 14], [0, 14.4]], rgb("#FF7A3D"), { nu: 10 }));
+    for (const s of [1, -1]) (OWN.goal || goal)(k, TURF.x, Z + s * (TURF.hz - 11), s > 0 ? 180 : 0, R); for (const [x, dz, i] of LOOSE) orb(k, [x, 9.6, Z + dz], 9, turned(WORLD, [i * 50, i * 33, 0]), Math.max(1, R)); for (const [x, dz] of CONES) k.b.put("smooth", lathe([x, 0.8, Z + dz], [[8, 0], [8, 1.4], [5.4, 1.8], [1.8, 14], [0, 14.4]], rgb("#FF7A3D"), { nu: 10 }));
 }
 
 /* ---------- what grows ---------- */

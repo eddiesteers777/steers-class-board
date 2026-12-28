@@ -11,7 +11,7 @@
           towers: [{ x, z, top, r0, r1, wall, band, bands: [[from, to]], lamp }], blocks: [{ x: [a, b], z: [a, b], top, wall, glass, panes: [from, to], every }]
           (what is worth seeing upside down in it), deck: [r, g, b], calm (true: the water stands still), tier,
           close: [x from, z from, x to, z to] (where the boardwalk and its posts are: the water is looked at closely there; found from the shapes if left out),
-          across (how many dots wide the picture of the shores is, 288 if left out: more for a shore that reaches far to one side), rest (lets the page breathe between the steps of getting it ready), air: { AIR, SUNNY } (js/coastLight.js's own two pieces, when A is its makeLight(): then the water mirrors that sky with its clouds, lies in those shadows,
+          across (how many dots wide the picture of the shores is, 288 if left out: more for a shore that reaches far to one side), down (how many tall, 288 if left out), rest (lets the page breathe between the steps of getting it ready), air: { AIR, SUNNY } (js/coastLight.js's own two pieces, when A is its makeLight(): then the water mirrors that sky with its clouds, lies in those shadows,
           and has that haze and that picture grade, and o.sky is not needed) }
    tier(k): 0 high, 1 medium, 2 low. One draw at every level. at: { here: false } while it is only seen through a doorway: fewer triangles, the same look.
    lift(x, z): how high the water is there right now, so a boat or a buoy can ride it. tilt: [x, z] slope.
@@ -219,7 +219,7 @@ export async function makeSea(T, A, o) {
     const rest = o.rest || (async () => {}), shapes = o.shapes || [], { shore, small } = sortOut(waterline(shapes, o.y)), over = -8 - o.y, tex = [], calm = !!o.calm; await rest();
     /* where the shores are */
     let B = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < shore.length; i += 2) { B[0] = Math.min(B[0], shore[i]); B[1] = Math.min(B[1], shore[i + 1]); B[2] = Math.max(B[2], shore[i]); B[3] = Math.max(B[3], shore[i + 1]); } if (!shore.length) B = [-1, -1, 1, 1]; B = [B[0] - REACH - 60, B[1] - REACH - 60, B[2] + REACH + 60, B[3] + REACH + 60];
-    const NX = o.across || 288, NS = 288, D = field(shore, B, NX, NS, REACH, true), hx = (B[2] - B[0]) / NX, hz = (B[3] - B[1]) / NS; await rest();
+    const NX = o.across || 288, NS = o.down || 288, D = field(shore, B, NX, NS, REACH, true), hx = (B[2] - B[0]) / NX, hz = (B[3] - B[1]) / NS; await rest();
     const look = (x, z) => { const u = clamp((x - B[0]) / hx - 0.5, 0, NX - 1.001), v = clamp((z - B[1]) / hz - 0.5, 0, NS - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = j * NX + i; return (D[q] * (1 - a) + D[q + 1] * a) * (1 - b) + (D[q + NX] * (1 - a) + D[q + NX + 1] * a) * b; };
     { const px = new Uint16Array(NX * NS * 4); for (let j = 0, q = 0; j < NS; j++) for (let i = 0; i < NX; i++, q++) { const gx = (D[j * NX + Math.min(NX - 1, i + 1)] - D[j * NX + Math.max(0, i - 1)]) / (2 * hx), gz = (D[Math.min(NS - 1, j + 1) * NX + i] - D[Math.max(0, j - 1) * NX + i]) / (2 * hz); px[q * 4] = half(D[q]); px[q * 4 + 1] = half(gx); px[q * 4 + 2] = half(gz); px[q * 4 + 3] = half(1); }
         const t = new T.DataTexture(px, NX, NS, T.RGBAFormat, T.HalfFloatType); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; tex.push(t); await rest(); }

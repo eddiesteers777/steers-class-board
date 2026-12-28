@@ -83,7 +83,7 @@ function gameEl(head, p, r) {
     const { el } = api, w = r.gw, xs = r.gwx || []; if (w === undefined) return; const say = (t) => body.appendChild(el("p", "shp", /[.]$/.test(t) ? t : t + ".")), go = el("a", "shbtn", w || xs.length ? "Open Game work" : "Give game work"); go.href = "gamework.html?per=" + encodeURIComponent(p); go.dataset.k = "gw";
     head("Game work", !w ? (xs.length ? "A few have their own" : "None right now") : w.of ? w.done + " of " + w.of + " done" : "");
     if (w) {
-        if (!topic) import("./gameWorkCard.js?v=5").then((m) => { topic = m.topic; drawn = ""; draw(); }).catch(() => { /* the code says it too */ });
+        if (!topic) import("./gameWorkCard.js?v=6").then((m) => { topic = m.topic; drawn = ""; draw(); }).catch(() => { /* the code says it too */ });
         const l = el("p", "shgw"), t = topic && topic(w.s); l.append(el("b", null, w.s), ...(t && t !== w.s ? [document.createTextNode(" " + t)] : [])); body.appendChild(l); if (w.of) { const bar = el("div", "shbar"), i = el("i"); i.style.width = Math.round((w.done / w.of) * 100) + "%"; bar.appendChild(i); body.appendChild(bar); }
         say(w.n + " right in " + (w.g === 1 ? "one game" : "any of " + w.g + " games") + (w.lk ? ". Everything else waits until they finish." : ".")); if (w.help.length) say("Check in with " + some(w.help)).classList.add("shcheck");
         if (!w.of) say(xs.length ? "Everyone in this class has their own." : "No class list for this period yet."); else if (w.done === w.of) say("Everyone is done."); else if (w.not.length && w.not.length < w.of) say("Not started: " + some(w.not)); else if (w.not.length) say("Nobody has started yet.");
@@ -101,7 +101,7 @@ function walkEl(head, B, p, r, d) {
         b.append(ic, el("span", null, t)); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; b.disabled = !!d.busy;
         b.onkeydown = (e) => { const n = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (n) { e.preventDefault(); const l = [...g.children]; l[(i + n + l.length) % l.length].focus(); } }; g.appendChild(b);
     });
-    body.appendChild(g); body.appendChild(el("p", "shp", WALK.find((w) => w[0] === now)[2]));
+    body.appendChild(g); body.appendChild(el("p", "shp", WALK.find((w) => w[0] === now)[2])); const m = el("a", "shbtn", "See the harbor map"); m.href = "harbor.html?per=" + encodeURIComponent(p); m.dataset.k = "map"; body.appendChild(m);   // Dec 27, QUEUE 414: every place at once, with these switches
 }
 /** Save, and show it straight away; put it back if it didn't go through. */
 async function save(p, data, guess) {

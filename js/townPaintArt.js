@@ -3,7 +3,7 @@
      the canvas      on the easel: the view from that very spot, about two thirds done. SEEN is that view as a painter squints at it, 48 by 35 patches in 48 mixed colors (from art/harbor/paintview.webp), and every
                      stroke takes its color from the patch it lands on: a warm thin wash first, then broad strokes, then smaller ones, then thick light. Each layer stops sooner than the one under it, so toward
                      the right and the bottom corner the paint runs dry over the pencil drawing on bare primed canvas.
-     the sign        the place's name on a slim navy board. leaf() is the outline of a painter's palette, for the one on the cart.
+     the sign        a small painter's palette with the place's name on it. leaf() is its outline, shared with the shape it is laid on and the palette on the cart.
      eight little ones   each in a way of drawing the studio has: watercolor, dots, ink, cut paper, neon, crayon, chalk, tiles.
    art(names, k) -> uv     puts them on a js/hallKit.js sheet of 1024 (k 1) or 512 (k 0.5). A big picture is painted in several goes, so a slow device never stops for long.
 ========================================== */
@@ -77,11 +77,13 @@ function lights(g, w, h) {
 /** The outline of a painter's palette, its middle at 0, 0, -1 to 1 each way: n points round it; and HOLE, where a thumb goes [x, y, how wide, how high]. y is up. */
 export const leaf = (n) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, bite = Math.exp(-Math.pow((((a - 5.18 + 3 * Math.PI) % TAU) - Math.PI) / 0.24, 2)), r = 0.96 + 0.045 * Math.cos(2 * a - 0.9) - 0.26 * bite; return [Math.cos(a) * Math.min(1, r), Math.sin(a) * Math.min(1, r)]; });
 export const HOLE = [0.68, -0.44, 0.08, 0.16];
-/** The place's name, small: cream letters with air between them on a dark navy board, inside one thin brass line. */
+const DOTS = ["#D9604F", "#E9A244", "#4FA97C", "#2F9A9E", "#5584CC", "#8A76CC"];
+/** A small birch palette: six neat dabs of paint along its top, the place's name under them in navy. */
 function sign(g, w, h) {
-    const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#152C57"); q.addColorStop(1, "#0C1D40"); g.fillStyle = q; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(217,178,104,.8)"; g.lineWidth = Math.max(1, h * 0.022); g.strokeRect(h * 0.12, h * 0.12, w - h * 0.24, h - h * 0.24);
-    const z = h * 0.44, gap = z * 0.13; g.fillStyle = "#F3E8CF"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${z}px ${FT}`; g.letterSpacing = gap + "px"; g.fillText("Art Studio", w / 2 + gap / 2, h * 0.53); g.letterSpacing = "0px";
+    const rnd = dice(77), q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#E9CDA0"); q.addColorStop(1, "#CFA672"); g.fillStyle = q; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(130,80,36,.13)"; g.lineWidth = h * 0.008; for (let i = 0; i < 40; i++) { const y = rnd() * h; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + h * 0.03, w * 0.6, y - h * 0.03, w, y); g.stroke(); }
+    DOTS.forEach((c, i) => { const a = 2.35 - i * 0.31; g.fillStyle = c; g.beginPath(); g.ellipse(w * (0.5 + 0.36 * Math.cos(a)), h * (0.55 - 0.37 * Math.sin(a)), h * 0.06, h * 0.055, 0, 0, TAU); g.fill(); });
+    const z = h * 0.24, gap = z * 0.05; g.fillStyle = "#17305F"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${z}px ${FT}`; g.letterSpacing = gap + "px"; g.fillText("Art Studio", w * 0.485 + gap / 2, h * 0.51); g.letterSpacing = "0px";
 }
 const mixA = (a, b, t) => a + (b - a) * t;
 
@@ -110,5 +112,5 @@ const LITTLES = Object.keys(LITTLE);
 
 export function art(names, k = 1) {
     const uv = { "p-canvas": names.put(800 * k, 590 * k, drawing) }; for (const f of [layer(3, 520, 88, 42, 0, { alpha: 0.86, vary: 15 }), layer(11, 390, 48, 21, 0.3, { thick: 0.16 }), layer(12, 390, 48, 21, 0.3, { thick: 0.16 }), ...[19, 20, 21, 22].map((q) => layer(q, 290, 25, 10, 0.55, { thick: 0.3 })), glints, lights]) names.again(uv["p-canvas"], f);   // one layer over the other: again() is the same place on the sheet, painted when its turn comes
-    uv["p-sign"] = names.put(480 * k, 90 * k, sign); LITTLES.forEach((id) => { uv["p-" + id] = names.put(156 * k, 116 * k, LITTLE[id]); }); return uv;
+    uv["p-sign"] = names.put(480 * k, 240 * k, sign); LITTLES.forEach((id) => { uv["p-" + id] = names.put(156 * k, 116 * k, LITTLE[id]); }); return uv;
 }

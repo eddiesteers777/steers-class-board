@@ -1,7 +1,7 @@
 /* ==========================================
    Anchor Board — the painting place in Anchor Harbor (Dec 27 2026, QUEUE 412). Eddie: "somewhere on the main island area where there is a painting station looking out to a pretty view
    where students can draw". At the west end of the seaside walk a small raised deck of cedar boards stands out over the beach on pilings, and somebody has made a studio of it. Its two front posts are
-   giant paintbrushes, their wet tips standing over a cream and sand awning, a slim navy sign hung under its edge. Under it: the easel, with the view it looks at two thirds painted; a painter's
+   giant paintbrushes, their wet tips standing over a cream and soft teal awning, a small wooden palette hung under its edge with the name on it. Under it: the easel, with the view it looks at two thirds painted; a painter's
    cart with jars of brushes, a palette and tins; a stool; an apron and a straw hat on a post; a drop cloth and years of splashes on the boards; flowers in two big paint tins; small finished pictures
    clipped along the rails. Past the easel there is nothing but a low rail with a lantern on each corner, so the sea, the lighthouse and the sun are open. Where it stands: js/townMap.js DECK and EASEL.
    Its pictures: js/townPaintArt.js. Everything here is on the town's map; js/town3d.js puts it in the town.
@@ -17,13 +17,13 @@
 import * as G from "./shape3d.js?v=2";
 import { flat, tube, lathe, ell, ring, surf, bag, made } from "./coastSkin.js?v=10";
 import { kit, pic, piling, bulbs, worn, dice, WHITE, NAVY, BRASS, WARM, CREAM, CEDAR, IRON } from "./townKit.js?v=9";
-import { DECK, STEPS, EASEL } from "./townMap.js?v=19";
-import { art, leaf, HOLE } from "./townPaintArt.js?v=1";
+import { DECK, STEPS, EASEL } from "./townMap.js?v=20";
+import { art, leaf, HOLE } from "./townPaintArt.js?v=2";
 export { art };
 const { rgb, light, mul, tint, turned, WORLD, TAU, mixN, lerp, clamp } = G;
 /** How far off all of it is drawn, and the plain one: High, Medium, Low. */
 const NEAR = [950, 800, 650], FAR = [2600, 2100, 1600];
-const WOOD = rgb("#B07A4E"), DARK = rgb("#6E4A2E"), BIRCH = rgb("#D9B27C"), STEEL = rgb("#C8CCD4"), CORAL = rgb("#E2584C"), SHELL = rgb("#FBF1DE"), SAND = rgb("#DCCBAA"), TEAL = rgb("#1FA0A6"), AMBER = rgb("#F2B33D"), PINK = rgb("#FF6FA0"), DENIM = rgb("#6C87A6"),
+const WOOD = rgb("#B07A4E"), DARK = rgb("#6E4A2E"), BIRCH = rgb("#D9B27C"), STEEL = rgb("#C8CCD4"), CORAL = rgb("#E2584C"), SHELL = rgb("#FBF1DE"), SEA = rgb("#6FA9A8"), TEAL = rgb("#1FA0A6"), AMBER = rgb("#F2B33D"), PINK = rgb("#FF6FA0"), DENIM = rgb("#6C87A6"),
     PAINTS = ["#E2584C", "#F2B33D", "#3DB277", "#4C8FE0", "#8F74E0", "#FF7FA8", "#1FA0A6", "#FFF6E4", "#FF9A4A", "#16306E"].map(rgb);
 const box = (f, a0, v0, d0, a1, v1, d1, c, e = 0.6) => f.beam([(a0 + a1) / 2, (v0 + v1) / 2, (d0 + d1) / 2], WORLD, [(a1 - a0) / 2, (v1 - v0) / 2, (d1 - d0) / 2], c, e), xz = (p) => [p[0], p[2]], FLOOR = [[1, 0, 0], [0, 0, 1], [0, 1, 0]];
 
@@ -79,16 +79,16 @@ export function makePaint(T, { S, rank = 0, uv, paint }) {
         pg.beam([x, (y + RY) / 2, RZ - 2], WORLD, [3.4, (RY - y) / 2, 3.4], WHITE, 0.7, { low: false, ends: false }); pg.beam([x, y + 3, RZ - 2], WORLD, [5, 3, 5], WHITE, 0, { low: false }); k.solid.push([x, BZ, 7], [x, RZ - 2, 7], [x, z1 - 10, 7]);
         const e = x + (i ? 6 : -6); b.put("metal", tube([[e, FY, FZ], [e, RY, RZ]], 1.1, WHITE, { nu: 5, nv: 1, caps: false }), tube([[x, y + 128, BZ - 4], [x, y + 146, BZ - 22], [e, FY - 1, FZ + 1]], 1, WHITE, { nu: 5, nv: 4, caps: false })); });
     for (const [z, v, r] of [[FZ, FY, 1.5], [RZ, RY, 1.5]]) b.put("metal", tube([[x0 + 3, v, z], [x1 - 3, v, z]], r, WHITE, { nu: 5, nv: 1, caps: false })); for (const x of [cx - 32, cx + 32]) b.put("metal", tube([[x, FY, FZ], [x, RY, RZ]], 0.9, WHITE, { nu: 5, nv: 1, caps: false })); b.put("paint", pg);
-    // its cloth: cream and sand, a little slack between the bars, scallops all round that move in the wind
+    // its cloth: cream and soft teal, a little slack between the bars, scallops all round that move in the wind
     const cl = flat(), sc = flat(), N = 12, ax0 = x0 + 1, ax1 = x1 - 1, slack = (t) => 3.4 * Math.sin(Math.PI * t), roof = (x, t) => [x, mixN(FY, RY, t) + 1.6 - slack(t), mixN(FZ - 1.5, RZ + 1, t)], hang = 12.5;
-    for (let i = 0; i < N; i++) { const a = mixN(ax0, ax1, i / N), e = mixN(ax0, ax1, (i + 1) / N), c = i % 2 ? SHELL : SAND; for (let j = 0; j < 3; j++) cl.quad(roof(a, j / 3), roof(e, j / 3), roof(e, (j + 1) / 3), roof(a, (j + 1) / 3), c, { out: [0, 1, -0.3] }); for (const [t, o] of [[0, [0, 0, -1]], [1, [0, 0, 1]]]) scallop(roof(a, t), roof(e, t), c, o); }
-    for (const [x, o] of [[ax0, [-1, 0, 0]], [ax1, [1, 0, 0]]]) for (let j = 0; j < 6; j++) scallop(roof(x, j / 6), roof(x, (j + 1) / 6), (j + (x === ax0 ? 0 : 1)) % 2 ? SHELL : SAND, o);
+    for (let i = 0; i < N; i++) { const a = mixN(ax0, ax1, i / N), e = mixN(ax0, ax1, (i + 1) / N), c = i % 2 ? SHELL : SEA; for (let j = 0; j < 3; j++) cl.quad(roof(a, j / 3), roof(e, j / 3), roof(e, (j + 1) / 3), roof(a, (j + 1) / 3), c, { out: [0, 1, -0.3] }); for (const [t, o] of [[0, [0, 0, -1]], [1, [0, 0, 1]]]) scallop(roof(a, t), roof(e, t), c, o); }
+    for (const [x, o] of [[ax0, [-1, 0, 0]], [ax1, [1, 0, 0]]]) for (let j = 0; j < 6; j++) scallop(roof(x, j / 6), roof(x, (j + 1) / 6), (j + (x === ax0 ? 0 : 1)) % 2 ? SHELL : SEA, o);
     function scallop(p, q, c, out) { const n = fine ? 6 : 5, low = (t) => { const m = lerp(p, q, t); return [m[0], m[1] - 5 - (hang - 5) * Math.sqrt(Math.max(0, 1 - Math.pow(2 * t - 1, 2))), m[2]]; }; for (let i = 0; i < n; i++) sc.quad(low(i / n), low((i + 1) / n), lerp(p, q, (i + 1) / n), lerp(p, q, i / n), c, { out }); }
     const cloth = (f, free) => { const g = f.done(); for (let i = 0; i < g.p.length / 3; i++) { g.t[i * 2] = (g.p[i * 3] + g.p[i * 3 + 2]) / 60; g.t[i * 2 + 1] = 0; } if (free) for (let i = 0; i < g.p.length / 3; i += 4) { const hi = Math.max(...[0, 1, 2, 3].map((j) => g.p[(i + j) * 3 + 1])); for (let j = 0; j < 4; j++) g.t[(i + j) * 2 + 1] = hi - g.p[(i + j) * 3 + 1] > 3.5 ? 0.16 : 0; } return g; }, awning = G.merge([cloth(cl), cloth(sc, true)]);
     // small lights: under the front edge, and from the back posts down to the corner lanterns
     small(() => { bulbs(b, [x0 + 8, FY - 3, FZ + 7], [x1 - 8, FY - 3, FZ + 7], 3, 30); post.forEach((x, i) => bulbs(b, [x, RY - 8, RZ], [corner[i], y + 61, z1 - 4], 11, 27)); }); k.shines.push([cx, FY - 8, 832, 130, mul(WARM, 0.09), 20]); k.lights.push([cx, RY - 34, 872, 0.42]);
-    // the sign: a slim navy board on two short hooks under the front edge, its name toward the walk. Small on purpose (Eddie: "less in your face more subtle and premium"): the view is the thing to look at
-    { const f = flat(), L = turned(WORLD, [0, 180, 0]), v = y + 139, o = [cx, v, FZ - 5], at = (a, c) => G.at(o, L, a, c, 0.95); f.beam(o, L, [32, 6, 0.8], mul(NAVY, 0.7), 0.3); b.put("wood", f); pic(k.faces, uv["p-sign"], at(-32, -6), at(32, -6), at(32, 6), at(-32, 6), L[2]); for (const s of [-1, 1]) b.put("metal", tube([[cx + s * 25, FY, FZ], [cx + s * 25, v + 5.6, FZ - 4.6]], 0.45, BRASS, { nu: 4, nv: 1, caps: false })); }
+    // the sign: a small palette on two short hooks under the front edge, its name toward the walk. Small on purpose (Eddie: "less in your face more subtle and premium", "it can still have some color"): the view is the thing to look at
+    { const f = flat(), L = turned(WORLD, [0, 180, 0]), v = y + 136; k.faces.push(palette(f, uv["p-sign"], [cx, v, FZ - 5], L, 62, 31, 1.6, BIRCH, fine ? 36 : 24)); b.put("wood", f); for (const s of [-1, 1]) b.put("metal", tube([[cx + s * 17, FY, FZ], [cx + s * 17, v + 9, FZ - 4]], 0.45, BRASS, { nu: 4, nv: 1, caps: false })); }
 
     /* ---------- flowers in two big paint tins, either side of the steps, the paint run down their sides ---------- */
     round(() => [[x0 + 18, CORAL, 0], [x1 - 18, TEAL, 2]].forEach(([x, c, j]) => { const z = z0 + 16, r = 14.5, h = 27, o = [x, y, z]; b.put("smooth", lathe(o, [[r - 0.4, 0], [r, 1.2], [r - 0.5, 2.4], [r - 0.5, h - 2.4], [r + 0.4, h - 1], [r - 1.8, h - 0.6], [r - 1.8, h - 3.4]], (u, t) => (t > 0.1 && t < 0.4 ? mul(STEEL, 0.9) : tint(STEEL, WHITE, 0.6)), { nu: 16 })); b.put("sand", lathe(o, [[r - 1.7, h - 3.4], [0, h - 2.6]], rgb("#4A3A28"), { nu: 10 }));
