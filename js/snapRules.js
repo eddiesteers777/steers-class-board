@@ -9,10 +9,10 @@
    answersBy, answersIn, bonusOf, LOOK_S, COOL_S).
    Tested by tools/arena/snap.test.mjs.
 ========================================== */
-import * as K from "./wickCore.js?v=6";
+import * as K from "./wickCore.js?v=7";
 import { count, right, nudge, board, OWN, CHIP } from "./statMath.js?v=1";
 import { playOf } from "./snapBook.js?v=1";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=6";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=7";
 
 /** The other teams, from friendly to very good. A win moves you on. home, away: their jersey colors (away when home is too close to yours). style: who on the team is better than the rest (STYLE). All made up. */
 export const RIVALS = [

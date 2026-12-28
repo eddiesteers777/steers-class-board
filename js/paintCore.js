@@ -14,8 +14,8 @@
 ========================================== */
 import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
-import { rnd } from "./arenaCore.js?v=8";
-import { hide, show, pack, unpack } from "./wickCore.js?v=6";
+import { rnd } from "./arenaCore.js?v=9";
+import { hide, show, pack, unpack } from "./wickCore.js?v=7";
 export { hide, show, pack, unpack };
 
 export const TUNE = {

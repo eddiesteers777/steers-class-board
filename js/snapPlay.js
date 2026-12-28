@@ -10,7 +10,7 @@
    mountSnap(U, m) -> { el, state(), view(m), stop(), peek() }     U and m: js/soloPage.js
    Also: WAYS, PADS, DOES, chip, cardTitle, downWords, needWords, playWords, placeTags (tools/arena/snap.test.mjs)
 ========================================== */
-import * as R from "./snapRules.js?v=1";
+import * as R from "./snapRules.js?v=2";
 import { makeGame } from "./snapCore.js?v=1";
 import { makeSound } from "./snapSound.js?v=1";
 import { makeCards } from "./snapCards.js?v=1";

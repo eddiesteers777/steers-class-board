@@ -5,9 +5,9 @@
      ["m", 1 or 0] an answer to a question made from my own numbers (js/statMath.js)      ["b", n] a basket of mine worth 1 to 3      ["w", mode, rival] a game won      ["c", n] a three point contest finished with n
    Tested by tools/arena/hoops.test.mjs.
 ========================================== */
-import * as K from "./wickCore.js?v=6";
+import * as K from "./wickCore.js?v=7";
 import { count } from "./statMath.js?v=1";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=6";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=7";
 
 /** The computer's players, from friendly to very good. A win moves you on. Looks: seeds for js/buddy.js. */
 export const RIVALS = [

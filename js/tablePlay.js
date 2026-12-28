@@ -8,8 +8,8 @@
    Each page plays both lists through the same rules. Time is only there so nobody waits on an empty chair: when it runs out a move is made for you.
    js/soloPage.js hands over the screen and lends U: also U.live() (my list changed), U.finish() (go to the results), U.leave().
 ========================================== */
-import * as R from "./tableCore.js?v=1";
-import { FACES } from "./tableFaces.js?v=1";
+import * as R from "./tableCore.js?v=2";
+import { FACES } from "./tableFaces.js?v=2";
 import { soloGame, lineIcon } from "./soloGame.js?v=10";
 import * as Buddy from "./buddy.js?v=2";
 import { calm } from "./playKit.js?v=4";

@@ -8,9 +8,9 @@
    Exports: RIVALS, CLUB, MATES, EXTRA, PTS, CAP, WAYS, clash, fresh, apply, catchUp, purse, side, teamsFor, kitsFor (and Wickwood's hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S).
    Tested by tools/arena/kick.test.mjs.
 ========================================== */
-import * as K from "./wickCore.js?v=6";
+import * as K from "./wickCore.js?v=7";
 import { count } from "./statMath.js?v=1";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=6";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, bonusOf, LOOK_S, COOL_S } from "./wickCore.js?v=7";
 
 /** The other clubs, from friendly to very good. A win moves you on. home, away: their shirt colors (away when home is too close to yours). names: the keeper is last. All made up. */
 export const RIVALS = [

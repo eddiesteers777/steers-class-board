@@ -4,7 +4,7 @@
    openPark(box, o) -> walk: js/walk3d.js openWalk says what both are. Its places and its student are on the hall's map (js/townMap.js toHall), as the world is.
 ========================================== */
 import { openWalk } from "./walk3d.js?v=2";
-import { openParkWorld, solid } from "./parkWorld.js?v=5";
+import { openParkWorld, solid } from "./parkWorld.js?v=6";
 import { floor, toHall, toTown, ARCADEBOX, BAYBOX, WARDBOX, LOBBYBOX } from "./townMap.js?v=20";
 import { ARENA, BOWL, RIDGE } from "./parkMap.js?v=16";
 import { BANNERS } from "./bowlIsle.js?v=4";

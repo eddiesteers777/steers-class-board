@@ -4,7 +4,7 @@
    There is nothing here but the question: a right answer closes it, a miss shows the answer first, and "No item, race on" leaves it for the next box.
      mountAsk(U, m) -> { el, state(), view(m), stop(), ask({ id, t }) }     U and m: js/soloPage.js. U.asked(true | false | null) when it is put away
 ========================================== */
-import * as R from "./wickCore.js?v=6";
+import * as R from "./wickCore.js?v=7";
 import { soloGame, lineIcon } from "./soloGame.js?v=10";
 import { ICON } from "./kartHud.js?v=5";
 

@@ -25,22 +25,22 @@ import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=5";
 import * as PC from "./profileCore.js?v=3";
 import * as FSC from "./fsCount.js?v=1";
-import * as AC from "./arenaCore.js?v=8";
-import * as WC from "./wickCore.js?v=6";   // Dec 21: Wickwood
-import * as MC from "./mastCore.js?v=5";   // Dec 23: Crow's Nest
+import * as AC from "./arenaCore.js?v=9";
+import * as WC from "./wickCore.js?v=7";   // Dec 21: Wickwood
+import * as MC from "./mastCore.js?v=6";   // Dec 23: Crow's Nest
 import * as PNT from "./paintCore.js?v=1";   // Dec 27: Paint Pier
 import * as PCL from "./paintClass.js?v=1";
-import * as GC from "./glassCore.js?v=4";   // Dec 23: Harbor Glass
-import * as SC from "./steadCore.js?v=11";   // Dec 23: Cloudstead
-import * as VC from "./coveCore.js?v=2";   // Dec 23: Lighthouse Defense
+import * as GC from "./glassCore.js?v=5";   // Dec 23: Harbor Glass
+import * as SC from "./steadCore.js?v=12";   // Dec 23: Cloudstead
+import * as VC from "./coveCore.js?v=3";   // Dec 23: Lighthouse Defense
 import { makeDesk as makeIslands } from "./steadDesk.js?v=5";   // the islands waiting for the teacher's OK
-import { makeBuilds } from "./steadBuilds.js?v=8";   // Blueprints: what students built, for the teacher
-import { makeJudge } from "./steadJudge.js?v=8";   // Build Battle: the math rules, the stars and the winners
-import * as RD from "./steadRounds.js?v=6";   // Rounds: up to four of Cloudstead's games in one room, each worth 100
-import { makeRounds } from "./steadRoundsDesk.js?v=6";
-import * as BTL from "./steadBattle.js?v=7";
-import * as TE from "./steadTeach.js?v=5";   // Dec 24: going over a missed one with the class, between rounds and after a game
-import { makeTeach } from "./steadTeachDesk.js?v=5";
+import { makeBuilds } from "./steadBuilds.js?v=9";   // Blueprints: what students built, for the teacher
+import { makeJudge } from "./steadJudge.js?v=9";   // Build Battle: the math rules, the stars and the winners
+import * as RD from "./steadRounds.js?v=7";   // Rounds: up to four of Cloudstead's games in one room, each worth 100
+import { makeRounds } from "./steadRoundsDesk.js?v=7";
+import * as BTL from "./steadBattle.js?v=8";
+import * as TE from "./steadTeach.js?v=6";   // Dec 24: going over a missed one with the class, between rounds and after a game
+import { makeTeach } from "./steadTeachDesk.js?v=6";
 import { withFigures } from "./figures.js?v=4";
 import { makeDesk } from "./glassDesk.js?v=1";   // the windows waiting for the teacher's OK
 import * as Buddy from "./buddy.js?v=2";
@@ -1018,14 +1018,14 @@ function glassPlayStage(body, d) {
 let MS = null, msLoading = null;
 /** The board's Crow's Nest picture, the same way. */
 function mastPlayStage(body, d) {
-    if (!MS) { if (!msLoading) msLoading = import("./mastStage.js?v=5").then((m) => { MS = m; pics++; A().redraw(); }, () => { msLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the sails…")); body.append(e); return; }
+    if (!MS) { if (!msLoading) msLoading = import("./mastStage.js?v=6").then((m) => { MS = m; pics++; A().redraw(); }, () => { msLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the sails…")); body.append(e); return; }
     body.append(MS.mastStage(d, { top: [clockBox()], foot: [feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }));
 }
 let DS = null, dsLoading = null, TS = null, tsLoading = null;   // TS: js/steadTeachStage.js, the first time a missed one goes up
 /** The board's Cloudstead picture, the same way. */
 function steadPlayStage(body, d) {
     if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=10").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
-    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=7").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
+    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=8").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
     body.append(DS.steadStage(Object.assign({}, d, { mathText: V.mathText }), { top: [d.status === "done" ? el("p", "gwinlab", "Game over") : d.status === "rest" ? totalBox(d) : clockBox()], foot: d.status === "done" ? [] : [...(d.status === "rest" ? [] : [feedBox(d)]), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (n) => L.RT().get("rooms/" + d.code + "/s/" + n), TS));
 }
 /** Rounds, between two of them: where the clock was, how many rounds the totals are after. */
@@ -1033,7 +1033,7 @@ const totalBox = (d) => { const b = el("div", "vrclockbox"), k = d.rd.i + 1; b.a
 let CS = null, csLoading = null;
 /** The board's Lighthouse Defense picture, the same way. */
 function covePlayStage(body, d) {
-    if (!CS) { if (!csLoading) csLoading = import("./coveStage.js?v=2").then((m) => { CS = m; pics++; A().redraw(); }, () => { csLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Lighting the lamp…")); body.append(e); return; }
+    if (!CS) { if (!csLoading) csLoading = import("./coveStage.js?v=3").then((m) => { CS = m; pics++; A().redraw(); }, () => { csLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Lighting the lamp…")); body.append(e); return; }
     body.append(CS.coveStage(d, { top: [clockBox()], foot: [feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (t) => V.mathText(t)));
 }
 function playStage(body, d) {

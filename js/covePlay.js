@@ -13,7 +13,7 @@
    Big Question).
    js/arenaPlay.js or js/soloPage.js hands over the screen and lends U.
 ========================================== */
-import * as R from "./coveCore.js?v=2";
+import * as R from "./coveCore.js?v=3";
 import * as S from "./coveSim.js?v=2";
 import * as MAP from "./coveMap.js?v=2";
 import * as D from "./coveDraw.js?v=2";

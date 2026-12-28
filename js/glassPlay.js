@@ -9,7 +9,7 @@
    This page never gets anyone else's drawing.
    js/arenaPlay.js hands over the screen and lends U (js/play.js).
 ========================================== */
-import * as R from "./glassCore.js?v=4";
+import * as R from "./glassCore.js?v=5";
 import * as A from "./glassArt.js?v=1";
 import * as D from "./glassDraw.js?v=1";
 import { soloGame, lineIcon } from "./soloGame.js?v=10";

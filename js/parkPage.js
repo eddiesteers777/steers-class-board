@@ -25,7 +25,7 @@ function drawMap() {
 }
 export const PARK = {
     id: "park", t: "Harbor Park", the: "the park", places: PLACES, groups: GROUPS, view: VIEW, map: drawMap, seen: "anchorboard-park-seen", rest: "anchor-3d-park", walk: "Walk the park in 3D",
-    hello: "You're in Harbor Park. The soccer field is on the left and the basketball court on the right.", load: () => import("./parkWalk.js?v=5").then((m) => m.openPark),
+    hello: "You're in Harbor Park. The soccer field is on the left and the basketball court on the right.", load: () => import("./parkWalk.js?v=6").then((m) => m.openPark),
     where: (q) => { const [x, z] = lay(...toTown(q.x, q.z)); return { x, z, yaw: q.yaw + Math.PI / 2 }; },   // the student stands on the hall's map
 };
 export const makeParkPage = (o) => makeArea(PARK, o);

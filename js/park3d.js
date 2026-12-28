@@ -37,7 +37,7 @@ import { isle as ridgeIsle } from "./ridgeIsle.js?v=1";
 import { bridge as ridgeBridge } from "./ridgeBridge.js?v=1";
 import { house as ridgeHouse } from "./ridgeHouse.js?v=1";
 import { arenaFar, bowlFar, ridgeFar } from "./arenaFar.js?v=5";
-import { signOn } from "./cabScreens.js?v=26";
+import { signOn } from "./cabScreens.js?v=27";
 import { mapArt, mapBoard } from "./townSquare.js?v=23";
 
 /** Every picture in the park on one sheet. In this order they fill it without holes (tools/hub/park-map.test.mjs checks that there is room). */

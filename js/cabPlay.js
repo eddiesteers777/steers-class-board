@@ -13,7 +13,7 @@
    planOf(W, H, bar) -> where everything goes in a window that size, in CSS px. bar: what the game work bar takes across the top (js/gameWorkBar.js); the machine starts under it. Small windows get the sign and the glass, and no deck.
 ========================================== */
 import { paint } from "./hallArt.js?v=10";
-import "./cabScreens.js?v=26";   // the signs of the three games that have no machine in the hall
+import "./cabScreens.js?v=27";   // the signs of the three games that have no machine in the hall
 const { sign, mix, fade, poly, dot, seg, rr, flag, INK, CREAM, AMBER, SKY } = paint, TAU = Math.PI * 2;
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), px = (n) => Math.round(n * 100) / 100 + "px";

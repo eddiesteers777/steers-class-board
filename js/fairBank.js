@@ -13,8 +13,8 @@
      to       cart: where the cup is once it has slid     flag, who   put: where the friend aims. The rail isn't there yet; line: "y" or "x"
      look [x0, y0, x1, y1]   what of the grid the picture must show
 ========================================== */
-import { rnd } from "./arenaCore.js?v=8";
-import { num, plain } from "./parkMore.js?v=5";
+import { rnd } from "./arenaCore.js?v=9";
+import { num, plain } from "./parkMore.js?v=6";
 const ri = (o, a, b) => a + Math.floor(rnd(o) * (b - a + 1)), one = (o, l) => l[Math.floor(rnd(o) * l.length)], coin = (o, p = 0.5) => rnd(o) < p, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), same = (a, b) => a[0] === b[0] && a[1] === b[1];
 const pt = ([x, y]) => "(" + num(x) + ", " + num(y) + ")", SQ = (n) => n + (n === 1 ? " square" : " squares"), nudge = (say) => ({ ok: false, nudge: true, say }), PALS = ["Kai", "Mina", "Omar", "Theo", "Ana", "Ivy", "Leo", "Nia"];
 const signed = (v, n) => v + (n < 0 ? " − " + -n : " + " + n), rule = (a, b) => "(x, y) → (" + signed("x", a) + ", " + signed("y", b) + ")";
