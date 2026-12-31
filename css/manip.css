@@ -836,7 +836,8 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 :is(.ln-tbl,.rt-tbl) tr:last-child>*{border-bottom:0}
 :is(.ln-tbl,.rt-tbl) th{font-weight:800;background:var(--mt-fill2);text-align:left;padding-left:.5em}
 .ln-tbl th{width:3.6em}
-.ln-tbl tr.q td,.rt-tbl tr.q td{color:var(--mt-amber);font-weight:750}
+/* yx, not q: q is the board's white question card (css/board.css), which used to paint this row */
+.ln-tbl tr.yx td,.rt-tbl tr.yx td{color:var(--mt-amber);font-weight:750}
 .ln-nums{gap:.3em .6em}
 .ln-nums .mt-sv{min-width:1.6em}
 
@@ -868,7 +869,7 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .card.psty.plight :is(.rt-ul,.rt-pt){stroke:rgba(255,255,255,.85)}
 .rt-tbl td.u{background:color-mix(in srgb,var(--mt-green) 16%,transparent);font-weight:800}
 .rt-tbl td.op{font-size:.88em;opacity:.65;font-weight:700}
-.rt-tbl td.q{opacity:.6}
+.rt-tbl td.hid{opacity:.6}
 .rt-tbl th{width:5.8em}
 .rt-box{display:flex;flex-direction:column;gap:.4em}
 .rt-unit{display:flex;flex-direction:column;gap:.1em;padding:.45em .65em;border-radius:.7em;background:var(--mt-fill);border:.06em solid var(--mt-line);border-left:.22em solid var(--mt-green)}

@@ -121,7 +121,7 @@ export function makeRatio(k, ctx) {
         if (test) {
             const t = drawTest(R), shown = !!R.pk;
             q.textContent = "Proportional or not?"; q.classList.toggle("done", shown && (R.pk === "yes") === t.ok);
-            table([["x", R.ps.map(([x]) => ({ t: String(x) }))], ["y", R.ps.map(([, y]) => ({ t: String(y) }))], ["y ÷ x", t.q.map((f) => ({ t: shown ? M.rtText(f) : "?", cls: shown ? (t.ok ? "ok" : "") : "q" })), "q"]]);
+            table([["x", R.ps.map(([x]) => ({ t: String(x) }))], ["y", R.ps.map(([, y]) => ({ t: String(y) }))], ["y ÷ x", t.q.map((f) => ({ t: shown ? M.rtText(f) : "?", cls: shown ? (t.ok ? "ok" : "") : "hid" })), "yx"]]);
             verdict.textContent = shown ? (t.ok ? "Proportional. " : "Not proportional. ") + t.why : "Is y always the same number times x? Decide, then pick.";
             verdict.dataset.tone = shown ? (t.ok ? "green" : "amber") : "";
             bYes.setAttribute("aria-pressed", String(R.pk === "yes")); bNo.setAttribute("aria-pressed", String(R.pk === "no"));

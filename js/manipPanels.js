@@ -458,7 +458,7 @@ function makeLine(k) {
             const row = (lab, cells, cls) => { const r = h("tr", cls); r.appendChild(h("th", null, lab)); cells.forEach((c) => r.appendChild(h("td", null, c))); tbl.appendChild(r); };
             row("x", T.map((r) => String(r.x)));
             row("y", T.map((r) => M.fracText(r.y)));
-            row("y ÷ x", T.map((r) => (r.q ? (L.eq ? M.fracText(r.q) : "?") : "—")), "q");
+            row("y ÷ x", T.map((r) => (r.q ? (L.eq ? M.fracText(r.q) : "?") : "—")), "yx");
         }
         const RR = M.lineRR(L); sRise.refresh(); sRun.refresh(); sB.refresh(); sB.querySelector(".mt-sv").textContent = o.vert ? "none" : L.eq ? M.fracText(o.b) : "?";
         sB.querySelectorAll("button").forEach((b) => { b.disabled = !!o.vert; });

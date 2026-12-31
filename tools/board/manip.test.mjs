@@ -2,6 +2,7 @@
 // transformations, Pythagorean squares, integer counters, and cleaning their saved state.
 // Run: node tools/board/manip.test.mjs
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import * as M from "../../js/manipCore.js";
 import * as G from "../../js/guessCore.js";
 import { toolStart, isTool } from "../../js/pushCore.js";
@@ -610,6 +611,13 @@ t("x tiles on the integer counters", () => {
     M.xtBack(H); M.xtBack(H); M.xtBack(H); assert.deepEqual([H.s, H.z], [1, [0, 0]]);
     const c2 = M.cleanMt({ counters: { m: "expr", fl: 95, z: [9, -2] } }).counters; assert.deepEqual([c2.fl, c2.z], [31, [5, 0]], "flips kept to the six tray tiles");
     assert.equal(M.cleanMt({ counters: { m: "expr", fl: 63 } }).counters.fl, 0, "all six flipped is the next step, not a flip state");
+});
+
+// Dec 31: the y ÷ x row was a tr named q, and the board's own .q (the white question card) painted it white and unreadable.
+t("the panels' tables never use the name of the board's question card", () => {
+    const board = fs.readFileSync(new URL("../../css/board.css", import.meta.url), "utf8"); assert.match(board, /^\.q\{/m, "the board still has a .q card");
+    for (const f of ["manipPanels", "ratioPanel", "cmpPanel"]) { const s = fs.readFileSync(new URL("../../js/" + f + ".js", import.meta.url), "utf8"); assert.doesNotMatch(s, /\)\)?, "q"\]?\)|: "q"|h\("t[rdh]", "q"/, f + " names a table row or cell q"); }
+    const css = fs.readFileSync(new URL("../../css/manip.css", import.meta.url), "utf8"); assert.doesNotMatch(css, /\bt[rdh]\.q\b/); assert.match(css, /tr\.yx td/);
 });
 
 console.log("manip: " + n + " checks passed");
