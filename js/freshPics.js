@@ -73,7 +73,9 @@ const P5 = [
             else if (kind === "one") P = r.shuffle(L1.concat(L2).filter(([x, y]) => !(x === x0 && y === y0) && Math.abs(x) <= 5 && Math.abs(y) <= 5))[0];
             else { const all = []; for (let x = -5; x <= 5; x++) for (let y = -5; y <= 5; y++) if (away(x, y, x0, y0, s1) >= 0.9 && away(x, y, x0, y0, s2) >= 0.9) all.push([x, y]); P = r.shuffle(all)[0]; }
             if (!P) return null;
-            const T = { both: "Yes. It is on both lines.", one: "No. It is on only one of the lines.", none: "No. It is not on either line.", trap: "Yes. It is on one of the lines, so it works." };
+            // Choices must not start with Yes or No: sameAnswer treats any answer that starts with the keyed Yes or No as right
+            // (Question Maker "Try an answer" has no multiple-choice guard). Same wording pattern as AlgI.18.p05.
+            const T = { both: "A solution: it is on both lines.", one: "Not a solution: it is on only one of the lines.", none: "Not a solution: it is not on either line.", trap: "A solution: it is on one of the lines, so it works." };
             const ans = T[kind];
             return { q: "Is the marked point " + pt(...P) + " a solution of the graphed system? " + graphOf([seg(L1), seg(L2)], { pts: [P] }), a: ans,
                 ch: choices(r, ans, [T.trap, ...["both", "one", "none"].filter((k) => k !== kind).map((k) => T[k])]),

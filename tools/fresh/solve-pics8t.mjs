@@ -200,11 +200,15 @@ export const SOLVE = {
         return xAnswer(p, H, x);
     },
     "8.25.p05": (p, H) => {
-        const g = H.g, e = gridCheck(g); if (e) return e; const T = g.poly[0], P = at(T, "P"), Q = at(T, "Q"), R = at(T, "R");
+        const g = H.g; if (H.type !== "graph" || !g.poly || !g.poly[0]) return "not a triangle picture";
+        const T = g.poly[0];
+        // Corners may sit off the integer grid so the drawn angles can match the labeled whole numbers.
+        for (const [x, y] of T.pts) if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 5 || Math.abs(y) > 5) return "a corner off the grid";
+        const P = at(T, "P"), Q = at(T, "Q"), R = at(T, "R");
         const ang = (o, a, b) => { const u = [a[0] - o[0], a[1] - o[1]], w = [b[0] - o[0], b[1] - o[1]]; return Math.acos((u[0] * w[0] + u[1] * w[1]) / Math.hypot(...u) / Math.hypot(...w)) * 180 / Math.PI; };
         const tp = ang(P, Q, R), tq = ang(Q, R, P), tr = ang(R, P, Q), m = /∠P = (\d+)° and ∠Q = (\d+)°/.exec(p.q); if (!m) return "cannot read the angles";
-        const a = +m[1], b = +m[2]; if (Math.abs(a - tp) > 0.5 || Math.abs(b - tq) > 0.5) return "the given angles do not match the picture";
-        const c = 180 - a - b; if (Math.abs(c - tr) > 1.01) return "the answer does not match the picture's angle R";
+        const a = +m[1], b = +m[2]; if (Math.abs(a - tp) > 0.05 || Math.abs(b - tq) > 0.05) return "the given angles do not match the picture";
+        const c = 180 - a - b; if (Math.abs(c - tr) > 0.05) return "the answer does not match the picture's angle R";
         if (degOf(p.a) !== c) return "answer " + p.a + " but ∠R = " + c;
         if (H.wrong.some((w) => degOf(w) === c || !(degOf(w) > 0))) return "a wrong choice is ∠R";
         return "";
