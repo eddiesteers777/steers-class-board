@@ -633,7 +633,7 @@ function mathKeys(get) {
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=36"); manip = import("./manipPanels.js?v=33").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=37"); manip = import("./manipPanels.js?v=34").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
 /** Put tool k in host. The student's copy hides the answer until they guess it (predict, then check). */

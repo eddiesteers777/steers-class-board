@@ -16,7 +16,7 @@ import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "
 import { cleanStickers } from "./stickers.js?v=1";
 import { findBody, findChip, findTitle } from "./findPanel.js?v=17";
 import { isFind, FIND_KEYS } from "./findCore.js?v=2";
-import { mtBody } from "./manipPanels.js?v=33";
+import { mtBody } from "./manipPanels.js?v=34";
 import { isMt, mtChip } from "./manipCore.js?v=32";
 import { LOOK_THEMES, LOOK_BGS, PHOTO_SECTIONS, LOOK_PHOTOS, DAILY_PHOTOS, dailyPhoto, LOOK_PRESETS, themeCols, gradOf } from "./lookData.js?v=1";
 export { MARKS, EFFECTS, FX_AMOUNTS };
