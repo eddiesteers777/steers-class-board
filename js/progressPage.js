@@ -29,8 +29,8 @@ import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a grap
 const fig = (t) => { const s = el("span", "pgFig"); s.append(withFigures(t, mathText)); return s; };
 const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").trim() ? p : (p ? p + " (with a picture)" : "(a picture)"); };
 import { cleanItem as C_clean } from "./assignCore.js?v=53";
-import * as AP from "./acapPrior.js?v=1";
-import * as SC from "./screeners.js?v=1";
+import * as AP from "./acapPrior.js?v=2";
+import * as SC from "./screeners.js?v=2";
 import * as CC from "./cardCore.js?v=3";
 import { climbOf, climbClassView, climbKidView } from "./climbView.js?v=6";   // Dec 22: The Climb's practice by standard, kept apart from scores
 import * as PC from "./pathCore.js?v=2";   // Dec 14: practice paths (the board, teacher only)

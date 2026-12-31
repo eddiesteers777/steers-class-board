@@ -15,7 +15,7 @@ import { buildProgress, BAND_WORD } from "./progress.js?v=7";
 import { lineChart } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=68";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import * as GI from "./gradeImport.js?v=2";
+import * as GI from "./gradeImport.js?v=3";
 import { whyText } from "./fileNames.js?v=1";
 import { icon } from "./icons.js";
 import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";   // Dec 16: the same Sort as Assignments, one choice for both pages
@@ -490,7 +490,7 @@ export async function mountGrades() {
                 if (!sheets.length) IMP.error = "That file has no filled-in sheets.";
                 else { IMP.sheets = sheets; IMP.sheet = sheets.reduce((b, x, i) => (x.rows.length > sheets[b].rows.length ? i : b), 0); }
             } else {
-                const { parseTable } = await import("./classData.js?v=59");
+                const { parseTable } = await import("./classData.js?v=60");
                 IMP.sheets = [{ name: f.name, rows: parseTable(await f.text()) }];
             }
         } catch (e) { IMP.error = "I could not read that file. Save it as CSV and try again."; }

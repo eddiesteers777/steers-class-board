@@ -9,7 +9,7 @@
    BOY and MOY are different tests (different lengths and standards): the change is a rough guide, and the page says so.
    Nothing here changes a readiness mark.
 ========================================== */
-import { NAME_OK, NAME_RULE, nameOk, firstOnly } from "./acapPrior.js?v=1";
+import { NAME_OK, NAME_RULE, nameOk, firstOnly } from "./acapPrior.js?v=2";
 import { placeRows, ownRecord } from "./fileNames.js?v=1";
 
 export const GROUP_WORD = { challenge: "Challenge", repetition: "Repetition", fundamentals: "Fundamentals" };
