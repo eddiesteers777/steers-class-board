@@ -32,4 +32,15 @@ assert.equal(S.periodScreen(doc, "2nd"), null);
 assert.equal(S.kidLine(S.kidScreen(doc, "Ava Q.")), "Magma screener: BOY 30% → MOY 73% (+43 pts) · Repetition group");
 assert.equal(S.kidLine(S.kidScreen(doc, "Cal Q.")), "Magma screener: BOY – → MOY 32% · Fundamentals group · BOY taken in 2nd period");
 assert.equal(S.kidScreen(doc, "Nobody Q."), null);
+// Dec 31: roster first names, and two students with the same first name in different classes
+{
+    const side = { overall: 0.5, tested: 1, std: {} }, RS = { "2nd": ["Tim", "Ava"], "5th": ["Tim", "Ben"] };
+    const f = S.cleanScreeners({ periods: { "2nd": { boy: side, moy: side, kids: [{ nm: "Tim H.", boy: 0.8, moy: 0.9 }, { nm: "Ben", boy: 0.4, moy: 0.5 }, { nm: "Zed Q.", boy: 0.1, moy: 0.1 }] }, "5th": { boy: side, moy: side, kids: [{ nm: "Tim D.", boy: 0.1, moy: 0.2 }] } } }).doc;
+    const at = S.placeScreeners(f, RS);
+    assert.deepEqual(at.asks, []); assert.deepEqual(at.off, ["Zed"]); assert.ok(!JSON.stringify(at.doc).match(/[A-Z]\./));
+    assert.equal(S.kidScreen(at.doc, "Tim", "2nd", RS).moy, 0.9); assert.equal(S.kidScreen(at.doc, "Tim", "5th", RS).moy, 0.2, "each Tim has their own score");
+    assert.equal(S.kidScreen(at.doc, "Ben", "5th", RS).moy, 0.5, "moved from 2nd to 5th"); assert.equal(S.kidScreen(at.doc, "Zed", "2nd", { "2nd": ["Zed"] }), null);
+    const old = { periods: { "2nd": { kids: [{ nm: "Tim", boy: 0.8, moy: 0.9 }] }, "5th": { kids: [{ nm: "Tim", boy: 0.1, moy: 0.2 }] } } };   // saved before today
+    assert.equal(S.kidScreen(old, "Tim", "5th", RS).moy, 0.2, "a saved file reads right without loading it again");
+}
 console.log("screeners: all passed");

@@ -16,6 +16,7 @@ import { lineChart } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=68";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
 import * as GI from "./gradeImport.js?v=2";
+import { whyText } from "./fileNames.js?v=1";
 import { icon } from "./icons.js";
 import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";   // Dec 16: the same Sort as Assignments, one choice for both pages
 import * as O from "./classOrder.js?v=2";   // Dec 16: the class order from the PowerSchool file
@@ -543,7 +544,7 @@ export async function mountGrades() {
         s1.append(okp);
         m.misses.forEach((k) => {
             const row = el("div", "gbImpFix"), ii = el("span", "gbImpI"); ii.innerHTML = icon("alertTriangle");
-            row.append(ii, el("span", "gbImpWho", "“" + R.students[k].name + "” isn't on your " + S.period + " period roster."));
+            row.append(ii, el("span", "gbImpWho", whyText(R.students[k].name, m.why[k], S.period)));
             const sel = el("select", "gbSel"); sel.setAttribute("aria-label", "Roster student for " + R.students[k].name);
             const taken = new Set(m.map.filter((r) => r >= 0));   // a roster line another name already fills is not offered twice
             [["", "Pick the student"], ...roster.map((r, i) => [String(i), r + (taken.has(i) ? " (already matched)" : "")]), ["-1", "Not in this class (leave out)"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; if (v !== "" && +v >= 0 && taken.has(+v)) o.disabled = true; sel.append(o); });
@@ -551,6 +552,10 @@ export async function mountGrades() {
             row.append(sel); s1.append(row);
         });
         if (m.misses.length) s1.append(el("p", "gbHint", "Scores for a name you haven't picked are not brought in."));
+        if (m.first.length) {   // Dec 31: a full name matched to a first name can be checked before anything is brought in
+            const d = el("details", "gbImpFirst"); d.append(el("summary", null, "Check the " + m.first.length + (m.first.length === 1 ? " name" : " names") + " matched by first name"));
+            const ul = el("ul"); m.first.forEach((k) => ul.append(el("li", null, R.students[k].name + " → " + roster[m.map[k]]))); d.append(ul); s1.append(d);
+        }
         s1.append(orderRow(O.fileOrder(m.map, roster), roster));
         card.append(s1);
 

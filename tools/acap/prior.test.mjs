@@ -48,6 +48,22 @@ assert.equal(v.quads.needSupport, 3); assert.equal(v.quads.star, 1);
 assert.deepEqual(v.bubbles.map((k) => k.nm), ["Ava Q.", "Fay Q.", "Cal Q."], "below the cut first, closest first, then above");
 assert.deepEqual(v.unknown, ["Eli Q."]);
 assert.deepEqual(v.consider, ["Ben Q."], "Level 1 + need support, not already placed (Ivy is placed), Level 2 never");
-assert.deepEqual(A.offRoster(doc, { "1st": ["Ava Q.", "Ben Q."], "2nd": ["Cal Q.", "Dee Q.", "Eli Q.", "Fay Q."] }), ["Ivy Q."]);
+// Dec 31: the file's names go to the rosters' first names (js/fileNames.js)
+assert.deepEqual(A.placeDoc(doc, { "1st": ["Ava Q.", "Ben Q."], "2nd": ["Cal Q.", "Dee Q.", "Eli Q.", "Fay Q."] }).off, ["Ivy"], "on no roster");
+{
+    const RS = { "1st": ["Ava", "Ben", "Mary Ann"], "2nd": ["Cal", "Dee"], "5th": ["Cal"] };
+    const f = A.cleanImport({ kids: [{ nm: "Ava Q.", perf: 1 }, { nm: "Ben", perf: 2 }, { nm: "Cal Q.", perf: 3, scale: 559, section: "21" }, { nm: "Mary Ann", perf: 2 }, { nm: "Gus Quincy", perf: 2 }, { nm: "Zed Q.", perf: 4 }, { nm: "José R.", perf: 1 }] }, new Set(Object.values(RS).flat()));
+    assert.deepEqual(f.doc.kids.map((k) => k.nm), ["Ava Q.", "Ben", "Cal Q.", "Mary Ann", "Zed Q.", "José R."], "a first name alone is fine; a full name still isn't");
+    const at = A.placeDoc(f.doc, RS);
+    assert.deepEqual(at.asks, [{ k: 2, could: [{ per: "2nd", nm: "Cal" }, { per: "5th", nm: "Cal" }], label: "Cal Q. (Level 3, score 559, section 21)" }]);
+    assert.ok(!at.doc.kids.some((k) => k.nm === "Cal"), "left out until the teacher picks"); assert.deepEqual(at.off, ["Zed", "José"]);
+    assert.ok(!JSON.stringify(at.doc).match(/[A-Z]\./), "no last initial saved");
+    const done = A.placeDoc(f.doc, RS, { 2: "5th|Cal" }).doc;
+    assert.equal(A.recOf(done, "Cal", "5th", RS).perf, 3); assert.equal(A.recOf(done, "Cal", "2nd", RS), null, "the other Cal never gets this score");
+    assert.equal(A.recOf(done, "Zed", "1st", { "1st": ["Zed"] }), null);
+    // a file saved before today: two students now share a first name, so neither score is shown
+    const old = { kids: [{ nm: "Cal", perf: 3 }, { nm: "Cal", perf: 1 }, { nm: "Ava", perf: 2 }] }, w = A.periodView(old, RS["2nd"], [], "2nd", RS);
+    assert.deepEqual(w.twins, ["Cal"]); assert.deepEqual(w.none, ["Dee"]); assert.deepEqual(w.have, []); assert.equal(A.recOf(old, "Ava", "1st", RS).perf, 2);
+}
 
 console.log("acap prior: all passed");

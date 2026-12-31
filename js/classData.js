@@ -47,17 +47,6 @@ export function looksNumeric(rows, col) {
     return n > 0 && ok / n >= 0.8;
 }
 
-const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z ,]/g, "").replace(/\s+/g, " ").trim();
-/** Match an imported name to a roster line: exact, "Last, First" flipped, or same first + last word. */
-export function rosterIndex(name, roster) {
-    const a = norm(name); if (!a) return -1;
-    const flip = (x) => { const m = /^([^,]+),\s*(.+)$/.exec(x); return m ? m[2] + " " + m[1] : x; };
-    const key = (x) => { const w = flip(norm(x)).replace(/,/g, "").split(" ").filter(Boolean); return w.length ? w[0] + " " + w[w.length - 1] : ""; };
-    const ka = key(name);
-    for (let i = 0; i < roster.length; i++) if (norm(roster[i]) === a || key(roster[i]) === ka) return i;
-    return -1;
-}
-
 const mean = (xs) => xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null;
 
 /** Summaries for a list of imports (each { id, title, date, skill, items[], rows[{s, v[]}] }). cut is 0..1.

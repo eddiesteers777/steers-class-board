@@ -80,6 +80,7 @@
             </div>
             <p class="bhead">Score columns (tick each column that is a score; give a column its own standard when one report covers several)</p>
             <div class="cols2" id="scoreCols"></div>
+            <div id="nameBox" class="fnBox" hidden></div>
             <label class="chk"><input type="checkbox" id="iNumbers"> Save roster numbers instead of names (uses the order on your Rosters page)</label>
             <div class="rowx"><button class="btn go" id="doImport" type="button">Save these results</button><span class="count2" id="iNote"></span></div>
         </div>
@@ -87,8 +88,9 @@
     <script type="module">
         import { mountStudentsShell } from "./js/studentsShell.js?v=23";
         mountStudentsShell("data.html");
-        import { parseTable, toScore, looksNumeric, rosterIndex, summarise, byStandard } from "./js/classData.js?v=59";
+        import { parseTable, toScore, looksNumeric, summarise, byStandard } from "./js/classData.js?v=59";
         import { matchRoster } from "./js/progress.js?v=7";
+        import { matchNames, whyText, savedNames } from "./js/fileNames.js?v=1";
         import { STANDARDS } from "./data/standards.js?v=68";
         import { readXlsx, guessHeaderRow } from "./js/xlsxRead.js?v=57";
         import { mountGameResults } from "./js/gameResults.js?v=58";
@@ -103,10 +105,11 @@
         // so a 60% no longer looks like a 6%. "Needs help below" still sets who is counted and listed.
         const band = (x) => x == null ? "" : (x >= 0.8 ? "ok" : x >= 0.5 ? "mid" : "low");
 
-        let index = [], loaded = new Map(), rosters = {}, period = "1st", table = null, drawGames = null, progress = {};
+        let index = [], loaded = new Map(), rosters = {}, rosIn = false, rosBad = false, period = "1st", table = null, drawGames = null, progress = {};
         // Dec 5 (formatting audit): one name format everywhere, first name + last initial, like the rest of the site.
         // A file brought in with full names ("Avery Turner" or "Turner, Avery") shows "Avery T."; roster numbers show the roster name.
         const nm = (raw) => { let s = String(raw || "").trim(); const m = /^#(\d+)$/.exec(s); if (m) { const r = (rosters[period] || [])[+m[1] - 1]; if (r) s = String(r); }
+            if ((rosters[period] || []).some((r) => String(r) === s)) return s;   // a roster name is shown as the roster has it ("Mary Ann")
             if (/,/.test(s)) { const [last, first] = s.split(",").map((x) => x.trim()); if (first && last) s = first + " " + last; }
             const w = s.split(/\s+/); return w.length >= 2 && !/^[A-Za-z]\.?$/.test(w[w.length - 1]) ? w[0] + " " + w[w.length - 1][0].toUpperCase() + "." : s; };
         // Dec 6 (glitch audit #6): one row per student. Sets saved before the roster went to first name + last initial hold
@@ -222,8 +225,35 @@ S.replaceChildren(); P.replaceChildren();
                 wrap.append(lab, cs); sc.appendChild(wrap);
             });
             if (!$("iDate").value) $("iDate").value = new Date().toLocaleDateString("en-CA");
-            $("iNote").textContent = body.length + " rows read."; map.hidden = false;
+            $("iNote").textContent = body.length + " rows read."; map.hidden = false; picks = {}; drawNames();
         }
+        // ---------- whose scores (Dec 31): only the roster's first names are saved, never the file's full names ----------
+        const ROS_BAD = "Your rosters could not be loaded. Refresh the page and load the file again.";
+        let picks = {};   // { row: roster index | -1 }, the teacher's choices for this file
+        const nameRows = () => (table || []).slice(1).map((r) => (r[+$("iStudent").value] || "").trim());
+        function whose() { const names = nameRows(), roster = (rosters[$("iPeriod").value] || []).map(String), m = matchNames(names, roster, picks, { sameOk: true }); m.misses = m.misses.filter((k) => names[k]); return { names, roster, m }; }
+        function drawNames() {
+            const box = $("nameBox"); box.replaceChildren(); box.hidden = !table || table.length < 2; if (box.hidden) return;
+            const per = $("iPeriod").value, { names, roster, m } = whose(), all = names.filter(Boolean).length;
+            box.append(el("b", null, "Students"));
+            if (!rosIn) { box.append(el("p", "sub", rosBad ? ROS_BAD : "Loading your rosters…")); return; }
+            if (!roster.length) { box.append(el("p", "sub", "There is no roster for " + per + " period yet, so these are saved as first names only. Add the class on the Rosters page first to match them to your students.")); return; }
+            const on = m.map.filter((i, k) => i >= 0 && names[k]).length, out = Object.keys(picks).filter((k) => picks[k] === -1).length;
+            box.append(el("p", "sub", on + " of " + all + " names match your " + per + " period roster." + (out ? " " + out + " left out." : "") + " Only the roster name is saved, not the name in the file."));
+            if (m.first.length) { const d = el("details"), ul = el("ul"); d.append(el("summary", null, "Check the " + m.first.length + (m.first.length === 1 ? " name" : " names") + " matched by first name")); m.first.forEach((k) => ul.append(el("li", null, names[k] + " → " + roster[m.map[k]]))); d.append(ul); box.append(d); }
+            const taken = (k) => new Set(m.map.filter((r, j) => r >= 0 && names[j].toLowerCase() !== names[k].toLowerCase()));   // one student is not offered to two different names
+            m.misses.forEach((k) => {
+                const row = el("label", "fnRow"), sel = el("select"), t = taken(k); row.append(el("span", null, whyText(names[k], m.why[k], per)), sel);
+                [["", "Pick the student"], ...roster.map((r, i) => [String(i), r + (t.has(i) ? " (already matched)" : "")]), ["-1", "Not in this class (leave out)"]].forEach(([v, x]) => { const o = el("option", null, x); o.value = v; o.disabled = v !== "" && t.has(+v); sel.append(o); });
+                sel.onchange = () => { if (sel.value !== "") picks[k] = +sel.value; drawNames(); }; box.append(row);
+            });
+            const foot = el("div", "rowx");
+            if (m.misses.length > 1) { const b = el("button", "bx", "Leave out the other " + m.misses.length); b.type = "button"; b.onclick = () => { m.misses.forEach((k) => { picks[k] = -1; }); drawNames(); }; foot.append(b); }
+            if (Object.keys(picks).length) { const b = el("button", "bx", "Start the picks over"); b.type = "button"; b.onclick = () => { picks = {}; drawNames(); }; foot.append(b); }
+            if (foot.children.length) box.append(foot);
+            if (m.misses.length) box.append(el("p", "sub", "Scores for a name you haven't picked are not saved."));
+        }
+        $("iStudent").onchange = () => { picks = {}; drawNames(); };
         $("paste").oninput = () => { sheets = null; $("sheetBox").hidden = true; $("fileNote").textContent = ""; readTable($("paste").value); };
         $("iHead").onchange = () => useRows(rawRows, true);
         $("iSheet").onchange = () => useRows(sheets[+$("iSheet").value].rows);
@@ -252,15 +282,13 @@ S.replaceChildren(); P.replaceChildren();
             if (!title) return note("Give this set a name first.");
             if (!cols.length) return note("Tick at least one score column.");
             if (kind === "points" && !(max > 0)) return note("Enter the points possible.");
-            let rows = table.slice(1).filter((r) => (r[sIdx] || "").trim()).map((r) => ({ s: r[sIdx].trim(), v: cols.map((c) => toScore(r[c], kind, max)) }));
-            rows = rows.filter((r) => r.v.some((x) => x != null));
-            if (!rows.length) return note("No scores could be read. Check the score columns and what the scores are.");
-            if ($("iNumbers").checked) {
-                const roster = rosters[per] || []; if (!roster.length) return note("No roster is saved for " + per + " period. Add it on the Rosters page, or untick roster numbers.");
-                const miss = rows.filter((r) => rosterIndex(r.s, roster) < 0).map((r) => r.s);
-                if (miss.length) return note("Not on the " + per + " period roster: " + miss.join("; ") + ". Fix the roster or untick roster numbers. Nothing was saved.");
-                rows = rows.map((r) => ({ s: "#" + (rosterIndex(r.s, roster) + 1), v: r.v }));
-            }
+            if (!rosIn) return note(rosBad ? ROS_BAD : "Your rosters are still loading. Try again in a moment.");
+            const { names, roster, m } = whose(), short = roster.length ? null : savedNames(names);
+            const read = table.slice(1).map((r, k) => ({ k, v: cols.map((c) => toScore(r[c], kind, max)) })).filter((r) => names[r.k] && r.v.some((x) => x != null));
+            if (!read.length) return note("No scores could be read. Check the score columns and what the scores are.");
+            if ($("iNumbers").checked && !roster.length) return note("No roster is saved for " + per + " period. Add it on the Rosters page, or untick roster numbers.");
+            const rows = read.filter((r) => !roster.length || m.map[r.k] >= 0).map((r) => ({ s: !roster.length ? short[r.k] : $("iNumbers").checked ? "#" + (m.map[r.k] + 1) : roster[m.map[r.k]], v: r.v })), left = read.length - rows.length;
+            if (!rows.length) return note("None of these names are matched to your " + per + " period roster yet. Check the period and the student column, or pick the students above. Nothing was saved.");
             const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
             const std = $("iStd").value, colStd = Object.fromEntries([...$("scoreCols").querySelectorAll("select.colStd")].map((x) => [+x.dataset.col, x.value]));
             const istd = cols.map((c) => colStd[c] || ""), extra = istd.some(Boolean) ? { istd } : {};
@@ -271,7 +299,7 @@ S.replaceChildren(); P.replaceChildren();
                 index = [...index, { id, title, std, skill: imp.skill, date: imp.date, source: imp.source, period: per, n: rows.length, items: cols.length }];
                 await store.save("data/index", { imports: index, at: Date.now() });
                 loaded.set(id, imp); period = per; status("Saved", "ok");
-                $("paste").value = ""; $("iTitle").value = ""; $("map").hidden = true; $("pickBox").hidden = true; $("fileNote").textContent = ""; sheets = null; table = null; draw(); scrollTo({ top: 0, behavior: "smooth" });
+                $("paste").value = ""; $("iTitle").value = ""; $("map").hidden = true; $("pickBox").hidden = true; $("fileNote").textContent = "Saved " + rows.length + (rows.length === 1 ? " row" : " rows") + " to " + per + " period." + (left ? " " + left + " left out." : ""); sheets = null; table = null; draw(); scrollTo({ top: 0, behavior: "smooth" });
             } catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); }
         };
 
@@ -281,7 +309,7 @@ S.replaceChildren(); P.replaceChildren();
         });
         $("cut").onchange = draw;
         const fillStd = () => { stdOptions($("iStd"), CLS[$("iPeriod").value], $("iStd").value, "None"); $("scoreCols").querySelectorAll("select.colStd").forEach((x) => stdOptions(x, CLS[$("iPeriod").value], x.value, "Same as the set")); };
-        $("iPeriod").onchange = fillStd; fillStd();
+        $("iPeriod").onchange = () => { fillStd(); picks = {}; drawNames(); }; fillStd();
 
         const user = await store.ready();
         if (!user) location.replace("login.html");
@@ -289,7 +317,7 @@ S.replaceChildren(); P.replaceChildren();
             $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
             drawGames = mountGameResults({ store, el, status });
             store.watch("standards/progress", (snap) => { if (snap.pending) return; const d = (snap.exists && snap.data) || {}; progress = d && typeof d === "object" ? d : {}; draw(); }, () => {});
-            store.watch("rosters/all", (snap) => { if (snap.pending) return; rosters = (snap.exists && snap.data && snap.data.periods) || {}; if (index.length) draw(); }, () => {});   // names join on the roster (Dec 6)
+            store.watch("rosters/all", (snap) => { if (snap.pending) return; rosters = (snap.exists && snap.data && snap.data.periods) || {}; if (snap.exists || !snap.fromCache) rosIn = true; if (table) drawNames(); if (index.length) draw(); }, () => { rosBad = !rosIn; if (table) drawNames(); });   // names join on the roster (Dec 6)
             let first = true;
             store.watch("data/index", (snap) => {
                 if (snap.pending || !first) return; first = false;

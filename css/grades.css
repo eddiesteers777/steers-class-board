@@ -178,6 +178,7 @@ html[data-mode="dark"] .gbWhoL span{background:rgba(255,255,255,.07)}
 .gbImpFix{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--k-warn-bg,#FFF6DF);color:var(--k-warn-ink,#5A4200);border-radius:12px;padding:8px 12px;margin:6px 0}
 .gbImpI svg{width:18px;height:18px;display:block}
 .gbImpWho{flex:1;min-width:180px}
+.gbImpFirst{margin:4px 0 8px;font-size:.93rem}.gbImpFirst summary{cursor:pointer;font-weight:600;padding:4px 0}.gbImpFirst ul{margin:2px 0 4px;padding-left:20px;line-height:1.5}
 .gbImpRow{display:grid;grid-template-columns:28px minmax(0,1fr) 180px 140px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--k-bd,#EEF1F6)}
 .gbImpRow:last-child{border-bottom:0}
 .gbImpRow input[type=checkbox]{width:20px;height:20px;accent-color:var(--s-acc2,#10358A)}
