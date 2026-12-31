@@ -20,7 +20,7 @@ import { contentOf, fx } from "./stdContent.js?v=2";
 import { STANDARDS } from "../data/standards.js?v=68";
 import { rich, DAYS } from "./weekSheets.js?v=69";
 import { papersFor } from "./weekPapers.js?v=9";
-import { printPapers } from "./weekPack.js?v=13";
+import { printPapers } from "./weekPack.js?v=14";
 import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=59";
 import { isSchoolDay } from "./schoolCal.js?v=59";
 

@@ -99,8 +99,9 @@ await r.$eval(".rv-paste textarea", (t, v) => { t.value = v; t.dispatchEvent(new
 await r.$eval(".rv-paste .btn.go", (b) => b.click()); await r.waitForTimeout(2500);
 const want = await r.evaluate(async (w) => { const B = await import("/js/stdBank.js?v=6"), bank = await B.loadStdBank();   // the same list Week Review shows (a sub day adds its Worksheet Styles sheet)
     return (await import("/js/weekPapers.js?v=7")).papersFor(w, Object.keys(w.classes)[0], { bank, inClass: B.inClass }).map((x) => x.file); }, week);
+await r.waitForSelector('#paper [data-menu$="|more"]', { state: "attached", timeout: 30000 }); await r.$eval('#paper [data-menu$="|more"]', (b) => b.click());   // Dec 31: under More
 await r.waitForFunction((n) => document.querySelectorAll("#paper .pk-list li").length >= n, want.length, { timeout: 30000 });
-await r.click('.pk-word[data-cid="' + CID + '"]');
+await r.click('.pk-item:has-text("Word files")');
 await r.waitForFunction((n) => window.__dl.length >= n && /Word files downloaded/.test(document.getElementById("status").textContent), want.length, { timeout: 240000 });
 const files = await r.evaluate(async () => Promise.all(window.__dl.map(async (f) => ({ name: f.name, type: f.blob.type, bytes: Array.from(new Uint8Array(await f.blob.arrayBuffer())) }))));
 const names = files.map((f) => f.name);

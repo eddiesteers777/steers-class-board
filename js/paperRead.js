@@ -6,7 +6,7 @@
 ========================================== */
 import * as P from "./paperScan.js?v=2";
 import { AR } from "./vendor/aruco.js?v=1";
-import * as T from "./paperTag.js?v=2";
+import * as T from "./paperTag.js?v=3";
 
 let det = null;
 const detector = () => det || (det = new AR.Detector({ dictionaryName: P.DICT, maxHammingDistance: 2 }));
@@ -51,15 +51,15 @@ function grey(src, max) {
 }
 
 /** Find the four corner markers. Tries a few sizes (a phone photo and a 300 dpi scan need different ones). Returns { byId, k } in the source's pixels. */
-function findMarks(src, fast) {
+function findMarks(src, fast, ids = P.MARK_IDS, enough = (b) => Object.keys(b).length === 4) {
     let best = null;
     for (const side of fast ? [1000, 1400] : [1400, 1000, 1900, 2600]) {
         if (best && side > Math.max(src.width, src.height) * 1.05) break;
         const g = grey(src, side), found = detector().detect(g.img), byId = {};
-        found.forEach((m) => { if (P.MARK_IDS.includes(m.id) && m.hammingDistance <= 2 && !byId[m.id]) byId[m.id] = m.corners.map((p) => ({ x: p.x / g.k, y: p.y / g.k })); });
+        found.forEach((m) => { if (ids.includes(m.id) && m.hammingDistance <= 2 && !byId[m.id]) byId[m.id] = m.corners.map((p) => ({ x: p.x / g.k, y: p.y / g.k })); });
         const n = Object.keys(byId).length;
         if (!best || n > best.n) best = { byId, n };
-        if (n === 4) break;
+        if (enough(byId)) { best = { byId, n }; break; }
     }
     return best || { byId: {}, n: 0 };
 }
@@ -176,25 +176,42 @@ export const WHY = {
 };
 
 /**
- * Read a week paper's code band (js/paperTag.js) on one picture, against the saved runs (work/tags). Returns
- *   { ok: true, run, per, paper, name, spare, img }   (img: the band, straightened, for the teacher to see)
- * or { ok: false, why: "nomarks" (no band: one more page of the paper before, or not a coded paper) | "test" (a paper
- * test's page) | "bent" | "code" (a band that will not read: shown, never guessed) | "unknown" (a code from no saved print) }.
+ * Read a week paper's codes (js/paperTag.js) on one picture, against the saved runs (work/tags): the band at the top of
+ * page 1, and the small code at the foot of every page (Dec 31). Either one is enough. Returns
+ *   { ok: true, run, id, per, paper, name, spare, first, foot, img }   first: this is page 1 (its band is there);
+ *     turn: quarter turns clockwise that stand the page up; foot: the foot code read, so every page of this copy should carry one
+ * or { ok: false, why: "nomarks" (no code: on copies printed before Dec 31, one more page of the paper before) | "test"
+ * (a paper test's page) | "bent" | "code" (a code that will not read: shown, never guessed) | "unknown" (from no saved print) }.
+ * The two codes disagreeing (two sheets in one picture) is "code": never guessed.
  */
 export function readTag(src, runs) {
-    const M = findMarks(src, false), [L, R] = T.BAND.ids;
-    if (M.byId[P.MARK_IDS[2]] && M.byId[P.MARK_IDS[3]]) return { ok: false, why: "test" };
-    if (!M.byId[L] || !M.byId[R]) return { ok: false, why: "nomarks" };
-    const cor = T.bandCorners(), pairs = [];
-    [L, R].forEach((id) => M.byId[id].forEach((d, i) => pairs.push({ s: cor[id][i], d })));
+    const [L, R] = T.BAND.ids, [FL, FR] = T.FOOT.ids, all = P.MARK_IDS.concat(T.FOOT.ids);
+    const both = (b, a, c) => !!(b[a] && b[c]);
+    const M = findMarks(src, false, all, (b) => both(b, FL, FR) || (b[P.MARK_IDS[2]] && b[P.MARK_IDS[3]]));
+    const hasFoot = both(M.byId, FL, FR), hasBand = both(M.byId, L, R);
+    if (!hasFoot && M.byId[P.MARK_IDS[2]] && M.byId[P.MARK_IDS[3]]) return { ok: false, why: "test" };
+    if (!hasFoot && !hasBand) return { ok: false, why: "nomarks" };
+    const g = grey(src, 2600);
+    const band = hasBand ? readStrip(src, g, M.byId, T.BAND.ids, T.bandCorners(), T.bandCells(), T.BAND, runs, true) : null;
+    const foot = hasFoot ? readStrip(src, g, M.byId, T.FOOT.ids, T.footCorners(), T.footCells(), T.FOOT, runs, !hasBand) : null;
+    const good = [band, foot].filter((x) => x && x.ok);
+    if (good.length === 2 && ["run", "per", "ni", "pg"].some((k) => band.id[k] !== foot.id[k])) return { ok: false, why: "code", img: band.img };
+    if (good.length) return Object.assign({}, good[0], { first: hasBand, foot: !!(foot && foot.ok) });
+    return [band, foot].find((x) => x && x.why === "unknown") || band || foot;
+}
+/** One strip between two markers. ids: [left, right]; cor and cells in the code's own inches; B: its size. */
+function readStrip(src, g, byId, ids, cor, cells, B, runs, wantImg) {
+    const pairs = [];
+    ids.forEach((id) => byId[id].forEach((d, i) => pairs.push({ s: cor[id][i], d })));
     const H = P.homography(pairs);
     if (!H || P.fitError(H, pairs) > 0.04) return { ok: false, why: "bent" };
-    const g = grey(src, 2600), sx = g.k, s = (x, y) => { const p = P.apply(H, x, y); return g.at(p.x * sx, p.y * sx); };
-    const img = crop(src, H, -0.05, -0.05, T.BAND.w + 0.05, T.BAND.h + 0.05, 140);
-    const cells = T.bandCells(), tries = [[0, 0], [0, -0.02], [0, 0.02], [-0.03, 0], [0.03, 0], [0, -0.04], [0, 0.04]];
+    const sx = g.k, s = (x, y) => { const p = P.apply(H, x, y); return g.at(p.x * sx, p.y * sx); };
+    const a = P.apply(H, 0, B.h / 2), b = P.apply(H, B.w, B.h / 2), turn = (4 - Math.round(Math.atan2(b.y - a.y, b.x - a.x) / (Math.PI / 2))) % 4;   // quarter turns clockwise that stand the page up
+    const img = wantImg ? crop(src, H, -0.05, -0.05, B.w + 0.05, B.h + 0.05, 140) : null;
+    const tries = [[0, 0], [0, -0.02], [0, 0.02], [-0.03, 0], [0.03, 0], [0, -0.04], [0, 0.04]];
     let seen = null;
     for (const [dx, dy] of tries) {
-        const below = []; for (let x = 0.2; x < T.BAND.w; x += 0.5) below.push(s(x, T.BAND.h + 0.05));   // the paper just under the band
+        const below = []; for (let x = 0.2; x < B.w; x += 0.5) below.push(s(x, B.h + 0.05));   // the paper just under the code
         below.sort((a, b) => a - b);
         const paper = Math.max(60, below[Math.floor(below.length * 0.75)]);
         const darks = cells.map((c) => {
@@ -204,9 +221,28 @@ export function readTag(src, runs) {
         const bits = P.stripBits(darks);
         if (!bits || P.stripMargin(darks) < 0.08) continue;
         const got = T.readBand(bits, runs);
-        if (!got.err) return Object.assign({ ok: true, img }, got);
+        if (!got.err) return Object.assign({ ok: true, img, turn }, got);
         if (got.err === "unknown") seen = got;
     }
     return { ok: false, why: seen ? "unknown" : "code", img };
 }
 
+/**
+ * Is there nothing on this page but its code? (A blank back.) Looks at the page inside its margins and off the foot code,
+ * in small squares: any square with a few plainly darker dots counts as writing, so one faint pencil stroke keeps a page.
+ * turn: readTag's, for a page whose code read (the code is then at a known edge); null for a page with no code.
+ */
+export function isBlank(src, turn = null) {
+    const g = grey(src, 1000), { W, H } = g, d = g.img.data;
+    const lum = (i) => d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+    const T0 = 20, m = Math.round(Math.min(W, H) * 0.05), foot = Math.round(Math.max(W, H) * 0.09), side = (k) => (turn === k ? foot : m);   // the edges hold copier shadows and hole punches, one of them the code
+    const y0 = side(2), y1 = H - side(0), x0 = side(3), x1 = W - side(1);
+    let marked = 0;
+    for (let y = y0; y + T0 <= y1; y += T0) for (let x = x0; x + T0 <= x1; x += T0) {
+        let max = 0; const v = [];
+        for (let j = 0; j < T0; j++) for (let i = 0; i < T0; i++) { const l = lum(((y + j) * W + x + i) * 4); v.push(l); if (l > max) max = l; }
+        let dark = 0; for (const l of v) if (max - l > 26) dark++;
+        if (dark >= 6 && ++marked >= 2) return false;
+    }
+    return true;
+}

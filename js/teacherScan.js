@@ -11,7 +11,7 @@
    once, matched to that name, through the same code as the students' own scans (js/workPage.js).
    Private: teacher/{uid}/work/... only.
 ========================================== */
-import { openCamera, stopCamera, blockedHtml, mountPreview, useHalves, finish, PAGE, SIDE } from "./scanCam.js?v=15";
+import { openCamera, stopCamera, blockedHtml, mountPreview, useHalves, finish, PAGE, SIDE } from "./scanCam.js?v=16";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -23,7 +23,7 @@ const errOf = (e) => (e && e.code) || (e && e.message) || "connection";
  *        addPage(set, who, page) -> pid, removePage(set, pid), todayIso(), fmtDate(iso), status(t, s), open(set) }
  */
 export function mountPhoneScan(ctx) {
-    const S = { sets: [], cam: null, pv: null, last: null, busy: false, from: "" };
+    const S = { sets: [], cam: null, pv: null, last: null, busy: false, from: "", seen: new Set() };   // seen: page 1s filed by their code since the page opened
     const host = ctx.host;
     const card = (...kids) => { host.replaceChildren(...kids); host.scrollIntoView({ block: "start" }); };   // the scan, not the page header, at the top of a phone screen
     // the Monday of last week: papers handed in late, or on Monday for last week, still find their assignment
@@ -43,12 +43,16 @@ export function mountPhoneScan(ctx) {
 
     /* ---------- 1. the names ---------- */
     async function names(loadFirst = true) {
-        stopCam();
+        stopCam(); S.count = 0;
         if (loadFirst) { host.replaceChildren(el("p", "ps-note", "Loading…")); try { await load(); } catch (e) { ctx.status("Could not load (" + errOf(e) + ")", "bad"); } }
         const per = ctx.period(), kids = ctx.roster(per), wrap = el("div", "ps");
         wrap.append(el("h2", "ps-h", "Scan papers with your phone"));
         const tabs = el("div", "ps-chips"); tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Period");
         for (const [k, label] of ctx.periods) { const b = btn("ps-chip", k, () => { ctx.setPeriod(k); S.last = null; names(); }); b.title = label; b.setAttribute("aria-pressed", String(k === per)); tabs.append(b); }
+        if (ctx.anyCodes && ctx.anyCodes()) {   // Dec 31: papers printed as named copies say whose they are
+            const go = btn("btn go ps-big", "Scan papers with codes", () => coded()); go.id = "psCoded";
+            wrap.append(go, el("p", "ps-lead", "Named copies: just hold up one page after another, any student, any order. Each files itself."), el("h3", "ps-sub", "No code on the paper?"));
+        }
         wrap.append(tabs, el("p", "ps-lead", "Tap a name, hold up one paper, and tap which assignment it is. Then flip it over: the back saves by itself. Tap Done for a one-sided paper."));
         if (S.last) wrap.append(undoLine());
         if (!kids.length) wrap.append(el("p", "ps-note err", "There is no class list for " + per + " period. Add it in Students first."));
@@ -106,6 +110,58 @@ export function mountPhoneScan(ctx) {
             onReady: () => { take.disabled = false; }, onAuto: () => go("auto") });
         take.onclick = () => go("button");
     }
+    /* ---------- the camera, for papers with a scan code (Dec 31) ----------
+       Eddie: "make it easy, seamless … only a few clicks". The code on the page names the student and the paper, so a page
+       is one hold-up and no taps: it files, says whose it was, and waits for the page to change. A page whose code will
+       not read (or a spare copy) asks for the name, then goes back to the camera. */
+    async function coded(say = "") {
+        if (S.pv) S.pv.stop(); S.pv = null;
+        const wrap = el("div", "ps"), pvHost = el("div", "ps-pv"), take = btn("btn go ps-big", "Take picture"), note = el("p", "ps-note");
+        take.id = "psSnap"; take.disabled = true; note.setAttribute("role", "status");
+        wrap.append(bar("Papers with codes", S.count ? S.count + (S.count === 1 ? " page filed" : " pages filed") : "Hold up one page", btn("btn ps-change", "Done", () => { S.count = 0; names(); })));
+        if (S.last) wrap.append(undoLine(() => { S.count = Math.max(0, (S.count || 0) - 1); coded(); }));
+        wrap.append(pvHost, take, note); card(wrap); note.textContent = say;
+        if (!S.cam) {
+            note.textContent = "Starting the camera…";
+            try { S.cam = await openCamera(); }
+            catch (e) { note.textContent = ""; const b = el("div"); b.innerHTML = blockedHtml(e); pvHost.replaceChildren(b); return; }
+            if (!host.contains(pvHost)) { stopCam(); return; }
+            note.textContent = "";
+        }
+        const weak = useHalves(S.cam);
+        const go = async (how) => {
+            if (take.disabled && how !== "auto") return;
+            take.disabled = true; note.textContent = "Reading the code…"; note.classList.remove("err");
+            let shot, hit;
+            try { shot = await S.pv.snap(how); S.pv.stop(); hit = await ctx.readCode(shot.out.url); }
+            catch (err) { note.textContent = "The picture did not work (" + (err.name || err) + "). Try again."; note.classList.add("err"); take.disabled = false; S.pv.resume(); return; }
+            const id = hit.ok && hit.first ? [hit.run, hit.per, hit.name, hit.title].join("|") : "";   // the same page 1 shown again is not filed twice
+            if (id && S.seen.has(id)) { coded("Already saved: " + hit.name + ", page 1. Show the next page."); return; }
+            if (hit.ok && hit.name) { if (hit.turn) shot = await finish({ ...shot, spin: ((shot.spin || 0) + hit.turn) % 4 }); return fileCoded(shot, hit, hit.name, note, take); }
+            whose(shot, hit);
+        };
+        S.pv = mountPreview(pvHost, S.cam, { aspect: weak ? SIDE : PAGE, label: weak ? "Paper sideways: top of the page on the left" : "Hold the page here", photoOnly: true,
+            waitChange: S.last ? "Show the next page" : "", awayOk: true, onReady: () => { take.disabled = false; }, onAuto: () => go("auto") });
+        take.onclick = () => go("button");
+    }
+    async function fileCoded(shot, hit, who, note, take) {
+        let set = null;
+        try { set = await ctx.codedSet(hit); } catch (e) { note.textContent = "Could not open the assignment (" + errOf(e) + "). Tap to try again."; note.classList.add("err"); if (take) take.disabled = false; if (S.pv) S.pv.resume(); return false; }
+        if (await save(set, who, shot, note)) { S.count = (S.count || 0) + 1; if (hit.first && hit.name) S.seen.add(S.last.id = [hit.run, hit.per, hit.name, hit.title].join("|")); coded(); return true; }
+        whose(shot, hit, who); return false;   // not saved (Wi-Fi): keep the picture, tap to try again
+    }
+    /** The code didn't give a name: the picture, and the class list to tap. */
+    function whose(shot, hit, was = "") {
+        const why = was ? "Not saved. Check the Wi-Fi, then tap " + was + " again." : hit.ok ? "A spare copy: whose is it?" : hit.why === "unknown" ? "This code is from a print that isn't saved. Whose is it?" : "No code could be read. Whose is it?";
+        const wrap = shotView("Whose paper is this?", shot, hit.ok ? hit.title : "", (s) => whose(s, hit, was), () => coded());
+        wrap.classList.add("ps-pick"); wrap.append(el("h3", "ps-sub", why));
+        const note = el("p", "ps-note"), per = hit.per || ctx.period(), grid = el("div", "ps-names");
+        if (!hit.ok) { const tabs = el("div", "ps-chips"); for (const [k] of ctx.periods) { const b = btn("ps-chip", k, () => { ctx.setPeriod(k); whose(shot, hit); }); b.setAttribute("aria-pressed", String(k === per)); tabs.append(b); } wrap.append(tabs); }
+        for (const k of ctx.roster(per)) grid.append(btn("ps-name", k, async () => { if (S.busy) return; if (hit.ok) return fileCoded(shot, hit, k, note); await load().catch(() => {}); pick(k, shot, "", () => { S.count = (S.count || 0) + 1; coded(); }); }));
+        const skip = btn("btn ps-big", "Skip this page", () => coded()); skip.id = "psSkip";
+        wrap.append(grid, skip, note); card(wrap);
+    }
+
     /** "Saved Ava R.: Warm-up, page 2. Undo". On the camera, after Undo the paper in view is taken as a new paper
      *  (a wrong assignment, or the next paper that was saved as a back), so it asks which assignment it is. */
     function undoLine(after = null) {
@@ -113,7 +169,7 @@ export function mountPhoneScan(ctx) {
         u.append(el("span", null, "Saved " + L.who + ": " + L.set.title + ", page " + L.page + "."));
         const b = btn("btn ps-undo-b", "Undo", async () => {
             b.disabled = true;
-            try { await ctx.removePage(L.set, L.pid); if (S.last === L) S.last = null; ctx.status("Removed", "ok"); if (after) after(); else names(false); }
+            try { await ctx.removePage(L.set, L.pid); S.seen.delete(L.id); if (S.last === L) S.last = null; ctx.status("Removed", "ok"); if (after) after(); else names(false); }
             catch (er) { b.disabled = false; ctx.status("Could not undo (" + errOf(er) + ")", "bad"); }
         });
         b.id = "psUndo"; u.append(b);
@@ -145,8 +201,8 @@ export function mountPhoneScan(ctx) {
     }
 
     /* ---------- 3. which assignment is it? ---------- */
-    function pick(who, shot, mode = "") {
-        const wrap = shotView(who, shot, "Which assignment is this?", (s) => pick(who, s), () => camera(who, mode));
+    function pick(who, shot, mode = "", then = null) {
+        const wrap = shotView(who, shot, "Which assignment is this?", (s) => pick(who, s, mode, then), () => (then ? coded() : camera(who, mode)));
         wrap.classList.add("ps-pick");   // a smaller picture, so the assignments show without scrolling
         const note = el("p", "ps-note"); note.setAttribute("role", "status");
         wrap.append(el("h3", "ps-sub", "Which assignment is this?"));
@@ -154,7 +210,7 @@ export function mountPhoneScan(ctx) {
         const file = async (b, getSet) => {
             if (S.busy) return; list.querySelectorAll("button").forEach((x) => { x.disabled = true; });
             let set = null; try { set = await getSet(); } catch (e) { note.textContent = "Could not start it (" + errOf(e) + ")."; note.classList.add("err"); }
-            if (set && await save(set, who, shot, note)) return camera(who, "back");
+            if (set && await save(set, who, shot, note)) return then ? then() : camera(who, "back");
             list.querySelectorAll("button").forEach((x) => { x.disabled = false; });
         };
         if (!S.sets.length) list.append(el("p", "ps-mute", "No assignments for " + ctx.period() + " period since " + ctx.fmtDate(S.from) + ". Add one below."));
@@ -185,5 +241,6 @@ export function mountPhoneScan(ctx) {
         ok.id = "psSaveBack"; wrap.append(ok, note); card(wrap);
     }
 
-    return { draw: () => names(), stop: () => stopCam() };
+    return { draw: () => names(), stop: () => stopCam(),
+        codes: () => { if (!S.cam && host.querySelector(".ps-names") && !host.querySelector(".ps-shot, #psCoded")) names(false); } };   // the prints loaded after the names were drawn: show the button
 }

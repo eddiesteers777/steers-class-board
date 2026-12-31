@@ -13,9 +13,10 @@ import { mountStudentsShell } from "./studentsShell.js?v=23";
 import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
+import { weekById } from "./planWeeks.js?v=1";
 import * as W from "./workCore.js?v=1";
 import { mountScans } from "./scanCollect.js?v=4";
-import { mountPhoneScan } from "./teacherScan.js?v=4";
+import { mountPhoneScan } from "./teacherScan.js?v=5";
 
 mountStudentsShell("work.html");
 const params = new URLSearchParams(location.search);
@@ -388,16 +389,17 @@ function suggestFromPlan() {
     let u = null; u = store.watch("plans/" + id, (snap) => { if (snap.pending) return; const d = snap.exists ? snap.data : null; planCache.set(id, d); use(d); setTimeout(() => u && u(), 0); }, () => use(null));
 }
 
+const DROPSUB = $("dropSub").textContent;
 async function takeStack(files) {
     files = [...files]; if (!files.length) return;
     const pdfs = files.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name)), pics = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name));
-    $("iGo").disabled = true; stack = null; codes = null; $("codeBox").hidden = true;
+    $("iGo").disabled = true; stack = null; codes = null; $("codeBox").hidden = true; intake("reading");
     const note = (t) => { $("dropSub").textContent = t; };
     try {
         const pages = [];
         for (const f of pdfs) pages.push(...await pdfPages(f, (d, n) => note("Reading " + f.name + ": page " + (d + 1 > n ? n : d + 1) + " of " + n + "…")));
         for (let i = 0; i < pics.length; i++) { note("Reading photo " + (i + 1) + " of " + pics.length + "…"); pages.push(await shrink(pics[i])); }
-        if (!pages.length) { note("That file could not be read. Use the PDF from the copier, or photos (JPEG or PNG)."); return; }
+        if (!pages.length) { note("That file could not be read. Use the PDF from the copier, or photos (JPEG or PNG)."); intake("start"); return; }
         stack = { name: files.map((f) => f.name).join(", "), pages };
         $("dropTitle").textContent = files.length === 1 ? files[0].name : files.length + " files";
         note(pages.length + " pages · " + mb(pages.reduce((s, p) => s + p.bytes, 0)) + " once saved. Drop another file to start over.");
@@ -405,7 +407,7 @@ async function takeStack(files) {
         if (!$("iTitle").value.trim() && $("iTitle").placeholder && !/^Example/.test($("iTitle").placeholder)) $("iTitle").value = $("iTitle").placeholder;
         if (!$("iStd").value.trim() && $("iStd").placeholder && $("iStd").placeholder !== "8.G.5") $("iStd").value = $("iStd").placeholder;
         readCodes(stack);
-    } catch (e) { console.warn(e); note("That file could not be read (" + ((e && e.message) || "error") + "). Try the PDF straight from the copier email."); }
+    } catch (e) { console.warn(e); note("That file could not be read (" + ((e && e.message) || "error") + "). Try the PDF straight from the copier email."); intake("start"); }
     drawIn();
 }
 $("stackFile").onchange = (e) => { const f = [...e.target.files]; e.target.value = ""; takeStack(f); };
@@ -567,13 +569,16 @@ async function fileStack(later) {
             if (k % 10 === 9) await saveSetDoc(set);   // a dropped connection keeps what was saved
         }
         await saveSetDoc(set);
-        saved(); stack = null; $("dropTitle").textContent = "Drop the copier PDF here"; $("dropSub").textContent = "or tap to choose it. Phone photos of papers work too (pick them all at once, in stack order)."; $("iTitle").value = ""; $("iStd").value = "";
-        busy = false; period = match.per; weekKey = fileOf(match.date).key; match = null; lastView = "week";
+        saved(); stack = null; $("dropTitle").textContent = "Drop the copier PDF here"; $("dropSub").textContent = DROPSUB; $("iTitle").value = ""; $("iStd").value = "";
+        busy = false; period = match.per; weekKey = fileOf(match.date).key; match = null; lastView = "week"; intake("start");
         openSet(set.id, set);
         if (later) $("sNote").textContent = "Saved with no names. In Claude, say: sort my " + set.period + " period stack \u201c" + set.title + "\u201d.";
     } catch (e) { fail(e); $("mNote").textContent = "Stopped. What was saved is kept; try again to add the rest."; }
     busy = false; btn.disabled = false;
 }
+$("cDate").onchange = () => { if (codes) { codes.date = $("cDate").value; if (codes.runs) $("iDate").value = codes.date; drawCodes(); } };
+$("cHand").onclick = () => { codes = null; $("codeBox").hidden = true; show("in"); intake("form"); };   // a stray coded sheet in a pile without codes
+$("cKind").onchange = () => { $("iKind").value = $("cKind").value; };
 $("mFile").onclick = () => fileStack(false);
 $("mLater").onclick = () => fileStack(true);
 
@@ -598,16 +603,19 @@ function drawGb() {
     const box = $("cGb"); box.replaceChildren(); if (!codes) return;
     loadGb(); if (!GC) { import("./gradeCore.js?v=12").then((m) => { GC = m; drawCodes(); }); return; }
     const cols = codes.S.gradePlan(codes.S.grid(codes.copies, codeRuns())); if (!cols.length) return;
-    const setup = GC.cleanSetup(GB.setup || {}), date = $("iDate").value || todayIso();
+    const setup = GC.cleanSetup(GB.setup || {}), plan = codes.S.filePlan(codes.copies, codeRuns()).map((p) => Object.assign(p, { date: partDate(p) }));
     const head = el("label", "wk-gbon"), cb = el("input"); cb.type = "checkbox"; cb.checked = gbSend;
     cb.onchange = () => { gbSend = cb.checked; remember("gbsend", gbSend ? "on" : "off"); drawCodes(); };
     head.append(cb, el("b", null, " Also send to the Gradebook"), el("span", null, " · completion: 100 for a paper that came in, M for Missing"));
     box.appendChild(head);
     if (!gbSend) return;
     if (GB.items == null) { box.appendChild(el("p", "wk-help", "Loading the Gradebook…")); return; }
+    // Dec 31: one line says what goes; the table to change it folds under it
+    const sent = cols.filter(gbOn), fold = el("details", "wk-gbfold"); fold.open = !!drawGb.open; fold.ontoggle = () => { drawGb.open = fold.open; };
+    fold.appendChild(el("summary", null, sent.length ? sent.length + (sent.length === 1 ? " column" : " columns") + ": " + sent.map((c) => c.title).join(", ") : "Nothing is ticked to send")); box.appendChild(fold);
     const t = el("table", "wk-ctable wk-gbt"), hr = el("tr"); ["Send", "Column", "Period", "Category", "In the Gradebook"].forEach((h) => hr.appendChild(el("th", null, h))); t.appendChild(hr);
     cols.forEach((c) => {
-        const tr = el("tr"), have = gbFind(GB.items, c, date), sel = el("select");
+        const tr = el("tr"), have = gbFind(GB.items, c, colDate(plan, c)), sel = el("select");
         const on = el("input"); on.type = "checkbox"; on.checked = gbOn(c); on.setAttribute("aria-label", "Send " + c.title + " to the Gradebook");
         on.onchange = () => { gbPick[c.key] = on.checked; drawCodes(); };
         const t0 = el("td"); t0.appendChild(on); tr.appendChild(t0); if (!on.checked) tr.className = "off";
@@ -620,16 +628,18 @@ function drawGb() {
         tr.appendChild(el("td", "n", !on.checked ? (/\b(quiz|test|assessment|exam)\b/i.test(c.title) ? "Not sent: a quiz or test gets its real score" : "Not sent") : (have ? "Adds to its column" : "New column") + " · " + (n.length - m) + " × 100" + (m ? ", " + m + " M" : "")));
         t.appendChild(tr);
     });
-    const sc = el("div", "wk-cscroll"); sc.appendChild(t); box.appendChild(sc);
+    const sc = el("div", "wk-cscroll"); sc.appendChild(t); fold.appendChild(sc);
     const left = codes.S.toPick(codes.copies).length;
-    box.appendChild(el("p", "wk-help", "Scores only go up: a paper that came in earlier stays 100, and anything you typed in the Gradebook (a score, Excused, a note) is left as it is." + (left ? " If a page above is a student's paper, pick it first, or that student counts as Missing." : "")));
+    fold.appendChild(el("p", "wk-help", "Scores only go up: a paper that came in earlier stays 100, and anything you typed in the Gradebook (a score, Excused, a note) is left as it is." + (left ? " If a page above is a student's paper, pick it first, or that student counts as Missing." : "")));
 }
-async function sendGb(cols, date) {
+const colDate = (plan, c) => (plan.find((p) => p.key === c.per + "|" + c.run + "|" + c.pid) || {}).date || todayIso();
+async function sendGb(cols) {
     const once = (path) => new Promise((ok) => { let u = null, d = false; u = store.watch(path, (s) => { if (d || s.pending) return; d = true; ok(s.exists ? s.data : null); setTimeout(() => u && u(), 0); }, () => { if (!d) { d = true; ok(null); } }); });
     const cur = (await once("gb/items")) || {}, items = ((cur.list || []).filter((x) => x && x.id)).slice(), skip = cur.skip || [];
     const setup = GC.cleanSetup((await once("gb/setup")) || {});
     let made = 0, done = 0, missing = 0;
     for (const c of cols) {
+        const date = c.date;
         let it = gbFind(items, c, date);
         if (!it) {
             it = GC.makeItem({ title: c.title, date, cat: gbCat[c.key] || GC.guessCat({ title: c.title }, setup), pts: 100, periods: [c.per], src: { k: "hand" } }, newId());
@@ -641,35 +651,51 @@ async function sendGb(cols, date) {
     if (made) await store.save("gb/items", { list: items, skip: skip.slice(-500), at: Date.now() });
     return { made, cols: cols.length, done, missing };
 }
-const C_LOOK = { hand: "Which paper is this?", lead: "Before the first coded page", code: "The code would not read", unknown: "A code from a print this account has not saved", spare: "Spare copy: whose is it?", test: "A paper test page (file it from the test's page)" };
+const C_LOOK = { nocode: "No code on this page: whose is it?", extra: "More pages than this paper has: whose are these?", hand: "Which paper is this?", lead: "Before the first coded page", code: "The code would not read", unknown: "A code from a print this account has not saved", spare: "Spare copy: whose is it?", test: "A paper test page (file it from the test's page)" };
 function pageCanvas(url) {
     return new Promise((ok, bad) => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; c.getContext("2d", { willReadFrequently: true }).drawImage(i, 0, 0); ok(c); }; i.onerror = bad; i.src = url; });
 }
+let codeMods = null;
+const loadCodes = () => (codeMods ||= Promise.all([import("./paperRead.js?v=5"), import("./stackCodes.js?v=6")]).catch((e) => { codeMods = null; throw e; }));
+/** The Monday of a printed run's week ("week8", "q3w2"), or "" when this school year has no such week. */
+const mondayOfWeek = (wk) => (weekById(wk) || {}).monday || "";
+/** The date one coded paper files under: the date the teacher set, else the day it was printed for. */
+const partDate = (part) => (codes && codes.date) || (codes && codes.runs ? $("iDate").value || todayIso() : codes.S.fileDate({ monday: mondayOfWeek(part.wk || (codes.S.runsIn(codes.copies, TAGS)[0] || {}).wk), day: part.day, today: todayIso(), addDays: W.addDays, isSchoolDay }));
+/** The details form is for a stack with no codes: hidden until the pages have been looked at (Dec 31). */
+function intake(mode) { $("inForm").hidden = mode !== "form"; $("inTips").hidden = mode !== "start"; }
 async function readCodes(st) {
     const box = $("codeBox"), say = (t) => { if (stack !== st) return; box.hidden = false; box.replaceChildren(el("span", null, t)); };
-    let R, S;
-    try { [R, S] = await Promise.all([import("./paperRead.js?v=4"), import("./stackCodes.js?v=5")]); } catch (e) { return; }
+    let R, S; intake("reading");
+    const plain = () => { if (stack !== st) return; box.hidden = true; intake("form"); };
+    try { [R, S] = await loadCodes(); } catch (e) { plain(); return; }
     const reads = [];
     for (let i = 0; i < st.pages.length; i++) {
         if (stack !== st) return;   // a new file was dropped
-        say("Looking for scan codes: page " + (i + 1) + " of " + st.pages.length + "…");
-        let r; try { r = R.readTag(await pageCanvas(st.pages[i].url), TAGS); } catch (e) { r = { ok: false, why: "nomarks" }; }
+        say("Reading the scan codes: page " + (i + 1) + " of " + st.pages.length + "…");
+        let r; try {
+            const c = await pageCanvas(st.pages[i].url); r = R.readTag(c, TAGS);
+            if (!r.first && (r.ok || r.why === "nomarks")) r.blank = R.isBlank(c, r.ok ? r.turn : null);   // a blank back
+            for (let k = 0; r.ok && k < r.turn; k++) st.pages[i] = await rotate(st.pages[i].url, 1);   // the code knows which way is up
+        } catch (e) { r = { ok: false, why: "nomarks" }; }
         delete r.img; reads.push(r);
-        if (i === 7 && !reads.some((x) => x.ok || x.why === "code" || x.why === "unknown")) { box.hidden = true; return; }   // not a coded stack
+        if (i === 7 && !reads.some((x) => x.ok || x.why === "code" || x.why === "unknown")) { plain(); return; }   // not a coded stack
     }
     if (stack !== st) return;
-    if (!S.anyCoded(reads) && !reads.some((x) => x.why === "unknown")) { box.hidden = true; return; }
-    codes = { stack: st, reads, copies: S.group(reads), S };
-    const n = reads.filter((x) => x.ok).length;
-    box.replaceChildren(el("b", null, "Scan codes found on " + n + (n === 1 ? " page." : " pages.")), document.createTextNode(" Anchor Board can sort this stack by student and paper by itself; you check the list. "));
-    if (reads.some((x) => x.why === "unknown") && !n) box.append("These codes are from a print this account has not saved, so they can't be sorted by code.");
-    else { const b = el("button", "btn go", "Sort by the codes"); b.type = "button"; b.onclick = () => { show("code"); drawCodes(); }; box.appendChild(b); }
+    if (!S.anyCoded(reads)) {
+        plain();
+        if (reads.some((x) => x.why === "unknown")) { box.hidden = false; box.replaceChildren(el("b", null, "These codes are from a print that isn't saved here."), document.createTextNode(" Match the names below instead.")); }
+        return;
+    }
+    codes = { stack: st, reads, copies: S.group(reads), S, blanks: S.blanksOf(reads), date: "" };
+    const b = el("button", "btn go", "Back to the sorted pile"); b.type = "button"; b.onclick = () => { show("code"); drawCodes(); };
+    box.replaceChildren(el("span", null, "This pile is sorted by its scan codes and not filed yet."), b);
+    if (view === "in" && !$("inView").hidden) { show("code"); drawCodes(); }   // no extra tap: straight to the table
 }
 /* ---------- step 4 (Dec 11): a stack with no codes, sorted page by page ---------- */
 let hand = null;   // { stack, per, titles: [..], starts: [first pages], namesAt: { first page: name }, picks: { page: paper } }
 $("iHand").onclick = async () => {
     if (!stack) return;
-    const S = await import("./stackCodes.js?v=5"), per = $("iPeriod").value, t = $("iTitle").value.trim();
+    const S = await import("./stackCodes.js?v=6"), per = $("iPeriod").value, t = $("iTitle").value.trim();
     if (!hand || hand.stack !== stack || hand.per !== per) hand = { stack, per, S, titles: t ? [t] : [""], starts: S.everyN(stack.pages.length, +$("iPer").value || 1), namesAt: {}, picks: {} };
     show("sort"); drawSort();
 };
@@ -762,14 +788,18 @@ function drawCodes() {
     if (!codes) return;
     const S = codes.S, cps = codes.copies, runs = S.runsIn(cps, codeRuns()), grids = S.grid(cps, codeRuns()), pick = S.toPick(cps);
     $("cHead").textContent = codes.runs ? "Sorted page by page" : "Sorted by the scan codes";
-    $("cMeta").textContent = [codes.stack.pages.length + " pages", cps.filter((c) => c.name && c.pid && !c.skip).length + " papers sorted", fmtDate($("iDate").value), fileOf($("iDate").value).label].filter(Boolean).join(" · ");
+    const plan = S.filePlan(cps, codeRuns()), when = [...new Set(plan.slice().sort((a, b) => partDate(a).localeCompare(partDate(b))).map((p) => fileOf(partDate(p))).map((f) => f.label + " (" + f.range + ")"))];
+    $("cMeta").textContent = [codes.stack.pages.length + " pages", cps.filter((c) => c.name && c.pid && !c.skip).length + " papers sorted", codes.blanks ? codes.blanks + (codes.blanks === 1 ? " blank side" : " blank sides") + " left out" : "", "files under " + when.join(" and ")].filter(Boolean).join(" · ");
+    $("cDate").value = codes.date || (plan[0] ? partDate(plan[0]) : todayIso()); $("cKind").value = $("iKind").value;
     const fl = $("cFlags"); fl.replaceChildren();
     const miss = grids.reduce((a, g) => a + g.missing, 0);
     if (miss) fl.appendChild(el("span", "pill a", miss + " missing"));
     if (pick.length) fl.appendChild(el("span", "pill a", pick.length + " to pick"));
     const dbl = grids.reduce((a, g) => a + g.rows.reduce((b, r) => b + r.cells.filter((c) => c.n > 1).length, 0), 0);
     if (dbl) fl.appendChild(el("span", "pill a", dbl + " turned in twice"));
-    if (!miss && !pick.length) fl.appendChild(el("span", "pill", "Everything is sorted"));
+    const short = grids.reduce((a, g) => a + g.rows.reduce((b, r) => b + r.cells.filter((c) => c.short).length, 0), 0);
+    if (short) fl.appendChild(el("span", "pill a", short + (short === 1 ? " paper has" : " papers have") + " a page missing"));
+    if (!miss && !pick.length && !short) fl.appendChild(el("span", "pill", "Everything is sorted"));
     const gb = $("cGrids"); gb.replaceChildren();
     grids.forEach((g) => {
         const wrap = el("div", "wk-cgrid");
@@ -779,7 +809,7 @@ function drawCodes() {
         hr.appendChild(el("th", null, "Turned in")); t.appendChild(hr);
         g.rows.forEach((r) => {
             const tr = el("tr"); tr.appendChild(el("th", null, r.name));
-            r.cells.forEach((c) => { const td = el("td", c.n ? (c.n > 1 ? "two" : "ok") : "miss", c.n ? (c.n > 1 ? "✓ ×" + c.n : "✓") : "Missing"); td.title = c.n ? c.pages + (c.pages === 1 ? " page" : " pages") : "No paper in this stack"; tr.appendChild(td); });
+            r.cells.forEach((c) => { const td = el("td", c.n ? (c.n > 1 || c.short ? "two" : "ok") : "miss", c.n ? (c.n > 1 ? "✓ ×" + c.n : c.short ? c.pages + " of " + c.short + " pages" : "✓") : "Missing"); td.title = c.n ? c.pages + (c.pages === 1 ? " page" : " pages") : "No paper in this stack"; tr.appendChild(td); });
             tr.appendChild(el("td", "n", r.cells.filter((c) => c.n).length + " of " + g.papers.length)); t.appendChild(tr);
         });
         sc.appendChild(t); wrap.appendChild(sc);
@@ -821,21 +851,21 @@ function drawCodes() {
         card.appendChild(el("small", null, c.pages.length === 1 ? "Page " + (c.pages[0] + 1) : "Pages " + (c.pages[0] + 1) + "-" + (c.pages[c.pages.length - 1] + 1)));
         box.appendChild(card);
     });
-    const plan = S.filePlan(cps, codeRuns()), unsorted = plan.reduce((a, p) => a + p.pages.filter((x) => !x.s).length, 0);
-    $("cFile").textContent = "File " + plan.filter((p) => p.title !== "Not sorted (scan codes)").length + " assignments" + (gbSend ? " and send grades" : "") + (unsorted ? " (" + unsorted + " pages to Not sorted)" : "");
+    const unsorted = plan.reduce((a, p) => a + p.pages.filter((x) => !x.s).length, 0);
+    $("cFile").textContent = ((n) => "File " + n + (n === 1 ? " assignment" : " assignments"))(plan.filter((p) => p.title !== "Not sorted (scan codes)").length) + (gbSend ? " and send grades" : "") + (unsorted ? " (" + unsorted + " pages to Not sorted)" : "");
     drawGb();
     $("cFile").disabled = !plan.length;
 }
 $("cFile").onclick = async () => {
     if (!codes) return;
-    const S = codes.S, plan = S.filePlan(codes.copies, codeRuns()), date = $("iDate").value || todayIso(), kind = $("iKind").value;
+    const S = codes.S, plan = S.filePlan(codes.copies, codeRuns()).map((p) => Object.assign(p, { date: partDate(p) })), kind = $("iKind").value;
     const cols = gbSend && GC ? S.gradePlan(S.grid(codes.copies, codeRuns())).filter(gbOn) : [];
     const btn = $("cFile"); btn.disabled = true; busy = true; status("Saving…");
     const total = plan.reduce((a, p) => a + p.pages.length, 0); let done = 0, last = null;
     try {
         for (const part of plan) {
-            const same = index.find((m) => m.period === part.per && m.date === date && m.title.toLowerCase() === part.title.toLowerCase() && !m.cleared);
-            const set = same ? (await fullSets([same.id]))[0] : { id: newId(), title: part.title, period: part.per, date, kind, std: "", notes: "", pages: [] };
+            const same = index.find((m) => m.period === part.per && m.date === part.date && m.title.toLowerCase() === part.title.toLowerCase() && !m.cleared);
+            const set = same ? (await fullSets([same.id]))[0] : { id: newId(), title: part.title, period: part.per, date: part.date, kind, std: "", notes: "", pages: [] };
             set.period = part.per; if (!set.pages) set.pages = [];
             for (const x of part.pages) {
                 $("cNote").textContent = "Saving page " + (++done) + " of " + total + "…";
@@ -846,18 +876,21 @@ $("cFile").onclick = async () => {
                 if (done % 10 === 0) await saveSetDoc(set);
             }
             await saveSetDoc(set); last = set;
+            // a paper already filed another way (his phone, an earlier stack) came in: never an M for it
+            const has = new Set(set.pages.filter((p) => !p.gone && p.s).map((p) => p.s));
+            cols.forEach((c) => { if (part.key === c.per + "|" + c.run + "|" + c.pid) Object.keys(c.rows).forEach((n) => { if (has.has(n)) c.rows[n] = 100; }); });
         }
         let gbNote = "";
         if (cols.length) {
             $("cNote").textContent = "Sending to the Gradebook…";
-            try { const g = await sendGb(cols, date); gbNote = " Gradebook: " + g.cols + (g.cols === 1 ? " column" : " columns") + (g.made < g.cols ? " (" + g.made + " new)" : "") + ", " + g.done + " × 100, " + g.missing + " M."; }
+            try { const g = await sendGb(cols.map((c) => Object.assign(c, { date: colDate(plan, c) }))); gbNote = " Gradebook: " + g.cols + (g.cols === 1 ? " column" : " columns") + (g.made < g.cols ? " (" + g.made + " new)" : "") + ", " + g.done + " × 100, " + g.missing + " M."; }
             catch (e) { gbNote = " The papers are filed, but the Gradebook was not changed (" + ((e && e.code) || (e && e.message) || "connection") + "). Sort the stack again to send it."; }
         }
         saved(); busy = false;
         const n = plan.length; codes = null; stack = null; hand = null; $("codeBox").hidden = true;
-        $("dropTitle").textContent = "Drop the copier PDF here"; $("dropSub").textContent = "or tap to choose it. Phone photos of papers work too (pick them all at once, in stack order).";
-        if (last) { period = last.period; weekKey = fileOf(date).key; }
-        $("cNote").textContent = ""; show("week"); status("Filed " + n + (n === 1 ? " assignment" : " assignments") + " from the scan codes." + gbNote, gbNote && / not changed/.test(gbNote) ? "bad" : "ok");
+        $("dropTitle").textContent = "Drop the copier PDF here"; $("dropSub").textContent = DROPSUB;
+        if (last) { period = last.period; weekKey = fileOf(last.date).key; }
+        $("cNote").textContent = ""; intake("start"); show("week"); status("Filed " + n + (n === 1 ? " assignment" : " assignments") + " from the scan codes." + gbNote, gbNote && / not changed/.test(gbNote) ? "bad" : "ok");
     } catch (e) { fail(e); $("cNote").textContent = "Stopped. What was saved is kept."; }
     busy = false; btn.disabled = false;
 };
@@ -1116,6 +1149,16 @@ const phone = mountPhoneScan({
     sets: (per, from) => index.filter((m) => m.period === per && !m.cleared && String(m.date) >= from).sort((a, b) => String(b.date).localeCompare(String(a.date))),
     full: async (ids) => (await fullSets(ids)).filter((d) => d && d.title),
     newSet: scanSet, addPage: phonePage, removePage: phoneRemove,
+    // Dec 31: a paper with a scan code says whose it is and which assignment
+    anyCodes: () => TAGS.length > 0,
+    readCode: async (url) => {
+        const [R, S] = await loadCodes(), r = R.readTag(await pageCanvas(url), TAGS);
+        if (!r.ok) return { ok: false, why: r.why };
+        const c = S.group([Object.assign({}, r, { blank: false })])[0], part = S.filePlan([c], [r.run])[0];
+        return { ok: true, per: r.per, name: r.spare ? "" : r.name, title: part.title, run: r.run.c, turn: r.turn, first: !!r.first,
+            date: S.fileDate({ monday: mondayOfWeek(part.wk), day: part.day, today: todayIso(), addDays: W.addDays, isSchoolDay }) };
+    },
+    codedSet: (hit) => scanSet({ title: hit.title, period: hit.per, date: hit.date, kind: "graded" }),
     open: (set) => { period = set.period; weekKey = fileOf(set.date).key; lastView = "week"; openSet(set.id, set); },
 });
 
@@ -1135,7 +1178,7 @@ else {
     $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     if (demo) await store.save("rosters/all", { periods: { "1st": ["Ava M.", "Ben C.", "Chloe D.", "Diego F.", "Ella G.", "Finn H."], "2nd": ["Gia K.", "Hank L."], "4th": [], "5th": [], "6th": [] } });
     if (params.has("kid")) view = "kid";
-    store.watch("work/tags", (snap) => { if (snap.pending) return; TAGS = (snap.exists && snap.data && Array.isArray(snap.data.runs)) ? snap.data.runs : []; }, () => {});
+    store.watch("work/tags", (snap) => { if (snap.pending) return; const had = TAGS.length; TAGS = (snap.exists && snap.data && Array.isArray(snap.data.runs)) ? snap.data.runs : []; if (!had && TAGS.length && view === "phone") phone.codes(); }, () => {});
     store.watch("rosters/all", (snap) => { if (snap.pending) return; rosters = (snap.exists && snap.data && snap.data.periods) || {}; if (cur) drawSet(); else if (!match) draw(); }, () => {});
     let first = true;
     store.watch("work/index", (snap) => {
