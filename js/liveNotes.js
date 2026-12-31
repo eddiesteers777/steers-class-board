@@ -290,7 +290,7 @@ function handle(id, d, sends) {
             const holder = Object.keys(H.players).find((k) => H.players[k].ni === ni);
             if (!nm || holder) { sendErr(id, nm ? "That name is taken. Pick yours, or ask your teacher to free it." : "Pick your name from the list."); return; }
         } else {
-            nm = V.cleanTyped(d.nm); if (!nm) { sendErr(id, "Type your first name and last initial."); return; }
+            nm = V.cleanTyped(d.nm); if (!nm) { sendErr(id, "Type your first name."); return; }
             const used = new Set(Object.values(H.players).map((x) => x.nm.toLowerCase())); let k = 2; const base = nm;
             while (used.has(nm.toLowerCase())) nm = base + " " + k++;
         }
@@ -1624,7 +1624,7 @@ function setupPanel(p) {
     const row = (label, ctl) => { const l = el("label", "gpchk vrfield"); l.append(el("span", null, label), ctl); return l; };
     const nm = el("select"); [["roster", "Tap their name from my class list"], ["typed", "Type their name"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; nm.append(o); }); nm.value = choice.names; nm.onchange = () => { choice.names = nm.value; panelSig = ""; };
     p.append(row("Students", nm));
-    if (choice.names === "roster") p.append(el("p", "gpnote", "Names show as first name and last initial (" + A.S.period + " period's list on the Rosters page)."));
+    if (choice.names === "roster") p.append(el("p", "gpnote", "Names show the way they are on the Rosters page (" + A.S.period + " period's list)."));
     // Dec 15 (Eddie): full screen for student activities (js/fullGate.js)
     { const l = el("label", "gpchk"), i = el("input"); i.type = "checkbox"; i.checked = choice.fs !== false;
       i.onchange = () => { choice.fs = i.checked; try { localStorage.setItem("anchorboard-notes-fs", i.checked ? "1" : "0"); } catch (e) { /* ok */ } };

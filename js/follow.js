@@ -365,11 +365,11 @@ function nameStep(card, joining) {
         (r.names || []).forEach((n, i) => { const b = btn("pname", n, () => pickName({ ni: i, nm: n })); if (taken.has(i)) { b.disabled = true; b.title = "Already in"; } list.append(b); });
         card.append(list, el("p", "pnote", "Is your name greyed out or missing? Tell your teacher."));
     } else {
-        card.append(el("p", "plead", "Type your first name and last initial."));
-        const f = el("form", "pform"), inp = el("input", "ptext"); inp.maxLength = 20; inp.autocomplete = "off"; inp.placeholder = "Ava R."; inp.setAttribute("aria-label", "Your first name and last initial"); inp.value = ST.typed || (saved && saved.nm) || "";
+        card.append(el("p", "plead", "Type your first name."));
+        const f = el("form", "pform"), inp = el("input", "ptext"); inp.maxLength = 20; inp.autocomplete = "off"; inp.placeholder = "Ava"; inp.setAttribute("aria-label", "Your first name"); inp.value = ST.typed || (saved && saved.nm) || "";
         const go = el("button", "pbtn go", "Join"); go.type = "submit";
-        f.onsubmit = (e) => { e.preventDefault(); const n = V.cleanTyped(inp.value); ST.typed = inp.value; if (!n) { ST.err = "Type your first name and last initial."; draw(true); return; } pickName({ nm: n }); };
-        f.append(inp, go); card.append(f); setTimeout(() => inp.focus(), 0);
+        f.onsubmit = (e) => { e.preventDefault(); const n = V.cleanTyped(inp.value); ST.typed = inp.value; if (!n) { ST.err = "Type your first name."; draw(true); return; } pickName({ nm: n }); };
+        f.append(inp, go); card.append(f, el("p", "pnote", "Share a first name in class? Use the name your teacher gave you.")); setTimeout(() => inp.focus(), 0);
     }
     note(card);
 }

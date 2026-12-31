@@ -204,7 +204,7 @@ function drawSummary() {
 function drawClass() {
     const host = $("view"); host.textContent = "";
     const list = names();
-    if (!list.length) return host.appendChild(noNames("Add your class lists on the Rosters page. First name and last initial is plenty."));
+    if (!list.length) return host.appendChild(noNames("Add your class lists on the Rosters page. First names are plenty."));
     const by = T.dayByKid(evs(), TAGS), present = list.filter((n) => !(by[n] && by[n].abs));
     const noGood = present.filter((n) => !(by[n] && by[n].good));
     // tools row

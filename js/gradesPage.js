@@ -143,7 +143,7 @@ export async function mountGrades() {
         if (S.view === "setup") return setupView(out, st);
         if (S.view === "add") return addView(out, st, cands);
         const roster = rosterOf(S.period);
-        if (!roster.length) { out.append(empty("No roster for " + S.period + " period", "The gradebook lists students from your Rosters page (first name and last initial). Add this period's class list there first.", "Open Rosters", () => { location.href = "rosters.html"; })); return; }
+        if (!roster.length) { out.append(empty("No roster for " + S.period + " period", "The gradebook lists students from your Rosters page (first names). Add this period's class list there first.", "Open Rosters", () => { location.href = "rosters.html"; })); return; }
         if (S.view === "item") { const it = D.items.find((x) => x.id === S.item); if (it) return itemView(out, st, it, roster); S.view = "table"; }
         tableView(out, st, roster, nCand);
     }
@@ -323,7 +323,7 @@ export async function mountGrades() {
             "Scaled columns: the top first-try score in that period becomes 100%, and every score (after corrections) is multiplied by the same number, never above 100%. The raw score shows under it. Turn it off on the column to go back.",
             "Blank means not turned in or not entered yet, and is left out. Missing " + (st.missing === "zero" ? "counts as 0 until a score arrives; the score then replaces it." : "is shown but left out of the grade.") + " Excused is always left out.",
             "A score typed here for a column from Assignments or Class Data replaces that one student's score there, and the cell says \"typed in\".",
-            "Students are your roster lines (first name and last initial). This page is yours only; nothing here goes on the board or to students.",
+            "Students are the names on your Rosters page (first names). This page is yours only; nothing here goes on the board or to students.",
         ].forEach((t) => ul.append(el("li", null, t)));
         d.append(ul); return d;
     }
