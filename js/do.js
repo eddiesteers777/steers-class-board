@@ -665,9 +665,9 @@ function nameCard() {
     return c;
 }
 function typedName() {
-    const f = el("form", "pform"), i = el("input", "ptext"); i.maxLength = 20; i.placeholder = "First name and last initial"; i.setAttribute("aria-label", "Your name");
+    const f = el("form", "pform"), i = el("input", "ptext"); i.maxLength = 20; i.placeholder = "Your first name"; i.setAttribute("aria-label", "Your name");
     const go = btn("pbtn go", "That's me"); go.type = "submit";
-    f.onsubmit = (e) => { e.preventDefault(); const nm = V.cleanTyped(i.value); if (!nm) { ST.err = "Type your first name and last initial."; draw(); return; } pick(-1, nm); };
+    f.onsubmit = (e) => { e.preventDefault(); const nm = V.cleanTyped(i.value); if (!nm) { ST.err = "Type your first name."; draw(); return; } pick(-1, nm); };
     f.append(i, go); setTimeout(() => i.focus(), 0); return f;
 }
 function lastMe() { try { const r = JSON.parse(local.get("me") || "null"); return r && typeof r.per === "string" && typeof r.nm === "string" && r.nm ? r : null; } catch (e) { return null; } }

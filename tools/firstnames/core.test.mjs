@@ -2,6 +2,7 @@
 import * as F from "../../js/firstNames.js";
 import * as PC from "../../js/profileCore.js";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 
 assert.equal(F.firstOf("Ava R."), "Ava"); assert.equal(F.firstOf("JaMauri H."), "JaMauri"); assert.equal(F.firstOf("Ava Ro."), "Ava");
 assert.equal(F.firstOf("Ava"), "Ava"); assert.equal(F.firstOf("Mary Ann"), "Mary Ann"); assert.equal(F.firstOf("Ben S"), "Ben");
@@ -47,3 +48,11 @@ assert.deepEqual(F.renameDoc({ kids: { ava: { xp: 1 }, "ava-r": { xp: 40 } } }, 
 assert.deepEqual(F.leftovers(out.data, plan), []);
 assert.deepEqual(F.leftovers(doc, plan).sort(), ["Ava R", "Ava R.", "Ben S.", "Cy L.", "Layla N.", "Layla S.", "Tim D.", "ava-r", "ben s.", "layla-s"].sort());
 console.log("firstnames core.test: all passed");
+
+// Dec 31: help text and the type-your-name prompts still asked for a last initial. A student who typed "Ava R" no longer matched "Ava", so that game's XP had no profile to go to.
+{
+    const list = ["Ava", "Ben", "Lay"]; assert.equal(PC.matchRoster("ava", list), 0, "what the prompt asks for finds the roster name"); assert.equal(PC.matchRoster("Lay", list), 2, "so does the name the teacher gave");
+    for (const f of ["assign.html", "codes.html", "profiles.html", "js/trackPage.js", "js/gradesPage.js", "js/liveRoom.js", "js/liveNotes.js", "js/arenaLive.js", "js/play.js", "js/follow.js", "js/do.js"]) {
+        const s = fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8").split("\n").filter((l) => !/^\s*(\/\/|\/?\*)/.test(l)).join("\n"); assert.doesNotMatch(s, /["(>. ][Ff]irst name and last initial/, f + " asks for a last initial");
+    }
+}

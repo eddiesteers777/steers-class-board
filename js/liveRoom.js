@@ -443,7 +443,7 @@ function handle(id, d, sends) {
             if (!nm || holder) { sendErr(id, nm ? "That name is taken. Pick yours, or ask your teacher to free it." : "Pick your name from the list."); return; }
             pk = PC.kidKey(nm);
         } else {
-            nm = V.cleanTyped(d.nm); if (!nm) { sendErr(id, "Type your first name and last initial."); return; }
+            nm = V.cleanTyped(d.nm); if (!nm) { sendErr(id, "Type your first name."); return; }
             // A typed name that matches the roster ("ava r", "Ava R") plays as that roster name and profile: no duplicates.
             const names = rosterShort(), at = PC.matchRoster(nm, names);
             if (at >= 0) {
@@ -2485,7 +2485,7 @@ function setupRest(p) {
         gm === "grab" ? el("p", "gpnote", "Island Grab always plays in teams of 3 or 4, mixed by level as students join. In the waiting room you can move anyone.") : null);
     const more = el("details", "gpopts vpmore"), sm = el("summary"); sm.append(el("b", null, "⚙ More options"), el("small", null, moreLine())); more.append(sm);
     if (!SOLO) more.append(sec("Names"), seg([["roster", "Pick from my class list"], ["typed", "Type their name"]], choice.names, (v) => { choice.names = v; }, "vrnames", "Students"));
-    if (!SOLO && choice.names === "roster") more.append(el("p", "gpnote", "Names show as first name and last initial (" + A.S.period + " period's list on the Rosters page)."));
+    if (!SOLO && choice.names === "roster") more.append(el("p", "gpnote", "Names show the way they are on the Rosters page (" + A.S.period + " period's list)."));
     more.append(...[sec("During the game"),
         check("Show names on the board", choice.board, (v) => { choice.board = v; }),
         // Dec 15 (Eddie): full screen for student activities (js/fullGate.js)
@@ -2501,7 +2501,7 @@ function setupRest(p) {
         gm ? null : check("Sabotages", choice.sab, (v) => { choice.sab = v; }, "On: students spend coins to Fog, Jam, Tax or Spy on a classmate with at least as many coins (never someone behind them). Each one costs coins and recharges, a player who was just hit is safe for a minute, and none of them touch anyone's questions or work. You can turn it off during the game."),
         wallable() ? null : check("See their work live as they draw", choice.live, (v) => { choice.live = v; }, "Off: you see each student's work when they answer. On: it updates every few seconds, which uses more of the free daily allowance."),
         sec("After the game"),
-        SOLO ? null : check("Add to student profiles", choice.prof, (v) => { choice.prof = v; }, "On: at Game over each roster student's XP, banked coins and topic locks are added to their profile (Students > Profiles). First name and last initial only, in your private account. Students never write to it."),
+        SOLO ? null : check("Add to student profiles", choice.prof, (v) => { choice.prof = v; }, "On: at Game over each roster student's XP, banked coins and topic locks are added to their profile (Students > Profiles). First names only, in your private account. Students never write to it."),
         !can("results") ? null : SOLO ? check("Save this game's report", choice.save, (v) => { choice.save = v; }, "Off by default. On: the names students typed, their scores and the missed questions are kept in your private account when the game ends. Ask for first names only.") :
         check("Save each student's result to Class Data", choice.save, (v) => { choice.save = v; }, "Off by default. Names, coins and right answers are kept in your private account. Leave off until the district says student data can be stored.")].filter(Boolean));
     p.append(more);

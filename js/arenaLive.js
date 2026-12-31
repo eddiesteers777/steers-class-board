@@ -420,7 +420,7 @@ function join(id, d, out) {
         if (!nm || holder) { sendErr(id, nm ? "That name is taken. Pick yours, or ask your teacher to free it." : "Pick your name from the list."); return null; }
         pk = PC.kidKey(nm);
     } else {
-        nm = V.cleanTyped(d.nm); if (!nm) { sendErr(id, "Type your first name and last initial."); return null; }
+        nm = V.cleanTyped(d.nm); if (!nm) { sendErr(id, "Type your first name."); return null; }
         const names = rosterShort(), at = PC.matchRoster(nm, names);
         if (at >= 0) {
             nm = names[at]; pk = PC.kidKey(nm);

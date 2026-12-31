@@ -909,11 +909,11 @@ function nameStep(card) {
         (r.names || []).forEach((n, i) => { const b = btn("pname", n, () => { const k = meGet(); ST.pick = { ni: i, nm: n }; ST.face = k && k.n === n && Buddy.validLook(k.l) && k.l ? k.l : null; ST.step = "vault"; ST.err = ""; draw(true); }); if (taken.has(i)) { b.disabled = true; b.title = "Already playing"; } list.append(b); });
         card.append(list, el("p", "pnote", "Is your name greyed out or missing? Tell your teacher."));
     } else {
-        card.append(el("p", "plead", "Type your first name and last initial."));
-        const f = el("form", "pform"), inp = el("input", "ptext"); inp.maxLength = 20; inp.autocomplete = "off"; inp.placeholder = "Ava R."; inp.setAttribute("aria-label", "Your first name and last initial"); inp.value = ST.typed || (me && !ST.notMe ? me.n : "");
+        card.append(el("p", "plead", "Type your first name."));
+        const f = el("form", "pform"), inp = el("input", "ptext"); inp.maxLength = 20; inp.autocomplete = "off"; inp.placeholder = "Ava"; inp.setAttribute("aria-label", "Your first name"); inp.value = ST.typed || (me && !ST.notMe ? me.n : "");
         const go = el("button", "pbtn go", "Next"); go.type = "submit";
-        f.onsubmit = (e) => { e.preventDefault(); const n = V.cleanTyped(inp.value); ST.typed = inp.value; if (!n) { ST.err = "Type your first name and last initial."; draw(true); return; } ST.pick = { nm: n }; ST.step = "vault"; ST.err = ""; draw(true); };
-        f.append(inp, go); card.append(f); setTimeout(() => inp.focus(), 0);
+        f.onsubmit = (e) => { e.preventDefault(); const n = V.cleanTyped(inp.value); ST.typed = inp.value; if (!n) { ST.err = "Type your first name."; draw(true); return; } ST.pick = { nm: n }; ST.step = "vault"; ST.err = ""; draw(true); };
+        f.append(inp, go); card.append(f, el("p", "pnote", "Share a first name in class? Use the name your teacher gave you.")); setTimeout(() => inp.focus(), 0);
     }
     note(card);
     if (ST.be === "rt") card.append(btn("pbtn ghost pteachin", "Teacher sign-in", () => { ST.step = "teach"; ST.err = ""; draw(true); }));   // Dec 18
