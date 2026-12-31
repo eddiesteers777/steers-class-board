@@ -280,6 +280,10 @@ body.builder label.field select{max-width:100%;min-width:0}
 .sheet .sh-worked{margin:1pt 0 3pt 14pt;font-size:9.5pt;color:#3B4A66}
 
 /* ---- Named copies with scan codes (Dec 11, js/paperTag.js, js/weekPack.js printTagged). The band's inches are fixed: a scan reads it. ---- */
+/* Dec 31: a flowing sheet in page-sized columns, laid out as it prints, to count its pages (js/weekPack.js pagesOf) */
+.pkProbe .sheet{width:auto;max-width:none;padding:0;box-shadow:none;border:0}
+.pkProbe .newpage{break-before:column!important;border-top:0!important;padding-top:0!important;margin-top:0!important}
+.pk-back{break-before:page;height:1px;overflow:hidden}
 .sheet .tagBand{position:relative;margin:0 0 7pt;flex:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheet .tagBand .ppMk{display:block}
 .sheet .tagBand .tagText{position:absolute;top:0;display:flex;align-items:baseline;gap:4pt 12pt;overflow:hidden;white-space:nowrap;font-size:10.5pt;line-height:1.3}
@@ -289,18 +293,36 @@ body.builder label.field select{max-width:100%;min-width:0}
 .sheet .tagBand .tagLine{display:inline-block;width:1.6in;border-bottom:1px solid #000;margin-left:-8pt}
 .sheet .tagBand .tagLine.short{width:.9in;flex:none}
 .sheet .tagBand .tagSq{position:absolute;background:#000}
-.pk-tag{margin:10px 0 4px;border-top:1px solid var(--c-line,rgba(127,127,127,.25));padding-top:8px}
-.pk-tag summary{cursor:pointer;font-weight:700}
-.pk-tagrow{display:flex;flex-wrap:wrap;gap:8px 14px;margin:6px 0}
-.pk-tagrow label.field{display:grid;gap:3px;font-size:13px}
-.pk-tagpapers{list-style:none;margin:4px 0 6px;padding:0;display:grid;gap:4px;font-size:14px}
-.pk-tagpapers label{display:flex;gap:6px;align-items:center;min-height:32px}
-/* Dec 14: named copies sit beside Print class set; their choices fold away under the buttons */
-.pk-class .pk-tag summary{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;font-size:13px;min-height:32px;color:var(--c-mute);list-style:none}
-.pk-class .pk-tag summary::-webkit-details-marker{display:none}
-.pk-class .pk-tag summary .pk-tagsum{min-width:0}
-.pk-class .pk-tag summary .pk-tagchange{flex:none;font-weight:700;color:var(--s-acc,var(--c-ink));text-decoration:underline;text-underline-offset:2px}
-.pk-class .pk-tag[open] summary .pk-tagchange{font-size:0}
-.pk-class .pk-tag[open] summary .pk-tagchange::after{content:"Done";font-size:13px}
+/* Dec 31: the print card. One amber button; who, which papers and how are drop-downs beside it; the rest is under More. */
+.pk-classes:has(.pk-menu){grid-template-columns:1fr}
+.pk-class{overflow:visible}
+.pk-acts{align-items:center;gap:8px}
+.pk-per{font:inherit;font-weight:600;font-size:.93rem;min-height:44px;padding:0 12px;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface,#fff);color:var(--c-ink)}
+.pk-menu{position:relative}
+.pk-mbtn{gap:8px;font-weight:600}
+.pk-mbtn::after{content:"";width:7px;height:7px;margin-top:-4px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.pk-mbtn[aria-expanded="true"]::after{margin-top:4px;transform:rotate(225deg)}
+.pk-go{margin-left:auto}
+.pk-panel{position:absolute;left:0;top:calc(100% + 8px);z-index:30;width:300px;max-width:calc(100vw - 48px);max-height:min(60vh,460px);overflow:auto;padding:10px;border:1px solid var(--k-line,#D5DCE9);border-radius:16px;background:var(--c-surface,#fff);box-shadow:0 12px 36px rgba(8,27,69,.2)}
+.pk-more .pk-panel{left:auto;right:0}
+.pk-item{display:block;width:100%;min-height:44px;box-sizing:border-box;padding:8px 12px;border:0;border-radius:10px;background:none;color:var(--c-ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.pk-item:hover,.pk-item:focus-visible{background:var(--k-sub,#EEF3FA)}
+.pk-item b{display:block;font-weight:600;font-size:.93rem}
+.pk-item small{display:block;color:var(--c-mute);font-size:.8rem;line-height:1.35}
+.pk-panel .pk-list{margin:6px 4px 0;padding:6px 8px 0;border-top:1px solid var(--k-line,#D5DCE9)}
+.pk-panel .pk-list summary{min-height:36px;display:flex;align-items:center;font-size:.88rem}
+.pk-all{border:0;background:none;padding:4px 8px;min-height:36px;font:inherit;font-size:.86rem;font-weight:700;color:var(--s-acc,var(--c-ink));cursor:pointer}
+.pk-tagpapers{list-style:none;margin:0;padding:0;font-size:.93rem}
+.pk-tagpapers label{display:flex;gap:10px;align-items:center;min-height:40px;padding:0 8px;border-radius:10px;cursor:pointer}
+.pk-tagpapers label:hover{background:var(--k-sub,#EEF3FA)}
+.pk-tagpapers input{width:20px;height:20px;flex:none}
+.pk-opts label.field{display:grid;gap:4px;margin:2px 4px 10px;font-size:.86rem;font-weight:600}
+.pk-opts select{width:100%;min-height:44px;font:inherit}
+.pk-opts .rv-extras{margin:0 4px;font-size:.82rem}
+.pk-done{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--k-ok-bg,#EAF7F0);color:var(--k-ok-ink,#11613A);font-size:.9rem;font-weight:600}
+.pk-done a{color:inherit}
+.pk-whole{margin:4px 0 18px;border-top:1px solid var(--c-line);padding-top:6px}
+.pk-whole>summary{min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--s-acc2,#10358A);cursor:pointer}
+@media (max-width:640px){.pk-acts>*{flex:1 1 calc(50% - 8px)}.pk-acts .pk-mbtn,.pk-per{width:100%;justify-content:space-between}.pk-go{order:-1;flex:1 1 100%!important;justify-content:center;margin:0}.pk-acts{position:relative}.pk-menu{position:static}.pk-acts .pk-panel{left:0;right:0;width:auto;max-width:none}}
 .pk-tagmod{margin-top:4px}
 .pk-tagcap{color:var(--c-bad,#b3261e)}

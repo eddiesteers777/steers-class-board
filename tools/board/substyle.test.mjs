@@ -27,6 +27,7 @@ assert.ok(h.codes.length > 0, "the week's standards come from its papers"); chec
 
 // Week Review: the paper list and the sub plan
 await p.click("text=Paste a week"); await p.fill(".rv-paste textarea", JSON.stringify(week)); await p.click(".rv-paste .btn.go");
+await p.waitForSelector('#paper [data-menu$="|more"]', { state: "attached", timeout: 30000 }); await p.$eval('#paper [data-menu$="|more"]', (b) => b.click());   // Dec 31: file names are under More
 await p.waitForFunction(() => [...document.querySelectorAll("#paper .pk-list li")].some((li) => /Sub Day - /.test(li.textContent)), null, { timeout: 30000 });
 const files = await p.$$eval("#paper .pk-list li", (x) => x.map((y) => y.textContent));
 const sheetF = files.find((f) => /^\d \w+ - Sub Day - /.test(f) && !/TEACHER KEY/.test(f)), keyF = files.find((f) => /TEACHER KEY - Sub Day - /.test(f));

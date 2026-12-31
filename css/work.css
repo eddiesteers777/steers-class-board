@@ -225,7 +225,7 @@
 .sc-two{display:flex;gap:8px;align-items:flex-start;margin:6px 0 10px;font-size:.92rem;color:var(--c-ink)}
 .sc-two input{margin-top:3px}
 /* Scan with my phone (js/teacherScan.js): big targets, one hand, phone first */
-.ps{display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
+.ps{min-height:calc(100dvh - 80px);display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}   /* full height: the camera stays at the top of the screen while pages change */
 .ps-h{font-family:var(--display);font-size:1.5rem;margin:0;color:var(--c-ink)}
 .ps-lead,.ps-mute{color:var(--c-mute);margin:0;font-size:.95rem}
 .ps-sub{margin:6px 0 0;font-size:1.05rem;color:var(--c-ink)}
@@ -286,6 +286,11 @@
 /* ---- a stack sorted by its scan codes (Dec 11, js/stackCodes.js) ---- */
 .wk-codes{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0;padding:12px 14px;border-radius:14px;background:var(--k-ok-bg,#EAF7F0);border:1.5px solid var(--k-ok-line,#9BD3B5);font-size:.92rem}
 .wk-codes .btn{min-height:44px}
+.wk-copts{margin:10px 0}
+.wk-copts>summary,.wk-gbfold>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none;font-weight:600;color:var(--k-link,#1D3A8A)}
+.wk-copts>summary::-webkit-details-marker,.wk-gbfold>summary::-webkit-details-marker{display:none}
+.wk-copts>summary::before,.wk-gbfold>summary::before{content:"";flex:none;width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(-45deg)}
+.wk-copts[open]>summary::before,.wk-gbfold[open]>summary::before{transform:rotate(45deg)}
 .wk-cgrid{margin:0 0 18px}
 .wk-cscroll{overflow-x:auto;max-width:100%;border:1px solid var(--c-line);border-radius:12px}
 .wk-ctable{border-collapse:collapse;width:100%;font-size:.88rem}

@@ -155,3 +155,40 @@ console.log("stack tests passed");
     assert.equal(S.filePlan(cps, [run]).length, 1);
     console.log("modified copy tests passed");
 }
+
+// ---------- Dec 31: the code on every page (made-up names) ----------
+{
+    const R = { c: 9, wk: "week6", per: ["1st"], nm: { "1st": ["Ava R.", "Ben T.", "Cy L."] }, pp: [{ id: "n", label: "Notes", file: "2 Tuesday - Notes", n: 2 }, { id: "q", label: "Quiz", file: "0 Weekly - Quiz", n: 1 }] };
+    const pg = (pid, name, first, x) => Object.assign({ ok: true, run: R, per: "1st", paper: R.pp.find((p) => p.id === pid), name, first, foot: true }, x || {});
+    const look = (cs) => cs.map((c) => (c.name || "?") + "/" + (c.pid || "?") + ":" + c.pages.join(",") + (c.look ? " " + c.look : ""));
+    // any order: a back before its front, two students mixed
+    let c = S.group([pg("n", "Ben T.", false), pg("n", "Ava R.", true), pg("q", "Ben T.", true), pg("n", "Ben T.", true), pg("n", "Ava R.", false)]);
+    assert.deepEqual(look(c), ["Ben T./n:3,0", "Ava R./n:1,4", "Ben T./q:2"]);
+    // a page with no code: asked about, unless it sits between two pages of one copy; a blank side is left out
+    c = S.group([pg("n", "Ava R.", true), no(), pg("n", "Ben T.", true), no(), pg("n", "Ben T.", false), Object.assign(no(), { blank: true })]);
+    assert.deepEqual(look(c), ["Ava R./n:0", "?/?:1 nocode", "Ben T./n:2,3,4"]); assert.equal(S.blanksOf([Object.assign(no(), { blank: true }), no()]), 1);
+    // a short paper says so; the page the teacher gives back completes it, and is not a second copy
+    let g = S.grid(c, [R])[0]; assert.equal(g.rows[0].cells[0].short, 2);
+    const given = c.map((x) => (x.look === "nocode" ? Object.assign({}, x, { name: "Ava R.", per: "1st", run: 9, pid: "n" }) : x));
+    g = S.grid(given, [R])[0]; assert.deepEqual(g.rows[0].cells[0], { n: 1, pages: 2, short: 0 });
+    // "Same paper as the page before" in a shuffled pile: the copy that holds the page before it, not the last copy in the list
+    c = S.group([pg("n", "Ava R.", true), pg("n", "Ben T.", true), pg("n", "Ben T.", false), pg("n", "Ava R.", false), no()]);
+    assert.deepEqual(look(S.joinPrev(c, 2)), ["Ava R./n:0,3,4", "Ben T./n:1,2"]);
+    // two spares, backs first: two copies, never one
+    const sp = (first) => pg("n", "", first, { spare: true });
+    assert.deepEqual(look(S.group([sp(false), sp(true), sp(false), sp(true)])), ["?/n:1,0 spare", "?/n:3,2 spare"]);
+    // an older print (page 1 only): a page 1 that did not read is not left on the student before it…
+    const o = (name) => ({ ok: true, run: old, per: "1st", paper: { id: "sheet", label: "B" }, name, first: true });
+    c = S.group([o("Ava R."), no(), o("Ben T."), no(), no(), no(), o("Cy L."), no(), o("Dee M."), no()]);
+    assert.deepEqual(look(c), ["Ava R./sheet:0,1", "Ben T./sheet:2,3", "?/?:4,5 extra", "Cy L./sheet:6,7", "Dee M./sheet:8,9"]);
+    // …but work written on the back of a one-page paper stays with it
+    const bl = () => Object.assign(no(), { blank: true });
+    c = S.group([o("Ava R."), bl(), o("Ben T."), no(), o("Cy L."), bl(), o("Dee M."), bl()]);
+    assert.deepEqual(look(c), ["Ava R./sheet:0", "Ben T./sheet:2,3", "Cy L./sheet:4", "Dee M./sheet:6"]);
+    // the date: a day's paper on its day, a week's paper today while that week is on, else its last school day
+    const add = (d, k) => new Date(Date.parse(d + "T12:00:00Z") + k * 864e5).toISOString().slice(0, 10), D = (day, today, off = "") => S.fileDate({ monday: "2026-11-30", day, today, addDays: add, isSchoolDay: (d) => d !== off });
+    assert.equal(S.dayOf(R.pp[0]), 1); assert.equal(S.dayOf(R.pp[1]), -1);
+    assert.equal(D(1, "2026-12-09"), "2026-12-01"); assert.equal(D(-1, "2026-12-02"), "2026-12-02"); assert.equal(D(-1, "2026-12-09"), "2026-12-04"); assert.equal(D(-1, "2026-12-09", "2026-12-04"), "2026-12-03");
+    assert.equal(S.fileDate({ monday: "", day: 1, today: "2026-12-09" }), "2026-12-09");
+    console.log("code on every page tests passed");
+}
