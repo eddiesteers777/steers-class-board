@@ -84,28 +84,72 @@ function placeBand(sheet, band) {
     }
     const first = sheet.querySelector(".sh-page") || sheet; first.insertBefore(band, first.firstChild);
 }
+/* ---------- the code on every page (Dec 31) ----------
+   The band is on page 1 only, so each copy also gets a page style of its own with the small code (js/paperTag.js FOOT) in the
+   bottom margin of every page it prints on. The margin was already white, so no paper gets longer or loses work space.
+   Chrome prints it (131 and newer); an older browser leaves it out and the band still works. */
+const XML = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+/** The foot code for one copy as an SVG picture: marker, words over the strip, marker. */
+export function footSvg(T, Pr, run, cp) {
+    const F = T.FOOT, k = 100, u = (v) => +(v * k).toFixed(2), bits = T.bitsOf(run, cp), sq = 0.115;
+    const base = run.sw && run.sw[cp.paper.id] ? (run.pp.find((p) => p.id === run.sw[cp.paper.id]) || cp.paper) : cp.paper;
+    const mk = F.ids.map((id, i) => { const m = Pr.markerSvg(id, F.m); return '<svg x="' + u(i ? F.w - F.m : 0) + '" y="0" width="' + u(F.m) + '" height="' + u(F.m) + '" viewBox="' + m.getAttribute("viewBox") + '" shape-rendering="crispEdges">' + m.innerHTML + "</svg>"; }).join("");
+    const cells = T.footCells().map((c, i) => (bits[i] ? '<rect x="' + u(c.x - sq / 2) + '" y="' + u(c.y - sq / 2) + '" width="' + u(sq) + '" height="' + u(sq) + '"/>' : "")).join("");
+    const words = [cp.name || "Name ______________", cp.per + " period", base.label].join("  ·  ");
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + F.w * 96 + '" height="' + F.h * 96 + '" viewBox="0 0 ' + u(F.w) + " " + u(F.h) + '">' + mk + cells
+        + '<text x="' + u(F.w / 2) + '" y="' + u(F.text - 0.012) + '" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="#222">' + XML(words) + "</text></svg>";
+}
+const MARGIN = { gnotes: 0.65, sguide: 0.6, sdate: 0.4 }, FOOTROOM = 0.6;   // css/builder.css's own @page margins; the foot code needs 0.6 in under the page
+const marginOf = (sh) => { const k = Object.keys(MARGIN).find((c) => sh.classList.contains(c)); return k ? MARGIN[k] : 0.7; };
+/** How many pages a laid-out sheet prints on: its fixed pages, or (a flowing sheet) the page-sized columns it fills. */
+function pagesOf(sh) {
+    const fixed = sh.querySelectorAll(".sh-page").length; if (fixed) return fixed;
+    const m = marginOf(sh), w = (8.5 - 2 * m) * 96, h = (11 - m - Math.max(m, FOOTROOM)) * 96, probe = document.createElement("div");
+    probe.className = "pkProbe"; probe.style.cssText = "width:" + w + "px;height:" + h + "px;column-width:" + w + "px;column-gap:0;column-fill:auto";
+    sh.replaceWith(probe); probe.appendChild(sh);
+    const n = Math.max(1, Math.round(probe.scrollWidth / w));
+    probe.replaceWith(sh); return n;
+}
 /**
- * Print one copy of each paper for every student in the run (and blanks spares per period), each with its own band.
- * papers: the paper objects (with build) in run.pp order. Resolves { pages, spill: [{ label, n, over }] } after the print window closes.
+ * Print one copy of each paper for every student in the run (and blanks spares per period), with their name and the code
+ * on every page. papers: the paper objects (with build) in run.pp order.
+ * opts: { sides: 2 (default) | 1, save(run): called once the pages are counted, before the print window opens }.
+ * Two-sided, a copy with an odd number of pages gets a blank last side (with the code, for work written there), so nobody's paper starts on the back of another's.
+ * Resolves { copies, sheets, spill: [{ label, n, over }] } after the print window closes.
  */
-export async function printTagged(week, papers, run, blanks, title) {
-    const [T, Pr, MS] = await Promise.all([import("./paperTag.js?v=2"), import("./paperPrint.js?v=4"), import("./moreSheets.js?v=71")]);
+export async function printTagged(week, papers, run, blanks, title, opts = {}) {
+    const [T, Pr, MS] = await Promise.all([import("./paperTag.js?v=3"), import("./paperPrint.js?v=4"), import("./moreSheets.js?v=71")]);
     const byId = {}; papers.forEach((p) => { byId[p.id] = p; });
-    const s = stage(); s.textContent = "";
-    T.copiesOf(run, blanks).forEach((cp) => {
+    const two = opts.sides !== 1, s = stage(); s.textContent = "";
+    const css = [];
+    T.copiesOf(run, blanks).forEach((cp, k) => {
         const p = byId[cp.paper.id]; if (!p) return;
         const box = document.createElement("div"); box.className = "pk-paper pk-tagged"; box.dataset.id = p.id;
-        try { const sh = p.build(week); placeBand(sh, tagBand(T, Pr, run, cp)); box.appendChild(sh); }   // the band goes in before layout, so paged sheets fit around it
-        catch (e) { const n = document.createElement("p"); n.textContent = p.file + ": this part of the week could not be read (" + e.message + ")."; box.appendChild(n); }
+        try {
+            const sh = p.build(week); placeBand(sh, tagBand(T, Pr, run, cp)); box.appendChild(sh);   // the band goes in before layout, so paged sheets fit around it
+            const m = marginOf(sh);
+            sh.style.setProperty("page", "tag" + k); box.dataset.page = "tag" + k;
+            css.push("@page tag" + k + "{size:letter;margin:" + m + "in " + m + "in " + Math.max(m, FOOTROOM) + 'in;@bottom-center{content:url("data:image/svg+xml,' + encodeURIComponent(footSvg(T, Pr, run, cp)) + '");vertical-align:top;padding-top:.07in}}');
+        } catch (e) { const n = document.createElement("p"); n.textContent = p.file + ": this part of the week could not be read (" + e.message + ")."; box.appendChild(n); }
         s.appendChild(box);
     });
     await frame(); await frame(); await pause(60); await frame();
-    const spill = [], seen = new Set();
+    const spill = [], count = {};
     s.querySelectorAll(".pk-tagged").forEach((box) => {
-        const sh = box.querySelector(".sheet.paged"); if (!sh || seen.has(box.dataset.id)) return; seen.add(box.dataset.id);
-        MS.pageCheck(sh).forEach((x) => spill.push(Object.assign({ label: (byId[box.dataset.id] || {}).label || box.dataset.id }, x)));
+        const id = box.dataset.id; if (count[id]) return;
+        const sh = box.querySelector(".sheet"); if (!sh) return;
+        count[id] = pagesOf(sh);
+        if (sh.classList.contains("paged")) MS.pageCheck(sh).forEach((x) => spill.push(Object.assign({ label: (byId[id] || {}).label || id }, x)));
     });
-    const pages = s.querySelectorAll(".pk-tagged").length;
+    let sheets = 0;
+    s.querySelectorAll(".pk-tagged").forEach((box) => {
+        const n = count[box.dataset.id] || 1; sheets += two ? Math.ceil(n / 2) : n;
+        if (two && n % 2) { const b = document.createElement("div"); b.className = "pk-back"; b.style.setProperty("page", box.dataset.page || "auto"); b.innerHTML = "&nbsp;"; box.appendChild(b); }
+    });
+    run.pp.forEach((p) => { if (count[p.id]) p.n = count[p.id]; });   // so a stack scanned later can say "page missing"
+    if (opts.save) await opts.save(run);
+    const copies = s.querySelectorAll(".pk-tagged").length;
+    const st = document.createElement("style"); st.id = "packPages"; st.textContent = "@media print{" + css.join("\n") + "}"; document.head.appendChild(st);
     const was = document.title; document.title = title; document.body.dataset.print = "pack";
     await new Promise((ok) => {
         const done = () => { window.removeEventListener("afterprint", done); ok(); };
@@ -113,8 +157,8 @@ export async function printTagged(week, papers, run, blanks, title) {
         window.print();
         setTimeout(done, 1500);
     });
-    document.title = was; delete document.body.dataset.print; s.textContent = "";
-    return { pages, spill };
+    document.title = was; delete document.body.dataset.print; s.textContent = ""; st.remove();
+    return { copies, sheets, spill };
 }
 
 /* ---------- the class's papers as Word files (Nov 28, Download as Word phase 2) ---------- */

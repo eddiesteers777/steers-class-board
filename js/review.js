@@ -19,7 +19,7 @@ import { STANDARDS } from "../data/standards.js?v=68";
 import { allPapers } from "./weekPapers.js?v=9";
 import * as CU from "./catchupCore.js?v=3";
 import { perKey } from "./profileCore.js?v=2";
-import { printPapers, printTagged, saveToDrive, wordFiles } from "./weekPack.js?v=13";
+import { printPapers, printTagged, saveToDrive, wordFiles } from "./weekPack.js?v=14";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
 import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=13";
@@ -32,7 +32,7 @@ const PRINT = qs.get("step") === "print";
 const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=63");
 const $ = (id) => document.getElementById(id);
 document.body.classList.add(PRINT ? "rvs-print" : "rvs-check");
-if (PRINT) { document.title = "Print the Week | Anchor Board"; $("pgTitle").textContent = "Print the Week"; $("pgLead").textContent = "Every paper for the week, class by class, with how many copies. Print it here, send it to Word, or save it to Drive."; }
+if (PRINT) { document.title = "Print the Week | Anchor Board"; $("pgTitle").textContent = "Print the Week"; $("pgLead").textContent = "Each student gets a copy with their name and a scan code on every page. To print at school, pick Save as PDF in the print window, then print that file once."; }
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -319,7 +319,7 @@ async function makeSlides() {
 /* Paper for this week: every student paper and key, in Drive order. Print a class's set in one go, or save it all to Drive as Google Docs. */
 const TEACHER_ONLY = new Set(["subplan"]);   // not a key, but the teacher's copy only
 let SUB_BANK = null, subBankAsked = false;
-let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {}, TAGS = [], MODS = {};
+let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {}, TAGS = null, MODS = {};   // TAGS null: the saved prints have not loaded, so a new one can't be added to them yet
 const TAGMAX = 16;   // js/paperTag.js MAX_PAPERS
 const TAGSEL = {};   // per class: { per, off: {paper id: true}, blanks }
 /* Dec 11 (Eddie: "barcodes for each kid"): one copy of each paper per student, the name printed at the top in a code band
@@ -328,62 +328,80 @@ const TAGSEL = {};   // per class: { per, off: {paper id: true}, blanks }
    the choices (period, spares, papers) fold away under it, and a student marked in the modified group (Catch-up)
    gets the modified notes, quiz, study guide and homework with their name, in place of the regular one. */
 const ALT_OF = (id) => (/^notes\d$/.test(id) ? "mod" + id : { quiz: "mod", sg: "modsg", hw: "modhw" }[id] || "");
+const PREF = (() => { try { return JSON.parse(localStorage.getItem("anchorboard-print") || "{}") || {}; } catch (e) { return {}; } })();   // how he prints, kept on this device
+const keepPref = () => { try { localStorage.setItem("anchorboard-print", JSON.stringify(PREF)); } catch (e) { /* not kept */ } };
+let MENU = "";   // the one open drop-down on the print cards ("8th|papers"), kept open while its boxes are ticked
+/** A small drop-down: a button and the panel it opens. Closes on a tap outside or Escape. */
+function menu(key, label, cls, fill) {
+    const d = el("div", "pk-menu" + (cls ? " " + cls : "")), b = el("button", "btn ghost pk-mbtn", label), open = MENU === key; b.type = "button";
+    b.setAttribute("aria-expanded", String(open)); b.setAttribute("aria-haspopup", "true"); b.dataset.menu = key;
+    b.onclick = () => { MENU = MENU === key ? "" : key; drawPaper(); const n = document.querySelector('#paper [data-menu="' + key + '"]'); if (n) n.focus(); };
+    d.appendChild(b);
+    if (open) { const p = el("div", "pk-panel"); fill(p); d.appendChild(p); }
+    return d;
+}
+document.addEventListener("click", (e) => { if (MENU && e.target.isConnected && !e.target.closest(".pk-menu")) { MENU = ""; drawPaper(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && MENU) { const k = MENU; MENU = ""; drawPaper(); const n = document.querySelector('#paper [data-menu="' + k + '"]'); if (n) n.focus(); } });
 function tagParts(g, set, alts) {
     const pers = (PERIODS || []).filter((p) => p[1] === g.cid).map((p) => p[0]).filter((p) => (ROSTERS[p] || []).some(Boolean));
     if (!set.length || !pers.length) return null;
-    const st = TAGSEL[g.cid] = TAGSEL[g.cid] || { per: pers[0], off: {}, blanks: 0, open: false };
+    const st = TAGSEL[g.cid] = TAGSEL[g.cid] || { per: (PREF.per || {})[g.cid] || pers[0], off: {} };
     if (st.per !== "all" && !pers.includes(st.per)) st.per = pers[0];
+    const blanks = [0, 1, 2, 3, 5].includes(PREF.blanks) ? PREF.blanks : 0, sides = PREF.sides === 1 ? 1 : 2;
     const use = set.filter((p) => !st.off[p.id]), which = st.per === "all" ? pers : [st.per];
     const altFor = alts.map((a) => { const r = set.find((p) => ALT_OF(p.id) === a.id); return r ? Object.assign({}, a, { of: r.id }) : null; }).filter(Boolean);
     const mod = {}; which.forEach((p) => { mod[p] = (ROSTERS[p] || []).filter((n) => n && CU.inMod(MODS[p], n)); });
     const nMod = which.reduce((a, p) => a + mod[p].length, 0), swaps = altFor.filter((a) => use.some((p) => p.id === a.of));
     const papers = use.length + (nMod ? swaps.length : 0), cap = papers > TAGMAX;
-    const kids = which.reduce((a, p) => a + (ROSTERS[p] || []).filter(Boolean).length + st.blanks, 0);
+    const kids = which.reduce((a, p) => a + (ROSTERS[p] || []).filter(Boolean).length + blanks, 0);
     const copies = use.length * kids;   // a modified copy takes the place of a regular one, so the count stays the same
-    const btn = el("button", "btn go", "Print named copies"); btn.type = "button"; btn.disabled = paperBusy || !use.length || !kids || cap;
-    btn.title = "One copy per student, with their name and a scan code at the top";
+    const btn = el("button", "btn go pk-go", copies ? "Print " + copies + (copies === 1 ? " named copy" : " named copies") : "Pick a paper"); btn.type = "button"; btn.disabled = paperBusy || !use.length || !kids || cap || !TAGS;
+    btn.title = "One copy per student, with their name and a scan code on every page";
     btn.onclick = async () => {
-        if (paperBusy) return; paperBusy = true; drawPaper();
+        if (paperBusy) return; paperBusy = true; MENU = ""; drawPaper();
         try {
-            const T = await import("./paperTag.js?v=2");
+            const T = await import("./paperTag.js?v=3");
             const names = {}; which.forEach((p) => { names[p] = ROSTERS[p] || []; });
             const run = T.makeRun({ wk: id, cid: g.cid, papers: use, pers: which, names, runs: TAGS, alts: altFor, mod });
-            TAGS = T.keepTags(TAGS, run);
-            await store.save("work/tags", { runs: TAGS });   // saved before printing: a copy that prints must always read back
             const byId = {}; use.concat(altFor).forEach((p) => { byId[p.id] = p; });
-            const res = await printTagged(week, run.pp.map((p) => byId[p.id]).filter(Boolean), run, st.blanks, (week.label || id) + " - Named copies (" + (LABEL[g.cid] || g.label) + ", " + which.join(", ") + ")");
+            const save = async (r) => { TAGS = T.keepTags(TAGS, r); await store.save("work/tags", { runs: TAGS }); };   // saved before printing: a copy that prints must always read back
+            const res = await printTagged(week, run.pp.map((p) => byId[p.id]).filter(Boolean), run, blanks, (week.label || id) + " - Named copies (" + (LABEL[g.cid] || g.label) + ", " + which.join(", ") + ")", { sides, save });
+            const stamp = {}; run.pp.forEach((p) => { stamp[p.id] = Date.now(); });
+            mergeSave("closeout/" + id, { printed: { [g.cid]: stamp } }, co).catch(() => {});   // named copies tick the close-out list too
+            st.done = res.copies + " copies on " + res.sheets + (res.sheets === 1 ? " sheet" : " sheets") + " of paper went to the print window.";
             if (res.spill.length) status("Printed. Check these papers, part of a page may be cut off: " + res.spill.map((x) => x.label + " page " + x.n).join(", "), "bad");
-            else status(res.pages + " named copies sent to the print window (code " + run.c + ").", "ok");
+            else status(res.copies + " named copies sent to the print window (code " + run.c + ").", "ok");
         } catch (e) { status("Could not get the named copies ready (" + ((e && e.message) || "error") + ")", "bad"); }
         finally { paperBusy = false; drawPaper(); }
     };
-    const det = el("details", "pk-tag"); det.open = !!st.open; det.ontoggle = () => { st.open = det.open; };
-    const sum = el("summary"); sum.append(el("span", "pk-tagsum", "Named copies: " + (st.per === "all" ? "all periods" : st.per + " period") + " · " + use.length + (use.length === 1 ? " paper" : " papers") + " · " + copies + " copies"), el("span", "pk-tagchange", "Change"));
-    det.appendChild(sum);
-    det.appendChild(el("p", "rv-extras", "One copy per student, in roster order, with their name and a scan code at the top. Keys and the sub plan are not included; speed dating prints just the recording sheet. To print at school, pick Save as PDF in the print window, then print that file once."));
-    const row = el("div", "pk-tagrow");
-    const lab = (t, inp) => { const l = el("label", "field"); l.appendChild(el("span", null, t)); l.appendChild(inp); return l; };
-    const ps = el("select"); pers.forEach((p) => { const o = el("option", null, p + " period (" + (ROSTERS[p] || []).filter(Boolean).length + ")"); o.value = p; ps.appendChild(o); });
-    if (pers.length > 1) { const o = el("option", null, "All " + pers.length + " periods"); o.value = "all"; ps.appendChild(o); }
-    ps.value = st.per; ps.onchange = () => { st.per = ps.value; drawPaper(); };
-    const bs = el("select"); [0, 1, 2, 3, 5].forEach((n) => { const o = el("option", null, n ? n + (n === 1 ? " spare" : " spares") + " a period" : "No spares"); o.value = String(n); bs.appendChild(o); });
-    bs.value = String(st.blanks); bs.onchange = () => { st.blanks = +bs.value; drawPaper(); };
-    row.append(lab("Period", ps), lab("Spare copies (name line)", bs)); det.appendChild(row);
-    const ul = el("ul", "pk-tagpapers");
-    set.forEach((p) => {
-        const li = el("li"), l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = !st.off[p.id];
-        c.onchange = () => { if (c.checked) delete st.off[p.id]; else st.off[p.id] = true; drawPaper(); };
-        l.append(c, document.createTextNode(" " + p.label)); li.appendChild(l); ul.appendChild(li);
+    const pick = (label, value, opts, set2) => { const s = el("select"); opts.forEach(([v, t]) => { const o = el("option", null, t); o.value = String(v); s.appendChild(o); }); s.value = String(value); s.onchange = () => { set2(s.value); keepPref(); drawPaper(); }; s.setAttribute("aria-label", label); s.disabled = paperBusy; return s; };
+    const per = pick("Period", st.per, pers.map((p) => [p, p + " period (" + (ROSTERS[p] || []).filter(Boolean).length + ")"]).concat(pers.length > 1 ? [["all", "All " + pers.length + " periods"]] : []),
+        (v) => { st.per = v; PREF.per = Object.assign({}, PREF.per, { [g.cid]: v }); });
+    per.className = "pk-per";
+    const which2 = menu(g.cid + "|papers", use.length === set.length ? "All " + set.length + " papers" : use.length + " of " + set.length + " papers", "pk-papers", (box) => {
+        const all = el("button", "pk-all", use.length === set.length ? "Untick all" : "Tick all"); all.type = "button"; all.onclick = () => { const off = use.length === set.length; st.off = {}; if (off) set.forEach((p) => { st.off[p.id] = true; }); drawPaper(); }; box.appendChild(all);
+        const ul = el("ul", "pk-tagpapers");
+        set.forEach((p) => {
+            const li = el("li"), l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = !st.off[p.id];
+            c.onchange = () => { if (c.checked) delete st.off[p.id]; else st.off[p.id] = true; drawPaper(); };
+            l.append(c, document.createTextNode(" " + p.label)); li.appendChild(l); ul.appendChild(li);
+        });
+        box.appendChild(ul);
     });
-    det.appendChild(ul);
+    const opts = menu(g.cid + "|opts", (sides === 2 ? "Two-sided" : "One-sided") + (blanks ? ", " + blanks + (blanks === 1 ? " spare" : " spares") : ""), "pk-opts", (box) => {
+        const lab = (t, inp) => { const l = el("label", "field"); l.appendChild(el("span", null, t)); l.appendChild(inp); return l; };
+        box.append(lab("Sides", pick("Sides", sides, [[2, "Two-sided"], [1, "One-sided"]], (v) => { PREF.sides = +v; })),
+            lab("Spare copies with a name line", pick("Spare copies", blanks, [0, 1, 2, 3, 5].map((n) => [n, n ? n + " a period" : "None"]), (v) => { PREF.blanks = +v; })),
+            el("p", "rv-extras", "Set the print window to match: " + (sides === 2 ? "both sides, flip on long edge. Each student's paper starts on a new sheet." : "one side.")));
+    });
+    const note = el("p", "pk-copies pk-tagmod");
     if (altFor.length) {
         const names = which.flatMap((p) => mod[p]);
-        det.appendChild(el("p", "pk-copies pk-tagmod", nMod
-            ? "Modified group: " + names.join(", ") + (nMod === 1 ? " gets" : " get") + " the modified version of " + swaps.length + (swaps.length === 1 ? " paper" : " papers") + ", with their name on it."
-            : "No one in " + (st.per === "all" ? "these periods" : st.per + " period") + " is marked for the modified group, so everyone gets the regular papers. Mark students on the Catch-up page."));
+        note.textContent = nMod ? names.join(", ") + (nMod === 1 ? " gets" : " get") + " the modified version of " + swaps.length + (swaps.length === 1 ? " paper" : " papers") + ", with their name on it."
+            : "No one in " + (st.per === "all" ? "these periods" : st.per + " period") + " is marked for the modified group. Mark students on the Catch-up page.";
     }
-    if (cap) det.appendChild(el("p", "pk-copies pk-tagcap", "That is " + papers + " papers; one print can hold " + TAGMAX + ". Untick a few."));
-    return { btn, det };
+    if (cap) { note.textContent = "That is " + papers + " papers; one print can hold " + TAGMAX + ". Untick a few."; note.classList.add("pk-tagcap"); }
+    return { btn, per, papers: which2, opts, note: note.textContent ? note : null, done: st.done || "" };
 }
 function drawPaper() {
     const box = $("paper"); if (!box) return; box.textContent = "";
@@ -398,7 +416,7 @@ function drawPaper() {
     }
     const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href, bank: SUB_BANK && SUB_BANK.items, inClass: SUB_BANK && SUB_BANK.inClass });
     if (!PRINT) box.appendChild(el("h2", "rv-h2", "Paper for this week"));
-    box.appendChild(el("p", "rv-extras", "Everything prints in order: the papers for the whole week first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
+    if (!PRINT) box.appendChild(el("p", "rv-extras", "Each student gets a copy with their name and a scan code on every page. To print at school, pick Save as PDF in the print window and print that file once."));
     const list = el("div", "pk-classes");
     groups.forEach((g) => {
         // Nov 28 audit: one "student papers" job mixed the class set with the modified group's papers and the sub plan, so printing
@@ -407,66 +425,68 @@ function drawPaper() {
         const set = stu.filter((p) => !p.alt && !TEACHER_ONLY.has(p.id)), alts = stu.filter((p) => p.alt), mine = keys.concat(stu.filter((p) => TEACHER_ONLY.has(p.id)));
         card.appendChild(el("h3", null, LABEL[g.cid] || g.label));
         if (!g.papers.length) { card.appendChild(el("p", "rv-extras", "No papers in this class's week yet.")); list.appendChild(card); return; }
-        card.appendChild(el("p", "pk-count", set.length + (set.length === 1 ? " paper" : " papers") + " for the class" + (alts.length ? ", " + alts.length + " for the modified group" : "") + " and " + keys.length + (keys.length === 1 ? " key" : " keys")));
-        // How many copies (Nov 28, Eddie: "are the clicks to print ... seamless"): the print window cannot be told, so the card says it
-        { const pers = (PERIODS || []).filter((p) => p[1] === g.cid).map((p) => [p[0], (ROSTERS[p[0]] || []).filter(Boolean).length]), n = pers.reduce((a, p) => a + p[1], 0);
-          if (n) { const c = el("p", "pk-copies"); c.append(el("b", null, n + " copies"), document.createTextNode(" of the class set (" + pers.map((p) => p[0] + " " + p[1]).join(" · ") + ")" + (alts.length ? ". Modified group: one for each student in it." : ".") + " Keys and the sub plan: one copy.")); card.appendChild(c); } }
-        const det = el("details", "pk-list"); det.appendChild(el("summary", null, "See the files"));
-        const ol = el("ol"); g.papers.forEach((p) => { const li = el("li", p.key ? "pk-key" : "", p.file); if (p.alt) li.appendChild(el("span", "pk-alt", "Alternate Assignments")); ol.appendChild(li); }); det.appendChild(ol); card.appendChild(det);
-        const acts = el("div", "rv-acts");
-        const one = (label, set, kind, cls2) => {
-            const b = el("button", cls2, label); b.type = "button"; b.disabled = !set.length || paperBusy;
-            b.onclick = async () => {
-                if (paperBusy) return; paperBusy = true; drawPaper();
-                try {
-                    await printPapers(week, set, (week.label || id) + " - " + kind + " (" + (LABEL[g.cid] || g.label) + ")");
-                    const stamp = {}; set.forEach((p) => { stamp[p.id] = Date.now(); });
-                    mergeSave("closeout/" + id, { printed: { [g.cid]: stamp } }, co).catch(() => {});   // ticks the printed papers on the close-out list
-                } catch (e) { status("Could not get the papers ready (" + ((e && e.message) || "error") + ")", "bad"); }
-                finally { paperBusy = false; drawPaper(); }
-            };
-            acts.appendChild(b);
+        const pers = (PERIODS || []).filter((p) => p[1] === g.cid).map((p) => [p[0], (ROSTERS[p[0]] || []).filter(Boolean).length]), kids = pers.reduce((a, p) => a + p[1], 0);
+        /* Dec 31 (Eddie: "only a few clicks", "if there's a lot of buttons, make sure they are turned into drop down"): one
+           amber button prints a named copy for each student; who, which papers and how sit beside it as three drop-downs;
+           everything else is under More. */
+        const one = (set, kind) => async () => {
+            if (paperBusy || !set.length) return; paperBusy = true; MENU = ""; drawPaper();
+            try {
+                await printPapers(week, set, (week.label || id) + " - " + kind + " (" + (LABEL[g.cid] || g.label) + ")");
+                const stamp = {}; set.forEach((p) => { stamp[p.id] = Date.now(); });
+                mergeSave("closeout/" + id, { printed: { [g.cid]: stamp } }, co).catch(() => {});   // ticks the printed papers on the close-out list
+            } catch (e) { status("Could not get the papers ready (" + ((e && e.message) || "error") + ")", "bad"); }
+            finally { paperBusy = false; drawPaper(); }
         };
-        one("Print class set", set, "Class set", "btn go");
-        const tag = tagParts(g, set, alts);
-        if (tag) acts.appendChild(tag.btn);
-        if (alts.length) one("Print modified group", alts, "Modified group", "btn");
-        one(mine.length > keys.length ? "Print keys and sub plan" : "Print keys", mine, "Teacher copies", "btn");
-        {   // Download as Word: Nov 30 (Eddie: "download each individual document separately"), one .docx per paper and key, not a .zip
-            const b = el("button", "btn ghost pk-word", "Word files"); b.type = "button"; b.disabled = !g.papers.length || paperBusy;
-            b.title = "Download every paper and key for this class as its own Word file (.docx), to edit";
-            b.onclick = async () => {
-                if (paperBusy) return; paperBusy = true; drawPaper();
-                const btn = () => document.querySelector('#paper .pk-word[data-cid="' + g.cid + '"]');
-                try {
-                    const res = await wordFiles(week, g.papers, (n, t) => { const x = btn(); if (x) x.textContent = "Making Word files " + n + " of " + t + "…"; });
-                    const W = await import("./wordDoc.js?v=5");
-                    let n = 0;
-                    for (const f of res.files) {   // one at a time, with a short gap, so the browser keeps every one
-                        W.saveFile(f.blob, f.name); n++;
-                        const x = btn(); if (x) x.textContent = "Downloading " + n + " of " + res.files.length + "…";
-                        await new Promise((ok) => setTimeout(ok, 700));
-                    }
-                    const ask = " If Chrome asks to allow this site to download multiple files, tap Allow.";
-                    status(res.failed.length ? n + " Word files downloaded; these could not be made: " + res.failed.join(", ") : n + " Word files downloaded, one per paper." + ask, res.failed.length ? "bad" : "ok");
-                } catch (e) { status("Could not make the Word files (" + ((e && e.message) || "error") + ")", "bad"); }
-                finally { paperBusy = false; drawPaper(); }
-            };
-            b.dataset.cid = g.cid; acts.appendChild(b);
+        const word = async () => {   // Download as Word: Nov 30 (Eddie: "download each individual document separately"), one .docx per paper and key, not a .zip
+            if (paperBusy) return; paperBusy = true; MENU = ""; drawPaper();
+            const say = (t) => status(t, "wait");
+            try {
+                const res = await wordFiles(week, g.papers, (n, t) => say("Making Word files " + n + " of " + t + "…"));
+                const W = await import("./wordDoc.js?v=5");
+                let n = 0;
+                for (const f of res.files) {   // one at a time, with a short gap, so the browser keeps every one
+                    W.saveFile(f.blob, f.name); n++;
+                    say("Downloading " + n + " of " + res.files.length + "…");
+                    await new Promise((ok) => setTimeout(ok, 700));
+                }
+                const ask = " If Chrome asks to allow this site to download multiple files, tap Allow.";
+                status(res.failed.length ? n + " Word files downloaded; these could not be made: " + res.failed.join(", ") : n + " Word files downloaded, one per paper." + ask, res.failed.length ? "bad" : "ok");
+            } catch (e) { status("Could not make the Word files (" + ((e && e.message) || "error") + ")", "bad"); }
+            finally { paperBusy = false; drawPaper(); }
+        };
+        const tag = tagParts(g, set, alts), acts = el("div", "rv-acts pk-acts");
+        const more = menu(g.cid + "|more", "More", "pk-more", (p) => {
+            const item = (label, note, fn, href) => { const b = el(href ? "a" : "button", "pk-item"); b.append(el("b", null, label), el("small", null, note)); if (href) { b.href = href; if (/^https/.test(href)) { b.target = "_blank"; b.rel = "noopener"; } } else { b.type = "button"; b.onclick = fn; b.disabled = paperBusy; } p.appendChild(b); };
+            if (tag) item("Class set, no names", (kids ? "Print " + kids + " copies (" + pers.map((x) => x[0] + " " + x[1]).join(", ") + ")" : "One of each paper") + ". No scan codes", one(set, "Class set"));
+            if (mine.length) item(mine.length > keys.length ? "Keys and sub plan" : "Keys", "One copy, for you", one(mine, "Teacher copies"));
+            if (alts.length) item("Modified group, no names", alts.length + (alts.length === 1 ? " paper" : " papers"), one(alts, "Modified group"));
+            item("Word files", "Every paper and key to edit", word);
+            item("Change a paper", "Opens the Week Builder", null, "builder.html?week=" + id + (demo ? "&demo" : ""));
+            if (paperLinks[g.cid]) item("Open in Drive", "The papers saved for this week", null, "https://drive.google.com/drive/folders/" + encodeURIComponent(paperLinks[g.cid]));
+            const det = el("details", "pk-list"); det.appendChild(el("summary", null, "File names (" + g.papers.length + ")"));
+            const ol = el("ol"); g.papers.forEach((x) => { const li = el("li", x.key ? "pk-key" : "", x.file); if (x.alt) li.appendChild(el("span", "pk-alt", "Alternate Assignments")); ol.appendChild(li); }); det.appendChild(ol); p.appendChild(det);
+        });
+        if (tag) acts.append(tag.per, tag.papers, tag.opts, tag.btn, more);
+        else {
+            const b = el("button", "btn go pk-go", "Print class set"); b.type = "button"; b.disabled = !set.length || paperBusy; b.onclick = one(set, "Class set"); acts.append(b, more);
+            card.appendChild(el("p", "pk-copies", "Add this class on the Rosters page to print a named copy for each student."));
         }
-        if (paperLinks[g.cid]) { const a = el("a", "btn ghost", "Open in Drive"); a.href = "https://drive.google.com/drive/folders/" + encodeURIComponent(paperLinks[g.cid]); a.target = "_blank"; a.rel = "noopener"; a.style.textDecoration = "none"; acts.appendChild(a); }
-        card.appendChild(acts); if (tag) card.appendChild(tag.det); list.appendChild(card);
+        card.appendChild(acts); if (tag && tag.note) card.appendChild(tag.note);
+        if (tag && tag.done) { const p = el("p", "pk-done"); p.append(el("span", null, tag.done + " When they're turned in, scan the whole pile, any order. "), Object.assign(el("a", null, "Bring in a stack"), { href: "work.html?" + (demo ? "demo&" : "") + "view=in" })); card.appendChild(p); }
+        list.appendChild(card);
     });
     box.appendChild(list);
-    { const row = el("div", "rv-acts rv-builder"), pr = el("a", "btn ghost", "Change one paper in the Week Builder"); pr.href = "builder.html?week=" + id + (demo ? "&demo" : ""); pr.style.textDecoration = "none"; row.appendChild(pr); box.appendChild(row); }   // Dec 1: moved here from Check
+    const fold = el("details", "pk-whole"); fold.open = !!drawPaper.whole; fold.ontoggle = () => { drawPaper.whole = fold.open; };
+    fold.appendChild(el("summary", null, "Save or email the whole week")); box.appendChild(fold);
     const drive = el("div", "pk-drive");
     const sv = el("button", "btn", "Save the whole week to Google Drive"); sv.type = "button"; sv.disabled = paperBusy || demo || !groups.some((g) => g.papers.length);
     if (demo) sv.title = "Not in test mode";
     sv.onclick = () => saveWeekToDrive(groups);
     drive.appendChild(sv);
     drive.appendChild(el("p", "rv-extras pk-note", paperNote || "Makes a Google Doc for each paper in Anchor Board > Lessons > class > nine weeks > week, so you can open, change or share them. A paper already saved there is left as it is, so saving again only adds what is missing. Fractions stay stacked, made from the same Word files as the Word buttons."));
-    box.appendChild(drive);
-    drawMail(box, groups);
+    fold.appendChild(drive);
+    drawMail(fold, groups);
     if (!demo) { Drive.prepare(); Gmail.prepare(); }
 }
 /* Email the whole week (Nov 30, Eddie: "a send to email button for all of the files each week"). Every paper and key,
@@ -809,7 +829,7 @@ else {
     if (store.rooms && uid && store.rooms.watchAll) store.rooms.watchAll("teacher/" + uid + "/bank", (docs) => { bank = docs.flatMap((d) => (d.data && d.data.items) || []); if (week && !dirty) drawChecks(); }, () => {});
     store.watch("rosters/all", (s) => { if (s.pending) return; const p = (s.exists && s.data && s.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k]; }); if (week && !paperBusy) drawPaper(); }, () => {});
     [...new Set((PERIODS || []).map((p) => p[0]))].forEach((per) => store.watch("modgroup/" + perKey(per), (s) => { if (s.pending) return; MODS[per] = (s.exists && s.data) || {}; if (week && !paperBusy) drawPaper(); }, () => {}));   // Dec 14: who gets modified named copies
-    store.watch("work/tags", (s) => { if (s.pending) return; TAGS = (s.exists && s.data && Array.isArray(s.data.runs)) ? s.data.runs : []; }, () => {});
+    store.watch("work/tags", (s) => { if (s.pending) return; const had = !!TAGS; TAGS = (s.exists && s.data && Array.isArray(s.data.runs)) ? s.data.runs : []; if (!had && week && !paperBusy) drawPaper(); }, () => { if (!TAGS) status("Could not load your earlier prints. Reload the page before printing named copies.", "bad"); });
     store.watch("settings/closeout", (s) => { if (s.pending) return; coSet = (s.exists && s.data) || {}; if (week) drawClose(); }, () => {});
     store.watch("settings/email", (s) => { if (s.pending) return; const d = (s.exists && s.data) || {}; if (d.to && !mailSet.to) { mailSet.to = String(d.to); if (week && !paperBusy) drawPaper(); } }, () => {});
     store.watch("settings/parent", (s) => { if (s.pending) return; parentSet = Object.assign({ questions: "" }, (s.exists && s.data) || {}); if (week && approved() && !($("pages").contains(document.activeElement))) drawPages(); }, () => {});

@@ -121,7 +121,7 @@ export function mountPaper(ctx) {
     /* ---------- scanning ---------- */
     const sc = (d) => { if (!S.sc || S.sc.id !== d.id) S.sc = { id: d.id, pages: [], bad: [], fix: {}, who: {}, hand: {}, busy: "", cam: null, flash: "" }; return S.sc; };
     async function readFiles(d, files) {
-        const R = sc(d), Rd = await import("./paperRead.js?v=3"); let n = 0;
+        const R = sc(d), Rd = await import("./paperRead.js?v=5"); let n = 0;
         R.busy = "Reading…"; draw();
         for (const f of files) {
             try {
@@ -360,7 +360,7 @@ export function mountPaper(ctx) {
         catch (e) { S.err = e && e.name === "NotAllowedError" ? "The camera is blocked for this site. Allow it in the browser's settings, or load a scan instead." : "The camera didn't open. Load a scan instead."; draw(); return; }
         const video = document.createElement("video"); video.muted = true; video.playsInline = true; video.setAttribute("playsinline", ""); video.srcObject = stream;
         try { await video.play(); } catch (e) { /* shown anyway */ }
-        const Rd = await import("./paperRead.js?v=3"), c = document.createElement("canvas");
+        const Rd = await import("./paperRead.js?v=5"), c = document.createElement("canvas");
         R.cam = { stream, video, timer: 0, pend: null, last: "", gone: 0, seen: new Set(R.pages.map((r) => r.key.split("/").slice(0, 4).join("/"))) };
         draw();
         const say = (t) => { const e = document.getElementById("asPpCamSay"); if (e) e.textContent = t; };
