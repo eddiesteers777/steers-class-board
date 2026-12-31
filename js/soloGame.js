@@ -8,6 +8,8 @@
    o: { key, rules, root, words: { back, backTip, close, right(r), streak(n), lost, over, overSub, moved } , flush(), reset(), opened(), closed(), answered(r), finish(), paint(), heard(d, mine) }
    In the Student hub's Arcade (js/soloPage.js) U also has answered(i, ok), which may hand back a new question for place i, and leave().
    openBig({ k, q, chip, send(text, ms) }): one question of the game's own over the whole screen, the same for everyone in the room and with no way back until it is answered or closed (Lighthouse Defense's Big Question).
+   openOwn(q): the next question is one the game made itself, from what the student has done in it (js/statMath.js), and the usual one waits its turn. o.own: { right(q, text), nudge(q, text), board(el, q) } checks and shows it; its answer goes on the list as ["m", 1 or 0].
+   chip(): something to say at the top of a question, as an element or null (Kart Country: what a right answer earns). once: one question at a time; after a miss the way on is out, not the next question.
    flush: put what the world has been counting on the list (called before an answer or a save). reset: the Remote sent a new copy.
 ========================================== */
 import * as CK from "./choiceKey.js?v=1";
@@ -68,34 +70,35 @@ export function soloGame(U, m0, o) {
     function ready() { cover.classList.add("gone"); setTimeout(() => { if (!over) cover.classList.remove("on"); }, 400); }
 
     /* ---------- the question: the whole screen, laid out like Vault Raid's, on the site's one whiteboard (nothing drawn is sent) ---------- */
-    const fresh = new Map(); let fb = null, big = null, waitT = 0, padFor = "", folded = "", seenAt = 0, seenK = "";
+    const fresh = new Map(); let fb = null, big = null, own = null, waitT = 0, padFor = "", folded = "", seenAt = 0, seenK = "";
     const lookS = () => Math.max(0, Math.min(FAST_S, Math.ceil((look.until - Date.now()) / 1000)));   // capped: a clock that jumped back never makes the wait longer
     function answerEl(q) {
         const L = (q.f === "ms" || q.f === "ord") && Array.isArray(q.ch) ? String(q.a).toUpperCase().split(/[\s,]+/).map((x) => "ABCDE".indexOf(x)).filter((i) => i >= 0 && q.ch[i] != null) : []; if (!L.length) return U.mathEl("b", null, String(q.a));
         const x = el(q.f === "ord" ? "ol" : "ul", "wkanl"); L.forEach((i) => x.append(U.mathEl("li", null, String(q.ch[i])))); return x;
     }
-    function open() { if (over || paused() || !pane.hidden) return; o.flush(); fb = lookS() > 0 && qs[look.q] ? { ok: false, q: look.q } : null; pane.hidden = false; root.classList.add("open", "full"); o.opened(); question(); if (fb) pane.focus({ preventScroll: true }); }
+    function open() { if (over || paused() || !pane.hidden) return; o.flush(); fb = !o.once && lookS() > 0 && (look.own || qs[look.q]) ? { ok: false, q: look.q, own: look.own } : null; pane.hidden = false; root.classList.add("open", "full"); o.opened(); question(); if (fb) pane.focus({ preventScroll: true }); }
+    function openOwn(q) { own = q; open(); if (pane.hidden) own = null; }
     function openBig(b) { if (over) return; close(); o.flush(); fb = null; big = b; pane.hidden = false; root.classList.add("open", "full"); o.opened(); question(); }
-    function close() { if (pane.hidden) return; clearTimeout(waitT); big = null; pane.hidden = true; pane.textContent = ""; root.classList.remove("open", "full"); ST.box = null; o.closed(); }
+    function close() { if (pane.hidden) return; clearTimeout(waitT); big = own = null; pane.hidden = true; pane.textContent = ""; root.classList.remove("open", "full"); ST.box = null; o.closed(); }
     function question() {
-        pane.textContent = ""; const missed = !big && !!fb && !fb.ok, i = big ? -1 : missed ? fb.q : R.nowQ(S); if (!missed && fresh.has(i)) { qs[i] = fresh.get(i); fresh.delete(i); } const q = big ? big.q : qs[i];
+        pane.textContent = ""; const missed = !big && !!fb && !fb.ok, mine = big ? null : missed ? fb.own : own, i = big || mine ? -1 : missed ? fb.q : R.nowQ(S); if (!missed && fresh.has(i)) { qs[i] = fresh.get(i); fresh.delete(i); } const q = big ? big.q : mine || qs[i];
         if (!q) { pane.append(el("p", "plead", "Getting your question…")); return; }
-        if (!missed) { const k = big ? "big" + big.k : S.n + "|" + i; if (padFor !== k) { padFor = k; if (U.pad) U.pad.clear(); } if (seenK !== k) { seenK = k; seenAt = Date.now(); } }   // after a miss their work stays, next to the right answer
+        if (!missed) { const k = big ? "big" + big.k : S.n + "|" + (mine ? "own" : i); if (padFor !== k) { padFor = k; if (U.pad) U.pad.clear(); } if (seenK !== k) { seenK = k; seenAt = Date.now(); } }   // after a miss their work stays, next to the right answer
         const need = !missed && !big && !!(ST.room && ST.room.work), card = el("section", "pcard qview vrq wkq"), qc = el("div", "pqcard fit"), left = el("div", "pqleft"), top = el("div", "pqtop");
         if (big && big.chip) top.append(big.chip); if (fb && fb.ok) top.append(el("span", "pchip wkok", W.right(fb)));
         const st = !missed && !big && S.st >= 2 && R.bonusOf(S.st + 1) ? W.streak(S.st) : ""; if (st) top.append(el("span", "pchip wkrow3", st));
-        if (missed) top.append(el("span", "pchip wkno", "Not this time")); if (q.c) top.append(el("span", "pchip", q.c));
+        if (!missed && !big && o.chip) { const c = o.chip(); if (c) top.append(c); } if (missed) top.append(el("span", "pchip wkno", "Not this time")); if (q.c) top.append(el("span", "pchip", q.c));
         { const say = U.RA.speakBtn(() => ({ q: q.q, choices: Array.isArray(q.ch) && q.ch.length >= 2 ? q.ch : null })); if (say) top.append(say); }
         const fold = btn("pvfold", null, () => { const on = !qc.classList.contains("folded"); qc.classList.toggle("folded", on); folded = on ? padFor : ""; fold.lastChild.textContent = on ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!on)); if (U.fitQ) U.fitQ(); });
         fold.innerHTML = FOLD; const hide = !missed && folded === padFor; fold.lastChild.textContent = hide ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!hide)); fold.title = "Hide or show the problem"; if (hide) qc.classList.add("folded"); top.append(fold);
-        left.append(top, U.mathEl("p", "pq arqt", q.q)); { const x = U.RA.esLine(q.q, (t) => U.mathEl("p", null, t)); if (x) left.append(x); }
-        if (missed) { const a = el("p", "wkans"); a.append(el("small", null, q.f === "ord" ? "The right order" : q.f === "ms" ? "The true ones" : "The answer"), answerEl(q)); left.append(a); }
+        left.append(top, U.mathEl("p", "pq arqt", q.q)); { const x = U.RA.esLine(q.q, (t) => U.mathEl("p", null, t)); if (x) left.append(x); } if (mine) { const b = o.own.board(el, mine); if (b) left.append(b); }
+        if (missed) { const a = el("p", "wkans"); a.append(el("small", null, q.f === "ord" ? "The right order" : q.f === "ms" ? "The true ones" : "The answer"), answerEl(q)); left.append(a); if (mine && mine.why) left.append(el("p", "wkwhy", mine.why)); }
         qc.append(left);
         const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.append(el("p", "ptag", missed ? "Look back at your work" : need ? "Show your work here (needed to submit)" : "Show your work here"));
         const stage = el("div", "pvstage"), dock = el("div", "pvdock"), back = btn("pbtn ghost wkgo", W.back(S), close); back.title = W.backTip;
         if (missed) {
-            const go = btn("pbtn go", "", () => { if (go.disabled) return; fb = null; question(); }), row = el("div", "wkdockrow"); row.append(back, el("p", "pnote", (look.fast ? "That was quick. Read this one again. " : look.run >= 2 ? "Two misses in a row, so take a longer look. " : "") + "You'll see it again soon."), go); dock.append(row);
-            const tick = () => { const n = lookS(); go.disabled = n > 0; go.textContent = n > 0 ? "Next question in " + n : "Next question"; if (n > 0) waitT = setTimeout(tick, 250); else try { if (!pane.hidden) go.focus(); } catch (e) { /* ok */ } }; clearTimeout(waitT); tick();
+            const go = btn("pbtn go", "", () => { if (go.disabled) return; fb = null; if (o.once) close(); else question(); }), on = o.once ? W.on : "Next question", row = el("div", "wkdockrow"); row.append(back, el("p", "pnote", (look.fast ? "That was quick. Read this one again. " : look.run >= 2 ? "Two misses in a row, so take a longer look. " : "") + (mine ? "" : "You'll see it again soon.")), go); dock.append(row); if (o.once) back.remove();
+            const tick = () => { const n = lookS(); go.disabled = n > 0; go.textContent = n > 0 ? on + " in " + n : on; if (n > 0) waitT = setTimeout(tick, 250); else try { if (!pane.hidden) go.focus(); } catch (e) { /* ok */ } }; clearTimeout(waitT); tick();
         } else {
             const f = el("form", "pform ans"), box = U.answerBox(q.f || "", q.ch), err = el("p", "pnote err", ""), sub = el("button", "pbtn go arsubmit", "Submit"); sub.type = "submit"; ST.box = box;
             if (box.wide) { const c = el("div", "pvch"); c.append(box.wide); f.append(c); f.classList.add("wch"); } err.setAttribute("role", "status");
@@ -105,22 +108,23 @@ export function soloGame(U, m0, o) {
                 if (paused()) { err.textContent = "The game is paused. Submit again when your teacher starts it."; return; }
                 if (need && U.pad && !U.pad.shown()) { err.textContent = "Show your work on the pad first, then submit."; return; }
                 if (big) { const b = big, ms = Date.now() - seenAt; close(); b.send(CK.sendText(s, q.ch), ms); return; }
-                answer(i, CK.sendText(s, q.ch));
+                if (mine) { const n = o.own.nudge(mine, s); if (n) { err.textContent = n; return; } }   // the right number in the wrong form: they fix it, and nothing is counted
+                answer(i, CK.sendText(s, q.ch), mine);
             };
             if (!big) f.prepend(back); f.append(box.el, sub); dock.append(f, err);
             if (!root.classList.contains("slim")) setTimeout(() => { try { if (!pane.hidden) { if (q.ch) pane.focus({ preventScroll: true }); else box.focus(); } } catch (e) { /* ok */ } }, 30);
         }
         stage.append(host, qc); card.append(stage, dock); pane.append(card); if (U.pad) U.pad.mount(host); if (U.fitQ) U.fitQ();
     }
-    function answer(i, text) {
-        const quick = Date.now() - seenAt < FAST_MS, r = happen(["a", i, text]); if (!r) { question(); return; } fb = r; if (U.answered) { const n = U.answered(i, r.ok); if (n) fresh.set(i, n); }   // the Arcade: this one comes back with new numbers
-        if (r.ok) look = { until: 0, run: 0, q: -1 }; else { const run = look.run >= 2 ? 1 : look.run + 1; look = { until: Date.now() + Math.max(quick ? FAST_S : 0, run >= 2 ? R.COOL_S : R.LOOK_S) * 1000, run, q: r.q, fast: quick ? 1 : 0 }; } keep();
+    function answer(i, text, mine) {
+        const quick = Date.now() - seenAt < FAST_MS, r = happen(mine ? ["m", o.own.right(mine, text) ? 1 : 0] : ["a", i, text]); if (!r) { question(); return; } fb = r; if (mine) { r.own = mine; own = null; } if (U.answered) { const n = U.answered(i, r.ok, mine ? { first: true, own: [mine.std, mine.lv] } : undefined); if (n) fresh.set(i, n); }   // the Arcade: this one comes back with new numbers
+        if (r.ok) look = { until: 0, run: 0, q: -1 }; else { const run = look.run >= 2 ? 1 : look.run + 1; look = { until: Date.now() + Math.max(quick ? FAST_S : 0, run >= 2 ? R.COOL_S : R.LOOK_S) * 1000, run, q: r.q, fast: quick ? 1 : 0, ...(mine && { own: mine }) }; } keep();
         U.sfx(r.ok ? (R.bonusOf(S.st) > 0 && !r.again ? "streak" : "right") : "miss"); o.answered(r); question(); pane.scrollTop = 0;
     }
 
     const stopBoard = U.board ? U.board((d) => { if (dead || !d || !d.kd) return; const mine = d.kd.find((r) => r[0] === m.no); if (mine) heard(+mine[6] || 0); o.heard(d, mine); }) : null;
     return {
-        get S() { return S; }, get m() { return m; }, get over() { return over; }, get dead() { return dead; }, get asking() { return !pane.hidden; }, get list() { return list; }, get qs() { return qs; }, extra, happen, keep, save, saveSoon, open, openBig, close, get big() { return !!big; }, paused, leftMs, clockText, shade, ready, cover,
+        get S() { return S; }, get m() { return m; }, get over() { return over; }, get dead() { return dead; }, get asking() { return !pane.hidden; }, get list() { return list; }, get qs() { return qs; }, extra, happen, keep, save, saveSoon, open, openOwn, openBig, close, get big() { return !!big; }, paused, leftMs, clockText, shade, ready, cover,
         view(v) {
             m = v; if (v.qs && v.qs.length) qs = v.qs.map(R.show); if ((+v.rz || 0) !== rz && v.wk) { rz = +v.rz || 0; S = copy(v.wk); list = []; base = S.en; sentN = -1; keep(); close(); o.reset(); }
             if (over && !away && ST.room && !ST.room.wrap && leftMs() > 1500) { over = false; cover.classList.remove("on", "clear"); } o.paint();

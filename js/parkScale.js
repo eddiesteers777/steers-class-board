@@ -14,8 +14,8 @@
    Coach's Map   feet from home plate, way: degrees from straight ahead (under 0: left). per: feet to an inch. land: where the ball comes down. form: "spot", "pin", "new", "run", "area".
                  spotOf(t, v) -> how far out the fielder ends up.   A length on the map is always a number of quarter inches (now and then eighths).
 ========================================== */
-import { rnd } from "./arenaCore.js?v=8";
-import { num, tidy as neat, no, nudge } from "./parkMore.js?v=5";
+import { rnd } from "./arenaCore.js?v=9";
+import { num, tidy as neat, no, nudge } from "./parkMore.js?v=6";
 const ri = (o, a, b) => a + Math.floor(rnd(o) * (b - a + 1)), one = (o, l) => l[Math.floor(rnd(o) * l.length)], r2 = (v) => Math.round(v * 1e4 + (v < 0 ? -1e-7 : 1e-7)) / 1e4, same = (a, b) => Math.abs(a - b) < 1e-6, whole = (v) => Number.isInteger(r2(v)), half = (v) => whole(v * 2);
 const tidy = (l, want) => neat(l, want).filter(([v]) => v > 0);   // nobody can type a minus sign here
 const MATES = ["Kai", "Mina", "Omar", "Theo", "Ana", "Ivy", "Leo", "Nia"], show = (v) => num(Math.round(v * 100) / 100), ex = (v) => num(Math.round(v * 1000) / 1000), I = (n) => show(n) + (n === 1 ? " inch" : " inches"), F = (n) => show(n) + (n === 1 ? " foot" : " feet");

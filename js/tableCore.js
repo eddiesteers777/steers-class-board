@@ -13,9 +13,9 @@
         ov null or { win: 1 me, 0 them, -1 nobody, why }, wn wins in a row, bw the most, ct [won, lost, drawn], pl moves I made }
    Tested by tools/arena/table.test.mjs.
 ========================================== */
-import * as K from "./wickCore.js?v=6";
+import * as K from "./wickCore.js?v=7";
 import { GAMES, dice } from "./tableGames.js?v=1";
-export { hide, show, nowQ, pack, unpack, answersBy, answersIn, LOOK_S, COOL_S } from "./wickCore.js?v=6";
+export { hide, show, nowQ, pack, unpack, answersBy, answersIn, LOOK_S, COOL_S } from "./wickCore.js?v=7";
 export { GAMES, dice };
 
 export const PER = 2, BANK = 6, START = 2, HINTS = 3, HINT_EVERY = 3;

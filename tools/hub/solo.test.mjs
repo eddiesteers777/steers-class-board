@@ -6,7 +6,7 @@ import { SOLO, isSolo } from "../../js/soloGames.js"; import { makeQs, asLive } 
 let n = 0; const ok = (name) => { n++; console.log("ok " + n + " - " + name); }, read = (f) => fs.readFileSync(new URL("../../" + f, import.meta.url), "utf8");
 
 for (const [id, g] of Object.entries(SOLO)) {
-    assert.ok(K.isSolo(id) && K.ARCADE.games.includes(id) && K.LOGGED.includes(id), id + " is on the server's lists"); assert.equal(K.SOLO[id].run, g.secs * 1000, id + ": the race is as long on the server"); assert.ok(CABS[id] || (g.table && PIC[id]) || g.fair, id + " has a machine, a picture for its table, or a place at the fair"); assert.ok(new RegExp("css/" + (g.css || id) + "(-game)?\\.css").test(read("solo.html")), id + "'s styles are on the page");
+    assert.ok(K.isSolo(id) && K.ARCADE.games.includes(id) && K.LOGGED.includes(id), id + " is on the server's lists"); assert.equal(K.SOLO[id].run, g.secs * 1000, id + ": the race is as long on the server"); assert.ok(CABS[id] || (g.table && PIC[id]) || g.fair || g.within, id + " has a machine, a picture for its table, a place at the fair, or a game of its own that it belongs to"); assert.ok(g.within || new RegExp("css/" + (g.css || id) + "(-game)?\\.css").test(read("solo.html")), id + "'s styles are on the page");
     const { R } = await g.load(); { const { v, h, l, b } = g.now(g.built ? g.fresh(R, 1, 3, false, null, { now: g.only, old: [], cl: {} }) : g.turns ? g.fresh(R, 12, 3, false, { k: "easy" }, {}) : R.fresh(12, 3)); assert.deepEqual([v, h, l], [0, 0, 0]); assert.equal(b == null, !K.SOLO[id].side, id + ": a short text for the others only where the server keeps one"); } (g.art || []).forEach((a) => assert.ok(fs.existsSync(new URL("../../" + a.split("?")[0], import.meta.url)), a));
 }
 assert.deepEqual(Object.keys(K.SOLO).sort(), Object.keys(SOLO).sort()); assert.ok(!isSolo("constructor") && !K.isSolo("__proto__") && !K.isSolo("mul")); ok("the page's games and the server's are the same ones");
@@ -14,12 +14,12 @@ assert.deepEqual(Object.keys(K.SOLO).sort(), Object.keys(SOLO).sort()); assert.o
     for (const id of ["hoop", "field", "pace", "key", "serve", "stripe", "fast", "keeper", "bounce", "coach"]) {   // the sports park's ten: no clock, so never a race; and only for a class with one of their standards
         assert.equal(SOLO[id].race, ""); assert.ok(!K.okRoomSet(id), id + ": the server opens no room for it"); const [{ R }] = [await SOLO[id].load()];
         assert.equal(SOLO[id].built(R, { now: ["7.4"], old: ["8.1"] }), null); for (const s of SOLO[id].only) { const b = SOLO[id].built(R, { now: [], old: [s] }); assert.ok(b.ks.length >= 3 && b.ks.length === b.std.length && b.std.every((x) => x === s), id + " " + s); }
-        assert.ok(K.PARK.includes(id), id + ": the server closes it with the park"); assert.equal(K.PARK.length, 12);
+        assert.ok(K.PARK.includes(id), id + ": the server closes it with the park"); assert.equal(K.PARK.length, 13);
     } assert.ok(K.okRoomSet("mast") && K.okRoomSet("mul"));
 }
 ok("the sports park's games are never a race, and make problems only for their own standards");
 {   // the fair's: the same, from a place on the island, closed with it, and nowhere else
-    const { PLACES } = await import("../../js/fairPlaces.js"), mine = Object.keys(SOLO).filter((id) => SOLO[id].fair); assert.deepEqual(mine, K.FAIR); assert.deepEqual(PLACES.filter((p) => p.kind === "game").map((p) => p.id), mine.map((id) => SOLO[id].fair));
+    const { PLACES } = await import("../../js/fairPlaces.js"), mine = Object.keys(SOLO).filter((id) => SOLO[id].fair); assert.deepEqual([...mine, "kart"], K.FAIR); assert.deepEqual(PLACES.filter((p) => p.kind === "game" && p.id !== "kart" /* driving; the item boxes of its races ask (QUEUE 406) */).map((p) => p.id), mine.map((id) => SOLO[id].fair));
     for (const id of mine) { assert.ok(!SOLO[id].park && !SOLO[id].race && !K.PARK.includes(id) && !K.okRoomSet(id), id); const { R } = await SOLO[id].load(); assert.equal(SOLO[id].built(R, { now: ["7.4"], old: ["8.1"] }), null); for (const s of SOLO[id].only) assert.ok(SOLO[id].built(R, { now: [], old: [s] }).ks.length >= 3, id + " " + s); }
 }
 ok("the fair's games each have a place on the island, and the server closes them with it");

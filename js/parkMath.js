@@ -15,12 +15,12 @@
    The game: fresh(o) -> S, now(S) -> the problem, answer(S, r) -> what came of it. S is plain data, kept on the Chromebook by js/parkPlay.js.
    Places: the court is x −6 to 6, y −4 to 10 in meters, (0, 0) the center circle and the hoop at (0, 8). The field is x −8 to 8, y −5 to 5, (0, 0) the center spot.
 ========================================== */
-import { rnd } from "./arenaCore.js?v=8";
-import { MORE, USES2, judgeMore } from "./parkMore.js?v=5";   // Pace Light and Paint the Key
-import { AIM, USES3, judgeAim } from "./parkAim.js?v=2";   // Thread the Serve and Stripe Pass
-import { READ, USES4, judgeRead } from "./parkRead.js?v=3";   // Fast Break and Read the Keeper
-import { BANK, FAIR4, judgeBank } from "./fairBank.js?v=1";   // Bank Shot, at the fair
-import { SCALED, USES5, judgeScaled } from "./parkScale.js?v=4";   // Bounce Test and Coach's Map
+import { rnd } from "./arenaCore.js?v=9";
+import { MORE, USES2, judgeMore } from "./parkMore.js?v=6";   // Pace Light and Paint the Key
+import { AIM, USES3, judgeAim } from "./parkAim.js?v=3";   // Thread the Serve and Stripe Pass
+import { READ, USES4, judgeRead } from "./parkRead.js?v=4";   // Fast Break and Read the Keeper
+import { BANK, FAIR4, judgeBank } from "./fairBank.js?v=2";   // Bank Shot, at the fair
+import { SCALED, USES5, judgeScaled } from "./parkScale.js?v=5";   // Bounce Test and Coach's Map
 import { climbStep, cleanCl } from "./climbCore.js?v=3";
 
 export const HOOP = [0, 8], COURT = { x: [-6, 6], y: [-4, 10] }, FIELD = { x: [-8, 8], y: [-5, 5] }, SET = 5;

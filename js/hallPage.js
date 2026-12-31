@@ -27,11 +27,11 @@
    sync: hubArcade calls it each time the page draws. playing: a game (or the class game's waiting room) has the page. xp: earned since the hall was last up.
 ========================================== */
 import { layout, stop, STOPS, GROUPS, RACKS, ROOMS, W as WARDROOM, isCab, isGame, isPlay, isTable, inWard, inTown } from "./hallStops.js?v=13";
-import { LANDED, ZIPASHORE, outside, fairStop, toHall, toHallYaw } from "./townMap.js?v=18";
-import { PLACES, SHUT, NOWALK, NOPARK, NOFAIR, FAIRNOW, place, brief, dues, nextUp, paintOf, guide } from "./hallWords.js?v=10";
-import { makeCabPlay } from "./cabPlay.js?v=24";
+import { LANDED, ZIPASHORE, outside, fairStop, toHall, toHallYaw } from "./townMap.js?v=20";
+import { PLACES, SHUT, NOWALK, NOPARK, NOFAIR, FAIRNOW, place, brief, dues, nextUp, paintOf, guide } from "./hallWords.js?v=11";
+import { makeCabPlay } from "./cabPlay.js?v=26";
 import { makeSound } from "./hallSound.js?v=4";
-import { pic } from "./crossing.js?v=20";
+import { pic } from "./crossing.js?v=23";
 import { soundOn, setSound } from "./hubCelebrate.js?v=4";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -41,7 +41,8 @@ const FONTS = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=s
 const startOf = (at) => {
     const on = (room, x, z, yaw) => ({ room, x, z, yaw: (yaw * Math.PI) / 180 + Math.PI }), before = (s, d) => { const a = (s.yaw * Math.PI) / 180; return on("town", s.x + d * Math.sin(a), s.z + d * Math.cos(a), s.yaw + 180); };
     const off = { "in:dock": LANDED, "in:zip": ZIPASHORE }[at]; if (off) return on("town", ...toHall(off.x, off.z), toHallYaw(off.yaw)); if (at === "in:town") { const d = outside("ferry"), a = (d.yaw * Math.PI) / 180; return on("town", ...toHall(d.x + 190 * Math.sin(a), d.z + 190 * Math.cos(a)), toHallYaw(0)); }
-    if (at === "ward" || inWard(at)) return on("ward", 0, WARDROOM.N + 92, 0); return inTown(at) ? before(stop(at), 130) : null;
+    if (at === "ward" || inWard(at)) return on("ward", 0, WARDROOM.N + 92, 0); if (/^by:/.test(at) && inTown(at.slice(3))) return Object.assign(before(stop(at.slice(3)), 170), { park: { kick: "west", snap: "north" }[at.slice(3)] || true });   // Dec 27, QUEUE 414: picked on the harbor map: in front of the stand, with nothing opened
+    return inTown(at) ? before(stop(at), 130) : null;
 };
 const comfort = { look: 1, wide: 66, jump: null, bob: null, tier: 0 };   // kept only while this page is open. tier: how plain this Chromebook needed the picture, so the next visit starts there
 
@@ -116,7 +117,7 @@ export function makeHall(o) {
         for (const [g, { t }] of Object.entries(GROUPS)) part(t, STOPS.filter((s) => isGame(s) && s.g === g && !counted(s.id)).map((s) => { const i = o.facts(s.id), due = (i.facts.find(([k]) => k === "From your teacher") || [])[1]; return row(s, (due ? "From your teacher: " + due : i.tag) + (s.id === o.pick() ? ", today's pick" : ""), [walk(s.id), ["hl-play", "Play", () => openGame(s.id, s.id === "blitz" ? i.go.length - 1 : 0)]]); }));
         if (isTown()) part("Harbor Park", stands.filter((s) => !counted(s.id)).map((s) => { const i = o.facts(s.id), off = closed().park; return row(s, off ? "Closed for now" : i.go.length ? i.tag : "Opens when your class gets to its math", off ? [] : [walk(s.id)].concat(i.go.length ? [["hl-play", "Play", () => openGame(s.id, 0)]] : [])); }));   // Dec 24: the games out on the courts and the field
         part("More games", more.filter((g) => !counted(g.id)).map((g) => row({ t: g.t, c: "#2FA9C6" }, g.tag, [["hl-play", "Play", () => other(g)]])));   // no machine to walk to: they open on the page, and the hall comes back after
-        const OPEN = { work: ["view", "work"], path: ["view", "path"], ferry: ["walk"], zip: ["fair"], stats: ["view", "stats"], store: ["store"], me: ["studio", 0], style: ["studio", "looks"] };
+        const OPEN = { work: ["view", "work"], path: ["view", "path"], ferry: ["walk"], zip: ["fair"], paint: ["paint"], stats: ["view", "stats"], store: ["store"], me: ["studio", 0], style: ["studio", "looks"] };
         for (const [name, ids] of PLACES) if (name === "Wardrobe" && you && you.shut) { if (isTown()) part(name, [row(stop("ward"), "Closed for now", [])]); } else part(name, (name === "Wardrobe" ? RACKS.filter((s) => here(s.id)) : [...STOPS, ...ROOMS.town.stops.filter((s) => here(s.id))]).filter((s) => ids.includes(s.id) && s.id !== { hall: "in", town: "town" }[hall ? hall.room : "hall"]).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id)).map((s) => row(s, brief(s.id, you, o.tg()), [walk(s.id)].concat(s.id === "town" || s.id === "in" || (s.id === "ferry" && closed().walk) || (s.id === "zip" && closed().fair) ? [] : s.id === "lob-arcade" ? [["hl-play", "Go in", () => { close(); lobby(s.id); }]] :
             s.id === "class" ? (o.tg().open ? [["hl-play", "Join", () => { close(); o.join(); }]] : []) : s.id === "duel" ? [["hl-play", "Start", () => openGame("duel", ["room", "make"])], ["hl-play", "Join", () => openGame("duel", ["room", "join"])]] : [["hl-play", s.id === "zip" ? "Ride" : "Open", () => openGame(s.id, OPEN[s.id])]]))).concat(name === "Around town" && you && you.fair && isTown() && !here("zip") ? [row({ t: "Zip line to the fair", c: "#FF9A62" }, "Open now", [["hl-play", "Ride", () => { const go = () => { if (!dead && !away && hall && !hall.inside) start("zip", ["fair"]); }; close(); if (backing()) after(go); else go(); }]])] : []));   // the fair opened while they were in here: its station stands in the town they come out to next time, so from here it opens at once
     }
@@ -285,7 +286,7 @@ export function makeHall(o) {
     const sound = makeSound(); ends.push(() => sound.end());   // footsteps, and the sea outside the front door: only with the site's sound on (js/hallSound.js)
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=45"), import("./hallBoard.js?v=13"), o.ready()]); if (dead) return; if (over) { await over.up(); if (dead) return; } step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=51"), import("./hallBoard.js?v=13"), o.ready()]); if (dead) return; if (over) { await over.up(); if (dead) return; } step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
         you = yours(); lit = o.tg().open; fairStop(!!you && you.fair != null); layout({ depth: !!o.depth(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, town: !!you && !o.home, solo: o.solo ? o.solo() : [] }); you = yours(); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));

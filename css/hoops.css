@@ -47,3 +47,9 @@
 .hoopg.shut :is(.hppad,.hpbug,.hphint){visibility:hidden}.hpask2{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px}.hpask2 .pbtn.ghost{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.35)}
 @media (prefers-reduced-motion:reduce){.hpcall.in{animation:hpfade 1.25s linear both}@keyframes hpfade{0%,80%{opacity:1}100%{opacity:0}}.hpask{animation:none}}
 .hppic{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.hppic b{margin-right:4px}.hppick{appearance:none;border:1px solid #DFE2E5;background:#fff;color:#1D2126;border-radius:10px;min-height:44px;padding:0 16px;font:600 1rem var(--ui,"Instrument Sans",sans-serif)}.hppick[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+/* Math from their own game (js/statMath.js): the line on the card before it, the stat board beside the question, and how it works after a miss */
+.hpask>.hpown{justify-self:center;padding:5px 12px;border-radius:999px;background:color-mix(in srgb,var(--band) 12%,#fff);color:var(--band);font-weight:700}
+.statb{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 2px}.statb div{flex:1 1 74px;max-width:130px;min-width:0;padding:6px 4px 7px;border:1px solid #DFE2E5;border-radius:10px;background:color-mix(in srgb,var(--band,#1D4FB8) 6%,#fff);text-align:center}
+.statb dt{font:600 .8rem/1.2 "Instrument Sans",sans-serif;color:#5C646D}.statb dd{margin:1px 0 0;font:700 1.45rem/1.1 "Bricolage Grotesque",sans-serif;color:#1D2126;white-space:nowrap}
+.wkwhy{margin:4px 0 0;color:#3E454D;font-weight:600;line-height:1.4}
+@media(max-width:699px){.statb{gap:6px}.statb div{flex-basis:56px;padding:4px 3px 5px}.statb dt{font-size:.72rem}.statb dd{font-size:1.15rem}}

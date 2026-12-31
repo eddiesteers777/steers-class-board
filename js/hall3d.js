@@ -13,7 +13,7 @@
         coins, games }, tokens (null: no Store), look (their character), pet (js/pets3d.js id, or "": a small light leads them instead), sign (what it carries: "2 to do") }
         fair: true (the zip line to the fair's island runs), false (it stands there, and nobody can ride), or left out: this class has no fair, and nothing of it is there or loaded (QUEUE 387),
         sea: false when this class has no My Path at all (no ferry), walk: null when the ferry isn't running today, live: words when a class game is on (the town's boards show it)
-        start: { room ("hall" | "town" | "ward"), x, z, yaw, pitch }: begin somewhere else than just inside the front door (yaw as h.place has it). That room is made first,
+        start: { room ("hall" | "town" | "ward"), x, z, yaw, pitch, park: true to start in Harbor Park, "west" or "north" at that stadium }: begin somewhere else than just inside the front door (yaw as h.place has it). That room is made first,
         and only that one; if it can't be, they begin in the hall and stuck(room) is told. rooms: { town: loader, ward: loader } (tests: a stand-in room).
         progress(0..1), quit() (true: the student left while it was opening), tier, force, manual (tests),
         near(stop | null), leaving(id), docked(id), undocked(), diving(on) (true or false; coming in to town on the ferry "home", on the zip line "in:zip"), dockKey(e, id), pressed(id, k) (a click on the machine
@@ -32,17 +32,17 @@ import { floor } from "./lobby3d.js?v=5";
 import { flat, sheet, ground, seen } from "./hallKit.js?v=5";
 import { tv } from "./hallTube.js?v=1";
 import { STOPS, BAYS, stop, facing, isCab, isGame, isPlay, isTable, TABLE_Y, inWard, bayAt, floors, wallAhead, ROOMS, WAYS, W as WARDROOM, X, Z, NZ, EAST, WALL, TOP, OPEN_Y, EYE, WALK, TURN } from "./hallStops.js?v=13";
-import { DOCK, SQUARE, toTown, toHall, overCourt, fairStop } from "./townMap.js?v=18";   // and it puts the town's stops in ROOMS
-import { within as inPark } from "./parkMap.js?v=15";
+import { DOCK, SQUARE, toTown, toHall, overCourt, fairStop } from "./townMap.js?v=20";   // and it puts the town's stops in ROOMS
+import { within as inPark } from "./parkMap.js?v=16";
 import { makeDoors, HALF, HIGH } from "./hallDoors.js?v=12";
 import { cabinet, topper } from "./hallCabs.js?v=10";
 import { furnish } from "./hallThings.js?v=13";
-import { SHOWS } from "./cabScreens.js?v=25";   // every machine's show, and the signs of the ones the Arcade page had first
+import { SHOWS } from "./cabScreens.js?v=27";   // every machine's show, and the signs of the ones the Arcade page had first
 import { ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=9";
 import { cabArts } from "./hallArt.js?v=10";
 import { posters, outBoard } from "./hallSigns.js?v=13";
-import { denArt } from "./hallDen.js?v=12";
-import { makePlaces } from "./hallPlace.js?v=29";
+import { denArt } from "./hallDen.js?v=15";
+import { makePlaces } from "./hallPlace.js?v=32";
 import { makeRig } from "./hallRig.js?v=13";
 import { makeGlow } from "./hallGlow.js?v=13";
 import { makeTickets } from "./hallTickets.js?v=17";
@@ -220,7 +220,7 @@ async function build(box, o, way) {
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     /* ---------- through a door ---------- */
-    const OPEN = { town: () => import("./town3d.js?v=23"), ward: () => import("./ward3d.js?v=27") }, MAKE = { town: "openTown", ward: "openWard" };
+    const OPEN = { town: () => import("./town3d.js?v=28"), ward: () => import("./ward3d.js?v=30") }, MAKE = { town: "openTown", ward: "openWard" };
     /** Make a room (r: one of rooms), once. Its first pictures are drawn a few at a time inside the pictures of the room you are in (jobs), so nothing flickers. */
     function load(r) {
         return r.making || (r.making = (async () => {
@@ -556,8 +556,9 @@ async function build(box, o, way) {
     } else draw(0.016);
     /* ---------- beginning somewhere else (o.start): that room is made while the page still says it is opening, and only that one ---------- */
     let missed = ""; if (begin) {
-        share = 1;         const r = rooms[begin.room]; let done = false; const made = load(r).catch((e) => { if (!dead) console.warn("They begin in the hall:", r.id, e); missed = r.id; }).then(() => { done = true; });
-        if (o.manual) await made; else for (const from = performance.now(); !done;) { const until = performance.now() + 12; while (jobs.length && performance.now() < until) jobs.shift()(); await breathe(1 - 0.3 * Math.exp((from - performance.now()) / 5000), 4); } if (dead) throw new Error("left");
+        share = 1; const r = rooms[begin.room], from = performance.now(); /** Its pieces are made here, a few at a time, while the page waits. */ const make = async (p) => { let done = false; const made = p.then(() => { done = true; }); if (o.manual) await made; else while (!done) { const until = performance.now() + 12; while (jobs.length && performance.now() < until) jobs.shift()(); await breathe(1 - 0.3 * Math.exp((from - performance.now()) / 5000), 4); } if (dead) throw new Error("left"); };
+        await make(load(r).catch((e) => { if (!dead) console.warn("They begin in the hall:", r.id, e); missed = r.id; }));
+        const pk = begin.park && !noPark && r.room && r.room.park; if (pk) { await make(pk.build()); if (pk.ready && begin.park === "west") await make(pk.buildWest()); if (pk.ready && begin.park === "north") await make(pk.buildNorth()); }   // Dec 27, QUEUE 414: they start in Harbor Park, or at one of its stadiums, so it stands before they see it
         if (r.room) { await api.place(begin.x, begin.z, begin.yaw, begin.pitch || 0); draw(0.016); }
     }
     if (o.progress) o.progress(1); opened = true; only.on(true); if (!o.manual) raf = requestAnimationFrame(tick); if (missed && o.stuck) o.stuck(missed);

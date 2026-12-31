@@ -6,7 +6,7 @@
    o: { el, btn, me (my seat), play(i), calm, sfx(k) }. play(i): the student made move i. A face never decides anything: js/tableCore.js does.
 ========================================== */
 import * as G from "./tableGames.js?v=1";
-import { sqName, cardName, suitName } from "./tableCore.js?v=1";
+import { sqName, cardName, suitName } from "./tableCore.js?v=2";
 import { FOOT, MAN, CROWN, SUIT } from "./tableArt.js?v=1";
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));

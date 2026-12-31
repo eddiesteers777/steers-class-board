@@ -1,0 +1,10 @@
+/* Where the medal times of kart country come from (QUEUE 404): node tools/hub/kart/medals.mjs. The computer's best driver (js/kartDrivers.js ACE: no slips, every drift that pays, every pad) goes round each loop alone, three laps
+   from a standing start with a good start, with a few settings of the wheel; the best of them is the measure. SHARE says how much longer than that gold, silver and bronze
+   may take, to the half second; a little more on the harder roads, where a slip costs more. Gold is for somebody who knows the road, its pads and its drifts; bronze for nearly everybody who finishes.
+   Copy the line it prints into MEDALS in js/kartRace.js when the roads or the driving change (tools/hub/kart-race.test.mjs notices). Then it says how made-up students at the keys do against them. */
+import { race, LOOPS } from "./race-sim.mjs";
+import { MEDALS } from "../../../js/kartRace.js?v=1";
+export const SHARE = { harbor: [1.08, 1.22, 1.55], pine: [1.08, 1.24, 1.7], kettle: [1.12, 1.27, 1.7] }; const out = {}, f = (x) => x.toFixed(1);
+for (const road of LOOPS) { let best = 1e9; for (const sharp of [3.4, 3.6, 3.8, 3.9, 4, 4.2]) for (const turn of [0.95, 0.985]) { const t = race({ road, kind: "trial", who: "ace", my: { sharp, turn } }).times[0].t; if (t) best = Math.min(best, t); } out[road] = SHARE[road].map((s) => Math.round(best * s * 2) / 2); console.log(road.padEnd(7), "best", best.toFixed(2), " medals", out[road].join(" / "), " in js/kartRace.js:", MEDALS[road].join(" / ")); }
+console.log("export const MEDALS = " + JSON.stringify(out).replace(/"/g, "").replace(/:/g, ": ").replace(/,(?=[a-z])/g, ", ").replace("{", "{ ").replace(/}$/, " }") + ";");
+for (const road of LOOPS) for (const who of ["new", "some", "good", "keen"]) { const T = []; for (let seed = 1; seed <= 16; seed++) T.push(race({ road, kind: "trial", who, seed }).times[0].t || 400); T.sort((a, b) => a - b); const n = (k) => T.filter((t) => t <= out[road][k]).length; console.log(road.padEnd(7), who.padEnd(5), "best", f(T[0]), "middle", f(T[8]), " gold", n(0), "silver", n(1), "bronze", n(2), "of 16"); }

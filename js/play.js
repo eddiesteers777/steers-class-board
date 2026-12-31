@@ -191,8 +191,8 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=24").then((m) => {
-        m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard, clock: hearClock, pad, fitQ });
+    import("./arenaPlay.js?v=27").then((m) => {
+        m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom, board: hearBoard, clock: hearClock, pad, fitQ, yard: ST.be === "rt" ? yardOf : null });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
 }
@@ -317,6 +317,15 @@ async function join(code, same) {
     }, () => {});
 }
 function stopAll() { if (wall) wall.stop(); if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
+/* Dec 27: Paint Pier. The students in one yard share a small place in the room (rooms/{code}/g/m{yard}): each writes only their own line, and reads the yard's. */
+function yardOf(mt) {
+    const at = "rooms/" + ST.code + "/g/m" + mt, uid = ST.uid; let un = null, off = false;
+    return {
+        send(text) { rtdb().then((d) => d && RD.set(RD.ref(d, at + "/" + uid), text)).catch(() => {}); },
+        hear(cb) { rtdb().then((d) => { if (d && !off) un = RD.onValue(RD.ref(d, at), (s) => cb(s.val() || {}), () => {}); }, () => {}); },
+        stop() { off = true; if (un) un(); un = null; },
+    };
+}
 function send(data) {
     if (data && data.a) { ST.sentN = +data.a.n; ST.nkMsg = null; }
     return writeMine(Object.assign({ at: Date.now() }, data)).catch((e) => {

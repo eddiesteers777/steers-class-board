@@ -5,10 +5,10 @@
    The curved wall ahead of you IS the front of the building (js/townMap.js BAYS), and every window shows the real town (js/lobbyView.js). The shapes are js/lobbyShell.js, what they are
    made of and their light js/lobbySkin.js, the fish js/lobbyTank.js, walking js/lobbyWalk.js. Nothing in here saves or fetches; the page round it is js/lobbyPage.js.
 
-   openLobby(canvas, o) -> { size(w, h, dpr), look(where, now), roam(where, now), through(id, done), enter(id), set({ agenda, shut, live, todo }), spots() (where each door, the desk and
+   openLobby(canvas, o) -> { size(w, h, dpr), look(where, now), roam(where, now), through(id, done), enter(id), set({ agenda, shut, live, todo }), spots() (where each door, the desk, the map table and
      the board are on screen, 0 to 1, or null when they are out of view), stick(x, y) (the walking pad), near (the stop in front of them, or null), info(), end() }
    o: { agenda (js/lobbyCore.js boardOf, or null), shut: { arcade, ferry, ward }, live (words, or ""), todo (words), path (false: this class has no My Path, so a plain wall where the
-        ferry's door is, as outside), from (the door they come in by, or ""), pet (js/pets3d.js id, or ""), calm (less motion), gone("lost" | "slow"), rest() (let the page breathe),
+        ferry's door is, as outside), map: true for the map table on the compass (js/lobbyTable.js), from (the door they come in by, or ""), pet (js/pets3d.js id, or ""), calm (less motion), gone("lost" | "slow"), rest() (let the page breathe),
         stepped(stop | null) (something is in front of them now), use(id) (E, or a tap on a door, the desk or the board), moved() (their first step) }
    look(where): they are shown something: where is { x, y, z, yaw, pitch, fov, off: [how far the picture sits to the side, down] }. roam(where): they are on foot. Where they stand is
    their own; only the first time, or with now, does it come from where; fov and off always do.
@@ -24,13 +24,14 @@ import { makeDoors } from "./hallDoors.js?v=12";
 import { neonLogo, lights } from "./hallSigns.js?v=13";
 import { makeCrew } from "./hallCrew.js?v=5";
 import { onlySeen } from "./onlySeen.js?v=2";
-import { picture } from "./coastLight.js?v=7";
-import { BAYS, LOBBY } from "./townMap.js?v=18";
-import { VIEW, townShape } from "./lobbyView.js?v=18";
-import { makeShell, BOARD, HATCH } from "./lobbyShell.js?v=12";
-import { lobbySkin, KINDS } from "./lobbySkin.js?v=7";
-import { makeTank } from "./lobbyTank.js?v=4";
-import { makeWalk, EYE } from "./lobbyWalk.js?v=11";
+import { picture } from "./coastLight.js?v=8";
+import { BAYS, LOBBY } from "./townMap.js?v=20";
+import { VIEW, townShape } from "./lobbyView.js?v=21";
+import { makeShell, BOARD, HATCH } from "./lobbyShell.js?v=15";
+import { lobbySkin, KINDS } from "./lobbySkin.js?v=8";
+import { makeTank } from "./lobbyTank.js?v=5";
+import { makeWalk, EYE } from "./lobbyWalk.js?v=14";
+import { makeTable, SOLID as TABLED, STANDS, TABLE } from "./lobbyTable.js?v=1";
 import { paintAgenda, AW, AH } from "./lobbyBoard.js?v=4";
 const { rgb, mul, merge, D2R, clamp } = G;
 export { VIEW };
@@ -81,6 +82,7 @@ export async function openLobby(canvas, o) {
     const town = await (async () => { const g = geo(T, townShape()); let m; try { const im = await picture("../art/harbor/lobbyview.webp?v=2"), c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; ends.push(() => t.dispose()); m = new T.MeshBasicMaterial({ map: t, toneMapped: false, side: T.DoubleSide }); } catch (e) { m = new T.MeshBasicMaterial({ color: 0x8fb4de, side: T.DoubleSide }); }   // no picture: a plain evening sky
         const q = new T.Mesh(g, m); q.renderOrder = -5; scene.add(q); mirror(q); ends.push(() => m.dispose()); return q; })(); void town; await breathe();
     const tank = makeTank(T, { hatch: HATCH, calm: !!o.calm }); ends.push(() => tank.end()); for (const m of tank.list) scene.add(m); mirror(tank.list[0]);
+    if (o.map) { const tb = makeTable(T); ends.push(() => tb.end()); scene.add(tb.shadow); for (const m of tb.list) { scene.add(m); const q = mirror(m); q.position.x = m.position.x; q.position.z = m.position.z; } tb.ready.then(() => { dirty = true; }); }
     const only = onlySeen(T, { round: [0, -60], cells: 40 }); for (const m of [solid, over, twins[0], twins[1], glowing]) only.add(m); ends.push(() => only.end());
     // light for the pet, which is made of the characters' own stuff
     const hemi = scene.children.find((x) => x.isHemisphereLight); hemi.color.setRGB(...rgb("#F0E2CC")); hemi.groundColor.setRGB(...rgb("#C9B79A")); hemi.intensity = 1.25; S.key.color.setRGB(...rgb("#FFE2B8")); S.key.intensity = 1.5; S.key.position.set(120, 620, 260); S.key.target.position.set(0, 0, -100); S.back.intensity = 0.7; scene.environmentIntensity = 0.4;
@@ -88,10 +90,10 @@ export async function openLobby(canvas, o) {
     /* ---------- on foot ---------- */
     const mark = (() => { const g = merge([G.ring([0, 0, 0], G.WORLD, 16, 1.2, C.am, { nu: 5, nv: 32 }), G.ring([0, 0, 0], G.WORLD, 8, 0.9, C.lt, { nu: 5, nv: 24 })]), m = solo(g); m.visible = false; return m; })(), rayV = new T.Vector3();
     const me = makeWalk({
-        canvas, solid: shell.solid, path, calm: !!o.calm, near: (s) => { if (o.stepped) o.stepped(s); }, tap: (id) => { if (o.use) o.use(id); }, use: (id) => { if (o.use) o.use(id); }, petted: () => {}, moved: () => { if (o.moved) o.moved(); }, ring(x, z) { mark.visible = x != null; if (x != null) mark.position.set(x, 1.8, z); dirty = true; },
+        canvas, solid: o.map ? shell.solid.concat(TABLED) : shell.solid, more: o.map ? STANDS : [], safe: o.map ? [0, 190] : null, path, calm: !!o.calm, near: (s) => { if (o.stepped) o.stepped(s); }, tap: (id) => { if (o.use) o.use(id); }, use: (id) => { if (o.use) o.use(id); }, petted: () => {}, moved: () => { if (o.moved) o.moved(); }, ring(x, z) { mark.visible = x != null; if (x != null) mark.position.set(x, 1.8, z); dirty = true; },
         ray(x, y) { const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return null; const p = cam.position; rayV.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); return { p: [p.x, p.y, p.z], d: [rayV.x, rayV.y, rayV.z] }; }, pet: () => Infinity,   // a tap on the pet is a tap on the floor under it: it comes along by itself
     }); ends.push(() => me.end());
-    const crew = makeCrew(T, { scene, mats, calm: !!o.calm, land: me.land, home: { x: 120, z: 40 }, C }); ends.push(() => crew.end()); crew.dress({ pet: o.pet || "", sign: "" }); crew.shine(true);
+    const crew = makeCrew(T, { scene, mats, calm: !!o.calm, land: me.land, home: o.map ? { x: 172, z: 96 } : { x: 120, z: 40 }, C }); ends.push(() => crew.end()); crew.dress({ pet: o.pet || "", sign: "" }); crew.shine(true);
 
     /* ---------- what is open, what is on, and what is still to do ---------- */
     /** The doors as the floor shows them: made again when one changes. */
@@ -128,7 +130,7 @@ export async function openLobby(canvas, o) {
     function enter(id) { if (dead || o.calm || !BAYS.some((b) => b.id === id && (b.kind === "door" || b.kind === "desk"))) return; const from = by_(id, 90, true), q = by_(id, 170, true); stood = true; me.put(q.x, q.z, 0); P.yaw = Math.atan2(q.x, q.z + 330) * 1; Object.assign(V, from, lens); aim(); foot = true; glide(feet(), 1.6, { done: walkOn }); }
     const ease = (u) => u * u * u * (u * (u * 6 - 15) + 10), mix = (a, b, k) => a + (b - a) * k, awake = () => !!go || dirty || me.busy || crew.busy;
     function frame(ms) {
-        raf = 0; if (dead) return; raf = requestAnimationFrame(frame); if (document.hidden || !W) { last = 0; return; }
+        raf = 0; if (dead) return; raf = requestAnimationFrame(frame); if (document.hidden || !W || asleep) { last = 0; return; }
         const on = awake(); if (!on && (o.calm || ms - drawn < 40)) return;   // standing still: about 24 pictures a second for the pet and the fish; none with less motion
         const gap = last ? ms - last : 0, dt = gap ? Math.min(0.1, gap / 1000) : 0.016; last = ms; step(dt); if (on && gap && gap < 1500) { sum += gap; n++; if (n === 14) { const f = sum / n; n = sum = 0; if (f > 46) { good = 0; slower(f); } else if (++good > 6) good = 0; } }
     }
@@ -140,21 +142,23 @@ export async function openLobby(canvas, o) {
         else if (foot) { V.x = P.x; V.z = P.z; V.yaw = P.yaw; V.pitch = P.pitch; V.y = EYE; const e = 1 - Math.exp(-7 * dt); let far = 0; for (const q of ["fov", "ox", "oy"]) { const d = lens[q] - V[q]; V[q] += d * e; far += Math.abs(d) * (q === "fov" ? 1 : 60); } if (far > 0.05) more = true; else Object.assign(V, lens); }
         aim(); if (mark.visible) { const k = 1 + 0.12 * Math.sin(t * 7); mark.scale.set(k, 1, k); } crew.step(dt, t, V, W / H, !(foot || !go), null, null); tank.tick(t, P, dt); tank.show(level < 3 && inView(GLASS)); draw(); if (more) { more = false; dirty = true; }
     }
-    let more = false;
+    let more = false, asleep = false;
+    /** Something lies over the whole room: nothing is drawn, and no key walks. */
+    function sleep(yes) { if (dead || asleep === yes) return; asleep = yes; last = 0; if (foot && !go) me.on(!yes); dirty = true; }
     /** Is any of the tank's glass in the picture? */
     const GLASS = [-1, 1].flatMap((s) => [HATCH.y0, HATCH.y1].map((y) => [s * HATCH.w, y, HATCH.z])), viewM = new T.Matrix4(); function inView(pts) { const o = [0, 0, 0, 0, 0]; viewM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const e = viewM.elements; for (const p of pts) { const [x, y, , w] = [0, 1, 2, 3].map((k) => e[k] * p[0] + e[4 + k] * p[1] + e[8 + k] * p[2] + e[12 + k]); o[0] += x < -w; o[1] += x > w; o[2] += y < -w; o[3] += y > w; o[4] += w < 1; } return !o.includes(pts.length); }
     function draw() { dirty = false; drawn = performance.now(); ren.info.reset(); ren.render(scene, cam); }
     /** Where the doors, the desk and the board are in the picture: { id: [left, top, right, bottom] }, each 0 to 1, or null. */
     function spots() {
         const out = {}, p = new T.Vector3(), box = (pts) => { let x0 = 9, y0 = 9, x1 = -9, y1 = -9; for (const q of pts) { p.set(...q).applyMatrix4(cam.matrixWorldInverse); if (p.z > -12) return null; p.applyMatrix4(cam.projectionMatrix); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return x1 < -1 || x0 > 1 || y1 < -1 || y0 > 1 ? null : [(x0 + 1) / 2, (1 - y1) / 2, (x1 + 1) / 2, (1 - y0) / 2]; };
-        aim(); for (const b of BAYS) if (isDoor(b) || b.kind === "desk") { const F = G.turned(G.WORLD, [0, b.yaw, 0]); out[b.id] = box([[-72, 0], [72, 0], [-82, 238], [82, 238]].map(([a, y]) => G.at([b.x, 0, b.z], F, a, y, b.kind === "desk" && !y ? 50 : 14))); } const w = BOARD.w / 2, h = BOARD.h / 2; out.board = box([[-w, BOARD.y - h, bz], [w, BOARD.y + h, bz], [w, BOARD.y - h, bz], [-w, BOARD.y + h, bz]]); return out;
+        aim(); for (const b of BAYS) if (isDoor(b) || b.kind === "desk") { const F = G.turned(G.WORLD, [0, b.yaw, 0]); out[b.id] = box([[-72, 0], [72, 0], [-82, 238], [82, 238]].map(([a, y]) => G.at([b.x, 0, b.z], F, a, y, b.kind === "desk" && !y ? 50 : 14))); } const w = BOARD.w / 2, h = BOARD.h / 2; { const t = TABLE; out.map = o.map ? box([[t.x - t.hw, 34, t.z + t.hd], [t.x + t.hw, 34, t.z + t.hd], [t.x - t.hw, 62, t.z - t.hd], [t.x + t.hw, 62, t.z - t.hd]]) : null; } out.board = box([[-w, BOARD.y - h, bz], [w, BOARD.y + h, bz], [w, BOARD.y - h, bz], [-w, BOARD.y + h, bz]]); return out;
     }
     post(); dress(true); await skin.dress(counts, breathe, false); if (dead) throw new Error("the graphics were taken away"); only.on(true);
     /** The reef, then the paintings of the town: they come in when there is time. */
     (async () => { try { if (await tank.load(breathe, false)) { tank.level(level); dirty = true; } } catch (e) { if (dead) return; } for (const k in ART) { try { const im = await picture("../art/harbor/" + k + ".webp?v=1"); if (dead) return; sh.again(ART[k], (g, w, h) => { const s = Math.max(w / im.width, h / im.height); g.drawImage(im, (w - im.width * s) / 2, (h - im.height * s) / 2, im.width * s, im.height * s); g.fillStyle = "rgba(255,214,150,.10)"; g.fillRect(0, 0, w, h); }); sh.work(); dirty = true; } catch (e) { /* the sky painted there stays */ } await new Promise((ok) => setTimeout(ok, 60)); } })();
     function end() { if (dead) return; dead = true; cancelAnimationFrame(raf); ends.splice(0).forEach((f) => { try { f(); } catch (e) { /* already gone */ } }); scene.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); if (scene.environment) scene.environment.dispose(); ren.dispose(); ren.forceContextLoss(); }
     raf = requestAnimationFrame(frame);
-    return { size, look, roam, through, enter, set, spots, end, walk: me, stick: (x, y) => me.stick(x, y), get near() { return me.near; }, get lit() { return skin.lit; }, info: () => ({ draws: ren.info.render.calls, tris: ren.info.render.triangles, slow, lit: skin.lit, counts, at: [V.x, V.z, V.yaw], seen: only.info() }), shot(dt = 0) { step(dt); }, get moving() { return !!go || me.busy; } };
+    return { size, look, roam, through, enter, sleep, set, spots, end, walk: me, stick: (x, y) => me.stick(x, y), get near() { return me.near; }, get lit() { return skin.lit; }, info: () => ({ draws: ren.info.render.calls, tris: ren.info.render.triangles, slow, lit: skin.lit, counts, at: [V.x, V.z, V.yaw], seen: only.info() }), shot(dt = 0) { step(dt); }, get moving() { return !!go || me.busy; } };
 }
 /** Shapes in one, each point keeping what it is made of. high: the triangles overhead, a draw of their own, because they are in view when the walls under them are not; i is left with the rest. few, fewHigh: of each, what the
     floor bothers to mirror: not cushions, leaves, sails or anything smaller than a hand is long. */

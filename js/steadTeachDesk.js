@@ -5,10 +5,10 @@
 
    Nothing here saves to Firestore or changes a score. Each tap is one small write to the room's live copy, which the board reads.
 ========================================== */
-import * as TE from "./steadTeach.js?v=5";
-import * as BP from "./steadPrints.js?v=8";
-import { draw } from "./steadBuilds.js?v=8";
-import { seed } from "./arenaCore.js?v=8";
+import * as TE from "./steadTeach.js?v=6";
+import * as BP from "./steadPrints.js?v=9";
+import { draw } from "./steadBuilds.js?v=9";
+import { seed } from "./arenaCore.js?v=9";
 
 /** changed(room): G.rt is different now. room: the students' pages have to hear it too. walks(q): how a question is worked out, { steps, cols } or null. */
 export function makeTeach({ el, btn, ui, mathEl, changed, walks }) {

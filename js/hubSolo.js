@@ -10,12 +10,13 @@
    and that answer brings back everyone else's; with nothing to send, the room is asked every ASK_MS (a cached read, no save).
 
    makeSolo(ctx, id) -> { id, def, card(best), words(best), open(gone), view(), active(), busy(), stop(), warm(), race(at, net, done) }
+                                  within() -> what solo.html begins with, for a game that only borrows the questions (def.within)
    ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number), nms (who is in it) } -> the room; done({ v, q, early } | null)
 ========================================== */
-import { el, btn, homeOf, backTo } from "./hubClimb.js?v=33";
-import { makeFull } from "./hubDepth.js?v=32";
-import { cabCard } from "./cabCard.js?v=25";
-import { SOLO } from "./soloGames.js?v=43";
+import { el, btn, homeOf, backTo } from "./hubClimb.js?v=35";
+import { makeFull } from "./hubDepth.js?v=34";
+import { cabCard } from "./cabCard.js?v=27";
+import { SOLO } from "./soloGames.js?v=53";
 
 export const LIVE_MS = 20e3, ASK_MS = 10e3, HOT_MS = 25e3, HOT_ASK = 2500, LONG_ASK = 4e3, REST_ASK = 15e3;   // hot: a Big Question was just answered, so for a little while the room hears and is asked sooner
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;background:#081B45;display:grid;place-items:center;color:#F4F7FB";
@@ -29,6 +30,9 @@ function putAway(root) {
 export function makeSolo(ctx, id) {
     const def = SOLO[id]; let warmed = false, G = null;   // { root, frame, full, back(), race, ready }
     const stds = (start) => { const s = ctx.stds(start) || {}; return { now: s.now || [], old: s.old || [] }; };
+
+    /** What js/soloPage.js needs to begin. */
+    const opening = (s, race) => ({ t: "begin", g: id, home: homeOf(ctx), hand: ctx.hand && !race ? ctx.hand() : 10, need: ctx.need && !race ? ctx.need() : 0, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: race ? { at: Math.max(0, race.at - performance.now()), sd: race.net.sd || 0, nms: race.net.nms || [] } : null });
 
     /** A game of Harbor Park while the teacher has the park closed for this class (Dec 24), or one of the fair's while the fair is (Dec 25). */
     const shutNow = () => !!(def.park && ctx.noPark && ctx.noPark()) || !!(def.fair && ctx.noFair && ctx.noFair());
@@ -48,7 +52,7 @@ export function makeSolo(ctx, id) {
     function heard(me, d) {
         if (d.t === "ready") {
             me.ready = true; me.frame.style.visibility = ""; try { me.frame.contentWindow.focus(); } catch (e) { /* ok */ }
-            const s = me.race && ctx.mix ? Object.assign({ now: [], old: [] }, ctx.mix()) : stds(true); me.frame.contentWindow.postMessage({ t: "begin", g: id, home: homeOf(ctx), hand: ctx.hand && !me.race ? ctx.hand() : 10, need: ctx.need && !me.race ? ctx.need() : 0, key: ctx.key, nm: ctx.nm || "You", lk: ctx.lk(), now: s.now, old: s.old, cl: ctx.cl(), sets: ctx.sets ? ctx.sets() : null, race: me.race ? { at: Math.max(0, me.race.at - performance.now()), sd: me.race.net.sd || 0, nms: me.race.net.nms || [] } : null }, location.origin);
+            const s = me.race && ctx.mix ? Object.assign({ now: [], old: [] }, ctx.mix()) : stds(true); me.frame.contentWindow.postMessage(opening(s, me.race), location.origin);
             if (me.race) follow(me);
         } else if (d.t === "tick") { if (ctx.tick && !me.race && Array.isArray(d.q)) ctx.tick({ g: id, q: d.q }); }   // Dec 25: one more answer, for the game work bar
         else if (d.t === "round") { if (d.r && d.r.g === id && d.r.n > 0) ctx.add(d.r, !!me.race); }
@@ -91,10 +95,12 @@ export function makeSolo(ctx, id) {
         id, def, view: () => el("section", "ar-game dp-away"), open: (gone) => { if (!shutNow()) show(null, gone); }, closed: shutNow, active: () => !!G, busy: () => !!G, racing: () => !!(G && G.race),
         stop() { if (!G) return; const x = G; try { const s = x.frame.contentWindow.__soloEnd; if (typeof s === "function") { const r = s(); if (r && r.n > 0) ctx.add(r, !!x.race); } } catch (e) { /* it never loaded */ } if (x.race && !x.scored) { x.scored = true; const cb = x.race.done; shut(); cb(null); } else shut(); },
         /** What it is, in words, or null when the class has no standards marked. best: { bt: their best score, … } (js/hubArcade.js best). */
-        words(best) { const s = stds(), all = [...s.now, ...s.old]; if (!all.length || (def.only && !all.some((x) => def.only.some((c) => String(x) === c || String(x).startsWith(c + " "))))) return null; return { tag: def.tag, d: def.d, best: best && best.bt ? def.unit(best.bt) : "" }; },
+        words(best) { if (def.within) return null; const s = stds(), all = [...s.now, ...s.old]; if (!all.length || (def.only && !all.some((x) => def.only.some((c) => String(x) === c || String(x).startsWith(c + " "))))) return null; return { tag: def.tag, d: def.d, best: best && best.bt ? def.unit(best.bt) : "" }; },
         card(best) { const w = me.words(best); return w && cabCard({ id, t: def.t, tag: w.tag, d: w.d, off: shutNow() ? "Closed" : "", note: shutNow() ? "Your teacher closed Harbor Park for now." : "", best: w.best ? "Best: " + w.best : "", open: () => show(null) }); },
         /** Fetch it ahead of time (a room is open), so nobody is still loading when the race starts. */
         warm() { if (warmed) return; warmed = true; Promise.all([def.load(), import("./gameBank.js?v=1").then((m) => { const s = stds(); return m.bankFor(s.now, s.old); })]).catch(() => { warmed = false; }); (def.art || []).forEach((u) => { new Image().src = new URL("../" + u, import.meta.url).href; }); },
+        /** For a game that is somewhere else and only borrows the questions (js/kartAsk.js): what to begin with, or null when the class has no standards marked. */
+        within() { const s = stds(); return s.now.length || s.old.length ? opening(s, null) : null; },
         race(at, net, done) { show({ at, net, done }); },
     };
     return me;

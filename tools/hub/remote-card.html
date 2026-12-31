@@ -42,7 +42,7 @@
 .rail{display:block!important;position:static!important;width:min(392px,100%)!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:14px!important;box-sizing:border-box}</style></head>
 <body class="console"><nav class="rail" aria-label="Board controls"><div id="screens"></div></nav>
 <script type="module">
-import { mountHubCard, syncHubCard } from "../../js/hubRemote.js?v=10";
+import { mountHubCard, syncHubCard } from "../../js/hubRemote.js?v=11";
 const q = new URLSearchParams(location.search), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const S = { ar: q.get("ar") || "", d: { arc: true, mp: true, wd: true, pk: true, fr: q.has("fair") }, all: false }, kids = ["Ava R.", "Ben L.", "Cara D.", "Dan M.", "Eve H.", "Finn O."];
 const said = () => ({ d: Object.assign({}, S.d), all: S.all, ...(!q.has("old") && { ar: S.ar }) });

@@ -1,0 +1,21 @@
+// Kart country running (js/kartView.js), driven by script: always through play.sh, which waits for a free browser place.
+//   play.sh OUT_DIR level "step; step; ..."      steps:  go SECONDS road [drift]  |  to SECONDS x z  |  keys SECONDS left|right|gas|brake|drift+...  |  at road s [m/s]  |  play {json}  |  shot name  |  say expression (kp is there)
+//   STUBS=folder serves files from there for js/kart*.js that don't exist yet; SIZE=1366x768; Q=more of the page's query
+import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright"), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../.."), [dir, rank = "1", ...rest] = process.argv.slice(2), [W, H] = (process.env.SIZE || "1280x720").split("x").map(Number);
+const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
+const server = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (!fs.existsSync(f) && process.env.STUBS) f = path.join(process.env.STUBS, path.basename(f)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
+await new Promise((r) => server.listen(0, "127.0.0.1", r)); const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), t0 = Date.now(), s = () => ((Date.now() - t0) / 1000).toFixed(0) + " s", errs = new Set(); fs.mkdirSync(dir, { recursive: true });
+const p = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 })).newPage(); p.on("pageerror", (e) => errs.add(e.message)); p.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/GPU stall|ERR_|404/.test(m.text())) errs.add(m.text().slice(0, 900)); }); p.on("response", (r) => { if (r.status() === 404 && /\.js/.test(r.url())) errs.add("missing " + r.url().replace(/^.*\/js\//, "js/")); });
+await p.goto("http://127.0.0.1:" + server.address().port + "/tools/hub/kart/play.html?rank=" + rank + (process.env.Q || "")); await p.waitForFunction(() => document.body.classList.contains("ready"), null, { timeout: 240000 }).catch((e) => errs.add(e.message.split("\n")[0]));
+if (await p.evaluate(() => !!window.kp)) { console.log("open", s(), "made in", await p.evaluate(() => window.kp.log.ms), "ms");
+    for (const line of rest.join(";").split(";").map((x) => x.trim()).filter(Boolean)) { const [what, ...a] = line.split(/\s+/); try {
+        if (what === "go") console.log(line, JSON.stringify(await p.evaluate(([n, road, d]) => window.kp.drive(+n, { road, drift: d === "drift" }), a)), s());
+        else if (what === "to") console.log(line, JSON.stringify(await p.evaluate(([n, x, z]) => window.kp.drive(+n, { to: [+x, +z] }), a)), s());
+        else if (what === "keys") console.log(line, JSON.stringify(await p.evaluate(([n, k = ""]) => window.kp.drive(+n, { keys: { steer: /left/.test(k) ? 1 : /right/.test(k) ? -1 : 0, gas: +/gas/.test(k), brake: +/brake/.test(k), drift: /drift/.test(k) } }), a)), s());
+        else if (what === "at") await p.evaluate(([r, x, v]) => window.kp.place(r, +x, v ? +v : 27), a);
+        else if (what === "play") await p.evaluate((j) => window.kp.g.play(JSON.parse(j)), a.join(" "));
+        else if (what === "shot") { fs.writeFileSync(path.join(dir, a[0] + ".jpg"), Buffer.from((await p.evaluate(() => window.kp.shot())).split(",")[1], "base64")); const i = await p.evaluate(() => { const f = window.kp.g.info(); return [f.tris, f.calls]; }); console.log(line, Math.round(i[0] / 1000) + "k", i[1] + " draws", s()); }
+        else if (what === "say") console.log(JSON.stringify(await p.evaluate(a.join(" "))));
+    } catch (e) { errs.add(line + ": " + e.message.split("\n").slice(0, 3).join(" ")); } } }
+if (errs.size) console.log("ERRORS", [...errs].slice(0, 8).join("\n  ")); await b.close(); server.close(); process.exit(errs.size ? 1 : 0);

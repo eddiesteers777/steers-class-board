@@ -92,6 +92,15 @@
           ".read": "auth != null && (data.child(auth.uid).exists() || data.parent().child('d').child('owner').val() === auth.uid)",
           "$who": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" }
         },
+        "g": {
+          "$yard": {
+            ".read": "auth != null && (root.child('rooms').child($code).child('roster').child(auth.uid).exists() || root.child('rooms').child($code).child('d').child('owner').val() === auth.uid)",
+            "$who": {
+              ".write": "auth != null && auth.uid === $who && newData.exists() && root.child('rooms').child($code).child('roster').child($who).exists() && root.child('rooms').child($code).child('d').child('status').val() === 'play'",
+              ".validate": "$yard.matches(/^m[0-9]{1,2}$/) && newData.isString() && newData.val().length <= 3000"
+            }
+          }
+        },
         "l": {
           ".read": "auth != null && (data.parent().child('roster').child(auth.uid).exists() || data.parent().child('d').child('owner').val() === auth.uid)",
           "$who": {

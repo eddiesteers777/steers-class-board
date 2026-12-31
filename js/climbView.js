@@ -10,12 +10,12 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const pct = (r, n) => Math.round((100 * r) / n) + "%";
 const right = (h) => [...h].filter((x) => x === "1").length;
 
-/* A record's key: a standard (The Climb, and since Dec 22 My Path's stops), "Slip 8.11" (Spot the Slip on that standard), "Depth 8.11" (Depth Finder; its level is how deep their answers go) or "Signal Finder" (integers). */
-const gameOf = (c) => (c === "Signal Finder" ? "signal" : /^Slip /.test(c) ? "slip" : /^Depth /.test(c) ? "depth" : "climb");
-const GAMES = { climb: "The Climb and My Path", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip" };
-const nameOf = (c) => (gameOf(c) === "signal" ? "Integers" : c.replace(/^(Slip|Depth) /, ""));
-const about = (c, line) => (gameOf(c) === "signal" ? "Adding, subtracting, multiplying and dividing integers on a number line." : line(c.replace(/^(Slip|Depth) /, "")));
-const rank = (c, order) => { const i = order.indexOf(c.replace(/^(Slip|Depth) /, "")); return ["climb", "depth", "signal", "slip"].indexOf(gameOf(c)) * 1e5 + (i < 0 ? 1e4 : i); };
+/* A record's key: a standard (The Climb, and since Dec 22 My Path's stops), "Slip 8.11" (Spot the Slip on that standard), "Depth 8.11" (Depth Finder; its level is how deep their answers go) "Signal Finder" (integers) or "Game stats" (Harbor Hoops and Harbor Kickoff: math from the student's own shots, passes and points, js/statMath.js). */
+const gameOf = (c) => (c === "Signal Finder" ? "signal" : c === "Game stats" ? "stats" : /^Slip /.test(c) ? "slip" : /^Depth /.test(c) ? "depth" : "climb");
+const GAMES = { climb: "The Climb and My Path", depth: "Depth Finder", signal: "Signal Finder", slip: "Spot the Slip", stats: "Harbor Hoops and Harbor Kickoff" };
+const nameOf = (c) => (gameOf(c) === "signal" ? "Integers" : gameOf(c) === "stats" ? "Math from their own game" : c.replace(/^(Slip|Depth) /, ""));
+const about = (c, line) => (gameOf(c) === "signal" ? "Adding, subtracting, multiplying and dividing integers on a number line." : gameOf(c) === "stats" ? "Percents, ratios, rates and chance, from the student's own shots, passes and points." : line(c.replace(/^(Slip|Depth) /, "")));
+const rank = (c, order) => { const i = order.indexOf(c.replace(/^(Slip|Depth) /, "")); return ["climb", "depth", "signal", "slip", "stats"].indexOf(gameOf(c)) * 1e5 + (i < 0 ? 1e4 : i); };
 /** Each student's record: Map roster line -> { standard: record }, only students who have played. */
 export function climbOf(profDoc, roster) {
     const kids = (profDoc && profDoc.kids) || {}, short = shortNames(roster), out = new Map();
@@ -60,7 +60,7 @@ export function climbKidView(out, cl, order, line) {
     const box = el("div", "pgKStd");
     codes.forEach((c) => {
         const x = cl[c], r = el("div", "pgKStdRow clvK"), a = el("div"), d = el("span", "clvDots");
-        const g = gameOf(c); a.append(el("b", null, GAMES[g] + ": " + (g === "signal" ? "integers" : nameOf(c))), el("small", null, about(c, line)));
+        const g = gameOf(c); a.append(el("b", null, GAMES[g] + ": " + (g === "signal" ? "integers" : g === "stats" ? "their own numbers" : nameOf(c))), el("small", null, about(c, line)));
         [...x.h].forEach((k) => d.append(el("i", k === "1" ? "on" : ""))); d.setAttribute("role", "img"); d.setAttribute("aria-label", "Last " + x.h.length + ": " + right(x.h) + " right"); d.title = "The last " + x.h.length + ", newest on the right";
         const l = el("span", "clvLv"); l.textContent = "Level " + x.lv + (x.top ? ", top" : "") + " · " + x.r + " of " + x.n + " right";
         r.append(a, d, l); box.append(r);

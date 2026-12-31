@@ -6,7 +6,7 @@
    shows the mirror image, with the squares on each side of the rail.
      bank(c) -> { set(), act(a, values), ticks(), refit() }     c: what js/parkPlay.js hands a show (js/parkShows.js)
 ========================================== */
-import { roll, flip, laid } from "./fairBank.js?v=1";
+import { roll, flip, laid } from "./fairBank.js?v=2";
 const AMB = "#F2B33D", SKY = "#9BD6FF", WHITE = "#FFFFFF", RED = "#FF8A70", LOW = 8, UP = 5, SIDE = 27 / 56, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num = (v) => (v < 0 ? "−" + -v : String(v)), pt = (p) => "(" + num(p[0]) + ", " + num(p[1]) + ")", far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lerp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], lineOf = (r) => (r.v === 0 ? (r.ax === "y" ? "x-axis" : "y-axis") : r.ax + " = " + num(r.v)), J = (r) => (r.ax === "y" ? 1 : 0);
 const ENDS = { crab: "The crab stopped it", barrel: "A barrel stopped it", sand: "Into the sand" };

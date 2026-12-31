@@ -8,10 +8,10 @@
    What stops a student (js/parkMap.js WALLS, POSTS) reaches to about d 16, and |x| 180 beside the door: whatever stands further out than that hangs over their heads.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { flat, tube, lathe, ell, surf, made } from "./coastSkin.js?v=9";
-import { pic, wall, WHITE, STONE, NAVY, GOLD, BRASS, WARM, CREAM } from "./townKit.js?v=8";
-import { ARENA } from "./parkMap.js?v=15";
-import { round } from "./bowlShape.js?v=1";
+import { flat, tube, lathe, ell, surf, made } from "./coastSkin.js?v=10";
+import { pic, wall, WHITE, STONE, NAVY, GOLD, BRASS, WARM, CREAM } from "./townKit.js?v=9";
+import { ARENA } from "./parkMap.js?v=16";
+import { round } from "./bowlShape.js?v=2";
 const { rgb, mul, tint, mixN, unit, WORLD, TAU } = G, { rx, rz, high, ball, door } = ARENA;
 const NV = mul(NAVY, 0.8), DEEP = mul(NAVY, 0.42), GD = mul(GOLD, 0.95), SNOW = rgb("#F4F0E6"), ORANGE = rgb("#E2611C"), SEAM = rgb("#2A1710"), HOOP = [1, 0.37, 0.045], MAPLE = rgb("#CB9152"), ROPE = rgb("#FBF7EC");
 const RIM = { y: high + 9, d: 36, r: 18 }, NET = { y0: 20, y1: high + 5, d0: -44 };

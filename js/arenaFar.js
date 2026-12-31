@@ -5,12 +5,13 @@
    arenaFar(b, move) -> shines [[x, y, z, size, color]]: the shapes go into b (js/coastSkin.js bag). move: [x, z] added to everything, for a map whose middle is somewhere else.
    bowlFar(b, move, few)  the same for the soccer stadium: what js/bowlHouse.js, js/bowlBridge.js and js/bowlIsle.js build. The town itself shows this one too, for whoever isn't near the stadium (js/park3d.js), so it keeps
                      the near one's own lines: the same panels on the wall, the same roof, the same floodlights (js/bowlShape.js). few: for a place further off still, without what no one could make out, and without the side of its wall that looks north (My Path, the ferry and the fair all lie south of it).
+   ridgeFar(b)            Riptide Stadium, the football one behind the park (Dec 27), on the town's map: under 1,000 triangles. Only js/park3d.js shows it, from the town and the park's south half; from the water it lies behind the lobby.
 ========================================== */
 import * as G from "./shape3d.js?v=2";
-import { bag, flat, tube, lathe, ell, surf, place } from "./coastSkin.js?v=9";
-import { ARENA, isleD, BOWL, bowlD, bowlPaved, TURF, APRON } from "./parkMap.js?v=15";
-import { heightAt } from "./townMap.js?v=18";
-import { round, WALLED, wallTop, roofAt, belly, FOOT, ROOF, OPEN, GAP, masts } from "./bowlShape.js?v=1";
+import { bag, flat, tube, lathe, ell, surf, place } from "./coastSkin.js?v=10";
+import { ARENA, isleD, BOWL, bowlD, bowlPaved, TURF, APRON, RIDGE, ridgeD } from "./parkMap.js?v=16";
+import { heightAt } from "./townMap.js?v=20";
+import { round, WALLED, wallTop, roofAt, belly, FOOT, ROOF, OPEN, GAP, masts } from "./bowlShape.js?v=2";
 const { rgb, mul, tint, mixN, unit, WORLD, TAU } = G, { x: AX, z: AZ, rx, rz, high, ball, door, isle: I, span: S } = ARENA;
 const ORANGE = rgb("#D9702A"), HOOP = rgb("#FF7A1E"), SEAM = rgb("#2A1710"), SNOW = rgb("#EDE8DE"), NAVY = rgb("#1E3E7E"), GOLD = rgb("#F2B33D"), WARM = rgb("#FFC766"), LAMP = rgb("#FFB55A"), SAND = rgb("#D3B88C"), GRASS = rgb("#5B7A38"), LEAF = rgb("#3E6A2C"), WOOD = rgb("#8A6A4C");
 /** An island's sand and grass, n steps round. */
@@ -90,4 +91,18 @@ export function bowlFar(b, move = [0, 0], few = false) {
     for (const [x, z, r] of [[-2560, BOWL.z - 560, 52], [-2590, BOWL.z + 600, 54], [-2960, BOWL.z - 830, 50], [-2940, BOWL.z + 840, 52]]) k.put("turf", ell([x, r * 1.15, z], [r, r * 1.1, r], mul(LEAF, 0.85), { nu: 7, nv: 5 }));
     const to = [move[0], 0, move[1]], at = [BOWL.x + move[0], 0, BOWL.z + move[1]], F = G.turned(WORLD, [0, 90, 0]); b.by.solid.push(...k.by.solid.map((q) => place(q, to)), ...h.by.solid.map((q) => place(q, at, F))); b.by.lamp.push(...k.by.lamp.map((q) => G.place(q, to)), ...h.by.lamp.map((q) => G.place(q, at, F)));
     const shines = [], shine = (x, y, z, s, v) => shines.push([BOWL.x + z + move[0], y, BOWL.z - x + move[1], s, v]); for (const [x, z] of masts) shine(x * 0.93, BOWL.mast - 10, z * 0.93, 330, mul([1, 0.93, 0.8], 0.34)); shine(0, 120, d.out - 30, 620, mul(WARM, 0.1)); shine(0, 305, 640, 560, mul(WARM, 0.1)); for (const s of [0.12, 0.17]) for (const e of [1, -1]) { const p = P(e > 0 ? s : 1 - s, 60, 20); shine(p[0], p[1], p[2], 300, mul(WARM, 0.11)); } for (let i = 0; i < 4; i++) shine(0, 60, mixN(S.x0 + 70, S.x1 - 70, i / 3) - BOWL.x, 90, mul(WARM, 0.09)); return shines;
+}
+
+/* ---------- Riptide Stadium: the same round building, in as few pieces as still look like it ---------- */
+export function ridgeFar(b) {
+    const h = bag(), f = flat(), glow = flat(), up = { out: [0, 1, 0] }, { P } = round(RIDGE.rx, RIDGE.rz), { door: d, span: S, isle: I } = RIDGE, n = 24, CR = rgb("#F8EEDA"), LEATHER = rgb("#A03A22"), RED = rgb("#8E2A1C"), DARK = rgb("#4A1014"), POST = rgb("#F6C43A"), ORANGE = rgb("#F0812B"), at = [RIDGE.x, 0, RIDGE.z];
+    island(b, I, ridgeD, 18); const wall = (v0, v1, c, k = "paint") => h.put(k, surf(n, 1, (u, v) => { const s = GAP + (1 - 2 * GAP) * u, w = v ? v1 : v0; return P(s, mixN(FOOT, wallTop(s), w), belly(w)); }, c, { round: false, flip: false, keep: "all" }));
+    h.put("stone", surf(n, 1, (u, v) => { const a = u * TAU, r = v ? APRON : 0.86; return [RIDGE.rx * r * Math.sin(a), 2, RIDGE.rz * r * Math.cos(a)]; }, TALLK, { flip: true, keep: "all" })); wall(0, 0.17, LEATHER); wall(0.17, 0.27, CR); wall(0.27, 0.73, (u) => mul(LEATHER, Math.round(u * n) % 2 ? 0.86 : 1.06)); wall(0.73, 0.83, CR); wall(0.83, 1, LEATHER);
+    const ring = (o0, y0, o1, y1, c) => surf(n, 1, (u, v) => P(u, roofAt(u) + (v ? y1 : y0), v ? o1 : o0), c, { flip: false, keep: "all" }), lit = (y0, d0, y1, d1, c) => surf(n, 1, (u, v) => { const s = GAP + (1 - 2 * GAP) * (1 - u); return P(s, v ? y1 : y0, v ? d1 : d0); }, c, { round: false, flip: false, keep: "all" });
+    h.put("cloth", ring(ROOF.out, 0, ROOF.out - 38, 9, RED), ring(ROOF.out - 38, 9, ROOF.in, ROOF.up, (u) => mul(CR, Math.round(u * n) % 2 ? 0.88 : 1.02)), ring(ROOF.in, ROOF.up - 3, ROOF.out, -2, mul(CR, 0.9))); h.put("lamp", lit(high - 30, -8, high + 70, -8, mul(EMBER, 0.6)), lit(20, -206, 330, -44, (u, v) => mul([RED, ORANGE, LEATHER, CR][(Math.round(u * n) * 3 + (v ? 1 : 0)) % 4], 0.5)));   // the light between wall and roof, and the stands
+    glow.quad([-460, 4, 290], [460, 4, 290], [460, 4, -290], [-460, 4, -290], mul(PITCH, 0.62), up); const W = OPEN + 34, top = wallTop(0) + 22, z = 606; for (const s of [1, -1]) f.box(Math.min(s * OPEN, s * W), 0, 470, Math.max(s * OPEN, s * W), top, z, CR); f.box(-OPEN, 256, 470, OPEN, top, z, CR); f.box(-268, 272, z, 268, 362, z + 8, DARK); for (const [a, c] of [[-206, -40], [-16, 206]]) glow.quad([a, 296, z + 10], [c, 296, z + 10], [c, 338, z + 10], [a, 338, z + 10], mul(ORANGE, 0.95), { out: [0, 0, 1] });
+    for (const s of [1, -1]) f.box(s * 302 - 9, 0, d.out - 9, s * 302 + 9, 560, d.out + 9, POST); f.box(-302, 219, d.out - 9, 302, 237, d.out + 9, POST);
+    for (const [x, m, yaw] of masts) { const F = G.turned(WORLD, [0, (yaw * 180) / Math.PI, 0]), T = G.turned(F, [24, 0, 0]), M = G.at([x, 0, m], F, 0, RIDGE.mast - 10, 58), q = (a, y, c) => G.at(M, T, a, y, c); h.put("smooth", tube([[x, 0, m], G.at([x, 0, m], F, 0, RIDGE.mast, 46)], 9, CR, { nu: 3, nv: 1 })); f.beam(M, T, [67, 45, 6], DARK, 0); glow.quad(q(-58, -36, 8), q(58, -36, 8), q(58, 36, 8), q(-58, 36, 8), [1.1, 1.05, 0.95], { out: T[2] }); }
+    h.put("paint", f).put("lamp", glow); b.by.solid.push(...h.by.solid.map((q) => place(q, at))); b.by.lamp.push(...h.by.lamp.map((q) => G.place(q, at)));
+    const q = flat(), mid = (S.z0 + S.z1) / 2; q.box(S.x - S.w, -12, S.z0 - 10, S.x + S.w, 1, S.z1 + 10, mul(PITCH, 0.8)); for (const s of [1, -1]) { q.box(S.x + s * 68 - 2, 38, S.z0, S.x + s * 68 + 2, 44, S.z1, WOOD); q.box(S.x + s * 88 - 8, -60, mid - 8, S.x + s * 88 + 8, 350, mid + 8, POST); q.box(S.x + s * 124 - 8, 0, S.z1 - 5, S.x + s * 124 + 8, 232, S.z1 + 11, POST); } q.box(S.x - 93, 208, mid - 6, S.x + 93, 220, mid + 6, POST); q.box(S.x - 116, 180, S.z1 - 3, S.x + 116, 230, S.z1 + 9, DARK); b.put("paint", q); return [];
 }

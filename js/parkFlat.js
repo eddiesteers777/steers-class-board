@@ -3,7 +3,7 @@
    js/parkPlay.js can't tell them apart: size, project, pick, person, ball, marks, draw, slow, end (bank, the fair's mini golf: hole, cup and rail too, drawn by js/fairBankFlat.js). The game is the same game with either one.
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
-import * as Golf from "./fairBankFlat.js?v=1";
+import * as Golf from "./fairBankFlat.js?v=2";
 const U = { hoop: 60, field: 85, key: 60, pace: 50, stripe: 85, serve: 60, bank: 56, fast: 60, keeper: 60, bounce: 60, coach: 3.85 }, LIFT = 0.42, TAU = Math.PI * 2, HAT = 0.2, BOX = { hoop: [-6.9, -4.7, 6.9, 10.9], field: [-9.3, -5.7, 9.3, 5.9], key: [-6.4, -1.7, 6.4, 11.2], pace: [-1.9, -3.6, 26.6, 3.9], stripe: [-6.8, -4.6, 6.8, 4.9], serve: [-1.8, -1.1, 17.4, 6.1], bank: [-7, -5, 7, 5], fast: [-1.7, -2.5, 21.9, 4.9], keeper: [-3.9, -1.2, 3.9, 5.1], bounce: [-5.2, -0.8, 5.2, 4.1], coach: [-146, -20, 146, 212] }, DEEP = { serve: 0.1, keeper: 0.42, bounce: 0.34 };   // DEEP: seen from the side or the front, how far up the page a step away is
 
 export function openPark(canvas, g) {

@@ -5,7 +5,9 @@
 
    makeLight(T, M, dawn, how) -> A: every uniform the pieces below read. Put them into a ShaderMaterial with Object.assign({ mine: ... }, A), and never copy one: they change.
      T: js/vendor/three.min.js, M: js/vendor/three.more.min.js. dawn: 0 (first light) to 1 (morning), from how many lamps the student has lit. A.morning(d) changes it later.
-     how: { flat (true: the world stands on the lighthouse's own map, not turned onto the hall's: js/path3d.js), box (what its shadows cover), ao (how fine the ground's share of the sky is) }
+     how: { flat (true: the world stands on the lighthouse's own map, not turned onto the hall's: js/path3d.js), box (what its shadows cover), ao (how fine the ground's share of the sky is),
+            off (1 as it comes; more for a very big place, whose shadow picture is coarse: how many times further from itself a surface asks for the sun, so it doesn't lie in its own shadow),
+            own (true: the ground isn't flat, so what stands round a place is measured from that place's own height: js/kartWorld3d.js) }
    GLSL, in this order in a fragment shader: AIR, then SUN (shadows; needs AIR), then LAMP. End main() with  gl_FragColor=done(color, worldPosition);
      vec3 airAt(vec3 d)              the clear sky in direction d (a unit vector, y up), with the glow round the sun
      vec3 skyAt(vec3 d, float lod)   the same with the clouds and the sun in it. lod 0 sharp, 4 soft (for what the water mirrors)
@@ -39,7 +41,7 @@ const hues = (d) => { const at = (a, b) => lerp(a, b, d); return {
     zenC: at([0.055, 0.115, 0.34], [0.085, 0.215, 0.56]), midC: at([0.34, 0.33, 0.56], [0.40, 0.55, 0.82]), horC: at([1.05, 0.50, 0.30], [1.20, 0.78, 0.46]), antC: at([0.44, 0.34, 0.50], [0.62, 0.60, 0.70]), glowC: at([1.5, 0.62, 0.26], [1.7, 0.95, 0.48]),
     cloudC: at([1.75, 0.86, 0.62], [2.05, 1.42, 1.0]), shadeC: at([0.20, 0.19, 0.34], [0.30, 0.33, 0.47]) }; };
 /** sun: the way toward the sun, if a place has its own (then its shadows fall that way too). */
-export async function makeLight(T, M, dawn, { flat = false, box = BOX, ao = 1024, sun = null } = {}) {
+export async function makeLight(T, M, dawn, { flat = false, box = BOX, ao = 1024, sun = null, off = 1, own = false } = {}) {
     const d = clamp(dawn, 0, 1), dir = sun ? unit(sun) : flat ? SUN2 : SUN, v3 = (c) => ({ value: new T.Vector3(c[0], c[1], c[2]) }), AOW = ao, AOH = ao, empty = new M.DepthTexture(1, 1); empty.compareFunction = M.LessEqualCompare; empty.needsUpdate = true;
     const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; const sky = await texture(T, M, "../art/coast/sky.webp?v=1", { anisotropy: 1 });
     const A = {
@@ -72,19 +74,19 @@ export async function makeLight(T, M, dawn, { flat = false, box = BOX, ao = 1024
             return { dt, m: new T.Matrix4().multiplyMatrices(cam.projectionMatrix, inv), span: hi[2] - lo[2] + 40 };
         };
         const half = into ? Math.round(A.shS.value.x * SHW) : A.lvl.value ? 2 : 1; A.shS.value.set(half / SHW, half / SHH);   // 24 MB less on the card below High, and one channel is plenty for a picture nobody looks at
-        const s = await shoot(dir, [0, 1, 0], pts, SHW / half, SHH / half, true), top = pts.map(([x, y, z]) => [x, clamp(y, -60, 420), z]), o = await shoot([0, 1, 0], [1, 0, 0], top, AOW, AOH, false, roof);
+        const s = await shoot(dir, [0, 1, 0], pts, SHW / half, SHH / half, true), top = own ? pts : pts.map(([x, y, z]) => [x, clamp(y, -60, 420), z]), o = await shoot([0, 1, 0], [1, 0, 0], top, AOW, AOH, false, roof);
         // the ground's share of the sky: for each place, how much stands round it, near and further off
         const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const im = o.m.clone().invert();
         const m = new T.ShaderMaterial({ uniforms: { d: { value: o.dt }, m: { value: o.m }, im: { value: im } }, depthTest: false, depthWrite: false, vertexShader: "varying vec2 q;void main(){q=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: `varying vec2 q;uniform sampler2D d;uniform mat4 m,im;
 float up(vec2 u){return (im*vec4(u*2.-1.,texture2D(d,u).r*2.-1.,1.)).y;}
-void main(){vec3 w=(im*vec4(q*2.-1.,0.,1.)).xyz;float s=0.,n=0.;float j=fract(sin(dot(q,vec2(12.98,78.23)))*43758.54)*6.28;
-for(int r=0;r<5;r++){float R=6.+float(r*r)*9.;for(int i=0;i<10;i++){float a=j+float(i)*.628+float(r)*1.3;vec4 p=m*vec4(w.x+cos(a)*R,0.,w.z+sin(a)*R,1.);float h=max(0.,up(p.xy*.5+.5)-1.5);s+=h/sqrt(h*h+R*R);n+=1.;}}
+void main(){vec3 w=(im*vec4(q*2.-1.,0.,1.)).xyz;float s=0.,n=0.;${own ? "float me=up(q)+3.;" : ""}float j=fract(sin(dot(q,vec2(12.98,78.23)))*43758.54)*6.28;
+for(int r=0;r<5;r++){float R=6.+float(r*r)*9.;for(int i=0;i<10;i++){float a=j+float(i)*.628+float(r)*1.3;vec4 p=m*vec4(w.x+cos(a)*R,0.,w.z+sin(a)*R,1.);float h=max(0.,up(p.xy*.5+.5)-${own ? "me" : "1.5"});s+=h/sqrt(h*h+R*R);n+=1.;}}
 float o=1.-s/n;gl_FragColor=vec4(o*o,0.,0.,1.);}` });
         const rt = new M.WebGLRenderTarget(AOW, AOH, { depthBuffer: false, generateMipmaps: true, minFilter: M.LinearMipmapLinearFilter }), sc = new T.Scene(), tri = new T.Mesh(g, m); tri.frustumCulled = false; sc.add(tri); kept.push(rt); ren.setRenderTarget(rt); ren.render(sc, cam); ren.setRenderTarget(null); g.dispose(); m.dispose();
         const set = { shT: s.dt, shM: s.m, aoT: rt.texture, aoM: o.m.clone() }; if (into) into(set); else use(set); hide.forEach((x, i) => { x.visible = was[i]; }); return set;
     }
     /** Put on what a bake() drew. */
-    function use(q) { A.shT.value = q.shT; A.shM.value.copy(q.shM); A.shK.value = 1; A.aoT.value = q.aoT; A.aoM.value.copy(q.aoM); }
+    function use(q) { A.shT.value = q.shT; A.shM.value.copy(q.shM); A.shK.value = off; A.aoT.value = q.aoT; A.aoM.value.copy(q.aoM); }
     function morning(k) { const m = clamp(k, 0, 1); for (const [n, c] of Object.entries(hues(m))) A[n].value.set(...c); A.stars.value = clamp(1 - m * 1.5, 0, 1); }
     return Object.assign(Object.create({ bake, use, morning, end() { kept.forEach((q) => q.dispose()); empty.dispose(); white.dispose(); sky.dispose(); } }), A);
 }
@@ -109,7 +111,7 @@ if(raw>.5)return vec4(sqrt(c/(1.+c)),1.);return vec4(toEye(film(c)),1.);}
 vec3 unraw(vec3 c){c=min(c*c,vec3(.985));return c/(1.-c);}
 `;
 export const SUNNY = `precision highp sampler2DShadow;uniform sampler2DShadow shT;uniform mat4 shM;uniform float shK;uniform vec2 shS;uniform sampler2D aoT;uniform mat4 aoM;
-float sunAt(vec3 w,vec3 n){if(shK<.5)return 1.;vec3 q=(shM*vec4(w+n*(1.2+2.2*(1.-max(0.,dot(n,sunD))))+sunD*1.2,1.)).xyz*.5+.5;if(min(min(q.x,q.y),min(1.-q.x,1.-q.y))<.002||q.z>1.)return 1.;if(lvl>.5)return texture(shT,q);
+float sunAt(vec3 w,vec3 n){if(shK<.5)return 1.;vec3 q=(shM*vec4(w+(n*(1.2+2.2*(1.-max(0.,dot(n,sunD))))+sunD*1.2)*shK,1.)).xyz*.5+.5;if(min(min(q.x,q.y),min(1.-q.x,1.-q.y))<.002||q.z>1.)return 1.;if(lvl>.5)return texture(shT,q);
 float a=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*6.283,s=sin(a),c=cos(a);vec2 e=vec2(c,s)*1.5*shS,g=vec2(-s,c)*1.5*shS;
 return (texture(shT,q)+texture(shT,vec3(q.xy+e,q.z))+texture(shT,vec3(q.xy-e,q.z))+texture(shT,vec3(q.xy+g,q.z))+texture(shT,vec3(q.xy-g,q.z)))*.2;}
 float skyOn(vec3 w){if(shK<.5)return 1.;return texture2D(aoT,(aoM*vec4(w.x,0.,w.z,1.)).xy*.5+.5).r;}

@@ -32,6 +32,8 @@ export const GAMES = {
     glass: { t: "Harbor Glass", any: true, on: ANY, d: "Draw a stained glass window" },
     hoops: { t: "Harbor Hoops", any: true, on: ANY, d: "Right answers win you the ball" },
     kick: { t: "Harbor Kickoff", any: true, on: ANY, d: "Soccer: right answers win you the ball" },
+    paint: { t: "Paint Pier", any: true, on: ANY, d: "Paintball: right answers keep you in it" },
+    snap: { t: "Harbor Gridiron", any: true, on: ANY, d: "Football: right answers win you a big return" },
     four: { t: "Four in a Row", any: true, on: ANY, d: "Drop discs and line up four" },
     chess: { t: "Chess", any: true, on: ANY, d: "Right answers earn your moves" },
     checkers: { t: "Checkers", any: true, on: ANY, d: "Jump pieces and get crowned" },
@@ -53,7 +55,7 @@ export const GAMES = {
     golf: { t: "Slope Golf", on: ["8.9"], d: "Type the slope and sink the putt" },
     bridge: { t: "Balance Bridge", on: ["7.9", "8.11"], d: "Solve for x and cross the bridge" },
     coach: { t: "Coach's Map", on: ["7.17"], d: "Turn map inches into real feet" },
-    blitz: { t: "Fact Blitz", none: "facts, not a standard" }, signal: { t: "Signal Finder", none: "integers only" },
+    blitz: { t: "Fact Blitz", none: "facts, not a standard" }, signal: { t: "Signal Finder", none: "integers only" }, kart: { t: "Kart Country", none: "played at the fair" },
 };
 export const IDS = Object.keys(GAMES), GOALS = [10, 15, 20];
 /** A student to check in with: this many tries and under half of them right. */

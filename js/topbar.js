@@ -58,7 +58,7 @@
     var PAGES = [
         [null, [["index.html", "Home", I.home, []]]],
         ["Teach", [["board.html", "Open Board", I.board, []],
-            ["remote.html", "Remote", I.remote, ["cards.html", "link.html"]],
+            ["remote.html", "Remote", I.remote, ["cards.html", "link.html", "harbor.html"]],
             ["studio.html", "Board Builder", I.builder, []],
             ["tracker.html", "Class Tracker", I.tracker, []],
             ["games.html", "Game Library", I.games, ["bingo.html"]]]],

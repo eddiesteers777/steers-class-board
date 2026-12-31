@@ -13,8 +13,8 @@
    Read the Keeper    spots 0 left, 1 middle, 2 right. to: where they kick (null: they pick), kicks: how many, odds [left, middle, right] out of `of`, asks "goals" or "saves", form, rs: a number the kicks come from.
                       kicksOf(t, v, again) -> { n, list [[to, dive, digit]], hits: how many of what was asked, line: what they called }. The same numbers always give the same kicks.
 ========================================== */
-import { rnd } from "./arenaCore.js?v=8";
-import { num, M, S, tidy, plain, no, nudge } from "./parkMore.js?v=5";
+import { rnd } from "./arenaCore.js?v=9";
+import { num, M, S, tidy, plain, no, nudge } from "./parkMore.js?v=6";
 const ri = (o, a, b) => a + Math.floor(rnd(o) * (b - a + 1)), one = (o, l) => l[Math.floor(rnd(o) * l.length)], r2 = (v) => Math.round(v * 1e4 + (v < 0 ? -1e-7 : 1e-7)) / 1e4, same = (a, b) => Math.abs(a - b) < 1e-6, whole = (v) => Number.isInteger(r2(v));
 const MATES = ["Kai", "Mina", "Omar", "Theo", "Ana", "Ivy", "Leo", "Nia"], two = (o) => { const a = one(o, MATES); let b = a; while (b === a) b = one(o, MATES); return [a, b]; };
 
