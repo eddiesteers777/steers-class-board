@@ -52,7 +52,7 @@
 ========================================== */
 import * as A from "./arcadeCore.js?v=5";
 import { topicOf } from "./findCore.js?v=2";
-import * as Work from "./gameWork.js?v=7";   // Dec 25: game work, a standard their teacher gave the class and the games that count for it
+import * as Work from "./gameWork.js?v=8";   // Dec 25: game work, a standard their teacher gave the class and the games that count for it
 import { gameBar } from "./gameWorkBar.js?v=1";   // Dec 25, step 2: how far along they are, over every game that counts
 import * as Buddy from "./buddy.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";

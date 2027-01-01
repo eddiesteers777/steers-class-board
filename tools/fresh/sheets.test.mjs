@@ -161,7 +161,7 @@ const pickStds = async (cls, want) => {
     await p.$$eval(".ws-std", (labs, w) => labs.forEach((l) => { const cb = l.querySelector("input"), code = l.querySelector("b").textContent; if (cb.checked !== w.includes(code)) cb.click(); }), want);
     await p.click("#pick");
 };
-await pickStds("7th", ["7.18"]);   // Phase 7B gave 7.10 picture problems; 7.18 (an explain standard) has none yet
+await pickStds("8th-acc", ["Alg I.3"]);   // Alg I.3 still has no fresh templates
 assert.ok(await p.$eval("#srcRow", (x) => x.hidden), "no Problems picker without templates"); checks++;
 await pickStds("7th", ["7.4", "7.5"]);
 assert.ok(!(await p.$eval("#srcRow", (x) => x.hidden)), "Problems picker shows"); checks++;

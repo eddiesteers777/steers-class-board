@@ -8,7 +8,7 @@
    → "goes to", 0.777… "and so on", ___ "blank", ≅ / ~ congruent / similar, m∠A "the measure of angle A",
    x/4 with letters "x over 4", ratios 3:4 "3 to 4" (clock times like 7:00 AM stay).
 ========================================== */
-import { parseFigure } from "./figures.js?v=4";
+import { parseFigure } from "./figures.js?v=5";
 
 const SUP = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-", "ⁿ": "n" };
 const WORDS = [

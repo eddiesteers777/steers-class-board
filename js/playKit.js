@@ -4,7 +4,7 @@
    same question works the same in class (play.html) and in the Student hub's Arcade (js/soloPage.js). Looks: css/play.css.
 ========================================== */
 import { mathText } from "./vaultCore.js?v=80";
-import { withFigures } from "./figures.js?v=4";
+import { withFigures } from "./figures.js?v=5";
 
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };

@@ -5,7 +5,7 @@
    Both read and write the same state document, so whatever one device
    changes, the other follows. Lesson content comes from data/weeks.js.
 ========================================== */
-import { parseFigure, figureEl } from "./figures.js?v=4";
+import { parseFigure, figureEl } from "./figures.js?v=5";
 import { WEEKS as ALL_WEEKS, PERIODS as PACK_PERIODS, PACK } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 // The public demo page passes its own sample week and periods (opts.weeks, opts.periods).
@@ -27,7 +27,7 @@ import { senseIdle } from "./roomSense.js?v=2";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=62";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=70";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=172";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=173";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=66";
 import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";

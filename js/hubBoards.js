@@ -189,7 +189,7 @@ export function makeBoards(ctx) {
     /** Their teacher's standard on this board: fetch its questions, then straight in. */
     async function openStd(m, std) {
         const me = B = { step: "load", m, std }; Cel.play("tap"); render(); let bank = null;
-        try { bank = await (await import("./gameBank.js?v=1")).bankFor([std], []); } catch (e) { bank = null; } if (B !== me) return;
+        try { bank = await (await import("./gameBank.js?v=2")).bankFor([std], []); } catch (e) { bank = null; } if (B !== me) return;
         Q = bank && makeQs({ now: [std], old: [], cl: ctx.cl(), bank, seed: Math.floor(Math.random() * 2147483646) + 1, n: 1 }); if (!Q) { me.fail = true; render(); return; }
         Q.used = false; begin(false, m, std);
     }

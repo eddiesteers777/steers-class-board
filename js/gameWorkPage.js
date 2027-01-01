@@ -10,7 +10,7 @@
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import { STANDARDS } from "../data/standards.js?v=68";
-import { GAMES, GOALS, gamesFor, whyNot, fromBank, isDone, needsHelp, FEW, mark } from "./gameWork.js?v=7";
+import { GAMES, GOALS, gamesFor, whyNot, fromBank, isDone, needsHelp, FEW, mark } from "./gameWork.js?v=8";
 import { artOf, topic, inOrder } from "./gameWorkCard.js?v=7";
 
 const $ = (id) => document.getElementById(id), DEMO = new URLSearchParams(location.search).has("demo"), EVERY = 30e3;

@@ -10,7 +10,7 @@
 ========================================== */
 import { guard, unguard } from "./mathGuard.js?v=1";
 import { before, after } from "./spanishFix.js?v=1";
-import { stripFigures } from "./figures.js?v=4";
+import { stripFigures } from "./figures.js?v=5";
 
 const BASE = new URL("../models/es/", import.meta.url);
 const CACHE = "anchorboard-es-1";

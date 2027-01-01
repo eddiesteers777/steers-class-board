@@ -10,7 +10,7 @@
 ========================================== */
 import { DAYS, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey, homeworkTitle } from "./weekSheets.js?v=69";
 import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet } from "./moreSheets.js?v=71";
-import { subStylePaper } from "./subStyle.js?v=3";
+import { subStylePaper } from "./subStyle.js?v=4";
 
 export const TAG = { "7th": "7th Grade", "8th": "8th Grade", "8th-acc": "8th Grade Accelerated" };
 const clean = (s) => String(s || "").replace(/[{}^§$]/g, "").replace(/[\\/]+/g, "-").replace(/\s+/g, " ").trim();

@@ -20,7 +20,7 @@ import { extract, norm as bnorm, KINDS } from "./bank.js?v=2";
 import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL as SB_LABEL } from "./stdBank.js?v=9";
 import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
-import { withFigures } from "./figures.js?v=4";
+import { withFigures } from "./figures.js?v=5";
 import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=7";
 import { icon } from "./icons.js";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
@@ -79,7 +79,7 @@ function toDoc() {
 function touch() { dirty = true; store_(DRAFT, set); drawHead(); }
 
 /* ---------- checks ---------- */
-const hasFig = (t) => /\[\[(graph|table|map|nline|dots|box|scatter|angle)\s*\{/.test(String(t || ""));
+const hasFig = (t) => /\[\[(graph|table|map|nline|dots|box|scatter|angle|solid)\s*\{/.test(String(t || ""));
 /** Problems with one question. stop: it cannot be played (left out when the set is saved). */
 function issues(x) {
     const out = [], add = (t, stop) => out.push({ t, stop: !!stop });

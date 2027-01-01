@@ -12,8 +12,8 @@
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
 import * as C from "./assignCore.js?v=53";
-import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
-import { withFigures, stripFigures } from "./figures.js?v=4";
+import { templatesFor } from "./freshAll.js?v=5";   // Phase 6a: text and picture templates
+import { withFigures, stripFigures } from "./figures.js?v=5";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=30";
 import { sendToProgress } from "./asgSync.js?v=38";
 import { pubList, pubKey } from "./pubAsg.js?v=3";

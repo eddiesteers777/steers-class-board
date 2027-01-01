@@ -25,7 +25,7 @@ import { catchUp } from "./asgSync.js?v=38";
 import { matchRoster } from "./progress.js?v=7";
 import { perKey } from "./profileCore.js?v=2";
 import { shortNames, mathText } from "./vaultCore.js?v=80";
-import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a graph in a question or an answer is drawn, not shown as [[graph …]]
+import { withFigures, stripFigures } from "./figures.js?v=5";   // Dec 6: a graph in a question or an answer is drawn, not shown as [[graph …]]
 const fig = (t) => { const s = el("span", "pgFig"); s.append(withFigures(t, mathText)); return s; };
 const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").trim() ? p : (p ? p + " (with a picture)" : "(a picture)"); };
 import { cleanItem as C_clean } from "./assignCore.js?v=53";

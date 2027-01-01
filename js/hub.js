@@ -67,7 +67,7 @@ import { makeCrossing, endCrossing } from "./crossing.js?v=23";     // Dec 24: t
 import { makeLobby } from "./lobbyPage.js?v=33";     // Dec 23: the main lobby
 import { placeOf, landing } from "./harborMapCore.js?v=1";     // Dec 27: the harbor map's places
 import { makeFront } from "./hubFront.js?v=8";     // Dec 26: the front page, for every class that isn't walking the whole town
-import * as GW from "./gameWork.js?v=7";   // Dec 25: game work
+import * as GW from "./gameWork.js?v=8";   // Dec 25: game work
 import { topic } from "./gameWorkCard.js?v=7";
 import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
 

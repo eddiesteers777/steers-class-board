@@ -41,7 +41,7 @@ import { makeRoomsRt } from "./roomsRt.js?v=4";
 import * as TJ from "./teachJoin.js?v=2";   // Dec 18: Teacher sign-in (the teacher joins as a player with their own PIN)
 import * as AL from "./arenaLive.js?v=27";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
 import { PACK } from "../data/weeks.js?v=64";
-import { withFigures, stripFigures } from "./figures.js?v=4";
+import { withFigures, stripFigures } from "./figures.js?v=5";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 import { answerGroups } from "./pushCore.js?v=23";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
@@ -110,7 +110,7 @@ let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null, FRESH
 let bankP = null;   // resolves when the bank files are in (Bronze / Silver / Gold waits for it when a room opens)
 function wantBank() {
     if (bankAsked) return bankP; bankAsked = true;
-    import("./freshAll.js?v=4").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
+    import("./freshAll.js?v=5").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
     return (bankP = Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=6").then((m) => m.default.items, () => [])))
         .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); }));
 }

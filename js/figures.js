@@ -26,11 +26,14 @@
          par: two parallel lines cut by a transversal instead (par = the transversal's tilt in degrees), with "at" labels:
          {"par":60,"at":[{"p":1,"q":"tl","t":"a"}]} where p is 1 (top line) or 2 and q is tl / tr / bl / br (the four angles there)
    graph also takes "poly": [{"pts":[[0,0],[2,0],[2,3]],"t":"A","v":["P","Q","R"]}] — a closed shape, its name and vertex letters.
+     [[solid {"k":"cyl","cut":"par"}]]
+         Jan 1 (Fresh numbers: 7.19): a 3D solid and a dashed cutting plane. k: cyl, cone, sph, cube, prism, pyr, tprism ·
+         cut: par (parallel to the base), perp (straight down), slant, corner, any.
    isFunction() says whether a picture shows a function (null when it cannot tell), for Week Review's checks.
    The Word kit (tools/weekly_kit/figures.py) reads the same tokens.
 ========================================== */
 const NS = "http://www.w3.org/2000/svg";
-const TYPES = /^\[\[(graph|table|map|nline|dots|box|scatter|angle)\s*/;
+const TYPES = /^\[\[(graph|table|map|nline|dots|box|scatter|angle|solid)\s*/;
 
 /** At s[i] ("[[type {json}]]"): { type, spec, end } or null. */
 export function parseFigure(s, i) {
@@ -340,11 +343,63 @@ function angle(g) {
     return root;
 }
 
+/** A 3D solid with a dashed cutting plane, for 7.19 plane sections. */
+function solid(g) {
+    const W = 220, H = 158, k = g.k || "cyl", cut = g.cut || "par";
+    const root = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "fig fig-solid", role: "img", "aria-label": "Solid figure with a cutting plane" });
+    root.style.width = "12em";
+    const ink = svg("g", { stroke: "currentColor", "stroke-width": "2", fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" });
+    const hid = svg("g", { stroke: "currentColor", "stroke-width": "1.4", fill: "none", "stroke-dasharray": "3 3", "stroke-opacity": ".55" });
+    const plane = svg("g", { stroke: "currentColor", "stroke-width": "1.8", fill: "currentColor", "fill-opacity": ".16", "stroke-dasharray": "5 3" });
+    const ell = (cx, cy, rx, ry) => svg("ellipse", { cx, cy, rx, ry });
+    const poly = (pts, grp) => grp.appendChild(svg("polygon", { points: pts.map((p) => p.join(",")).join(" ") }));
+    const line = (a, b, grp) => grp.appendChild(svg("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1] }));
+    if (k === "cyl") {
+        ink.appendChild(ell(110, 38, 46, 14)); ink.appendChild(ell(110, 122, 46, 14));
+        line([64, 38], [64, 122], ink); line([156, 38], [156, 122], ink);
+        hid.appendChild(svg("path", { d: "M64 122 A46 14 0 0 0 156 122" }));
+        if (cut === "par") plane.appendChild(ell(110, 80, 46, 14));
+        else if (cut === "perp") poly([[86, 38], [134, 38], [134, 122], [86, 122]], plane);
+        else poly([[70, 52], [150, 68], [150, 112], [70, 96]], plane);
+    } else if (k === "cone") {
+        ink.appendChild(ell(110, 124, 50, 14)); line([110, 28], [60, 124], ink); line([110, 28], [160, 124], ink);
+        hid.appendChild(svg("path", { d: "M60 124 A50 14 0 0 0 160 124" }));
+        if (cut === "par") plane.appendChild(ell(110, 86, 28, 9));
+        else poly([[110, 28], [78, 124], [142, 124]], plane);
+    } else if (k === "sph") {
+        ink.appendChild(svg("circle", { cx: 110, cy: 80, r: 52 }));
+        hid.appendChild(ell(110, 80, 52, 16));
+        if (cut === "par") plane.appendChild(ell(110, 62, 44, 13));
+        else if (cut === "perp") plane.appendChild(ell(110, 80, 16, 52));
+        else plane.appendChild(svg("circle", { cx: 110, cy: 80, r: 36 }));
+    } else if (k === "cube" || k === "prism") {
+        const w = k === "cube" ? 70 : 86, h = k === "cube" ? 70 : 58, dx = 28, dy = 18;
+        const F = [[58, 128], [58 + w, 128], [58 + w, 128 - h], [58, 128 - h]];
+        const B = F.map(([x, y]) => [x + dx, y - dy]);
+        poly(F, ink); line(F[2], B[2], ink); line(F[1], B[1], ink); line(B[1], B[2], ink); line(B[2], B[3], ink); line(B[3], B[0], hid); line(B[0], B[1], hid); line(F[0], B[0], hid);
+        if (cut === "par") poly([[58, 128 - h / 2], [58 + w, 128 - h / 2], [58 + w + dx, 128 - h / 2 - dy], [58 + dx, 128 - h / 2 - dy]], plane);
+        else if (cut === "perp") poly([[58 + w / 2, 128], [58 + w / 2, 128 - h], [58 + w / 2 + dx, 128 - h - dy], [58 + w / 2 + dx, 128 - dy]], plane);
+        else poly([[58, 128 - h], [58 + w, 128], [58 + dx, 128 - dy]], plane);
+    } else if (k === "pyr") {
+        const base = [[62, 124], [150, 124], [174, 104], [86, 104]], apex = [118, 28];
+        poly(base, ink); line(base[0], apex, ink); line(base[1], apex, ink); line(base[2], apex, ink); line(base[3], apex, hid);
+        if (cut === "par") poly([[78, 96], [142, 96], [156, 84], [92, 84]], plane);
+        else poly([apex, [78, 124], [142, 114]], plane);
+    } else {
+        const F = [[70, 126], [150, 126], [110, 58]], dx = 26, dy = 16, B = F.map(([x, y]) => [x + dx, y - dy]);
+        poly(F, ink); line(F[1], B[1], ink); line(F[2], B[2], ink); line(B[0], B[1], hid); line(B[1], B[2], ink); line(B[2], B[0], hid); line(F[0], B[0], hid);
+        if (cut === "par") poly([[82, 100], [138, 100], [110, 58 + 28]], plane);
+        else poly([[90, 126], [90, 78], [90 + dx, 78 - dy], [90 + dx, 126 - dy]], plane);
+    }
+    root.appendChild(hid); root.appendChild(ink); root.appendChild(plane);
+    return root;
+}
+
 /** The picture for a parsed token. */
 export function figureEl(f) {
     css();
     try {
-        const draw = { graph, table, nline, map: mapping, dots: dotplot, box: boxplot, scatter, angle }[f.type];
+        const draw = { graph, table, nline, map: mapping, dots: dotplot, box: boxplot, scatter, angle, solid }[f.type];
         return draw ? draw(f.spec) : mapping(f.spec);
     }
     catch (e) { const s = document.createElement("span"); s.textContent = "[picture could not be drawn]"; return s; }

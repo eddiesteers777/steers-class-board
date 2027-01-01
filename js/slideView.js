@@ -7,7 +7,7 @@ import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, i
 import { PANEL_COLORS } from "./panelStyle.js?v=3";
 import { drawItem, geom } from "./mathTools.js?v=1";
 import { stickerFace } from "./stickers.js?v=1";
-import { parseFigure, figureEl } from "./figures.js?v=4";
+import { parseFigure, figureEl } from "./figures.js?v=5";
 import { dailyPhoto } from "./panels.js?v=76";
 
 const NS = "http://www.w3.org/2000/svg";

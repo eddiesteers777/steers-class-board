@@ -15,7 +15,7 @@ for (const t of P.TEMPLATES) {
     const skill = { k: "s" + t.id, std: t.std, gen: [t.id], mix: "fresh", pool: [] };
     for (let j = 0; j < 150; j++) {
         const i = C.FRESH + j * 37, it = C.itemAt(skill, i); n++;
-        if (!it || !/\[\[(graph|nline|table|map|dots|box|scatter|angle) /.test(it.q)) { bad.push(t.id + " @" + i + ": no picture problem"); continue; }
+        if (!it || !/\[\[(graph|nline|table|map|dots|box|scatter|angle|solid) /.test(it.q)) { bad.push(t.id + " @" + i + ": no picture problem"); continue; }
         if (C.boxOf(it) !== "mc") bad.push(t.id + ": not multiple choice on the student page");
         if (!C.isRight(it, it.a)) bad.push(t.id + ": right answer turned down: " + it.a);
         it.ch.filter((c) => c !== it.a).forEach((c) => { if (C.isRight(it, c)) bad.push(t.id + ": wrong choice taken: " + c + " (answer " + it.a + ")"); });
