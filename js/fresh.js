@@ -16,8 +16,12 @@ import { TEMPLATES as G8C } from "./fresh8c.js?v=1";
 import { TEMPLATES as G8D } from "./fresh8d.js?v=1";
 import { TEMPLATES as A1B } from "./freshA1b.js?v=2";   // Phase 7C: Alg I.1, I.2, I.4–I.7
 import { TEMPLATES as A1C } from "./freshA1c.js?v=2";   // Phase 7C: Alg I.8–I.10, I.12, I.15–I.17
+import { TEMPLATES as G6A } from "./fresh6a.js?v=1";    // 6th: 6.1–6.9, 6.12–6.14
+import { TEMPLATES as G6B } from "./fresh6b.js?v=1";    // 6th: 6.15–6.23, 6.26–6.28
+import { TEMPLATES as A1D } from "./freshA1d.js?v=1";   // Alg I.3, I.22, I.24–I.27, I.29, I.31, I.33, I.34, I.37, I.40
+import { TEMPLATES as A1E } from "./freshA1e.js?v=1";   // Alg I.21, I.23, I.28, I.30, I.32, I.35, I.36, I.38, I.39, I.41
 
-export const TEMPLATES = [...G7, ...T75_79, ...G7A, ...G7C, ...G7D, ...G8, ...G8A, ...G8C, ...G8D, ...A1, ...A1B, ...A1C];
+export const TEMPLATES = [...G7, ...T75_79, ...G7A, ...G7C, ...G7D, ...G8, ...G8A, ...G8C, ...G8D, ...A1, ...A1B, ...A1C, ...G6A, ...G6B, ...A1D, ...A1E];
 const BY = new Map(TEMPLATES.map((t) => [t.id, t]));
 export const template = (id) => BY.get(id) || null;
 /** The templates for one standard (and these levels), in order. */

@@ -156,13 +156,14 @@ assert.ok(!res.both.some((x) => / ERROR /.test(x) && !/gallery/.test(x)), "Both 
 console.log("keys checked against templates:", res.keysChecked, "· slots compared across versions:", res.slotsCompared, "(" + res.numbersChanged + " new numbers) · reprints identical:", res.reprints);
 
 /* ---------- the page ---------- */
+const CLS_LABEL = { "7th": "7th Grade", "8th": "8th Grade", "8th-acc": "8th Accelerated" };
 const pickStds = async (cls, want) => {
-    await p.click("#classes button:has-text('" + cls + "')"); await p.click("#pick");
+    await p.click("#classes button:has-text('" + (CLS_LABEL[cls] || cls) + "')"); await p.click("#pick");
     await p.$$eval(".ws-std", (labs, w) => labs.forEach((l) => { const cb = l.querySelector("input"), code = l.querySelector("b").textContent; if (cb.checked !== w.includes(code)) cb.click(); }), want);
     await p.click("#pick");
 };
-await pickStds("8th-acc", ["Alg I.3"]);   // Alg I.3 still has no fresh templates
-assert.ok(await p.$eval("#srcRow", (x) => x.hidden), "no Problems picker without templates"); checks++;
+await pickStds("8th-acc", ["Alg I.3"]);   // Alg I.3 now has fresh templates
+assert.ok(!(await p.$eval("#srcRow", (x) => x.hidden)), "Problems picker shows for Alg I.3"); checks++;
 await pickStds("7th", ["7.4", "7.5"]);
 assert.ok(!(await p.$eval("#srcRow", (x) => x.hidden)), "Problems picker shows"); checks++;
 assert.equal(await p.textContent("#src [aria-pressed=true]"), "Bank", "Bank is the default"); checks++;

@@ -1,8 +1,7 @@
 /* ==========================================
    Anchor Board — the questions the Arcade's games ask, for any standard (Dec 25 2026, QUEUE 391, Game work step 3).
 
-   Fresh numbers (js/freshAll.js) come first. Standards with no fresh templates (js/diveStds.js BANK_STDS: Alg I.3 and
-   Alg I.21 to 41) use the problems already in the question bank (data/stdbank), as My Path does (js/pathStop.js fromBank). No second problem store:
+   Fresh numbers (js/freshAll.js) come first. Standards with no fresh templates (js/diveStds.js BANK_STDS, now empty) use the problems already in the question bank (data/stdbank), as My Path does (js/pathStop.js fromBank). No second problem store:
    nothing is copied, and a bank file is only fetched when a game needs one of those standards.
 
    Each bank problem acts as its own template, "b:" + its id, so the games' own rule for kinds (one not asked yet comes first) also keeps a problem
