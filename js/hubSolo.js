@@ -13,8 +13,8 @@
                                   within() -> what solo.html begins with, for a game that only borrows the questions (def.within)
    ctx: the one The Climb gets in js/hubArcade.js, and nm. race: at: this page's performance clock; net: { live(x), ask(), sd (the race's own number), nms (who is in it) } -> the room; done({ v, q, early } | null)
 ========================================== */
-import { el, btn, homeOf, backTo } from "./hubClimb.js?v=35";
-import { makeFull } from "./hubDepth.js?v=34";
+import { el, btn, homeOf, backTo } from "./hubClimb.js?v=36";
+import { makeFull } from "./hubDepth.js?v=35";
 import { cabCard } from "./cabCard.js?v=27";
 import { SOLO } from "./soloGames.js?v=53";
 

@@ -5,7 +5,7 @@
 // node tools/fresh/pics.test.mjs [per template, default 400]
 import assert from "node:assert/strict";
 const root = new URL("../../", import.meta.url).href;
-const P = await import(root + "js/freshPics.js"), FIG = await import(root + "js/figures.js"), WS = await import(root + "js/worksheetStyles.js");
+const P = await import(root + "js/freshPics.js"), FIG = await import(root + "js/figures.js"), WS = await import(root + "js/worksheetStyles.js"), V = await import(root + "js/vaultCore.js");
 const N = +(process.argv[2] || 400);
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;   // ONLY=8.18.,8.19. runs just those templates
 // Phase 7B: each picture file has its own solver (tools/fresh/solve-pics*.mjs): SOLVE[id](p, H) -> "" or what is wrong.
@@ -56,9 +56,10 @@ function read(p) {
             const P0 = ptOf(p.q), mark = (g.pts || [])[0]; if (!P0 || !mark || P0[0] !== mark[0] || P0[1] !== mark[1]) return "the marked point is not the point asked about"; if (Math.abs(P0[0]) > 5 || Math.abs(P0[1]) > 5) return "the marked point is on the edge";
             const k = g.line.filter((L) => onL(L, P0)).length;
             if (!k && g.line.some((L) => { const [m, b] = lineMB(L); return Math.abs(m * P0[0] - P0[1] + b) / Math.hypot(m, 1) < 0.9 - 1e-9; })) return "an off-line point sits too close to a line";
-            const want = k === 2 ? "Yes. It is on both lines." : k === 1 ? "No. It is on only one of the lines." : "No. It is not on either line.";
+            const want = k === 2 ? "A solution: it is on both lines." : k === 1 ? "Not a solution: it is on only one of the lines." : "Not a solution: it is not on either line.";
             if (p.a !== want) return "answer " + p.a + " but the point is on " + k + " line(s)";
-            if (!wrong.includes("Yes. It is on one of the lines, so it works.")) return "the one-line trap is missing";
+            if (!wrong.includes("A solution: it is on one of the lines, so it works.")) return "the one-line trap is missing";
+            if ([p.a, ...wrong].some((c) => /^(yes|no)\b/i.test(c))) return "a choice starts with Yes or No";
         } else if (t === "AlgI.13.p04") {
             if (!X) { if (p.a !== "No solution") return "parallel lines but answer " + p.a; if (wrong.includes("No solution")) return "dup"; }
             else {
@@ -112,6 +113,7 @@ for (const t of P.TEMPLATES) {
         made++; checked++;
         const tag = t.id + " #" + i;
         if (p.ch.length !== 4 || !p.ch.includes(p.a) || new Set(p.ch).size !== 4) { bad.push(tag + ": choices " + p.ch.join(" ; ")); continue; }
+        p.ch.filter((c) => c !== p.a).forEach((c) => { if (V.sameAnswer(c, p.a, [])) bad.push(tag + ": a wrong choice checks as right: " + c); });
         if (/undefined|NaN|\[object|null/.test(FIG.stripFigures(p.q) + p.a + p.ch.join())) bad.push(tag + ": broken text");
         if (FIG.stripFigures(p.q).length > 160) bad.push(tag + ": question text too long for a Graph Gallery card");
         if (WS && !WS.styleFit("gallery")({ q: p.q, a: p.a, choices: p.ch })) bad.push(tag + ": Graph Gallery would not take it");
