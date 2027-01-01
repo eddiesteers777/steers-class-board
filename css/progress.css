@@ -329,3 +329,13 @@ html[data-mode="dark"] .pgRowTrend .pgSpark{background:rgba(255,255,255,.06)}
 .clvDots i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c-mute)}.clvDots i.on{background:#1F9D61;border-color:#1F9D61}
 @media (max-width:640px){.clvRow{grid-template-columns:1fr 1fr}.clvRow>div:first-child{grid-column:1/-1}.clvK{grid-template-columns:1fr auto}.clvK .clvDots{grid-row:2;grid-column:1/-1}}
 .clvGame{margin:14px 0 6px}
+
+/* Dec 31: names in a score file, matched to the roster or picked by the teacher (js/fileNames.js) */
+.fnBox{display:grid;gap:6px;margin:10px 0 12px;padding:12px 14px;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface,#fff)}
+.fnBox[hidden]{display:none}
+.fnBox .sub{margin:0;font-weight:400}
+.fnBox summary{cursor:pointer;font-weight:600;padding:4px 0}
+.fnBox ul{margin:2px 0 4px;padding-left:20px;line-height:1.5}
+.fnRow{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;background:var(--k-warn-bg,#FFF6DF);color:var(--k-warn-ink,#5A4200);border-radius:10px;padding:8px 12px;font-size:.93rem}
+.fnRow span{flex:1;min-width:200px;overflow-wrap:anywhere}
+.fnRow select{font:inherit;min-height:44px;max-width:100%;border:1.5px solid var(--c-line);border-radius:10px;padding:6px 8px;background:var(--c-surface,#fff);color:var(--c-ink)}

@@ -34,9 +34,10 @@ import { openWall } from "./workWall.js?v=3";   // Dec 22 (phase 4): every stude
 import * as Like from "./assignLike.js?v=1";
 import * as CY from "./carry.js?v=2";   // Dec 11: a student's corrections follow her to any Chromebook
 import * as E from "./extTest.js?v=5";   // Dec 10: a test given in another app (Magma Math and the like)
-import { mountPaper } from "./paperPanel.js?v=8";   // Dec 10: a paper test printed here and scanned back in
+import { mountPaper } from "./paperPanel.js?v=9";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=7";
+import { matchNames } from "./fileNames.js?v=1";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 import { ico } from "./asgIcons.js?v=3";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
@@ -1607,7 +1608,8 @@ export async function mountAssign() {
             const r = E.readReport(rows, nQ); if (!r.ok) { X.msg = r.why; draw(); return; }
             const grid = savedGrid(), odd = [], hit = new Set(); let off = 0;
             const kept = grid.filter((g) => g.some((v) => v != null)).length;
-            r.rows.forEach((x) => { const i = matchRoster(x.nm, roster); if (i >= 0 && on && !on.has(i)) { off++; return; } if (i < 0 || hit.has(i)) odd.push({ nm: x.nm, ok: x.ok, pick: "" }); else { hit.add(i); grid[i] = x.ok; } });
+            const mt = matchNames(r.rows.map((x) => x.nm), roster, {}, { sameOk: true });   // Dec 31: full names against a first-name roster (js/fileNames.js)
+            r.rows.forEach((x, k) => { const i = mt.map[k]; if (i >= 0 && on && !on.has(i)) { off++; return; } if (i < 0 || hit.has(i)) odd.push({ nm: x.nm, ok: x.ok, pick: "" }); else { hit.add(i); grid[i] = x.ok; } });
             X.grid = grid; X.odd = odd; X.src = src; X.base = grid.map((g) => g.slice()); X.hit = hit;
             const miss = nQ - r.cols.length;
             X.msg = "Read " + r.rows.length + (r.rows.length === 1 ? " student" : " students") + " and " + r.cols.length + " of " + nQ + " questions." + (miss > 0 ? " " + miss + (miss === 1 ? " question wasn't" : " questions weren't") + " in the report; tap those in." : "") + (r.unread ? " " + r.unread + (r.unread === 1 ? " box couldn't" : " boxes couldn't") + " be read and show as not taken." : "") + (odd.length ? " " + odd.length + (odd.length === 1 ? " name needs" : " names need") + " a match." : "") + (r.rows.length && r.rows.every((x) => /^student \d+$/i.test(x.nm)) ? " The names are hidden (Student 1, Student 2, …). Download the report again with names showing, or match each one below." : "");

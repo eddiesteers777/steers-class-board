@@ -11,7 +11,15 @@
    school data. The foundational list is a suggestion: nobody is placed until the teacher taps.
 ========================================== */
 
-export const NAME_OK = /^[A-Z][A-Za-z'’-]{0,30}( [A-Z][A-Za-z'’-]{0,30})? [A-Z]\.$/;   // first name (one or two words) + last initial, nothing more
+import { placeRows, ownRecord, unclear } from "./fileNames.js?v=1";
+
+export const NAME_OK = /^\p{Lu}[\p{L}\p{M}'’-]{0,30}( \p{Lu}[\p{L}\p{M}'’-]{0,30})? \p{Lu}\.$/u;   // first name (one or two words) + last initial, nothing more
+const ONE_WORD = /^\p{Lu}[\p{L}\p{M}'’-]{0,30}$/u;
+export const NAME_RULE = "the name must be a first name, or a first name and last initial.";
+/** Dec 31: "Ava" or "Ava R.". Two whole words could be a full name, so they pass only when that is exactly how the roster has it ("Mary Ann"). */
+export const nameOk = (nm, known) => NAME_OK.test(nm) || ONE_WORD.test(nm) || !!(known && known.has(nm));
+/** The first name alone: "Ava R." -> "Ava". */
+export const firstOnly = (nm) => String(nm || "").replace(/ \p{Lu}\.$/u, "");
 export const QUAD_SHORT = { star: "star", improving: "improving", plateaued: "plateaued", needSupport: "need support" };
 export const QUAD_WORD = { star: "Star performer", improving: "Improving learner", plateaued: "Plateaued achiever", needSupport: "Needs support" };
 export const SCHOOL_NOTE = "School-system scores, one overall level per student. No domains, so they never change a mark on this page.";
@@ -20,10 +28,10 @@ const lvl = (v) => (Number.isInteger(v) && v >= 1 && v <= 4 ? v : null);
 
 /**
  * Check and tidy an imported file. Accepts { doc: { test, cuts, kids: [...] } } or the doc itself.
- * Keeps only the known fields, refuses anything that is not first name + last initial.
+ * Keeps only the known fields, refuses anything that is not a first name, or a first name + last initial. known: a Set of the names on the rosters.
  * Returns { doc, problems: [text] } (doc is null when nothing usable is left).
  */
-export function cleanImport(raw) {
+export function cleanImport(raw, known) {
     const problems = [], src = raw && raw.doc ? raw.doc : raw;
     if (!src || !Array.isArray(src.kids)) return { doc: null, problems: ["This file has no list of students (kids)."] };
     const cuts = {};
@@ -31,8 +39,8 @@ export function cleanImport(raw) {
     const seen = new Set(), kids = [];
     src.kids.forEach((k, i) => {
         const nm = String((k && k.nm) || "").trim();
-        if (!NAME_OK.test(nm)) { problems.push("Row " + (i + 1) + " left out: the name must be a first name and last initial only."); return; }
-        if (seen.has(nm)) { problems.push(nm + " is in the file twice; the first one is kept."); return; }
+        if (!nameOk(nm, known)) { problems.push("Row " + (i + 1) + " left out: " + NAME_RULE); return; }
+        if (seen.has(nm) && NAME_OK.test(nm)) { problems.push(nm + " is in the file twice; the first one is kept."); return; }
         const perf = lvl(k.perf); if (!perf) { problems.push(nm + " left out: no performance level 1-4."); return; }
         const scale = Number.isFinite(+k.scale) && +k.scale >= 100 && +k.scale <= 999 ? Math.round(+k.scale) : null;
         const b = k.bubble, bubble = b === "unknown" ? "unknown"
@@ -56,8 +64,26 @@ export function levelOfScale(scale, cuts) {
     return scale >= cuts["4"] ? 4 : scale >= cuts["3"] ? 3 : scale >= cuts["2"] ? 2 : 1;
 }
 
-/** One student's record by roster name (students change periods, so the name is the key), or null. */
-export function recOf(doc, nm) { return ((doc && doc.kids) || []).find((k) => k.nm === nm) || null; }
+/**
+ * Dec 31: every student in the file under their roster name (js/fileNames.js). picks: { row: "2nd|Tim" | "" }.
+ * Returns { doc, asks: [{ k, label, could: [{ per, nm }] }], off: [first names on no roster, kept but never shown for a student] }.
+ * A row in asks is not in doc until the teacher picks. Only first names go into doc.
+ */
+export function placeDoc(doc, rosters, picks = {}) {
+    const at = placeRows(doc.kids, rosters, picks), kids = [], asks = [], off = [];
+    doc.kids.forEach((k, i) => {
+        const x = at[i];
+        if (x.per) kids.push(Object.assign({}, k, { nm: x.nm, per: x.per }));
+        else if (x.off) { const nm = firstOnly(k.nm); off.push(nm); kids.push(Object.assign({}, k, { nm, off: true })); }
+        else if (x.ask) asks.push({ k: i, could: x.ask, label: k.nm + " (Level " + k.perf + (k.scale != null ? ", score " + k.scale : "") + (k.section ? ", section " + k.section : "") + ")" });
+    });
+    return { doc: Object.assign({}, doc, { kids }), asks, off };
+}
+
+/** One student's record by roster name and class, or null when there is none or the file can't say which student it means (ownRecord, js/fileNames.js). */
+export const recOf = (doc, nm, per, rosters) => ownRecord(doc && doc.kids, nm, per, rosters);
+/** True when the saved file has this first name but two students share it, so nothing is shown. */
+export const isUnclear = (doc, nm, per, rosters) => unclear(doc && doc.kids, nm, per, rosters);
 
 /** "2 below Level 2" / "4 above the Level 3 cut" / "" */
 export function bubbleWord(b) {
@@ -76,8 +102,8 @@ export function lineFor(doc, rec) {
 }
 
 /** This period's picture: who has a score, who doesn't, the bubble list, levels and quadrants. */
-export function periodView(doc, roster, placed = []) {
-    const names = (roster || []).map(String), have = names.map((nm) => recOf(doc, nm)).filter(Boolean);
+export function periodView(doc, roster, placed = [], per, rosters) {
+    const names = (roster || []).map(String), rec = (nm) => recOf(doc, nm, per, rosters), have = names.map(rec).filter(Boolean), twins = names.filter((nm) => isUnclear(doc, nm, per, rosters));
     const levels = [1, 2, 3, 4].map((l) => have.filter((k) => k.perf === l).length);
     const quads = {}; Object.keys(QUAD_WORD).forEach((q) => { quads[q] = have.filter((k) => k.quadrant === q).length; });
     const bubbles = have.filter((k) => k.bubble && k.bubble !== "unknown")
@@ -86,14 +112,8 @@ export function periodView(doc, roster, placed = []) {
     const on = new Set(placed);
     // Level 1 with low growth (the dashboard's "need support"): worth a look for the foundational track, never placed here
     const consider = have.filter((k) => k.perf === 1 && k.quadrant === "needSupport" && !on.has(k.nm)).sort((a, b) => (a.scale || 0) - (b.scale || 0)).map((k) => k.nm);
-    return { have, none: names.filter((nm) => !recOf(doc, nm)), levels, quads, bubbles, unknown, consider };
+    return { have, twins, none: names.filter((nm) => !rec(nm) && !twins.includes(nm)), levels, quads, bubbles, unknown, consider };
 }
 
 /** "a, b and c." without a doubled full stop after an initial. */
 export const nameList = (xs) => { const t = xs.length > 1 ? xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1] : xs.join(""); return /\.$/.test(t) ? t : t + "."; };
-
-/** Names in the file that are on none of the rosters (to show before saving). */
-export function offRoster(doc, rosters) {
-    const all = new Set(Object.values(rosters || {}).flat().map(String));
-    return ((doc && doc.kids) || []).map((k) => k.nm).filter((nm) => !all.has(nm));
-}

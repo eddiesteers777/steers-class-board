@@ -80,9 +80,11 @@ function guideBox(view, vw, vh, aspect) {
  * The live preview with the guide, inside `host`. onReady() fires once the picture is showing. Returns { vid, snap(), setMirror(), stop() }.
  * Phase 3b (whole-page pictures only, when onAuto is given): about four times a second the paper finder runs on the live
  * picture and its outline is drawn over the preview; once the paper has been found and held still for about a second,
+ * awayOk (Dec 31, papers with codes): the paper gone from view for about a second also counts as a new paper, since two
+ * students' copies of one worksheet can look the same.
  * onAuto() is called once (the page then takes the picture, as if Take picture was tapped). The button still works.
  */
-export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {}, onAuto = null, photoOnly = false, waitChange = "" } = {}) {
+export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {}, onAuto = null, photoOnly = false, waitChange = "", awayOk = false } = {}) {
     host.innerHTML = `<div class="scview"><video playsinline muted autoplay></video><div class="scguide"><span>${esc(label)}</span></div>
       <svg class="sclive" aria-hidden="true"><polygon></polygon></svg><div class="schold" aria-live="polite"></div>
       <div class="scbusy" role="status"><span>${photoOnly ? "Straightening the page…" : "Cleaning up your scan…"}</span></div></div>`;
@@ -96,7 +98,7 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         const g = guideBox(view, vid.videoWidth, vid.videoHeight, aspect).px;
         Object.assign(guide.style, { left: g.left + "px", top: g.top + "px", width: g.width + "px", height: g.height + "px", transform: "none" });
     };
-    const live = { on: !!onAuto && whole(aspect), mirror, prev: null, still: 0, hint: null, timer: 0, fired: false, armed: Date.now() + 1200, wait: !!waitChange, ref: null };
+    const live = { on: !!onAuto && whole(aspect), mirror, prev: null, still: 0, hint: null, timer: 0, fired: false, armed: Date.now() + 1200, wait: !!waitChange, ref: null, away: 0 };
     vid.onloadedmetadata = () => { cam.info.w = vid.videoWidth; cam.info.h = vid.videoHeight; cam.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); onReady(); if (live.on) tick(); };
     new ResizeObserver(place).observe(view);
     const small = document.createElement("canvas"), sx = small.getContext("2d", { willReadFrequently: true });
@@ -109,7 +111,8 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         if (small.width !== w) { small.width = w; small.height = h; }
         sx.drawImage(vid, 0, 0, w, h);
         const g = paperGrey(sx.getImageData(0, 0, w, h).data, w * h), r = findPaper(g, w, h);
-        if (!r.corners) { live.prev = null; live.still = 0; live.hint = null; view.classList.remove("found"); hold.textContent = r.why === "runs off the picture" ? "Move back a little: show the whole page" : ""; return; }
+        if (!r.corners) { if (live.wait && awayOk && live.ref && ++live.away >= 3) live.wait = false; live.prev = null; live.still = 0; live.hint = null; view.classList.remove("found"); hold.textContent = r.why === "runs off the picture" ? "Move back a little: show the whole page" : ""; return; }
+        live.away = 0;
         const moved = live.prev ? Math.max(...r.corners.map((p, i) => Math.hypot(p[0] - live.prev[i][0], p[1] - live.prev[i][1]))) : 99;
         live.still = moved <= Math.max(2.5, w * 0.012) ? live.still + 1 : 0;
         live.prev = r.corners; live.hint = r.corners.map(([x, y]) => [x / w, y / h]);

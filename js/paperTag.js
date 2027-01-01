@@ -12,7 +12,12 @@
    The two markers give eight known points, enough to line the band up on a scan or a phone photo, tilted or upside
    down. The strip is the test's strip, with the same check, so a smudged band is never guessed at: run (12 bits) is
    this print run, per (4) the period, ni (7) the student (127 = a spare copy with a name line), pg (4) which paper
-   of the run. Only page 1 of a paper carries the band; the pages after it belong to it until the next band.
+   of the run. Page 1 of a paper carries the band.
+
+   Dec 31 (Eddie: "make sure the scanning is done correctly"): the same code also goes in the bottom margin of EVERY page,
+   small, with the student's name over it (FOOT: markers 94 and 95). Before, only page 1 said whose it was, so a page out of
+   order, or a page 1 with a folded corner, went into the folder of the student before. Copies printed before Dec 31 have
+   only the band and still read.
 
    A run is saved privately (teacher/{uid}/work/tags, the last 40), so a stack scanned later can say whose paper
    each page is: { c, h, at, wk, cid, per: [periods], nm: { per: [names] }, pp: [{ id, label, file }] }.
@@ -31,6 +36,18 @@ export function bandCells() {
 export function bandCorners() {
     const m = BAND.m, at = { [BAND.ids[0]]: [0, 0], [BAND.ids[1]]: [BAND.w - m, 0] }, out = {};
     BAND.ids.forEach((id) => { const [x, y] = at[id]; out[id] = [{ x, y }, { x: x + m, y }, { x: x + m, y: y + m }, { x, y: y + m }]; });
+    return out;
+}
+
+/** The small code in the bottom margin of every page: two markers with the strip between them, a line of words over the strip. */
+export const FOOT = { w: 6.9, h: 0.3, m: 0.3, ids: [94, 95], strip: 0.235, text: 0.115 };   // inches; ids no paper test (96-99) or class set of cards uses
+export function footCells() {
+    const x0 = (FOOT.w - P.CELLS * P.PITCH) / 2 + P.PITCH / 2;
+    return Array.from({ length: P.CELLS }, (_, i) => ({ x: +(x0 + i * P.PITCH).toFixed(4), y: FOOT.strip }));
+}
+export function footCorners() {
+    const m = FOOT.m, at = { [FOOT.ids[0]]: 0, [FOOT.ids[1]]: FOOT.w - m }, out = {};
+    FOOT.ids.forEach((id) => { const x = at[id]; out[id] = [{ x, y: 0 }, { x: x + m, y: 0 }, { x: x + m, y: m }, { x, y: m }]; });
     return out;
 }
 

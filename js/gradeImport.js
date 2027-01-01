@@ -17,7 +17,7 @@
    Names: a file's names are used only to find the roster line. Full names and student numbers are never saved:
    scores go in gb/s_<id> under "<period>|<roster name>" (first name + last initial), as typed scores do.
 ========================================== */
-import { matchRoster } from "./progress.js?v=7";
+import { matchNames } from "./fileNames.js?v=1";
 
 const T = (c) => String(c == null ? "" : c).replace(/\s+/g, " ").trim();
 const NAME = /^(student( full)?|(full |student )?name|learner|pupil|student name|last\s*,\s*first( name)?|lastfirst)$/i;
@@ -166,17 +166,8 @@ export function readGradeFile(rows, today = new Date()) {
     return { ok: true, layout: ps && cols.length === 1 ? "ps-one" : "sheet", students: students.map((s) => ({ name: s.name })), cols, skipped };
 }
 
-/** File names -> roster lines. picks: { fileIndex: rosterIndex | -1 } chosen by the teacher win. Returns { map: [rosterIndex | -1], misses: [fileIndex] }. */
-export function matchStudents(students, roster, picks = {}) {
-    const map = students.map((s, k) => (picks[k] != null ? +picks[k] : matchRoster(s.name, roster)));
-    // two file names on one roster line: keep neither until the teacher picks
-    const seen = new Map(); map.forEach((r, k) => { if (r >= 0 && picks[k] == null) { if (!seen.has(r)) seen.set(r, []); seen.get(r).push(k); } });
-    seen.forEach((ks) => { if (ks.length > 1) ks.forEach((k) => { map[k] = -1; }); });
-    // a roster line the teacher picked for one file name is not also filled by another
-    const picked = new Set(Object.entries(picks).filter(([, r]) => +r >= 0).map(([, r]) => +r));
-    map.forEach((r, k) => { if (r >= 0 && picks[k] == null && picked.has(r)) map[k] = -1; });
-    return { map, misses: map.map((r, k) => (r < 0 && picks[k] == null ? k : -1)).filter((k) => k >= 0) };
-}
+/** File names -> roster lines (js/fileNames.js: a full name goes to a first name only when one student could be it). picks: { fileIndex: rosterIndex | -1 } chosen by the teacher win. Returns { map: [rosterIndex | -1], misses: [fileIndex], why, first }. */
+export const matchStudents = (students, roster, picks = {}) => matchNames(students.map((s) => s.name), roster, picks);
 
 const sameTitle = (a, b) => T(a).toLowerCase() === T(b).toLowerCase();
 

@@ -35,10 +35,10 @@ const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
 await p.goto("http://127.0.0.1:5000/work.html?demo"); await p.waitForTimeout(2000);
 await p.evaluate(async () => { const S = await import("/js/localStore.js?v=57"); await S.save("rosters/all", { periods: { "1st": ["Ava R.", "Ben T.", "Cy L.", "Dee M."] } }); });
 await p.$eval("[data-v=in]", (b) => b.click()); await p.waitForTimeout(300);
-await p.fill("#iDate", "2026-12-11"); await p.selectOption("#iPeriod", "1st"); await p.selectOption("#iPer", "4");
 await p.setInputFiles("#stackFile", stack);
 await p.waitForFunction(() => /22 pages/.test(document.getElementById("dropSub").textContent));
-await p.waitForFunction(() => document.getElementById("codeBox").hidden, null, { timeout: 60000 });
+await p.waitForSelector("#inForm:not([hidden])", { timeout: 60000 });   // Dec 31: no codes, so the form opens
+await p.fill("#iDate", "2026-12-11"); await p.selectOption("#iPeriod", "1st");
 await p.selectOption("#iPer", "4");
 await p.$eval("#iHand", (b) => b.click()); await p.waitForSelector("#sortView:not([hidden])");
 // name the 4 papers, in the order Ava's are in
@@ -87,9 +87,10 @@ assert.ok(got.sets.find((s) => s.t === "Homework packet").who === "Ava R.,Cy L."
 assert.deepEqual(got.gb.sort(), ["Bellringer: 100 100 100 M", "Homework packet: 100 M 100 M", "Tuesday notes: 100 100 100 M"]);
 // the same stack again, sorted by a pasted list instead of taps: the same table
 await p.$eval("[data-v=in]", (b) => b.click()); await p.waitForTimeout(300);
-await p.fill("#iDate", "2026-12-12"); await p.setInputFiles("#stackFile", stack);
+await p.setInputFiles("#stackFile", stack);
 await p.waitForFunction(() => /22 pages/.test(document.getElementById("dropSub").textContent));
-await p.waitForFunction(() => document.getElementById("codeBox").hidden, null, { timeout: 60000 });
+await p.waitForSelector("#inForm:not([hidden])", { timeout: 60000 });   // Dec 31: no codes, so the form opens
+await p.fill("#iDate", "2026-12-12"); await p.selectOption("#iPeriod", "1st");
 await p.$eval("#iHand", (b) => b.click()); await p.waitForSelector("#sortView:not([hidden])");
 await p.$eval("#hPasteBox", (d) => { d.open = true; });
 await p.fill("#hList", ["1-2; Ava; Bellringer", "3-4; Ava R.; Homework packet", "5-6; Ava R.; Tuesday notes", "7-8; Ava R.; Quiz", "9-10; Ben; Bellringer", "11-12; Ben T.; Tuesday notes", "13-14; Ben T.; Quiz",

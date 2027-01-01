@@ -9,7 +9,8 @@
    BOY and MOY are different tests (different lengths and standards): the change is a rough guide, and the page says so.
    Nothing here changes a readiness mark.
 ========================================== */
-import { NAME_OK } from "./acapPrior.js?v=1";
+import { NAME_OK, NAME_RULE, nameOk, firstOnly } from "./acapPrior.js?v=2";
+import { placeRows, ownRecord } from "./fileNames.js?v=1";
 
 export const GROUP_WORD = { challenge: "Challenge", repetition: "Repetition", fundamentals: "Fundamentals" };
 export const ROUGH = "BOY and MOY are different tests, so the change is a rough guide, not an exact gain.";
@@ -18,7 +19,7 @@ const CODE_OK = /^(\d{1,2}|Alg I)\.\d{1,2}(\.[A-Z])?$/;
 const pctOk = (v) => (v == null ? null : Number.isFinite(+v) && +v >= 0 && +v <= 1 ? Math.round(+v * 10000) / 10000 : undefined);
 
 /** Check and tidy an imported file ({ doc: { periods } } or the doc). Returns { doc, problems }. */
-export function cleanScreeners(raw) {
+export function cleanScreeners(raw, known) {
     const src = raw && raw.doc ? raw.doc : raw, problems = [], periods = {};
     if (!src || !src.periods || typeof src.periods !== "object") return { doc: null, problems: ["This file has no periods."] };
     Object.entries(src.periods).forEach(([p, x]) => {
@@ -32,8 +33,8 @@ export function cleanScreeners(raw) {
         const seen = new Set(), kids = [];
         (x.kids || []).forEach((k, i) => {
             const nm = String((k && k.nm) || "").trim();
-            if (!NAME_OK.test(nm)) { problems.push(p + " row " + (i + 1) + " left out: the name must be a first name and last initial only."); return; }
-            if (seen.has(nm)) { problems.push(nm + " is in " + p + " twice; the first one is kept."); return; }
+            if (!nameOk(nm, known)) { problems.push(p + " row " + (i + 1) + " left out: " + NAME_RULE); return; }
+            if (seen.has(nm) && NAME_OK.test(nm)) { problems.push(nm + " is in " + p + " twice; the first one is kept."); return; }
             const boy = pctOk(k.boy), moy = pctOk(k.moy);
             if (boy === undefined || moy === undefined) { problems.push(nm + " (" + p + ") left out: a score is not between 0 and 1."); return; }
             const r = { nm, boy, moy, group: GROUP_WORD[k.group] ? k.group : null };
@@ -45,6 +46,22 @@ export function cleanScreeners(raw) {
     if (!Object.keys(periods).length) return { doc: null, problems: problems.concat(["No usable periods in this file."]) };
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? v : "");
     return { doc: { title: String(src.title || "Magma screeners").slice(0, 80), boyDate: d(src.boyDate), moyDate: d(src.moyDate), periods }, problems };
+}
+
+/**
+ * Dec 31: every student in the file under their roster name, as placeDoc in js/acapPrior.js. The class in the file comes first;
+ * a student who has changed classes since keeps their row under the file's class, with per saying where they are now.
+ */
+export function placeScreeners(doc, rosters, picks = {}) {
+    const rows = Object.entries(doc.periods).flatMap(([p, x]) => x.kids.map((k) => ({ p, k, nm: k.nm, per: p }))), at = placeRows(rows, rosters, picks), asks = [], off = [], periods = {};
+    Object.entries(doc.periods).forEach(([p, x]) => { periods[p] = Object.assign({}, x, { kids: [] }); });
+    rows.forEach(({ p, k }, i) => {
+        const x = at[i];
+        if (x.per) periods[p].kids.push(Object.assign({}, k, { nm: x.nm }, x.per === p ? {} : { per: x.per }));
+        else if (x.off) { const nm = firstOnly(k.nm); off.push(nm); periods[p].kids.push(Object.assign({}, k, { nm, off: true })); }
+        else if (x.ask) asks.push({ k: i, could: x.ask, label: k.nm + " (" + p + " period, BOY " + pctTxt(k.boy) + ", MOY " + pctTxt(k.moy) + ")" });
+    });
+    return { doc: Object.assign({}, doc, { periods }), asks, off };
 }
 
 /** Percentage points from BOY to MOY (rounded whole percents, as Magma shows them), or null. */
@@ -68,10 +85,10 @@ export function periodScreen(doc, per) {
     return { cls: x.cls, boy: x.boy, moy: x.moy, pts: change(x.boy.overall, x.moy.overall), stds, up, down, kids, grew, fell, groups, missing: kids.filter((k) => k.moy == null).map((k) => k.nm) };
 }
 
-/** A student's record in any period (students change periods), or null. */
-export function kidScreen(doc, nm) {
-    for (const x of Object.values((doc && doc.periods) || {})) { const k = x.kids.find((y) => y.nm === nm); if (k) return Object.assign({}, k, { pts: change(k.boy, k.moy) }); }
-    return null;
+/** A student's record: their own class first, then any class (students change classes) while nobody else has that first name. Or null. */
+export function kidScreen(doc, nm, per, rosters) {
+    const k = ownRecord(Object.entries((doc && doc.periods) || {}).flatMap(([p, x]) => x.kids.map((y) => Object.assign({}, y, { per: y.per || p }))), nm, per, rosters);
+    return k ? Object.assign({}, k, { pts: change(k.boy, k.moy) }) : null;
 }
 
 /** The line on a student's card. */

@@ -29,8 +29,8 @@ import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a grap
 const fig = (t) => { const s = el("span", "pgFig"); s.append(withFigures(t, mathText)); return s; };
 const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").trim() ? p : (p ? p + " (with a picture)" : "(a picture)"); };
 import { cleanItem as C_clean } from "./assignCore.js?v=53";
-import * as AP from "./acapPrior.js?v=1";
-import * as SC from "./screeners.js?v=1";
+import * as AP from "./acapPrior.js?v=2";
+import * as SC from "./screeners.js?v=2";
 import * as CC from "./cardCore.js?v=3";
 import { climbOf, climbClassView, climbKidView } from "./climbView.js?v=6";   // Dec 22: The Climb's practice by standard, kept apart from scores
 import * as PC from "./pathCore.js?v=2";   // Dec 14: practice paths (the board, teacher only)
@@ -382,7 +382,7 @@ export async function mountProgress() {
                 tr.appendChild(td);
             }));
             if (scrOn) {
-                const k = SC.kidScreen(D.scr, s), m = el("td", "rdScr first" + (k && k.moy != null && k.group ? " sc-" + k.group : ""), k ? SC.pctTxt(k.moy) : "–"), d = el("td", "rdScr rdScrD" + (k && k.pts > 0 ? " up" : k && k.pts < 0 ? " down" : ""), k && k.pts != null ? (k.pts > 0 ? "+" : k.pts < 0 ? "−" : "±") + Math.abs(k.pts) : "–");
+                const k = SC.kidScreen(D.scr, s, S.period, D.rosters), m = el("td", "rdScr first" + (k && k.moy != null && k.group ? " sc-" + k.group : ""), k ? SC.pctTxt(k.moy) : "–"), d = el("td", "rdScr rdScrD" + (k && k.pts > 0 ? " up" : k && k.pts < 0 ? " down" : ""), k && k.pts != null ? (k.pts > 0 ? "+" : k.pts < 0 ? "−" : "±") + Math.abs(k.pts) : "–");
                 m.title = d.title = s + " · " + (k ? SC.kidLine(k) : "no Magma screener result in the file");
                 tr.append(m, d);
             }
@@ -880,9 +880,9 @@ export async function mountProgress() {
         const x = M.ready().get(r.s); if (!x) return;
         kidFound(dlg, M, r, x);
         dlg.appendChild(el("h3", null, "Test readiness (ACAP)"));
-        const scrK = SC.kidScreen(D.scr, r.s);
+        const scrK = SC.kidScreen(D.scr, r.s, M.per, D.rosters);
         if (scrK) { const p = el("p", "pgProfile acLine"); p.append(el("b", null, "This year (Magma). "), document.createTextNode(SC.kidLine(scrK) + ".")); dlg.appendChild(p); }
-        const prior = AP.recOf(D.acap, r.s);
+        const prior = AP.recOf(D.acap, r.s, M.per, D.rosters);
         if (prior) { const p = el("p", "pgProfile acLine"); p.append(el("b", null, "Last spring (school data). "), document.createTextNode(AP.lineFor(D.acap, prior) + (prior.quadrant ? " · " + AP.QUAD_WORD[prior.quadrant] : "") + ".")); dlg.appendChild(p); }
         const cats = el("div", "rdKCats");
         x.cats.forEach((c) => {
@@ -957,7 +957,7 @@ export async function mountProgress() {
     function scrPanel(out, M) {
         if (D.scr === undefined) return;
         const sec = el("section", "acPanel scPanel"); out.appendChild(sec);
-        if (!D.scr || S.scrLoad) { fileLoad(sec, { title: "Magma screeners (BOY and MOY)", what: "Load the screener file Claude made from Magma (.json). It is saved to your account only, never to the site's code, and students cannot see it. " + SC.ROUGH, clean: SC.cleanScreeners, has: D.scr, path: "acap/screeners", keep: () => { S.scrLoad = false; draw(); }, saved: (d) => { D.scr = d; S.scrLoad = false; draw(); },
+        if (!D.scr || S.scrLoad) { fileLoad(sec, { title: "Magma screeners (BOY and MOY)", what: "Load the screener file Claude made from Magma (.json). It is saved to your account only, never to the site's code, and students cannot see it. " + SC.ROUGH, clean: SC.cleanScreeners, place: SC.placeScreeners, has: D.scr, path: "acap/screeners", keep: () => { S.scrLoad = false; draw(); }, saved: (d) => { D.scr = d; S.scrLoad = false; draw(); },
             preview: (doc) => Object.entries(doc.periods).map(([p, x]) => p + " " + x.kids.length).join(", ") + " students" }); return; }
         const v = SC.periodScreen(D.scr, S.period);
         const head = el("div", "acHead"); head.appendChild(el("h2", null, "Magma screeners · BOY → MOY"));
@@ -980,7 +980,7 @@ export async function mountProgress() {
         det("Every student (" + v.kids.length + ")", (d) => {
             const w = el("div", "gridwrap"), T = el("table", "scTable"), h = el("tr"); ["Student", "BOY", "MOY", "Change", "Magma group"].concat(D.acap ? ["ACAP last spring"] : []).forEach((x) => h.appendChild(el("th", null, x))); T.appendChild(h);
             v.kids.forEach((k) => {
-                const tr = el("tr"), n = el("td"); n.appendChild(nameBtn(M, k.nm)); const a = D.acap ? AP.recOf(D.acap, k.nm) : null;
+                const tr = el("tr"), n = el("td"), here = !k.off && (!k.per || k.per === S.period); n.appendChild(here ? nameBtn(M, k.nm) : el("span", null, k.nm + (k.off ? "" : " (now " + k.per + ")"))); const a = D.acap && !k.off ? AP.recOf(D.acap, k.nm, k.per || S.period, D.rosters) : null;
                 tr.append(n, el("td", null, k.boy == null ? "not taken" : SC.pctTxt(k.boy) + (k.boyNote ? " *" : "")), el("td", null, k.moy == null ? "not taken" : SC.pctTxt(k.moy)), el("td", k.pts > 0 ? "up" : k.pts < 0 ? "down" : null, SC.ptsTxt(k.pts)), el("td", null, k.group ? SC.GROUP_WORD[k.group] : "–"));
                 if (D.acap) tr.appendChild(el("td", null, a ? "Level " + a.perf : "–"));
                 if (k.boyNote) tr.title = k.boyNote;
@@ -1002,30 +1002,46 @@ export async function mountProgress() {
         inp.onchange = async () => {
             msg.replaceChildren(); const f = inp.files && inp.files[0]; if (!f) return;
             let raw; try { raw = JSON.parse(await f.text()); } catch (e) { msg.textContent = "That file is not a .json file Anchor Board can read."; return; }
-            const { doc, problems } = o.clean(raw);
-            problems.forEach((p) => msg.appendChild(el("p", null, p)));
-            if (!doc) return;
-            msg.appendChild(el("p", null, "In the file: " + o.preview(doc) + "."));
-            const go = el("button", "btn go", o.has ? "Replace the saved file" : "Save to my account"); go.type = "button";
-            go.onclick = async () => {
-                if (o.has && !confirm("Replace the file saved now with this one?")) return;
-                go.disabled = true; go.textContent = "Saving…";
-                const data = Object.assign({ at: Date.now() }, doc);
-                try { await store.save(o.path, data); o.saved(data); }
-                catch (e) { go.disabled = false; go.textContent = "Try again"; msg.appendChild(el("p", null, "Not saved (" + ((e && e.code) || "connection") + ").")); }
+            const line = Object.values(D.rosters).flat().map(String); if (!line.length) { msg.textContent = "Your class lists have not loaded, or there are none yet. Add them on the Rosters page, then load this file again."; return; }
+            const { doc, problems } = o.clean(raw, new Set(line)), picks = {};
+            if (!doc) { problems.forEach((p) => msg.appendChild(el("p", null, p))); return; }
+            const show = () => {   // Dec 31: names go to the rosters' first names; one that could be two students waits for a pick
+                const at = o.place(doc, D.rosters, picks), wait = at.asks.filter((q) => picks[q.k] == null); msg.replaceChildren(...problems.map((p) => el("p", null, p)));
+                msg.appendChild(el("p", null, "In the file: " + o.preview(at.doc, doc) + "."));
+                if (at.off.length) msg.appendChild(el("p", "sub", "Not on any roster (kept by first name, not shown): " + AP.nameList(at.off)));
+                const used = new Set(Object.values(picks).filter(Boolean)), rows = asked.length ? asked : (asked = at.asks);
+                if (rows.length) {
+                    const box = el("div", "fnBox"); box.append(el("b", null, "Pick the student"), el("p", "sub", "It isn't certain which student each of these is. A row you haven't picked is left out."));
+                    rows.forEach((q) => {
+                        const r = el("label", "fnRow"), sel = el("select"); r.append(el("span", null, q.label), sel);
+                        [["-", "Pick the student"], ...q.could.map((x) => [x.per + "|" + x.nm, x.nm + ", " + x.per + " period"]), ["", "Not in my classes (leave out)"]].forEach(([v, t]) => { const op = el("option", null, t); op.value = v; if (v && v !== "-" && used.has(v) && picks[q.k] !== v) op.disabled = true; sel.appendChild(op); });
+                        sel.value = picks[q.k] == null ? "-" : picks[q.k]; sel.onchange = () => { if (sel.value === "-") delete picks[q.k]; else picks[q.k] = sel.value; show(); }; box.appendChild(r);
+                    });
+                    msg.appendChild(box);
+                }
+                const go = el("button", "btn go", (o.has ? "Replace the saved file" : "Save to my account") + (wait.length ? " (leaves out " + wait.length + ")" : "")); go.type = "button";
+                go.onclick = async () => {
+                    if (o.has && !confirm("Replace the file saved now with this one?")) return;
+                    go.disabled = true; go.textContent = "Saving…";
+                    const data = Object.assign({ at: Date.now() }, at.doc);
+                    try { await store.save(o.path, data); o.saved(data); }
+                    catch (e) { go.disabled = false; go.textContent = "Try again"; msg.appendChild(el("p", null, "Not saved (" + ((e && e.code) || "connection") + ").")); }
+                };
+                msg.appendChild(go);
             };
-            msg.appendChild(go);
+            let asked = []; show();
         };
     }
     function acapPanel(out, M) {
         if (D.acap === undefined) return;
         const roster = (D.rosters[S.period] || []).map(String), sec = el("section", "acPanel"); out.appendChild(sec);
         if (!D.acap || S.acapLoad) { acapLoad(sec); return; }
-        const v = AP.periodView(D.acap, roster, FT.placedNames(D.found.get(S.period) || null));
+        const v = AP.periodView(D.acap, roster, FT.placedNames(D.found.get(S.period) || null), S.period, D.rosters);
         const head = el("div", "acHead"); head.appendChild(el("h2", null, "Last spring's ACAP · " + (D.acap.test || "school data")));
         const re = el("button", "btn ghost", "Replace the file"); re.type = "button"; re.onclick = () => { S.acapLoad = true; draw(); }; head.appendChild(re);
         sec.append(head, el("p", "pgNote", AP.SCHOOL_NOTE + " Taken last spring, a grade below this class."));
-        if (!v.have.length) { sec.appendChild(el("p", "sub", "No students in " + S.period + " period have a score in this file.")); return; }
+        if (v.twins.length) sec.appendChild(el("p", "sub acTwin", "Two of your students share this first name, and the saved file can't say whose score is whose, so none is shown: " + AP.nameList(v.twins) + " Replace the file to pick."));
+        if (!v.have.length) { if (!v.twins.length) sec.appendChild(el("p", "sub", "No students in " + S.period + " period have a score in this file.")); return; }
         const lv = el("div", "acLevels");
         v.levels.forEach((n, i) => { const t = el("div", "acLv acL" + (i + 1)); t.append(el("b", null, String(n)), el("small", null, "Level " + (i + 1))); lv.appendChild(t); });
         sec.appendChild(lv);
@@ -1038,31 +1054,9 @@ export async function mountProgress() {
         if (v.none.length) sec.appendChild(el("p", "sub", "No score in the file: " + AP.nameList(v.none)));
     }
     function acapLoad(sec) {
-        sec.appendChild(el("h2", null, "Last spring's ACAP scores"));
-        sec.appendChild(el("p", "sub", "Load the ACAP file Claude made from your school dashboard (.json). It is saved to your account only, never to the site's code, and students cannot see it. " + AP.SCHOOL_NOTE));
-        const inp = el("input"); inp.type = "file"; inp.accept = ".json,application/json"; inp.setAttribute("aria-label", "ACAP scores file");
-        const msg = el("div", "rdMsg"); msg.setAttribute("role", "status");
-        const row = el("div", "rdBtns"); row.appendChild(inp);
-        if (D.acap) { const no = el("button", "btn ghost", "Keep the current file"); no.type = "button"; no.onclick = () => { S.acapLoad = false; draw(); }; row.appendChild(no); }
-        sec.append(row, msg);
-        inp.onchange = async () => {
-            msg.replaceChildren(); const f = inp.files && inp.files[0]; if (!f) return;
-            let raw; try { raw = JSON.parse(await f.text()); } catch (e) { msg.textContent = "That file is not a .json file Anchor Board can read."; return; }
-            const { doc, problems } = AP.cleanImport(raw);
-            problems.forEach((p) => msg.appendChild(el("p", null, p)));
-            if (!doc) return;
-            const off = AP.offRoster(doc, D.rosters), per = {};
-            Object.entries(D.rosters).forEach(([p, l]) => { const n = (l || []).filter((nm) => AP.recOf(doc, String(nm))).length; if (n) per[p] = n; });
-            msg.appendChild(el("p", null, doc.kids.length + " students in the file · on your rosters: " + (Object.entries(per).map(([p, n]) => p + " " + n).join(", ") || "none") + (off.length ? " · not on any roster (kept, not shown): " + AP.nameList(off) : ".")));
-            const go = el("button", "btn go", D.acap ? "Replace the saved file" : "Save to my account"); go.type = "button";
-            go.onclick = async () => {
-                if (D.acap && !confirm("Replace the ACAP scores saved now with this file?")) return;
-                go.disabled = true; go.textContent = "Saving…";
-                try { await store.save("acap/2026", Object.assign({ at: Date.now() }, doc)); D.acap = Object.assign({ at: Date.now() }, doc); S.acapLoad = false; draw(); }
-                catch (e) { go.disabled = false; go.textContent = "Try again"; msg.appendChild(el("p", null, "Not saved (" + ((e && e.code) || "connection") + ").")); }
-            };
-            msg.appendChild(go);
-        };
+        fileLoad(sec, { title: "Last spring's ACAP scores", what: "Load the ACAP file Claude made from your school dashboard (.json). It is saved to your account only, never to the site's code, and students cannot see it. " + AP.SCHOOL_NOTE,
+            clean: AP.cleanImport, place: AP.placeDoc, has: D.acap, path: "acap/2026", keep: () => { S.acapLoad = false; draw(); }, saved: (d) => { D.acap = d; S.acapLoad = false; draw(); },
+            preview: (doc, all) => { const n = {}; doc.kids.forEach((k) => { if (k.per) n[k.per] = (n[k.per] || 0) + 1; }); return all.kids.length + " students · on your rosters: " + (Object.keys(n).sort().map((p) => p + " " + n[p]).join(", ") || "none"); } });
     }
     function foundPanel(out, M) {
         const RD = M.ready(), kids = [...RD.entries()].filter(([, x]) => x && x.ladder);
