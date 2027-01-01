@@ -118,7 +118,7 @@ function pagesOf(sh) {
  * Resolves { copies, sheets, spill: [{ label, n, over }] } after the print window closes.
  */
 export async function printTagged(week, papers, run, blanks, title, opts = {}) {
-    const [T, Pr, MS] = await Promise.all([import("./paperTag.js?v=3"), import("./paperPrint.js?v=4"), import("./moreSheets.js?v=71")]);
+    const [T, Pr, MS] = await Promise.all([import("./paperTag.js?v=3"), import("./paperPrint.js?v=4"), import("./moreSheets.js?v=72")]);
     const byId = {}; papers.forEach((p) => { byId[p.id] = p; });
     const two = opts.sides !== 1, s = stage(); s.textContent = "";
     const css = [];

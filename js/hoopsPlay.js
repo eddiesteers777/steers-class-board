@@ -16,7 +16,7 @@ import { COURT, WALLS } from "./hoopsCourt.js?v=2";
 import { openFlat } from "./hoopsFlat.js?v=4";
 import { soloGame, lineIcon } from "./soloGame.js?v=10";
 import * as Buddy from "./buddy.js?v=2";
-import { calm } from "./playKit.js?v=4";
+import { calm } from "./playKit.js?v=5";
 import * as Stat from "./statMath.js?v=1";
 
 const HOME = "#B3263A", AWAY = "#1D4FB8", clamp = (v, a, b) => Math.min(b, Math.max(a, v)), first = (s) => String(s || "You").split(" ")[0];

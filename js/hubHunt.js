@@ -12,7 +12,7 @@
 ========================================== */
 import * as C from "./climbCore.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
-import { el, btn, ls, icon, math, listOf, today, homeBar, backTo } from "./hubClimb.js?v=36";
+import { el, btn, ls, icon, math, listOf, today, homeBar, backTo } from "./hubClimb.js?v=37";
 import { cabCard } from "./cabCard.js?v=27";
 
 const NS = "http://www.w3.org/2000/svg", MAX = 20, SKILL = "Signal Finder";

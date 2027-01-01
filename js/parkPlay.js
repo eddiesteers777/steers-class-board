@@ -23,7 +23,7 @@ import { typedScaled } from "./parkScale.js?v=5";
 import { SHOWS, tableOf } from "./parkShows.js?v=12";
 import * as Buddy from "./buddy.js?v=2";
 import { can } from "./char3d.js?v=4";
-import { calm } from "./playKit.js?v=4";
+import { calm } from "./playKit.js?v=5";
 
 const UNIT = { "in.": ", in inches", ft: ", in feet", "sq ft": ", in square feet", x: ", the number with x" };   // how a box's unit is read aloud
 const GAME = {

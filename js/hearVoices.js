@@ -8,7 +8,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
-import { speakQuestion } from "./speakMath.js?v=2";
+import { speakQuestion } from "./speakMath.js?v=3";
 
 const VOICES = [["umbriel", "Easy-going man"], ["achird", "Friendly man"], ["sulafat", "Warm woman"], ["vindemiatrix", "Gentle woman"]];
 const TEXT = speakQuestion("A recipe uses 3/4 cup of flour for each batch. How much flour is in 2 batches?", ["1 1/2 cups", "1 1/4 cups", "6/8 cup", "2 3/4 cups"]);

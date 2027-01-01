@@ -14,7 +14,7 @@ import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml,
 import { closeoutItems, drawCloseout } from "./closeout.js?v=5";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=5";
-import { bankFor, openBankPicker } from "./bankPick.js?v=7";
+import { bankFor, openBankPicker } from "./bankPick.js?v=8";
 import { STANDARDS } from "../data/standards.js?v=68";
 import { allPapers } from "./weekPapers.js?v=10";
 import * as CU from "./catchupCore.js?v=3";

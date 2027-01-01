@@ -75,19 +75,19 @@ export const SOLO = {
     /* Harbor Hoops (Dec 26 2026): the stadium on its own island, over the bridge past the park's volleyball court (js/parkMap.js ARENA). Any class can play it, whatever its standards: js/hoopsPlay.js. It closes with the park. */
     hoops: {
         park: true, t: "Harbor Hoops", tag: "What you're learning", c: "#E2584C", d: "Cross the bridge to the stadium and play. Right answers win you the ball.", race: "Four minutes on the court. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
-        load: () => Promise.all([import("./hoopsRules.js?v=3"), import("./hoopsPlay.js?v=11")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
+        load: () => Promise.all([import("./hoopsRules.js?v=3"), import("./hoopsPlay.js?v=12")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountHoops(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     /* Harbor Kickoff (Dec 26 2026): soccer in Full Tide Stadium, on its own island past the park's soccer field (js/parkMap.js BOWL). Any class can play it, whatever its standards: js/kickPlay.js. It closes with the park. */
     kick: {
         park: true, t: "Harbor Kickoff", tag: "What you're learning", c: "#2FA36B", d: "Cross the bridge to the stadium and play soccer. Right answers win you the ball.", race: "Four minutes on the pitch. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
-        load: () => Promise.all([import("./kickRules.js?v=3"), import("./kickPlay.js?v=7")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
+        load: () => Promise.all([import("./kickRules.js?v=3"), import("./kickPlay.js?v=8")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountKick(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     /* Harbor Gridiron (Dec 27 2026): football in Riptide Stadium, on its own island straight behind the park (js/parkMap.js RIDGE). Any class can play it, whatever its standards: js/snapPlay.js. It closes with the park. */
     snap: {
         park: true, t: "Harbor Gridiron", tag: "What you're learning", c: "#3E7BC8", d: "Cross the bridge to the stadium and play football. Right answers win you a big return.", race: "Four minutes on the field. The most points wins.", secs: 240, unit: (n) => n0(n) + (+n === 1 ? " point" : " points"),
-        load: () => Promise.all([import("./snapRules.js?v=2"), import("./snapPlay.js?v=2")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountSnap(U, m) })),
+        load: () => Promise.all([import("./snapRules.js?v=2"), import("./snapPlay.js?v=3")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountSnap(U, m) })),
         now: (S) => ({ v: S.sc, h: S.wins, l: S.lv }), row: (p) => [p.no, p.nm, p.lk, p.v, p.h, p.l, p.en],
     },
     /* Kart Country (Dec 26 2026, QUEUE 406): the question in an item box of a race (js/kartAsk.js). within: it is played somewhere else and only borrows this page's questions, so it has no machine, no room and no card of its own. */
@@ -111,7 +111,7 @@ function table(g, o) {
     return Object.assign({
         turns: true, table: true, tag: "What you're learning", css: "table", secs: 1200, unit: (n) => n0(n) + (+n === 1 ? " win" : " wins") + " in a row", art: [], race: "Take turns with one classmate. Right answers earn your moves.",
         result: (v) => (v >= 100 ? "Won" : v >= 50 ? "Draw" : "Lost"),
-        load: () => Promise.all([import("./tableCore.js?v=2"), import("./tablePlay.js?v=4")]).then(([R, P]) => { TB = R; return { R, mount: (U, m) => P.mountTable(U, m) }; }),
+        load: () => Promise.all([import("./tableCore.js?v=2"), import("./tablePlay.js?v=5")]).then(([R, P]) => { TB = R; return { R, mount: (U, m) => P.mountTable(U, m) }; }),
         ways: (R) => R.LEVELS.slice(1),
         fresh: (R, nq, seed, race, way, x) => R.fresh(nq, seed, race ? { g, lv: 0, me: R.seatOf(x.nm, x.race.nms || [x.nm], seed) } : { g, lv: way && way.k === "hard" ? 3 : way && way.k === "medium" ? 2 : 1 }),
         /** b: every move I have made. w: I am waiting for theirs. fo: how it came out for them, once it is over. */
@@ -128,7 +128,7 @@ function park(g, o) {
     const has = (l) => (l || []).filter((s) => o.only.some((c) => String(s) === c || String(s).startsWith(c + " ")));
     return Object.assign({
         park: true, tag: "What you're learning", race: "", secs: 0, css: "park", unit: (n) => n0(n) + " in a row", art: [],
-        load: () => Promise.all([import("./parkMath.js?v=16"), import("./parkPlay.js?v=27")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
+        load: () => Promise.all([import("./parkMath.js?v=16"), import("./parkPlay.js?v=28")]).then(([R, P]) => ({ R, mount: (U, m) => P.mountPark(U, m) })),
         /** What this class can play: one line of questions for each kind of problem, or null. */
         built(R, x) { const std = [...has(x.now), ...has(x.old)], ks = R.kindsFor(g, std); return ks.length ? { ks, std: ks.map((k) => R.stdOf(k, std)) } : null; },
         fresh(R, nq, seed, race, way, x) { const std = [...has(x.now), ...has(x.old)]; return R.fresh({ g, ks: R.kindsFor(g, std), std: R.kindsFor(g, std).map((k) => R.stdOf(k, std)), cl: x.cl, seed }); },

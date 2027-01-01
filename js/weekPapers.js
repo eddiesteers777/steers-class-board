@@ -8,8 +8,8 @@
    Each paper: { id, cls, label, file, key, alt, build(week) -> .sheet element }.
    id is the same id Week Builder uses, so printing ticks the same close-out items.
 ========================================== */
-import { DAYS, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey, homeworkTitle } from "./weekSheets.js?v=69";
-import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet } from "./moreSheets.js?v=71";
+import { DAYS, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey, homeworkTitle } from "./weekSheets.js?v=70";
+import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet } from "./moreSheets.js?v=72";
 import { subStylePaper } from "./subStyle.js?v=4";
 
 export const TAG = { "7th": "7th Grade", "8th": "8th Grade", "8th-acc": "8th Grade Accelerated" };

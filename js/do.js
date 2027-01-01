@@ -28,10 +28,10 @@ PK.mark();
 if (PK.on) { const st = document.createElement("style"); st.textContent = "body.peek .pgrow>.padstage{will-change:auto}"; document.head.append(st); }
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as V from "./vaultCore.js?v=80";
-import * as C from "./assignCore.js?v=54";
+import * as C from "./assignCore.js?v=55";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=5";
-import * as RA from "./readAloud.js?v=5";
+import * as RA from "./readAloud.js?v=6";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=14";
 import { createStudentPad } from "./studentPad.js?v=10";

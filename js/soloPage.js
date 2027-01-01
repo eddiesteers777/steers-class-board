@@ -9,12 +9,12 @@
    To the hub:    { t: "ready" }, { t: "round", r } ten answers (five for game work) (js/climbCore.js climbRound's shape, with bt: the best score), { t: "tick", q } the answers since the last round, after each one (for the game work bar), { t: "live", v, h, l } somewhere new,
                   { t: "done", v, q } a race is over (q: 1 or 0 for each answer; a game of turns adds b: all my moves, fo: their score, early: 1), { t: "leave", v, q }, { t: "none", why: "" (this class has no questions) | "net" (they didn't load) }, { t: "set" } ready to play, { t: "asked", ok: true | false | null (left alone) }
 ========================================== */
-import { SOLO, isSolo } from "./soloGames.js?v=53";
+import { SOLO, isSolo } from "./soloGames.js?v=54";
 import { makeQs } from "./soloQs.js?v=8";
 import * as V from "./vaultCore.js?v=80";
 import * as Buddy from "./buddy.js?v=2";
-import * as RA from "./readAloud.js?v=5";
-import { el, btn, mathEl, makeSfx, answerBox, confetti, toast, ordinal, fitQ } from "./playKit.js?v=4";
+import * as RA from "./readAloud.js?v=6";
+import { el, btn, mathEl, makeSfx, answerBox, confetti, toast, ordinal, fitQ } from "./playKit.js?v=5";
 import { createStudentPad } from "./studentPad.js?v=10";
 
 const main = document.getElementById("main"), HUB = window.parent !== window ? window.parent : null, say = (m) => { if (HUB) HUB.postMessage(m, self.origin === "null" ? "*" : self.origin); };
@@ -29,7 +29,7 @@ async function begin(o) {
     if (race) me.start = Date.now() + Math.max(0, +race.at || 0);
     const store = { get: (k) => { try { return localStorage.getItem(k === "mute" ? "anchorboard-play-mute" : pre + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem(k === "mute" ? "anchorboard-play-mute" : pre + k, v); } catch (e) { /* private window */ } } };   // sound on or off is the one from class
     main.replaceChildren(Object.assign(el("section", "pcard"), { innerHTML: "" })); main.firstChild.append(el("p", "plead", "Getting your questions…"));
-    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./gameBank.js?v=2").then((m) => m.bankFor(o.now, o.old))]); } catch (e) { G = null; say({ t: "none", why: "net" }); card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
+    let parts; try { parts = await Promise.all([def.load(), o.sets || def.built ? null : import("./gameBank.js?v=3").then((m) => m.bankFor(o.now, o.old))]); } catch (e) { G = null; say({ t: "none", why: "net" }); card("The game didn't load", "Check the Wi-Fi and try again.", btn("pbtn go", "Try again", () => begin(o)), btn("pbtn ghost", backTo(def, o), () => say({ t: "leave", v: 0, q: [] }))); return; }
     if (G !== me) return; const [{ R, mount }, bank] = parts;
     /* Some games can be played more than one way alone: pick first. Each way keeps its own place on this Chromebook. */
     let way = null; const ways = !race && !o.sets && def.ways ? def.ways(R, o) : null; if (ways) { way = await pickWay(me, ways); if (G !== me || !way) return; if (way.k !== "free") pre += way.k + ":"; } const built = way && way.ks ? way : def.built ? def.built(R, o) : null;
