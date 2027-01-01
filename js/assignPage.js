@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=55";
-import { templatesFor } from "./freshAll.js?v=6";   // Phase 6a: text and picture templates
+import * as C from "./assignCore.js?v=56";
+import { templatesFor } from "./freshAll.js?v=7";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=5";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=32";
-import { sendToProgress } from "./asgSync.js?v=40";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=33";
+import { sendToProgress } from "./asgSync.js?v=41";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -41,7 +41,7 @@ import { matchNames } from "./fileNames.js?v=1";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 import { ico } from "./asgIcons.js?v=3";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
-import * as SH from "./shareAsg.js?v=7";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
+import * as SH from "./shareAsg.js?v=8";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
 import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";
 import { rankOf as classRank, hasOrder } from "./classOrder.js?v=2";   // Dec 16: the PowerSchool file's order (Dec 17: its own Sort choice)

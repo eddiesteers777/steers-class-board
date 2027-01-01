@@ -37,7 +37,7 @@ export function withBank(fresh, items) {
 }
 /** now, old: standards. The bank file for what they are on now always loads; one for earlier work only when nothing else could be asked. A file that doesn't load is left out when something else they are on now can still be asked; otherwise this fails, and the game says so. */
 export async function bankFor(now, old) {
-    const fresh = await import("./freshAll.js?v=6"), bare = (l) => (l || []).filter((s) => fileOf(s) >= 0 && !fresh.templatesFor(s).length);
+    const fresh = await import("./freshAll.js?v=7"), bare = (l) => (l || []).filter((s) => fileOf(s) >= 0 && !fresh.templatesFor(s).length);
     const any = (now || []).concat(old || []).some((s) => fresh.templatesFor(s).length), want = bare(now).concat(any || (now || []).length ? [] : bare(old));
     try { await Promise.all([...new Set(want.map(fileOf))].filter((i) => !got[i]).map(async (i) => { got[i] = (await FILES[i][1]()).default.items; })); }
     catch (e) { if (!(now || []).some((s) => fresh.templatesFor(s).length)) throw e; }

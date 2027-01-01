@@ -42,7 +42,7 @@ import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { GROUPS, shortName } from "./hubBlitz.js?v=14";
-import { math, typeNum, numKeys, typedBox, choiceList, keyFor, today } from "./hubClimb.js?v=37";
+import { math, typeNum, numKeys, typedBox, choiceList, keyFor, today } from "./hubClimb.js?v=38";
 import { climbRight, readNum } from "./climbCore.js?v=3";
 import { makeQs } from "./soloQs.js?v=8";
 
@@ -189,7 +189,7 @@ export function makeBoards(ctx) {
     /** Their teacher's standard on this board: fetch its questions, then straight in. */
     async function openStd(m, std) {
         const me = B = { step: "load", m, std }; Cel.play("tap"); render(); let bank = null;
-        try { bank = await (await import("./gameBank.js?v=3")).bankFor([std], []); } catch (e) { bank = null; } if (B !== me) return;
+        try { bank = await (await import("./gameBank.js?v=4")).bankFor([std], []); } catch (e) { bank = null; } if (B !== me) return;
         Q = bank && makeQs({ now: [std], old: [], cl: ctx.cl(), bank, seed: Math.floor(Math.random() * 2147483646) + 1, n: 1 }); if (!Q) { me.fail = true; render(); return; }
         Q.used = false; begin(false, m, std);
     }

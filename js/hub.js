@@ -59,16 +59,16 @@ import * as Hp from "./hubPath.js?v=3";   // Dec 16 preview: "My path" (each stu
 import { blueprintFor } from "./readiness.js?v=1";   // Dec 22: which classes have a My Path (the ones on the ACAP)
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=2";
 import { SOLO } from "./soloGames.js?v=54";
-import { makeArcade } from "./hubArcade.js?v=107";
+import { makeArcade } from "./hubArcade.js?v=108";
 import { climbApply } from "./climbCore.js?v=3";
 import { arcadeXp } from "./arcadeCore.js?v=5";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=4";      // Dec 16: level-up moments ("While you were away")
 import { makeCrossing, endCrossing } from "./crossing.js?v=23";     // Dec 24: the ferry between the town and My Path
-import { makeLobby } from "./lobbyPage.js?v=34";     // Dec 23: the main lobby
+import { makeLobby } from "./lobbyPage.js?v=35";     // Dec 23: the main lobby
 import { placeOf, landing } from "./harborMapCore.js?v=1";     // Dec 27: the harbor map's places
-import { makeFront } from "./hubFront.js?v=9";     // Dec 26: the front page, for every class that isn't walking the whole town
-import * as GW from "./gameWork.js?v=8";   // Dec 25: game work
-import { topic } from "./gameWorkCard.js?v=8";
+import { makeFront } from "./hubFront.js?v=10";     // Dec 26: the front page, for every class that isn't walking the whole town
+import * as GW from "./gameWork.js?v=9";   // Dec 25: game work
+import { topic } from "./gameWorkCard.js?v=9";
 import * as St from "./hubStore.js?v=5";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
@@ -793,7 +793,7 @@ function walkCard(open) {
     c.append(t); return c;
 }
 const pathCss = () => new Promise((ok, no) => { if (document.querySelector("link[data-mypath]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mypath.css?v=6"; l.dataset.mypath = "1"; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error("css")); }; document.head.append(l); });
-const loadMyPath = () => Promise.all([import("./pathPage.js?v=48"), pathCss()]);
+const loadMyPath = () => Promise.all([import("./pathPage.js?v=49"), pathCss()]);
 /** flat: as a list. over: the ferry's crossing that is on (js/crossing.js): they come in on it. */
 async function openMyPath(flat, over) {
     if (S.mypath || S.mpBusy || S.studio || S.store || !canWalk()) { if (over) over.end(); return; }

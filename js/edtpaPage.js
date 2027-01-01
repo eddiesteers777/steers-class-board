@@ -10,9 +10,9 @@
    No student name is printed: students print as A, B and C, and names in his notes print as [name].
    ?demo: a made-up class in this tab only, nothing is saved.
 ========================================== */
-import * as P from "./edtpaCore.js?v=9";
-import * as C from "./assignCore.js?v=55";
-import * as Sync from "./asgSync.js?v=40";
+import * as P from "./edtpaCore.js?v=10";
+import * as C from "./assignCore.js?v=56";
+import * as Sync from "./asgSync.js?v=41";
 import * as W from "./padWork.js?v=5";
 import { drawPaper } from "./padPaper.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
