@@ -128,7 +128,7 @@ function shell(n, th, out, col, { nu = 72, nv = 22, turn = 0.9 } = {}) {
 }
 const ALONG = (e) => (d) => { let phi = Math.atan2(d[0], d[2]); return e(phi); };
 /** A lock of hair: a flat, pointed tube that lies on the head. */
-function lock(pts, w, d, col, { tip = 0.05, root = 0.7, nu = 10, nv = 14, ctr = [0, 0, 0] } = {}) {
+function lock(pts, w, d, col, { tip = 0.02, root = 0.62, nu = 10, nv = 14, ctr = [0, 0, 0] } = {}) {
     const f = G.curve(pts);
     return tube(pts, (t) => { const k = (t < 0.25 ? mixN(root, 1, smooth(t / 0.25)) : 1) * mixN(1, tip, Math.pow(t, 2.2)); return [w * k, d * k]; }, col, { nu, nv, hint: (t) => unit(sub(f(t), ctr)) });
 }
@@ -136,10 +136,10 @@ const HAT_LINE = { 1: [[0, 1, -0.12], 0.2], 2: [[0, 1, -0.18], 0.08], 3: [[0, 1,
 
 /** The bare head: skin, ears and nose, in the head's own frame. put(kind, shape). */
 function headSkin(o, put) {
-    const skin = rgb(Buddy.SKINS[o.s] || Buddy.SKINS[0]), st = HAIR[o.h], flush = rgb("#F0607C"), warm = tint(skin, rgb("#D2553F"), 0.22);
+    const skin = rgb(Buddy.SKINS[o.s] || Buddy.SKINS[0]), st = HAIR[o.h], lum = (skin[0] + skin[1] + skin[2]) / 3, flush = tint(skin, rgb("#B24A52"), 0.22 + 0.16 * lum), warm = tint(skin, rgb("#D2553F"), 0.22);
     put("skin", ell([0, 0, 0], [1, 1, 1], (u, v, q) => {
         const x = Math.abs(q[0]), y = q[1], bl = q[2] > 0 ? Math.exp(-(Math.pow((x - 12) / 3.4, 2) + Math.pow((y + 7) / 2.5, 2))) : 0;
-        return tint(tint(skin, flush, 0.38 * bl), warm, 0.35 * smooth((-y - 12) / 8));
+        return tint(tint(skin, flush, (0.34 + 0.2 * lum) * bl), warm, 0.35 * smooth((-y - 12) / 8));
     }, { nu: 48, nv: 36, warp: (d) => headPt(unit(d)) }));
     if (!(st && st.noEars)) for (const sx of [1, -1]) {
         const F = turned(WORLD, [0, sx * -16, sx * -6]), c = [sx * 20.1, -2.2, -1.2];
@@ -161,7 +161,7 @@ function hairShapes(o, put, hang) {
         // light catches hair in a band, and the grooves stay darker
         const shine = (q) => Math.exp(-Math.pow((dot(unit(q), unit([-0.3, 0.86, 0.42])) - 0.8) / 0.075, 2));
         const strand = (phi, s) => (k ? Math.pow(Math.abs(Math.sin(phi * k / 2 + Math.sin(phi * 3) * 1.6)), 0.7) : 1);
-        const hcol = (u, v, q) => { const phi = TAU * (u - 0.5), g = strand(phi, v), s = Math.min(1, v * 1.15); let c = tint(base, deep, (k ? 0.45 * calm(v) * (1 - g) * smooth(s * 2) : 0) + (st.long ? 0 : 0.2) * smooth((s - 0.8) / 0.2)); return line || st.buzz ? c : tint(c, hi, 0.75 * shine(q) * (0.5 + 0.5 * g)); };
+        const hcol = (u, v, q) => { const phi = TAU * (u - 0.5), g = strand(phi, v), s = Math.min(1, v * 1.15); let c = tint(base, deep, (k ? 0.45 * calm(v) * (1 - g) * smooth(s * 2) : 0) + (st.long ? 0 : 0.2) * smooth((s - 0.8) / 0.2)); return line || st.buzz ? c : tint(c, hi, 0.42 * shine(q) * (0.5 + 0.5 * g)); };
         if (st.curls && !line) {
             put("hair", shell(st.n, th, () => 1.2, deep, { nu: 40, nv: 12 }));
             const D = around(st.n), n0 = unit(st.n), ball = (d, r, l) => { const F = frameOf(d, [0, 1, 0.1]); const c = headPt(d, l); put("hair", surf(11, 5, (u, v) => { const a = TAU * u, b = mixN(-0.55, Math.PI / 2, v); return at(c, F, r * Math.cos(b) * Math.sin(a), r * 0.86 * Math.sin(b), r * Math.cos(b) * Math.cos(a)); }, (u, v, q) => tint(tint(base, deep, 0.75 * (1 - smooth(v * 1.7))), hi, 0.55 * shine(q) * smooth(v * 2 - 0.6)), { flip: false })); };
@@ -175,10 +175,10 @@ function hairShapes(o, put, hang) {
             return l;
         }, hcol, { nu: st.buzz ? 48 : 104, nv: st.buzz ? 14 : 18 }));
         const L = (x, y, z, l) => headPt(unit([x, y, z]), l);
-        const lc = (c = base) => (u, v) => tint(tint(c, deep, 0.35 * (1 - smooth(v * 3))), hi, 0.42 * Math.exp(-Math.pow((v - 0.35) / 0.16, 2)) * (Math.cos(TAU * (u - 0.5)) > 0 ? 1 : 0));
+        const lc = (c = base) => (u, v) => tint(tint(c, deep, 0.35 * (1 - smooth(v * 3))), hi, 0.28 * Math.exp(-Math.pow((v - 0.35) / 0.16, 2)) * (Math.cos(TAU * (u - 0.5)) > 0 ? 1 : 0));
         if (st.fringe && !line) {   // short: a few soft locks at the front and a tuft at the crown
-            for (const [x, dx, w] of [[-0.5, -0.12, 4], [-0.2, -0.1, 4.4], [0.14, -0.08, 4.4], [0.46, 0.02, 4]]) put("hair", lock([L(x * 0.5, 0.95, 0.25, 1.6), L(x * 0.95, 0.74, 0.62, 3.1), L(x * 1.15 + dx, 0.48, 0.84, 2.6), L(x * 1.2 + dx * 1.7, 0.31, 0.93, 0.9)], w, 1.7, lc()));
-            put("hair", lock([L(0.05, 0.9, -0.4, 1.5), L(0.08, 1, -0.2, 4.4), add(L(0.16, 1, 0, 4.2), [1.2, 1.6, 0])], 2.1, 1.4, lc()));
+            for (const [x, dx, w] of [[-0.5, -0.12, 3.3], [-0.2, -0.1, 3.6], [0.14, -0.08, 3.6], [0.46, 0.02, 3.3]]) put("hair", lock([L(x * 0.5, 0.95, 0.25, 1.6), L(x * 0.95, 0.74, 0.62, 3.1), L(x * 1.15 + dx, 0.48, 0.84, 2.6), L(x * 1.22 + dx * 1.8, 0.22, 0.96, 0.35)], w, 1.35, lc(), { tip: 0.02 }));
+            put("hair", lock([L(0.05, 0.9, -0.4, 1.5), L(0.08, 1, -0.2, 4.4), add(L(0.18, 1.02, 0.02, 4.6), [1.4, 2.1, 0])], 1.8, 1.15, lc(), { tip: 0.03 }));
         }
         if (st.spikes && !line) {
             const sp = [[0, 0.9, 0.46, 10, 5], [-0.4, 0.84, 0.36, 9.4, 4.8], [0.4, 0.84, 0.36, 9.4, 4.8], [-0.72, 0.66, 0.16, 8, 4.5], [0.72, 0.66, 0.16, 8, 4.5], [0, 1, 0, 10.5, 5.2], [-0.4, 0.92, -0.16, 9.6, 5], [0.4, 0.92, -0.16, 9.6, 5], [0, 0.82, -0.55, 9, 5], [-0.55, 0.62, -0.55, 8, 4.6], [0.55, 0.62, -0.55, 8, 4.6], [0, 0.42, -0.9, 7, 4.6], [-0.9, 0.3, -0.2, 5.6, 3.8], [0.9, 0.3, -0.2, 5.6, 3.8], [-0.26, 0.62, 0.74, 7.6, 4.2], [0.26, 0.62, 0.74, 7.6, 4.2], [-0.58, 0.5, 0.62, 6.4, 3.8], [0.58, 0.5, 0.62, 6.4, 3.8]];
@@ -205,7 +205,7 @@ function hairShapes(o, put, hang) {
             const g = [];
             const sheet = (inn) => (u, v) => {
                 const a = (u - 0.5) * 206 * D2R, y = mixN(11, -34, v), low = smooth((2 - y) / 34), R = (y > 0 ? Math.sqrt(520 - y * y) : 22.8) - 1.9 * smooth((y - 3) / 8), gx = 1 + 0.02 * Math.cos(a * 15) * smooth((v - 0.22) * 3), out = inn ? 2.4 * smooth(v * 5) : 0, tip = v > 0.94 ? Math.pow((v - 0.94) / 0.06, 2) : 0;
-                return [mixN(R * 1.07, 18.6, low) * gx * Math.sin(a) * (1 - out / 22), y + (v > 0.9 ? 1.2 * Math.cos(a * 15) * (v - 0.9) * 10 : 0), -(mixN(R * 1.03, 14.5, low) * gx - out - 1.6 * tip * (inn ? -0.4 : 1)) * Math.cos(a)];
+                return [mixN(R * 1.07, 18.6, low) * gx * Math.sin(a) * (1 - out / 22), y + (v > 0.9 ? 1.45 * Math.cos(a * 15) * (v - 0.9) * 10 : 0), -(mixN(R * 1.03, 14.5, low) * gx - out - 1.6 * tip * (inn ? -0.4 : 1)) * Math.cos(a)];
             };
             const scol = (k) => (u, v) => { const gx = Math.cos((u - 0.5) * 206 * D2R * 15); return dark(tint(base, deep, 0.32 * (1 - gx) * 0.6 * smooth((v - 0.22) * 3) + 0.14 * v), k); };
             g.push(surf(64, 18, sheet(false), scol(1), { round: false, flip: true }), surf(30, 10, sheet(true), scol(0.5), { round: false, flip: false }));
@@ -214,7 +214,8 @@ function hairShapes(o, put, hang) {
                 g.push(tube([line ? [sx * 14.4, 5 - dy, 10.6] : [sx * 13.6, 11.5, 11.8], [sx * (line ? 17.6 : 18.4), 2.6 - dy, 8.8], [sx * 19.4, -7 - dy * 0.4, 6.4], [sx * 17.8, -18, 7.4], [sx * 16.2, -27, 8.6]], (t) => { const k = (t < 0.24 ? mixN(tuck, 1, smooth(t / 0.24)) : 1) * mixN(1, 0.12, Math.pow(t, 4)); return [4.4 * k, 3.1 * k]; }, lc(), { nu: 12, nv: 22, hint: [sx * 0.8, 0, 0.6] }));
                 g.push(tube([line ? [sx * 16, 3 - dy, 5.4] : [sx * 15.6, 9, 5.5], [sx * (line ? 19.4 : 20.2), 0.4 - dy, 2.6], [sx * 20.4, -10 - dy * 0.4, 0], [sx * 19, -22, 0], [sx * 17.4, -31, 0.6]], (t) => { const k = (t < 0.24 ? mixN(tuck, 1, smooth(t / 0.24)) : 1) * mixN(1, 0.14, Math.pow(t, 4)); return [5 * k, 3.2 * k]; }, lc(), { nu: 12, nv: 22, hint: [sx, 0, 0.3] }));
             }
-            if (!line) for (const sx of [1, -1]) put("hair", lock([L(sx * 0.05, 0.96, 0.25, 1), L(sx * 0.3, 0.8, 0.6, 3.1), L(sx * 0.68, 0.47, 0.66, 3.3), L(sx * 0.93, 0.06, 0.5, 2.8), L(sx * 0.98, -0.4, 0.4, 2.4)], 5, 1.8, lc(), { nv: 20 }));
+            if (!line) for (const sx of [1, -1]) put("hair", lock([L(sx * 0.05, 0.96, 0.25, 1), L(sx * 0.3, 0.8, 0.6, 3.1), L(sx * 0.68, 0.47, 0.66, 3.3), L(sx * 0.93, 0.06, 0.5, 2.8), L(sx * 0.98, -0.4, 0.4, 2.4)], 4.4, 1.55, lc(), { tip: 0.04, nv: 20 }));
+            if (!line) for (let i = 0; i < 7; i++) { const a = -1.25 + i * (2.5 / 6), x = Math.sin(a) * 14.2, z = -17.4 - 0.8 * Math.cos(a); g.push(lock([[x * 0.9, -28, z + 0.4], [x, -36, z], [x * 0.98, -46 - (i % 2) * 1.6, z - 0.2]], 2.55, 1.15, (u, v) => tint(lc()(u, v), deep, 0.18 * v), { tip: 0.02, nu: 7, nv: 8 })); }
             hang.push({ kind: "hair", g: merge(g), o: [0, 4, -6], k: 1 });
         }
         if (st.braids) for (const sx of [1, -1]) {
@@ -525,10 +526,12 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
     const legs = ["l", "r"].map((s) => {
         const sx = s === "l" ? 1 : -1, showLeg = o.b === 1 || o.b === 3 || o.b === 4, a = showLeg ? new Bendy(T, mat("skin"), 18, LEG.length, () => skin) : null; if (a) { own.push(a.g); root.add(a.mesh); tag(a.mesh, { limb: s + "Leg", rows: LEG.map((r) => r[0]) }); }
         const pn = PNT && new Bendy(T, mat("cloth"), 40, PNT.length, pcol); if (pn) { own.push(pn.g); root.add(pn.mesh); tag(pn.mesh, { limb: s + "Leg", rows: PNT.map((r) => r[0]) }); }
+        const sockOn = showLeg && o.f !== 3, SOCK = [[1.98, 3.28], [1.78, 3.52], [1.52, 4.05], [1.28, 4.38], [1.14, 4.62]], cuff = dark(pants, 0.55);
+        const sock = sockOn ? new Bendy(T, mat("cloth"), 14, SOCK.length, (u, j) => (j >= SOCK.length - 2 ? cuff : rgb("#F7F8FB"))) : null; if (sock) { own.push(sock.g); root.add(sock.mesh); tag(sock.mesh, { limb: s + "Leg", rows: SOCK.map((r) => r[0]) }); }
         const f = part(s + "Foot"), flames = o.f === 4; slot(["shoe", sx, o.f, o.w, o.f === 3 ? o.s : ""].join(), f, (put) => shoeShape(o, sx, shoe, skin, put));
         const fl = flames ? [new T.Group()] : []; if (fl.length) { fl[0].matrixAutoUpdate = false; fl[0].userData.fire = { on: s + "Foot", sx }; f.add(fl[0]); mesh(flameShape(2.4, 9), mat("glow"), fl[0], false); }
         let pocket = null; if (o.b === 4) { pocket = part(s + "Thigh"); mesh(merge([ell([sx * 5.8, -7, 0.4], [1.2, 3.1, 3.2], dark(pants, 0.82), { nu: 16, nv: 12, e: 0.5 }), ell([sx * 6, -4.7, 0.4], [1.35, 0.95, 3.5], dark(pants, 0.66), { nu: 14, nv: 8, e: 0.5 })]), mat("cloth"), pocket); }
-        return { s, sx, a, pn, f, fl, pocket };
+        return { s, sx, a, pn, sock, sockRows: SOCK, f, fl, pocket };
     });
     const SK = [[-0.62, 12.4], [-1.02, 14.6], [-1.06, 15.4], [-1.03, 15.9], [-0.94, 15.6], [-0.7, 14.4], [-0.4, 12.4], [-0.1, 10.6], [0.18, 9.4]];
     const skirt = o.b === 3 ? new Bendy(T, mat("cloth"), 96, SK.length, (u, j) => dark(pants, (j < 2 ? 0.35 : 1) * (0.62 + 0.38 * Math.pow(0.5 + 0.5 * Math.cos(TAU * u * 16), 0.6)))) : null; if (skirt) { own.push(skirt.g); root.add(skirt.mesh); tag(skirt.mesh, { limb: "skirt", rows: SK.map((r) => r[0]) }); }
@@ -677,7 +680,7 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
         }
         for (const l of legs) {
             const k = b[l.s]; const put = (tb) => (j) => { const r = tb[j], [c, X, Z] = limb(k.hp, k.kn, k.an, k.T, k.L, r[0], 0.4); return { c, X, Z, w: r[1], d: r[1] }; };
-            if (l.a) l.a.set(put(LEG), skirt ? null : fixLeg); if (l.pn) l.pn.set(put(PNT), fixPants); setFrame(l.f, k.an, k.F); if (l.pocket) setFrame(l.pocket, k.hp, k.T);
+            if (l.a) l.a.set(put(LEG), skirt ? null : fixLeg); if (l.pn) l.pn.set(put(PNT), fixPants); if (l.sock) l.sock.set((j) => { const r = l.sockRows[j], [c, X, Z] = limb(k.hp, k.kn, k.an, k.T, k.L, r[0], 0.4); return { c, X, Z, w: r[1], d: r[1] }; }); setFrame(l.f, k.an, k.F); if (l.pocket) setFrame(l.pocket, k.hp, k.T);
             l.fl.forEach((g) => setFrame(g, [0, -1.6, -6.4], frameOf([0, -0.05, -1], [0, 1, 0]), 0.75 + 0.3 * Math.sin(t * 31 + l.sx) + 0.15 * Math.sin(t * 53)));
         }
         if (skirt) skirt.set((j) => { const r = SK[j], down = smooth(-r[0]), c = add(at(pelvis, R, 0, r[0] * 12.4, 0), mul(lag, 0.6 * down)); return { c, X: R[0], Z: R[2], w: r[1], d: r[1] * 0.82, f: (u) => 1 + 0.055 * down * Math.cos(TAU * u * 16) + 0.02 * down * Math.sin(TAU * u * 3 + t * 2) }; }, fixSkirt);
@@ -698,12 +701,15 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
 }
 
 /* ---------- hands, shoes, back items ---------- */
-/** A rounded hand: a palm, three fingers and a thumb, hanging a little curled (wrist at 0, down the arm is -y, front is z). */
+/** A hand: a wrist, a palm, four fingers and a thumb, hanging a little curled (wrist at 0, down the arm is -y, front is z). */
 function handShape(sx, skin, put) {
     const inw = -sx, warm = tint(skin, rgb("#D2553F"), 0.16);
-    put("skin", ell([0, -2.7, 0.1], [2.05, 3.2, 2.75], skin, { nu: 16, nv: 12, e: 0.85 }));
-    [[-1.75, 2.9], [0.05, 3.5], [1.8, 3.1]].forEach(([z, l]) => put("skin", tube([[0, -4, z], [inw * 0.25, -4 - l * 0.55, z * 1.04], [inw * 1.15, -4 - l, z * 0.96]], (t) => 1.12 - 0.12 * t, (u, v) => tint(skin, warm, v), { nu: 9, nv: 7 })));
-    put("skin", tube([[inw * 0.3, -1.5, 1.6], [inw * 0.7, -2.7, 3.3], [inw * 1, -4.5, 3.9]], (t) => 1.15 - 0.15 * t, (u, v) => tint(skin, warm, v), { nu: 9, nv: 7 }));
+    put("skin", lathe([0, -0.15, 0.05], [[1.5, -1.15], [1.66, 0.04], [1.52, 1.0]], skin, { nu: 12 }));
+    put("skin", ell([0, -2.65, 0.04], [2.62, 2.95, 1.38], skin, { nu: 14, nv: 10, e: 0.78 }));
+    [[sx * 1.72, 2.28, 0.56], [sx * 0.58, 2.68, 0.62], [sx * -0.56, 2.82, 0.63], [sx * -1.64, 2.38, 0.57]].forEach(([x, l, r]) => {
+        put("skin", tube([[x, -4.05, 0.1], [x + inw * 0.08, -4.25 - l * 0.42, 0.38], [x + inw * 0.16, -4.3 - l, 0.62]], (t) => r * (1.04 - 0.26 * t), (u, v) => tint(skin, warm, 0.1 + 0.38 * v), { nu: 7, nv: 6 }));
+    });
+    put("skin", tube([[inw * 1.7, -1.85, 0.32], [inw * 2.15, -2.7, 0.85], [inw * 2.28, -3.85, 1.15]], (t) => 0.9 - 0.16 * t, (u, v) => tint(skin, warm, v), { nu: 7, nv: 6 }));
 }
 /** The outline of a sole: how wide it is at z (heel -5, toes 11). */
 const soleW = (z, k = 1) => { const u = clamp((z + 5.2) / 16.4, 0, 1), c = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(2 * u - 1), 3.4))); return k * c * (4 + 0.95 * smooth((u - 0.25) / 0.4)); };
