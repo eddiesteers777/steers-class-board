@@ -21,7 +21,7 @@ import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL a
 import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures } from "./figures.js?v=5";
-import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=9";
+import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=10";
 import { icon } from "./icons.js";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
@@ -369,7 +369,7 @@ function addQs(list) {
 }
 
 /* ---------- fresh numbers (Phase 4a) ---------- */
-const FR_CLASSES = ["7th", "8th", "8th-acc"].filter((c) => freshStdsFor(c).length);
+const FR_CLASSES = ["7th", "8th", "8th-acc", "g6"].filter((c) => freshStdsFor(c).length);
 let frPick = null;
 // Dec 13 (Eddie: a quick review of everything taught this year): "Tick what I've taught" ticks every standard the teacher has
 // marked Taught, Teaching or Reteach on the Standards page or Timeline (standards/progress), for the class picked.

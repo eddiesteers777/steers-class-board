@@ -15,6 +15,8 @@ import { TEMPLATES as P8T } from "./freshPics8t.js?v=2";
 import { TEMPLATES as PA1 } from "./freshPicsA1.js?v=2";    // Phase 7C: Alg I.14, I.18–I.20: graphs    // 7.21, 8.22–8.25: angles, shapes on a grid
 import { TEMPLATES as P7S } from "./freshPics7s.js?v=1";    // 7.19: plane sections of solids
 import { TEMPLATES as P8P } from "./freshPics8p.js?v=1";    // 8.26: squares on a right triangle
+import { TEMPLATES as P6 } from "./freshPics6.js?v=1";      // 6.10, 6.11, 6.24, 6.25: number lines, graphs, data displays
+import { TEMPLATES as PA1D } from "./freshPicsA1d.js?v=1";  // Alg I.21, I.23, I.28, I.30, I.36: graphs and tables
 
 const I = (n) => F(n), S = (n) => frac(I(n));
 const pt = (x, y) => "(" + S(x) + ", " + S(y) + ")";
@@ -151,7 +153,7 @@ const P5 = [
         } },
 ];
 
-export const TEMPLATES = [...P5, ...P7, ...P8G, ...P8D, ...P8T, ...PA1, ...P7S, ...P8P];
+export const TEMPLATES = [...P5, ...P7, ...P8G, ...P8D, ...P8T, ...PA1, ...P7S, ...P8P, ...P6, ...PA1D];
 const BY = new Map(TEMPLATES.map((t) => [t.id, t]));
 export const template = (id) => BY.get(id) || null;
 export const templatesFor = (std, levels = [1, 2, 3]) => TEMPLATES.filter((t) => t.std === std && levels.includes(t.lvl));

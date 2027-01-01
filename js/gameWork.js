@@ -10,11 +10,11 @@
    A student's part of it: { id, r: right answers, n: tries, g: the last game, at: the last save }. It only goes up.
    Practice: nothing here is a grade, and nothing reads it for one.
 ========================================== */
-import { DIVE_STDS, BANK_STDS } from "./diveStds.js?v=3";
+import { DIVE_STDS, BANK_STDS } from "./diveStds.js?v=4";
 
 const G = (g, l) => l.split(" ").map((n) => g + n);
 /** Standards with fresh questions (js/freshAll.js). */
-export const FRESH_STDS = [...G("7.", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22"), ...G("8.", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30"), ...G("Alg I.", "1 2 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20")];
+export const FRESH_STDS = [...G("7.", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22"), ...G("8.", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30"), ...G("Alg I.", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41")];
 /** What the games that ask any question can ask: fresh ones, and the question bank's own problems where there are none (js/gameBank.js). */
 const ANY = [...FRESH_STDS, ...BANK_STDS];
 /** Do games ask this one from the question bank? Then a problem can come back, and a quiz can hold the same one. */

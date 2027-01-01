@@ -12,8 +12,8 @@ import { PACK } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, today, short, daysLeftInNineWeeks, nineWeeksOf } from "./schoolCal.js?v=59";
 import * as T from "./timelineCore.js?v=5";
 import { drawMap } from "./timelineMap.js?v=2";
-import { mount as mountPick, bankNow } from "./timelinePick.js?v=29";
-import { counts as bankCounts, has as inTray } from "./timelineTray.js?v=30";
+import { mount as mountPick, bankNow } from "./timelinePick.js?v=30";
+import { counts as bankCounts, has as inTray } from "./timelineTray.js?v=31";
 import * as K from "./timelineLinks.js?v=3";
 
 const demo = new URLSearchParams(location.search).has("demo");

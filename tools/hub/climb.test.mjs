@@ -47,8 +47,8 @@ group("the class's standards come from the marks on the Standards page", () => {
 });
 group("a climb: ten questions, 6 now and 4 from before, a miss comes back two later with new numbers", () => {
     for (let seed = 1; seed <= 60; seed++) {
-        let c = C.newClimb({ now: ["8.16", "8.17", "Alg I.25"], old: ["8.4", "8.9", "8.11", "8.28"], cl: {}, seed, bank }), k = 0; const ts = [];
-        assert.ok(!c.now.includes("Alg I.25"), "a standard with no problem types is left out"); assert.equal(c.plan.filter((p) => c.now.includes(p.std)).length, 6);
+        let c = C.newClimb({ now: ["8.16", "8.17", "Alg I.99"], old: ["8.4", "8.9", "8.11", "8.28"], cl: {}, seed, bank }), k = 0; const ts = [];
+        assert.ok(!c.now.includes("Alg I.99"), "a standard with no problem types is left out"); assert.equal(c.plan.filter((p) => c.now.includes(p.std)).length, 6);
         for (;;) {
             assert.ok(c.item && c.item.ch.includes(c.item.a)); ts.push([c.item.t, c.item.q]);
             const right = k !== 1, before = JSON.stringify(c), given = right ? (c.item.how.typed ? C.readNum(c.item.how.num.n + "/" + c.item.how.num.d) && c.item.how.num.n + "/" + c.item.how.num.d : c.item.a) : c.item.how.typed ? "987654" : c.item.ch.find((x) => x !== c.item.a);
@@ -59,7 +59,7 @@ group("a climb: ten questions, 6 now and 4 from before, a miss comes back two la
         assert.deepEqual(c.miss, {}); assert.equal(c.camps, 9); const r = C.climbRound(c); assert.deepEqual([r.g, r.n, r.r, r.hi, r.st], ["climb", 10, 9, 9, 8]);
         assert.equal(C.climbApply({}, r.q, D).ft, c.ft); assert.deepEqual(C.climbApply({}, r.q, D).cl, c.cl);
     }
-    const c = C.newClimb({ now: ["8.16"], old: [], cl: { "8.16": { lv: 3, n: 4, r: 4 } }, miss: ["8.4.zzz"], seed: 3, bank }); assert.equal(c.item.lvl, 3); assert.equal(C.newClimb({ now: ["Alg I.25"], old: [], seed: 1, bank }), null);
+    const c = C.newClimb({ now: ["8.16"], old: [], cl: { "8.16": { lv: 3, n: 4, r: 4 } }, miss: ["8.4.zzz"], seed: 3, bank }); assert.equal(c.item.lvl, 3); assert.equal(C.newClimb({ now: ["Alg I.99"], old: [], seed: 1, bank }), null); assert.ok(C.newClimb({ now: ["Alg I.25"], old: [], seed: 1, bank }), "Alg I.25 now has fresh templates");
     let z = C.newClimb({ now: ["8.16"], old: ["8.4"], cl: {}, seed: 9, bank }); const kinds = {};   // everything wrong: a kind comes back once, not all climb long
     for (;;) { if (z.item.back) kinds[z.item.t] = (kinds[z.item.t] || 0) + 1; const a = C.climbAnswer(z, z.item.how.typed ? "987654" : z.item.ch.find((x) => x !== z.item.a), D), nx = C.climbNext(a, bank); if (!nx) { z = a; break; } z = nx; }
     assert.ok(Object.values(kinds).every((k) => k === 1) && Object.keys(kinds).length >= 2, JSON.stringify(kinds)); assert.equal(z.ft, 0); assert.ok(Object.keys(z.miss).length >= 2);
