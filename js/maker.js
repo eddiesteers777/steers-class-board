@@ -369,7 +369,7 @@ function addQs(list) {
 }
 
 /* ---------- fresh numbers (Phase 4a) ---------- */
-const FR_CLASSES = ["7th", "8th", "8th-acc"].filter((c) => freshStdsFor(c).length);
+const FR_CLASSES = ["7th", "8th", "8th-acc", "g6"].filter((c) => freshStdsFor(c).length);
 let frPick = null;
 // Dec 13 (Eddie: a quick review of everything taught this year): "Tick what I've taught" ticks every standard the teacher has
 // marked Taught, Teaching or Reteach on the Standards page or Timeline (standards/progress), for the class picked.
