@@ -131,7 +131,7 @@ Background music from YouTube, beside the built-in music in the Sound menu. On t
 - Tests: `node tools/board/ytmusic.test.mjs` (links, the saved shape and the library).
 
 ## Design rules and the queue
-Read `DESIGN.md` before changing how anything looks or behaves, and `QUEUE.md` for what is next. Scout before building.
+Read `DESIGN.md` before changing how anything looks or behaves. Search `QUEUE.md` for the item you are working on (finished items are in `QUEUE-ARCHIVE.md`) instead of reading it whole. Scout before building.
 
 ## Two build lanes
 Two Claude threads (school account and personal account) push to `main`. Fetch and check the head of `main` before every push, and re-read any file you are about to overwrite.

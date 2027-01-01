@@ -215,7 +215,8 @@ simpler, one less thing.
 - The teacher pages have not yet been checked page by page against these rules (see QUEUE.md).
 
 ## How work gets done here
-1. Read this file and `QUEUE.md`. Fetch `main` and check its head: two Claude threads push here.
+1. Read this file. In `QUEUE.md`, search for your item and read only that (finished items are in
+   `QUEUE-ARCHIVE.md`). Fetch `main` and check its head: two Claude threads push here.
 2. **Scout first.** Look at the live page and the code, write down what is wrong and what will
    change, before building. For a design choice, show Eddie options and build what he picks.
 3. Build, then test in a real browser (every page has a `?demo` or guest mode that needs no sign-in).
