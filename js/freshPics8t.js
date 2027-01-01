@@ -4,7 +4,8 @@
    choices whose wrong ones come from real mistakes. Tests: tools/fresh/pics.test.mjs with tools/fresh/solve-pics8t.mjs
    (every answer worked out again from the picture alone).
    Angle pictures ([[angle]]) are drawn to size: an arc labeled 52° spans 52°. Shapes on a grid ([[graph]] poly) sit on
-   whole-number points inside −5..5, and an image never overlaps its pre-image.
+   whole-number points inside −5..5, and an image never overlaps its pre-image. 8.25.p05 is the exception: its triangle
+   is drawn so the interior angles match the labeled whole numbers, which integer grid corners cannot do.
 ========================================== */
 import { F, frac, choices } from "./freshCore.js?v=2";
 
@@ -265,11 +266,32 @@ export const TEMPLATES = [
         } },
     { id: "8.25.p05", std: "8.25", lvl: 2, pic: "graph", name: "Angle sum of a triangle",
         make(r) {
-            const T = tri(r, 5, 4); if (!T) return null;
-            const P = place(r, T); if (!P) return null;
-            const ang = (o, a, b) => { const u = [a[0] - o[0], a[1] - o[1]], w = [b[0] - o[0], b[1] - o[1]]; return Math.acos((u[0] * w[0] + u[1] * w[1]) / Math.hypot(...u) / Math.hypot(...w)) * 180 / Math.PI; };
-            const t = [ang(P[0], P[1], P[2]), ang(P[1], P[2], P[0]), ang(P[2], P[0], P[1])]; if (t.some((v) => v < 25)) return null;
-            const a = Math.round(t[0]), b = Math.round(t[1]), c = 180 - a - b;
+            const a = r.int(28, 124), b = r.int(28, 124), c = 180 - a - b; if (c < 28 || c > 124) return null;
+            const rad = Math.PI / 180, PR = Math.sin(b * rad) / Math.sin(c * rad);
+            let pts = [[0, 0], [1, 0], [PR * Math.cos(a * rad), PR * Math.sin(a * rad)]];
+            const rot = r.next() * Math.PI * 2, cs = Math.cos(rot), sn = Math.sin(rot);
+            pts = pts.map(([x, y]) => [x * cs - y * sn, x * sn + y * cs]);
+            let bb = bbox(pts); const w0 = bb[1] - bb[0], h0 = bb[3] - bb[2]; if (w0 < 1e-6 || h0 < 1e-6) return null;
+            const scale = Math.min(7.2 / w0, 7.2 / h0);
+            pts = pts.map(([x, y]) => [(x - bb[0]) * scale, (y - bb[2]) * scale]);
+            bb = bbox(pts); const W = bb[1] - bb[0], H = bb[3] - bb[2], dxMin = -5, dxMax = 5 - W, dyMin = -5, dyMax = 5 - H;
+            if (dxMax < dxMin || dyMax < dyMin) return null;
+            const rnd = (n) => Math.round(n * 1000) / 1000;
+            const ang = (o, p, q) => { const u = [p[0] - o[0], p[1] - o[1]], w = [q[0] - o[0], q[1] - o[1]]; return Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1]) / Math.hypot(...u) / Math.hypot(...w)))) * 180 / Math.PI; };
+            let P = null;
+            for (let k = 0; k < 30; k++) {
+                const dx = dxMin + r.next() * (dxMax - dxMin), dy = dyMin + r.next() * (dyMax - dyMin);
+                const Q = pts.map(([x, y]) => [rnd(x + dx), rnd(y + dy)]);
+                const cx = Q.reduce((s, p) => s + p[0], 0) / 3, cy = Q.reduce((s, p) => s + p[1], 0) / 3;
+                if (Q.some(([x, y]) => Math.abs(x) < 0.35 || Math.abs(y) < 0.35 || Math.abs(x) > 5 || Math.abs(y) > 5)) continue;
+                if (Math.abs(cx) < 0.75 || Math.abs(cy) < 0.75) continue;
+                const sides = [Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]), Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]), Math.hypot(Q[0][0] - Q[2][0], Q[0][1] - Q[2][1])];
+                if (Math.min(...sides) < 2.2) continue;
+                const drawn = [ang(Q[0], Q[1], Q[2]), ang(Q[1], Q[2], Q[0]), ang(Q[2], Q[0], Q[1])];
+                if (Math.abs(drawn[0] - a) > 0.03 || Math.abs(drawn[1] - b) > 0.03 || Math.abs(drawn[2] - c) > 0.03) continue;
+                P = Q; break;
+            }
+            if (!P) return null;
             const ans = deg(c);
             return { q: "In triangle PQR, ∠P = " + deg(a) + " and ∠Q = " + deg(b) + ". What is ∠R? " + tok("graph", { x: [-6, 6], y: [-6, 6], size: 12, poly: [{ pts: P, v: ["P", "Q", "R"] }] }), a: ans,
                 ch: choices(r, ans, [deg(360 - a - b) /* used 360°, a four-sided shape's total */, deg(a + b) /* added the two angles */, deg(180 - a) /* subtracted only one angle */], [deg(180 - b), deg(c + 10)]),
