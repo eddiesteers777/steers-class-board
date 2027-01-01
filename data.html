@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/classdata.css?v=62">
+    <link rel="stylesheet" href="css/classdata.css?v=63">
     <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/topbar.css?v=4">
     <meta name="theme-color" content="#081B45">
@@ -29,6 +29,7 @@
         <h1>Class Data</h1>
         <p class="sub">Bring in results from Wayground, Blooket, DeltaMath, Magma Math, a quiz, or an exit ticket, and see what each class knows and who needs help. Everything here saves only to your private account. It is never part of the site's public code, and students and guests cannot open it.</p>
 
+        <div id="nameNote" class="ncNote" role="status" hidden></div>
         <div class="cdbar">
             <div class="tabs" id="periodTabs" role="group" aria-label="Period"></div>
             <label class="field"><span>Needs help below</span><select id="cut"><option value="0.6">60%</option><option value="0.7" selected>70%</option><option value="0.8">80%</option></select></label>
@@ -57,6 +58,12 @@
 
         <h2>What has been brought in</h2>
         <div id="imports"></div>
+
+        <section id="nameCheck">
+            <h2>Names in older scores</h2>
+            <p class="sub">Looks through your saved sets, games and effort records for full names and changes them to the first names on your roster. Scores stay the same. Nothing changes until you approve it, one set or game at a time.</p>
+            <div id="nameCheckBox" class="ncBox"></div>
+        </section>
 
         <h2>Bring in results</h2>
         <p class="sub">Download the report from the app as Excel (.xlsx) or CSV and load it here, or paste from a spreadsheet. One row per student. If the report has title lines above the column names, pick the row that holds the column names.</p>
@@ -93,6 +100,7 @@
         import { matchNames, whyText, savedNames } from "./js/fileNames.js?v=1";
         import { STANDARDS } from "./data/standards.js?v=68";
         import { readXlsx, guessHeaderRow } from "./js/xlsxRead.js?v=57";
+        import { mountNameCheck } from "./js/nameCheckPage.js?v=1";
         import { mountGameResults } from "./js/gameResults.js?v=58";
         const demo = new URLSearchParams(location.search).has("demo");   // ?demo: this device only, nothing saved
         const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=63");
@@ -105,7 +113,7 @@
         // so a 60% no longer looks like a 6%. "Needs help below" still sets who is counted and listed.
         const band = (x) => x == null ? "" : (x >= 0.8 ? "ok" : x >= 0.5 ? "mid" : "low");
 
-        let index = [], loaded = new Map(), rosters = {}, rosIn = false, rosBad = false, period = "1st", table = null, drawGames = null, progress = {};
+        let index = [], loaded = new Map(), rosters = {}, rosIn = false, rosBad = false, period = "1st", table = null, drawGames = null, nameCheck = null, progress = {};
         // Dec 5 (formatting audit): one name format everywhere, first name + last initial, like the rest of the site.
         // A file brought in with full names ("Avery Turner" or "Turner, Avery") shows "Avery T."; roster numbers show the roster name.
         const nm = (raw) => { let s = String(raw || "").trim(); const m = /^#(\d+)$/.exec(s); if (m) { const r = (rosters[period] || [])[+m[1] - 1]; if (r) s = String(r); }
@@ -176,6 +184,7 @@ S.replaceChildren(); P.replaceChildren();
                 people.forEach((p) => P.appendChild(row([nm(p.s), [pct(p.avg), "num " + band(p.avg, cut)], [String(p.n), "num"], [String(p.low), "num"], p.worst.label + " " + pct(p.worst.v)])));
             }
             if (drawGames) drawGames(period, cut, band, pct);
+            if (nameCheck && rosIn) nameCheck.hint([...loaded.values()]);
             const box = $("imports"); box.replaceChildren();
             const list = index.filter((m) => m.period === period);
             if (!list.length) box.appendChild(el("p", "sub", "No sets saved for this period."));
@@ -316,6 +325,7 @@ S.replaceChildren(); P.replaceChildren();
         else {
             $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
             drawGames = mountGameResults({ store, el, status });
+            nameCheck = mountNameCheck({ box: $("nameCheckBox"), note: $("nameNote"), store, uid: user.uid, el, status, rosters: () => rosters, changed: (id, doc) => { if (loaded.has(id)) loaded.set(id, doc); draw(); } });
             store.watch("standards/progress", (snap) => { if (snap.pending) return; const d = (snap.exists && snap.data) || {}; progress = d && typeof d === "object" ? d : {}; draw(); }, () => {});
             store.watch("rosters/all", (snap) => { if (snap.pending) return; rosters = (snap.exists && snap.data && snap.data.periods) || {}; if (snap.exists || !snap.fromCache) rosIn = true; if (table) drawNames(); if (index.length) draw(); }, () => { rosBad = !rosIn; if (table) drawNames(); });   // names join on the roster (Dec 6)
             let first = true;
