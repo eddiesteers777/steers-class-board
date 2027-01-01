@@ -41,7 +41,7 @@ export function mountDash(ctx) {
     P.box.id = "practice"; P.box.setAttribute("aria-label", "Practice with step hints");
     // Dec 15: text and picture templates (js/freshAll.js), so standards taught with graphs, tables and mapping diagrams
     // (8.13, 8.15, 8.17 and more) get practice too; rich() draws the [[graph …]] pictures (js/figures.js)
-    const freshReady = import("./freshAll.js?v=4").then((m) => { P.fresh = m; P.has = (c) => m.templatesFor(c).length > 0; }, () => {});
+    const freshReady = import("./freshAll.js?v=5").then((m) => { P.fresh = m; P.has = (c) => m.templatesFor(c).length > 0; }, () => {});
     // Dec 15 (Eddie: "Practice matched to each day"): a day's practice uses the standards picked for that day, else the week's
     function setStds(cls, day, iso) {
         const r = P.fresh ? K.practiceStds(cls, P.has, day) : { list: [], day: false };
