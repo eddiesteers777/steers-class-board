@@ -12,7 +12,7 @@ import * as C from "./climbCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { mathText } from "./vaultCore.js?v=80";
-import { withFigures } from "./figures.js?v=4";
+import { withFigures } from "./figures.js?v=5";
 import { cabCard } from "./cabCard.js?v=27";
 
 /* Used by js/hubHunt.js too: el, btn, ls, icon, math, today, listOf. */
@@ -90,7 +90,7 @@ export function makeClimb(ctx) {
     async function open() {
         const g = G = { step: "load" }; Cel.play("tap"); ctx.redraw();
         const stds = ctx.stds(true) || {};
-        try { bank = await (await import("./gameBank.js?v=2")).bankFor(stds.now, stds.old); } catch (e) { if (G === g) { G.step = "fail"; ctx.redraw(); } return; }
+        try { bank = await (await import("./gameBank.js?v=3")).bankFor(stds.now, stds.old); } catch (e) { if (G === g) { G.step = "fail"; ctx.redraw(); } return; }
         if (G !== g) return;   // they left while it loaded
         const m = ls.get(MEM), seed = Math.floor(Math.random() * 2147483646) + 1;
         const c = C.newClimb({ now: stds.now, old: stds.old, cl: ctx.cl(), miss: m && Array.isArray(m.miss) ? m.miss : [], seed, bank });

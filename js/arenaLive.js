@@ -41,7 +41,7 @@ import { makeRounds } from "./steadRoundsDesk.js?v=7";
 import * as BTL from "./steadBattle.js?v=8";
 import * as TE from "./steadTeach.js?v=6";   // Dec 24: going over a missed one with the class, between rounds and after a game
 import { makeTeach } from "./steadTeachDesk.js?v=6";
-import { withFigures } from "./figures.js?v=4";
+import { withFigures } from "./figures.js?v=5";
 import { makeDesk } from "./glassDesk.js?v=1";   // the windows waiting for the teacher's OK
 import * as Buddy from "./buddy.js?v=2";
 import { keptOf, useKept } from "./arenaKept.js?v=1";   // Dec 24: so a Remote that takes over loses nothing
@@ -1025,7 +1025,7 @@ let DS = null, dsLoading = null, TS = null, tsLoading = null;   // TS: js/steadT
 /** The board's Cloudstead picture, the same way. */
 function steadPlayStage(body, d) {
     if (!DS) { if (!dsLoading) dsLoading = import("./steadStage.js?v=10").then((m) => { DS = m; pics++; A().redraw(); }, () => { dsLoading = null; }); const e = el("div", "empty"); e.append(el("b", null, "Raising the islands…")); body.append(e); return; }
-    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=8").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
+    if (d.rt && !TS && !tsLoading) tsLoading = import("./steadTeachStage.js?v=9").then((m) => { TS = m; pics++; A().redraw(); }, () => { tsLoading = null; });
     body.append(DS.steadStage(Object.assign({}, d, { mathText: V.mathText }), { top: [d.status === "done" ? el("p", "gwinlab", "Game over") : d.status === "rest" ? totalBox(d) : clockBox()], foot: d.status === "done" ? [] : [...(d.status === "rest" ? [] : [feedBox(d)]), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code)] }, (n) => L.RT().get("rooms/" + d.code + "/s/" + n), TS));
 }
 /** Rounds, between two of them: where the clock was, how many rounds the totals are after. */

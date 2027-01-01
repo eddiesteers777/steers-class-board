@@ -10,17 +10,17 @@
    No student name is printed: students print as A, B and C, and names in his notes print as [name].
    ?demo: a made-up class in this tab only, nothing is saved.
 ========================================== */
-import * as P from "./edtpaCore.js?v=8";
-import * as C from "./assignCore.js?v=54";
-import * as Sync from "./asgSync.js?v=39";
+import * as P from "./edtpaCore.js?v=9";
+import * as C from "./assignCore.js?v=55";
+import * as Sync from "./asgSync.js?v=40";
 import * as W from "./padWork.js?v=5";
 import { drawPaper } from "./padPaper.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import { contentOf, fx } from "./stdContent.js?v=2";
 import { STANDARDS } from "../data/standards.js?v=68";
-import { rich, DAYS } from "./weekSheets.js?v=69";
-import { papersFor } from "./weekPapers.js?v=9";
-import { printPapers } from "./weekPack.js?v=14";
+import { rich, DAYS } from "./weekSheets.js?v=70";
+import { papersFor } from "./weekPapers.js?v=10";
+import { printPapers } from "./weekPack.js?v=15";
 import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=59";
 import { isSchoolDay } from "./schoolCal.js?v=59";
 

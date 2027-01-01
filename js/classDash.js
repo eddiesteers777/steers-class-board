@@ -41,7 +41,7 @@ export function mountDash(ctx) {
     P.box.id = "practice"; P.box.setAttribute("aria-label", "Practice with step hints");
     // Dec 15: text and picture templates (js/freshAll.js), so standards taught with graphs, tables and mapping diagrams
     // (8.13, 8.15, 8.17 and more) get practice too; rich() draws the [[graph …]] pictures (js/figures.js)
-    const freshReady = import("./freshAll.js?v=5").then((m) => { P.fresh = m; P.has = (c) => m.templatesFor(c).length > 0; }, () => {});
+    const freshReady = import("./freshAll.js?v=6").then((m) => { P.fresh = m; P.has = (c) => m.templatesFor(c).length > 0; }, () => {});
     // Dec 15 (Eddie: "Practice matched to each day"): a day's practice uses the standards picked for that day, else the week's
     function setStds(cls, day, iso) {
         const r = P.fresh ? K.practiceStds(cls, P.has, day) : { list: [], day: false };
@@ -245,7 +245,7 @@ export function mountDash(ctx) {
             const d = el("details", "cd-belld cd-tvq"), n = (tq.qs || []).length, test = tq.type === "test" || tq.type === "quiz";
             d.appendChild(el("summary", null, "See the questions (" + n + (test ? (n === 1 ? " question" : " questions") : (n === 1 ? " skill" : " skills")) + ")"));
             d.addEventListener("toggle", () => { if (!d.open || d.dataset.drawn) return; d.dataset.drawn = "1";
-                import("./shareView.js?v=2").then((V) => { d.appendChild(el("p", "cd-mute", V.howItWorks(tq.type))); d.appendChild(V.questionList({ type: tq.type, key: false, qs: tq.qs })); }); });
+                import("./shareView.js?v=3").then((V) => { d.appendChild(el("p", "cd-mute", V.howItWorks(tq.type))); d.appendChild(V.questionList({ type: tq.type, key: false, qs: tq.qs })); }); });
             c.appendChild(d);
         }
         if (it.bell && w.cls) {

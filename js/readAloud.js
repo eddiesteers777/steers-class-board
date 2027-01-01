@@ -13,7 +13,7 @@
    - esLine(text, draw): with Language set to Español, the problem in Spanish under the English one
      (js/spanish.js translates on this device; it loads only once Español is picked).
 ========================================== */
-import { speakQuestion } from "./speakMath.js?v=2";
+import { speakQuestion } from "./speakMath.js?v=3";
 import { rankVoices, bestVoice, offlineVoice, voiceLabel, chunks } from "./voicePick.js?v=1";
 
 const KEY = "anchorboard-reading";
@@ -195,7 +195,7 @@ export function mountReading({ speak = true, bar = document.querySelector(".pbar
 /* ---------- Spanish under the problem ---------- */
 const ES = new WeakMap();   // host -> { text, draw }
 let SP = null;              // js/spanish.js, once Español is on
-const spanish = () => SP || (SP = import("./spanish.js?v=1"));
+const spanish = () => SP || (SP = import("./spanish.js?v=2"));
 const pct = (s) => Math.min(99, Math.floor(100 * s.got / (s.total || 1)));
 function esFill(host) {
     const job = ES.get(host); if (!job) return;

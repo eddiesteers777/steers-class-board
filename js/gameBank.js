@@ -1,7 +1,7 @@
 /* ==========================================
    Anchor Board — the questions the Arcade's games ask, for any standard (Dec 25 2026, QUEUE 391, Game work step 3).
 
-   Fresh numbers (js/freshAll.js) come first. Standards with no fresh templates (js/diveStds.js BANK_STDS: 7.18, 7.19, 8.26, 8.29, Alg I.3 and
+   Fresh numbers (js/freshAll.js) come first. Standards with no fresh templates (js/diveStds.js BANK_STDS: Alg I.3 and
    Alg I.21 to 41) use the problems already in the question bank (data/stdbank), as My Path does (js/pathStop.js fromBank). No second problem store:
    nothing is copied, and a bank file is only fetched when a game needs one of those standards.
 
@@ -38,7 +38,7 @@ export function withBank(fresh, items) {
 }
 /** now, old: standards. The bank file for what they are on now always loads; one for earlier work only when nothing else could be asked. A file that doesn't load is left out when something else they are on now can still be asked; otherwise this fails, and the game says so. */
 export async function bankFor(now, old) {
-    const fresh = await import("./freshAll.js?v=5"), bare = (l) => (l || []).filter((s) => fileOf(s) >= 0 && !fresh.templatesFor(s).length);
+    const fresh = await import("./freshAll.js?v=6"), bare = (l) => (l || []).filter((s) => fileOf(s) >= 0 && !fresh.templatesFor(s).length);
     const any = (now || []).concat(old || []).some((s) => fresh.templatesFor(s).length), want = bare(now).concat(any || (now || []).length ? [] : bare(old));
     try { await Promise.all([...new Set(want.map(fileOf))].filter((i) => !got[i]).map(async (i) => { got[i] = (await FILES[i][1]()).default.items; })); }
     catch (e) { if (!(now || []).some((s) => fresh.templatesFor(s).length)) throw e; }

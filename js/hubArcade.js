@@ -52,24 +52,24 @@
 ========================================== */
 import * as A from "./arcadeCore.js?v=5";
 import { topicOf } from "./findCore.js?v=2";
-import * as Work from "./gameWork.js?v=7";   // Dec 25: game work, a standard their teacher gave the class and the games that count for it
+import * as Work from "./gameWork.js?v=8";   // Dec 25: game work, a standard their teacher gave the class and the games that count for it
 import { gameBar } from "./gameWorkBar.js?v=1";   // Dec 25, step 2: how far along they are, over every game that counts
 import * as Buddy from "./buddy.js?v=3";
 import * as Cel from "./hubCelebrate.js?v=4";
 import { meFacts } from "./hubMe.js?v=7";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=14";   // Dec 16: Fact Blitz as an Arcade game
 import { cabCard, dressCabs, CABS } from "./cabCard.js?v=27";
-import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=26";
-import { makeClimb } from "./hubClimb.js?v=36";   // Dec 22: The Climb, fresh questions on the class's standards
-import { makeHunt } from "./hubHunt.js?v=33";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
-import { makeDepth } from "./hubDepth.js?v=35";   // Dec 22: Depth Finder, prompts with many right answers
+import { makeBoards, boardArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=27";
+import { makeClimb } from "./hubClimb.js?v=37";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=34";   // Dec 22: Signal Finder (integers) and Spot the Slip (find the mistake)
+import { makeDepth } from "./hubDepth.js?v=36";   // Dec 22: Depth Finder, prompts with many right answers
 import { climbApply } from "./climbCore.js?v=3";
 import { tableRoom } from "./tableCards.js?v=1";   // Dec 24: chess, checkers, four in a row, Crazy Eights
-import { SOLO } from "./soloGames.js?v=53";   // Dec 23: class games played alone or raced (Crow's Nest)
-import { makeSolo } from "./hubSolo.js?v=59";
+import { SOLO } from "./soloGames.js?v=54";   // Dec 23: class games played alone or raced (Crow's Nest)
+import { makeSolo } from "./hubSolo.js?v=60";
 import { cleanLamps, lampsAfter } from "./pathStop.js?v=2";   // Dec 22: My Path's lamps (its stops wait and save here with the rounds)
 import * as C3 from "./char3d.js?v=4";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
-import { makeRooms } from "./hubRooms.js?v=63";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeRooms } from "./hubRooms.js?v=64";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };

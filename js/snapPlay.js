@@ -17,7 +17,7 @@ import { makeCards } from "./snapCards.js?v=1";
 import { spotWords, TALL } from "./snapField.js?v=1";
 import { soloGame, lineIcon } from "./soloGame.js?v=10";
 import * as Buddy from "./buddy.js?v=2";
-import { calm } from "./playKit.js?v=4";
+import { calm } from "./playKit.js?v=5";
 import * as Stat from "./statMath.js?v=1";
 
 const first = (s) => String(s || "You").split(" ")[0], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");

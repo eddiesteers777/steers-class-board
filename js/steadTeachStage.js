@@ -11,7 +11,7 @@ import * as TE from "./steadTeach.js?v=6";
 import * as B from "./steadBlocks.js?v=2";
 import { planIsland } from "./steadPlans.js?v=2";
 import { drafting } from "./steadDraft.js?v=11";
-import { withFigures } from "./figures.js?v=4";
+import { withFigures } from "./figures.js?v=5";
 import { createStepPlayer } from "./stepPlayer.js?v=6";
 
 const { W, H, MID, GROUND } = B, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

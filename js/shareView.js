@@ -4,7 +4,7 @@
    d: { type, key, qs: [{ std, name, need, of, w, bx, fresh, items: [{ q, ch, a? }] }] } (js/shareAsg.js shareDoc).
    Brings its own styles, so either page can use it.
 ========================================== */
-import { withFigures } from "./figures.js?v=4";
+import { withFigures } from "./figures.js?v=5";
 import { mathText } from "./vaultCore.js?v=80";
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }

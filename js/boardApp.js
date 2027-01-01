@@ -5,7 +5,7 @@
    Both read and write the same state document, so whatever one device
    changes, the other follows. Lesson content comes from data/weeks.js.
 ========================================== */
-import { parseFigure, figureEl } from "./figures.js?v=4";
+import { parseFigure, figureEl } from "./figures.js?v=5";
 import { WEEKS as ALL_WEEKS, PERIODS as PACK_PERIODS, PACK } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 // The public demo page passes its own sample week and periods (opts.weeks, opts.periods).
@@ -26,8 +26,8 @@ import { KINDS as MARK_KINDS, MAX_KEYS as MARK_KEYS, cleanMarks, toggleMark, dra
 import { senseIdle } from "./roomSense.js?v=2";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=62";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
-import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=70";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=173";
+import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=71";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=174";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=66";
 import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
@@ -35,11 +35,11 @@ import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink, slideCard } from "./planLink.js?v=4";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=7";
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=42";
-import { mountHubCard, syncHubCard } from "./hubRemote.js?v=15";   // Dec 23: the Student hub's lobby and its doors
+import { mountHubCard, syncHubCard } from "./hubRemote.js?v=16";   // Dec 23: the Student hub's lobby and its doors
 import { mountCodes, syncCodes } from "./codesRemote.js?v=3";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=11";
-import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=29";
+import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=30";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 import { packLists, unpackLists } from "./nestLists.js?v=1";   // Dec 22: Firestore refuses a list inside a list
