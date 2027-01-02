@@ -22,9 +22,9 @@ import { skins, bag, LIT, made } from "./coastSkin.js?v=9";
 import { makeSea } from "./seaWater.js?v=3";
 import { createPlants } from "./outsidePlants.js?v=4";
 import { makeCrowd, jog } from "./crowd3d.js?v=3";
-import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=23";
-import { makeCrowdMesh, makeSeatMesh } from "./stadiumCrowd.js?v=4";
-import { pitchShader, lawnShader } from "./stadiumLook.js?v=4";
+import { U, at, place, art, ball as ballOf, lines, RIM, REG_U, setSoccerUnit } from "./parkPlace.js?v=24";
+import { makeCrowdMesh, makeSeatMesh } from "./stadiumCrowd.js?v=6";
+import { pitchShader, lawnShader } from "./stadiumLook.js?v=6";
 import { VIEW as LOOK, GRID, TRACK } from "./parkMap.js?v=13";
 
 /* ---------- poses ---------- */
@@ -102,7 +102,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
         }
         let sea = null;
         if (soccer && K.shore) {
-            try { sea = await makeSea(T, A, { y: -46, rest, shapes: [K.shore], calm: false, tier: 0, air: { AIR, SUNNY }, close: [4200, 900, 7600, 1800], sand: [0.72, 0.58, 0.38], leaf: [0.12, 0.28, 0.1], towers: [], blocks: [] }); world.add(sea.x); ends.push(sea.end); sea.tier(0); }
+            try { sea = await makeSea(T, A, { y: -46, rest, shapes: [K.shore], calm: false, tier: 0, air: { AIR, SUNNY }, close: [6180, 3020, 12040, 3560], sand: [0.72, 0.58, 0.38], leaf: [0.12, 0.28, 0.1], towers: [], blocks: [], deep: night ? [0.08, 0.42, 0.50] : undefined, shallow: night ? [0.18, 0.62, 0.58] : undefined }); world.add(sea.x); ends.push(sea.end); sea.tier(0); }
             catch (e) { console.warn("The stadium sea didn't start:", e); }
         }
         const plants = await createPlants(T, { spots: K.plants.map(([kind, x, z, h], i) => ({ kind, x, y: 0, z, h, turn: i * 2.4, hue: (i * 0.37) % 1, door: false })), air: A, look: { AIR, SUNNY }, quality: "medium", calm: true }); world.add(plants.group); ends.push(() => plants.dispose());
@@ -130,7 +130,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
         const halo = () => { const x = document.createElement("canvas"); x.width = x.height = 64; const c = x.getContext("2d"), q = c.createRadialGradient(32, 32, 3, 32, 32, 32); q.addColorStop(0, "rgba(255,240,170,1)"); q.addColorStop(0.35, "rgba(255,214,96,.75)"); q.addColorStop(1, "rgba(255,196,60,0)"); c.fillStyle = q; c.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(x), m = new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }); t.colorSpace = T.SRGBColorSpace; ends.push(() => { t.dispose(); m.dispose(); }); return m; };
         /* ---------- the ball and the marks ---------- */
         const bm = g === "pace" ? S.mesh(bag().put("lamp", ...ballOf(g)).lamp(), S.lamp) : S.mesh(bag().put("smooth", ...(B ? B.ball() : ballOf(g))).solid(), S.solid), bs = shade(17); if (g === "pace") bs.material = halo(); bm.visible = bs.visible = false; bm.frustumCulled = false; world.add(bm);
-        const ball = (p, roll = 0) => { bm.visible = bs.visible = !!p; if (!p) return; const [x, z] = at(g, p); bm.position.set(x, p[2] + 1, z); bm.rotation.set(-roll, roll * 0.35, 0); bs.position.x = x + p[2] * 0.12; bs.position.z = z - p[2] * 0.08; const r = g === "pace" ? 62 : B ? 10 : 17 + p[2] * 0.03; bs.scale.set(r, 1, r); };
+        const ball = (p, roll = 0) => { bm.visible = bs.visible = !!p; if (!p) return; const [x, z] = at(g, p); bm.position.set(x, p[2] + 1, z); bm.rotation.set(-roll, roll * 0.35, 0); if (soccer) bm.scale.setScalar(1.28); bs.position.x = x + p[2] * 0.12; bs.position.z = z - p[2] * 0.08; const r = g === "pace" ? 62 : B ? 10 : (soccer ? 22 : 17) + p[2] * 0.03; bs.scale.set(r, 1, r); };
         /** Several balls at once, each its own color: [{ p: [x, y, h], c }]. */
         const many = []; const balls = (list) => { list.forEach((q, i) => { let o = many[i]; if (!o || o.c !== q.c) { if (o) { world.remove(o.m, o.s); o.m.geometry.dispose(); } o = many[i] = { c: q.c, m: S.mesh(bag().put("smooth", ...ballOf(g, 11, q.c)).solid(), S.solid), s: shade(17) }; o.m.frustumCulled = false; world.add(o.m); } const [x, z] = at(g, q.p); o.m.position.set(x, q.p[2] + 1, z); o.s.position.x = x + q.p[2] * 0.12; o.s.position.z = z - q.p[2] * 0.08; const r = 17 + q.p[2] * 0.03; o.s.scale.set(r, 1, r); }); many.forEach((o, i) => { o.m.visible = o.s.visible = i < list.length; }); };
         let drawn = []; const marks = (list) => { drawn.forEach((x) => { world.remove(x); x.geometry.dispose(); }); drawn = list && list.length ? put(lines(g, list), world) : []; };
@@ -163,7 +163,7 @@ float nl=max(0.,dot(g,sunD));vec3 up=mix(lowC,skyC,.5);gl_FragColor=done(c*(sunC
             cam.aspect = W / H;
             let look = [0, 36, -60];
             if (name === "arrive") { cam.fov = 38; cam.position.set(pitchX + 720, 640, pitchZ + 980); look = [-40, 80, 20]; }
-            else if (name === "overhead") { cam.fov = 36; cam.position.set(2100, 9800, 7600); look = [360, 20, 240]; }
+            else if (name === "overhead") { cam.fov = 38; cam.position.set(3200, 12800, 9800); look = [1800, 0, 700]; }
             else if (g === "keeper") {
                 if (name === "goal") { cam.fov = 30; cam.position.set(30, 188, 540); look = [0, 78, -5 * 60]; }
                 else { cam.fov = 36; cam.position.set(70, 310, 1120); look = [0, 64, -160]; }
